@@ -1,0 +1,10 @@
+{
+  "APP": {
+    "model_dir": "Models",
+    "default_model": "Qwen3.5-9B-Q4_K_M.gguf",
+    "server_path": "runtime/llama.cpp/llama-server.exe",
+    "context_size": 4096,
+    "gpu_layers": 99,
+    "max_tokens": 4096
+  }
+}

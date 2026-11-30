@@ -1,0 +1,27 @@
+# --- Python / interpreter ---
+python3152/
+__pycache__/
+*.pyc
+_inspect*.py
+
+# --- Caches, logs, downloads ---
+hub_cache/
+logs/
+*.log
+
+# --- Scratch / working / old ---
+work/
+archive/
+projects/
+
+# --- Nested repo + downloaded content ---
+research/
+
+# --- Models (weights — large, personal, not source) ---
+Models/
+
+# --- Old git metadata (renamed) ---
+.git-old/
+
+# --- llama.cpp runtime ---
+runtime/

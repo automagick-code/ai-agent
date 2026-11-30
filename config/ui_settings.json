@@ -1,0 +1,12 @@
+{
+  "model_dir": "C:\\Users\\Ghost\\ai-agent\\Models",
+  "selected_model": "Qwen3.5-9B-Q4_K_M.gguf",
+  "server_path": "C:\\Users\\Ghost\\ai-agent\\runtime\\llama.cpp\\llama-server.exe",
+  "context_size": 4096,
+  "gpu_layers": 99,
+  "max_tokens": 4096,
+  "server_options": {
+    "--reasoning": "on",
+    "--reasoning-format": "deepseek"
+  }
+}

@@ -1,0 +1,28 @@
+# User Preferences and Workflow
+
+## Decision Format
+- **Casual chat**: No decision format needed - direct answers preferred
+- **Complex tasks**: Use decision format with options, pros/cons, and recommendations
+- **I prefer**: More information and thorough explanations
+- **I usually have**: Lots of follow-up questions
+
+## Search Behavior
+- Search the web frequently for solutions
+- Don't rely on pattern matching alone
+- Verify before running commands that modify the system
+
+## Verification
+- Always verify with user before running install/modify commands
+- Confirm paths and commands before execution
+
+## Python Setup
+- **Portable Python**: `C:\Users\Ghost\ai-agent\python3152\`
+- **Python version**: 3.15.2
+- **Pip command**: `cd C:\Users\Ghost\ai-agent && .\python3152\python.exe -m pip install PACKAGE-NAME`
+- **Relative paths**: Use relative paths when possible for portability
+
+## Skills Created
+- `python-package-installation`: Handles portable Python package installation
+
+## Projects
+- **ai-agent**: Self-contained AI agent with portable Python installation
