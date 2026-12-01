@@ -7,7 +7,91 @@
 <div class="shell"><aside id="sidebar" class="sidebar"><div class="side-top"><button class="side-button" onclick="toggleSidebar()" title="Collapse sidebar"><span class="side-icon">☷</span><span class="side-label">Collapse sidebar</span></button><button class="side-button active" id="chat-nav" onclick="showPage('chat')"><span class="side-icon">✎</span><span class="side-label">New chat</span></button></div><div class="chats-label">Chats</div><div id="chat-list" class="chat-list"></div><div class="side-bottom"><button class="side-button" onclick="showPage('settings')"><span class="side-icon">⚙</span><span class="side-label">Settings</span></button></div></aside>
 <main class="main"><div class="pagebar"><span id="page-title">New chat</span></div>
 <section id="chat-page" class="chatpage"><div id="messages" class="messages"></div><div class="composer-wrap"><div class="composer"><textarea id="prompt" rows="1" placeholder="Message your local model…" onkeydown="promptKey(event)" oninput="resizePrompt()"></textarea><div class="composer-foot"><div class="connection"><span id="dot" class="dot"></span><button id="status" class="gateway-toggle" title="Click to check gateway health and view or hide details" aria-expanded="false" onclick="toggleGatewayDetails()">Connecting to local model…</button><button id="retry-server" class="small-control" onclick="retryServer()" hidden>Retry</button></div><div class="bottom-controls"><select id="model-select" title="Choose the model; changing it restarts this app's server" onchange="selectModel()"></select><button id="effort-toggle" class="icon-control" title="Reasoning effort" aria-label="Reasoning effort" aria-expanded="false" onclick="toggleEffort()">✦</button><div id="effort-popover" class="effort-popover" hidden><label for="effort">Reasoning effort</label><select id="effort" title="Off: no reasoning. Low: about 256 thinking tokens. Medium: about 1,024. High: about 2,048."><option value="off">Off</option><option value="low" selected>Low</option><option value="medium">Medium</option><option value="high">High</option></select></div><button id="send" class="send" title="Send message" onclick="sendMessage()">↑</button></div></div></div><div id="server-details" class="server-details" hidden><b id="server-detail-summary"></b><div id="server-detail-meta"></div><pre id="server-detail-log"></pre></div><div class="hint">Local AI can make mistakes. Review important answers.</div></div></section>
-<section id="settings-page" class="settings-page" hidden><nav class="settings-nav"><h3>Settings</h3><button id="settings-tab-server" class="active" onclick="settingsTab('server')">Model &amp; server</button><button id="settings-tab-appearance" onclick="settingsTab('appearance')">Appearance</button><button id="settings-tab-general" onclick="settingsTab('general')">General</button><button id="settings-tab-models" onclick="settingsTab('models')">Models</button></nav><div class="settings-content"><div id="settings-server-content"><h1>Model &amp; server</h1><p class="desc">Configure the local llama.cpp server owned by this app.</p><div class="setting-group"><h2>Model files</h2><p>Choose a folder and the GGUF model the app should load.</p><div class="grid"><div class="field"><label for="settings-model-dir">Model folder</label><input id="settings-model-dir" spellcheck="false"><div class="actions"><button class="secondary" onclick="scanModels('settings')">Find models</button></div></div><div class="field"><label for="settings-model">Default model</label><select id="settings-model" onchange="loadModelProfile()"></select></div></div><div class="model-profile"><div id="model-profile-status" class="help">Model metadata loads when a GGUF is first discovered.</div><div id="model-profile-output" class="model-profile-output"></div></div></div><div class="setting-group"><h2>Server</h2><p>The app starts this executable as its own child process.</p><div class="field"><label for="settings-server">llama-server executable</label><input id="settings-server" spellcheck="false" onchange="serverOptionsLoaded=false;serverOptionsPath='';loadServerOptions()"></div></div><div class="setting-group"><details id="server-option-catalog"><summary>Model and server settings</summary><p class="help">Common launch settings and advanced server settings supported by this executable. Enable an option to edit it; hover for llama.cpp help. Changes restart this app's server.</p><div class="actions"><button class="secondary" onclick="loadServerOptions(true)">Refresh settings for this server</button><button class="secondary" onclick="previewServerCommand()">Preview launch command</button><span id="server-option-status" class="help"></span></div><pre id="server-command-preview" class="server-command-preview" hidden></pre><div class="field"><label for="server-option-search">Search settings</label><input id="server-option-search" type="search" oninput="renderServerOptions()" placeholder="Search available options"></div><div id="server-option-list"></div></details></div><div class="actions"><button class="primary" onclick="saveSettings()">Save settings</button></div><pre id="settings-error" class="error"></pre></div>
-<div id="settings-models" hidden><h1>Models</h1><p class="desc">Search Hugging Face for a model, choose a quantization, and download it into this app’s model folder. The GGUF is copied here so the local llama.cpp server can load it.</p><div class="setting-group"><div class="field"><label for="dl-search">Search models</label><div class="dl-search-row"><input id="dl-search" type="text" spellcheck="false" placeholder="e.g. bartowski/Meta-Llama-3.1-8B-Instruct-GGUF" onkeydown="if(event.key==='Enter')dlSearch()"><button id="dl-search-go" class="secondary" onclick="dlSearch()">Search</button></div></div><div id="dl-status" class="help"></div></div><div id="dl-results" class="dl-results" hidden></div><div id="dl-detail" class="dl-detail" hidden><div class="dl-card"><div class="dl-card-top"><div class="dl-title"><span id="dl-name"></span></div><div id="dl-badges" class="dl-badges"></div></div><p class="dl-desc" id="dl-desc"></p><div class="dl-quant-row"><label for="dl-quant">Quantization</label><select id="dl-quant"></select></div><div class="dl-card-actions"><button id="dl-download" class="primary" onclick="dlStartDownload()">Download</button><button id="dl-stop" class="danger" onclick="dlStop()" hidden>Stop</button></div><div id="dl-progress" class="dl-progress" hidden><div class="dl-progress-track"><div id="dl-progress-fill"></div></div><span id="dl-progress-text"></span></div></div></div></div><div id="settings-appearance" hidden><h1>Appearance</h1><p class="desc">Choose how the app looks.</p><div class="settings-category-placeholder">Dark appearance is active. More appearance options can be added here later.</div></div><div id="settings-general" hidden><h1>General</h1><p class="desc">App startup and local behavior.</p><div class="settings-category-placeholder">The configured model server starts automatically when the app opens. Closing the app stops its server. More general settings can be added here later.</div></div><div id="settings-resources" hidden><h1>Hardware &amp; model</h1><p class="desc">Live hardware capacity and llama.cpp load estimates. Calculate refreshes this view without starting inference or changing settings.</p><div class="setting-group"><h2>Recommendation view</h2><p>Speed ranking will be unavailable until comparable performance measurements exist.</p><div class="grid"><div class="field"><label for="resource-goal">Goal</label><select id="resource-goal"><option value="fit_headroom">Fit with headroom</option><option value="speed_memory">Balance speed and memory</option><option value="maximum_safe_context">Maximum safe context</option></select></div><div class="field"><label for="resource-reserve">VRAM headroom</label><select id="resource-reserve"><option value="10">10%</option><option value="20" selected>20%</option></select><p class="help">Also reports 10% and 20% fit candidates for comparison.</p></div></div><div class="actions"><button class="primary" onclick="runResourceReport()">Recalculate capacity</button></div><div id="resource-report-status" class="notice" hidden></div><div id="resource-report-output" class="resource-report-output" hidden></div></div></div></div></section></main></div>
+<section id="settings-page" class="settings-page" hidden><nav class="settings-nav"><h3>Settings</h3><button id="settings-tab-server" class="active" onclick="settingsTab('server')">Model &amp; server</button><button id="settings-tab-connection" onclick="settingsTab('connection')">Connection</button><button id="settings-tab-reasoning" onclick="settingsTab('reasoning')">Reasoning</button><button id="settings-tab-appearance" onclick="settingsTab('appearance')">Appearance</button><button id="settings-tab-general" onclick="settingsTab('general')">General</button><button id="settings-tab-models" onclick="settingsTab('models')">Models</button></nav><div class="settings-content"><div id="settings-server-content">
+<h1>Model &amp; server</h1>
+<p class="desc">Configure the local llama.cpp server owned by this app.</p>
+<div class="setting-group">
+<h2>Model files</h2>
+<p>Choose a folder and the GGUF model the app should load.</p>
+<div class="grid">
+<div class="field">
+<label for="settings-model-dir">Model folder</label>
+<input id="settings-model-dir" spellcheck="false">
+<div class="actions"><button class="secondary" onclick="scanModels('settings')">Find models</button></div>
+</div>
+<div class="field">
+<label for="settings-model">Default model</label>
+<select id="settings-model" onchange="loadModelProfile()"></select>
+</div>
+</div>
+<div class="model-profile">
+<div id="model-profile-status" class="help">Model metadata loads when a GGUF is first discovered.</div>
+<div id="model-profile-output" class="model-profile-output"></div>
+</div>
+</div>
+<div class="setting-group">
+<h2>Server</h2>
+<p>The app starts this executable as its own child process.</p>
+<div class="field">
+<label for="settings-server">llama-server executable</label>
+<input id="settings-server" spellcheck="false" onchange="serverOptionsLoaded=false;serverOptionsPath='';loadServerOptions('main')">
+</div>
+</div>
+<div class="setting-group">
+<h2>Main &amp; model settings</h2>
+<p>These flags apply to every screen. Enable or edit a flag; hover for llama.cpp help. Notes in the comment field are temporary and not saved. Changes restart this app's server.</p>
+<div class="catalog-actions">
+<button class="secondary" onclick="loadServerOptions(true,'main')">Refresh settings for this server</button>
+<button class="secondary" onclick="previewServerCommand('main')">Preview launch command</button>
+<span id="server-option-status-main" class="help"></span>
+</div>
+<pre id="server-command-preview-main" class="server-command-preview" hidden></pre>
+<div class="field">
+<label for="server-option-search-main">Search settings</label>
+<input id="server-option-search-main" type="search" oninput="renderServerOptions('main')" placeholder="Search available options">
+</div>
+<div class="catalog-body"><div id="spec-catalog-body-main" class="spec-catalog-body"></div></div>
+</div>
+<div class="actions"><button class="primary" onclick="saveSettings()">Save settings</button></div>
+<pre id="settings-error" class="error"></pre>
+</div>
+<div id="settings-connection-content" hidden>
+<h1>Connection</h1>
+<p class="desc">How the app reaches the local llama.cpp server over the network.</p>
+<div class="setting-group">
+<h2>Connection settings</h2>
+<p>Enable or edit a flag; hover for llama.cpp help. Notes in the comment field are temporary and not saved. Changes restart this app's server.</p>
+<div class="catalog-actions">
+<button class="secondary" onclick="loadServerOptions(true,'connection')">Refresh settings for this server</button>
+<button class="secondary" onclick="previewServerCommand('connection')">Preview launch command</button>
+<span id="server-option-status-connection" class="help"></span>
+</div>
+<pre id="server-command-preview-connection" class="server-command-preview" hidden></pre>
+<div class="field">
+<label for="server-option-search-connection">Search settings</label>
+<input id="server-option-search-connection" type="search" oninput="renderServerOptions('connection')" placeholder="Search available options">
+</div>
+<div class="catalog-body"><div id="spec-catalog-body-connection" class="spec-catalog-body"></div></div>
+</div>
+</div>
+<div id="settings-reasoning-content" hidden>
+<h1>Reasoning</h1>
+<p class="desc">Thinking-model settings for chat, shown only for interactive chat sessions.</p>
+<div class="setting-group">
+<h2>Reasoning settings</h2>
+<p>Enable or edit a flag; hover for llama.cpp help. Notes in the comment field are temporary and not saved. Changes restart this app's server.</p>
+<div class="catalog-actions">
+<button class="secondary" onclick="loadServerOptions(true,'reasoning')">Refresh settings for this server</button>
+<button class="secondary" onclick="previewServerCommand('reasoning')">Preview launch command</button>
+<span id="server-option-status-reasoning" class="help"></span>
+</div>
+<pre id="server-command-preview-reasoning" class="server-command-preview" hidden></pre>
+<div class="field">
+<label for="server-option-search-reasoning">Search settings</label>
+<input id="server-option-search-reasoning" type="search" oninput="renderServerOptions('reasoning')" placeholder="Search available options">
+</div>
+<div class="catalog-body"><div id="spec-catalog-body-reasoning" class="spec-catalog-body"></div></div>
+</div>
+</div><div id="settings-models-content" hidden><h1>Models</h1><p class="desc">Search Hugging Face for a model, choose a quantization, and download it into this app’s model folder. The GGUF is copied here so the local llama.cpp server can load it.</p><div class="setting-group"><div class="field"><label for="dl-search">Search models</label><div class="dl-search-row"><input id="dl-search" type="text" spellcheck="false" placeholder="e.g. bartowski/Meta-Llama-3.1-8B-Instruct-GGUF" onkeydown="if(event.key==='Enter')dlSearch()"><button id="dl-search-go" class="secondary" onclick="dlSearch()">Search</button></div></div><div id="dl-status" class="help"></div></div><div id="dl-results" class="dl-results" hidden></div><div id="dl-detail" class="dl-detail" hidden><div class="dl-card"><div class="dl-card-top"><div class="dl-title"><span id="dl-name"></span></div><div id="dl-badges" class="dl-badges"></div></div><p class="dl-desc" id="dl-desc"></p><div class="dl-quant-row"><label for="dl-quant">Quantization</label><select id="dl-quant"></select></div><div class="dl-card-actions"><button id="dl-download" class="primary" onclick="dlStartDownload()">Download</button><button id="dl-stop" class="danger" onclick="dlStop()" hidden>Stop</button></div><div id="dl-progress" class="dl-progress" hidden><div class="dl-progress-track"><div id="dl-progress-fill"></div></div><span id="dl-progress-text"></span></div></div></div></div><div id="settings-appearance-content" hidden><h1>Appearance</h1><p class="desc">Choose how the app looks.</p><div class="settings-category-placeholder">Dark appearance is active. More appearance options can be added here later.</div></div><div id="settings-general-content" hidden><h1>General</h1><p class="desc">App startup and local behavior.</p><div class="settings-category-placeholder">The configured model server starts automatically when the app opens. Closing the app stops its server. More general settings can be added here later.</div></div><div id="settings-resources" hidden><h1>Hardware &amp; model</h1><p class="desc">Live hardware capacity and llama.cpp load estimates. Calculate refreshes this view without starting inference or changing settings.</p><div class="setting-group"><h2>Recommendation view</h2><p>Speed ranking will be unavailable until comparable performance measurements exist.</p><div class="grid"><div class="field"><label for="resource-goal">Goal</label><select id="resource-goal"><option value="fit_headroom">Fit with headroom</option><option value="speed_memory">Balance speed and memory</option><option value="maximum_safe_context">Maximum safe context</option></select></div><div class="field"><label for="resource-reserve">VRAM headroom</label><select id="resource-reserve"><option value="10">10%</option><option value="20" selected>20%</option></select><p class="help">Also reports 10% and 20% fit candidates for comparison.</p></div></div><div class="actions"><button class="primary" onclick="runResourceReport()">Recalculate capacity</button></div><div id="resource-report-status" class="notice" hidden></div><div id="resource-report-output" class="resource-report-output" hidden></div></div></div></div></section></main></div>
 <div id="toast" class="toast" hidden></div><script src="/static/app.js"></script>
 </body></html>
