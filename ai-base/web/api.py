@@ -56,17 +56,33 @@ def load(app, req):
     if not found:
         raise ApiError(404, "That model is not in the scanned list. Rescan and try again.")
     model, quant = found
-    custom_args = str(b.get("custom_args", "")).strip()
-    mmproj = quant["mmproj"] if b.get("use_mmproj") and quant.get("mmproj") else None
+    quant_key = quant["key"]
+
+    # Custom text: request overrides saved; otherwise use saved.
+    req_custom = str(b.get("custom_args", "")).strip()
+    if req_custom:
+        app.model_config.set_value("custom", quant_key, req_custom)
+    else:
+        req_custom = app.model_config.get_value("custom", quant_key) or ""
+
+    # mmproj: use quant's unless use_mmproj is false.
+    mmproj_path = None
+    if b.get("use_mmproj") and quant.get("mmproj"):
+        mmproj_path = quant["mmproj"]
+
+    # Build args via build_args (same as preview).
+    layers = app.model_config.layers(quant_key)
+    args, warnings = build_args(ALL_CATALOG, layers, custom=req_custom or "")
+
+    # Prepend --mmproj if needed.
+    if mmproj_path:
+        args = ["--mmproj", str(mmproj_path)] + args
+
     if app.server.status()["state"] != "idle":
         app.server.stop()
-    layers = app.model_config.layers(quant["key"])
-    if custom_args:
-        layers.append(("custom", {"_raw": custom_args}))
-    app.server.start(quant["path"], layers=layers, mmproj=mmproj,
-                     custom_args=custom_args, key=quant["key"],
+    app.server.start(quant["path"], args=args, key=quant_key,
                      label=f"{model['name']} · {quant['quant']}")
-    app.remember_load(quant["key"], {"last_model": model["id"], "time": time.time()})
+    app.remember_load(quant_key, {"last_model": model["id"], "time": time.time()})
     return {"status": "starting"}
 
 

@@ -21,28 +21,16 @@ FLAGS = {"model": "--model", "host": "--host", "port": "--port", "ctx_size": "--
          "gpu_layers": "--gpu-layers", "mmproj": "--mmproj"}
 
 
-def build_command(prefix, model_path, port, layers, mmproj=None, args=None):
-    """Build llama-server command. Base flags added only if not already in *args*."""
+def build_command(prefix, model_path, port, args):
+    """Build llama-server command. Model, mmproj, host, port added only if not in *args*."""
     cmd = list(prefix) + [FLAGS["model"], str(model_path)]
-    if mmproj:
-        cmd += [FLAGS["mmproj"], str(mmproj)]
-    args = list(args or [])
+    cmd += [FLAGS["mmproj"], str(args[0])] if args and args[0] == "--mmproj" else []
     typed = {a.split("=", 1)[0] for a in args if a.startswith("-")}
-    ctx_val, ngl_val = None, None
-    for _name, values in layers:
-        if "ctx_size" in values and ctx_val is None:
-            ctx_val = values["ctx_size"]
-        if "gpu_layers" in values and ngl_val is None:
-            ngl_val = values["gpu_layers"]
-    if "--ctx-size" not in typed and ctx_val is not None:
-        cmd += [FLAGS["ctx_size"], str(ctx_val)]
-    if "--gpu-layers" not in typed and ngl_val is not None:
-        cmd += [FLAGS["gpu_layers"], str(ngl_val)]
     if "--host" not in typed:
         cmd += [FLAGS["host"], "127.0.0.1"]
     if "--port" not in typed:
         cmd += [FLAGS["port"], str(port)]
-    return cmd + args
+    return cmd + list(args)
 
 
 def free_port() -> int:
@@ -83,24 +71,22 @@ class ModelServer:
         except OSError:
             return ""
 
-    def start(self, model_path, layers=None, mmproj=None, custom_args="",
-              key=None, label=None, args=None):
-        """Start llama-server. *layers* is [(name, {setting_id: value}), ...]."""
+    def start(self, model_path, port=None, args=None, key=None, label=None):
+        """Start llama-server. *args* is the full list of flags from build_args."""
         with self._lock:
             if self._proc is not None and self._proc.poll() is None:
                 raise ValueError("A model is already running. Stop it first.")
             if not Path(model_path).is_file():
                 raise ValueError(f"Model file not found: {model_path}")
             prefix, cwd = self.launcher()
-            extra = shlex.split(custom_args, posix=(os.name != "nt")) if custom_args.strip() else []
-            final_args = list(args) if args else extra
+            args = list(args or [])
             port = free_port()
-            cmd = build_command(prefix, model_path, port, layers, mmproj, final_args)
+            cmd = build_command(prefix, model_path, port, args)
             # Use caller's --port if present
-            for i, a in enumerate(final_args):
-                if a == "--port" and i + 1 < len(final_args):
+            for i, a in enumerate(args):
+                if a == "--port" and i + 1 < len(args):
                     try:
-                        port = int(final_args[i + 1])
+                        port = int(args[i + 1])
                     except ValueError:
                         pass
                     break
@@ -117,13 +103,19 @@ class ModelServer:
                 self._close_log()
                 self._s = dict(self._blank(), state="error", message="Could not start llama-server", error=str(exc))
                 raise ValueError(str(exc)) from exc
-            # Extract ctx/gpu_layers from layers for status display
+            # Extract ctx/gpu_layers from args for status display
             ctx_val, ngl_val = None, None
-            for _name, values in (layers or []):
-                if "ctx_size" in values and ctx_val is None:
-                    ctx_val = values["ctx_size"]
-                if "gpu_layers" in values and ngl_val is None:
-                    ngl_val = values["gpu_layers"]
+            for i, a in enumerate(args):
+                if a == "--ctx-size" and i + 1 < len(args):
+                    try:
+                        ctx_val = int(args[i + 1])
+                    except ValueError:
+                        pass
+                elif a == "--gpu-layers" and i + 1 < len(args):
+                    try:
+                        ngl_val = int(args[i + 1])
+                    except ValueError:
+                        pass
             self._gen += 1
             self._s = dict(self._blank(), state="starting",
                            message=f"Loading {label or Path(model_path).name}…",
