@@ -44,6 +44,16 @@ class BuildCommandTests(unittest.TestCase):
         cmd = server.build_command(["x"], "m", 8080, [])
         self.assertNotIn("--ctx-size", cmd)
 
+    def test_mmproj_in_command_exactly_once(self):
+        """Loading a quant with an mmproj file puts --mmproj in the command exactly once."""
+        cmd = server.build_command(
+            ["llama-server.exe"], "m.gguf", 8080,
+            ["--mmproj", "models/mmproj.gguf", "--ctx-size", "4096"]
+        )
+        self.assertEqual(cmd.count("--mmproj"), 1)
+        idx = cmd.index("--mmproj")
+        self.assertEqual(cmd[idx + 1], "models/mmproj.gguf")
+
 
 class ServerTests(unittest.TestCase):
     def setUp(self):

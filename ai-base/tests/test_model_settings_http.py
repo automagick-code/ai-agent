@@ -19,6 +19,8 @@ class ModelSettingsHttpTests(unittest.TestCase):
         cls.models = Path(cls.tmp.name) / "Models"
         snap = cls.models / "hub" / "models--unsloth--Demo-7B-GGUF" / "snapshots" / "abc"
         make_gguf(snap / "Demo-7B-Q4_K_M.gguf", arch="qwen3", ctx=32768, pad=100)
+        snap2 = cls.models / "hub" / "models--unsloth--Other-7B-GGUF" / "snapshots" / "def"
+        make_gguf(snap2 / "Other-7B-Q4_K_M.gguf", arch="qwen3", ctx=32768, pad=100)
         cls.app = App(cls.base, launcher=lambda: (FAKE_PREFIX, None))
         cls.app.settings.update(models_dir=str(cls.models))
         cls.srv = make_server(cls.app)
@@ -131,6 +133,21 @@ class ModelSettingsHttpTests(unittest.TestCase):
         status, data = self._call("/api/config/clear", {"scope": "app", "id": "nonexistent"})
         self.assertEqual(status, 200)
         self.assertTrue(data["ok"])
+
+    def test_custom_text_isolated_between_quants(self):
+        """Custom text saved for one quant shows in its preview, not another's."""
+        key_a = "unsloth/Demo-7B-GGUF::Q4_K_M"
+        key_b = "unsloth/Other-7B-GGUF::Q4_K_M"
+        # Save custom text for quant A (custom scope stores per-quant)
+        self._call("/api/config/value", {"scope": "custom", "quant": key_a, "id": "ctx_size", "value": "--jinja"})
+        # Preview for A should include --jinja from custom text
+        status, data = self._call(f"/api/config/preview?quant={key_a}")
+        self.assertEqual(status, 200)
+        self.assertIn("--jinja", data["command"])
+        # Preview for B should NOT include --jinja (custom saved only for A)
+        status, data = self._call(f"/api/config/preview?quant={key_b}")
+        self.assertEqual(status, 200)
+        self.assertNotIn("--jinja", data["command"])
 
 
 if __name__ == "__main__":

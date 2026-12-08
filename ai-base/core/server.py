@@ -24,7 +24,6 @@ FLAGS = {"model": "--model", "host": "--host", "port": "--port", "ctx_size": "--
 def build_command(prefix, model_path, port, args):
     """Build llama-server command. Model, mmproj, host, port added only if not in *args*."""
     cmd = list(prefix) + [FLAGS["model"], str(model_path)]
-    cmd += [FLAGS["mmproj"], str(args[0])] if args and args[0] == "--mmproj" else []
     typed = {a.split("=", 1)[0] for a in args if a.startswith("-")}
     if "--host" not in typed:
         cmd += [FLAGS["host"], "127.0.0.1"]

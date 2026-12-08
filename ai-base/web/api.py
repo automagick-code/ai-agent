@@ -191,9 +191,6 @@ def api_set_value(app, req):
     scope = str(b.get("scope", "app"))
     if scope not in ("app", "quants", "custom"):
         raise ValueError("scope must be 'app', 'quants', or 'custom'")
-    entry_id = str(b.get("id", ""))
-    if not entry_id:
-        raise ValueError("id is required")
 
     mc = app.model_config
     value = b.get("value")
@@ -206,11 +203,35 @@ def api_set_value(app, req):
         data = mc._data()
         qscope = data.setdefault("quants", {}).setdefault(quant_key, {})
         if isinstance(qscope, dict):
-            qscope[entry_id] = value
+            qscope[b.get("id", "")] = value
         mc._save(data)
         return {"ok": True}
 
-    catalog_entries = ALL_CATALOG if scope in ("app", "custom") else None
+    if scope == "custom":
+        quant_key = str(b.get("quant", ""))
+        if not quant_key:
+            raise ValueError("quant key is required for 'custom' scope")
+        entry_id = str(b.get("id", ""))
+        # Saving empty text clears the entry.
+        if value is None or (isinstance(value, str) and value.strip() == ""):
+            data = mc._data()
+            custom = data.get("custom", {})
+            if isinstance(custom, dict):
+                qscope = custom.get(quant_key)
+                if isinstance(qscope, dict):
+                    qscope.pop(entry_id, None)
+                    if not qscope:
+                        custom.pop(quant_key, None)
+            mc._save(data)
+            return {"ok": True}
+        catalog_entries = ALL_CATALOG
+        mc.set_value(scope, quant_key, value, catalog_entries)
+        return {"ok": True}
+
+    catalog_entries = ALL_CATALOG if scope == "app" else None
+    entry_id = str(b.get("id", ""))
+    if not entry_id:
+        raise ValueError("id is required")
     mc.set_value(scope, entry_id, value, catalog_entries)
     return {"ok": True}
 
@@ -221,9 +242,6 @@ def api_clear_value(app, req):
     scope = str(b.get("scope", "app"))
     if scope not in ("app", "quants", "custom"):
         raise ValueError("scope must be 'app', 'quants', or 'custom'")
-    entry_id = str(b.get("id", ""))
-    if not entry_id:
-        raise ValueError("id is required")
 
     mc = app.model_config
 
@@ -231,6 +249,7 @@ def api_clear_value(app, req):
         quant_key = str(b.get("quant", ""))
         if not quant_key:
             raise ValueError("quant key is required for 'quants' scope")
+        entry_id = str(b.get("id", ""))
         data = mc._data()
         qscope = data.get("quants", {}).get(quant_key)
         if isinstance(qscope, dict):
@@ -238,6 +257,25 @@ def api_clear_value(app, req):
         mc._save(data)
         return {"ok": True}
 
+    if scope == "custom":
+        quant_key = str(b.get("quant", ""))
+        if not quant_key:
+            raise ValueError("quant key is required for 'custom' scope")
+        entry_id = str(b.get("id", ""))
+        data = mc._data()
+        custom = data.get("custom", {})
+        if isinstance(custom, dict):
+            qscope = custom.get(quant_key)
+            if isinstance(qscope, dict):
+                qscope.pop(entry_id, None)
+                if not qscope:
+                    custom.pop(quant_key, None)
+        mc._save(data)
+        return {"ok": True}
+
+    entry_id = str(b.get("id", ""))
+    if not entry_id:
+        raise ValueError("id is required")
     mc.clear_value(scope, entry_id)
     return {"ok": True}
 
