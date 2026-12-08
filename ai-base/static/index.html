@@ -17,6 +17,7 @@
       <button class="nav-item active" data-view="chat">Chat</button>
       <button class="nav-item" data-view="models">Models</button>
       <button class="nav-item" data-view="settings">Settings</button>
+      <button class="nav-item" data-view="model-settings">Model Settings</button>
     </nav>
     <div class="side-label">Recent chats</div>
     <div id="chatList" class="chat-list"></div>
@@ -69,6 +70,22 @@
             <small>The longest single reply the model may write.</small></label>
           <div class="row"><button class="btn primary" type="submit">Save</button><span id="settingsMsg" class="muted"></span></div>
         </form>
+      </div>
+    </section>
+
+    <section id="view-model-settings" class="view hidden scroll">
+      <div class="page">
+        <h1>Model Settings</h1>
+        <p class="muted small">Per-model, per-quant settings from the catalog. Context group only.</p>
+        <div class="ms-selector-row">
+          <label>Model
+            <select id="msSelector"><option value="">All models</option></select>
+          </label>
+          <label>Quant
+            <select id="msQuantSel" class="hidden"></select>
+          </label>
+        </div>
+        <div id="msRows" class="ms-rows"></div>
       </div>
     </section>
   </main>

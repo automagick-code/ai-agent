@@ -95,3 +95,11 @@ def reset_config_for_test() -> None:
     """Remove the singleton (for tests that need a fresh store)."""
     global _config
     _config = None
+    # Clean the default store file if it exists, to avoid stale data between tests
+    try:
+        from pathlib import Path
+        path = Path("config/model_settings.json")
+        if path.exists():
+            path.write_text("{}\n")
+    except Exception:
+        pass

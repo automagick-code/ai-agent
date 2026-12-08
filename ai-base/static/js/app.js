@@ -3,8 +3,9 @@ import { api, beaconClosed, fmt, $ } from "./api.js";
 import * as models from "./models.js";
 import * as chat from "./chat.js";
 import * as settings from "./settings.js";
+import * as modelSettings from "./model_settings.js";
 
-const views = { chat, models, settings };
+const views = { chat, models, settings, "model-settings": modelSettings };
 let state = null;
 
 export function showView(name) {

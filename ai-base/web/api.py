@@ -11,6 +11,7 @@ from typing import Any, Iterator
 from core import catalog, chat as chat_mod
 from core.command import build_args, preview
 from core.model_config import get_config
+from core.resolve import resolve
 
 
 class ApiError(Exception):
@@ -129,7 +130,7 @@ def _resolve_value(entry_id: str, quant_key: str) -> dict[str, Any]:
     if entry is None:
         return {"value": None, "source": "unknown"}
     layers = mc.layers(quant_key)
-    return _resolve(entry, layers, {})
+    return resolve(entry, layers, {})
 
 
 def api_get_catalog(app, req):
@@ -148,7 +149,12 @@ def api_get_values(app, req):
     for entry_id in sorted(ALL_IDS):
         resolved = _resolve_value(entry_id, quant_key)
         raw = mc.get_value("app", entry_id)
-        qraw = mc.get_value("quants", {}).get(quant_key, {}).get(entry_id) if isinstance(mc.get_value("quants", {}), dict) else None
+        qraw = None
+        raw_quants = mc._data().get("quants", {})
+        if isinstance(raw_quants, dict):
+            qscope = raw_quants.get(quant_key)
+            if isinstance(qscope, dict):
+                qraw = qscope.get(entry_id)
         result.append({
             "id": entry_id,
             "value": resolved["value"],
@@ -171,7 +177,20 @@ def api_set_value(app, req):
 
     mc = get_config()
     value = b.get("value")
-    catalog_entries = ALL_CATALOG if scope in ("app", "quants") else None
+
+    if scope == "quants":
+        quant_key = str(b.get("quant", ""))
+        if not quant_key:
+            raise ValueError("quant key is required for 'quants' scope")
+        # Read existing quant dict, update this entry, save back
+        data = mc._data()
+        qscope = data.setdefault("quants", {}).setdefault(quant_key, {})
+        if isinstance(qscope, dict):
+            qscope[entry_id] = value
+        mc._save(data)
+        return {"ok": True}
+
+    catalog_entries = ALL_CATALOG if scope in ("app", "custom") else None
     mc.set_value(scope, entry_id, value, catalog_entries)
     return {"ok": True}
 
@@ -187,6 +206,18 @@ def api_clear_value(app, req):
         raise ValueError("id is required")
 
     mc = get_config()
+
+    if scope == "quants":
+        quant_key = str(b.get("quant", ""))
+        if not quant_key:
+            raise ValueError("quant key is required for 'quants' scope")
+        data = mc._data()
+        qscope = data.get("quants", {}).get(quant_key)
+        if isinstance(qscope, dict):
+            qscope.pop(entry_id, None)
+        mc._save(data)
+        return {"ok": True}
+
     mc.clear_value(scope, entry_id)
     return {"ok": True}
 

@@ -100,6 +100,22 @@ pre { background: #0a0c0f; border: 1px solid var(--line); border-radius: 8px; pa
 .form input:not([type=checkbox]) { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; outline: none; }
 .form input:focus { border-color: var(--accent); }
 .row { display: flex; gap: 12px; align-items: center; } .row.end { justify-content: flex-end; }
+
+/* Model settings */
+.ms-selector-row { display: flex; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+.ms-selector-row label { display: flex; flex-direction: column; gap: 4px; font-weight: 500; }
+.ms-selector-row select { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; outline: none; min-width: 200px; }
+.ms-selector-row select:focus { border-color: var(--accent); }
+.ms-rows { display: flex; flex-direction: column; gap: 16px; }
+.ms-row { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.ms-label { font-weight: 500; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.ms-help-btn { background: none; border: 1px solid var(--line); border-radius: 999px; width: 22px; height: 22px; padding: 0; cursor: pointer; color: var(--muted); font-size: 13px; flex-shrink: 0; }
+.ms-help-btn:hover { background: var(--panel2); color: var(--text); }
+.ms-check { display: flex; align-items: center; gap: 6px; font-weight: 500; margin-bottom: 8px; cursor: pointer; }
+.ms-ctrl { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.ms-ctrl input[type="text"], .ms-ctrl select { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; min-width: 160px; }
+.ms-ctrl input[type="text"]:focus, .ms-ctrl select:focus { border-color: var(--accent); }
+.ms-source { display: block; margin-top: 4px; }
 .dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 22px; width: min(480px, 92vw); }
 .dialog::backdrop { background: rgba(0, 0, 0, .62); }
 .offline { background: var(--err); color: #fff; text-align: center; padding: 8px; position: fixed; top: 0; left: 0; right: 0; z-index: 10; }
