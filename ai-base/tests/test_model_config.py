@@ -10,7 +10,7 @@ import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from core import catalog
-from core.model_config import ModelConfig, get_config, reset_config_for_test
+from core.model_config import ModelConfig
 
 
 CATALOG = catalog.settings(catalog.load())
@@ -27,12 +27,10 @@ def _make_store() -> tuple[ModelConfig, Path]:
 
 class AppValueTest(unittest.TestCase):
     def setUp(self):
-        reset_config_for_test()
         self.mc, self.sp = _make_store()
 
     def tearDown(self):
         self.sp.unlink(missing_ok=True)
-        reset_config_for_test()
 
     def test_set_and_get_app_value(self):
         """Setting an app-level value is persisted and returned."""
@@ -55,12 +53,10 @@ class AppValueTest(unittest.TestCase):
 
 class QuantOverrideTest(unittest.TestCase):
     def setUp(self):
-        reset_config_for_test()
         self.mc, self.sp = _make_store()
 
     def tearDown(self):
         self.sp.unlink(missing_ok=True)
-        reset_config_for_test()
 
     def test_quant_value_overrides_app(self):
         """Quant-specific value wins over app-level for the same id."""
@@ -87,12 +83,10 @@ class QuantOverrideTest(unittest.TestCase):
 
 class TwoQuantsSeparateTest(unittest.TestCase):
     def setUp(self):
-        reset_config_for_test()
         self.mc, self.sp = _make_store()
 
     def tearDown(self):
         self.sp.unlink(missing_ok=True)
-        reset_config_for_test()
 
     def test_two_quants_of_same_model_stay_separate(self):
         """Q4_K_M and F16 for the same model have independent values."""
@@ -120,12 +114,10 @@ class TwoQuantsSeparateTest(unittest.TestCase):
 
 class ClearValueTest(unittest.TestCase):
     def setUp(self):
-        reset_config_for_test()
         self.mc, self.sp = _make_store()
 
     def tearDown(self):
         self.sp.unlink(missing_ok=True)
-        reset_config_for_test()
 
     def test_clear_removes_key_from_store(self):
         """After clearing, the value is gone and defaults apply."""
@@ -157,12 +149,10 @@ class ClearValueTest(unittest.TestCase):
 
 class CustomScopeTest(unittest.TestCase):
     def setUp(self):
-        reset_config_for_test()
         self.mc, self.sp = _make_store()
 
     def tearDown(self):
         self.sp.unlink(missing_ok=True)
-        reset_config_for_test()
 
     def test_custom_scope_stores_text(self):
         """Custom scope stores arbitrary text without catalog validation."""

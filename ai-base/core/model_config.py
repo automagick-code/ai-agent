@@ -79,30 +79,3 @@ class ModelConfig:
             self._save(data)
 
 
-# Module-level singleton so web/api.py can import it directly.
-_model_config: ModelConfig | None = None
-
-
-def get_config(store_path: Path | None = None) -> ModelConfig:
-    """Return the singleton ModelConfig, creating it if needed."""
-    global _model_config
-    if _model_config is None:
-        _model_config = ModelConfig(store_path)
-    return _model_config
-
-# Public alias for direct import.
-model_config = get_config()
-
-
-def reset_config_for_test() -> None:
-    """Remove the singleton (for tests that need a fresh store)."""
-    global _config
-    _config = None
-    # Clean the default store file if it exists, to avoid stale data between tests
-    try:
-        from pathlib import Path
-        path = Path("config/model_settings.json")
-        if path.exists():
-            path.write_text("{}\n")
-    except Exception:
-        pass

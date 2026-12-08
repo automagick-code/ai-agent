@@ -11,7 +11,6 @@ from typing import Any, Iterator
 
 from core import catalog, chat as chat_mod
 from core.command import build_args, preview
-from core.model_config import get_config, model_config
 from core.resolve import resolve
 
 
@@ -61,7 +60,7 @@ def load(app, req):
     mmproj = quant["mmproj"] if b.get("use_mmproj") and quant.get("mmproj") else None
     if app.server.status()["state"] != "idle":
         app.server.stop()
-    layers = model_config.layers(quant["key"])
+    layers = app.model_config.layers(quant["key"])
     if custom_args:
         layers.append(("custom", {"_raw": custom_args}))
     app.server.start(quant["path"], layers=layers, mmproj=mmproj,
@@ -129,13 +128,12 @@ ALL_CATALOG = catalog.settings(catalog.load())
 ALL_IDS = {e["id"]: e for e in ALL_CATALOG}
 
 
-def _resolve_value(entry_id: str, quant_key: str) -> dict[str, Any]:
+def _resolve_value(entry_id: str, quant_key: str, model_config) -> dict[str, Any]:
     """Resolve one setting id through layers, returning {value, source}."""
-    mc = get_config()
     entry = ALL_IDS.get(entry_id)
     if entry is None:
         return {"value": None, "source": "unknown"}
-    layers = mc.layers(quant_key)
+    layers = model_config.layers(quant_key)
     return resolve(entry, layers, {})
 
 
@@ -150,10 +148,10 @@ def api_get_values(app, req):
     quant_key = str(req["query"].get("quant", ""))
     if not quant_key:
         raise ApiError(400, "quant query param is required")
-    mc = get_config()
+    mc = app.model_config
     result = []
     for entry_id in sorted(ALL_IDS):
-        resolved = _resolve_value(entry_id, quant_key)
+        resolved = _resolve_value(entry_id, quant_key, mc)
         raw = mc.get_value("app", entry_id)
         qraw = None
         raw_quants = mc._data().get("quants", {})
@@ -181,7 +179,7 @@ def api_set_value(app, req):
     if not entry_id:
         raise ValueError("id is required")
 
-    mc = get_config()
+    mc = app.model_config
     value = b.get("value")
 
     if scope == "quants":
@@ -211,7 +209,7 @@ def api_clear_value(app, req):
     if not entry_id:
         raise ValueError("id is required")
 
-    mc = get_config()
+    mc = app.model_config
 
     if scope == "quants":
         quant_key = str(b.get("quant", ""))
@@ -234,7 +232,7 @@ def api_preview(app, req):
     if not quant_key:
         raise ApiError(400, "quant query param is required")
 
-    mc = get_config()
+    mc = app.model_config
     layers = mc.layers(quant_key)
     # custom scope adds raw text entries
     custom_text = mc.get_value("custom", quant_key)

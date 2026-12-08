@@ -7,7 +7,6 @@ import urllib.request
 from pathlib import Path
 
 from core.app import App
-from core.model_config import reset_config_for_test
 from tests.helpers import FAKE_PREFIX, make_gguf
 from web.server import make_server
 
@@ -79,7 +78,6 @@ class ModelSettingsHttpTests(unittest.TestCase):
         self.assertGreater(len(values), 0)
 
     def test_set_and_clear_value(self):
-        reset_config_for_test()
         key = "unsloth/Demo-7B-GGUF::Q4_K_M"
         # Set an app-level value
         status, data = self._call("/api/config/value", {"scope": "app", "id": "ctx_size", "value": 8192})
@@ -100,7 +98,6 @@ class ModelSettingsHttpTests(unittest.TestCase):
         self.assertIsNone(ctx["value"])
 
     def test_set_quant_override_value(self):
-        reset_config_for_test()
         key = "unsloth/Demo-7B-GGUF::Q4_K_M"
         # Set a quant-level override (needs quant param)
         status, data = self._call("/api/config/value", {"scope": "quants", "quant": key, "id": "ctx_size", "value": 16384})
@@ -112,7 +109,6 @@ class ModelSettingsHttpTests(unittest.TestCase):
         self.assertIn(key, ctx.get("source", ""))
 
     def test_bad_value_is_refused(self):
-        reset_config_for_test()
         # ctx_size is int type with min=0; negative should fail
         status, data = self._call("/api/config/value", {"scope": "app", "id": "ctx_size", "value": -1})
         self.assertEqual(status, 400)
@@ -122,7 +118,6 @@ class ModelSettingsHttpTests(unittest.TestCase):
         self.assertEqual(status, 400)
 
     def test_preview_for_quant(self):
-        reset_config_for_test()
         key = "unsloth/Demo-7B-GGUF::Q4_K_M"
         # Set a value then preview
         self._call("/api/config/value", {"scope": "app", "id": "ctx_size", "value": 8192})
@@ -132,7 +127,6 @@ class ModelSettingsHttpTests(unittest.TestCase):
         self.assertIn("--ctx-size", data["command"])
 
     def test_clear_value_nonexistent(self):
-        reset_config_for_test()
         # Clearing a non-existent key should succeed silently
         status, data = self._call("/api/config/clear", {"scope": "app", "id": "nonexistent"})
         self.assertEqual(status, 200)
