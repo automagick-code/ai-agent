@@ -4,7 +4,7 @@ Updated 2026-11-26.
 
 ## Continue development or hand off to another agent
 
-Read [`CONTRIBUTING.md`](../CONTRIBUTING.md), [`AGENTS.md`](../AGENTS.md), and [`WORKFLOW.md`](WORKFLOW.md). Before edits, inspect Git status and the active [`task record`](tasks/README.md). The workflow requires a small scoped task, an incrementally updated record, appropriate checks, synchronized docs, a reviewed diff, and a focused Git commit. Keep incomplete owner checks explicit so another agent doesn't mistake source edits for verified behavior.
+Read [`CONTRIBUTING.md`](../CONTRIBUTING.md) and [`AGENTS.md`](../AGENTS.md). Before edits, inspect Git status and the active [`task record`](tasks/README.md). The workflow requires a small scoped task, an incrementally updated record, appropriate checks, synchronized docs, a reviewed diff, and a focused Git commit. Keep incomplete owner checks explicit so another agent doesn't mistake source edits for verified behavior.
 
 Every future capability should follow the shared CLI/GUI/help contract in [`CLI_GUI_PARITY.md`](CLI_GUI_PARITY.md). The project currently has a narrow model/resource-report CLI, not a general command-line agent interface.
 
@@ -51,7 +51,7 @@ The compile command checks syntax. The standard-library suite exercises request 
 
 ## Read-only model/resource report
 
-Run the same report service available from Settings → **Hardware & model**:
+Run the same report service available from Settings → **Model & server**:
 
 ```powershell
 .\python3152\python.exe .\main.py --report-resources --goal fit_headroom --reserve-percent 20 --format json

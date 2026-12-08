@@ -1,6 +1,6 @@
 # Model Runtime and Resource Management Design
 
-**Status:** Hardware/model scanning, model profiles, the executable-driven option catalog, typed option overrides, and command preview are implemented on **Model & server**. Goal-based automatic adjustment and validated apply/restart/rollback remain in progress.
+**Status:** Hardware/model scanning, model profiles, the curated settings list, typed option overrides, and command preview are implemented on **Model & server**. Goal-based automatic adjustment and validated apply/restart/rollback remain in progress.
 
 **Updated:** 2026-11-26
 **Owner priority:** Make the selected local model and its server load reliably, use available hardware effectively, and expose understandable settings before implementing the agent/task loop.
@@ -21,7 +21,7 @@ The page should have three related parts:
 
 1. **Model library and profile:** model discovery/selection; cached metadata, context ceiling, architecture/quantization details and profile freshness.
 2. **Hardware goal and budget:** live free GPU VRAM, host RAM, and disk observations; a goal such as GPU-only with an explicit headroom percentage, GPU plus CPU/RAM, or a bounded host-memory budget. The owner wants “use all available RAM” and “use up to N GiB” as configurable budget modes.
-3. **Complete llama-server option catalog:** enumerate every option supported by the *selected executable's* `--help`, including options that are read-only/action-only or not applicable to this model/backend. Show those in their proper state (available, unsupported, action-only, or disabled with a reason). Group by model loading and placement, context/KV cache, CPU, GPU/device split, memory/mmap, runtime behavior, networking/API, logging, and other options. Tooltips should explain behavior and constraints. Keep raw help text and option provenance available for diagnostics.
+3. **Curated settings list:** show only the configuration-relevant options for this model and backend, organized by category. Hide view-only and built-in-download commands. Show each option's state (available, unsupported, action-only, or disabled with a reason). Group by model loading and placement, context/KV cache, CPU, GPU/device split, memory/mmap, runtime behavior, networking/API, logging, and other options. Tooltips should explain behavior and constraints. Keep raw help text and option provenance available for diagnostics.
 
 Every editable option must map through one typed schema to: its exact server flag, value kind, allowed values or validated range when known, default, help/tooltip, dependencies, applicability, memory effects if understood, and whether changing it requires restarting the owned server. Do not invent a minimum/maximum when llama.cpp does not publish one; show the runtime's own constraints or mark the range as unknown. The selected executable is the authority for support; upstream documentation is explanatory and versioned independently.
 
@@ -29,13 +29,13 @@ The owner wants a user-selected capacity goal to **automatically adjust all appl
 
 Do not imply that llama.cpp provides a hard generic RAM budget or SSD failover. GPU layer placement, CPU/MoE placement, cache types, context, and `--fit` targets are actual controls. `--fit` adjusts arguments that remain unset, so explicit values can constrain its choices. `--load-mode`/`--lazy-mode` and mmap change loading/page-residency behavior but do not create a predictable SSD memory tier or guarantee a RAM cap. Memory budgets therefore need honest estimated/soft-limit labels unless a runtime option truly enforces them. The exact bundled binary's `--help` and load logs must be inspected before any option is presented as supported. The official [llama.cpp server option reference](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) documents these option families and the `--fit` behavior; this app should additionally capture the local executable's help because supported flags vary by build.
 
-The report remains an estimate-only backend/probe foundation. Capacity controls are under Model & server, model header profiles are cached on discovery, and the configured executable's 268 current help options are visible/searchable there. Typed draft editors validate and persist overrides and provide a side-effect-free command preview. Goal-driven adjustment, explicit applicability/dependency states, and controlled apply/rollback remain future work.
+The report remains an estimate-only backend/probe foundation. Capacity controls are under Model & server, model header profiles are cached on discovery, and the curated settings list is visible/searchable there. Typed draft editors validate and persist overrides and provide a side-effect-free command preview. Goal-driven adjustment, explicit applicability/dependency states, and controlled apply/rollback remain future work.
 
 ## Small implementation sequence for the corrected direction
 
 1. Fix probe presentation and process launching: helper executables must run with Windows console windows suppressed; missing human-facing values should render as “Unavailable” or “Not set,” while machine-readable JSON may retain `null` with a reason.
 2. Move the hardware goal/capacity control into **Model & server** and remove its separate settings tab.
-3. Build a cached, model-on-discovery GGUF profile and an exact per-executable option catalog from `llama-server --help`/`--version`. Mark action-only options separately from server configuration flags.
+3. Build a cached, model-on-discovery GGUF profile and a curated settings list from `llama-server --help`/`--version`, filtered for configuration-relevant options only. Mark action-only options separately from server configuration flags.
 4. Render all discovered options in searchable/grouped advanced settings with help, choices/ranges, default, applicability, dependency state, and restart policy.
 5. Implement goal/budget recommendation as a preview that changes the typed settings profile and generated command; validate GPU-only and GPU+RAM cases against `llama-fit-params` and actual supported flags.
 6. Add apply/restart/readiness/rollback as its own goal after previews and candidate estimates are trustworthy. Add measured profile calibration later; estimates alone must never be described as guaranteed fits.
@@ -116,7 +116,7 @@ Every report has a schema version and one capture timestamp, then these sections
 
 1. **Hardware snapshot:** CPU, physical RAM total/available, disk capacity/free bytes, and one entry per GPU. Keep CUDA/llama.cpp and NVIDIA/OS memory readings as separate sourced observations; do not average them or silently discard one. Record source, sample time, device identity, totals, used/free memory, utilization if available, and process-level allocations when visible. A process list with no rows means “not reported,” not zero use.
 2. **Model profiles:** canonical path, file size, modification time, lightweight file identity, GGUF version, parser/version/status, model name, architecture, quantization metadata and tensor-type counts, metadata context limit, architecture dimensions relevant to memory, and any parser warnings. Cache metadata using file identity plus parser version; never hash multi-gigabyte weights on every launch just to identify a cached profile.
-3. **Runtime profile:** exact server and fit-tool paths, version/build/commit, selected backend/devices, configured launch settings, generated command preview, supported-option catalog revision, and any inspection errors. “Not checked” differs from “unsupported.”
+3. **Runtime profile:** exact server and fit-tool paths, version/build/commit, selected backend/devices, configured launch settings, generated command preview, curated-settings list revision, and any inspection errors. “Not checked” differs from “unsupported.”
 4. **Candidate estimates:** model, quantization, context, parallel slots, placement/offload, cache/batch choices, fit target/reserve, exact fitter arguments/output, and per-device model/context/compute/total estimates. Include external occupancy, usable-after-reserve estimate, fit band, and known conflict notes for each tier separately. Keep an absent RAM or VRAM estimate null with a reason; never present it as zero.
 5. **Goal result:** one of `fit_headroom`, `speed_memory`, or `maximum_safe_context`, plus ranked candidates only when the evidence supports that ranking. Fit/headroom uses the selected reserve and limits each tier independently. Maximum context is bounded by the model metadata, supported runtime range, owner ceiling, and per-tier estimate. Speed/memory uses comparable measured prompt-processing and generation performance; before those measurements exist, return `insufficient_measurements` for speed rank while still showing the memory comparison.
 6. **Confidence and provenance:** every displayed value is tagged `configured`, `metadata`, `measured`, `estimated`, `inferred`, or `unavailable`, with its source and time. Confidence is `high`, `medium`, `low`, or `unknown` with concrete reasons (for example, conflicting free-memory probes, parser not cross-checked, or no matching benchmark), never an unexplained score.
@@ -275,7 +275,7 @@ When a model is added/selected, inspect metadata without loading inference weigh
 
 Keep the raw metadata alongside normalized known fields. Unknown architectures and missing keys remain visible; never fabricate a value. Profile identity should use file path/size/time plus metadata initially; compute a full content hash only on user request or when background cost is acceptable.
 
-### C. Typed server option catalog
+### C. Curated settings list
 
 One registry is the source of truth for both CLI and GUI controls. Each option has:
 
@@ -367,7 +367,7 @@ Only after a known-good model/runtime profile is available, proceed to the exist
 
 Every benchmark/profile should record model fingerprint, server build, settings, hardware snapshot, startup time, prompt tokens and processing time, generated tokens and generation time, peak/resident VRAM and RAM, context/slot count, errors, and qualitative outcome. Do not compare numbers across different quantizations, prompt lengths, context/slot settings, or backends without labeling the difference.
 
-The settings GUI and CLI must both expose the same option catalog and help. Each setting shows its valid range/choices, current value/source, whether it is passable in this build, and whether applying it requires a restart. A generated command and last server log excerpt belong in diagnostics. Keep a reset-to-recommended and revert-to-last-known-good path.
+The settings GUI and CLI must both expose the same curated settings list and help. Each setting shows its valid range/choices, current value/source, whether it is passable in this build, and whether applying it requires a restart. A generated command and last server log excerpt belong in diagnostics. Keep a reset-to-recommended and revert-to-last-known-good path.
 
 ## Decisions and recommendations still needing owner input
 

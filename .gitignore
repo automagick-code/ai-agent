@@ -25,3 +25,6 @@ Models/
 
 # --- llama.cpp runtime ---
 runtime/
+
+# --- agent_memory data ---
+agent_memory/data/

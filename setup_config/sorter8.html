@@ -1,0 +1,930 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>llama.cpp Flag Organizer</title>
+<style>
+  body {
+    font-family: system-ui, sans-serif;
+    margin: 20px;
+    background: #f4f5f7;
+  }
+
+  #toolbar {
+    margin-bottom: 12px;
+  }
+
+  button {
+    padding: 6px 12px;
+    margin-right: 8px;
+  }
+
+  .tree {
+    background: #fff;
+    padding: 12px;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.1);
+  }
+
+  details {
+    margin-left: 16px;
+  }
+
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding: 4px;
+  }
+
+  .cat {
+    border: 1px dashed #aaa;
+    border-radius: 6px;
+    padding: 6px;
+    margin: 4px 0;
+    min-height: 30px;
+  }
+
+  .cat.dragover {
+    background: #e0f0ff;
+    border-color: #39f;
+  }
+
+  .cat-title {
+    cursor: grab;
+  }
+
+  .catnum {
+    color: #666;
+    font-size: 12px;
+    margin-left: 6px;
+  }
+
+  .flag {
+    display: inline-flex;
+    align-items: center;
+    background: #eef;
+    padding: 2px 8px;
+    margin: 2px;
+    border-radius: 4px;
+    cursor: grab;
+    font-family: monospace;
+    font-size: 13px;
+  }
+
+  .flag:hover {
+    background: #dde;
+  }
+
+  .flag.advanced {
+    background: #ffe9c7;
+    border: 1px solid #e0a800;
+  }
+
+  .flag input[type="checkbox"] {
+    margin-left: 6px;
+    cursor: pointer;
+  }
+
+  .flag-actions {
+    margin-left: 6px;
+  }
+
+  .flag-actions button {
+    padding: 0 4px;
+    margin-right: 2px;
+  }
+
+  .cat-actions {
+    margin-left: 8px;
+    font-size: 12px;
+  }
+
+  .cat-actions button {
+    padding: 2px 6px;
+    margin-right: 4px;
+  }
+</style>
+</head>
+<body>
+
+<div id="toolbar">
+  <input type="file" id="file" accept=".csv">
+  <button id="addCat">Add Category</button>
+  <button id="save">Save</button>
+  <button id="export">Download CSV</button>
+  <button id="reset">Reset</button>
+</div>
+
+<div id="addForm" style="display:none; margin-bottom:12px">
+  Parent:
+  <select id="parentSel">
+    <option value="">None (new root)</option>
+  </select>
+
+  Name:
+  <input id="catName">
+
+  <button id="confirmAdd">Add</button>
+</div>
+
+<div id="tree" class="tree"></div>
+
+<script>
+let rows = [];
+let categories = new Set();
+let expanded = new Set();
+let flagOrder = [];
+let categoryOrder = [];
+
+function parseCSV(text) {
+  const parsed = [];
+  let currentRow = [];
+  let currentField = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+
+    if (inQuotes) {
+      if (char === '"' && text[i + 1] === '"') {
+        currentField += '"';
+        i++;
+      } else if (char === '"') {
+        inQuotes = false;
+      } else {
+        currentField += char;
+      }
+    } else {
+      if (char === '"') {
+        inQuotes = true;
+      } else if (char === ',') {
+        currentRow.push(currentField);
+        currentField = '';
+      } else if (char === '\n') {
+        currentRow.push(currentField);
+        parsed.push(currentRow);
+        currentRow = [];
+        currentField = '';
+      } else if (char === '\r') {
+        // Ignore carriage returns.
+      } else {
+        currentField += char;
+      }
+    }
+  }
+
+  if (currentField || currentRow.length) {
+    currentRow.push(currentField);
+    parsed.push(currentRow);
+  }
+
+  return parsed;
+}
+
+function parsePath(path) {
+  return path
+    .split('>')
+    .map(part => part.trim())
+    .filter(Boolean);
+}
+
+function normalizePath(path) {
+  return parsePath(path).join(' > ');
+}
+
+function loadCSV(text) {
+  const parsed = parseCSV(text);
+
+  if (!parsed.length) {
+    alert('The CSV file appears to be empty.');
+    return;
+  }
+
+  const header = parsed[0].map(headerName => headerName.trim());
+  const columnIndex = {};
+
+  header.forEach((name, index) => {
+    columnIndex[name] = index;
+  });
+
+  rows = parsed.slice(1)
+    .filter(row => row.length > 1)
+    .map(row => ({
+      flag: row[columnIndex.flag] || '',
+      aliases: row[columnIndex.aliases] || '',
+      long_description: row[columnIndex.long_description] || '',
+      short_description: row[columnIndex.short_description] || '',
+      category_num: row[columnIndex.category_num] || '',
+      category_path_default: row[columnIndex.category_path_default] || '',
+      env_var: row[columnIndex.env_var] || '',
+      advanced: row[columnIndex.advanced] || '',
+      comment: row[columnIndex.comment] || ''
+    }));
+
+  categories = new Set(
+    rows.map(row => normalizePath(row.category_path_default))
+  );
+
+  flagOrder = rows.map((row, index) => index);
+  categoryOrder = [...categories];
+
+  syncCategoryOrder();
+  rebuildCategoryOrderFromTree();
+
+  render();
+  saveState();
+}
+
+function syncCategoryOrder() {
+  rows.forEach(row => {
+    const parts = parsePath(row.category_path_default);
+
+    for (let i = 1; i <= parts.length; i++) {
+      const path = parts.slice(0, i).join(' > ');
+
+      if (!categoryOrder.includes(path)) {
+        categoryOrder.push(path);
+      }
+    }
+  });
+
+  categories = new Set(categoryOrder);
+}
+
+function rebuildCategoryOrderFromTree() {
+  const tree = buildTree();
+  const dfsOrder = [];
+
+  function walk(node, path) {
+    if (path) {
+      dfsOrder.push(path);
+    }
+
+    for (const [name, child] of node.children) {
+      walk(child, path ? path + ' > ' + name : name);
+    }
+  }
+
+  walk(tree, '');
+
+  categoryOrder = dfsOrder;
+  categories = new Set(categoryOrder);
+}
+
+function buildTree() {
+  const root = {
+    name: '',
+    children: new Map(),
+    flags: []
+  };
+
+  for (const path of categoryOrder) {
+    let node = root;
+
+    for (const part of parsePath(path)) {
+      if (!node.children.has(part)) {
+        node.children.set(part, {
+          name: part,
+          children: new Map(),
+          flags: []
+        });
+      }
+
+      node = node.children.get(part);
+    }
+  }
+
+  for (const index of flagOrder) {
+    const row = rows[index];
+    let node = root;
+
+    for (const part of parsePath(row.category_path_default)) {
+      if (!node.children.has(part)) {
+        node.children.set(part, {
+          name: part,
+          children: new Map(),
+          flags: []
+        });
+      }
+
+      node = node.children.get(part);
+    }
+
+    node.flags.push({
+      ...row,
+      idx: index
+    });
+  }
+
+  return root;
+}
+
+function render() {
+  const tree = buildTree();
+  const treeElement = document.getElementById('tree');
+
+  treeElement.innerHTML = '';
+
+  for (const [name, child] of tree.children) {
+    treeElement.appendChild(renderNode(child, name));
+  }
+}
+
+function renderNode(node, path) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'cat';
+  wrapper.dataset.path = path;
+
+  wrapper.addEventListener('dragover', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    wrapper.classList.add('dragover');
+  });
+
+  wrapper.addEventListener('dragleave', event => {
+    event.stopPropagation();
+    wrapper.classList.remove('dragover');
+  });
+
+  wrapper.addEventListener('drop', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    wrapper.classList.remove('dragover');
+
+    const data = event.dataTransfer.getData('text/plain');
+
+    if (!data) {
+      return;
+    }
+
+    if (data.startsWith('flag:')) {
+      const flagIndex = parseInt(data.slice(5), 10);
+
+      if (!isNaN(flagIndex) && rows[flagIndex]) {
+        const newPath = normalizePath(path);
+
+        rows[flagIndex].category_path_default = newPath;
+
+        if (!categoryOrder.includes(newPath)) {
+          categoryOrder.push(newPath);
+        }
+
+        categories.add(newPath);
+
+        rebuildCategoryOrderFromTree();
+        render();
+        saveState();
+      }
+    }
+
+    if (data.startsWith('cat:')) {
+      const oldPath = data.slice(4);
+
+      if (oldPath === path || path.startsWith(oldPath + ' > ')) {
+        return;
+      }
+
+      moveCategory(oldPath, path);
+    }
+  });
+
+  const details = document.createElement('details');
+
+  if (expanded.has(path)) {
+    details.open = true;
+  }
+
+  details.addEventListener('toggle', () => {
+    if (details.open) {
+      expanded.add(path);
+    } else {
+      expanded.delete(path);
+    }
+  });
+
+  const summary = document.createElement('summary');
+  summary.className = 'cat-title';
+  summary.draggable = true;
+  summary.textContent = node.name;
+
+  summary.addEventListener('dragstart', event => {
+    event.dataTransfer.setData('text/plain', 'cat:' + path);
+  });
+
+  const categoryNumber = document.createElement('span');
+  categoryNumber.className = 'catnum';
+  categoryNumber.textContent = getCategoryNumber(path);
+
+  summary.appendChild(categoryNumber);
+
+  const actions = document.createElement('span');
+  actions.className = 'cat-actions';
+
+  const upButton = document.createElement('button');
+  upButton.textContent = '▲';
+  upButton.addEventListener('click', () => {
+    moveCategoryUpDown(path, -1);
+  });
+
+  const downButton = document.createElement('button');
+  downButton.textContent = '▼';
+  downButton.addEventListener('click', () => {
+    moveCategoryUpDown(path, 1);
+  });
+
+  const deleteButton = document.createElement('button');
+  deleteButton.textContent = 'Delete';
+  deleteButton.addEventListener('click', () => {
+    deleteCategory(path);
+  });
+
+  actions.appendChild(upButton);
+  actions.appendChild(downButton);
+  actions.appendChild(deleteButton);
+
+  summary.appendChild(actions);
+
+  details.appendChild(summary);
+
+  const content = document.createElement('div');
+  details.appendChild(content);
+
+  wrapper.appendChild(details);
+
+  node.flags.forEach(flag => {
+    const actualRow = rows[flag.idx];
+
+    const flagElement = document.createElement('span');
+    flagElement.className = 'flag';
+    flagElement.draggable = true;
+    flagElement.textContent = actualRow.flag;
+    flagElement.title = actualRow.long_description;
+
+    if (actualRow.advanced === 't') {
+      flagElement.classList.add('advanced');
+    }
+
+    const advancedToggle = document.createElement('input');
+    advancedToggle.type = 'checkbox';
+    advancedToggle.checked = actualRow.advanced === 't';
+    advancedToggle.title = 'Toggle advanced';
+
+    advancedToggle.addEventListener('change', () => {
+      actualRow.advanced = advancedToggle.checked ? 't' : 'f';
+      flagElement.classList.toggle('advanced', advancedToggle.checked);
+      saveState();
+    });
+
+    flagElement.appendChild(advancedToggle);
+
+    const flagActions = document.createElement('span');
+    flagActions.className = 'flag-actions';
+
+    const flagUpButton = document.createElement('button');
+    flagUpButton.textContent = '▲';
+    flagUpButton.addEventListener('click', () => {
+      moveFlagUpDown(flag.idx, -1);
+    });
+
+    const flagDownButton = document.createElement('button');
+    flagDownButton.textContent = '▼';
+    flagDownButton.addEventListener('click', () => {
+      moveFlagUpDown(flag.idx, 1);
+    });
+
+    flagActions.appendChild(flagUpButton);
+    flagActions.appendChild(flagDownButton);
+
+    flagElement.appendChild(flagActions);
+
+    flagElement.addEventListener('dragstart', event => {
+      event.dataTransfer.setData('text/plain', 'flag:' + flag.idx);
+    });
+
+    content.appendChild(flagElement);
+  });
+
+  for (const [name, child] of node.children) {
+    content.appendChild(
+      renderNode(child, path + ' > ' + name)
+    );
+  }
+
+  return wrapper;
+}
+
+function getCategoryNumber(path) {
+  const normalizedPath = normalizePath(path);
+
+  for (const index of flagOrder) {
+    const row = rows[index];
+
+    if (
+      normalizePath(row.category_path_default) === normalizedPath &&
+      row.category_num
+    ) {
+      return row.category_num;
+    }
+  }
+
+  return '';
+}
+
+function deleteCategory(path) {
+  const normalizedPath = normalizePath(path);
+
+  const hasFlags = rows.some(row => {
+    return normalizePath(row.category_path_default) === normalizedPath;
+  });
+
+  if (hasFlags) {
+    alert('Move or delete the flags in this category first.');
+    return;
+  }
+
+  const isOwnOrDescendant = categoryPath => {
+    const normalizedCategoryPath = normalizePath(categoryPath);
+
+    return (
+      normalizedCategoryPath === normalizedPath ||
+      normalizedCategoryPath.startsWith(normalizedPath + ' > ')
+    );
+  };
+
+  categoryOrder = categoryOrder.filter(categoryPath => {
+    return !isOwnOrDescendant(categoryPath);
+  });
+
+  categories = new Set(categoryOrder);
+
+  render();
+  saveState();
+}
+
+function moveCategory(oldPath, newParent) {
+  const oldParts = parsePath(oldPath);
+  const categoryName = oldParts[oldParts.length - 1];
+
+  const newParts = newParent
+    ? [...parsePath(newParent), categoryName]
+    : [categoryName];
+
+  const newPath = newParts.join(' > ');
+
+  const updatedOrder = [];
+
+  categoryOrder.forEach(categoryPath => {
+    const categoryParts = parsePath(categoryPath);
+    const normalizedCategoryPath = normalizePath(categoryPath);
+    const normalizedOldPath = normalizePath(oldPath);
+
+    const isOwnOrDescendant =
+      normalizedCategoryPath === normalizedOldPath ||
+      categoryParts
+        .slice(0, oldParts.length)
+        .join(' > ') === normalizedOldPath;
+
+    let replacementPath;
+
+    if (isOwnOrDescendant) {
+      const suffixParts = categoryParts.slice(oldParts.length);
+      replacementPath = [...newParts, ...suffixParts].join(' > ');
+    } else {
+      replacementPath = normalizedCategoryPath;
+    }
+
+    if (!updatedOrder.includes(replacementPath)) {
+      updatedOrder.push(replacementPath);
+    }
+  });
+
+  categoryOrder = updatedOrder;
+  categories = new Set(categoryOrder);
+
+  rows.forEach(row => {
+    const rowParts = parsePath(row.category_path_default);
+    const normalizedRowPath = normalizePath(row.category_path_default);
+    const normalizedOldPath = normalizePath(oldPath);
+
+    const isOwnOrDescendant =
+      normalizedRowPath === normalizedOldPath ||
+      rowParts
+        .slice(0, oldParts.length)
+        .join(' > ') === normalizedOldPath;
+
+    if (isOwnOrDescendant) {
+      const suffixParts = rowParts.slice(oldParts.length);
+      row.category_path_default = [...newParts, ...suffixParts].join(' > ');
+    }
+  });
+
+  rebuildCategoryOrderFromTree();
+  render();
+  saveState();
+}
+
+function moveCategoryUpDown(path, direction) {
+  const normalizedPath = normalizePath(path);
+  const pathParts = parsePath(normalizedPath);
+  const parentPath = pathParts.slice(0, -1).join(' > ');
+
+  const siblings = categoryOrder.filter(categoryPath => {
+    const categoryParts = parsePath(categoryPath);
+    const categoryParent = categoryParts.slice(0, -1).join(' > ');
+
+    return categoryParent === parentPath;
+  });
+
+  const fromPosition = siblings.findIndex(categoryPath => {
+    return normalizePath(categoryPath) === normalizedPath;
+  });
+
+  if (fromPosition === -1) {
+    return;
+  }
+
+  const toPosition = fromPosition + direction;
+
+  if (toPosition < 0 || toPosition >= siblings.length) {
+    return;
+  }
+
+  const movedPath = normalizePath(siblings[fromPosition]);
+  const targetPath = normalizePath(siblings[toPosition]);
+
+  const isOwnOrDescendant = (categoryPath, rootPath) => {
+    return (
+      categoryPath === rootPath ||
+      categoryPath.startsWith(rootPath + ' > ')
+    );
+  };
+
+  const movedStart = categoryOrder.findIndex(categoryPath => {
+    return isOwnOrDescendant(categoryPath, movedPath);
+  });
+
+  const targetStart = categoryOrder.findIndex(categoryPath => {
+    return isOwnOrDescendant(categoryPath, targetPath);
+  });
+
+  let movedEnd = movedStart;
+
+  while (
+    movedEnd + 1 < categoryOrder.length &&
+    isOwnOrDescendant(categoryOrder[movedEnd + 1], movedPath)
+  ) {
+    movedEnd++;
+  }
+
+  let targetEnd = targetStart;
+
+  while (
+    targetEnd + 1 < categoryOrder.length &&
+    isOwnOrDescendant(categoryOrder[targetEnd + 1], targetPath)
+  ) {
+    targetEnd++;
+  }
+
+  const movedBlock = categoryOrder.slice(movedStart, movedEnd + 1);
+  const targetBlock = categoryOrder.slice(targetStart, targetEnd + 1);
+
+  const movedBlockSize = movedBlock.length;
+  const targetBlockSize = targetBlock.length;
+
+  const newOrder = [...categoryOrder];
+
+  if (direction === 1) {
+    // Moving down: moved category comes before target category.
+    newOrder.splice(movedStart, movedBlockSize);
+    newOrder.splice(targetStart - movedBlockSize, targetBlockSize);
+    newOrder.splice(movedStart, 0, ...targetBlock);
+    newOrder.splice(
+      targetStart - movedBlockSize + targetBlockSize,
+      0,
+      ...movedBlock
+    );
+  } else {
+    // Moving up: moved category comes after target category.
+    newOrder.splice(movedStart, movedBlockSize);
+    newOrder.splice(targetStart, targetBlockSize);
+    newOrder.splice(movedStart - targetBlockSize, 0, ...targetBlock);
+    newOrder.splice(targetStart, 0, ...movedBlock);
+  }
+
+  categoryOrder = newOrder;
+  categories = new Set(categoryOrder);
+
+  render();
+  saveState();
+}
+
+function moveFlagUpDown(flagIndex, direction) {
+  const categoryPath = normalizePath(rows[flagIndex].category_path_default);
+
+  const siblings = flagOrder.filter(index => {
+    return normalizePath(rows[index].category_path_default) === categoryPath;
+  });
+
+  const currentPosition = siblings.indexOf(flagIndex);
+
+  if (currentPosition === -1) {
+    return;
+  }
+
+  const newPosition = currentPosition + direction;
+
+  if (newPosition < 0 || newPosition >= siblings.length) {
+    return;
+  }
+
+  siblings.splice(
+    newPosition,
+    0,
+    siblings.splice(currentPosition, 1)[0]
+  );
+
+  const newFlagOrder = [];
+
+  for (const index of flagOrder) {
+    if (
+      normalizePath(rows[index].category_path_default) !== categoryPath
+    ) {
+      newFlagOrder.push(index);
+    }
+  }
+
+  siblings.forEach(index => {
+    newFlagOrder.push(index);
+  });
+
+  flagOrder = newFlagOrder;
+
+  render();
+  saveState();
+}
+
+function saveState() {
+  localStorage.setItem('llama_flags_state', JSON.stringify({
+    rows,
+    categories: [...categories],
+    flagOrder,
+    categoryOrder,
+    expanded: [...expanded]
+  }));
+}
+
+function restoreState() {
+  const saved = localStorage.getItem('llama_flags_state');
+
+  if (!saved) {
+    return false;
+  }
+
+  const state = JSON.parse(saved);
+
+  rows = state.rows || [];
+  categories = new Set(state.categories || []);
+  flagOrder = state.flagOrder || [];
+  categoryOrder = state.categoryOrder || [];
+  expanded = new Set(state.expanded || []);
+
+  syncCategoryOrder();
+  rebuildCategoryOrderFromTree();
+
+  render();
+
+  return true;
+}
+
+document.getElementById('file').addEventListener('change', event => {
+  const file = event.target.files[0];
+
+  if (!file) {
+    return;
+  }
+
+  const reader = new FileReader();
+
+  reader.onload = () => {
+    loadCSV(reader.result);
+  };
+
+  reader.readAsText(file);
+});
+
+document.getElementById('addCat').addEventListener('click', () => {
+  const form = document.getElementById('addForm');
+
+  form.style.display =
+    form.style.display === 'none' ? 'block' : 'none';
+
+  const parentSelect = document.getElementById('parentSel');
+  parentSelect.innerHTML = '';
+
+  const noneOption = document.createElement('option');
+  noneOption.value = '';
+  noneOption.textContent = 'None (new root)';
+
+  parentSelect.appendChild(noneOption);
+
+  for (const categoryPath of categoryOrder) {
+    const option = document.createElement('option');
+    option.value = categoryPath;
+    option.textContent = categoryPath;
+
+    parentSelect.appendChild(option);
+  }
+});
+
+document.getElementById('confirmAdd').addEventListener('click', () => {
+  const parent = document.getElementById('parentSel').value;
+  const name = document.getElementById('catName').value.trim();
+
+  if (!name) {
+    return;
+  }
+
+  const newPath = parent
+    ? normalizePath(parent) + ' > ' + name
+    : name;
+
+  if (!categoryOrder.includes(newPath)) {
+    categoryOrder.push(newPath);
+  }
+
+  categories.add(newPath);
+
+  rebuildCategoryOrderFromTree();
+  render();
+  saveState();
+
+  document.getElementById('addForm').style.display = 'none';
+  document.getElementById('catName').value = '';
+});
+
+document.getElementById('save').addEventListener('click', () => {
+  saveState();
+  alert('Saved.');
+});
+
+document.getElementById('reset').addEventListener('click', () => {
+  localStorage.removeItem('llama_flags_state');
+  alert('Saved state cleared. Load a CSV to start fresh.');
+});
+
+function getSortedRowsForExport() {
+  const tree = buildTree();
+  const sortedRows = [];
+
+  function walk(node) {
+    node.flags.forEach(flag => {
+      sortedRows.push(rows[flag.idx]);
+    });
+
+    for (const [name, child] of node.children) {
+      walk(child);
+    }
+  }
+
+  for (const [name, child] of tree.children) {
+    walk(child);
+  }
+
+  return sortedRows;
+}
+
+document.getElementById('export').addEventListener('click', () => {
+  const header =
+    'flag,aliases,long_description,short_description,category_num,category_path_default,env_var,advanced,comment\n';
+
+  const sortedRows = getSortedRowsForExport();
+
+  const lines = sortedRows.map(row => [
+    row.flag,
+    row.aliases,
+    row.long_description,
+    row.short_description,
+    row.category_num,
+    row.category_path_default,
+    row.env_var,
+    row.advanced,
+    row.comment
+  ].map(value => {
+    return '"' + (value || '').replace(/"/g, '""') + '"';
+  }).join(','));
+
+  const csv = header + lines.join('\n');
+
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const downloadLink = document.createElement('a');
+
+  downloadLink.href = URL.createObjectURL(blob);
+  downloadLink.download = 'llama_flags_sorted.csv';
+  downloadLink.click();
+});
+
+restoreState();
+</script>
+
+</body>
+</html>

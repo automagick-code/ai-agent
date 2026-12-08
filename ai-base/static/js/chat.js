@@ -1,0 +1,130 @@
+// Chat page. Conversations live in this browser's localStorage (guarded; the page works without it).
+import { sse, h, $ } from "./api.js";
+
+const KEY = "local-agent-chats-v1";
+let chats = loadChats();
+let activeId = chats[0]?.id || null;
+let busy = false;
+let abort = null;
+let ready = false;
+let nav = null;
+
+function loadChats() {
+  try { const v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+function saveChats() { try { localStorage.setItem(KEY, JSON.stringify(chats.slice(0, 50))); } catch { /* storage unavailable */ } }
+const active = () => chats.find((c) => c.id === activeId);
+
+export function init(api) {
+  nav = api;
+  $("composer").onsubmit = (e) => { e.preventDefault(); busy ? abort?.abort() : send(); };
+  $("input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); }
+  });
+  $("input").addEventListener("input", () => {
+    $("input").style.height = "auto";
+    $("input").style.height = Math.min($("input").scrollHeight, 200) + "px";
+  });
+  renderList();
+  renderMessages();
+  paintControls();
+}
+
+export function onShow() { $("input").focus(); }
+export function onState(s) { ready = s.server.state === "ready"; paintControls(); }
+
+export function newChat() {
+  if (!(active() && !active().messages.length)) {
+    const c = { id: String(Date.now()), title: "New chat", messages: [] };
+    chats.unshift(c);
+    activeId = c.id;
+    saveChats();
+  }
+  renderList();
+  renderMessages();
+  $("input").focus();
+}
+
+function paintControls() {
+  $("sendBtn").textContent = busy ? "Stop" : "Send";
+  $("sendBtn").disabled = !busy && !ready;
+  $("chatHint").textContent = ready || busy ? "" : "Load a model on the Models page to start chatting.";
+}
+
+function renderList() {
+  $("chatList").replaceChildren(...chats.map((c) => h("div", { class: "chat-item" + (c.id === activeId ? " active" : "") },
+    h("button", { class: "title", onclick: () => { activeId = c.id; renderList(); renderMessages(); nav?.showView("chat"); } }, c.title),
+    h("button", { class: "del", title: "Delete chat", onclick: () => deleteChat(c.id) }, "✕"))));
+}
+
+function deleteChat(id) {
+  chats = chats.filter((c) => c.id !== id);
+  if (activeId === id) activeId = chats[0]?.id || null;
+  saveChats();
+  renderList();
+  renderMessages();
+}
+
+function node(m) {
+  const body = [];
+  if (m.reasoning) body.push(h("details", { class: "think", open: !m.content && !m.error }, h("summary", {}, "Thinking"), h("div", { class: "think-text" }, m.reasoning)));
+  if (m.content) body.push(h("div", { class: "text" }, m.content));
+  if (m.error) body.push(h("div", { class: "error" }, m.error));
+  if (!body.length) body.push(h("div", { class: "muted" }, "…"));
+  return h("div", { class: "msg " + m.role }, h("div", { class: "role" }, m.role === "user" ? "You" : "Model"), body);
+}
+
+function renderMessages() {
+  const box = $("messages");
+  const c = active();
+  if (!c || !c.messages.length) {
+    box.replaceChildren(h("div", { class: "empty-chat" }, h("div", { class: "big" }, "How can I help?"),
+      h("div", {}, ready ? "Type a message below." : "Load a model first, then start typing.")));
+    return;
+  }
+  box.replaceChildren(...c.messages.map(node));
+  box.scrollTop = box.scrollHeight;
+}
+
+async function send() {
+  const text = $("input").value.trim();
+  if (!text || !ready) return;
+  if (!active()) newChat();
+  const c = active();
+  c.messages.push({ role: "user", content: text });
+  if (c.title === "New chat") c.title = text.slice(0, 40);
+  const reply = { role: "assistant", content: "", reasoning: "" };
+  c.messages.push(reply);
+  $("input").value = "";
+  $("input").style.height = "auto";
+  renderList();
+  renderMessages();
+  busy = true;
+  abort = new AbortController();
+  paintControls();
+  const history = c.messages.slice(0, -1).map(({ role, content }) => ({ role, content }));
+  let live = $("messages").lastElementChild;
+  const repaint = () => {
+    const fresh = node(reply);
+    live.replaceWith(fresh);
+    live = fresh;
+    $("messages").scrollTop = $("messages").scrollHeight;
+  };
+  try {
+    for await (const ev of sse("/api/chat", { messages: history }, abort.signal)) {
+      if (ev.type === "reasoning") reply.reasoning += ev.text;
+      else if (ev.type === "content") reply.content += ev.text;
+      else if (ev.type === "error") reply.error = ev.message;
+      repaint();
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") reply.error = e.message;
+  } finally {
+    busy = false;
+    abort = null;
+    if (!reply.content && !reply.reasoning && !reply.error) reply.content = "(no reply)";
+    saveChats();
+    repaint();
+    paintControls();
+  }
+}

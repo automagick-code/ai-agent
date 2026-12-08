@@ -57,6 +57,6 @@ Update a step's status before starting it and immediately after it completes. Ad
 
 - Completed: report contract and local model/runtime inventory.
 - Completed: application service, CLI, GUI report view, mocked endpoint coverage, and focused tests. Owner visual review is pending because launching this app automatically launches the configured model server.
-- Owner correction after this task: the separate **Hardware & model** report was not the intended settings experience. Capacity controls should be integrated into **Model & server**, and the destination is a full option catalog plus goal/budget-driven automatic adjustment. The report is only a reusable probe/CLI foundation.
-- Next recommended small goal: build model-on-discovery profile caching and an exact, versioned llama-server option catalog from the configured executable's own `--help`; see [`2026-11-26-integrated-llama-settings.md`](2026-11-26-integrated-llama-settings.md).
+- Owner correction after this task: the separate **Hardware & model** report was not the intended settings experience. Capacity controls should be integrated into **Model & server**, with a curated settings list organized by category plus goal/budget-driven automatic adjustment. The report is only a reusable probe/CLI foundation.
+- Next recommended small goal: build model-on-discovery profile caching and a curated settings list from the configured executable's own `--help`; see [`2026-11-26-integrated-llama-settings.md`](2026-11-26-integrated-llama-settings.md).
 - Commit: `adf678d` (`Add read-only model resource report`).

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="token" content="__TOKEN__">
+<title>Local Agent</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div id="offline" class="offline hidden">The app has stopped. You can close this window.</div>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><span class="logo">◈</span> Local Agent</div>
+    <button id="newChat" class="btn primary wide">＋ New chat</button>
+    <nav class="nav">
+      <button class="nav-item active" data-view="chat">Chat</button>
+      <button class="nav-item" data-view="models">Models</button>
+      <button class="nav-item" data-view="settings">Settings</button>
+    </nav>
+    <div class="side-label">Recent chats</div>
+    <div id="chatList" class="chat-list"></div>
+    <div class="side-foot"><button id="quitBtn" class="link">Quit and stop model</button></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button id="modelPicker" class="picker" title="Choose or load a model">
+        <span id="dot" class="dot idle"></span><span id="modelLabel">No model loaded</span><span class="caret">▾</span>
+      </button>
+      <span id="statusMsg" class="status-msg"></span>
+    </header>
+
+    <section id="view-chat" class="view">
+      <div id="messages" class="messages"></div>
+      <div id="chatHint" class="hint"></div>
+      <form id="composer" class="composer">
+        <textarea id="input" rows="1" placeholder="Message the model…"></textarea>
+        <button id="sendBtn" class="btn primary" type="submit">Send</button>
+      </form>
+    </section>
+
+    <section id="view-models" class="view hidden scroll">
+      <div class="page">
+        <div class="page-head"><h1>Models</h1><button id="rescan" class="btn">Rescan folder</button></div>
+        <p id="modelsDir" class="muted"></p>
+        <div id="warnings" class="warn hidden"></div>
+        <div id="modelList"></div>
+        <details id="logBox" class="log-box">
+          <summary>Server log</summary>
+          <pre id="logText"></pre>
+          <button id="logRefresh" class="btn small" type="button">Refresh log</button>
+        </details>
+      </div>
+    </section>
+
+    <section id="view-settings" class="view hidden scroll">
+      <div class="page">
+        <h1>Settings</h1>
+        <form id="settingsForm" class="form">
+          <label>Models folder
+            <input id="setModels" placeholder="Leave blank to auto-detect">
+            <small id="setModelsHint"></small></label>
+          <label>llama-server path
+            <input id="setServer" placeholder="Leave blank to auto-detect">
+            <small id="setServerHint"></small></label>
+          <label>Max response tokens
+            <input id="setMax" type="number" min="16" max="131072">
+            <small>The longest single reply the model may write.</small></label>
+          <div class="row"><button class="btn primary" type="submit">Save</button><span id="settingsMsg" class="muted"></span></div>
+        </form>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="loadDialog" class="dialog">
+  <form id="loadForm" class="form">
+    <h2 id="loadTitle">Load model</h2>
+    <label>Context length (tokens)
+      <input id="loadCtx" type="number" min="256" step="256">
+      <small id="loadCtxHint"></small></label>
+    <label>GPU layers
+      <input id="loadNgl" type="number" min="0" max="999">
+      <small>99 puts everything that fits on the GPU. Lower it to leave VRAM free; the rest runs on the CPU, which is slower.</small></label>
+    <label id="visionRow" class="check"><input id="loadVision" type="checkbox"> Enable image input (vision)</label>
+    <details><summary>Advanced</summary>
+      <label>Extra launch arguments
+        <input id="loadExtra" placeholder="e.g. --jinja">
+        <small>Passed to llama-server as typed. A full settings page comes later.</small></label>
+    </details>
+    <div id="loadError" class="error hidden"></div>
+    <div class="row end">
+      <button type="button" id="loadCancel" class="btn">Cancel</button>
+      <button type="submit" class="btn primary">Load model</button>
+    </div>
+  </form>
+</dialog>
+<script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

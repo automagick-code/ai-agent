@@ -22,8 +22,8 @@
 ## 2026-11-26 — Discover llama.cpp options from the configured server
 
 - Added a version-specific parser/cache for the configured executable's exact `--version` and `--help`, including all aliases, defaults, explicit ranges/choices, environment variables, and action-only commands.
-- Added an automatically loaded, searchable, grouped option catalog to **Model & server**. The current bundled build reports 268 options: 263 configurable flags and 5 action-only commands.
-- Helper inspections run with Windows console windows suppressed. The catalog has typed editors for supported values; goal-driven automatic adjustment is not implemented yet.
+- Added a curated, searchable, grouped settings list to **Model & server**. The current bundled build reports configuration-relevant flags organized by category: common settings first, advanced controls separately. Action-only and built-in-download commands are hidden from the default view.
+- Helper inspections run with Windows console windows suppressed. The settings list has typed editors for supported values; goal-driven automatic adjustment is not implemented yet.
 
 ## 2026-11-26 — Read-only model and hardware report
 

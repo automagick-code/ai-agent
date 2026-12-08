@@ -1,10 +1,23 @@
 # Roadmap
 
+## North star
+
+The product is a long-horizon orchestrator: an agent that plans, executes, resumes, delegates, incorporates feedback, and verifies work on the local machine. Everything before Phase 5 exists to make that core work reliably — model profiling, hardware-aware tuning, safe restart/rollback, and observable recovery. Broad tool quantity is secondary until this foundation proves out.
+
+## Product principles
+
+1. Standalone from Hermes: this app owns its server process and does not depend on or import Hermes at runtime.
+2. Local-first with provider neutrality: local llama.cpp is preferred; online planners/workers are allowed behind an adapter.
+3. Measured, not guessed: model capabilities, hardware capacity, and performance baselines drive tuning — no silent auto-tuning.
+4. Safe by default: server changes restart only the owned process; failures restore the last-known-good profile.
+5. Visible execution: task state, progress, and evidence are durable even when raw model reasoning is not available.
+6. Broad access, no per-action prompts: the eventual computer-control mode has no app-imposed sandbox (Windows UAC boundaries documented explicitly).
+
 Updated 2026-11-26. The owner clarified that model/runtime quality and hardware-aware loading come before agent orchestration. Later phases are proposals; distinguish them from implemented behavior.
 
 ## Cross-cutting delivery rule
 
-Every implementation goal follows [`docs/WORKFLOW.md`](WORKFLOW.md): plan in a task record, update steps as they change, run and record appropriate checks, update public-quality docs, review the diff, and make a focused commit. Every feature should follow [`docs/CLI_GUI_PARITY.md`](CLI_GUI_PARITY.md), so an agent has a command line and the owner has direct GUI control connected to the same behavior and help.
+Every implementation goal follows [`CONTRIBUTING.md`](../CONTRIBUTING.md): plan in a task record, update steps as they change, run and record appropriate checks, update public-quality docs, review the diff, and make a focused commit. Every feature should follow [`docs/CLI_GUI_PARITY.md`](CLI_GUI_PARITY.md), so an agent has a command line and the owner has direct GUI control connected to the same behavior and help.
 
 ## Phase 0 — dependable app shell and model lifecycle
 
@@ -29,14 +42,14 @@ The read-only report task is complete as a service/CLI/UI prototype. The owner c
 2. Inventory CPU, total/free RAM, GPU/backend/total/free VRAM, driver, process use, and disk free space through read-only probes.
 3. Extract current GGUF metadata into a normalized per-model profile while preserving raw and unknown fields.
 4. Integrate hardware capacity and model estimates into **Model & server**, rather than a separate settings destination.
-5. Build a per-executable typed option catalog for every discovered llama-server flag, including action-only, unavailable, and model/backend-inapplicable options; connect each configurable option to GUI help, validation, command generation, and restart policy.
+5. Build a curated settings list for configuration-relevant llama-server flags, organized by category; connect each configurable option to GUI help, validation, command generation, and restart policy.
 6. Cache GGUF metadata when a model is first discovered; refresh by file identity or explicit rescan.
 7. Add goal/budget-based recommendation previews that adjust supported options for GPU-only headroom or GPU plus a host-RAM budget, then later apply through owned-server restart/readiness/rollback.
 8. Record a repeatable baseline for load time, prompt processing, generation speed, peak RAM/VRAM, stable context, and instruction-following quality.
 
 **Initial boundary:** no silent auto-tuning or adaptive restarts until inventory and baseline are trustworthy.
 
-**Progress:** the shared read-only report backend and narrow CLI are implemented. Capacity controls now appear in **Model & server**, Windows probe processes are hidden, and missing values are human-readable. GGUF header profiles are cached at startup/discovery. A searchable catalog exposes all 268 options parsed from the current configured binary's help. Typed draft controls validate overrides against that binary, persist them, and preview the resulting launch command. Remaining work includes complete raw metadata values, explicit dependency/applicability states, goal-driven automatic changes, and validated apply/restart/rollback. The report is still estimate-only and low-confidence; it does not prove a fit.
+**Progress:** the shared read-only report backend and narrow CLI are implemented. Capacity controls now appear in **Model & server**, Windows probe processes are hidden, and missing values are human-readable. GGUF header profiles are cached at startup/discovery. A curated settings list organized by category is searchable with typed overrides that validate against the configured binary, persist them, and preview the resulting launch command. Remaining work includes complete raw metadata values, explicit dependency/applicability states, goal-driven automatic changes, and validated apply/restart/rollback. The report is still estimate-only and low-confidence; it does not prove a fit.
 
 **Exit gate:** exact model metadata, hardware snapshot, executable capabilities, effective launch profile, and baseline are inspectable and repeatable. Estimates and missing probes are labeled honestly.
 

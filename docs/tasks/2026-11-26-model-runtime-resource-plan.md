@@ -1,6 +1,6 @@
 # Task: Research and plan model runtime/resource management
 
-- **Status:** IN PROGRESS; server option catalog implementation started. Options are now categorized into logical groups with visibility controls, hidden flags have explanations, and default reasoning flags are applied. No inference or unsafe settings changes made.
+- **Status:** IN PROGRESS; curated settings list implementation started. Options are now categorized into logical groups with visibility controls, hidden flags have explanations, and default reasoning flags are applied. No inference or unsafe settings changes made.
 - **Owner request:** Before implementing agent logic, inspect model metadata and llama.cpp options; expose configurable flags with explanations, bounds/dependency state, hardware inventory, recommendation/Auto Adjust foundation, safe server restart, and eventually resource-aware CPU/RAM/GPU/SSD behavior. Research open-source precedents including Strata.
 - **Roadmap:** [`docs/ROADMAP.md`](../ROADMAP.md), Phases 1–4.
 - **Design:** [`docs/MODEL_RUNTIME_AND_RESOURCES.md`](../MODEL_RUNTIME_AND_RESOURCES.md).
@@ -10,7 +10,7 @@
 - [x] Search official llama.cpp documentation and open-source runtime/monitor projects.
 - [x] Identify whether Strata/StrataFlow are drop-in compatible and assess stated status/license.
 - [x] Separate metadata, context/KV, weights, host memory, GPU memory, and SSD streaming in the design.
-- [x] Propose a typed option catalog and GUI/CLI shared source of truth.
+- [x] Propose a curated settings list (typed option schema) and GUI/CLI shared source of truth.
 - [x] Define staged implementation and acceptance gates before agent logic.
 - [x] Begin read-only inventory; capture exact server build/device data and basic CPU/RAM/GPU/disk/model-file facts.
 - [x] Add first-pass estimate design for per-tier fit, explicit headroom, uncertainty, and calibration.
@@ -28,7 +28,7 @@
 - [ ] Owner chooses baseline quality/speed/context priority and a representative prompt set.
 - [ ] Add the read-only report CLI/GUI after metadata and reliable probe sources are selected.
 
-## Implementation details (server option catalog)
+## Implementation details (curated settings list)
 
 - The `server_capabilities.py` module now includes a comprehensive categorization system for llama.cpp flags:
   - **HIGH_VALUE_GROUPS**: 5 logical categories for common settings that users should easily access

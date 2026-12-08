@@ -50,7 +50,7 @@ Updated 2026-11-26. Revisit a decision when the owner changes direction or imple
 
 **Owner-confirmed direction:** build the ability to plan and execute dependent steps over long tasks, maintain durable state, incorporate feedback, delegate work, and verify outcomes before expanding secondary features.
 
-**Implementation is still open:** evaluation tasks, storage format, online provider method, and initial worker concurrency must be agreed with the owner. See `docs/PROJECT_BRIEF.md` and `docs/ROADMAP.md`.
+**Implementation is still open:** evaluation tasks, storage format, online provider method, and initial worker concurrency must be agreed with the owner. See `docs/ROADMAP.md`.
 
 ## Profile and tune the local model before building agent logic
 

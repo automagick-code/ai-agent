@@ -13,7 +13,7 @@ The user can see model connection and generation progress, change the active mod
 ## Scope and boundaries
 
 - In scope: root cause in server log, streaming chat, reasoning extraction/display, effort budget, bottom composer controls, server diagnostics, wizard exit, docs and checks.
-- Out of scope: long-horizon agent loop, general CLI, online provider, tools, memory, and broad server-option catalog.
+- Out of scope: long-horizon agent loop, general CLI, online provider, tools, memory, and broad server settings management.
 - Confirmed evidence: log shows a 4,096-token response ending `truncated = 1` after about 73.6 seconds, with no visible final answer recorded. The UI waits for the complete HTTP response before rendering and expects `message.content` only.
 - Owner verification: run the app, use the wizard exit, send a short prompt at Low effort, inspect the visible reasoning/final answer and connection port, then close the app and confirm the process stops.
 

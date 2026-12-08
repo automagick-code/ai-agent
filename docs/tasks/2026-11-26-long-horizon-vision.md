@@ -28,7 +28,7 @@ The project docs state one core success criterion, separate confirmed requiremen
 
 | Date/time | Step | Change/evidence | Files/interfaces |
 |---|---|---|---|
-| 2026-11-26 | 1–3 | Expanded project brief, resequenced roadmap, updated design decisions and future-agent instructions. | `docs/PROJECT_BRIEF.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md`, `AGENTS.md` |
+| 2026-11-26 | 1–3 | Expanded project brief, resequenced roadmap, updated design decisions and future-agent instructions. (Note: PROJECT_BRIEF.md was later merged into ROADMAP.md; WORKFLOW.md was merged into CONTRIBUTING.md.) | `docs/ROADMAP.md`, `docs/DECISIONS.md`, `AGENTS.md` |
 
 ## Verification
 

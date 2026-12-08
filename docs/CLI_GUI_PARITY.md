@@ -23,7 +23,7 @@ The CLI and GUI should call the same application services and use the same schem
 
 The report uses the same service from CLI and GUI. The CLI is intentionally narrow and does not yet expose general agent or project operations.
 
-The exact llama-server option catalog is visible/searchable under **Model & server** and comes from the configured executable's `--help`. Typed overrides are editable and validated in the GUI, persisted in per-machine settings, and shown in a side-effect-free command preview. CLI parity for option editing and goal-based auto-adjustment are not implemented yet.
+The curated settings list is visible/searchable under **Model & server** and comes from the configured executable's `--help`, filtered for configuration-relevant options. Typed overrides are editable and validated in the GUI, persisted in per-machine settings, and shown in a side-effect-free command preview. CLI parity for option editing and goal-based auto-adjustment are not implemented yet.
 
 Planned layers:
 

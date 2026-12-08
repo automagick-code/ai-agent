@@ -12,7 +12,7 @@ The read-only capacity estimator can also be called from the command line withou
 
 ## Current behavior and scope
 
-The default model is `Qwen3.5-9B-Q4_K_M.gguf` in `Models`. GGUF header metadata is read when model files are first discovered and cached in ignored per-machine settings; the selected model's architecture, context ceiling, and tensor summary appear in **Model & server**. The same page loads the configured llama-server's full option catalog, with search, help, defaults, supported choices/ranges, environment-variable names, and action-only flags. Typed draft controls can override supported options; values are validated against that executable, saved with the profile, and shown in a command preview before save/restart. Budget-based auto-adjustment and explicit model/backend dependency rules are next. The server binds to `127.0.0.1`, uses the project-local CUDA runtime, and writes output to `logs/llama-server.log`. Chat streams model-emitted reasoning and final text as separate visible sections. The app does not yet plan tasks, operate on project files, or manage projects.
+The default model is `Qwen3.5-9B-Q4_K_M.gguf` in `Models`. GGUF header metadata is read when model files are first discovered and cached in ignored per-machine settings; the selected model's architecture, context ceiling, and tensor summary appear in **Model & server**. The same page shows a curated list of configuration-relevant settings from the configured llama-server executable, organized by category with search, help, defaults, supported choices/ranges, environment-variable names, and restart notes. Typed draft controls can override supported options; values are validated against that executable, saved with the profile, and shown in a command preview before save/restart. Budget-based auto-adjustment and explicit model/backend dependency rules are next. The server binds to `127.0.0.1`, uses the project-local CUDA runtime, and writes output to `logs/llama-server.log`. Chat streams model-emitted reasoning and final text as separate visible sections. The app does not yet plan tasks, operate on project files, or manage projects.
 
 Qwen3.5 can generate reasoning tokens before a final answer. The **Effort** selector gives you control over that work and the interface shows reasoning as it arrives. Details and source links are in [Project status](PROJECT_STATUS.md).
 
@@ -20,11 +20,11 @@ Qwen3.5 can generate reasoning tokens before a final answer. The **Effort** sele
 
 - [Contributing and agent handoff](CONTRIBUTING.md): public-repository contributor entry point.
 - [Maintainer instructions](AGENTS.md): onboarding and rules for future coding agents.
-- [Incremental workflow](docs/WORKFLOW.md): small goals, step records, verification, commits, and rollback recovery.
+- [Incremental workflow](CONTRIBUTING.md): small goals, step records, verification, commits, and rollback recovery.
 - [CLI/GUI parity requirement](docs/CLI_GUI_PARITY.md): future mapping for commands, controls, saved state, and searchable help.
 - [Task records](docs/tasks/README.md): current work, templates, verification, and handoff status.
 - [Architecture](docs/ARCHITECTURE.md): launch, UI, API, server process, and argument mapping.
-- [Project brief](docs/PROJECT_BRIEF.md): purpose and product direction.
+- [Roadmap and principles](docs/ROADMAP.md): phased plan, north star, product principles, and open decisions.
 - [Project status](PROJECT_STATUS.md): implemented, partial, and unimplemented work.
 - [Roadmap](docs/ROADMAP.md): proposed next phases and completion gaps.
 - [Decisions](docs/DECISIONS.md): design choices and rationale.
