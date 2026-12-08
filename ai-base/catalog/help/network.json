@@ -1,0 +1,7 @@
+{
+ "host": "Sets which IP address(es) the server listens on. Default is usually \"localhost\" (only accessible from this computer). Change to \"0.0.0.0\" to allow connections from other computers on your network, or specify a specific IP like \"192.168.1.100\". Also accepts UNIX socket paths for local-only communication.",
+ "port": "Sets the port number the server listens on. Default is usually 8080. If you get a \"port already in use\" error, try a different number (like 8081 or 8082). The port is the \"door\" other programs use to connect to your AI server.",
+ "metrics": "Enables a Prometheus-compatible metrics endpoint at /metrics — exposes server statistics (requests per second, token throughput, error rates) in a format that monitoring tools like Grafana can consume. Useful for production deployments where you need to track server health.",
+ "rpc": "Enables RPC (Remote Procedure Call) mode — allows llama.cpp to connect to remote servers for model inference instead of running locally. Useful for distributed setups where the model runs on a different machine.",
+ "api_prefix": "Sets the URL prefix path that the API server responds to. For example, if you set `--api-prefix /v1`, then API endpoints become http://localhost:8080/v1/chat/completions instead of http://localhost:8080/chat/completions. Useful for compatibility with front-ends that expect a specific prefix."
+}

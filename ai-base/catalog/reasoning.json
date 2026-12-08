@@ -1,0 +1,7 @@
+{"title": "Reasoning", "order": 60, "settings": [
+  {"id": "reasoning_format", "label": "Reasoning format", "flag": "--reasoning-format", "type": "choice", "default_text": "auto", "env": ["LLAMA_ARG_THINK"], "choices": ["auto", "none", "deepseek", "deepseek-legacy"]},
+  {"id": "reasoning", "label": "Reasoning", "flag": "--reasoning", "type": "choice", "default_text": "auto", "aliases": ["-rea"], "env": ["LLAMA_ARG_REASONING"], "choices": ["auto", "on", "off"]},
+  {"id": "reasoning_effort", "label": "Reasoning effort", "flag": "--reasoning-effort", "type": "choice", "default_text": "default", "env": ["LLAMA_ARG_REASONING_EFFORT"], "choices": ["default", "minimal", "low", "medium", "high", "xhigh", "max"]},
+  {"id": "reasoning_budget", "label": "Thinking token budget", "flag": "--reasoning-budget", "type": "int", "default_text": "-1 (unlimited)", "env": ["LLAMA_ARG_THINK_BUDGET"], "min": -1},
+  {"id": "reasoning_preserve", "label": "Keep reasoning in history", "flag": "--reasoning-preserve", "type": "bool", "default_text": "on", "aliases": ["--no-reasoning-preserve"], "env": ["LLAMA_ARG_REASONING_PRESERVE"], "off_flag": "--no-reasoning-preserve"}
+]}

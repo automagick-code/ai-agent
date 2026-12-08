@@ -1,0 +1,9 @@
+{"title": "GPU / VRAM / MoE", "order": 20, "settings": [
+  {"id": "fit", "label": "Auto fit to memory", "flag": "--fit", "type": "choice", "default_text": "on", "aliases": ["-fit"], "env": ["LLAMA_ARG_FIT"], "choices": ["on", "off"]},
+  {"id": "fit_target", "label": "Fit margin (MiB)", "flag": "--fit-target", "type": "text", "default_text": "1024", "aliases": ["-fitt"], "env": ["LLAMA_ARG_FIT_TARGET"]},
+  {"id": "gpu_layers", "label": "GPU layers", "flag": "--gpu-layers", "type": "int", "default_text": "auto", "aliases": ["-ngl", "--n-gpu-layers"], "env": ["LLAMA_ARG_N_GPU_LAYERS"], "min": 0, "words": ["auto", "all"]},
+  {"id": "tensor_split", "label": "Split between GPUs", "flag": "--tensor-split", "type": "text", "default_text": "not set", "aliases": ["-ts"], "env": ["LLAMA_ARG_TENSOR_SPLIT"]},
+  {"id": "moe_cache_mib", "label": "MoE cache (MiB)", "flag": "--moe-cache-mib", "type": "int", "default_text": "0 (off)", "env": ["LLAMA_ARG_MOE_CACHE_MIB"], "min": 0},
+  {"id": "cpu_moe", "label": "Keep MoE experts on CPU", "flag": "--cpu-moe", "type": "switch", "default_text": "off", "aliases": ["-cmoe"], "env": ["LLAMA_ARG_CPU_MOE"]},
+  {"id": "moe_cache_cpu_share", "label": "MoE CPU share", "flag": "--moe-cache-cpu-share", "type": "float", "default_text": "0.0", "env": ["LLAMA_ARG_MOE_CACHE_CPU_SHARE"], "min": 0, "max": 1}
+]}

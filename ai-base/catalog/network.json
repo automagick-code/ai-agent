@@ -1,0 +1,7 @@
+{"title": "Network", "order": 70, "settings": [
+  {"id": "host", "label": "Listen address", "flag": "--host", "type": "text", "default_text": "127.0.0.1", "env": ["LLAMA_ARG_HOST"]},
+  {"id": "port", "label": "Port", "flag": "--port", "type": "int", "default_text": "picked by this app", "env": ["LLAMA_ARG_PORT"], "min": 1, "max": 65535},
+  {"id": "metrics", "label": "Metrics endpoint", "flag": "--metrics", "type": "switch", "default_text": "off", "env": ["LLAMA_ARG_ENDPOINT_METRICS"]},
+  {"id": "rpc", "label": "RPC servers", "flag": "--rpc", "type": "text", "default_text": "none", "env": ["LLAMA_ARG_RPC"]},
+  {"id": "api_prefix", "label": "API path prefix", "flag": "--api-prefix", "type": "text", "default_text": "none", "env": ["LLAMA_ARG_API_PREFIX"]}
+]}

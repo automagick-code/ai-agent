@@ -8,7 +8,9 @@ import threading
 from pathlib import Path
 from typing import Any, Iterator
 
-from core import chat as chat_mod
+from core import catalog, chat as chat_mod
+from core.command import build_args, preview
+from core.model_config import get_config
 
 
 class ApiError(Exception):
@@ -114,9 +116,104 @@ def quit_app(app, req):
     return {"status": "closing"}
 
 
+# --- per-quant model config routes ---
+
+ALL_CATALOG = catalog.settings(catalog.load())
+ALL_IDS = {e["id"]: e for e in ALL_CATALOG}
+
+
+def _resolve_value(entry_id: str, quant_key: str) -> dict[str, Any]:
+    """Resolve one setting id through layers, returning {value, source}."""
+    mc = get_config()
+    entry = ALL_IDS.get(entry_id)
+    if entry is None:
+        return {"value": None, "source": "unknown"}
+    layers = mc.layers(quant_key)
+    return _resolve(entry, layers, {})
+
+
+def api_get_catalog(app, req):
+    """Return the full settings catalog."""
+    groups = catalog.load()
+    return {"catalog": groups}
+
+
+def api_get_values(app, req):
+    """Return resolved values for every setting id for a given quant."""
+    quant_key = str(req["query"].get("quant", ""))
+    if not quant_key:
+        raise ApiError(400, "quant query param is required")
+    mc = get_config()
+    result = []
+    for entry_id in sorted(ALL_IDS):
+        resolved = _resolve_value(entry_id, quant_key)
+        raw = mc.get_value("app", entry_id)
+        qraw = mc.get_value("quants", {}).get(quant_key, {}).get(entry_id) if isinstance(mc.get_value("quants", {}), dict) else None
+        result.append({
+            "id": entry_id,
+            "value": resolved["value"],
+            "source": resolved["source"],
+            "app_raw": raw,
+            "quant_raw": qraw,
+        })
+    return {"values": result}
+
+
+def api_set_value(app, req):
+    """Set one setting value. body: {scope, id, value, quant?}."""
+    b = req["body"]
+    scope = str(b.get("scope", "app"))
+    if scope not in ("app", "quants", "custom"):
+        raise ValueError("scope must be 'app', 'quants', or 'custom'")
+    entry_id = str(b.get("id", ""))
+    if not entry_id:
+        raise ValueError("id is required")
+
+    mc = get_config()
+    value = b.get("value")
+    catalog_entries = ALL_CATALOG if scope in ("app", "quants") else None
+    mc.set_value(scope, entry_id, value, catalog_entries)
+    return {"ok": True}
+
+
+def api_clear_value(app, req):
+    """Clear one setting value. body: {scope, id, quant?}."""
+    b = req["body"]
+    scope = str(b.get("scope", "app"))
+    if scope not in ("app", "quants", "custom"):
+        raise ValueError("scope must be 'app', 'quants', or 'custom'")
+    entry_id = str(b.get("id", ""))
+    if not entry_id:
+        raise ValueError("id is required")
+
+    mc = get_config()
+    mc.clear_value(scope, entry_id)
+    return {"ok": True}
+
+
+def api_preview(app, req):
+    """Build and preview command arguments for a quant."""
+    quant_key = str(req["query"].get("quant", ""))
+    if not quant_key:
+        raise ApiError(400, "quant query param is required")
+
+    mc = get_config()
+    layers = mc.layers(quant_key)
+    # custom scope adds raw text entries
+    custom_text = mc.get_value("custom", quant_key)
+    args, warnings = build_args(ALL_CATALOG, layers, custom=custom_text or "")
+    return {"command": preview(args), "warnings": warnings}
+
+
 ROUTES = {
     ("GET", "/api/state"): state, ("GET", "/api/models"): models, ("POST", "/api/load"): load,
     ("POST", "/api/stop"): stop, ("POST", "/api/chat"): chat, ("GET", "/api/log"): log,
     ("GET", "/api/settings"): get_settings, ("POST", "/api/settings"): save_settings,
     ("GET", "/api/ping"): ping, ("POST", "/api/closed"): closed, ("POST", "/api/quit"): quit_app,
+    # per-quant config routes
+    ("GET", "/api/config/catalog"): api_get_catalog,
+    ("GET", "/api/config/values"): api_get_values,
+    ("POST", "/api/config/value"): api_set_value,
+    ("POST", "/api/config/clear"): api_clear_value,
+    ("GET", "/api/config/preview"): api_preview,
 }

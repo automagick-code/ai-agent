@@ -1,0 +1,6 @@
+{"title": "Model Loading", "order": 10, "settings": [
+  {"id": "load_mode", "label": "Load mode", "flag": "--load-mode", "type": "choice", "default_text": "auto", "aliases": ["-lm"], "env": ["LLAMA_ARG_LOAD_MODE"], "choices": ["auto", "none", "mmap", "mlock", "mmap+mlock", "dio"]},
+  {"id": "lazy_mode", "label": "Lazy tensor reading", "flag": "--lazy-mode", "type": "choice", "default_text": "auto", "aliases": ["-lzm"], "env": ["LLAMA_ARG_LAZY_MODE"], "choices": ["auto", "on", "off"]},
+  {"id": "shard", "label": "Extra shard files", "flag": "--shard", "type": "text", "default_text": "none", "aliases": ["--ple"], "env": ["LLAMA_ARG_SHARD"]},
+  {"id": "override_tensor", "label": "Override tensor placement", "flag": "--override-tensor", "type": "text", "default_text": "none", "aliases": ["-ot"], "env": ["LLAMA_ARG_OVERRIDE_TENSOR"]}
+]}

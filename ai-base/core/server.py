@@ -15,18 +15,34 @@ import time
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable
+from . import command
 
-FLAGS = {"model": "--model", "host": "--host", "port": "--port", "ctx": "--ctx-size",
-         "ngl": "--gpu-layers", "mmproj": "--mmproj"}
+FLAGS = {"model": "--model", "host": "--host", "port": "--port", "ctx_size": "--ctx-size",
+         "gpu_layers": "--gpu-layers", "mmproj": "--mmproj"}
 
 
-def build_command(prefix: list[str], model_path: str, port: int, ctx: int, gpu_layers: int,
-                  mmproj: str | None = None, extra: list[str] | None = None) -> list[str]:
-    cmd = list(prefix) + [FLAGS["model"], str(model_path), FLAGS["host"], "127.0.0.1",
-                          FLAGS["port"], str(port), FLAGS["ctx"], str(ctx), FLAGS["ngl"], str(gpu_layers)]
+def build_command(prefix, model_path, port, layers, mmproj=None, args=None):
+    """Build llama-server command. Base flags added only if not already in *args*."""
+    cmd = list(prefix) + [FLAGS["model"], str(model_path)]
     if mmproj:
         cmd += [FLAGS["mmproj"], str(mmproj)]
-    return cmd + list(extra or [])
+    args = list(args or [])
+    typed = {a.split("=", 1)[0] for a in args if a.startswith("-")}
+    ctx_val, ngl_val = None, None
+    for _name, values in layers:
+        if "ctx_size" in values and ctx_val is None:
+            ctx_val = values["ctx_size"]
+        if "gpu_layers" in values and ngl_val is None:
+            ngl_val = values["gpu_layers"]
+    if "--ctx-size" not in typed and ctx_val is not None:
+        cmd += [FLAGS["ctx_size"], str(ctx_val)]
+    if "--gpu-layers" not in typed and ngl_val is not None:
+        cmd += [FLAGS["gpu_layers"], str(ngl_val)]
+    if "--host" not in typed:
+        cmd += [FLAGS["host"], "127.0.0.1"]
+    if "--port" not in typed:
+        cmd += [FLAGS["port"], str(port)]
+    return cmd + args
 
 
 def free_port() -> int:
@@ -49,9 +65,9 @@ class ModelServer:
         atexit.register(self.stop)
 
     @staticmethod
-    def _blank() -> dict[str, Any]:
-        return {"state": "idle", "message": "No model loaded", "error": "", "key": None, "label": None,
-                "port": None, "pid": None, "ctx": None, "gpu_layers": None}
+    def _blank():
+        return {"state": "idle", "message": "No model loaded", "error": "", "key": None,
+                "label": None, "port": None, "pid": None, "ctx": None, "gpu_layers": None}
 
     def status(self) -> dict[str, Any]:
         with self._lock:
@@ -67,24 +83,33 @@ class ModelServer:
         except OSError:
             return ""
 
-    def start(self, model_path: str, ctx: int, gpu_layers: int, mmproj: str | None = None,
-              extra_args: str = "", key: str | None = None, label: str | None = None) -> None:
+    def start(self, model_path, ctx=None, gpu_layers=None, mmproj=None, extra_args="",
+              key=None, label=None, args=None):
+        """Start llama-server. *args* replaces ctx/gpu_layers/extra_args (Task 1 compat)."""
         with self._lock:
             if self._proc is not None and self._proc.poll() is None:
                 raise ValueError("A model is already running. Stop it first.")
             if not Path(model_path).is_file():
                 raise ValueError(f"Model file not found: {model_path}")
             prefix, cwd = self.launcher()
-            try:
-                extra = shlex.split(extra_args, posix=(os.name != "nt")) if extra_args.strip() else []
-            except ValueError as exc:
-                raise ValueError(f"Could not read the extra arguments: {exc}") from exc
+            layers = [("load dialog", {"ctx_size": ctx or 8192, "gpu_layers": gpu_layers or 0})] \
+                     if (ctx is not None or gpu_layers is not None) else []
+            extra = shlex.split(extra_args, posix=(os.name != "nt")) if extra_args.strip() else []
+            final_args = list(args) if args else extra
             port = free_port()
-            cmd = build_command(prefix, model_path, port, ctx, gpu_layers, mmproj, extra)
+            cmd = build_command(prefix, model_path, port, layers, mmproj, final_args)
+            # Use caller's --port if present
+            for i, a in enumerate(final_args):
+                if a == "--port" and i + 1 < len(final_args):
+                    try:
+                        port = int(final_args[i + 1])
+                    except ValueError:
+                        pass
+                    break
             self.log_path.parent.mkdir(parents=True, exist_ok=True)
             self._close_log()
             self._log = self.log_path.open("wb", buffering=0)
-            self._log.write(("# " + subprocess.list2cmdline(cmd) + "\n").encode("utf-8", "replace"))
+            self._log.write(("# " + command.preview(cmd) + "\n").encode("utf-8", "replace"))
             flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
             try:
                 self._proc = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=self._log,
@@ -95,7 +120,8 @@ class ModelServer:
                 self._s = dict(self._blank(), state="error", message="Could not start llama-server", error=str(exc))
                 raise ValueError(str(exc)) from exc
             self._gen += 1
-            self._s = dict(self._blank(), state="starting", message=f"Loading {label or Path(model_path).name}…",
+            self._s = dict(self._blank(), state="starting",
+                           message=f"Loading {label or Path(model_path).name}…",
                            key=key, label=label, port=port, ctx=ctx, gpu_layers=gpu_layers)
             threading.Thread(target=self._wait_ready, args=(self._gen, self._proc, port), daemon=True).start()
 

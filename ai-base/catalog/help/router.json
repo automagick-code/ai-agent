@@ -1,0 +1,7 @@
+{
+ "models_dir": "Specifies the directory where the router server looks for model files. The router server manages multiple models and loads them from this directory. Models in subdirectories are also scanned recursively.",
+ "models_preset": "Specifies a path to an INI configuration file containing model presets — predefined settings for different models that the router can load on demand. Each preset defines default parameters like temperature, context size, and GPU layers.",
+ "models_max": "Sets the maximum number of models the router server can load simultaneously. When this limit is reached, the oldest or least-used models are unloaded to make room for new ones. Controls memory usage when managing many models.",
+ "models_memory_margin": "Specifies how much VRAM (in megabytes) to keep free on each device before loading additional models. Acts as a safety buffer so your GPU does not run completely out of memory when multiple models are loaded.",
+ "models_autoload": "Controls whether the router server automatically loads models when they receive their first request, or requires explicit loading via API calls. Auto-load is convenient but may slow down the first response; manual load gives more control."
+}

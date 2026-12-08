@@ -1,0 +1,10 @@
+{"title": "Sampling", "order": 40, "settings": [
+  {"id": "temp", "label": "Temperature", "flag": "--temp", "type": "float", "default_text": "0.80", "aliases": ["--temperature"], "env": ["LLAMA_ARG_TEMPERATURE"], "min": 0},
+  {"id": "top_k", "label": "Top-K", "flag": "--top-k", "type": "int", "default_text": "40 (0 = off)", "env": ["LLAMA_ARG_TOP_K"], "min": 0},
+  {"id": "top_p", "label": "Top-P", "flag": "--top-p", "type": "float", "default_text": "0.95", "env": ["LLAMA_ARG_TOP_P"], "min": 0, "max": 1},
+  {"id": "min_p", "label": "Min-P", "flag": "--min-p", "type": "float", "default_text": "0.05", "env": ["LLAMA_ARG_MIN_P"], "min": 0, "max": 1},
+  {"id": "repeat_last_n", "label": "Repeat window", "flag": "--repeat-last-n", "type": "int", "default_text": "64 (0 = off)", "min": 0},
+  {"id": "repeat_penalty", "label": "Repeat penalty", "flag": "--repeat-penalty", "type": "float", "default_text": "1.00 (off)", "env": ["LLAMA_ARG_REPEAT_PENALTY"], "min": 0},
+  {"id": "presence_penalty", "label": "Presence penalty", "flag": "--presence-penalty", "type": "float", "default_text": "0.00", "env": ["LLAMA_ARG_PRESENCE_PENALTY"]},
+  {"id": "frequency_penalty", "label": "Frequency penalty", "flag": "--frequency-penalty", "type": "float", "default_text": "0.00", "env": ["LLAMA_ARG_FREQUENCY_PENALTY"]}
+]}

@@ -1,0 +1,6 @@
+{"title": "Misc", "order": 110, "settings": [
+  {"id": "docker_repo", "label": "Docker model repo", "flag": "--docker-repo", "type": "text", "default_text": "unused", "aliases": ["-dr"], "env": ["LLAMA_ARG_DOCKER_REPO"]},
+  {"id": "media_path", "label": "Local media folder", "flag": "--media-path", "type": "path", "default_text": "off"},
+  {"id": "video_ffmpeg_dir", "label": "ffmpeg folder", "flag": "--video-ffmpeg-dir", "type": "path", "default_text": "search PATH", "env": ["LLAMA_ARG_VIDEO_FFMPEG_DIR"]},
+  {"id": "tts_voice", "label": "TTS voice", "flag": "--tts-voice", "type": "text", "default_text": "model default"}
+]}

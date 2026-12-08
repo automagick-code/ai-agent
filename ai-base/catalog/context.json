@@ -1,0 +1,8 @@
+{"title": "Context / Memory", "order": 30, "settings": [
+  {"id": "ctx_size", "label": "Context size", "flag": "--ctx-size", "type": "int", "default_text": "0 (from model)", "aliases": ["-c"], "env": ["LLAMA_ARG_CTX_SIZE"], "min": 0, "max_from": "context_length"},
+  {"id": "batch_size", "label": "Batch size", "flag": "--batch-size", "type": "int", "default_text": "2048", "aliases": ["-b"], "env": ["LLAMA_ARG_BATCH"], "min": 1},
+  {"id": "ubatch_size", "label": "Physical batch size", "flag": "--ubatch-size", "type": "int", "default_text": "512", "aliases": ["-ub"], "env": ["LLAMA_ARG_UBATCH"], "min": 1},
+  {"id": "kv_cache_type", "label": "KV cache type (K and V)", "flag": "--cache-type-k", "type": "choice", "default_text": "f16", "aliases": ["-ctk", "-ctv", "--cache-type-v"], "env": ["LLAMA_ARG_CACHE_TYPE_K", "LLAMA_ARG_CACHE_TYPE_V"], "also": ["--cache-type-v"], "choices": ["f32", "f16", "bf16", "f8_e4m3", "q8_0", "q5_1", "q5_0", "iq4_nl", "q4_1", "q4_0"]},
+  {"id": "keep", "label": "Tokens to keep", "flag": "--keep", "type": "int", "default_text": "0 (-1 = all)", "min": -1},
+  {"id": "cache_prompt", "label": "Prompt caching", "flag": "--cache-prompt", "type": "bool", "default_text": "on", "aliases": ["--no-cache-prompt"], "env": ["LLAMA_ARG_CACHE_PROMPT"], "off_flag": "--no-cache-prompt"}
+]}

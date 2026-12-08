@@ -1,0 +1,8 @@
+{"title": "Chat Options", "order": 50, "settings": [
+  {"id": "ui", "label": "Built-in web chat", "flag": "--ui", "type": "bool", "default_text": "on", "aliases": ["--webui", "--no-ui", "--no-webui"], "env": ["LLAMA_ARG_UI"], "off_flag": "--no-ui"},
+  {"id": "path", "label": "Static files folder", "flag": "--path", "type": "path", "default_text": "not set", "env": ["LLAMA_ARG_STATIC_PATH"]},
+  {"id": "chat_template_file", "label": "Chat template file", "flag": "--chat-template-file", "type": "path", "default_text": "from model", "env": ["LLAMA_ARG_CHAT_TEMPLATE_FILE"]},
+  {"id": "ui_mcp_proxy_allow_private_urls", "label": "MCP proxy: allow local addresses", "flag": "--ui-mcp-proxy-allow-private-urls", "type": "switch", "default_text": "off", "env": ["LLAMA_ARG_UI_MCP_PROXY_ALLOW_PRIVATE_URLS"]},
+  {"id": "agent", "label": "Built-in agent tools", "flag": "--agent", "type": "bool", "default_text": "off", "aliases": ["-ag", "-no-ag", "--no-agent"], "env": ["LLAMA_ARG_AGENT"], "off_flag": "--no-agent"},
+  {"id": "mcp_servers_config", "label": "MCP servers file", "flag": "--mcp-servers-config", "type": "path", "default_text": "none", "env": ["LLAMA_ARG_MCP_SERVERS_CONFIG"]}
+]}

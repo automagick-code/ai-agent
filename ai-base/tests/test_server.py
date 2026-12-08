@@ -20,13 +20,33 @@ def wait_for(srv, state, timeout=10):
 
 class BuildCommandTests(unittest.TestCase):
     def test_command_shape(self):
-        cmd = server.build_command(["llama-server.exe"], "m.gguf", 8080, 8192, 99, mmproj="p.gguf", extra=["--jinja"])
+        cmd = server.build_command(["llama-server.exe"], "m.gguf", 8080,
+                                   [("load dialog", {"ctx_size": 8192, "gpu_layers": 32})],
+                                   mmproj="p.gguf", args=["--jinja"])
         self.assertEqual(cmd[0], "llama-server.exe")
         for pair in (("--model", "m.gguf"), ("--port", "8080"), ("--ctx-size", "8192"),
-                     ("--gpu-layers", "99"), ("--mmproj", "p.gguf")):
+                     ("--gpu-layers", "32"), ("--mmproj", "p.gguf")):
             self.assertEqual(cmd[cmd.index(pair[0]) + 1], pair[1])
-        self.assertEqual(cmd[-1], "--jinja")
-        self.assertNotIn("--mmproj", server.build_command(["x"], "m", 1, 2, 3))
+        self.assertIn("--jinja", cmd)
+        # host is added by default
+        idx = cmd.index("--host")
+        self.assertEqual(cmd[idx + 1], "127.0.0.1")
+
+    def test_args_dedup(self):
+        # If --port and --ctx-size are already in args, don't add them again
+        cmd = server.build_command(["x"], "m", 8080,
+                                   [("l", {"ctx_size": 4096, "gpu_layers": 10})],
+                                   args=["--port", "9999", "--ctx-size", "16384"])
+        # port from args wins (9999), ctx from args wins (16384)
+        self.assertEqual(cmd[cmd.index("--port") + 1], "9999")
+        self.assertEqual(cmd[cmd.index("--ctx-size") + 1], "16384")
+        # gpu_layers should still be added since not in args
+        self.assertEqual(cmd[cmd.index("--gpu-layers") + 1], "10")
+
+    def test_no_layers_empty_values(self):
+        cmd = server.build_command(["x"], "m", 8080, [])
+        self.assertNotIn("--ctx-size", cmd)
+        self.assertNotIn("--gpu-layers", cmd)
 
 
 class ServerTests(unittest.TestCase):
