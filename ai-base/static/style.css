@@ -93,6 +93,16 @@ button, input, textarea { font: inherit; color: inherit; }
 pre { background: #0a0c0f; border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto; max-height: 280px;
   font: 12px/1.45 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; }
 
+/* Load bar */
+.load-bar { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 18px; }
+.load-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.load-row label { display: flex; flex-direction: column; gap: 3px; font-weight: 500; font-size: 12.5px; }
+.load-row select { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; outline: none; min-width: 170px; }
+.cmd-preview { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.cmd-preview textarea { background: #0a0c0f; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font: 12px/1.5 Consolas, "Cascadia Mono", monospace; resize: vertical; outline: none; width: 100%; }
+#lbCustom { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font: inherit; resize: vertical; outline: none; width: 100%; }
+#lbCustom:focus { border-color: var(--accent); }
+
 .form { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
 .form label { display: flex; flex-direction: column; gap: 5px; font-weight: 500; }
 .form label.check { flex-direction: row; align-items: center; gap: 8px; }

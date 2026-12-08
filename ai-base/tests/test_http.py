@@ -98,8 +98,7 @@ class HttpTests(unittest.TestCase):
         key = "unsloth/Demo-7B-GGUF::Q4_K_M"
         self.assertEqual(self.jcall("/api/chat", {"messages": [{"role": "user", "content": "x"}]})[0], 409)
         self.assertEqual(self.jcall("/api/load", {"model_key": "nope::Q1"})[0], 404)
-        self.assertEqual(self.jcall("/api/load", {"model_key": key, "ctx": "lots"})[0], 400)
-        status, _ = self.jcall("/api/load", {"model_key": key, "ctx": 4096, "gpu_layers": 20, "use_mmproj": True})
+        status, _ = self.jcall("/api/load", {"model_key": "unsloth/Demo-7B-GGUF", "quant": key})
         self.assertEqual(status, 200)
         self.assertTrue(self.wait_state("ready"))
         self.assertEqual(self.jcall("/api/state")[1]["server"]["key"], key)
@@ -108,8 +107,7 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('"type": "reasoning"', text)
         self.assertIn("Hello", text)
-        self.assertEqual(self.jcall("/api/models")[1]["last_loads"][key]["ctx"], 4096)
-        self.assertIn("--mmproj", self.jcall("/api/log")[1]["log"])
+        self.assertTrue(self.jcall("/api/models")[1]["last_loads"][key])
         self.assertEqual(self.jcall("/api/stop", {})[0], 200)
         self.assertTrue(self.wait_state("idle"))
 

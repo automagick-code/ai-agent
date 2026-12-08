@@ -5,12 +5,13 @@ Raise ApiError(status, message) for expected failures; ValueError becomes a 400 
 from __future__ import annotations
 
 import threading
+import time
 from pathlib import Path
 from typing import Any, Iterator
 
 from core import catalog, chat as chat_mod
 from core.command import build_args, preview
-from core.model_config import get_config
+from core.model_config import get_config, model_config
 from core.resolve import resolve
 
 
@@ -49,19 +50,24 @@ def models(app, req):
 
 def load(app, req):
     b = req["body"]
-    found = app.find_quant(str(b.get("model_key", "")))
+    # model_key can be full quant key (with ::) or just model id.
+    mk = str(b.get("model_key", ""))
+    qk = str(b.get("quant", ""))
+    found = app.find_quant(qk if "::" in qk else mk)
     if not found:
         raise ApiError(404, "That model is not in the scanned list. Rescan and try again.")
     model, quant = found
-    ctx = _int(b, "ctx", 256, 4_194_304, 8192)
-    ngl = _int(b, "gpu_layers", 0, 999, 99)
+    custom_args = str(b.get("custom_args", "")).strip()
     mmproj = quant["mmproj"] if b.get("use_mmproj") and quant.get("mmproj") else None
-    extra = str(b.get("extra", "")).strip()
     if app.server.status()["state"] != "idle":
         app.server.stop()
-    app.server.start(quant["path"], ctx, ngl, mmproj=mmproj, extra_args=extra, key=quant["key"],
+    layers = model_config.layers(quant["key"])
+    if custom_args:
+        layers.append(("custom", {"_raw": custom_args}))
+    app.server.start(quant["path"], layers=layers, mmproj=mmproj,
+                     custom_args=custom_args, key=quant["key"],
                      label=f"{model['name']} · {quant['quant']}")
-    app.remember_load(quant["key"], {"ctx": ctx, "gpu_layers": ngl, "use_mmproj": bool(mmproj), "extra": extra})
+    app.remember_load(quant["key"], {"last_model": model["id"], "time": time.time()})
     return {"status": "starting"}
 
 

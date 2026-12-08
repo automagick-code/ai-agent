@@ -80,15 +80,18 @@ class ModelConfig:
 
 
 # Module-level singleton so web/api.py can import it directly.
-_config: ModelConfig | None = None
+_model_config: ModelConfig | None = None
 
 
 def get_config(store_path: Path | None = None) -> ModelConfig:
     """Return the singleton ModelConfig, creating it if needed."""
-    global _config
-    if _config is None:
-        _config = ModelConfig(store_path)
-    return _config
+    global _model_config
+    if _model_config is None:
+        _model_config = ModelConfig(store_path)
+    return _model_config
+
+# Public alias for direct import.
+model_config = get_config()
 
 
 def reset_config_for_test() -> None:

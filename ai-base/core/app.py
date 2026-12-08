@@ -58,6 +58,10 @@ class App:
             for quant in model["quants"]:
                 if quant["key"] == key:
                     return model, quant
+        # Try matching by model id (no ::)
+        for model in self.get_scan()["models"]:
+            if model["id"] == key:
+                return model, model["quants"][0]
         return None
 
     # --- last-used load values, per model+quant ---

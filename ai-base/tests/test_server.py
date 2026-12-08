@@ -61,7 +61,7 @@ class ServerTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_start_chat_stop(self):
-        self.srv.start(str(self.model), 4096, 10, label="Test M", key="k")
+        self.srv.start(str(self.model), layers=[("app default", {"ctx_size": 4096, "gpu_layers": 10})], label="Test M", key="k")
         self.assertEqual(self.srv.status()["state"], "starting")
         self.assertTrue(wait_for(self.srv, "ready"))
         st = self.srv.status()
@@ -78,37 +78,46 @@ class ServerTests(unittest.TestCase):
 
     def test_loading_state_lasts_until_health_is_ok(self):
         with mock.patch.dict(os.environ, {"FAKE_DELAY": "1.0"}):
-            self.srv.start(str(self.model), 2048, 0)
+            self.srv.start(str(self.model), layers=[("app default", {"ctx_size": 2048, "gpu_layers": 0})])
         time.sleep(0.4)
         self.assertEqual(self.srv.status()["state"], "starting")
         self.assertTrue(wait_for(self.srv, "ready"))
 
     def test_crash_reports_error_with_log(self):
         with mock.patch.dict(os.environ, {"FAKE_CRASH": "1"}):
-            self.srv.start(str(self.model), 2048, 0)
+            self.srv.start(str(self.model), layers=[("app default", {"ctx_size": 2048, "gpu_layers": 0})])
         self.assertTrue(wait_for(self.srv, "error"))
         st = self.srv.status()
         self.assertIn("exited", st["message"])
         self.assertIn("failed to load model", st["error"])
 
     def test_cannot_start_twice_and_bad_inputs(self):
-        self.srv.start(str(self.model), 2048, 0)
+        self.srv.start(str(self.model), layers=[("app default", {"ctx_size": 2048, "gpu_layers": 0})])
         with self.assertRaises(ValueError):
-            self.srv.start(str(self.model), 2048, 0)
+            self.srv.start(str(self.model), layers=[("app default", {"ctx_size": 2048, "gpu_layers": 0})])
         self.srv.stop()
         with self.assertRaises(ValueError):
-            self.srv.start(str(self.dir / "missing.gguf"), 2048, 0)
+            self.srv.start(str(self.dir / "missing.gguf"), layers=[("app default", {"ctx_size": 2048, "gpu_layers": 0})])
 
     def test_missing_server_executable_is_a_clear_error(self):
         def no_server():
             raise ValueError("llama-server was not found. Set its path in Settings.")
         srv = server.ModelServer(no_server, self.dir / "l.log")
         with self.assertRaisesRegex(ValueError, "not found"):
-            srv.start(str(self.model), 2048, 0)
+            srv.start(str(self.model), layers=[("app default", {"ctx_size": 2048, "gpu_layers": 0})])
 
     def test_chat_to_dead_port_is_a_clear_error(self):
         with self.assertRaisesRegex(ValueError, "Could not reach"):
             list(chat.stream_chat(server.free_port(), [{"role": "user", "content": "x"}], timeout=2))
+
+    def test_start_with_layers_list(self):
+        # Verify the new layers-based API works correctly.
+        self.srv.start(str(self.model), layers=[("custom", {"ctx_size": 5120, "gpu_layers": 15})])
+        self.assertTrue(wait_for(self.srv, "ready"))
+        st = self.srv.status()
+        self.assertEqual(st["ctx"], 5120)
+        self.assertEqual(st["gpu_layers"], 15)
+        self.srv.stop()
 
     def test_message_validation(self):
         for bad in (None, [], [{"role": "tool", "content": "x"}], [{"role": "user", "content": 5}]):

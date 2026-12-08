@@ -31,3 +31,20 @@
 - Settings saved per-quant via model's quant key (e.g. `unsloth/Demo-7B-GGUF::Q4_K_M`).
 - App-level settings apply to all models/quant; quant-level override wins in resolve order.
 - Context group (6 settings: ctx_size, batch_size, ubatch_size, kv_cache_type, keep, cache_prompt) shown by default.
+
+# Task 4 — Load bar (inline, replaces dialog)
+
+## Changed files
+- `core/server.py` (179 lines) — `start()` signature: `start(model_path, layers=None, mmproj=None, custom_args="", key=None, label=None, args=None)`. Removed legacy ctx/gpu_layers positional args. Extracts ctx/ngl from layers list for status display.
+- `web/api.py` (256 lines) — `/api/load` reads per-quant layers via `model_config.layers(quant_key)` + optional custom text; accepts model_key as model id or full quant key (`::`); saves last_loads entry per quant. find_quant now also matches by model id.
+- `core/model_config.py` (108 lines) — exposed `model_config = get_config()` public alias for direct import by web/api.py.
+- `core/app.py` (72 lines) — `find_quant()` enhanced to match by model id when key lacks `::`.
+- `static/index.html` (120 lines) — replaced `<dialog id="loadDialog">` with inline `<div id="loadBar" class="load-bar">` containing model/quant `<select>`, Preview/Load/Stop buttons, warnings list, command preview textarea, custom args textarea.
+- `static/style.css` (131 lines) — added CSS for `.load-bar`, `.load-row`, `.cmd-preview`, `#lbCustom`.
+- `static/js/models.js` (178 lines) — rewritten: load bar controls (model/quant selectors, preview/load/stop buttons), custom args saved per quant via `/api/config/value`, button state management based on server state.
+
+## Tests updated
+- `tests/test_server.py` (131 lines) — all `srv.start()` calls use new `layers=[("name", dict)]` signature; added `test_start_with_layers_list`.
+- `tests/test_http.py` (131 lines) — `test_load_chat_stop_flow` uses new `/api/load` params (`quant` instead of `ctx`/`gpu_layers`).
+
+All 78 tests pass (1 pre-existing import error in test_declutter, unrelated).

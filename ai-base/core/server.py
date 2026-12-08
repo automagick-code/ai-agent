@@ -83,18 +83,16 @@ class ModelServer:
         except OSError:
             return ""
 
-    def start(self, model_path, ctx=None, gpu_layers=None, mmproj=None, extra_args="",
+    def start(self, model_path, layers=None, mmproj=None, custom_args="",
               key=None, label=None, args=None):
-        """Start llama-server. *args* replaces ctx/gpu_layers/extra_args (Task 1 compat)."""
+        """Start llama-server. *layers* is [(name, {setting_id: value}), ...]."""
         with self._lock:
             if self._proc is not None and self._proc.poll() is None:
                 raise ValueError("A model is already running. Stop it first.")
             if not Path(model_path).is_file():
                 raise ValueError(f"Model file not found: {model_path}")
             prefix, cwd = self.launcher()
-            layers = [("load dialog", {"ctx_size": ctx or 8192, "gpu_layers": gpu_layers or 0})] \
-                     if (ctx is not None or gpu_layers is not None) else []
-            extra = shlex.split(extra_args, posix=(os.name != "nt")) if extra_args.strip() else []
+            extra = shlex.split(custom_args, posix=(os.name != "nt")) if custom_args.strip() else []
             final_args = list(args) if args else extra
             port = free_port()
             cmd = build_command(prefix, model_path, port, layers, mmproj, final_args)
@@ -119,10 +117,17 @@ class ModelServer:
                 self._close_log()
                 self._s = dict(self._blank(), state="error", message="Could not start llama-server", error=str(exc))
                 raise ValueError(str(exc)) from exc
+            # Extract ctx/gpu_layers from layers for status display
+            ctx_val, ngl_val = None, None
+            for _name, values in (layers or []):
+                if "ctx_size" in values and ctx_val is None:
+                    ctx_val = values["ctx_size"]
+                if "gpu_layers" in values and ngl_val is None:
+                    ngl_val = values["gpu_layers"]
             self._gen += 1
             self._s = dict(self._blank(), state="starting",
                            message=f"Loading {label or Path(model_path).name}…",
-                           key=key, label=label, port=port, ctx=ctx, gpu_layers=gpu_layers)
+                           key=key, label=label, port=port, ctx=ctx_val, gpu_layers=ngl_val)
             threading.Thread(target=self._wait_ready, args=(self._gen, self._proc, port), daemon=True).start()
 
     def _wait_ready(self, gen: int, proc: subprocess.Popen, port: int) -> None:

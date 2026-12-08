@@ -44,6 +44,30 @@
     <section id="view-models" class="view hidden scroll">
       <div class="page">
         <div class="page-head"><h1>Models</h1><button id="rescan" class="btn">Rescan folder</button></div>
+
+        <!-- Load bar -->
+        <div id="loadBar" class="load-bar">
+          <div class="load-row">
+            <label>Model
+              <select id="lbModel"><option value="">— pick —</option></select>
+            </label>
+            <label>Quant
+              <select id="lbQuant"><option value="">— pick —</option></select>
+            </label>
+            <button id="lbPreview" class="btn small" type="button">Preview</button>
+            <button id="lbLoad" class="btn primary" type="button">Load</button>
+            <button id="lbStop" class="btn" type="button">Stop</button>
+          </div>
+          <div id="lbWarnings" class="warn hidden"></div>
+          <label class="cmd-preview">Command preview
+            <textarea id="lbCmd" readonly rows="2"></textarea>
+          </label>
+          <label>Custom arguments (per quant)
+            <textarea id="lbCustom" rows="1" placeholder="--log-disable --warmup"></textarea>
+            <small>Saved per-quant; appended to the launch command.</small>
+          </label>
+        </div>
+
         <p id="modelsDir" class="muted"></p>
         <div id="warnings" class="warn hidden"></div>
         <div id="modelList"></div>
@@ -91,28 +115,6 @@
   </main>
 </div>
 
-<dialog id="loadDialog" class="dialog">
-  <form id="loadForm" class="form">
-    <h2 id="loadTitle">Load model</h2>
-    <label>Context length (tokens)
-      <input id="loadCtx" type="number" min="256" step="256">
-      <small id="loadCtxHint"></small></label>
-    <label>GPU layers
-      <input id="loadNgl" type="number" min="0" max="999">
-      <small>99 puts everything that fits on the GPU. Lower it to leave VRAM free; the rest runs on the CPU, which is slower.</small></label>
-    <label id="visionRow" class="check"><input id="loadVision" type="checkbox"> Enable image input (vision)</label>
-    <details><summary>Advanced</summary>
-      <label>Extra launch arguments
-        <input id="loadExtra" placeholder="e.g. --jinja">
-        <small>Passed to llama-server as typed. A full settings page comes later.</small></label>
-    </details>
-    <div id="loadError" class="error hidden"></div>
-    <div class="row end">
-      <button type="button" id="loadCancel" class="btn">Cancel</button>
-      <button type="submit" class="btn primary">Load model</button>
-    </div>
-  </form>
-</dialog>
 <script type="module" src="/static/js/app.js"></script>
 </body>
 </html>
