@@ -18,7 +18,10 @@ function paintTop(st) {
   const s = st.server;
   $("dot").className = "dot " + s.state;
   $("modelLabel").textContent = s.state === "idle" ? "No model loaded" : s.label || "Model";
-  $("statusMsg").textContent = s.state === "ready" ? `context ${fmt(s.ctx)} · GPU layers ${s.gpu_layers}`
+  let parts = [];
+  if (s.ctx != null) parts.push(`context ${fmt(s.ctx)}`);
+  if (s.gpu_layers != null) parts.push(`GPU layers ${s.gpu_layers}`);
+  $("statusMsg").textContent = s.state === "ready" ? parts.join(" · ")
     : s.state === "idle" ? (st.server_found ? "" : "llama-server not found. Set it in Settings.") : s.message;
 }
 
@@ -39,7 +42,7 @@ async function quit() {
   $("offline").classList.remove("hidden");
 }
 
-Object.values(views).forEach((v) => v.init?.({ showView }));
+Object.values(views).forEach((v) => v.init?.(showView));
 document.querySelectorAll(".nav-item").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
 $("newChat").onclick = () => { showView("chat"); chat.newChat(); };
 $("modelPicker").onclick = () => showView("models");

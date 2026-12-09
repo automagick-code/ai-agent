@@ -6,6 +6,7 @@
 <meta name="token" content="__TOKEN__">
 <title>Local Agent</title>
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/model_settings.css">
 </head>
 <body>
 <div id="offline" class="offline hidden">The app has stopped. You can close this window.</div>
@@ -45,29 +46,6 @@
       <div class="page">
         <div class="page-head"><h1>Models</h1><button id="rescan" class="btn">Rescan folder</button></div>
 
-        <!-- Load bar -->
-        <div id="loadBar" class="load-bar">
-          <div class="load-row">
-            <label>Model
-              <select id="lbModel"><option value="">— pick —</option></select>
-            </label>
-            <label>Quant
-              <select id="lbQuant"><option value="">— pick —</option></select>
-            </label>
-            <button id="lbPreview" class="btn small" type="button">Preview</button>
-            <button id="lbLoad" class="btn primary" type="button">Load</button>
-            <button id="lbStop" class="btn" type="button">Stop</button>
-          </div>
-          <div id="lbWarnings" class="warn hidden"></div>
-          <label class="cmd-preview">Command preview
-            <textarea id="lbCmd" readonly rows="2"></textarea>
-          </label>
-          <label>Custom arguments (per quant)
-            <textarea id="lbCustom" rows="1" placeholder="--log-disable --warmup"></textarea>
-            <small>Saved per-quant; appended to the launch command.</small>
-          </label>
-        </div>
-
         <p id="modelsDir" class="muted"></p>
         <div id="warnings" class="warn hidden"></div>
         <div id="modelList"></div>
@@ -98,18 +76,23 @@
     </section>
 
     <section id="view-model-settings" class="view hidden scroll">
-      <div class="page">
+      <div class="page ms-page">
         <h1>Model Settings</h1>
-        <p class="muted small">Per-model, per-quant settings from the catalog. Context group only.</p>
-        <div class="ms-selector-row">
-          <label>Model
-            <select id="msSelector"><option value="">All models</option></select>
-          </label>
-          <label>Quant
-            <select id="msQuantSel" class="hidden"></select>
-          </label>
+        <div class="ms-launch">
+          <div class="ms-bar">
+            <select id="msPick" aria-label="Model and quant"></select>
+            <button id="msLoad" class="btn primary" type="button">Load</button>
+            <button id="msStop" class="btn" type="button">Stop</button>
+          </div>
+          <div id="msState" class="muted small"></div>
+          <div id="msNote" class="warn hidden"></div>
+          <div id="msLaunch" class="hidden">
+            <div class="muted small">Settings sent to llama-server (model file, vision file and port are added at load)</div>
+            <pre id="msCmd"></pre>
+            <textarea id="msCustom" rows="1" aria-label="Custom arguments" placeholder="Custom arguments for this quant"></textarea>
+          </div>
         </div>
-        <div id="msRows" class="ms-rows"></div>
+        <div id="msRows"></div>
       </div>
     </section>
   </main>
