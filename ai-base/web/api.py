@@ -4,6 +4,7 @@ Raise ApiError(status, message) for expected failures; ValueError becomes a 400 
 """
 from __future__ import annotations
 
+import os
 import threading
 import time
 from pathlib import Path
@@ -11,7 +12,7 @@ from typing import Any, Iterator
 
 from core import catalog, chat as chat_mod
 from core.command import build_args, preview
-from core.resolve import resolve
+from core.resolve import resolve, clean
 
 
 class ApiError(Exception):
@@ -150,7 +151,7 @@ def _resolve_value(entry_id: str, quant_key: str, model_config) -> dict[str, Any
     if entry is None:
         return {"value": None, "source": "unknown"}
     layers = model_config.layers(quant_key)
-    return resolve(entry, layers, {})
+    return resolve(entry, layers, os.environ)
 
 
 def api_get_catalog(app, req):
@@ -199,11 +200,24 @@ def api_set_value(app, req):
         quant_key = str(b.get("quant", ""))
         if not quant_key:
             raise ValueError("quant key is required for 'quants' scope")
-        # Read existing quant dict, update this entry, save back
+        entry_id = str(b.get("id", ""))
+        # Empty string deletes the value.
+        if isinstance(value, str) and value.strip() == "":
+            data = mc._data()
+            qscope = data.get("quants", {}).get(quant_key)
+            if isinstance(qscope, dict):
+                qscope.pop(entry_id, None)
+            mc._save(data)
+            return {"ok": True}
+        # Reject unknown ids.
+        if entry_id not in ALL_IDS:
+            raise ValueError(f"unknown setting id: {entry_id}")
+        # Validate value against catalog entry.
+        clean(ALL_IDS[entry_id], value)
         data = mc._data()
         qscope = data.setdefault("quants", {}).setdefault(quant_key, {})
         if isinstance(qscope, dict):
-            qscope[b.get("id", "")] = value
+            qscope[entry_id] = value
         mc._save(data)
         return {"ok": True}
 
@@ -211,17 +225,12 @@ def api_set_value(app, req):
         quant_key = str(b.get("quant", ""))
         if not quant_key:
             raise ValueError("quant key is required for 'custom' scope")
-        entry_id = str(b.get("id", ""))
-        # Saving empty text clears the entry.
+        # custom[quant] is a plain string; empty value deletes it.
         if value is None or (isinstance(value, str) and value.strip() == ""):
             data = mc._data()
             custom = data.get("custom", {})
             if isinstance(custom, dict):
-                qscope = custom.get(quant_key)
-                if isinstance(qscope, dict):
-                    qscope.pop(entry_id, None)
-                    if not qscope:
-                        custom.pop(quant_key, None)
+                custom.pop(quant_key, None)
             mc._save(data)
             return {"ok": True}
         catalog_entries = ALL_CATALOG
@@ -291,7 +300,7 @@ def api_preview(app, req):
     # custom scope adds raw text entries
     custom_text = mc.get_value("custom", quant_key)
     args, warnings = build_args(ALL_CATALOG, layers, custom=custom_text or "")
-    return {"command": preview(args), "warnings": warnings}
+    return {"command": preview(args), "warnings": warnings, "custom": custom_text or ""}
 
 
 ROUTES = {

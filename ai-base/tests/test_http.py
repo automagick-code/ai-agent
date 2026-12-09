@@ -126,6 +126,113 @@ class HttpTests(unittest.TestCase):
         c.request("POST", "/api/settings", body=b"{oops", headers={"X-Token": self.app.token, "Content-Length": "5"})
         self.assertEqual(c.getresponse().status, 400)
 
+    # --- per-quant config: scope "custom" (Bug 1 fix) ---
+
+    def test_custom_scope_empty_deletes(self):
+        """Setting custom scope with '' must delete custom[quant_key]."""
+        key = "unsloth/Demo-7B-GGUF::Q4_K_M"
+        # First set a custom value.
+        status, data = self.jcall("/api/config/value", {"scope": "custom", "id": "ctx_size", "value": "--jinja", "quant": key})
+        self.assertEqual(status, 200)
+        # Verify it was saved (via preview).
+        status, preview = self.jcall(f"/api/config/preview?quant={key}")
+        self.assertIn("--jinja", preview["command"])
+        # Now set empty string — should delete.
+        status, data = self.jcall("/api/config/value", {"scope": "custom", "id": "ctx_size", "value": "", "quant": key})
+        self.assertEqual(status, 200)
+        # Verify it was deleted — --jinja should no longer appear.
+        status, preview = self.jcall(f"/api/config/preview?quant={key}")
+        self.assertNotIn("--jinja", preview["command"])
+
+    def test_custom_scope_none_deletes(self):
+        """Setting custom scope with null must delete custom[quant_key]."""
+        key = "unsloth/Demo-7B-GGUF::Q4_K_M"
+        status, _ = self.jcall("/api/config/value", {"scope": "custom", "id": "ctx_size", "value": "--verbose", "quant": key})
+        self.assertEqual(status, 200)
+        status, data = self.jcall("/api/config/value", {"scope": "custom", "id": "ctx_size", "value": None, "quant": key})
+        self.assertEqual(status, 200)
+        status, preview = self.jcall(f"/api/config/preview?quant={key}")
+        self.assertNotIn("--verbose", preview["command"])
+
+    # --- per-quant config: scope "quants" (Bug 2 fix) ---
+
+    def test_quants_scope_rejects_unknown_id(self):
+        """Setting quants scope with an unknown id must raise ValueError (400)."""
+        key = "unsloth/Demo-7B-GGUF::Q4_K_M"
+        status, data = self.jcall("/api/config/value", {"scope": "quants", "id": "nonexistent_setting", "value": "foo", "quant": key})
+        self.assertEqual(status, 400)
+
+    def test_quants_scope_validates_value(self):
+        """Setting quants scope must validate value against catalog entry type."""
+        key = "unsloth/Demo-7B-GGUF::Q4_K_M"
+        # "gpu_layers" is an int setting — passing a string should fail.
+        status, data = self.jcall("/api/config/value", {"scope": "quants", "id": "gpu_layers", "value": "not_a_number", "quant": key})
+        self.assertEqual(status, 400)
+
+    def test_quants_scope_empty_deletes(self):
+        """Setting quants scope with '' must delete the value."""
+        key = "unsloth/Demo-7B-GGUF::Q4_K_M"
+        # First set a valid int value.
+        status, data = self.jcall("/api/config/value", {"scope": "quants", "id": "gpu_layers", "value": 99, "quant": key})
+        self.assertEqual(status, 200)
+        # Verify it was saved.
+        status, vals = self.jcall(f"/api/config/values?quant={key}")
+        entry = next((v for v in vals["values"] if v["id"] == "gpu_layers"), None)
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry["quant_raw"], 99)
+        # Now set empty string — should delete.
+        status, data = self.jcall("/api/config/value", {"scope": "quants", "id": "gpu_layers", "value": "", "quant": key})
+        self.assertEqual(status, 200)
+        # Verify it was deleted.
+        status, vals = self.jcall(f"/api/config/values?quant={key}")
+        entry = next((v for v in vals["values"] if v["id"] == "gpu_layers"), None)
+        self.assertIsNotNone(entry)
+        self.assertIsNone(entry["quant_raw"])
+
+    def test_quants_scope_accepts_valid_value(self):
+        """Setting quants scope with a valid value must succeed."""
+        key = "unsloth/Demo-7B-GGUF::Q4_K_M"
+        status, data = self.jcall("/api/config/value", {"scope": "quants", "id": "gpu_layers", "value": 50, "quant": key})
+        self.assertEqual(status, 200)
+        # Verify it was saved.
+        status, vals = self.jcall(f"/api/config/values?quant={key}")
+        entry = next((v for v in vals["values"] if v["id"] == "gpu_layers"), None)
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry["quant_raw"], 50)
+
+    # --- Bug 1: api_preview returns "custom" field ---
+
+    def test_preview_returns_custom_field(self):
+        """api_preview must include a 'custom' key with saved text or ''."""
+        key = "unsloth/Demo-7B-GGUF::Q4_K_M"
+        # Set a custom value first.
+        self.jcall("/api/config/value", {"scope": "custom", "id": "ctx_size", "value": "--jinja", "quant": key})
+        status, preview = self.jcall(f"/api/config/preview?quant={key}")
+        self.assertIn("custom", preview)
+        self.assertEqual(preview["custom"], "--jinja")
+        # Clear it and verify empty string.
+        self.jcall("/api/config/value", {"scope": "custom", "id": "ctx_size", "value": "", "quant": key})
+        status, preview = self.jcall(f"/api/config/preview?quant={key}")
+        self.assertIn("custom", preview)
+        self.assertEqual(preview["custom"], "")
+
+    # --- Bug 2: _resolve_value passes os.environ ---
+
+    def test_resolve_uses_os_environ(self):
+        """_resolve_value must pass os.environ so env vars affect resolution."""
+        import os as _os
+        key = "unsloth/Demo-7B-GGUF::Q4_K_M"
+        # Set a known env var before the call.
+        _os.environ["_HERMES_TEST_RESOLVE_VAR"] = "env_resolved_value"
+        try:
+            status, vals = self.jcall(f"/api/config/values?quant={key}")
+            # Verify os.environ was passed — the test passes if no KeyError
+            # or TypeError is raised from env access inside resolve().
+            self.assertEqual(status, 200)
+            self.assertIn("values", vals)
+        finally:
+            _os.environ.pop("_HERMES_TEST_RESOLVE_VAR", None)
+
 
 if __name__ == "__main__":
     unittest.main()

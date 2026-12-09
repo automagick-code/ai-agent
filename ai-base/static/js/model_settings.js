@@ -1,216 +1,130 @@
-// Model Settings page: per-quant settings rows from the catalog, Context group only.
+// Model Settings page: pick a model+quant, change settings, load or stop it.
 import { api, h, $ } from "./api.js";
+import { origin, settingRow } from "./setting_row.js";
 
-let catalog = null;
-let modelList = null;
-let currentModel = "";
-let currentQuant = ""; // empty = "All models"
+// Catalog files to show (catalog/<name>.json). Add a name here to show another group.
+const SHOWN = ["context"];
 
-export function init() {}
+let groups = null;
+let choices = [];            // [{key, label, model, quant}]
+let current = "";            // quant key; "" = all models
+let server = { state: "idle" };
+let pending = Promise.resolve(); // saves still on their way; Load waits for them
+let drawing = 0;
 
-export async function onShow(state) {
-  if (!catalog) {
-    try {
-      const resp = await api("/api/config/catalog");
-      catalog = resp.catalog || [];
-    } catch (e) {
-      $("settingsMsg").textContent = "Failed to load settings catalog: " + e.message;
-      return;
-    }
-  }
-  if (state && state.models) {
-    modelList = state.models.models || [];
-  } else {
-    try { modelList = (await api("/api/models")).models || []; } catch {}
-  }
-  renderSelector();
-  currentModel = "";
-  currentQuant = "";
-  renderRows();
+export function init() {
+  $("msPick").onchange = () => choose($("msPick").value);
+  $("msLoad").onclick = load;
+  $("msStop").onclick = () => api("/api/stop", {}).catch((e) => note(e.message));
+  $("msCustom").onchange = () => {
+    const key = current, value = $("msCustom").value.trim();
+    track(api("/api/config/value", { scope: "custom", id: "custom_args", value, quant: key }))
+      .then(preview).catch((e) => note(e.message));
+  };
 }
 
-export function onState(state) {
-  if (state && state.models) modelList = state.models.models || [];
-  if (currentQuant) renderRows();
-}
-
-// --- Model / Quant selector ---
-
-function renderSelector() {
-  const sel = $("msSelector");
-  sel.replaceChildren(...buildSelectors());
-  $("msSelector").onchange = handleSelectorChange;
-}
-
-function buildSelectors() {
-  const els = [h("option", { value: "" }, "All models")];
-  if (modelList) {
-    modelList.forEach((m) => els.push(h("option", { value: m.id }, m.name)));
-  }
-  return els;
-}
-
-async function handleSelectorChange() {
-  currentModel = $("msSelector").value;
-  buildQuantSelector();
-  renderRows();
-}
-
-function buildQuantSelector() {
-  const qs = $("msQuantSel");
-  qs.replaceChildren();
-  if (!currentModel) {
-    qs.classList.add("hidden");
-    return;
-  }
-  qs.classList.remove("hidden");
-  const m = modelList.find((x) => x.id === currentModel);
-  if (!m || !m.quants.length) {
-    qs.innerHTML = "<option>(no quants)</option>";
-    return;
-  }
-  const optAll = document.createElement("option");
-  optAll.value = "";
-  optAll.textContent = "All quants";
-  qs.appendChild(optAll);
-  m.quants.forEach((q) => {
-    const o = document.createElement("option");
-    o.value = q.key;
-    o.textContent = `${q.quant} (${q.size_gb}GB)`;
-    if (q.key === currentQuant) o.selected = true;
-    qs.appendChild(o);
-  });
-  qs.onchange = () => { currentQuant = qs.value; renderRows(); };
-}
-
-// --- Setting rows from catalog ---
-
-function getContextGroup() {
-  return (catalog || []).find((g) => g.name === "context");
-}
-
-async function renderRows() {
-  const grp = getContextGroup();
-  const container = $("msRows");
-  container.replaceChildren();
-  if (!grp || !grp.settings.length) {
-    container.append(h("div", { class: "empty" }, "No context settings found."));
-    return;
-  }
-  let values = null;
+export async function onShow() {
   try {
-    const qParam = currentQuant || "_all";
-    values = (await api("/api/config/values?quant=" + encodeURIComponent(qParam))).values || [];
+    groups ??= (await api("/api/config/catalog")).catalog;
+    const scan = await api("/api/models");
+    choices = scan.models.flatMap((model) => model.quants.map((quant) =>
+      ({ key: quant.key, label: `${model.name} · ${quant.quant} (${quant.size_gb} GB)`, model, quant })))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    $("msPick").replaceChildren(h("option", { value: "" }, "All models (my defaults)"),
+      ...choices.map((c) => h("option", { value: c.key }, c.label)));
+    await choose(choices.some((c) => c.key === current) ? current : "");
   } catch (e) {
-    container.append(h("div", { class: "error" }, e.message));
-    return;
-  }
-  const byId = {};
-  values.forEach((v) => { byId[v.id] = v; });
-  grp.settings.forEach((entry) => {
-    container.append(buildRow(entry, byId[entry.id]));
-  });
-}
-
-function buildRow(entry, resolved) {
-  const scope = currentQuant ? "quants" : "app";
-  const isOverridden = resolved && (resolved.app_raw != null || resolved.quant_raw != null);
-  return h("div", { class: "ms-row" },
-    h("div", { class: "ms-label" },
-      entry.label,
-      entry.help ? h("button", { class: "ms-help-btn", title: entry.help, onclick: () => showHelp(entry) }, "?") : ""
-    ),
-    h("label", { class: "ms-check" },
-      h("input", { type: "checkbox", checked: isOverridden, onchange: (e) => toggleOverride(e, entry, scope) }),
-      "Override"
-    ),
-    buildControl(entry, resolved, isOverridden, scope),
-    h("small", { class: "ms-source" },
-      resolved ? `Using: ${resolved.value != null ? resolved.value : "(from model)"} (from ${resolved.source})`
-        : `Default: ${entry.default_text}`
-    ),
-    h("div", { class: "error hidden", id: "msErr-" + entry.id })
-  );
-}
-
-function buildControl(entry, resolved, overridden, scope) {
-  if (!overridden) {
-    return h("div", { class: "ms-ctrl" },
-      h("span", { class: "muted small" }, entry.default_text),
-      h("input", { type: "hidden", id: "msVal-" + entry.id, value: "", disabled: true })
-    );
-  }
-  const val = resolved ? resolved.value : null;
-  const inputId = "msVal-" + entry.id;
-
-  if (entry.type === "bool" || entry.type === "switch") {
-    return h("div", { class: "ms-ctrl" },
-      h("label", { class: "check" },
-        h("input", { type: "checkbox", id: inputId, checked: !!val, onchange: () => saveValue(entry, scope) }),
-        val ? "on" : "off"
-      ),
-      h("span", { class: "muted small" }, val ? "on" : "off")
-    );
-  }
-  if (entry.type === "choice") {
-    const opts = entry.choices.map((c) => h("option", { value: c, selected: c === val }, c));
-    return h("div", { class: "ms-ctrl" },
-      h("select", { id: inputId, onchange: () => saveValue(entry, scope) }, ...opts),
-      h("span", { class: "muted small" }, val || entry.default_text)
-    );
-  }
-  // int, float, text, path — all use a text input (may accept words like auto)
-  return h("div", { class: "ms-ctrl" },
-    h("input", { type: "text", id: inputId, value: val != null ? String(val) : "", placeholder: entry.default_text,
-      onchange: () => saveValue(entry, scope), onkeydown: (e) => e.key === "Enter" && saveValue(entry, scope) }),
-    h("span", { class: "muted small" }, entry.type === "int" || entry.type === "float" ? "(whole number)" : "")
-  );
-}
-
-async function toggleOverride(e, entry, scope) {
-  const checked = e.target.checked;
-  if (!checked) {
-    try {
-      const body = { scope, id: entry.id };
-      if (scope === "quants") body.quant = currentQuant;
-      await api("/api/config/clear", body);
-    } catch {}
-    renderRows();
-  } else {
-    renderRows();
-    setTimeout(() => {
-      const inp = $(`msVal-${entry.id}`);
-      if (inp) inp.focus();
-    }, 50);
+    note(e.message);
   }
 }
 
-async function saveValue(entry, scope) {
-  const errEl = $("msErr-" + entry.id);
-  errEl.classList.add("hidden");
-  errEl.textContent = "";
+// Runs every second: only update the buttons. Redrawing rows here made the page jump.
+export function onState(state) {
+  server = state.server;
+  paintButtons();
+}
 
-  const inp = $(`msVal-${entry.id}`);
-  if (!inp) return;
-  let value;
-  if (entry.type === "bool" || entry.type === "switch") {
-    value = inp.checked;
-  } else {
-    value = inp.value.trim();
-  }
+// Also for other pages: open this page, then call select(quantKey).
+export function select(key) {
+  current = key;
+}
 
+async function choose(key) {
+  current = key;
+  $("msPick").value = key;
+  $("msLaunch").classList.toggle("hidden", !key);
+  $("msCustom").value = "";
+  note("");
+  paintButtons();
+  await draw();
+  await preview();
+}
+
+function paintButtons() {
+  const mine = server.key === current;
+  const active = server.state === "starting" || server.state === "ready";
+  $("msLoad").disabled = !current || server.state === "starting";
+  $("msLoad").textContent = mine && server.state === "ready" ? "Reload" : "Load";
+  $("msStop").disabled = !active;
+  $("msState").textContent = server.state === "idle" ? "" : `${server.message}`;
+}
+
+async function draw() {
+  const ticket = ++drawing;
+  const key = current;
+  const data = await api("/api/config/values?quant=" + encodeURIComponent(key || "_all"));
+  if (ticket !== drawing) return; // a newer choice is already being drawn
+  const byId = Object.fromEntries(data.values.map((v) => [v.id, v]));
+  const info = choices.find((c) => c.key === key)?.model.info;
+  const shown = groups.filter((g) => SHOWN.includes(g.name));
+  $("msRows").replaceChildren(...shown.map((g) => h("div", { class: "ms-group" },
+    h("h2", {}, g.title),
+    g.settings.map((entry) => settingRow(entry, origin(entry, byId[entry.id], !!key, info),
+      (value) => save(entry, key, value))))));
+}
+
+async function save(entry, key, value) {
+  const body = { scope: key ? "quants" : "app", id: entry.id };
+  if (key) body.quant = key;
+  await track(value === "" ? api("/api/config/clear", body) : api("/api/config/value", { ...body, value }));
+  await draw(); // same height as before, so the scroll position stays
+  await preview();
+}
+
+function track(promise) {
+  pending = Promise.allSettled([pending, promise]);
+  return promise;
+}
+
+async function preview() {
+  const key = current;
+  if (!key) return;
   try {
-    const body = { scope, id: entry.id, value };
-    if (scope === "quants") body.quant = currentQuant;
-    await api("/api/config/value", body);
-    renderRows();
-  } catch (err) {
-    errEl.textContent = err.message;
-    errEl.classList.remove("hidden");
+    const data = await api("/api/config/preview?quant=" + encodeURIComponent(key));
+    if (key !== current) return;
+    $("msCmd").textContent = data.command || "(nothing changed: llama.cpp defaults)";
+    note(data.warnings.join("\n"));
+    const saved = data.custom ?? "";
+    if (saved && !$("msCustom").value) $("msCustom").value = saved;
+  } catch (e) {
+    note(e.message);
   }
 }
 
-function showHelp(entry) {
-  if (!entry.help) return;
-  alert(`${entry.label}\n\n${entry.help}`);
+async function load() {
+  const chosen = choices.find((c) => c.key === current);
+  if (!chosen) return;
+  note("");
+  await pending;
+  try {
+    await api("/api/load", { model_key: chosen.model.id, quant: chosen.key,
+      custom_args: $("msCustom").value.trim(), use_mmproj: !!chosen.quant.mmproj });
+  } catch (e) {
+    note(e.message);
+  }
+}
+
+function note(text) {
+  $("msNote").textContent = text;
+  $("msNote").classList.toggle("hidden", !text);
 }
