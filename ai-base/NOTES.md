@@ -48,3 +48,10 @@
 - `tests/test_http.py` (131 lines) — `test_load_chat_stop_flow` uses new `/api/load` params (`quant` instead of `ctx`/`gpu_layers`).
 
 All 78 tests pass (1 pre-existing import error in test_declutter, unrelated).
+
+# Task 5 — CSS Centralization & Size Reduction
+
+- Base font → 12px (`--fs-base`), small → 10.5px (`--fs-small`); `.btn` pills (`border-radius: 99px`).
+- `.badge` height: 17px; `.ms-row` height: 25px.
+- Value vars in `:root`: `--v-set`, `--v-template`, `--v-gguf`/bg/border, `--v-llama`.
+- 89 tests pass (same 1 expected error in test_declutter).
