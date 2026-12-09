@@ -1,61 +1,70 @@
 // Draws ONE setting row from a catalog entry. No setting names in here.
-// Grey = not set here. Editing sets it. The arrow puts it back.
-import { h, fmt } from "./api.js";
+// The value always shows its real number. Its look says where it comes from (see src-* in model_settings.css):
+//   set = saved here, template = from the all-models defaults, gguf = from the model file, llama = llama.cpp's own.
+// Putting a value back to what is underneath it clears the saved value.
+import { h } from "./api.js";
 
-// Where the value in use comes from, and what it is.
-// v = this setting from /api/config/values. info = facts read from the model file.
+// Where the value in use comes from. v = this setting from /api/config/values. info = facts from the model file.
+// below = the value the layer underneath would give (null = llama.cpp's own default).
 export function origin(entry, v, isQuant, info) {
-  if (isQuant && v?.quant_raw != null) return { value: v.quant_raw, from: "this quant", own: true };
-  if (v?.app_raw != null) return { value: v.app_raw, from: "my all-models default", own: !isQuant };
-  if (v?.source?.startsWith("environment")) return { value: null, from: v.source, own: false };
+  const below = isQuant ? v?.app_raw ?? null : null;
+  if (isQuant && v?.quant_raw != null) return { value: v.quant_raw, kind: "set", from: "set here (this quant)", below };
+  if (v?.app_raw != null) {
+    return isQuant ? { value: v.app_raw, kind: "template", from: "Default template (all models)", below }
+      : { value: v.app_raw, kind: "set", from: "set here (all models)", below };
+  }
+  if (v?.source?.startsWith("environment")) return { value: null, kind: "llama", from: v.source, below };
   const fact = info?.[entry.max_from];
-  if (fact && entry.default_text.includes("from model")) return { value: null, fact, from: "model file", own: false };
-  return { value: null, from: "llama.cpp default", own: false };
+  if (fact && entry.default_text.includes("from model")) return { value: null, fact, kind: "gguf", from: "the .gguf file", below };
+  return { value: null, kind: "llama", from: "llama.cpp's own default", below };
 }
 
 const show = (value) => (value === true ? "on" : value === false ? "off" : String(value));
 
 function control(entry, o, save) {
+  const base = o.below != null ? o.below : entry.default_text.startsWith("on") ? true : entry.default_text === "off" ? false : null;
   if (entry.type === "switch" || entry.type === "bool") {
-    const on = o.value != null ? o.value === true : entry.default_text.startsWith("on");
     const box = h("input", { type: "checkbox", role: "switch", "aria-label": entry.label });
-    box.checked = on;
-    box.onchange = () => save(box.checked);
+    box.checked = o.value != null ? o.value === true : base === true;
+    box.onchange = () => save(box.checked === base ? "" : box.checked);
     return h("label", { class: "ms-switch" }, box, h("span", {}));
   }
+  const real = o.value != null ? show(o.value) : o.fact ? String(o.fact) : entry.default_text;
   if (entry.type === "choice") {
+    const reset = o.below != null ? show(o.below) : entry.default_text;
     const sel = h("select", { class: "ms-input", "aria-label": entry.label },
-      h("option", { value: "" }, `default (${entry.default_text})`),
+      h("option", { value: "", hidden: true }, real), // shows the real value; never offered as a pick
       entry.choices.map((c) => h("option", { value: c }, c)));
-    sel.value = o.value ?? "";
-    sel.onchange = () => save(sel.value);
+    sel.value = "";
+    sel.onchange = () => save(sel.value === reset ? "" : sel.value);
     return sel;
   }
-  const shown = o.value != null ? show(o.value) : "";
-  const box = h("input", { class: "ms-input", type: "text", "aria-label": entry.label,
-    placeholder: o.fact ? String(o.fact) : entry.default_text });
-  box.value = shown;
-  box.onchange = () => save(box.value.trim()); // fires on Enter or on leaving the box
+  const box = h("input", { class: "ms-input", type: "text", "aria-label": entry.label, placeholder: real });
+  box.value = o.value != null ? show(o.value) : "";
+  box.onchange = () => save(box.value.trim()); // Enter or leaving the box; empty = back to what is underneath
   return box;
 }
 
+const closePops = (except) => document.querySelectorAll(".ms-pop:not(.hidden)")
+  .forEach((p) => p !== except && p.classList.add("hidden"));
+document.addEventListener("click", (e) => { if (!e.target.closest(".ms-row")) closePops(); });
+
 // save(value) stores it; value "" means: back to the default.
 export function settingRow(entry, o, save) {
-  const used = o.value != null ? show(o.value) : o.fact ? fmt(o.fact) : entry.default_text;
-  const help = h("div", { class: "ms-helptext hidden" }, entry.help, h("code", {}, entry.flag));
+  const info = h("div", { class: "ms-pop hidden" }, "From: ", h("span", { class: "ms-from" }, o.from));
+  const help = h("div", { class: "ms-pop hidden" }, entry.help, h("code", {}, entry.flag));
   const error = h("div", { class: "ms-error hidden" });
+  const toggle = (pop) => () => { closePops(pop); pop.classList.toggle("hidden"); };
   const submit = (value) => save(value).catch((e) => {
     error.textContent = e.message;
     error.classList.remove("hidden");
   });
-  return h("div", { class: "ms-row" + (o.own ? " own" : ""), "data-id": entry.id },
+  const isSwitch = entry.type === "switch" || entry.type === "bool";
+  return h("div", { class: `ms-row src-${o.kind}`, "data-id": entry.id },
     h("div", { class: "ms-name" },
-      h("span", {}, entry.label),
-      h("button", { class: "ms-icon", type: "button", title: "What is this?",
-        onclick: () => help.classList.toggle("hidden") }, "?")),
-    h("div", { class: "ms-source" }, `${used} · ${o.from}`),
-    h("div", { class: "ms-ctrl" }, control(entry, o, submit)),
-    h("button", { class: "ms-icon ms-reset", type: "button", title: "Back to default",
-      disabled: !o.own, onclick: () => submit("") }, "↺"),
-    help, error);
+      h("span", { class: "ms-label" }, entry.label),
+      h("button", { class: "ms-icon", type: "button", title: "Where this value comes from", onclick: toggle(info) }, "i"),
+      h("button", { class: "ms-icon", type: "button", title: "What is this?", onclick: toggle(help) }, "?")),
+    h("div", { class: "ms-ctrl" + (isSwitch ? "" : " pill") }, control(entry, o, submit)),
+    info, help, error);
 }
