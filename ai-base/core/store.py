@@ -1,6 +1,7 @@
 """Tiny JSON file store. A corrupt file is set aside as .bad; it never crashes the app."""
 from __future__ import annotations
 
+import copy
 import json
 import os
 import threading
@@ -16,7 +17,7 @@ class JsonStore:
 
     def load(self) -> dict[str, Any]:
         """Saved values layered over the defaults."""
-        data = dict(self.defaults)
+        data = copy.deepcopy(self.defaults)   # a copy of the nested dicts too, so stores never share state
         try:
             saved = json.loads(self.path.read_text(encoding="utf-8"))
             if isinstance(saved, dict):

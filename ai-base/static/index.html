@@ -13,16 +13,32 @@
 <div class="app">
   <aside class="sidebar">
     <div class="brand"><span class="logo">◈</span> Local Agent</div>
-    <button id="newChat" class="btn primary wide">＋ New chat</button>
-    <nav class="nav">
-      <button class="nav-item active" data-view="chat">Chat</button>
-      <button class="nav-item" data-view="models">Models</button>
-      <button class="nav-item" data-view="settings">Settings</button>
-      <button class="nav-item" data-view="model-settings">Model Settings</button>
-    </nav>
-    <div class="side-label">Recent chats</div>
-    <div id="chatList" class="chat-list"></div>
-    <div class="side-foot"><button id="quitBtn" class="link">Quit and stop model</button></div>
+
+    <div id="sideChat" class="side-mode">
+      <div class="nav-row">
+        <button class="nav-item active" data-view="chat">Chat</button>
+        <button id="newChat" class="newlink" type="button" title="Start a new chat">+ new</button>
+      </div>
+      <div class="side-label">Recent</div>
+      <div id="chatList" class="chat-list"></div>
+    </div>
+
+    <div id="sideSettings" class="side-mode hidden">
+      <button class="nav-item back" data-view="chat">← Back to chat</button>
+      <div class="side-label">Settings</div>
+      <nav class="nav">
+        <button class="nav-item" data-view="model-settings">Model Settings</button>
+        <button class="nav-item" data-view="models">Model Hub</button>
+        <button class="nav-item" data-view="settings">App</button>
+      </nav>
+    </div>
+
+    <div class="side-foot">
+      <button id="gearBtn" class="icon-btn" type="button" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+      <button id="quitBtn" class="link">Quit</button>
+    </div>
   </aside>
 
   <main class="main">
@@ -44,7 +60,7 @@
 
     <section id="view-models" class="view hidden scroll">
       <div class="page">
-        <div class="page-head"><h1>Models</h1><button id="rescan" class="btn">Rescan folder</button></div>
+        <div class="page-head"><h1>Model Hub</h1><button id="rescan" class="btn">Rescan folder</button></div>
 
         <p id="modelsDir" class="muted"></p>
         <div id="warnings" class="warn hidden"></div>
@@ -59,7 +75,7 @@
 
     <section id="view-settings" class="view hidden scroll">
       <div class="page">
-        <h1>Settings</h1>
+        <h1>App</h1>
         <form id="settingsForm" class="form">
           <label>Models folder
             <input id="setModels" placeholder="Leave blank to auto-detect">
@@ -86,7 +102,7 @@
           <div id="msState" class="muted small"></div>
           <div id="msNote" class="warn hidden"></div>
           <div id="msLaunch" class="hidden">
-            <div class="muted small">Settings sent to llama-server (model file, vision file and port are added at load)</div>
+            <div class="muted small">Terminal command (exactly what the play button runs)</div>
             <pre id="msCmd"></pre>
             <textarea id="msCustom" rows="1" aria-label="Custom arguments" placeholder="Custom arguments for this quant"></textarea>
           </div>

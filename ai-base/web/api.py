@@ -12,6 +12,7 @@ from typing import Any, Iterator
 
 from core import catalog, chat as chat_mod
 from core.command import build_args, preview
+from core.launch import plan
 from core.resolve import resolve, clean
 
 
@@ -45,7 +46,17 @@ def state(app, req):
 
 def models(app, req):
     scan = app.get_scan(refresh=req["query"].get("refresh") == "1")
-    return dict(scan, last_loads=app.last_loads())
+    return dict(scan, last_loads=app.last_loads(), starred=app.settings.load().get("starred", ""))
+
+
+def star(app, req):
+    """Star one quant as the default (it opens first). Starring the starred one clears it."""
+    key = str(req["body"].get("quant", ""))
+    if key and not app.find_quant(key):
+        raise ApiError(404, "That model is not in the scanned list.")
+    now = app.settings.load().get("starred", "")
+    app.settings.update(starred="" if key == now else key)
+    return {"starred": app.settings.load().get("starred", "")}
 
 
 def load(app, req):
@@ -66,22 +77,13 @@ def load(app, req):
     else:
         req_custom = app.model_config.get_value("custom", quant_key) or ""
 
-    # mmproj: use quant's unless use_mmproj is false.
-    mmproj_path = None
-    if b.get("use_mmproj") and quant.get("mmproj"):
-        mmproj_path = quant["mmproj"]
-
-    # Build args via build_args (same as preview).
-    layers = app.model_config.layers(quant_key)
-    args, warnings = build_args(ALL_CATALOG, layers, custom=req_custom or "")
-
-    # Prepend --mmproj if needed.
-    if mmproj_path:
-        args = ["--mmproj", str(mmproj_path)] + args
+    # The same plan the Terminal box shows: model, mmproj, host, port, settings, custom arguments.
+    p = plan(app, ALL_CATALOG, model, quant, custom=req_custom, use_mmproj=b.get("use_mmproj", True) is not False,
+             reserve_port=True)
 
     if app.server.status()["state"] != "idle":
         app.server.stop()
-    app.server.start(quant["path"], args=args, key=quant_key,
+    app.server.start(quant["path"], port=p["port"], args=p["args"], key=quant_key,
                      label=f"{model['name']} · {quant['quant']}")
     app.remember_load(quant_key, {"last_model": model["id"], "time": time.time()})
     return {"status": "starting"}
@@ -290,22 +292,23 @@ def api_clear_value(app, req):
 
 
 def api_preview(app, req):
-    """Build and preview command arguments for a quant."""
+    """The full command for a quant, exactly as Load would run it."""
     quant_key = str(req["query"].get("quant", ""))
     if not quant_key:
         raise ApiError(400, "quant query param is required")
-
-    mc = app.model_config
-    layers = mc.layers(quant_key)
-    # custom scope adds raw text entries
-    custom_text = mc.get_value("custom", quant_key)
-    args, warnings = build_args(ALL_CATALOG, layers, custom=custom_text or "")
-    return {"command": preview(args), "warnings": warnings, "custom": custom_text or ""}
+    found = app.find_quant(quant_key)
+    if not found:
+        raise ApiError(404, "That model is not in the scanned list. Rescan and try again.")
+    model, quant = found
+    p = plan(app, ALL_CATALOG, model, quant, use_mmproj=req["query"].get("mmproj") != "0")
+    custom = app.model_config.get_value("custom", quant["key"]) or ""
+    return {"command": p["command"], "parts": p["parts"], "port": p["port"],
+            "warnings": p["warnings"], "custom": custom}
 
 
 ROUTES = {
     ("GET", "/api/state"): state, ("GET", "/api/models"): models, ("POST", "/api/load"): load,
-    ("POST", "/api/stop"): stop, ("POST", "/api/chat"): chat, ("GET", "/api/log"): log,
+    ("POST", "/api/stop"): stop, ("POST", "/api/star"): star, ("POST", "/api/chat"): chat, ("GET", "/api/log"): log,
     ("GET", "/api/settings"): get_settings, ("POST", "/api/settings"): save_settings,
     ("GET", "/api/ping"): ping, ("POST", "/api/closed"): closed, ("POST", "/api/quit"): quit_app,
     # per-quant config routes

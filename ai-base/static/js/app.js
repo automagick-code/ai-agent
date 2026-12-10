@@ -7,9 +7,15 @@ import * as modelSettings from "./model_settings.js";
 
 const views = { chat, models, settings, "model-settings": modelSettings };
 let state = null;
+let lastSettingsView = "model-settings"; // where the gear goes back to
 
 export function showView(name) {
   for (const n of Object.keys(views)) $(`view-${n}`).classList.toggle("hidden", n !== name);
+  // The sidebar has two modes: chat, and settings (any page except chat).
+  const inSettings = name !== "chat";
+  if (inSettings) lastSettingsView = name;
+  $("sideChat").classList.toggle("hidden", inSettings);
+  $("sideSettings").classList.toggle("hidden", !inSettings);
   document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
   views[name].onShow?.(state);
 }
@@ -22,7 +28,7 @@ function paintTop(st) {
   if (s.ctx != null) parts.push(`context ${fmt(s.ctx)}`);
   if (s.gpu_layers != null) parts.push(`GPU layers ${s.gpu_layers}`);
   $("statusMsg").textContent = s.state === "ready" ? parts.join(" · ")
-    : s.state === "idle" ? (st.server_found ? "" : "llama-server not found. Set it in Settings.") : s.message;
+    : s.state === "idle" ? (st.server_found ? "" : "llama-server not found. Set it under the gear, then App.") : s.message;
 }
 
 async function poll() {
@@ -46,6 +52,7 @@ Object.values(views).forEach((v) => v.init?.(showView));
 document.querySelectorAll(".nav-item").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
 $("newChat").onclick = () => { showView("chat"); chat.newChat(); };
 $("modelPicker").onclick = () => showView("models");
+$("gearBtn").onclick = () => showView($("sideChat").classList.contains("hidden") ? "chat" : lastSettingsView);
 $("quitBtn").onclick = quit;
 window.addEventListener("pagehide", beaconClosed);
 setInterval(() => api("/api/ping").catch(() => {}), 4000);

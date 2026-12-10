@@ -141,7 +141,8 @@ def scan(models_dir: str | Path) -> dict[str, Any]:
             "id": mid, "name": name, "source": source, "folder": group["dir"], "quants": quants,
             "vision": any(q["mmproj"] for q in quants),
             "info": {"architecture": meta.get("architecture"), "context_length": meta.get("context_length"),
-                     "block_count": meta.get("block_count"), "moe": bool(meta.get("expert_count"))},
+                     "block_count": meta.get("block_count"), "moe": bool(meta.get("expert_count")),
+                     "experts": meta.get("expert_count")},
         })
     models.sort(key=lambda m: m["name"].casefold())
     return {"root": str(root), "models": models, "warnings": warnings}

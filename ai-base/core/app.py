@@ -7,12 +7,13 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import paths, scanner
+from .launch import Ports
 from .model_config import ModelConfig
 from .server import ModelServer
 from .store import JsonStore
 from .watchdog import Presence
 
-SETTINGS_DEFAULTS = {"models_dir": "", "server_path": "", "max_tokens": 4096}
+SETTINGS_DEFAULTS = {"models_dir": "", "server_path": "", "max_tokens": 4096, "starred": ""}
 
 
 class App:
@@ -23,6 +24,7 @@ class App:
         self.profiles = JsonStore(self.base / "config" / "profiles.json")
         self.model_config = ModelConfig(self.base / "config" / "model_settings.json")
         self.server = ModelServer(launcher or self._default_launcher, self.base / "logs" / "llama-server.log")
+        self.ports = Ports()
         self.token = secrets.token_urlsafe(24)
         self.presence = Presence()
         self.shutdown: Callable[[], None] = lambda: None  # main.py replaces this

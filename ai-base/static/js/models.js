@@ -40,7 +40,7 @@ function render() {
   list.replaceChildren();
   if (!scan.models.length) {
     list.append(h("div", { class: "empty" }, "No models found in this folder.", h("br"),
-      "Change the folder in Settings, or add .gguf files and press Rescan."));
+      "Change the folder in App, or add .gguf files and press Rescan."));
   }
   scan.models.forEach((m) => list.append(card(m)));
 }

@@ -48,7 +48,7 @@ export function newChat() {
 function paintControls() {
   $("sendBtn").textContent = busy ? "Stop" : "Send";
   $("sendBtn").disabled = !busy && !ready;
-  $("chatHint").textContent = ready || busy ? "" : "Load a model on the Models page to start chatting.";
+  $("chatHint").textContent = ready || busy ? "" : "Press play on a model (gear, then Model Hub) to start chatting.";
 }
 
 function renderList() {

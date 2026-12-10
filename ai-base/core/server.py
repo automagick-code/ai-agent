@@ -79,7 +79,7 @@ class ModelServer:
                 raise ValueError(f"Model file not found: {model_path}")
             prefix, cwd = self.launcher()
             args = list(args or [])
-            port = free_port()
+            port = port or free_port()      # the port shown in the Terminal box is reused here
             cmd = build_command(prefix, model_path, port, args)
             # Use caller's --port if present
             for i, a in enumerate(args):
