@@ -55,3 +55,11 @@ All 78 tests pass (1 pre-existing import error in test_declutter, unrelated).
 - `.badge` height: 17px; `.ms-row` height: 25px.
 - Value vars in `:root`: `--v-set`, `--v-template`, `--v-gguf`/bg/border, `--v-llama`.
 - 89 tests pass (same 1 expected error in test_declutter).
+
+# Task 6 — Star Route & MoE Expert Count Tests
+
+- Created `tests/test_star.py` with 3 tests: star set/clear, unknown key → 404, MoE expert_count.
+- `test_star_sets_and_clears`: POST /api/star sets starred; re-posting same key clears it. GET /api/models reflects change.
+- `test_unknown_key_returns_404`: POST /api/star with nonexistent quant returns HTTP 404.
+- `test_moe_expert_count`: make_gguf(experts=48) → info.experts == 48 in GET /api/models response.
+- All 98 tests pass (1 expected error: test_declutter import).
