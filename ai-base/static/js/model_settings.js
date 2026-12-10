@@ -1,21 +1,20 @@
-// Model Settings page: pick a model+quant, change settings, load or stop it.
+// Model Settings page: left list + settings panel.
 import { api, h, $ } from "./api.js";
 import { origin, settingRow } from "./setting_row.js";
 import { playButton, stopModel } from "./playbtn.js";
+import { drawList } from "./model_list.js";
 
-// Catalog files to show (catalog/<name>.json). Add a name here to show another group.
 const SHOWN = ["context"];
 
 let groups = null;
 let choices = [];            // [{key, label, model, quant}]
-let current = "";            // quant key; "" = all models
+let current = "";            // quant key; "" = all models (Default template)
 let server = { state: "idle" };
-let pending = Promise.resolve(); // saves still on their way; Load waits for them
+let pending = Promise.resolve();
 let drawing = 0;
-let playSig = "";            // what the play/stop button was last drawn for
 
 export function init() {
-  $("msPick").onchange = () => choose($("msPick").value);
+  $("msDefault").onclick = () => choose("");
   $("msCustom").onchange = () => {
     const key = current, value = $("msCustom").value.trim();
     track(api("/api/config/value", { scope: "custom", id: "custom_args", value, quant: key }))
@@ -28,53 +27,77 @@ export async function onShow() {
     groups ??= (await api("/api/config/catalog")).catalog;
     const scan = await api("/api/models");
     choices = scan.models.flatMap((model) => model.quants.map((quant) =>
-      ({ key: quant.key, label: `${model.name} · ${quant.quant} (${quant.size_gb} GB)`, model, quant })))
+      ({ key: quant.key, label: `${model.name} · ${quant.quant}`, model, quant })))
       .sort((a, b) => a.label.localeCompare(b.label));
-    $("msPick").replaceChildren(h("option", { value: "" }, "All models (my defaults)"),
-      ...choices.map((c) => h("option", { value: c.key }, c.label)));
-    await choose(choices.some((c) => c.key === current) ? current : "");
+
+    // Selection rule: running model's quant → starred → newest last_loads → ""
+    let sel = "";
+    if (server.key && choices.some((c) => c.key === server.key)) {
+      sel = server.key;
+    } else {
+      const starredChoices = choices.filter((c) => isStarred(c.key));
+      if (starredChoices.length) sel = starredChoices[0].key;
+      else {
+        let best = "", bestTime = 0;
+        for (const c of choices) {
+          const t = c.quant.last_loads || 0;
+          if (t > bestTime) { bestTime = t; best = c.key; }
+        }
+        sel = best;
+      }
+    }
+    await choose(sel);
+    drawList($("msItems"), { models: choices, selected: current, starred: starredSet, serverKey: server.key,
+      serverState: server.state, onSelect: choose, onPlay: playFromList, onStop: stopFromList, onStar });
   } catch (e) {
     note(e.message);
   }
 }
 
-// Runs every second: only update the buttons. Redrawing rows here made the page jump.
-export function onState(state) {
-  server = state.server;
+export function onState(st) {
+  server = st.server;
   paintButtons();
+  drawList($("msItems"), { models: choices, selected: current, starred: starredSet, serverKey: server.key,
+    serverState: server.state, onSelect: choose, onPlay: playFromList, onStop: stopFromList, onStar });
 }
 
-// Also for other pages: open this page, then call select(quantKey).
-export function select(key) {
-  current = key;
+export function select(key) { current = key; }
+
+const starredSet = new Set();
+function isStarred(k) { return starredSet.has(k); }
+async function loadStars() { try { const d = await api("/api/stars"); for (const k of d.keys || []) starredSet.add(k); } catch {} }
+loadStars();
+
+function onStar(key) {
+  if (starredSet.has(key)) starredSet.delete(key); else starredSet.add(key);
+  api("/api/star", { key }).catch(() => {});
+  drawList($("msItems"), { models: choices, selected: current, starred: starredSet, serverKey: server.key,
+    serverState: server.state, onSelect: choose, onPlay: playFromList, onStop: stopFromList, onStar });
 }
 
 async function choose(key) {
   current = key;
-  $("msPick").value = key;
+  const sel = choices.find((c) => c.key === key);
+  $("msTitle").textContent = !key ? "Default template" : `${sel.model} : ${sel.quant}`;
   $("msLaunch").classList.toggle("hidden", !key);
   $("msCustom").value = "";
   note("");
   paintButtons();
   await draw();
   await preview();
+  drawList($("msItems"), { models: choices, selected: current, starred: starredSet, serverKey: server.key,
+    serverState: server.state, onSelect: choose, onPlay: playFromList, onStop: stopFromList, onStar });
 }
 
 function paintButtons() {
   $("msState").textContent = server.state === "idle" ? "" : `${server.message}`;
-  const mine = server.key === current && (server.state === "starting" || server.state === "ready");
-  const sig = `${current}|${mine ? server.state : "idle"}`;
-  if (sig === playSig) return; // redraw only on a change, so a click is never lost
-  playSig = sig;
-  $("msPlay").replaceChildren(playButton({ state: mine ? server.state : "idle", disabled: !current,
-    onPlay: load, onStop: () => stopModel().catch((e) => note(e.message)) }));
 }
 
 async function draw() {
   const ticket = ++drawing;
   const key = current;
   const data = await api("/api/config/values?quant=" + encodeURIComponent(key || "_all"));
-  if (ticket !== drawing) return; // a newer choice is already being drawn
+  if (ticket !== drawing) return;
   const byId = Object.fromEntries(data.values.map((v) => [v.id, v]));
   const info = choices.find((c) => c.key === key)?.model.info;
   const shown = groups.filter((g) => SHOWN.includes(g.name));
@@ -88,7 +111,7 @@ async function save(entry, key, value) {
   const body = { scope: key ? "quants" : "app", id: entry.id };
   if (key) body.quant = key;
   await track(value === "" ? api("/api/config/clear", body) : api("/api/config/value", { ...body, value }));
-  await draw(); // same height as before, so the scroll position stays
+  await draw();
   await preview();
 }
 
@@ -112,17 +135,22 @@ async function preview() {
   }
 }
 
-async function load() {
-  const chosen = choices.find((c) => c.key === current);
+async function playFromList(key) {
+  current = key;
+  await pending;
+  const chosen = choices.find((c) => c.key === key);
   if (!chosen) return;
   note("");
-  await pending;
   try {
     await api("/api/load", { model_key: chosen.model.id, quant: chosen.key,
       custom_args: $("msCustom").value.trim(), use_mmproj: !!chosen.quant.mmproj });
   } catch (e) {
     note(e.message);
   }
+}
+
+async function stopFromList() {
+  await stopModel().catch((e) => note(e.message));
 }
 
 function note(text) {

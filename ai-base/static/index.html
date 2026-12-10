@@ -91,14 +91,15 @@
       </div>
     </section>
 
-    <section id="view-model-settings" class="view hidden scroll">
-      <div class="page ms-page">
-        <h1>Model Settings</h1>
-        <div class="ms-launch">
-          <div class="ms-bar">
-            <select id="msPick" aria-label="Model and quant"></select>
-            <span id="msPlay" class="ms-play"></span>
-          </div>
+    <section id="view-model-settings" class="view hidden">
+      <div class="ms-wrap">
+        <aside id="msList" class="ms-list">
+          <button id="msDefault" type="button" class="ms-pill">Default template</button>
+          <div class="ms-section-label">Models</div>
+          <div id="msItems"></div>
+        </aside>
+        <div class="ms-main">
+          <h1 id="msTitle"></h1>
           <div id="msState" class="muted small"></div>
           <div id="msNote" class="warn hidden"></div>
           <div id="msLaunch" class="hidden">
@@ -106,8 +107,8 @@
             <pre id="msCmd"></pre>
             <textarea id="msCustom" rows="1" aria-label="Custom arguments" placeholder="Custom arguments for this quant"></textarea>
           </div>
+          <div id="msRows"></div>
         </div>
-        <div id="msRows"></div>
       </div>
     </section>
   </main>
