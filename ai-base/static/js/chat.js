@@ -25,13 +25,16 @@ export function init(api) {
     $("input").style.height = "auto";
     $("input").style.height = Math.min($("input").scrollHeight, 200) + "px";
   });
+  $("portChip").addEventListener("click", async () => {
+    try { const r = await fetch("/api/log"); const t = await r.text(); $("logText").textContent = t; $("logDialog").showModal(); } catch {}
+  });
   renderList();
   renderMessages();
   paintControls();
 }
 
 export function onShow() { $("input").focus(); }
-export function onState(s) { ready = s.server.state === "ready"; paintControls(); }
+export function onState(s) { ready = s.server.state === "ready"; paintControls(s); }
 
 export function newChat() {
   if (!(active() && !active().messages.length)) {
@@ -45,10 +48,24 @@ export function newChat() {
   $("input").focus();
 }
 
-function paintControls() {
-  $("sendBtn").textContent = busy ? "Stop" : "Send";
+function paintControls(s) {
+  if (busy) {
+    $("sendBtn").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 5h14v14H5z"/></svg>';
+  } else {
+    $("sendBtn").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>';
+  }
   $("sendBtn").disabled = !busy && !ready;
   $("chatHint").textContent = ready || busy ? "" : "Press play on a model (gear, then Model Hub) to start chatting.";
+  // port chip: show when server has a port (connected), hide when idle
+  const chip = $("portChip");
+  if (s && s.server && s.server.port) { chip.classList.remove("hidden"); $("portNum").textContent = s.server.port; }
+  else { chip.classList.add("hidden"); }
+  // context info
+  if (s && s.server && s.server.ctx) { $("ctxInfo").textContent = "– / " + s.server.ctx; }
+  // model pill
+  const pill = $("modelPill");
+  if (s && s.server && s.server.label) { pill.textContent = "Model : " + s.server.label; pill.classList.remove("hidden"); }
+  else { pill.textContent = "No model"; }
 }
 
 function renderList() {

@@ -115,9 +115,21 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .error { color: var(--err); background: #ff6b6b14; border: 1px solid #ff6b6b44; border-radius: var(--r-field); padding: 6px 10px; margin-top: 6px; white-space: pre-wrap; }
 .hint { color: var(--muted); font-size: var(--fs-small); padding: 0 max(20px, calc((100% - 760px) / 2)) 4px; min-height: 16px; }
 .composer { display: flex; gap: 8px; align-items: flex-end; padding: 0 max(20px, calc((100% - 760px) / 2)) 16px; }
-.composer textarea { flex: 1; resize: none; max-height: 200px; background: var(--panel); border: 1px solid var(--line);
-  border-radius: var(--radius); padding: 7px 12px; outline: none; }
-.composer textarea:focus { border-color: var(--accent); }
+.composer-box { flex: 1; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; min-height: 44px; }
+.composer-top { display: flex; align-items: flex-start; gap: 0; padding: 6px 8px 2px; position: relative; }
+.composer textarea { flex: 1; resize: none; max-height: 200px; background: transparent; border: 0; outline: none;
+  padding: 4px 8px; font: inherit; color: inherit; line-height: 1.45; }
+.composer textarea:focus { /* accent handled by box border via JS if needed */ }
+.send-arrow { flex: none; width: 28px; height: 28px; background: var(--accent); border: 0; border-radius: 50%; cursor: pointer;
+  display: inline-grid; place-items: center; color: var(--accent-ink); padding: 0; margin-left: auto; }
+.send-arrow svg { width: 16px; height: 16px; }
+.send-arrow:hover { filter: brightness(1.12); }
+.send-arrow:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+.bottom-row { display: flex; align-items: center; justify-content: space-between; padding: 3px 8px 6px; gap: 8px; }
+.chip { font-size: var(--fs-small); background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r-pill);
+  padding: 0 9px; height: var(--pill-h); display: inline-flex; align-items: center; cursor: pointer; }
+.chip:hover { border-color: var(--line-hi); color: var(--text); }
+.bottom-right { display: flex; align-items: center; gap: 8px; }
 
 .warn { background: #f0b34a14; border: 1px solid #f0b34a44; color: var(--warn); border-radius: var(--r-field); padding: 6px 10px; margin: 8px 0; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); margin-top: 10px; overflow: hidden; }
