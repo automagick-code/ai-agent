@@ -4,8 +4,10 @@ import * as models from "./models.js";
 import * as chat from "./chat.js";
 import * as settings from "./settings.js";
 import * as modelSettings from "./model_settings.js";
+import * as chatSettings from "./chat_settings.js";
+import * as tools from "./tools.js";
 
-const views = { chat, models, settings, "model-settings": modelSettings };
+const views = { chat, models, settings, "model-settings": modelSettings, "chat-settings": chatSettings, tools };
 let state = null;
 let lastSettingsView = "model-settings"; // where the gear goes back to
 

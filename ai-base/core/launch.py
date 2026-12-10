@@ -8,6 +8,7 @@ from typing import Any
 
 from .command import build_args, preview, split_custom
 from .server import build_command, free_port
+from .chat_options import tool_args
 
 
 def _port_free(port: int) -> bool:
@@ -65,6 +66,7 @@ def plan(app: Any, entries: list[dict], model: dict, quant: dict, custom: str | 
     args, warnings = build_args(entries, app.model_config.layers(key), custom=combined)
     n_combined = len(split_custom(combined))
     settings, typed = args[:len(args) - n_combined], args[len(args) - n_combined:]
+    settings = settings + tool_args(app.settings.load())
     # Split typed into template and per-quant custom parts.
     n_template = len(split_custom(template)) if template else 0
     if n_template:

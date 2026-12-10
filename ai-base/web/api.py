@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any, Iterator
 
-from core import catalog, chat as chat_mod
+from core import catalog, chat as chat_mod, chat_options
 from core.command import build_args, preview
 from core.launch import plan
 from core.resolve import resolve, clean
@@ -99,6 +99,9 @@ def chat(app, req):
     if st["state"] != "ready":
         raise ApiError(409, "No model is ready. Load one on the Models page.")
     messages = chat_mod.validate_messages(req["body"].get("messages"))
+    text = chat_options.read_prompt(app.base, st["key"])["text"].strip()
+    if text and messages[0]["role"] != "system":
+        messages = [{"role": "system", "content": text}] + messages
     max_tokens = int(app.settings.load().get("max_tokens") or 0) or None
     return Stream(chat_mod.stream_chat(st["port"], messages, max_tokens=max_tokens))
 
@@ -336,3 +339,6 @@ ROUTES = {
     ("POST", "/api/config/clear"): api_clear_value,
     ("GET", "/api/config/preview"): api_preview,
 }
+
+from . import api_chat  # noqa: E402
+ROUTES.update(api_chat.ROUTES)

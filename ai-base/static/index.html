@@ -30,6 +30,8 @@
       <nav class="nav">
         <button class="nav-item" data-view="model-settings">Model Settings</button>
         <button class="nav-item" data-view="models">Model Hub</button>
+        <button class="nav-item" data-view="chat-settings">Chat</button>
+        <button class="nav-item" data-view="tools">Tools</button>
         <button class="nav-item" data-view="settings">App</button>
       </nav>
     </div>
@@ -51,7 +53,11 @@
     </header>
 
     <section id="view-chat" class="view">
+      <div id="promptStrip" class="prompt-strip"><span id="promptWho" class="muted small"></span>
+        <button id="promptEdit" type="button" class="link">Edit</button></div>
       <div id="messages" class="messages"></div>
+      <iframe id="llamaFrame" class="llama-frame hidden" title="llama.cpp chat"
+        allow="clipboard-read; clipboard-write"></iframe>
       <div id="chatHint" class="hint"></div>
       <form id="composer" class="composer">
         <div class="composer-box">
@@ -132,6 +138,47 @@
           </div>
           <div id="msRows"></div>
         </div>
+      </div>
+    </section>
+
+    <section id="view-chat-settings" class="view hidden scroll">
+      <div class="page">
+        <h1>Chat window</h1>
+        <div id="chatModePills" class="pill-group">
+          <button class="pill selected" data-mode="agent">Agent</button>
+          <button class="pill" data-mode="llama">llama.cpp</button>
+        </div>
+        <p class="muted small">Agent is this app's own chat. llama.cpp is the built-in chat, which can use tools. If a model is running, press play on it again to apply.</p>
+
+        <h1>System prompt</h1>
+        <select id="promptQuant"></select>
+        <p class="muted small" id="editingLabel">Editing: Default (all models)</p>
+        <textarea id="promptText" rows="12" placeholder="System prompt text…"></textarea>
+        <div class="row">
+          <button id="promptSave" class="btn primary" type="button">Save</button>
+          <button id="promptDefault" class="btn" type="button" style="display:none">Use default</button>
+        </div>
+        <p class="muted small" id="promptStatus"></p>
+        <p class="muted small" id="promptFile"></p>
+      </div>
+    </section>
+
+    <section id="view-tools" class="view hidden scroll">
+      <div class="page">
+        <h1>llama.cpp chat tools</h1>
+        <div id="toolsList"></div>
+        <label>MCP servers file
+          <input id="mcpConfig" placeholder="Path to MCP config JSON">
+          <small id="mcpHint"></small></label>
+        <p class="muted small">Tools work only in the llama.cpp chat.</p>
+        <p class="muted small">Press play on the model again to apply.</p>
+        <p class="muted small">Keep Model Settings &gt; Built-in agent tools OFF: it turns on every tool.</p>
+
+        <h1>Agent tools</h1>
+        <p class="muted small">Coming later.</p>
+
+        <h1>Memory</h1>
+        <p class="muted small">Coming later.</p>
       </div>
     </section>
   </main>

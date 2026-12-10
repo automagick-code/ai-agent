@@ -2,6 +2,7 @@
 import { sse, h, $ } from "./api.js";
 import { playButton, loadQuant, stopModel } from "./playbtn.js";
 import * as modelSettings from "./model_settings.js";
+import { initLlama, refreshMode, llamaState } from "./llama_view.js";
 
 const KEY = "local-agent-chats-v1";
 let chats = loadChats();
@@ -18,8 +19,9 @@ function loadChats() {
 function saveChats() { try { localStorage.setItem(KEY, JSON.stringify(chats.slice(0, 50))); } catch { /* storage unavailable */ } }
 const active = () => chats.find((c) => c.id === activeId);
 
-export function init(api) {
-  nav = api;
+export function init(showView) {
+  nav = showView;
+  initLlama(showView);
   $("composer").onsubmit = (e) => { e.preventDefault(); busy ? abort?.abort() : send(); };
   $("input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); }
@@ -41,11 +43,12 @@ export function init(api) {
   paintControls();
 }
 
-export function onShow() { $("input").focus(); }
+export function onShow() { $("input").focus(); refreshMode(); }
 export function onState(s) {
   ready = s.server.state === "ready";
   currentServerState = s;
   paintControls(s);
+  llamaState(s);
 }
 
 export function newChat() {
