@@ -13,7 +13,8 @@
 .ms-pill:hover { background: var(--panel); color: var(--text); }
 .ms-pill.selected { border-color: var(--accent); color: var(--text); }
 .ms-section-label { color: var(--muted); font-size: var(--fs-small); text-transform: uppercase; letter-spacing: .08em; padding: 8px 10px 2px; }
-.ms-star { background: none; border: none; cursor: pointer; color: var(--muted); padding: 0; font-size: var(--fs-small); line-height: 1; flex: none; }
+.ms-star { background: none; border: none; cursor: pointer; color: var(--muted); padding: 0; font-size: 15px; line-height: 1; flex: none; margin: 0 4px 0 8px; }
+.ms-star.on { color: var(--star); }
 .ms-list .pbtn { width: 16px; height: 16px; min-width: 16px; min-height: 16px; flex: none; padding: 0; display: flex; align-items: center; justify-content: center; }
 .ms-star:hover { color: var(--warn); }
 

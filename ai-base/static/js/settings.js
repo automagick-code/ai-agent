@@ -35,11 +35,10 @@ let _saveTimer = null;
 function setupSlider() {
   const slider = $("uiSlider");
   slider.oninput = () => {
-    const val = parseInt(slider.value);
-    $("uiLabel").textContent = `${val}%`;
-    document.documentElement.style.setProperty("--zoom", val / 100);
+    $("uiLabel").textContent = `${slider.value}%`;
   };
   slider.onchange = async () => {
+    document.documentElement.style.setProperty("--zoom", slider.value / 100);
     clearTimeout(_saveTimer);
     _saveTimer = setTimeout(async () => {
       try {

@@ -9,7 +9,7 @@ export function drawList(el, { models, selected, starred, serverKey, serverState
   el.replaceChildren(
     ...models.map((c) => {
       const running = serverKey === c.key && (serverState === "starting" || serverState === "ready");
-      const starBtn = h("button", { type: "button", class: "ms-star", title: starred === c.key ? "Unstar" : "Star",
+      const starBtn = h("button", { type: "button", class: "ms-star" + (starred === c.key ? " on" : ""), title: starred === c.key ? "Unstar" : "Star",
         onclick: (e) => { e.stopPropagation(); onStar(c.key); } }, starred === c.key ? STAR_ON : STAR_OFF);
       const pbtn = playButton({ state: running ? serverState : "idle",
         onPlay: () => onPlay(c.key), onStop: () => onStop(c.key) });

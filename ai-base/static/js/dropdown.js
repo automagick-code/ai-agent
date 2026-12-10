@@ -1,6 +1,17 @@
 // Custom dropdown — replaces <select>. Exports dropdown({label, shown, choices, onPick}).
 import { h } from "./api.js";
 
+// Close every open list when clicking outside (once).
+document.addEventListener("click", (e) => {
+  document.querySelectorAll(".ms-dd-list:not([hidden])").forEach(list => {
+    if (!list.contains(e.target)) list.classList.add("hidden");
+  });
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape")
+    document.querySelectorAll(".ms-dd-list:not([hidden])").forEach(list => list.classList.add("hidden"));
+});
+
 export function dropdown({ label, shown, value, choices, onPick }) {
   const box = document.createElement("div");
   box.className = "ms-dd";
@@ -12,13 +23,11 @@ export function dropdown({ label, shown, value, choices, onPick }) {
   for (const c of choices) {
     const li = h("li", { class: "ms-dd-item" + (c === value ? " ms-dd-cur" : "") },
       h("button", { type: "button" }, c));
-    li.querySelector("button").onclick = () => { onPick(c); box.remove(); };
+    li.querySelector("button").onclick = () => { list.classList.add("hidden"); onPick(c); };
     list.append(li);
   }
 
   btn.onclick = (e) => { e.stopPropagation(); list.classList.toggle("hidden"); };
-  document.addEventListener("click", (e) => { if (!box.contains(e.target)) list.classList.add("hidden"); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") list.classList.add("hidden"); });
 
   box.append(btn, list);
   return box;
