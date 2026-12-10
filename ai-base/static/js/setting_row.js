@@ -47,8 +47,14 @@ const closePops = (except) => document.querySelectorAll(".ms-pop:not(.hidden)")
 document.addEventListener("click", (e) => { if (!e.target.closest(".ms-row")) closePops(); });
 
 // save(value) stores it; value "" means: back to the default.
-export function settingRow(entry, o, save) {
-  const info = h("div", { class: "ms-pop hidden" }, "From: ", h("span", { class: "ms-from" }, o.from));
+export function settingRow(entry, o, v, modelInfo, save) {
+  const others = [];
+  if (o.kind !== "template" && v?.app_raw != null) others.push("template " + show(v.app_raw));
+  if (o.kind !== "gguf" && modelInfo?.[entry.max_from] != null) others.push("file says " + modelInfo[entry.max_from]);
+  if (o.kind !== "llama") others.push("llama.cpp: " + entry.default_text);
+  const pop = h("div", { class: "ms-pop hidden" },
+    "From: ", h("span", { class: "ms-from" }, o.from),
+    others.length > 0 ? [h("br"), "Others: ", h("span", {}, others.join(" · "))] : "");
   const help = h("div", { class: "ms-pop hidden" }, entry.help, h("code", {}, entry.flag));
   const error = h("div", { class: "ms-error hidden" });
   const toggle = (pop) => () => { closePops(pop); pop.classList.toggle("hidden"); };
@@ -60,8 +66,8 @@ export function settingRow(entry, o, save) {
   return h("div", { class: `ms-row src-${o.kind}`, "data-id": entry.id },
     h("div", { class: "ms-name" },
       h("span", { class: "ms-label" }, entry.label),
-      h("button", { class: "ms-icon", type: "button", title: "Where this value comes from", onclick: toggle(info) }, "i"),
+      h("button", { class: "ms-icon", type: "button", title: "Where this value comes from", onclick: toggle(pop) }, "i"),
       h("button", { class: "ms-icon", type: "button", title: "What is this?", onclick: toggle(help) }, "?")),
     h("div", { class: "ms-ctrl" + (isSwitch ? "" : " pill") }, control(entry, o, submit)),
-    info, help, error);
+    pop, help, error);
 }

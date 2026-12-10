@@ -4,7 +4,7 @@ import { origin, settingRow } from "./setting_row.js";
 import { playButton, stopModel } from "./playbtn.js";
 import { drawList } from "./model_list.js";
 
-const SHOWN = ["context"];
+
 
 let groups = null;
 let choices = [];            // [{key, label, model, quant}]
@@ -112,10 +112,10 @@ async function draw() {
   if (ticket !== drawing) return;
   const byId = Object.fromEntries(data.values.map((v) => [v.id, v]));
   const info = choices.find((c) => c.key === key)?.model.info;
-  const shown = groups.filter((g) => SHOWN.includes(g.name));
-  $("msRows").replaceChildren(...shown.map((g) => h("div", { class: "ms-group" },
+  const allGroups = groups;
+  $("msRows").replaceChildren(...allGroups.map((g) => h("div", { class: "ms-group" },
     h("h2", {}, g.title),
-    g.settings.map((entry) => settingRow(entry, origin(entry, byId[entry.id], !!key, info),
+    g.settings.map((entry) => settingRow(entry, origin(entry, byId[entry.id], !!key, info), byId[entry.id], info,
       (value) => save(entry, key, value))))));
 }
 
