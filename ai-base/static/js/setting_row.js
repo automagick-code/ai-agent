@@ -3,6 +3,7 @@
 //   set = saved here, template = from the all-models defaults, gguf = from the model file, llama = llama.cpp's own.
 // Putting a value back to what is underneath it clears the saved value.
 import { h } from "./api.js";
+import { dropdown } from "./dropdown.js";
 
 // Where the value in use comes from. v = this setting from /api/config/values. info = facts from the model file.
 // below = the value the layer underneath would give (null = llama.cpp's own default).
@@ -32,12 +33,8 @@ function control(entry, o, save) {
   const real = o.value != null ? show(o.value) : o.fact ? String(o.fact) : entry.default_text;
   if (entry.type === "choice") {
     const reset = o.below != null ? show(o.below) : entry.default_text;
-    const sel = h("select", { class: "ms-input", "aria-label": entry.label },
-      h("option", { value: "", hidden: true }, real), // shows the real value; never offered as a pick
-      entry.choices.map((c) => h("option", { value: c }, c)));
-    sel.value = "";
-    sel.onchange = () => save(sel.value === reset ? "" : sel.value);
-    return sel;
+    return dropdown({ label: entry.label, shown: real, value: o.value != null ? show(o.value) : null, choices: entry.choices,
+      onPick: (c) => save(c === reset ? "" : c) });
   }
   const box = h("input", { class: "ms-input", type: "text", "aria-label": entry.label, placeholder: real });
   box.value = o.value != null ? show(o.value) : "";
