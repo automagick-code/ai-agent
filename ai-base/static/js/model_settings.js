@@ -1,6 +1,7 @@
 // Model Settings page: pick a model+quant, change settings, load or stop it.
 import { api, h, $ } from "./api.js";
 import { origin, settingRow } from "./setting_row.js";
+import { playButton, stopModel } from "./playbtn.js";
 
 // Catalog files to show (catalog/<name>.json). Add a name here to show another group.
 const SHOWN = ["context"];
@@ -11,11 +12,10 @@ let current = "";            // quant key; "" = all models
 let server = { state: "idle" };
 let pending = Promise.resolve(); // saves still on their way; Load waits for them
 let drawing = 0;
+let playSig = "";            // what the play/stop button was last drawn for
 
 export function init() {
   $("msPick").onchange = () => choose($("msPick").value);
-  $("msLoad").onclick = load;
-  $("msStop").onclick = () => api("/api/stop", {}).catch((e) => note(e.message));
   $("msCustom").onchange = () => {
     const key = current, value = $("msCustom").value.trim();
     track(api("/api/config/value", { scope: "custom", id: "custom_args", value, quant: key }))
@@ -61,12 +61,13 @@ async function choose(key) {
 }
 
 function paintButtons() {
-  const mine = server.key === current;
-  const active = server.state === "starting" || server.state === "ready";
-  $("msLoad").disabled = !current || server.state === "starting";
-  $("msLoad").textContent = mine && server.state === "ready" ? "Reload" : "Load";
-  $("msStop").disabled = !active;
   $("msState").textContent = server.state === "idle" ? "" : `${server.message}`;
+  const mine = server.key === current && (server.state === "starting" || server.state === "ready");
+  const sig = `${current}|${mine ? server.state : "idle"}`;
+  if (sig === playSig) return; // redraw only on a change, so a click is never lost
+  playSig = sig;
+  $("msPlay").replaceChildren(playButton({ state: mine ? server.state : "idle", disabled: !current,
+    onPlay: load, onStop: () => stopModel().catch((e) => note(e.message)) }));
 }
 
 async function draw() {

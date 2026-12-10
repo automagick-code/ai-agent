@@ -1,6 +1,6 @@
 // Models page: scanned models with their quants.
 import { api, h, fmt, $ } from "./api.js";
-import * as modelSettings from "./model_settings.js";
+import { playButton, loadQuant, stopModel } from "./playbtn.js";
 
 let scan = null;
 let st = null;
@@ -62,13 +62,22 @@ function quantRow(m, q) {
     h("span", { class: "q-name" }, q.quant),
     h("span", {}, `${q.size_gb} GB` + (q.shards > 1 ? ` · ${q.shards} parts` : "")),
     h("span", { class: "q-file muted small", title: q.path }, q.file),
-    loaded
-      ? h("button", { class: "btn small", onclick: doStop }, "Unload")
-      : h("button", { class: "btn small primary", onclick: () => { modelSettings.select(q.key); showView("model-settings"); } }, "Load"));
+    playButton({ state: loaded ? st.server.state : "idle", onPlay: () => play(m, q), onStop: doStop }));
+}
+
+// Loads with this quant's saved settings. The server unloads any running model first.
+async function play(m, q) {
+  try { await loadQuant(m, q); } catch (e) { showProblem(e.message); }
 }
 
 async function doStop() {
-  try { await api("/api/stop", {}); } catch { /* ignore */ }
+  try { await stopModel(); } catch (e) { showProblem(e.message); }
+}
+
+function showProblem(text) {
+  const warn = $("warnings");
+  warn.classList.remove("hidden");
+  warn.replaceChildren(h("div", {}, text));
 }
 
 async function showLog() {
