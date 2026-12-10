@@ -16,11 +16,14 @@
 .ms-star { background: none; border: none; cursor: pointer; color: var(--muted); padding: 0; font-size: var(--fs-small); line-height: 1; flex: none; }
 .ms-star:hover { color: var(--warn); }
 
-/* Launch box */
-#msLaunch { margin-top: 8px; display: grid; gap: 6px; }
-#msCmd { margin: 0; max-height: 110px; word-break: break-all; }
-#msCustom { width: 100%; resize: vertical; font-size: var(--fs-code); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-field); padding: 3px 9px; outline: none; }
-#msCustom:focus { border-color: var(--accent); }
+/* Launch box — one unified container */
+#msLaunch { margin-top: 8px; padding: 8px 10px; border: 2px solid var(--line); border-radius: var(--r-field); display: flex; flex-direction: column; gap: 4px; transition: border-color .15s; }
+#msLaunch:focus-within { border-color: #2ecc71; }
+.ms-launch-title { color: var(--muted); font-size: var(--fs-small); margin-bottom: 2px; }
+#msCmd { margin: 0; background: none; border: none; padding: 0; max-height: none; word-break: break-all; white-space: pre-wrap; font: inherit; line-height: 1.4; min-height: 1.4em; }
+#msCustom { width: 100%; resize: vertical; font-size: var(--fs-code); background: transparent; border: none; padding: 2px 0; outline: none; color: var(--accent); font-family: inherit; line-height: 1.5; }
+#msCustom::placeholder { color: var(--muted); opacity: .7; }
+.v-template { color: var(--v-template); }
 
 /* One group = a heading, then rows in columns that reflow with the window width. */
 .ms-group { --col-min: 310px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--col-min), 1fr));

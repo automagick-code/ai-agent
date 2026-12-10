@@ -1,6 +1,5 @@
-- model_list.js: removed "Default template" button and "Models" label; fixed text to use `.name`/`.quant.quant`; added `onStar` param; removed `disabled: !running` from playButton.
-- model_settings.js: replaced `starredSet` (Set) with `starred` (string); reads `starred` from `/api/models` response and updates via `/api/star` return value; fixed title to use `.name`/`.quant.quant`; `onState` guards against redundant redraws; `playFromList` uses `loadQuant` without modifying `current` or sending `custom_args`; `msDefault` toggles "selected" class.
-- 98 tests pass; test_declutter fails (pre-existing import error).
-- Template args (saved for "_all" quant) apply to every model, prepended before per-quant custom args in plan().
-- api_preview() returns placeholder (<model>, <port>) when quant is empty or "_all", including template args.
-- 4 new tests added: template order, template in load, no-quant placeholder, no-quant with template. All 10 pass.
+# Changes
+- #msLaunch always visible; unified box, green border on focus.
+- #msCmd renders parts{base, settings(muted), template(var(--v-template))}.
+- preview() runs for Default template; msCustom saves with quant "_all".
+- Tests: 102 ran; test_declutter blocked (pre-existing import error).

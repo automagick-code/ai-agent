@@ -20,8 +20,8 @@ export function init() {
     choose("");
   };
   $("msCustom").onchange = () => {
-    const key = current, value = $("msCustom").value.trim();
-    track(api("/api/config/value", { scope: "custom", id: "custom_args", value, quant: key }))
+    const qkey = current || "_all", value = $("msCustom").value.trim();
+    track(api("/api/config/value", { scope: "custom", id: "custom_args", value, quant: qkey }))
       .then(preview).catch((e) => note(e.message));
   };
 }
@@ -79,7 +79,6 @@ async function choose(key) {
   current = key;
   const sel = choices.find((c) => c.key === key);
   $("msTitle").textContent = !key ? "Default template" : `${sel.model.name} : ${sel.quant.quant}`;
-  $("msLaunch").classList.toggle("hidden", !key);
   $("msCustom").value = "";
   note("");
   paintButtons();
@@ -122,11 +121,15 @@ function track(promise) {
 
 async function preview() {
   const key = current;
-  if (!key) return;
   try {
-    const data = await api("/api/config/preview?quant=" + encodeURIComponent(key));
+    const data = await api("/api/config/preview?quant=" + encodeURIComponent(key || "_all"));
     if (key !== current) return;
-    $("msCmd").textContent = data.command || "(nothing changed: llama.cpp defaults)";
+    const p = data.parts;
+    const parts = [];
+    if (p.base) parts.push(p.base);
+    if (p.settings) parts.push({ text: p.settings, cls: "muted" });
+    if (p.template) parts.push({ text: p.template, template: true });
+    $("msCmd").replaceChildren(...parts.map((x) => x.text ? h("span", { class: x.cls || (x.template ? "v-template" : "") }, x.text) : null));
     note(data.warnings.join("\n"));
     const saved = data.custom ?? "";
     if (saved && !$("msCustom").value) $("msCustom").value = saved;
