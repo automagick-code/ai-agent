@@ -125,11 +125,13 @@ async function preview() {
     const data = await api("/api/config/preview?quant=" + encodeURIComponent(key || "_all"));
     if (key !== current) return;
     const p = data.parts;
-    const parts = [];
-    if (p.base) parts.push(p.base);
-    if (p.settings) parts.push({ text: p.settings, cls: "muted" });
-    if (p.template) parts.push({ text: p.template, template: true });
-    $("msCmd").replaceChildren(...parts.map((x) => x.text ? h("span", { class: x.cls || (x.template ? "v-template" : "") }, x.text) : null));
+    const entries = [];
+    if (p.settings) entries.push({ text: p.settings, cls: "muted" });
+    if (p.template) entries.push({ text: p.template, template: true });
+    const filtered = entries.filter((x) => x.text != null && x.text !== "");
+    const children = filtered.length > 0 ? filtered.flatMap((x, i) => i > 0 ? [document.createTextNode(" "), h("span", { class: x.cls || (x.template ? "v-template" : "") }, x.text)] : [h("span", { class: x.cls || (x.template ? "v-template" : "") }, x.text)]) : [];
+    $("msCmd").replaceChildren(...children);
+    $("msCmd").classList.toggle("hidden", filtered.length === 0);
     note(data.warnings.join("\n"));
     const saved = data.custom ?? "";
     if (saved && !$("msCustom").value) $("msCustom").value = saved;
