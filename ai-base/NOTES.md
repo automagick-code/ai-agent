@@ -7,4 +7,5 @@
 - setting_row.js "i" popup adds "Others:" line listing template/file/llama.cpp sources with values different from the one in use, joined by " · ".
 - settingRow() signature changed: added `v` and `modelInfo` params (passed from model_settings.js draw()).
 - test_declutter fails due to missing `declutter` import — known issue.
+- HW bar: added `<div id="hwBar" class="hwbar">` at top of `.app` grid with placeholder GPU/CPU/RAM text (muted 10.5px, bottom border). `.app` is now a 2-row grid; sidebar width stays `--side-w`. No real data wired yet.
 

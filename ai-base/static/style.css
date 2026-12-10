@@ -27,7 +27,10 @@ h1 { font-size: var(--fs-h1); margin: 0; } h2 { margin: 0 0 4px; font-size: var(
 .muted { color: var(--muted); } .small { font-size: var(--fs-small); }
 button, input, textarea, select { font: inherit; color: inherit; }
 
-.app { display: grid; grid-template-columns: var(--side-w) 1fr; height: calc(100vh / var(--zoom, 1.2)); }
+.app { display: grid; grid-template-columns: var(--side-w) 1fr; grid-template-rows: 22px 1fr; height: calc(100vh / var(--zoom, 1.2)); }
+
+.hwbar { grid-column: 1 / -1; background: var(--side); border-bottom: 1px solid var(--line);
+  font-size: var(--fs-small); color: var(--muted); padding: 0 12px; display: flex; align-items: center; gap: 16px; }
 .sidebar { background: var(--side); border-right: 1px solid var(--line); padding: 10px 8px;
   display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .brand { font-weight: 650; font-size: var(--fs-title); padding: 2px 8px 4px; letter-spacing: .2px; white-space: nowrap; }
