@@ -62,7 +62,4 @@ window.addEventListener("pagehide", beaconClosed);
 setInterval(() => api("/api/ping").catch(() => {}), 4000);
 setInterval(poll, 1000);
 api("/api/ping").catch(() => {});
-poll().then(() => {
-  // First launch with nothing loaded: start on the Models page.
-  if (state && state.server.state === "idle") showView("models");
-});
+poll();
