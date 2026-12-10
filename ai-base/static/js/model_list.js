@@ -5,19 +5,16 @@ import { playButton } from "./playbtn.js";
 const STAR_ON = "★";
 const STAR_OFF = "☆";
 
-export function drawList(el, { models, selected, starred, serverKey, serverState, onSelect, onPlay, onStop }) {
+export function drawList(el, { models, selected, starred, serverKey, serverState, onSelect, onPlay, onStop, onStar }) {
   el.replaceChildren(
-    h("button", { type: "button", class: "ms-pill" + (selected === "" ? " selected" : ""),
-      onclick: () => onSelect("") }, "Default template"),
-    h("div", { class: "ms-section-label" }, "Models"),
     ...models.map((c) => {
       const running = serverKey === c.key && (serverState === "starting" || serverState === "ready");
-      const starBtn = h("button", { type: "button", class: "ms-star", title: starred.has(c.key) ? "Unstar" : "Star",
-        onclick: (e) => { e.stopPropagation(); onStar(c.key); } }, starred.has(c.key) ? STAR_ON : STAR_OFF);
-      const pbtn = playButton({ state: running ? serverState : "idle", disabled: !running,
+      const starBtn = h("button", { type: "button", class: "ms-star", title: starred === c.key ? "Unstar" : "Star",
+        onclick: (e) => { e.stopPropagation(); onStar(c.key); } }, starred === c.key ? STAR_ON : STAR_OFF);
+      const pbtn = playButton({ state: running ? serverState : "idle",
         onPlay: () => onPlay(c.key), onStop: () => onStop(c.key) });
       const row = h("button", { type: "button", class: "ms-pill" + (selected === c.key ? " selected" : ""),
-        onclick: () => onSelect(c.key) }, starBtn, `${c.model} · ${c.quant}`, pbtn);
+        onclick: () => onSelect(c.key) }, starBtn, `${c.model.name} · ${c.quant.quant}`, pbtn);
       return row;
     })
   );

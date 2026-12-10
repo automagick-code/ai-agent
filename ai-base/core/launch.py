@@ -54,14 +54,23 @@ def plan(app: Any, entries: list[dict], model: dict, quant: dict, custom: str | 
     """Returns {command, parts, args, port, warnings}.
 
     args = everything after the model path (what ModelServer.start wants).
-    parts = the command split in three, so the screen can colour it: base, settings, custom.
+    parts = the command split in four, so the screen can colour it: base, settings, template, custom.
     """
     key = quant["key"]
     if custom is None:
         custom = app.model_config.get_value("custom", key) or ""
-    args, warnings = build_args(entries, app.model_config.layers(key), custom=custom)
-    n_custom = len(split_custom(custom))
-    settings, typed = args[:len(args) - n_custom], args[len(args) - n_custom:]
+    # Template args (saved for "_all" quant) apply to every model, before the quant's own custom.
+    template = app.model_config.get_value("custom", "_all") or ""
+    combined = (template + " " + custom).strip()
+    args, warnings = build_args(entries, app.model_config.layers(key), custom=combined)
+    n_combined = len(split_custom(combined))
+    settings, typed = args[:len(args) - n_combined], args[len(args) - n_combined:]
+    # Split typed into template and per-quant custom parts.
+    n_template = len(split_custom(template)) if template else 0
+    if n_template:
+        template_args, custom_args = typed[:n_template], typed[n_template:]
+    else:
+        template_args, custom_args = [], typed
     lead = ["--mmproj", str(quant["mmproj"])] if use_mmproj and quant.get("mmproj") else []
     all_args = lead + settings + typed
     port = _typed_port(all_args) or (app.ports.take(key) if reserve_port else app.ports.planned(key))
@@ -72,4 +81,5 @@ def plan(app: Any, entries: list[dict], model: dict, quant: dict, custom: str | 
     full = build_command(prefix, quant["path"], port, all_args)     # adds host/port unless typed
     base = full[:len(full) - len(all_args)] + lead
     return {"command": preview(full), "args": all_args, "port": port, "warnings": warnings,
-            "parts": {"base": preview(base), "settings": preview(settings), "custom": preview(typed)}}
+            "parts": {"base": preview(base), "settings": preview(settings), "template": preview(template_args),
+                      "custom": preview(custom_args)}}

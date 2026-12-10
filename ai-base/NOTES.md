@@ -1,3 +1,6 @@
-# Model Settings — left list refactor (2026-12-09)
-
-Replaced dropdown #msPick with left-side model list (#msList). New: static/js/model_list.js (24 lines, exports drawList). Selection on open: running quant → starred → newest last_loads → Default template. Star toggle via /api/star. All 97 tests pass; test_declutter error is pre-existing.
+- model_list.js: removed "Default template" button and "Models" label; fixed text to use `.name`/`.quant.quant`; added `onStar` param; removed `disabled: !running` from playButton.
+- model_settings.js: replaced `starredSet` (Set) with `starred` (string); reads `starred` from `/api/models` response and updates via `/api/star` return value; fixed title to use `.name`/`.quant.quant`; `onState` guards against redundant redraws; `playFromList` uses `loadQuant` without modifying `current` or sending `custom_args`; `msDefault` toggles "selected" class.
+- 98 tests pass; test_declutter fails (pre-existing import error).
+- Template args (saved for "_all" quant) apply to every model, prepended before per-quant custom args in plan().
+- api_preview() returns placeholder (<model>, <port>) when quant is empty or "_all", including template args.
+- 4 new tests added: template order, template in load, no-quant placeholder, no-quant with template. All 10 pass.

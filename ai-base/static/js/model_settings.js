@@ -11,10 +11,14 @@ let choices = [];            // [{key, label, model, quant}]
 let current = "";            // quant key; "" = all models (Default template)
 let server = { state: "idle" };
 let pending = Promise.resolve();
+let starred = "";            // quant key of starred quant, or ""
 let drawing = 0;
 
 export function init() {
-  $("msDefault").onclick = () => choose("");
+  $("msDefault").onclick = () => {
+    $("msDefault").classList.toggle("selected", current === "");
+    choose("");
+  };
   $("msCustom").onchange = () => {
     const key = current, value = $("msCustom").value.trim();
     track(api("/api/config/value", { scope: "custom", id: "custom_args", value, quant: key }))
@@ -30,24 +34,24 @@ export async function onShow() {
       ({ key: quant.key, label: `${model.name} · ${quant.quant}`, model, quant })))
       .sort((a, b) => a.label.localeCompare(b.label));
 
+    starred = scan.starred || "";
+
     // Selection rule: running model's quant → starred → newest last_loads → ""
     let sel = "";
     if (server.key && choices.some((c) => c.key === server.key)) {
       sel = server.key;
+    } else if (starred && choices.some((c) => c.key === starred)) {
+      sel = starred;
     } else {
-      const starredChoices = choices.filter((c) => isStarred(c.key));
-      if (starredChoices.length) sel = starredChoices[0].key;
-      else {
-        let best = "", bestTime = 0;
-        for (const c of choices) {
-          const t = c.quant.last_loads || 0;
-          if (t > bestTime) { bestTime = t; best = c.key; }
-        }
-        sel = best;
+      let best = "", bestTime = 0;
+      for (const c of choices) {
+        const t = c.quant.last_loads || 0;
+        if (t > bestTime) { bestTime = t; best = c.key; }
       }
+      sel = best;
     }
     await choose(sel);
-    drawList($("msItems"), { models: choices, selected: current, starred: starredSet, serverKey: server.key,
+    drawList($("msItems"), { models: choices, selected: current, starred, serverKey: server.key,
       serverState: server.state, onSelect: choose, onPlay: playFromList, onStop: stopFromList, onStar });
   } catch (e) {
     note(e.message);
@@ -55,37 +59,33 @@ export async function onShow() {
 }
 
 export function onState(st) {
+  if (st.server.key === server.key && st.server.state === server.state) return;
   server = st.server;
   paintButtons();
-  drawList($("msItems"), { models: choices, selected: current, starred: starredSet, serverKey: server.key,
+  drawList($("msItems"), { models: choices, selected: current, starred, serverKey: server.key,
     serverState: server.state, onSelect: choose, onPlay: playFromList, onStop: stopFromList, onStar });
 }
 
 export function select(key) { current = key; }
 
-const starredSet = new Set();
-function isStarred(k) { return starredSet.has(k); }
-async function loadStars() { try { const d = await api("/api/stars"); for (const k of d.keys || []) starredSet.add(k); } catch {} }
-loadStars();
-
-function onStar(key) {
-  if (starredSet.has(key)) starredSet.delete(key); else starredSet.add(key);
-  api("/api/star", { key }).catch(() => {});
-  drawList($("msItems"), { models: choices, selected: current, starred: starredSet, serverKey: server.key,
+async function onStar(key) {
+  const data = await api("/api/star", { quant: key });
+  starred = data.starred || "";
+  drawList($("msItems"), { models: choices, selected: current, starred, serverKey: server.key,
     serverState: server.state, onSelect: choose, onPlay: playFromList, onStop: stopFromList, onStar });
 }
 
 async function choose(key) {
   current = key;
   const sel = choices.find((c) => c.key === key);
-  $("msTitle").textContent = !key ? "Default template" : `${sel.model} : ${sel.quant}`;
+  $("msTitle").textContent = !key ? "Default template" : `${sel.model.name} : ${sel.quant.quant}`;
   $("msLaunch").classList.toggle("hidden", !key);
   $("msCustom").value = "";
   note("");
   paintButtons();
   await draw();
   await preview();
-  drawList($("msItems"), { models: choices, selected: current, starred: starredSet, serverKey: server.key,
+  drawList($("msItems"), { models: choices, selected: current, starred, serverKey: server.key,
     serverState: server.state, onSelect: choose, onPlay: playFromList, onStop: stopFromList, onStar });
 }
 
@@ -136,14 +136,12 @@ async function preview() {
 }
 
 async function playFromList(key) {
-  current = key;
   await pending;
   const chosen = choices.find((c) => c.key === key);
   if (!chosen) return;
   note("");
   try {
-    await api("/api/load", { model_key: chosen.model.id, quant: chosen.key,
-      custom_args: $("msCustom").value.trim(), use_mmproj: !!chosen.quant.mmproj });
+    await loadQuant(chosen.model, chosen.quant);
   } catch (e) {
     note(e.message);
   }

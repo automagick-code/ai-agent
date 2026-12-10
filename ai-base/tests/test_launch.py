@@ -89,6 +89,43 @@ class LaunchTests(unittest.TestCase):
         self.assertEqual(p["command"].count("--port"), 1)
         self.call("/api/config/clear", {"scope": "custom", "id": "custom_args", "quant": self.key})
 
+    def test_template_args_appear_before_model_own_in_preview(self):
+        self.call("/api/config/value", {"scope": "custom", "id": "custom_args", "value": "--jinja", "quant": "_all"})
+        self.call("/api/config/value", {"scope": "custom", "id": "custom_args", "value": "--log-idle", "quant": self.key})
+        p = self.preview()
+        # Template arg comes before the quant's own custom in the parts.
+        self.assertIn("--jinja", p["parts"]["template"])
+        self.assertIn("--log-idle", p["parts"]["custom"])
+        self.call("/api/config/clear", {"scope": "custom", "id": "custom_args", "quant": "_all"})
+        self.call("/api/config/clear", {"scope": "custom", "id": "custom_args", "quant": self.key})
+
+    def test_template_args_in_load_command(self):
+        self.call("/api/config/value", {"scope": "custom", "id": "custom_args", "value": "--jinja", "quant": "_all"})
+        shown = self.preview()
+        self.assertIn("--jinja", shown["command"])
+        self.call("/api/load", {"model_key": "x", "quant": self.key})
+        end = time.time() + 10
+        while time.time() < end and self.call("/api/state")["server"]["state"] != "ready":
+            time.sleep(0.05)
+        self.assertIn("--jinja", self.app.server.tail_log(3))
+        self.call("/api/stop", {})
+        self.call("/api/config/clear", {"scope": "custom", "id": "custom_args", "quant": "_all"})
+
+    def test_preview_with_no_quant_returns_placeholder(self):
+        p = self.call("/api/config/preview")
+        # With no quant param, preview returns placeholder values.
+        self.assertIn("<model>", p["command"])
+        self.assertEqual(p["port"], "<port>")
+        self.assertIn("template", p["parts"])
+
+    def test_preview_with_no_quant_contains_template_args(self):
+        self.call("/api/config/value", {"scope": "custom", "id": "custom_args", "value": "--jinja", "quant": "_all"})
+        p = self.call("/api/config/preview")
+        self.assertIn("--jinja", p["command"])
+        self.assertIn("<model>", p["command"])
+        self.assertEqual(p["port"], "<port>")
+        self.call("/api/config/clear", {"scope": "custom", "id": "custom_args", "quant": "_all"})
+
 
 if __name__ == "__main__":
     unittest.main()

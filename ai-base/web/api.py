@@ -294,8 +294,14 @@ def api_clear_value(app, req):
 def api_preview(app, req):
     """The full command for a quant, exactly as Load would run it."""
     quant_key = str(req["query"].get("quant", ""))
-    if not quant_key:
-        raise ApiError(400, "quant query param is required")
+    if not quant_key or quant_key == "_all":
+        # No specific quant: show a placeholder preview with the template args.
+        model = {}
+        quant = {"key": "_all", "path": "<model>"}
+        p = plan(app, ALL_CATALOG, model, quant, reserve_port=False)
+        custom = app.model_config.get_value("custom", "_all") or ""
+        return {"command": p["command"], "parts": p["parts"], "port": "<port>",
+                "warnings": p["warnings"], "custom": custom}
     found = app.find_quant(quant_key)
     if not found:
         raise ApiError(404, "That model is not in the scanned list. Rescan and try again.")
