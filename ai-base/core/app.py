@@ -13,7 +13,7 @@ from .server import ModelServer
 from .store import JsonStore
 from .watchdog import Presence
 
-SETTINGS_DEFAULTS = {"models_dir": "", "server_path": "", "max_tokens": 4096, "starred": ""}
+SETTINGS_DEFAULTS = {"models_dir": "", "server_path": "", "max_tokens": 4096, "starred": "", "ui_scale": 120}
 
 
 class App:

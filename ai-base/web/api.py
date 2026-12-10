@@ -126,6 +126,12 @@ def save_settings(app, req):
     return get_settings(app, req)
 
 
+def appearance(app, req):
+    ui_scale = _int(req["body"], "ui_scale", 90, 160, 120)
+    app.settings.update(ui_scale=ui_scale)
+    return {"settings": app.settings.load()}
+
+
 def ping(app, req):
     app.presence.ping()
     return {"ok": True}
@@ -316,6 +322,7 @@ ROUTES = {
     ("GET", "/api/state"): state, ("GET", "/api/models"): models, ("POST", "/api/load"): load,
     ("POST", "/api/stop"): stop, ("POST", "/api/star"): star, ("POST", "/api/chat"): chat, ("GET", "/api/log"): log,
     ("GET", "/api/settings"): get_settings, ("POST", "/api/settings"): save_settings,
+    ("POST", "/api/appearance"): appearance,
     ("GET", "/api/ping"): ping, ("POST", "/api/closed"): closed, ("POST", "/api/quit"): quit_app,
     # per-quant config routes
     ("GET", "/api/config/catalog"): api_get_catalog,

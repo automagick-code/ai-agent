@@ -50,6 +50,10 @@ async function quit() {
 
 Object.values(views).forEach((v) => v.init?.(showView));
 document.querySelectorAll(".nav-item").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
+// Apply saved zoom on first load.
+api("/api/settings").then((d) => {
+  document.documentElement.style.setProperty("--zoom", (d.settings.ui_scale || 120) / 100);
+}).catch(() => {});
 $("newChat").onclick = () => { showView("chat"); chat.newChat(); };
 $("modelPicker").onclick = () => showView("models");
 $("gearBtn").onclick = () => showView($("sideChat").classList.contains("hidden") ? "chat" : lastSettingsView);

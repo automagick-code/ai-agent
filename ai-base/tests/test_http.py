@@ -120,6 +120,15 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(data["settings"]["max_tokens"], 1024)
         self.assertEqual(data["effective"]["models_dir"], str(self.models))
 
+    def test_appearance_save_and_reject(self):
+        """POST /api/appearance saves ui_scale and rejects values outside 90–160."""
+        status, data = self.jcall("/api/appearance", {"ui_scale": 130})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["settings"]["ui_scale"], 130)
+        # Value above max must be rejected.
+        status, _ = self.jcall("/api/appearance", {"ui_scale": 500})
+        self.assertEqual(status, 400)
+
     def test_unknown_route_and_bad_json(self):
         self.assertEqual(self.jcall("/api/nothing")[0], 404)
         c = http.client.HTTPConnection("127.0.0.1", self.port)
