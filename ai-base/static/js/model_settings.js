@@ -19,6 +19,12 @@ export function init() {
     $("msDefault").classList.toggle("selected", current === "");
     choose("");
   };
+  $("msCollapse").onclick = async () => {
+    const w = document.querySelector(".ms-wrap");
+    try { await api("/api/appearance", { list_collapsed: !w.classList.contains("collapsed") }); } catch(e) {}
+    w.classList.toggle("collapsed");
+    $("msCollapse").textContent = w.classList.contains("collapsed") ? "»" : "«";
+  };
   $("msCustom").onchange = () => {
     const qkey = current || "_all", value = $("msCustom").value.trim();
     track(api("/api/config/value", { scope: "custom", id: "custom_args", value, quant: qkey }))
@@ -28,6 +34,13 @@ export function init() {
 
 export async function onShow() {
   try {
+    const settings = await api("/api/settings");
+    const w = document.querySelector(".ms-wrap"), b = $("msCollapse");
+    if (w && b) {
+      const collapsed = settings.settings.list_collapsed;
+      w.classList.toggle("collapsed", !!collapsed);
+      b.textContent = collapsed ? "»" : "«";
+    }
     groups ??= (await api("/api/config/catalog")).catalog;
     const scan = await api("/api/models");
     choices = scan.models.flatMap((model) => model.quants.map((quant) =>

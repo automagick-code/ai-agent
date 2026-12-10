@@ -129,6 +129,15 @@ class HttpTests(unittest.TestCase):
         status, _ = self.jcall("/api/appearance", {"ui_scale": 500})
         self.assertEqual(status, 400)
 
+    def test_list_collapsed_saved_without_affecting_ui_scale(self):
+        """POST /api/appearance with list_collapsed saves it and leaves ui_scale unchanged."""
+        # Ensure ui_scale is at a known value.
+        self.jcall("/api/appearance", {"ui_scale": 120})
+        status, data = self.jcall("/api/appearance", {"list_collapsed": True})
+        self.assertEqual(status, 200)
+        self.assertTrue(data["settings"]["list_collapsed"])
+        self.assertEqual(data["settings"]["ui_scale"], 120)
+
     def test_unknown_route_and_bad_json(self):
         self.assertEqual(self.jcall("/api/nothing")[0], 404)
         c = http.client.HTTPConnection("127.0.0.1", self.port)

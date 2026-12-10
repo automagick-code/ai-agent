@@ -127,8 +127,13 @@ def save_settings(app, req):
 
 
 def appearance(app, req):
-    ui_scale = _int(req["body"], "ui_scale", 90, 160, 120)
-    app.settings.update(ui_scale=ui_scale)
+    b = req["body"]
+    if "ui_scale" in b:
+        ui_scale = _int(b, "ui_scale", 90, 160, 120)
+        app.settings.update(ui_scale=ui_scale)
+    if "list_collapsed" in b:
+        val = bool(b.get("list_collapsed"))
+        app.settings.update(list_collapsed=val)
     return {"settings": app.settings.load()}
 
 

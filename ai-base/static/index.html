@@ -107,8 +107,8 @@
           <h1 id="msTitle"></h1>
           <div id="msState" class="muted small"></div>
           <div id="msNote" class="warn hidden"></div>
+          <div class="ms-launch-title">Terminal command</div>
           <div id="msLaunch">
-            <div class="ms-launch-title">Terminal command</div>
             <pre id="msCmd"></pre>
             <textarea id="msCustom" rows="1" aria-label="Extra arguments" placeholder="Type extra arguments here"></textarea>
           </div>
@@ -120,20 +120,5 @@
 </div>
 
 <script type="module" src="/static/js/app.js"></script>
-<script>
-(function(){
-  var w=document.querySelector('.ms-wrap'),b=document.getElementById('msCollapse');
-  if(!w||!b)return;
-  try{if(localStorage.getItem('msCollapsed')==='true'){w.classList.add('collapsed');b.textContent='»'}}catch(e){}
-})();
-document.addEventListener('DOMContentLoaded',function(){
-  var w=document.querySelector('.ms-wrap'),b=document.getElementById('msCollapse');
-  if(!w||!b)return;
-  b.onclick=function(){
-    try{var c=w.classList.toggle('collapsed');localStorage.setItem('msCollapsed',String(c))}catch(e){}
-    b.textContent=w.classList.contains('collapsed')?'»':'«';
-  };
-});
-</script>
 </body>
 </html>
