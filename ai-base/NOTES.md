@@ -6,3 +6,5 @@
 - settings.js slider: oninput only updates label; onchange sets --zoom and saves. No more jump while dragging.
 - test_declutter fails: missing tools/declutter.py (pre-existing, unchanged).
 - ui_scale: added 90–160% slider in App page; saves via POST /api/appearance; persists across restarts.
+- model_list.js: metadata block (.ms-meta, 10.5px muted) under selected row — arch/MoE/vision, size/layers/experts, max context.
+- index.html + CSS: #msCollapse toggle (18px round «/») on right edge of msList; toggles .collapsed on .ms-wrap via localStorage (try/catch). Collapsed: 44px list, hides name/star/metadata, Default shows "D".

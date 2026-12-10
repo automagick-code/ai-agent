@@ -98,6 +98,7 @@
     <section id="view-model-settings" class="view hidden">
       <div class="ms-wrap">
         <aside id="msList" class="ms-list">
+          <button id="msCollapse" type="button" title="Collapse/expand list">«</button>
           <button id="msDefault" type="button" class="ms-pill">Default template</button>
           <div class="ms-section-label">Models</div>
           <div id="msItems"></div>
@@ -119,5 +120,20 @@
 </div>
 
 <script type="module" src="/static/js/app.js"></script>
+<script>
+(function(){
+  var w=document.querySelector('.ms-wrap'),b=document.getElementById('msCollapse');
+  if(!w||!b)return;
+  try{if(localStorage.getItem('msCollapsed')==='true'){w.classList.add('collapsed');b.textContent='»'}}catch(e){}
+})();
+document.addEventListener('DOMContentLoaded',function(){
+  var w=document.querySelector('.ms-wrap'),b=document.getElementById('msCollapse');
+  if(!w||!b)return;
+  b.onclick=function(){
+    try{var c=w.classList.toggle('collapsed');localStorage.setItem('msCollapsed',String(c))}catch(e){}
+    b.textContent=w.classList.contains('collapsed')?'»':'«';
+  };
+});
+</script>
 </body>
 </html>

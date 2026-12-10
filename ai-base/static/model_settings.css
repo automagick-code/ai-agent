@@ -90,3 +90,18 @@
 .ms-switch input:checked + span { background: var(--accent); }
 .ms-switch input:checked + span::after { transform: translateX(11px); }
 .ms-switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Metadata block under selected row */
+.ms-meta { font-size: 10.5px; color: var(--muted); padding: 4px 10px 6px; line-height: 1.5; display: flex; flex-direction: column; gap: 1px; }
+.ms-meta span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Collapse toggle button */
+#msCollapse { position: absolute; right: -22px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); font-size: 11px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; z-index: 5; line-height: 1; }
+#msCollapse:hover { color: var(--text); background: var(--panel); }
+
+/* Collapsed state */
+.ms-wrap.collapsed .ms-list { width: 44px !important; }
+.ms-wrap.collapsed .ms-name-text,
+.ms-wrap.collapsed .ms-star,
+.ms-wrap.collapsed .ms-meta { display: none !important; }
+.ms-wrap.collapsed #msDefault::after { content: "D"; font-size: var(--fs-small); }
