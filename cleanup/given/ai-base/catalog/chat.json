@@ -1,3 +1,0 @@
-{"title": "Chat Options", "order": 50, "settings": [
-  {"id": "chat_template_file", "label": "Chat template file", "flag": "--chat-template-file", "type": "path", "default_text": "from model", "env": ["LLAMA_ARG_CHAT_TEMPLATE_FILE"]}
-]}
