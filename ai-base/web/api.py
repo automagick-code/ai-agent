@@ -107,7 +107,7 @@ def chat(app, req):
         port = api_chat.ensure_wrapper(app)
     except ApiError:
         port = st["port"]
-    return Stream(chat_mod.stream_chat(port, messages, max_tokens=max_tokens))
+    return Stream(api_agent.run(app, port, messages, max_tokens))
 
 
 def log(app, req):
@@ -353,3 +353,5 @@ from . import api_chat  # noqa: E402
 ROUTES.update(api_chat.ROUTES)
 from . import api_hub  # noqa: E402
 ROUTES.update(api_hub.ROUTES)
+from . import api_agent  # noqa: E402
+ROUTES.update(api_agent.ROUTES)

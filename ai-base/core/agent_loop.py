@@ -1,0 +1,82 @@
+"""Talks to llama-server with tools: model asks for a tool, we run it, repeat until it answers."""
+from __future__ import annotations
+
+import json
+import urllib.error
+import urllib.request
+from typing import Any, Callable, Iterator
+
+MAX_ROUNDS = 25     # tool rounds in one reply
+MAX_REPEATS = 3     # the same failing call this many times = stuck
+
+
+def _turn(port: int, body: dict, calls: dict) -> Iterator[dict[str, Any]]:
+    """One model reply. Yields text events and collects tool requests into *calls*."""
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=900) as response:
+            for raw in response:
+                line = raw.decode("utf-8", "replace").strip()
+                if not line.startswith("data:") or line[5:].strip() == "[DONE]":
+                    continue
+                try:
+                    data = json.loads(line[5:])
+                except ValueError:
+                    continue
+                if data.get("error"):
+                    raise ValueError(f"llama-server: {data['error']}")
+                delta = (data.get("choices") or [{}])[0].get("delta") or {}
+                if delta.get("reasoning_content"):
+                    yield {"type": "reasoning", "text": delta["reasoning_content"]}
+                if delta.get("content"):
+                    yield {"type": "content", "text": delta["content"]}
+                for part in delta.get("tool_calls") or []:
+                    call = calls.setdefault(part.get("index", 0), {"id": "", "name": "", "arguments": ""})
+                    function = part.get("function") or {}
+                    call["id"] = part.get("id") or call["id"]
+                    call["name"] += function.get("name") or ""
+                    call["arguments"] += function.get("arguments") or ""
+    except urllib.error.HTTPError as exc:
+        raise ValueError(f"llama-server returned HTTP {exc.code}: {exc.read().decode('utf-8', 'replace')[-600:]}") from exc
+    except OSError as exc:
+        raise ValueError(f"Could not reach the model server: {exc}") from exc
+
+
+def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], str],
+        max_tokens: int | None = None) -> Iterator[dict[str, Any]]:
+    messages = list(messages)
+    failures: dict[str, int] = {}
+    for _ in range(MAX_ROUNDS):
+        body = {"messages": messages, "stream": True, "tools": specs}
+        if max_tokens:
+            body["max_tokens"] = max_tokens
+        calls: dict = {}
+        text = ""
+        for event in _turn(port, body, calls):
+            if event["type"] == "content":
+                text += event["text"]
+            yield event
+        if not calls:
+            return
+        asked = [dict(calls[i], id=calls[i]["id"] or f"call_{len(messages)}_{i}") for i in sorted(calls)]
+        messages.append({"role": "assistant", "content": text, "tool_calls": [
+            {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["arguments"] or "{}"}}
+            for c in asked]})
+        for c in asked:
+            try:
+                args = json.loads(c["arguments"] or "{}")
+                if not isinstance(args, dict):
+                    raise ValueError("Arguments must be a JSON object.")
+                result, ok = execute(c["name"], args), True
+            except (ValueError, OSError, TypeError) as exc:
+                args, result, ok = {}, f"ERROR: {exc}", False
+            detail = str(args.get("path") or args.get("query") or args.get("url") or args.get("text") or "")
+            yield {"type": "tool", "name": c["name"], "detail": detail[:200], "ok": ok, "result": result[:600]}
+            messages.append({"role": "tool", "tool_call_id": c["id"], "content": result})
+            if not ok:
+                key = c["name"] + c["arguments"]
+                failures[key] = failures.get(key, 0) + 1
+                if failures[key] >= MAX_REPEATS:
+                    raise ValueError(f"BLOCKED: the same {c['name']} call failed {MAX_REPEATS} times. {result}")
+    raise ValueError(f"Stopped after {MAX_ROUNDS} tool rounds. Say 'continue' to carry on.")

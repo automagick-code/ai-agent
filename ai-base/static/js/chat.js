@@ -95,6 +95,10 @@ function deleteChat(id) {
 
 function node(m) {
   const body = [];
+  for (const t of m.tools || []) {
+    body.push(h("details", { class: "tool-use" + (t.ok ? "" : " failed") },
+      h("summary", {}, `${t.ok ? "🔧" : "⚠"} ${t.name} ${t.detail}`), h("div", { class: "think-text" }, t.result)));
+  }
   if (m.reasoning) body.push(h("details", { class: "think", open: !m.content && !m.error }, h("summary", {}, "Thinking"), h("div", { class: "think-text" }, m.reasoning)));
   if (m.content) body.push(h("div", { class: "text" }, m.content));
   if (m.error) body.push(h("div", { class: "error" }, m.error));
@@ -142,6 +146,7 @@ async function send() {
     for await (const ev of sse("/api/chat", { messages: history }, abort.signal)) {
       if (ev.type === "reasoning") reply.reasoning += ev.text;
       else if (ev.type === "content") reply.content += ev.text;
+      else if (ev.type === "tool") (reply.tools ||= []).push(ev);
       else if (ev.type === "error") reply.error = ev.message;
       repaint();
     }
@@ -150,7 +155,7 @@ async function send() {
   } finally {
     busy = false;
     abort = null;
-    if (!reply.content && !reply.reasoning && !reply.error) reply.content = "(no reply)";
+    if (!reply.content && !reply.reasoning && !reply.error && !reply.tools) reply.content = "(no reply)";
     saveChats();
     repaint();
     paintControls();

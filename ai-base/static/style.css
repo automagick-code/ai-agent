@@ -238,3 +238,8 @@ body.llama #chatList, body.llama #newChat, body.llama #sideChat .side-label { di
 .wide-page { max-width: none; margin: 0; }
 .prompt-box { display: block; width: 100%; margin: 8px 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; resize: vertical; }
 #promptRole { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-field); padding: 3px 8px; }
+.tool-use { font-size: var(--fs-small); color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-field); padding: 3px 10px; margin-bottom: 5px; }
+.tool-use summary { cursor: pointer; overflow-wrap: anywhere; }
+.tool-use.failed { color: var(--warn); }
+.tool-row { display: block; margin: 10px 0; }
+.tool-folder { display: block; width: 100%; margin-top: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-field); padding: 5px 10px; }
