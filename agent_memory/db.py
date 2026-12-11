@@ -165,6 +165,7 @@ def init_schema() -> None:
             CREATE TABLE IF NOT EXISTS continuations (
                 id INTEGER PRIMARY KEY,
                 task_id INTEGER REFERENCES tasks(id),
+                goal_id INTEGER REFERENCES goals(id),
                 objective TEXT,
                 completed TEXT,
                 important_files TEXT,
@@ -176,6 +177,9 @@ def init_schema() -> None:
 
             INSERT OR REPLACE INTO schema_version (version) VALUES (1);
         """)
+        # Databases made before continuations had a goal_id column.
+        if "goal_id" not in [r[1] for r in db.execute("PRAGMA table_info(continuations)")]:
+            db.execute("ALTER TABLE continuations ADD COLUMN goal_id INTEGER")
         # FTS5 setup must happen inside the connection
         _add_fts(db)
 

@@ -212,7 +212,8 @@ def _execute(name: str, args: dict, ctx: Ctx):
 
     elif name == "memory_search":
         limit = args.get("limit", 10)
-        results = memory.memory_search(args["query"], limit=limit)
+        results = memory.memory_search(args["query"], project_id=ctx.project_id, goal_id=ctx.goal_id,
+                                       task_id=ctx.task_id, limit=limit)
         return {"results": results}
 
     elif name == "note_failure":
@@ -228,7 +229,7 @@ def _execute(name: str, args: dict, ctx: Ctx):
 
     elif name == "save_progress":
         continuation.continuation_write(
-            ctx.task_id or ctx.goal_id or ctx.project_id,
+            ctx.task_id, goal_id=ctx.goal_id,
             objective=args["objective"],
             completed=args.get("completed", []),
             next_action=args.get("next_action"),

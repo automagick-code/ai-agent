@@ -97,6 +97,13 @@ def get_active(goal_id: int):
         ).fetchone())
 
 
+def goal_line(goal_id) -> str:
+    """The goal on its own, for when no task is active."""
+    with db.conn() as c:
+        row = c.execute("SELECT title FROM goals WHERE id=?", (goal_id,)).fetchone()
+    return f"Goal: {row['title']}" if row else ""
+
+
 def breadcrumb(task_id: int) -> str:
     """Build breadcrumb string: Goal, ancestors, then current task label."""
     task = get_task(task_id)

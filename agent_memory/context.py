@@ -16,12 +16,12 @@ def build_context(project_id=None, goal_id=None, task_id=None, user_request="",
     sections = {}
 
     # 1. GOAL PATH (breadcrumb) — always included
-    breadcrumb_text = tasks.breadcrumb(task_id or goal_id or project_id)
+    breadcrumb_text = tasks.breadcrumb(task_id) if task_id else tasks.goal_line(goal_id)
     if breadcrumb_text:
         sections["GOAL PATH"] = f"=== GOAL PATH ===\n{breadcrumb_text}"
 
     # 2. ACTIVE TASK — always included
-    active_task = tasks.get_active(task_id) if task_id else None
+    active_task = tasks.get_task(task_id) if task_id else None
     if active_task:
         lines = [f"=== ACTIVE TASK ===", f"Title: {active_task['title']}"]
         if active_task.get("description"):
@@ -34,7 +34,7 @@ def build_context(project_id=None, goal_id=None, task_id=None, user_request="",
         sections["ACTIVE TASK"] = "\n".join(lines)
 
     # 3. WHERE I LEFT OFF (continuation) — included if exists
-    cont = continuation.continuation_latest(task_id or goal_id or project_id)
+    cont = continuation.continuation_latest(task_id, goal_id=goal_id)
     if cont:
         lines = ["=== WHERE I LEFT OFF ===", f"Objective: {cont['objective']}"]
         if cont.get("completed"):

@@ -5,7 +5,7 @@ from agent_memory import db
 
 def continuation_write(task_id: int, objective: str, completed=None,
                        important_files=None, next_action="", constraints=None,
-                       open_questions=None) -> int:
+                       open_questions=None, goal_id=None) -> int:
     """Write a continuation record for a task. Returns the new row id.
 
     List fields are stored as JSON text.
@@ -17,57 +17,32 @@ def continuation_write(task_id: int, objective: str, completed=None,
 
     ts = db.now()
     with db.conn() as c:
+        if goal_id is None and task_id is not None:
+            row = c.execute("SELECT goal_id FROM tasks WHERE id=?", (task_id,)).fetchone()
+            goal_id = row["goal_id"] if row else None
         cur = c.execute(
-            "INSERT INTO continuations (task_id, objective, completed, important_files, "
-            "next_action, constraints, open_questions, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (task_id, objective, completed_json, files_json, next_action,
+            "INSERT INTO continuations (task_id, goal_id, objective, completed, important_files, "
+            "next_action, constraints, open_questions, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (task_id, goal_id, objective, completed_json, files_json, next_action,
              constraints_json, questions_json, ts),
         )
         return int(cur.lastrowid)
 
 
-def continuation_latest(task_id: int):
-    """Get the latest continuation for a task as decoded dict, or None.
-
-    Falls back to nearest ancestor that has one.
-    Returns dict with lists decoded from JSON, or None.
-    """
+def continuation_latest(task_id=None, goal_id=None):
+    """The task's own latest record, else the latest one anywhere in the same goal. None if neither."""
     with db.conn() as c:
-        # Walk up the tree: task → parent goal → parent project
-        row = c.execute(
-            "SELECT * FROM continuations WHERE task_id=? ORDER BY created_at DESC LIMIT 1",
-            (task_id,),
-        ).fetchone()
-
-        if row:
-            return _decode(row)
-
-        # Fall back to ancestor — find the goal this task belongs to
-        parent_goal = c.execute(
-            "SELECT goal_id FROM tasks WHERE id=?", (task_id,),
-        ).fetchone()
-        if parent_goal and parent_goal["goal_id"]:
-            row = c.execute(
-                "SELECT * FROM continuations WHERE task_id=? ORDER BY created_at DESC LIMIT 1",
-                (parent_goal["goal_id"],),
-            ).fetchone()
+        if task_id is not None:
+            row = c.execute("SELECT * FROM continuations WHERE task_id=? ORDER BY id DESC LIMIT 1", (task_id,)).fetchone()
             if row:
                 return _decode(row)
-
-        # Fall back to parent goal's parent project
-        if parent_goal and parent_goal["goal_id"]:
-            project = c.execute(
-                "SELECT project_id FROM goals WHERE id=?", (parent_goal["goal_id"],),
-            ).fetchone()
-            if project and project["project_id"]:
-                row = c.execute(
-                    "SELECT * FROM continuations WHERE task_id=? ORDER BY created_at DESC LIMIT 1",
-                    (project["project_id"],),
-                ).fetchone()
-                if row:
-                    return _decode(row)
-
-        return None
+            if goal_id is None:
+                task = c.execute("SELECT goal_id FROM tasks WHERE id=?", (task_id,)).fetchone()
+                goal_id = task["goal_id"] if task else None
+        if goal_id is None:
+            return None
+        row = c.execute("SELECT * FROM continuations WHERE goal_id=? ORDER BY id DESC LIMIT 1", (goal_id,)).fetchone()
+        return _decode(row) if row else None
 
 
 def _decode(row):

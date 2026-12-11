@@ -127,11 +127,11 @@ def memory_search(query: str, project_id=None, goal_id=None, task_id=None, limit
         # Build scope filter
         scope_conditions = ["m.scope='global'"]
         if project_id:
-            scope_conditions.append(f"m.project_id={project_id}")
+            scope_conditions.append(f"(m.scope='project' AND m.project_id={int(project_id)})")
         if goal_id:
-            scope_conditions.append(f"m.goal_id={goal_id}")
+            scope_conditions.append(f"(m.scope='goal' AND m.goal_id={int(goal_id)})")
         if task_id:
-            scope_conditions.append(f"m.task_id={task_id}")
+            scope_conditions.append(f"(m.scope='task' AND m.task_id={int(task_id)})")
         scope_clause = " OR ".join(scope_conditions)
 
         if db.HAS_FTS5 and query.strip():
@@ -185,11 +185,11 @@ def memory_for_context(project_id=None, goal_id=None, task_id=None,
     with db.conn() as c:
         scope_conditions = ["m.scope='global'"]
         if project_id:
-            scope_conditions.append(f"m.project_id={project_id}")
+            scope_conditions.append(f"(m.scope='project' AND m.project_id={int(project_id)})")
         if goal_id:
-            scope_conditions.append(f"m.goal_id={goal_id}")
+            scope_conditions.append(f"(m.scope='goal' AND m.goal_id={int(goal_id)})")
         if task_id:
-            scope_conditions.append(f"m.task_id={task_id}")
+            scope_conditions.append(f"(m.scope='task' AND m.task_id={int(task_id)})")
         scope_clause = " OR ".join(scope_conditions)
 
         rows = c.execute(
