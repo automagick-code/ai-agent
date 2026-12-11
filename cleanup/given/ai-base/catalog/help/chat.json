@@ -1,0 +1,3 @@
+{
+ "chat_template_file": "Loads a custom Jinja chat template from a file instead of specifying it inline. Useful for complex templates that would be unwieldy as command-line arguments. The file should contain valid Jinja syntax."
+}

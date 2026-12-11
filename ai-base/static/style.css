@@ -65,13 +65,10 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .icon-btn:hover { color: var(--text); }
 
 .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.topbar { display: flex; align-items: center; gap: 12px; padding: 7px 16px; border-bottom: 1px solid var(--line); }
-.picker { display: flex; align-items: center; gap: 7px; background: var(--panel); border: 1px solid var(--line);
+.status-line { padding: 5px 16px; color: var(--warn); }
+.status-line:empty { display: none; }
   border-radius: var(--r-pill); height: var(--btn-h); padding: 0 12px; cursor: pointer; max-width: 60%; }
-.picker:hover { border-color: var(--line-hi); }
-.picker #modelLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .caret { color: var(--muted); font-size: var(--fs-small); }
-.status-msg { color: var(--muted); font-size: var(--fs-small); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #5b6372; flex: none; }
 .dot.ready { background: var(--accent); box-shadow: 0 0 8px #35d39a88; }
 .dot.starting { background: var(--warn); animation: pulse 1.1s infinite; }
@@ -180,14 +177,9 @@ pre { background: #0a0c0f; border: 1px solid var(--line); border-radius: var(--r
 .pill:hover { border-color: var(--line-hi); }
 .pill.selected { border-color: var(--accent); background: var(--accent-ink); color: var(--text); }
 
-/* Chat screen: prompt strip and llama frame */
+/* Chat screen: prompt strip */
 .prompt-strip { display: flex; gap: 8px; align-items: center; justify-content: flex-end; padding: 2px 16px; }
-.llama-frame { flex: 1; min-height: 0; width: 100%; border: 0; }
-#view-chat.llama .composer-top, #view-chat.llama #messages, #view-chat.llama #chatHint { display: none; }
-#view-chat.llama .composer { padding: 4px 16px 8px; }
-body.llama #chatList, body.llama #newChat, body.llama #sideChat .side-label { display: none; }
 
-#toolsList .check { display: block; margin: 6px 0; }
 
 /* --- Model Hub --- */
 .hub-wrap { display: flex; height: 100%; min-height: 0; }

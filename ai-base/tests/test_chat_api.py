@@ -1,4 +1,4 @@
-"""Tests for the chat API routes (chat-options, prompts)."""
+"""Tests for the chat API routes (prompts, requests)."""
 import json
 import tempfile
 import threading
@@ -45,47 +45,6 @@ class ChatApiTests(unittest.TestCase):
             return e.code, json.loads(e.read())
         except Exception as e:
             return 500, {"error": str(e)}
-
-    def test_chat_options_get(self):
-        status, data = self._call("/api/chat-options")
-        self.assertEqual(status, 200)
-        self.assertEqual(data["chat_mode"], "agent")
-        self.assertIn("tools", data)
-        self.assertIn("mcp_config", data)
-        # Check tool structure
-        tool_ids = [t["id"] for t in data["tools"]]
-        self.assertIn("get_info", tool_ids)
-        self.assertIn("write_file", tool_ids)
-
-    def test_chat_options_post_valid(self):
-        status, data = self._call("/api/chat-options", {
-            "chat_mode": "llama",
-            "tools": ["read_file", "grep_search"],
-            "mcp_config": "/path/to/config.json",
-        })
-        self.assertEqual(status, 200)
-        self.assertEqual(data["chat_mode"], "llama")
-        self.assertEqual(len(data["tools"]), 7)
-        read_tool = next(t for t in data["tools"] if t["id"] == "read_file")
-        self.assertTrue(read_tool["on"])
-        grep_tool = next(t for t in data["tools"] if t["id"] == "grep_search")
-        self.assertTrue(grep_tool["on"])
-        self.assertEqual(data["mcp_config"], "/path/to/config.json")
-
-    def test_chat_options_post_bad_mode(self):
-        status, data = self._call("/api/chat-options", {"chat_mode": "invalid"})
-        self.assertEqual(status, 400)
-        self.assertIn("error", data)
-
-    def test_chat_options_post_filter_unknown_tools(self):
-        status, data = self._call("/api/chat-options", {
-            "tools": ["read_file", "nonexistent_tool"],
-        })
-        self.assertEqual(status, 200)
-        # Only known tools should remain
-        on_tools = [t["id"] for t in data["tools"] if t["on"]]
-        self.assertIn("read_file", on_tools)
-        self.assertNotIn("nonexistent_tool", on_tools)
 
     def test_prompt_get_default(self):
         status, data = self._call("/api/prompt")

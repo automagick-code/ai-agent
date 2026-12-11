@@ -8,7 +8,6 @@ from typing import Any
 
 from .command import build_args, preview, split_custom
 from .server import build_command, free_port
-from .chat_options import sync_ui_config
 
 
 def _port_free(port: int) -> bool:
@@ -58,7 +57,6 @@ def plan(app: Any, entries: list[dict], model: dict, quant: dict, custom: str | 
     parts = the command split in four, so the screen can colour it: base, settings, template, custom.
     """
     key = quant["key"]
-    sync_ui_config(app)
     if custom is None:
         custom = app.model_config.get_value("custom", key) or ""
     # Template args (saved for "_all" quant) apply to every model, before the quant's own custom.
@@ -74,6 +72,7 @@ def plan(app: Any, entries: list[dict], model: dict, quant: dict, custom: str | 
     else:
         template_args, custom_args = [], typed
     lead = ["--mmproj", str(quant["mmproj"])] if use_mmproj and quant.get("mmproj") else []
+    lead += ["--no-ui"]                    # this app is the only chat window
     all_args = lead + settings + typed
     port = _typed_port(all_args) or (app.ports.take(key) if reserve_port else app.ports.planned(key))
     try:

@@ -1,7 +1,6 @@
 // Chat page. Conversations live in this browser's localStorage (guarded; the page works without it).
 import { api, sse, h, $ } from "./api.js";
 import { initPicker, pickerState } from "./model_picker.js";
-import { initLlama, refreshMode, llamaState } from "./llama_view.js";
 
 const KEY = "local-agent-chats-v1";
 let chats = loadChats();
@@ -20,7 +19,7 @@ const active = () => chats.find((c) => c.id === activeId);
 
 export function init(showView) {
   nav = showView;
-  initLlama(showView);
+  $("promptEdit").onclick = () => showView("chat-settings");
   $("composer").onsubmit = (e) => { e.preventDefault(); busy ? abort?.abort() : send(); };
   $("input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); }
@@ -38,12 +37,11 @@ export function init(showView) {
   paintControls();
 }
 
-export function onShow() { $("input").focus(); refreshMode(); }
+export function onShow() { $("input").focus(); }
 export function onState(s) {
   ready = s.server.state === "ready";
   currentServerState = s;
   paintControls(s);
-  llamaState(s);
   pickerState(s);
 }
 

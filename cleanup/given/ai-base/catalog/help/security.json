@@ -1,0 +1,6 @@
+{
+ "offline": "Forces the server to use only models already downloaded to your local cache. It will never try to download anything from the internet, even if you specify a model that is not cached. Useful for air-gapped machines or when you want to prevent accidental network calls.",
+ "api_key_file": "Specifies a file path containing one or more API keys (one per line). More convenient than specifying keys inline, especially when managing multiple keys for different users or services.",
+ "ssl_key_file": "Path to a PEM-encoded SSL private key file. Used together with --ssl-cert-file to enable HTTPS (encrypted connections) instead of plain HTTP. Required if you want your server traffic to be encrypted in transit.",
+ "ssl_cert_file": "Path to a PEM-encoded SSL certificate file. Paired with --ssl-key-file to enable HTTPS. Without both files, the server cannot establish secure encrypted connections."
+}

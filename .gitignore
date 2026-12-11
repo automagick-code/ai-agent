@@ -28,3 +28,7 @@ runtime/
 
 # --- agent_memory data ---
 agent_memory/data/
+
+# retired material kept on this PC
+_old/
+ai-base/config/

@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any, Iterator
 
-from core import catalog, chat as chat_mod, chat_options
+from core import catalog, chat as chat_mod, prompts
 from core.command import build_args, preview
 from core.launch import plan
 from core.resolve import resolve, clean
@@ -99,12 +99,12 @@ def chat(app, req):
     if st["state"] != "ready":
         raise ApiError(409, "No model is ready. Load one on the Models page.")
     messages = chat_mod.validate_messages(req["body"].get("messages"))
-    text = chat_options.read_prompt(app.base, "")["text"].strip()
+    text = prompts.read_prompt(app.base, "")["text"].strip()
     if text and messages[0]["role"] != "system":
         messages = [{"role": "system", "content": text}] + messages
     max_tokens = int(app.settings.load().get("max_tokens") or 0) or None
     try:
-        port = api_chat.ensure_wrapper(app)
+        port = api_chat.ensure_proxy(app)
     except ApiError:
         port = st["port"]
     return Stream(api_agent.run(app, port, messages, max_tokens))
@@ -189,7 +189,6 @@ def api_get_values(app, req):
     quant_key = str(req["query"].get("quant", ""))
     if not quant_key:
         raise ApiError(400, "quant query param is required")
-    chat_options.sync_ui_config(app)
     mc = app.model_config
     result = []
     for entry_id in sorted(ALL_IDS):

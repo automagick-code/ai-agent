@@ -46,19 +46,12 @@
   </aside>
 
   <main class="main">
-    <header class="topbar">
-      <button id="modelPicker" class="picker" title="Choose or load a model">
-        <span id="dot" class="dot idle"></span><span id="modelLabel">No model loaded</span><span class="caret">▾</span>
-      </button>
-      <span id="statusMsg" class="status-msg"></span>
-    </header>
+    <div id="statusMsg" class="status-line"></div>
 
     <section id="view-chat" class="view">
-      <div id="promptStrip" class="prompt-strip"><span id="promptWho" class="muted small"></span>
+      <div id="promptStrip" class="prompt-strip"><span class="muted small">System prompt: Default</span>
         <button id="promptEdit" type="button" class="link">Edit</button></div>
       <div id="messages" class="messages"></div>
-      <iframe id="llamaFrame" class="llama-frame hidden" title="llama.cpp chat"
-        allow="clipboard-read; clipboard-write"></iframe>
       <div id="chatHint" class="hint"></div>
       <form id="composer" class="composer">
         <div class="composer-box">
@@ -159,13 +152,6 @@
 
     <section id="view-chat-settings" class="view hidden scroll">
       <div class="page wide-page">
-        <h1>Chat window</h1>
-        <div id="chatModePills" class="pill-group">
-          <button class="pill selected" data-mode="agent">Agent</button>
-          <button class="pill" data-mode="llama">llama.cpp</button>
-        </div>
-        <p class="muted small">Agent is this app's own chat. llama.cpp is the built-in chat, which can use tools.</p>
-
         <h1>System prompt</h1>
         <select id="promptRole"><option value="">Default</option></select>
         <textarea id="promptText" class="prompt-box" rows="18" placeholder="System prompt text…"></textarea>
@@ -178,10 +164,6 @@
 
     <section id="view-tools" class="view hidden scroll">
       <div class="page">
-        <h1>llama.cpp chat tools</h1>
-        <p class="muted">Turn tools on and off inside the llama.cpp chat. They need Model Settings &gt; Built-in agent tools.</p>
-        <h1>Agent tools</h1>
-        <p class="muted">Coming next: files and web access.</p>
       </div>
     </section>
 

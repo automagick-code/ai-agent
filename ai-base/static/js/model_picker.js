@@ -1,4 +1,4 @@
-// The model list that opens from the top-left button and from the model name under the message box.
+// The model list that opens from the model name under the message box.
 import { api, h, $ } from "./api.js";
 import { playButton, loadQuant, stopModel } from "./playbtn.js";
 import * as modelSettings from "./model_settings.js";
@@ -9,9 +9,7 @@ let open = null; // {box, anchor}
 
 export function initPicker(showView) {
   nav = showView;
-  for (const id of ["modelPicker", "modelPill"]) {
-    $(id).onclick = (e) => { e.stopPropagation(); toggle($(id), id === "modelPill"); };
-  }
+  $("modelPill").onclick = (e) => { e.stopPropagation(); toggle($("modelPill"), true); };
   document.addEventListener("click", (e) => { if (open && !open.box.contains(e.target)) close(); });
 }
 

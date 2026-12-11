@@ -31,12 +31,7 @@ export function showView(name) {
 
 function paintTop(st) {
   const s = st.server;
-  $("dot").className = "dot " + s.state;
-  $("modelLabel").textContent = s.state === "idle" ? "No model loaded" : s.label || "Model";
-  let parts = [];
-  if (s.ctx != null) parts.push(`context ${fmt(s.ctx)}`);
-  if (s.gpu_layers != null) parts.push(`GPU layers ${s.gpu_layers}`);
-  $("statusMsg").textContent = s.state === "ready" ? parts.join(" · ")
+  $("statusMsg").textContent = s.state === "ready" ? ""
     : s.state === "idle" ? (st.server_found ? "" : "llama-server not found. Set it under the gear, then App.") : s.message;
 }
 

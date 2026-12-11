@@ -13,7 +13,7 @@ from .server import ModelServer
 from .store import JsonStore
 from .watchdog import Presence
 
-SETTINGS_DEFAULTS = {"models_dir": "", "server_path": "", "max_tokens": 4096, "starred": "", "ui_scale": 120, "list_collapsed": False, "hub_collapsed": False, "closed_groups": [], "chat_mode": "agent", "tools": [], "mcp_config": ""}
+SETTINGS_DEFAULTS = {"models_dir": "", "server_path": "", "max_tokens": 4096, "starred": "", "ui_scale": 120, "list_collapsed": False, "hub_collapsed": False, "closed_groups": []}
 
 
 class App:
@@ -27,7 +27,7 @@ class App:
         self.ports = Ports()
         self.token = secrets.token_urlsafe(24)
         self.presence = Presence()
-        self.wrapper = None
+        self.proxy = None
         self.shutdown: Callable[[], None] = lambda: None  # main.py replaces this
         self._scan: dict[str, Any] | None = None
         self._scan_lock = threading.Lock()

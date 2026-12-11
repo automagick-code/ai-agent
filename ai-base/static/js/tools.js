@@ -30,5 +30,5 @@ function draw(data, error = "") {
   folder.onchange = () => save({ work_folder: folder.value });
   page.replaceChildren(h("h1", {}, "Agent tools"), message, ...rows,
     h("label", { class: "tool-row" }, h("b", {}, "Work folder"), folder),
-    h("p", { class: "muted small" }, "These apply to the Agent chat. The llama.cpp chat has its own tool switches."));
+    h("p", { class: "muted small" }, "These apply to the chat."));
 }
