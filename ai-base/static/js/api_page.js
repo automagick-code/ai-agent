@@ -1,7 +1,7 @@
 // API page: request list with counters, filter pills, search, detail panel.
 import { api, $ } from "./api.js";
 
-const SERVER_ADDR = "http://127.0.0.1:8137/v1";
+let cached = [];
 const FILTERS = [
   { label: "All", value: "all" },
   { label: "In flight", value: "running" },
@@ -41,7 +41,7 @@ export function init(showView) {
   // Copy button
   $("apiCopyBtn").onclick = async () => {
     try {
-      await navigator.clipboard.writeText(SERVER_ADDR);
+      await navigator.clipboard.writeText($("apiServerAddr").value);
       $("apiCopyBtn").textContent = "Copied!";
       setTimeout(() => { $("apiCopyBtn").textContent = "Copy"; }, 1500);
     } catch {
@@ -54,8 +54,9 @@ export function init(showView) {
 export async function onShow() {
   try {
     const data = await api("/api/requests");
-    $("apiServerAddr").value = data.url + "/v1";
-    renderCounters(data.items);
+    $("apiServerAddr").value = data.url.replace(/\/$/, "") + "/v1";
+    cached = data.items;
+    renderCounters(cached);
     renderList();
     startPolling();
   } catch (e) {
@@ -63,7 +64,10 @@ export async function onShow() {
   }
 }
 
-export function onState() {}
+export function onState(s) {
+  const on = s.server.state === "ready";
+  $("apiModel").textContent = on ? `Running: ${s.server.label} (llama-server port ${s.server.port})` : "No model is loaded.";
+}
 
 export function onHide() {
   stopPolling();
@@ -80,8 +84,8 @@ function stopPolling() {
 
 async function poll() {
   try {
-    const data = await api("/api/requests");
-    renderCounters(data.items);
+    cached = (await api("/api/requests")).items;
+    renderCounters(cached);
     renderList();
   } catch { /* ignore */ }
 }
@@ -103,26 +107,8 @@ function renderCounters(items) {
     `<span class="badge">Avg tok/s ${avg}</span>`;
 }
 
-function getFiltered() {
-  let items = [];
-  try {
-    const data = api("/api/requests");
-    if (data && data.items) items = data.items;
-  } catch { /* use cached render */ }
-  // Filter by state
-  if (currentFilter !== "all") {
-    items = items.filter((i) => i.state === currentFilter);
-  }
-  // Filter by search
-  if (searchQuery) {
-    items = items.filter((i) => (i.prompt || "").toLowerCase().includes(searchQuery));
-  }
-  return items;
-}
-
 function renderList() {
-  let items = [];
-  try { const d = api("/api/requests"); if (d && d.items) items = d.items; } catch {}
+  let items = cached;
   if (currentFilter !== "all") items = items.filter((i) => i.state === currentFilter);
   if (searchQuery) items = items.filter((i) => (i.prompt || "").toLowerCase().includes(searchQuery));
 

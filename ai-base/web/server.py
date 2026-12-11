@@ -136,8 +136,12 @@ class Handler(BaseHTTPRequestHandler):
         self._handle("POST")
 
 
+class Server(ThreadingHTTPServer):
+    request_queue_size = 64      # the default of 5 can refuse bursts of requests on Windows
+
+
 def make_server(app, host: str = "127.0.0.1", port: int = 0) -> ThreadingHTTPServer:
-    srv = ThreadingHTTPServer((host, port), Handler)
+    srv = Server((host, port), Handler)
     srv.daemon_threads = True
     srv.app = app
     return srv

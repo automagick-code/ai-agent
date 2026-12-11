@@ -99,7 +99,7 @@ def chat(app, req):
     if st["state"] != "ready":
         raise ApiError(409, "No model is ready. Load one on the Models page.")
     messages = chat_mod.validate_messages(req["body"].get("messages"))
-    text = chat_options.read_prompt(app.base, st["key"])["text"].strip()
+    text = chat_options.read_prompt(app.base, "")["text"].strip()
     if text and messages[0]["role"] != "system":
         messages = [{"role": "system", "content": text}] + messages
     max_tokens = int(app.settings.load().get("max_tokens") or 0) or None
@@ -141,6 +141,10 @@ def appearance(app, req):
     if "list_collapsed" in b:
         val = bool(b.get("list_collapsed"))
         app.settings.update(list_collapsed=val)
+    if "hub_collapsed" in b:
+        app.settings.update(hub_collapsed=bool(b.get("hub_collapsed")))
+    if isinstance(b.get("closed_groups"), list):
+        app.settings.update(closed_groups=[str(g) for g in b["closed_groups"][:100]])
     return {"settings": app.settings.load()}
 
 
@@ -185,6 +189,7 @@ def api_get_values(app, req):
     quant_key = str(req["query"].get("quant", ""))
     if not quant_key:
         raise ApiError(400, "quant query param is required")
+    chat_options.sync_ui_config(app)
     mc = app.model_config
     result = []
     for entry_id in sorted(ALL_IDS):

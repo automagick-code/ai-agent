@@ -22,7 +22,7 @@ export function playButton({ state = "idle", onPlay, onStop, disabled = false, t
   const kind = running ? "stop" : "play";
   const label = title || (running ? (state === "starting" ? "Loading: click to cancel" : "Unload") : "Load this model");
   return h("button", { class: `pbtn ${kind}` + (state === "starting" ? " busy" : ""), type: "button",
-    title: label, "aria-label": label, disabled, onclick: running ? onStop : onPlay }, icon(kind));
+    title: label, "aria-label": label, disabled, onclick: (e) => { e.stopPropagation(); (running ? onStop : onPlay)(); } }, icon(kind));
 }
 
 // Load a quant with its saved settings. The server unloads whatever is running first.

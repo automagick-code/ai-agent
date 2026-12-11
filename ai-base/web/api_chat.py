@@ -77,6 +77,7 @@ def prompt_post(app, req):
         if len(text) > 100000:
             raise ApiError(400, "Prompt text exceeds 100000 characters")
         chat_options.save_prompt(app.base, quant, text)
+        chat_options.sync_ui_config(app)
     return chat_options.read_prompt(app.base, quant)
 
 
@@ -84,7 +85,7 @@ def _target(app):
     st = app.server.status()
     if st["state"] != "ready":
         return None, {}
-    text = chat_options.read_prompt(app.base, st["key"])["text"]
+    text = chat_options.read_prompt(app.base, "llama")["text"]
     return st["port"], {"systemMessage": text, "customCss": chat_options.theme_css(), "theme": "dark"}
 
 

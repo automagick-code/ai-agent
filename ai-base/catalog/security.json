@@ -2,7 +2,7 @@
   {"id": "offline", "label": "Offline mode", "flag": "--offline", "type": "switch", "default_text": "off", "env": ["LLAMA_ARG_OFFLINE"]},
   {"id": "api_key_file", "label": "API key file", "flag": "--api-key-file", "type": "path", "default_text": "none", "env": ["LLAMA_ARG_API_KEY_FILE"]},
   {"id": "allow_unauthenticated_tools", "label": "Tools without API key", "flag": "--allow-unauthenticated-tools", "type": "switch", "default_text": "off", "env": ["LLAMA_ARG_ALLOW_UNAUTHENTICATED_TOOLS"]},
-  {"id": "tools_runtime", "label": "Tool runtime", "flag": "--tools-runtime", "type": "text", "default_text": "this computer", "env": ["LLAMA_ARG_TOOLS_RUNTIME"]},
+  {"id": "tools_runtime", "label": "Tools Sandbox", "flag": "--tools-runtime", "type": "text", "default_text": "this computer", "env": ["LLAMA_ARG_TOOLS_RUNTIME"]},
   {"id": "ssl_key_file", "label": "SSL key file", "flag": "--ssl-key-file", "type": "path", "default_text": "none", "env": ["LLAMA_ARG_SSL_KEY_FILE"]},
   {"id": "ssl_cert_file", "label": "SSL certificate file", "flag": "--ssl-cert-file", "type": "path", "default_text": "none", "env": ["LLAMA_ARG_SSL_CERT_FILE"]}
 ]}

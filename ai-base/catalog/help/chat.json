@@ -4,5 +4,6 @@
  "chat_template_file": "Loads a custom Jinja chat template from a file instead of specifying it inline. Useful for complex templates that would be unwieldy as command-line arguments. The file should contain valid Jinja syntax.",
  "ui_mcp_proxy_allow_private_urls": "Allows the MCP proxy to reach local or private network addresses (like 192.168.x.x or localhost). By default, only public internet addresses are allowed through the proxy for security.",
  "agent": "Enables CORS proxy and all built-in tools simultaneously — a convenience flag that turns on everything an AI agent might need: tool execution, web access proxying, and cross-origin request handling. Essentially enables full agent mode in one flag.",
- "mcp_servers_config": "Specifies a JSON file path containing MCP (Model Context Protocol) server definitions. MCP servers are external services that provide tools and data to the AI — like a weather API, database query tool, or file search system."
+ "mcp_servers_config": "Specifies a JSON file path containing MCP (Model Context Protocol) server definitions. MCP servers are external services that provide tools and data to the AI — like a weather API, database query tool, or file search system.",
+ "ui_config_file": "Default settings for the llama.cpp chat page. The app fills this in itself and keeps your llama.cpp system prompt in that file."
 }

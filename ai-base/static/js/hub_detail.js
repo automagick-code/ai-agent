@@ -1,199 +1,109 @@
-// Model Hub right column detail panel.
+// Model Hub right side: model card, the quant list (load or download) and download progress.
 import { api, h, $ } from "./api.js";
 import { playButton, loadQuant, stopModel } from "./playbtn.js";
 
-let currentRepo = null;
-let serverState = null;
-let scan = null;
-let progressTimer = null;
+let models = [];
+let server = { state: "idle", key: "" };
+let current = "";
+let remote = null; // quants Hugging Face offers for the current model
+let timer = null;
+let waiting = false; // a download we have not reloaded for yet
+let reload = async () => {};
 
-export function setServerState(s) { serverState = s; }
-export function setScan(s) { scan = s; }
-
-export function showDetail(item) {
-  stopProgress();
-  const detail = $("hubDetail");
-  detail.replaceChildren();
-
-  if (typeof item === "string") {
-    // Download tab — repo string from HF search
-    renderHubRepo(detail, item);
-  } else {
-    // Installed model from /api/models
-    renderInstalledModel(detail, item);
-  }
-}
-
-// ---- Hub repo (Download tab) ----
-
-async function renderHubRepo(container, repo) {
-  currentRepo = repo;
-  container.replaceChildren();
-
-  const topRow = h("div", { class: "detail-top" },
-    h("span", { class: "detail-repo-link muted" }, `huggingface.co/${repo}`),
-    h("span", {}, h("button", { class: "btn small", type: "button", onclick: () => window.open(`https://huggingface.co/${repo}`, "_blank", "noopener") }, "Open page ↗"))
-  );
-  container.append(topRow);
-
-  // Download pill dropdown
-  const pillBox = h("div", { class: "ms-wrap detail-pill-wrap" });
-  const pillBtn = h("button", {
-    class: "ms-pill", type: "button",
-    onclick: () => toggleDropdown(pillBox),
-  }, 'Quants · loading… ▾');
-
-  const dropList = h("div", { class: "ms-list detail-dropdown" });
-  pillBox.replaceChildren(pillBtn, dropList);
-  container.append(pillBox);
-
-  try {
-    const info = await api(`/api/hf/repo?repo=${encodeURIComponent(repo)}`);
-    const quants = info.quants || [];
-    pillBtn.textContent = `Quants · ${quants.length} available ▾`;
-
-    dropList.replaceChildren();
-    if (quants.length === 0) {
-      dropList.append(h("div", { class: "ms-empty" }, "No quants found."));
-      return;
-    }
-
-    quants.forEach((q) => {
-      const sizeGb = (q.size_bytes / (1024 ** 3)).toFixed(1);
-      const installed = q.installed;
-      dropList.append(h("div", { class: "ms-row" },
-        h("span", {}, `${q.quant} · ${sizeGb} GB`),
-        h("span", { class: installed ? "muted" : "" }, installed ? "✓ installed" : "not downloaded"),
-        installed
-          ? h("button", { class: "btn small", type: "button", title: "Load this model", onclick: () => playInstalled(repo, q.key) }, "▶")
-          : h("button", { class: "btn small", type: "button", title: "Download this quant", onclick: () => doDownload(repo, q.quant) }, "⬇")
-      ));
-    });
-  } catch (e) {
-    pillBtn.textContent = `Quants · error`;
-    dropList.append(h("div", { class: "ms-empty" }, e.message));
-  }
-
-  // Readme box
-  const readmeBox = h("div", { class: "detail-readme-wrap" });
-  container.append(readmeBox);
-
-  try {
-    const data = await api(`/api/hf/readme?repo=${encodeURIComponent(repo)}`);
-    const pre = h("pre", { style: "white-space: pre-wrap; overflow-y: auto; flex: 1; min-height: 0;" }, "");
-    readmeBox.replaceChildren(pre);
-    if (data.text) pre.textContent = data.text;
-  } catch (e) {
-    readmeBox.replaceChildren(h("pre", {}, e.message));
-  }
-
-  // Progress bar
-  container.append(progressBar());
-  checkProgress();
-}
-
-// ---- Installed model ----
-
-function renderInstalledModel(container, m) {
-  currentRepo = null;
-  container.replaceChildren();
-
-  const topRow = h("div", { class: "detail-top" },
-    h("span", { class: "detail-repo-link muted" }, m.name),
-    h("span", {}, `Folder: ${m.source === "hub" ? "HF cache" : m.root || "local"}`)
-  );
-  container.append(topRow);
-
-  if (m.quants.length === 0) {
-    container.append(h("div", { class: "ms-empty" }, "No quants."));
-    return;
-  }
-
-  const list = h("div", { class: "ms-list" });
-  m.quants.forEach((q) => {
-    const loaded = serverState && serverState.server.key === q.key && serverState.server.state !== "idle";
-    list.append(h("div", { class: "ms-row" },
-      h("span", {}, `${q.quant} · ${q.size_gb} GB`),
-      playButton({
-        state: loaded ? serverState.server.state : "idle",
-        onPlay: () => loadQuant(m, q).catch(() => {}),
-        onStop: doStop,
-      })
-    ));
+export function init(reloadScan) {
+  reload = reloadScan;
+  $("hubCancel").onclick = () => api("/api/hf/cancel", {}).catch((e) => message(e.message));
+  document.addEventListener("click", (e) => {
+    if (!$("hubActions").contains(e.target)) document.querySelector(".hub-quants")?.classList.add("hidden");
   });
-  container.append(list);
+}
+export function setScan(scan) { models = scan.models; if (current) actions(); }
+export function setServer(s) {
+  if (s.state === server.state && s.key === server.key) return;
+  server = s;
+  if (current) actions();
+}
+export function message(text) {
+  $("hubMsg").textContent = text;
+  $("hubMsg").classList.toggle("hidden", !text);
 }
 
-// ---- Progress bar ----
+const local = () => models.find((m) => m.id === current);
+const isRepo = () => /^[^\\/]+\/[^\\/]+$/.test(current);
 
-function progressBar() {
-  const wrap = h("div", { class: "detail-progress-wrap" });
-  const bar = h("div", { class: "detail-bar-bg" }, h("div", { class: "detail-bar-fill" }, ""));
-  const info = h("div", { class: "detail-progress-info muted small" }, "");
-  const cancelBtn = h("button", { class: "btn small", type: "button", onclick: doCancel, style: "margin-top:4px;" }, "Cancel");
-  wrap.replaceChildren(bar, info, cancelBtn);
-  return wrap;
+export async function show(id) {
+  current = id;
+  remote = null;
+  message("");
+  const m = local();
+  const name = m?.name || id.split("/").pop();
+  $("hubRepo").textContent = isRepo() ? "huggingface.co/" + id : m?.folder || "";
+  const i = m?.info || {};
+  const facts = [i.architecture, i.context_length && `max context ${i.context_length}`, m?.vision && "vision"].filter(Boolean);
+  const text = h("div", { class: "readme muted" }, isRepo() ? "Loading the description…" : "A local model with no Hugging Face page.");
+  $("hubDetail").replaceChildren(h("h1", {}, name), h("div", { class: "badges" }, facts.map((f) => h("span", { class: "badge" }, f))), text);
+  actions();
+  if (!isRepo()) return;
+  api("/api/hf/readme?repo=" + encodeURIComponent(id))
+    .then((d) => { text.textContent = d.text.replace(/^---[\s\S]*?\n---\n/, "") || "No description."; text.classList.remove("muted"); })
+    .catch((e) => { text.textContent = e.message; });
+  try {
+    const info = await api("/api/hf/repo?repo=" + encodeURIComponent(id));
+    if (current !== id) return;
+    remote = info.quants;
+    actions();
+  } catch { /* offline: only the installed quants are listed */ }
 }
 
-function updateProgressUI(st) {
-  const wrap = document.querySelector(".detail-progress-wrap");
-  if (!wrap) return;
-  const bar = wrap.querySelector(".detail-bar-fill");
-  const info = wrap.querySelector(".detail-progress-info");
-  if (bar && st.percent != null) bar.style.width = `${Math.max(0, Math.min(100, st.percent))}%`;
-  if (info) {
-    if (st.state === "done") info.textContent = "Download complete.";
-    else if (st.state === "error") info.textContent = `Error: ${st.error || "unknown"}`;
-    else if (st.state === "running") info.textContent = `${(st.bytes_done / (1024 ** 3)).toFixed(1)} GB / ${(st.bytes_total / (1024 ** 3)).toFixed(1)} GB`;
+function quantRows() {
+  const m = local();
+  const rows = (m?.quants || []).map((q) => {
+    const mine = server.key === q.key && server.state !== "idle";
+    return h("div", { class: "hub-quant" }, h("b", {}, q.quant), h("span", {}, `${q.size_gb} GB`), h("span", {}, "✓ installed"),
+      playButton({ state: mine ? server.state : "idle",
+        onPlay: () => loadQuant(m, q).catch((e) => message(e.message)), onStop: () => stopModel().catch((e) => message(e.message)) }));
+  });
+  const have = new Set((m?.quants || []).map((q) => q.quant));
+  for (const q of remote || []) {
+    if (have.has(q.quant)) continue;
+    rows.push(h("div", { class: "hub-quant" }, h("b", {}, q.quant), h("span", {}, `${(q.size / 1024 ** 3).toFixed(1)} GB`),
+      h("span", { class: "muted" }, "not downloaded"),
+      h("button", { class: "dl-btn", type: "button", title: "Download", onclick: () => download(q.quant) }, "⬇")));
   }
+  return rows;
 }
 
-async function checkProgress() {
-  stopProgress();
+function actions() {
+  const open = document.querySelector(".hub-quants:not(.hidden)") != null;
+  const list = h("div", { class: "hub-quants" + (open ? "" : " hidden"), onclick: (e) => e.stopPropagation() }, quantRows());
+  const count = local()?.quants.length || 0;
+  const button = h("button", { class: "btn", type: "button", onclick: (e) => { e.stopPropagation(); list.classList.toggle("hidden"); } },
+    count ? `Quants · ${count} installed ▾` : "Download ▾");
+  const page = isRepo() && h("button", { class: "btn", type: "button",
+    onclick: () => window.open("https://huggingface.co/" + current, "_blank", "noopener") }, "Open page ↗");
+  $("hubActions").replaceChildren(button, page || "", list);
+}
+
+async function download(quant) {
+  message("");
+  try { await api("/api/hf/download", { repo: current, quant }); waiting = true; watch(); } catch (e) { message(e.message); }
+}
+
+export async function watch() {
+  clearTimeout(timer);
   try {
     const st = await api("/api/hf/progress");
-    if (st.state === "running") {
-      updateProgressUI(st);
-      progressTimer = setTimeout(checkProgress, 1000);
-    } else if (st.state === "done" && currentRepo) {
-      // Reload models list and redraw
-      const s = await api("/api/models?refresh=1");
-      if (scan) scan.models = s.models;
-      updateProgressUI(st);
-    } else {
-      updateProgressUI(st);
+    const running = st.state === "running";
+    $("hubProgress").classList.toggle("hidden", !running);
+    if (running) {
+      waiting = true;
+      $("hubBar").style.width = (st.total ? (100 * st.done) / st.total : 0) + "%";
+      $("hubProgressText").textContent = `${st.quant}: ${(st.done / 1024 ** 3).toFixed(1)} of ${(st.total / 1024 ** 3).toFixed(1)} GB`;
+      timer = setTimeout(watch, 1000);
+    } else if (waiting) {
+      waiting = false;
+      if (st.state === "error") message(st.error);
+      await reload();
     }
-  } catch { /* ignore transient errors */ }
-}
-
-function stopProgress() {
-  if (progressTimer) { clearTimeout(progressTimer); progressTimer = null; }
-}
-
-async function doCancel() {
-  try { await api("/api/hf/cancel", {}); } catch { /* ignore */ }
-}
-
-async function doDownload(repo, quant) {
-  try { await api("/api/hf/download", { repo, quant }); } catch { /* ignore */ }
-}
-
-async function playInstalled(repo, key) {
-  // Find this model in the scan and play its matching quant
-  if (!scan) return;
-  const m = scan.models.find((m) => m.id === repo);
-  if (!m) return;
-  const q = m.quants.find((qq) => qq.key === key);
-  if (q) {
-    try { await loadQuant(m, q); } catch { /* ignore */ }
-  }
-}
-
-// ---- Dropdown toggle ----
-
-function toggleDropdown(wrap) {
-  const dropList = wrap.querySelector(".detail-dropdown");
-  if (!dropList) return;
-  const open = dropList.classList.toggle("open");
-  // Position absolute — already handled by CSS
+  } catch { /* try again next time the page opens */ }
 }

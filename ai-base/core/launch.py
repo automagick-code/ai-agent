@@ -8,7 +8,7 @@ from typing import Any
 
 from .command import build_args, preview, split_custom
 from .server import build_command, free_port
-from .chat_options import tool_args
+from .chat_options import sync_ui_config
 
 
 def _port_free(port: int) -> bool:
@@ -58,6 +58,7 @@ def plan(app: Any, entries: list[dict], model: dict, quant: dict, custom: str | 
     parts = the command split in four, so the screen can colour it: base, settings, template, custom.
     """
     key = quant["key"]
+    sync_ui_config(app)
     if custom is None:
         custom = app.model_config.get_value("custom", key) or ""
     # Template args (saved for "_all" quant) apply to every model, before the quant's own custom.
@@ -66,7 +67,6 @@ def plan(app: Any, entries: list[dict], model: dict, quant: dict, custom: str | 
     args, warnings = build_args(entries, app.model_config.layers(key), custom=combined)
     n_combined = len(split_custom(combined))
     settings, typed = args[:len(args) - n_combined], args[len(args) - n_combined:]
-    settings = settings + tool_args(app.settings.load())
     # Split typed into template and per-quant custom parts.
     n_template = len(split_custom(template)) if template else 0
     if n_template:

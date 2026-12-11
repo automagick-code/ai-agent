@@ -40,14 +40,17 @@ function paintTop(st) {
     : s.state === "idle" ? (st.server_found ? "" : "llama-server not found. Set it under the gear, then App.") : s.message;
 }
 
+let misses = 0; // one slow or dropped check is not a stopped app
+
 async function poll() {
   try {
     state = await api("/api/state");
     paintTop(state);
     Object.values(views).forEach((v) => v.onState?.(state));
+    misses = 0;
     $("offline").classList.add("hidden");
   } catch {
-    $("offline").classList.remove("hidden");
+    if (++misses >= 5) $("offline").classList.remove("hidden");
   }
 }
 
@@ -64,7 +67,6 @@ api("/api/settings").then((d) => {
   document.documentElement.style.setProperty("--zoom", (d.settings.ui_scale || 120) / 100);
 }).catch(() => {});
 $("newChat").onclick = () => { showView("chat"); chat.newChat(); };
-$("modelPicker").onclick = () => showView("models");
 $("gearBtn").onclick = () => showView($("sideChat").classList.contains("hidden") ? "chat" : lastSettingsView);
 $("quitBtn").onclick = quit;
 window.addEventListener("pagehide", beaconClosed);

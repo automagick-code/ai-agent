@@ -1,7 +1,7 @@
 // Model Settings page: left list + settings panel.
 import { api, h, $ } from "./api.js";
 import { origin, settingRow } from "./setting_row.js";
-import { playButton, stopModel } from "./playbtn.js";
+import { loadQuant, stopModel } from "./playbtn.js";
 import { drawList } from "./model_list.js";
 
 
@@ -13,12 +13,10 @@ let server = { state: "idle" };
 let pending = Promise.resolve();
 let starred = "";            // quant key of starred quant, or ""
 let drawing = 0;
+let closed = new Set();       // section titles the user has folded away
 
 export function init() {
-  $("msDefault").onclick = () => {
-    $("msDefault").classList.toggle("selected", current === "");
-    choose("");
-  };
+  $("msDefault").onclick = () => choose("");
   $("msCollapse").onclick = async () => {
     const w = document.querySelector(".ms-wrap");
     try { await api("/api/appearance", { list_collapsed: !w.classList.contains("collapsed") }); } catch(e) {}
@@ -35,6 +33,7 @@ export function init() {
 export async function onShow() {
   try {
     const settings = await api("/api/settings");
+    closed = new Set(settings.settings.closed_groups || []);
     const w = document.querySelector(".ms-wrap"), b = $("msCollapse");
     if (w && b) {
       const collapsed = settings.settings.list_collapsed;
@@ -63,9 +62,9 @@ export async function onShow() {
       }
       sel = best;
     }
+    if (wanted) { sel = wanted; wanted = ""; }
     await choose(sel);
-    drawList($("msItems"), { models: choices, selected: current, starred, serverKey: server.key,
-      serverState: server.state, onSelect: choose, onPlay: playFromList, onStop: stopFromList, onStar });
+    redrawList();
   } catch (e) {
     note(e.message);
   }
@@ -75,21 +74,26 @@ export function onState(st) {
   if (st.server.key === server.key && st.server.state === server.state) return;
   server = st.server;
   paintButtons();
+  redrawList();
+}
+
+let wanted = "";
+function redrawList() {
   drawList($("msItems"), { models: choices, selected: current, starred, serverKey: server.key,
     serverState: server.state, onSelect: choose, onPlay: playFromList, onStop: stopFromList, onStar });
 }
 
-export function select(key) { current = key; }
+export function select(key) { wanted = key; }
 
 async function onStar(key) {
   const data = await api("/api/star", { quant: key });
   starred = data.starred || "";
-  drawList($("msItems"), { models: choices, selected: current, starred, serverKey: server.key,
-    serverState: server.state, onSelect: choose, onPlay: playFromList, onStop: stopFromList, onStar });
+  redrawList();
 }
 
 async function choose(key) {
   current = key;
+  $("msDefault").classList.toggle("selected", !key);
   const sel = choices.find((c) => c.key === key);
   $("msTitle").textContent = !key ? "Default template" : `${sel.model.name} : ${sel.quant.quant}`;
   $("msCustom").value = "";
@@ -97,8 +101,7 @@ async function choose(key) {
   paintButtons();
   await draw();
   await preview();
-  drawList($("msItems"), { models: choices, selected: current, starred, serverKey: server.key,
-    serverState: server.state, onSelect: choose, onPlay: playFromList, onStop: stopFromList, onStar });
+  redrawList();
 }
 
 function paintButtons() {
@@ -113,10 +116,19 @@ async function draw() {
   const byId = Object.fromEntries(data.values.map((v) => [v.id, v]));
   const info = choices.find((c) => c.key === key)?.model.info;
   const allGroups = groups;
-  $("msRows").replaceChildren(...allGroups.map((g) => h("div", { class: "ms-group" },
-    h("h2", {}, g.title),
+  $("msRows").replaceChildren(...allGroups.map((g) => section(g,
     g.settings.map((entry) => settingRow(entry, origin(entry, byId[entry.id], !!key, info), byId[entry.id], info,
       (value) => save(entry, key, value))))));
+}
+
+function section(group, rows) {
+  const box = h("div", { class: "ms-group" + (closed.has(group.title) ? " closed" : "") });
+  const toggle = () => {
+    if (box.classList.toggle("closed")) closed.add(group.title); else closed.delete(group.title);
+    api("/api/appearance", { closed_groups: [...closed] }).catch((e) => note(e.message));
+  };
+  box.append(h("h2", {}, h("button", { type: "button", onclick: toggle }, group.title)), ...rows);
+  return box;
 }
 
 async function save(entry, key, value) {

@@ -1,50 +1,65 @@
-// Models page entry point. Delegates left column to hub_list.js, right to hub_detail.js.
-import { api, h, $ } from "./api.js";
-import * as hubList from "./hub_list.js";
-import * as hubDetail from "./hub_detail.js";
+// Model Hub page: tabs, search, folder, collapse. The list is hub_list.js, the right side hub_detail.js.
+import { api, $ } from "./api.js";
+import * as list from "./hub_list.js";
+import * as detail from "./hub_detail.js";
 
-let st = null;
+let timer = null;
 
-export function init(showView) {
-  $("rescan").onclick = () => refresh(true);
-  $("logRefresh").onclick = showLog;
-  $("logBox").addEventListener("toggle", () => $("logBox").open && showLog());
-  hubList.init();
+export function init() {
+  list.init(detail.show);
+  detail.init(() => load(true));
+  document.querySelectorAll(".hub-pills .pill").forEach((b) => (b.onclick = () => {
+    document.querySelectorAll(".hub-pills .pill").forEach((x) => x.classList.toggle("selected", x === b));
+    $("searchBox").value = "";
+    $("searchBox").placeholder = b.dataset.tab === "installed" ? "Search installed…" : "Search Hugging Face…";
+    list.setTab(b.dataset.tab);
+  }));
+  $("searchBox").oninput = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => list.search($("searchBox").value.trim()), 350);
+  };
+  $("hubCollapse").onclick = () => {
+    const closed = $("hubWrap").classList.toggle("collapsed");
+    $("hubCollapse").textContent = closed ? "»" : "«";
+    api("/api/appearance", { hub_collapsed: closed }).catch(() => {});
+  };
+  $("hubFolder").onclick = pickFolder;
 }
 
-export function onShow() {
-  refresh(false);
+async function pickFolder() {
+  try {
+    let path;
+    try { path = (await api("/api/pick-folder", {})).path; }
+    catch (e) {
+      if (!e.message.startsWith("Type")) return; // cancelled
+      path = prompt("Models folder (full path)", $("hubFolder").title);
+    }
+    if (!path) return;
+    await api("/api/models-dir", { path });
+    await load(true);
+  } catch (e) { detail.message(e.message); }
+}
+
+async function load(refresh) {
+  try {
+    const [scan, dir] = await Promise.all([api("/api/models?refresh=" + (refresh ? 1 : 0)), api("/api/models-dir")]);
+    $("hubFolder").textContent = "📁 " + dir.path;
+    $("hubFolder").title = dir.path;
+    list.setScan(scan);
+    detail.setScan(scan);
+  } catch (e) { detail.message(e.message); }
+}
+
+export async function onShow() {
+  api("/api/settings").then((d) => {
+    $("hubWrap").classList.toggle("collapsed", !!d.settings.hub_collapsed);
+    $("hubCollapse").textContent = d.settings.hub_collapsed ? "»" : "«";
+  }).catch(() => {});
+  await load(true);
+  detail.watch();
 }
 
 export function onState(s) {
-  const changed = !st || st.server.key !== s.server.key || st.server.state !== s.server.state;
-  st = s;
-  hubList.setServerState(s);
-  hubDetail.setServerState(s);
-  if (scan && changed) hubList.renderList();
-  if ($("logBox").open && s.server.state === "starting") showLog();
-}
-
-let scan = null;
-
-async function refresh(force) {
-  try {
-    scan = await api("/api/models?refresh=" + (force ? 1 : 0));
-    hubList.setScan(scan);
-    hubDetail.setScan(scan);
-    hubList.renderList();
-  } catch (e) {
-    $("hubList").replaceChildren(h("div", { class: "hub-row empty-msg" }, e.message));
-  }
-}
-
-export function showDetail(key) {
-  if (!scan || !key) return;
-  // Check if this key is an installed model or a downloaded repo string
-  const m = scan.models.find((mod) => mod.id === key);
-  hubDetail.showDetail(m || key);
-}
-
-async function showLog() {
-  try { $("logText").textContent = (await api("/api/log")).log || "(log is empty)"; } catch { /* ignore */ }
+  list.setServer(s.server);
+  detail.setServer(s.server);
 }

@@ -1,128 +1,33 @@
-// Chat settings page: chat mode pills, system prompt select/save/default.
+// Chat settings: which chat window to use, and its system prompt.
+// The Agent chat will get roles later (only "Default" for now). The llama.cpp chat has one prompt for everything.
 import { api, $ } from "./api.js";
 
-let currentMode = "agent";
-let currentQuant = "";
-let lastPromptText = "";
-let shown = false;
+let mode = "agent";
+const key = () => (mode === "llama" ? "llama" : "");
 
-export function init(showView) {
-  // Pill buttons
-  document.querySelectorAll("#chatModePills .pill").forEach((btn) => {
-    btn.onclick = async () => {
-      const mode = btn.dataset.mode;
-      currentMode = mode;
-      document.querySelectorAll("#chatModePills .pill").forEach((b) => b.classList.remove("selected"));
-      btn.classList.add("selected");
-      try {
-        await api("/api/chat-options", { chat_mode: mode });
-      } catch (e) {
-        $("promptStatus").textContent = e.message;
-      }
-    };
-  });
-
-  // Prompt select change
-  $("promptQuant").onchange = loadPrompt;
-
-  // Save button
-  $("promptSave").onclick = savePrompt;
-
-  // Use default button
-  $("promptDefault").onclick = useDefault;
+export function init() {
+  document.querySelectorAll("#chatModePills .pill").forEach((btn) => (btn.onclick = async () => {
+    try {
+      await api("/api/chat-options", { chat_mode: btn.dataset.mode });
+      await onShow();
+    } catch (e) { say(e.message); }
+  }));
+  $("promptSave").onclick = async () => {
+    try {
+      await api("/api/prompt", { quant: key(), text: $("promptText").value });
+      say("Saved.");
+    } catch (e) { say(e.message); }
+  };
 }
 
-export async function onShow(state) {
+export async function onShow() {
   try {
-    const [settingsData, modelsData] = await Promise.all([
-      api("/api/chat-options"),
-      api("/api/models"),
-    ]);
-    currentMode = settingsData.chat_mode || "agent";
-    // Update pills
-    document.querySelectorAll("#chatModePills .pill").forEach((btn) => {
-      btn.classList.toggle("selected", btn.dataset.mode === currentMode);
-    });
-
-    // Populate quant select
-    const select = $("promptQuant");
-    const existing = select.value;
-    select.innerHTML = '<option value="">Default (all models)</option>';
-    if (modelsData.models) {
-      for (const model of modelsData.models) {
-        for (const quant of model.quants) {
-          const opt = document.createElement("option");
-          opt.value = quant.key;
-          opt.textContent = `${model.name} · ${quant.quant}`;
-          select.appendChild(opt);
-        }
-      }
-    }
-
-    // First show: the running model. Later: keep what was chosen.
-    const running = state?.server.state === "ready" ? state.server.key : "";
-    select.value = shown ? existing : running || "";
-    if (select.selectedIndex < 0) select.value = "";
-    shown = true;
-
-    loadPrompt();
-  } catch (e) {
-    $("promptStatus").textContent = e.message;
-  }
+    mode = (await api("/api/chat-options")).chat_mode;
+    document.querySelectorAll("#chatModePills .pill").forEach((b) => b.classList.toggle("selected", b.dataset.mode === mode));
+    $("promptRole").classList.toggle("hidden", mode === "llama");
+    $("promptText").value = (await api("/api/prompt?quant=" + key())).text;
+    say("");
+  } catch (e) { say(e.message); }
 }
 
-export function onState() {}
-
-async function loadPrompt() {
-  const quant = $("promptQuant").value;
-  currentQuant = quant;
-  try {
-    const data = await api("/api/prompt" + (quant ? `?quant=${encodeURIComponent(quant)}` : ""));
-    lastPromptText = data.text || "";
-    $("promptText").value = lastPromptText;
-    // Editing label
-    if (!quant) {
-      $("editingLabel").textContent = "Editing: Default (all models)";
-    } else {
-      const opt = $("promptQuant").querySelector(`option[value="${quant}"]`);
-      $("editingLabel").textContent = `Editing: ${opt ? opt.textContent : quant}`;
-    }
-    // Show/hide "Use default" button
-    const hasOwn = data.own === true;
-    $("promptDefault").style.display = (quant && hasOwn) ? "" : "none";
-    // Status text
-    if (hasOwn) {
-      $("promptStatus").textContent = "This model has its own text.";
-    } else if (!quant) {
-      $("promptStatus").textContent = "Used by every model without its own text.";
-    } else {
-      $("promptStatus").textContent = "Using the default text. Save to give this model its own.";
-    }
-    // File path
-    $("promptFile").textContent = data.file || "";
-  } catch (e) {
-    $("promptStatus").textContent = e.message;
-  }
-}
-
-async function savePrompt() {
-  const quant = currentQuant;
-  const text = $("promptText").value;
-  try {
-    await api("/api/prompt", { quant, text });
-    // Refresh the UI state after save
-    loadPrompt();
-  } catch (e) {
-    $("promptStatus").textContent = e.message;
-  }
-}
-
-async function useDefault() {
-  const quant = currentQuant;
-  try {
-    await api("/api/prompt", { quant, use_default: true });
-    loadPrompt();
-  } catch (e) {
-    $("promptStatus").textContent = e.message;
-  }
-}
+function say(text) { $("promptStatus").textContent = text; }

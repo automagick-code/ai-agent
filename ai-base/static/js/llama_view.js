@@ -12,18 +12,8 @@ export async function refreshMode() {
   try {
     const opts = await api("/api/chat-options");
     let promptText = "";
-    let label = "default";
-    if (opts.chat_mode === "llama" && lastServerState?.server.state === "ready") {
-      const key = lastServerState.server.key || "";
-      if (key) {
-        try {
-          const p = await api("/api/prompt?quant=" + encodeURIComponent(key));
-          promptText = p.text || "";
-          const opt = $("promptQuant")?.querySelector(`option[value="${key}"]`);
-          label = opt ? opt.textContent : key;
-        } catch {}
-      }
-    }
+    const label = lastServerState?.server.label || "";
+    if (opts.chat_mode === "llama") promptText = (await api("/api/prompt?quant=llama")).text || "";
     paint(opts.chat_mode, label, promptText);
   } catch { /* ignore — will retry on next state */ }
 }
@@ -37,15 +27,7 @@ export function llamaState(state) {
 }
 
 function paint(chatMode, label, promptText) {
-  // Prompt strip text
-  const who = $("promptWho");
-  if (!label || label === "default") {
-    who.textContent = "System prompt: default";
-  } else if (promptText) {
-    who.textContent = `${label}: own system prompt`;
-  } else {
-    who.textContent = `${label}: default system prompt`;
-  }
+  $("promptWho").textContent = chatMode === "llama" ? "System prompt: llama.cpp" : "System prompt: Default";
 
   // Toggle llama class
   const viewChat = $("view-chat");

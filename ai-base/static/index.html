@@ -72,51 +72,41 @@
             <span id="portChip" class="chip muted hidden">127.0.0.1:<span id="portNum"></span> · logs</span>
             <div class="bottom-right">
               <span id="ctxInfo" class="muted small">– / –</span>
-              <span id="modelPill" class="badge">No model</span>
+              <button id="modelPill" type="button" class="badge">No model</button>
             </div>
           </div>
         </div>
       </form>
       <dialog id="logDialog" class="dialog">
-        <pre id="logText"></pre>
+        <pre id="chatLogText"></pre>
         <button class="btn small" type="button" onclick="document.getElementById('logDialog').close()">Close</button>
       </dialog>
     </section>
 
-    <section id="view-models" class="view hidden scroll">
-      <div class="page">
-        <div class="page-head"><h1>Model Hub</h1><button id="rescan" class="btn">Rescan folder</button></div>
-
-        <div class="hub-layout">
-          <!-- Left column -->
-          <div class="hub-left">
-            <label class="hub-label">MODELS FOLDER</label>
-            <div class="hub-folder-row">
-              <input id="modelsDirInput" type="text" readonly>
-              <button id="pickFolderBtn" class="btn small" type="button" title="Pick folder">📁</button>
-            </div>
-            <a id="rescanLink" href="#" class="link">Rescan</a>
-
-            <div class="hub-pills">
-              <button class="ms-pill selected" data-tab="installed">Installed</button>
-              <button class="ms-pill" data-tab="download">Download</button>
-            </div>
-
-            <input id="searchBox" type="text" placeholder="Search…">
-
-            <div id="hubList"></div>
+    <section id="view-models" class="view hidden">
+      <div id="hubWrap" class="hub-wrap">
+        <aside class="hub-left">
+          <div class="hub-pills">
+            <button class="pill selected" type="button" data-tab="installed">Installed</button>
+            <button class="pill" type="button" data-tab="download">Download</button>
           </div>
-
-          <!-- Right column -->
-          <div class="hub-right">
-            <div id="hubDetail"></div>
-
-            <details id="logBox" class="log-box">
-              <summary>Server log</summary>
-              <pre id="logText"></pre>
-              <button id="logRefresh" class="btn small" type="button">Refresh log</button>
-            </details>
+          <input id="searchBox" type="text" placeholder="Search installed…">
+          <div id="hubList"></div>
+        </aside>
+        <button id="hubCollapse" class="divider" type="button" title="Show or hide the list">«</button>
+        <div class="hub-right">
+          <div class="hub-top">
+            <span id="hubRepo" class="muted"></span>
+            <span id="hubActions" class="hub-actions"></span>
+            <button id="hubFolder" class="folder-pill" type="button" title="Change the models folder"></button>
           </div>
+          <div id="hubProgress" class="hub-progress hidden">
+            <div class="bar"><div id="hubBar"></div></div>
+            <span id="hubProgressText" class="muted small"></span>
+            <button id="hubCancel" class="btn small" type="button">Cancel</button>
+          </div>
+          <div id="hubMsg" class="warn hidden"></div>
+          <div id="hubDetail" class="hub-card"></div>
         </div>
       </div>
     </section>
@@ -146,14 +136,16 @@
     <section id="view-model-settings" class="view hidden">
       <div class="ms-wrap">
         <aside id="msList" class="ms-list">
-          <button id="msCollapse" type="button" title="Collapse/expand list">«</button>
           <button id="msDefault" type="button" class="ms-pill">Default template</button>
           <div class="ms-section-label">Models</div>
           <div id="msItems"></div>
         </aside>
+        <button id="msCollapse" class="divider" type="button" title="Show or hide the list">«</button>
         <div class="ms-main">
           <h1 id="msTitle"></h1>
           <div id="msState" class="muted small"></div>
+          <div class="ms-key"><span class="k-set">Set here</span><span class="k-template">Default template</span>
+            <span class="k-gguf">Model file</span><span class="k-llama">llama.cpp default</span></div>
           <div id="msNote" class="warn hidden"></div>
           <div class="ms-launch-title">Terminal command</div>
           <div id="msLaunch">
@@ -166,49 +158,37 @@
     </section>
 
     <section id="view-chat-settings" class="view hidden scroll">
-      <div class="page">
+      <div class="page wide-page">
         <h1>Chat window</h1>
         <div id="chatModePills" class="pill-group">
           <button class="pill selected" data-mode="agent">Agent</button>
           <button class="pill" data-mode="llama">llama.cpp</button>
         </div>
-        <p class="muted small">Agent is this app's own chat. llama.cpp is the built-in chat, which can use tools. If a model is running, press play on it again to apply.</p>
+        <p class="muted small">Agent is this app's own chat. llama.cpp is the built-in chat, which can use tools.</p>
 
         <h1>System prompt</h1>
-        <select id="promptQuant"></select>
-        <p class="muted small" id="editingLabel">Editing: Default (all models)</p>
-        <textarea id="promptText" rows="12" placeholder="System prompt text…"></textarea>
+        <select id="promptRole"><option value="">Default</option></select>
+        <textarea id="promptText" class="prompt-box" rows="18" placeholder="System prompt text…"></textarea>
         <div class="row">
           <button id="promptSave" class="btn primary" type="button">Save</button>
-          <button id="promptDefault" class="btn" type="button" style="display:none">Use default</button>
+          <span class="muted small" id="promptStatus"></span>
         </div>
-        <p class="muted small" id="promptStatus"></p>
-        <p class="muted small" id="promptFile"></p>
       </div>
     </section>
 
     <section id="view-tools" class="view hidden scroll">
       <div class="page">
         <h1>llama.cpp chat tools</h1>
-        <div id="toolsList"></div>
-        <label>MCP servers file
-          <input id="mcpConfig" placeholder="Path to MCP config JSON">
-          <small id="mcpHint"></small></label>
-        <p class="muted small">Tools work only in the llama.cpp chat.</p>
-        <p class="muted small">Press play on the model again to apply.</p>
-        <p class="muted small">Keep Model Settings &gt; Built-in agent tools OFF: it turns on every tool.</p>
-
+        <p class="muted">Turn tools on and off inside the llama.cpp chat. They need Model Settings &gt; Built-in agent tools.</p>
         <h1>Agent tools</h1>
-        <p class="muted small">Coming later.</p>
-
-        <h1>Memory</h1>
-        <p class="muted small">Coming later.</p>
+        <p class="muted">Coming next: files and web access.</p>
       </div>
     </section>
 
     <section id="view-api" class="view hidden scroll">
       <div class="page">
-        <h1>API page</h1>
+        <h1>API</h1>
+        <p id="apiModel" class="muted"></p>
         <label>Server address
           <input id="apiServerAddr" readonly>
           <button id="apiCopyBtn" class="btn small" type="button">Copy</button>

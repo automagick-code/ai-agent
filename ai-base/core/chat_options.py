@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from pathlib import Path
 
@@ -35,6 +36,8 @@ def _path(base: Path, key: str) -> Path:
     """key "" = the default prompt. Other keys are quant keys, which are not safe file names."""
     if not key:
         return base / "config" / "prompts" / "default.txt"
+    if key == "llama":                      # one prompt for the llama.cpp chat, whatever the model
+        return base / "config" / "prompts" / "llama.txt"
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", key)[-60:]
     digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:8]
     return base / "config" / "prompts" / f"{safe}-{digest}.txt"
@@ -58,6 +61,21 @@ def save_prompt(base: Path, key: str, text: str) -> None:
 def use_default(base: Path, key: str) -> None:
     if key:
         _path(base, key).unlink(missing_ok=True)
+
+
+def sync_ui_config(app) -> Path:
+    """Writes the llama.cpp system prompt into the UI config file and points the Default template at it."""
+    if not _path(app.base, "llama").is_file():
+        save_prompt(app.base, "llama", read_prompt(app.base, "")["text"])
+    path = app.base / "config" / "llama_ui.json"
+    text = read_prompt(app.base, "llama")["text"]
+    body = json.dumps({"systemMessage": text} if text.strip() else {}, indent=2)
+    if not path.is_file() or path.read_text(encoding="utf-8") != body:
+        path.write_text(body, encoding="utf-8")
+    saved = app.model_config.get_value("app", "ui_config_file")
+    if saved != str(path) and (not saved or Path(saved).name == path.name):
+        app.model_config.set_value("app", "ui_config_file", str(path))
+    return path
 
 
 def tool_args(settings: dict) -> list[str]:

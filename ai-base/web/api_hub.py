@@ -5,6 +5,8 @@ import platform
 import subprocess
 from pathlib import Path
 
+from core import hf
+
 ROUTES = {}
 
 
@@ -23,12 +25,12 @@ def _is_installed(app, repo: str, quant_name: str) -> bool:
 
 def hub_search(app, req):
     q = str(req["query"].get("q", ""))
-    return {"results": app.downloader.search(q)}
+    return {"results": hf.search(q)}
 
 
 def hub_repo_info(app, req):
     repo = str(req["query"].get("repo", ""))
-    info = app.downloader.repo_info(repo)
+    info = hf.repo_info(repo)
     for quant in info["quants"]:
         quant["installed"] = _is_installed(app, repo, quant["quant"])
     return info
@@ -36,7 +38,7 @@ def hub_repo_info(app, req):
 
 def hub_readme(app, req):
     repo = str(req["query"].get("repo", ""))
-    return {"text": app.downloader.readme(repo)}
+    return {"text": hf.readme(repo)}
 
 
 def hub_download(app, req):
@@ -45,10 +47,6 @@ def hub_download(app, req):
     quant = str(body.get("quant", ""))
     if not repo or not quant:
         raise ValueError("repo and quant are required")
-    info = app.downloader.repo_info(repo)
-    row = next((q for q in info["quants"] if q["quant"] == quant), None)
-    if not row:
-        raise ValueError("That quant is not in this repository.")
     app.downloader.start(app.models_dir(), repo, quant)
     return app.downloader.status
 
