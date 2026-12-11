@@ -1,0 +1,149 @@
+"""Hugging Face: search, list a repo's quants, read the model card, download into the cache layout.
+
+Standard library only. BASE is a variable so tests can point it at a fake server.
+"""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import threading
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+from .scanner import parse_name
+
+BASE = "https://huggingface.co"
+REPO_RE = re.compile(r"^[A-Za-z0-9][\w.-]*/[A-Za-z0-9][\w.-]*$")
+
+
+def _open(url: str, headers: dict | None = None):
+    request = urllib.request.Request(url, headers={"User-Agent": "local-agent", **(headers or {})})
+    try:
+        return urllib.request.urlopen(request, timeout=60)
+    except urllib.error.HTTPError as exc:
+        why = "needs a login (gated model)" if exc.code in (401, 403) else f"HTTP {exc.code}"
+        raise ValueError(f"Hugging Face: {why}") from exc
+    except OSError as exc:
+        raise ValueError(f"Could not reach Hugging Face: {exc}") from exc
+
+
+def _check(repo: str) -> str:
+    if not REPO_RE.match(repo or "") or ".." in repo or "--" in repo:
+        raise ValueError("That is not a valid model name.")
+    return repo
+
+
+def search(text: str) -> list[dict]:
+    query = urllib.parse.urlencode({"search": text, "filter": "gguf", "sort": "downloads", "limit": 30})
+    with _open(f"{BASE}/api/models?{query}") as r:
+        return [{"repo": m["id"], "downloads": m.get("downloads", 0)} for m in json.load(r)]
+
+
+def repo_info(repo: str) -> dict:
+    """{repo, sha, quants: [{quant, files: [{name, size}], size}], mmproj: {name, size} | None}."""
+    with _open(f"{BASE}/api/models/{_check(repo)}?blobs=true") as r:
+        data = json.load(r)
+    quants: dict[str, list] = {}
+    projectors = []
+    for item in data.get("siblings", []):
+        name, size = item.get("rfilename", ""), item.get("size") or 0
+        if not name.lower().endswith(".gguf") or ".." in name or name.startswith("/") or "\\" in name or ":" in name:
+            continue
+        leaf = name.rsplit("/", 1)[-1]
+        if leaf.lower().startswith("mmproj"):
+            projectors.append({"name": name, "size": size})
+        else:
+            quants.setdefault(parse_name(leaf)[1], []).append({"name": name, "size": size})
+    projectors.sort(key=lambda p: (0 if re.search(r"(?<!B)F16", p["name"], re.I) else 1, p["name"]))
+    rows = [{"quant": q, "files": sorted(f, key=lambda x: x["name"]), "size": sum(x["size"] for x in f)}
+            for q, f in quants.items()]
+    return {"repo": repo, "sha": data.get("sha") or "main", "quants": sorted(rows, key=lambda x: x["size"]),
+            "mmproj": projectors[0] if projectors else None}
+
+
+def readme(repo: str) -> str:
+    with _open(f"{BASE}/{_check(repo)}/raw/main/README.md") as r:
+        return r.read(200_000).decode("utf-8", "replace")
+
+
+def snapshot_dir(models_dir: Path, repo: str, sha: str) -> Path:
+    root = models_dir / "hub" if (models_dir / "hub").is_dir() else models_dir
+    return root / ("models--" + _check(repo).replace("/", "--")) / "snapshots" / sha
+
+
+class Download:
+    """One download at a time. Files are written as .part and renamed only when ALL are complete."""
+
+    def __init__(self) -> None:
+        self._cancel = threading.Event()
+        self._thread: threading.Thread | None = None
+        self.status = {"state": "idle", "repo": "", "quant": "", "done": 0, "total": 0, "error": ""}
+
+    def start(self, models_dir: Path, repo: str, quant: str) -> None:
+        if self._thread and self._thread.is_alive():
+            raise ValueError("A download is already running.")
+        info = repo_info(repo)
+        row = next((q for q in info["quants"] if q["quant"] == quant), None)
+        if not row:
+            raise ValueError("That quant is not in this repository.")
+        files = row["files"] + ([info["mmproj"]] if info["mmproj"] else [])
+        folder = snapshot_dir(models_dir, repo, info["sha"])
+        folder.mkdir(parents=True, exist_ok=True)
+        total = sum(f["size"] for f in files)
+        have = sum(p.stat().st_size for f in files for p in (folder / f["name"], folder / (f["name"] + ".part"))
+                   if p.is_file())
+        if shutil.disk_usage(folder).free < total - have:
+            raise ValueError("Not enough free disk space.")
+        self._cancel.clear()
+        self.status = {"state": "running", "repo": repo, "quant": quant, "done": 0, "total": total, "error": ""}
+        self._thread = threading.Thread(target=self._run, args=(repo, info["sha"], files, folder), daemon=True)
+        self._thread.start()
+
+    def cancel(self) -> None:
+        self._cancel.set()
+
+    def wait(self, timeout: float = 30) -> None:
+        if self._thread:
+            self._thread.join(timeout)
+
+    def _run(self, repo: str, sha: str, files: list, folder: Path) -> None:
+        try:
+            for f in files:
+                self._file(f"{BASE}/{repo}/resolve/{sha}/{urllib.parse.quote(f['name'])}", folder / f["name"], f["size"])
+                if self._cancel.is_set():
+                    self.status["state"] = "cancelled"     # the .part file stays, so it can resume
+                    return
+            for f in files:
+                part = folder / (f["name"] + ".part")
+                if part.is_file():
+                    part.replace(folder / f["name"])
+            self.status["state"] = "done"
+        except (ValueError, OSError) as exc:
+            self.status.update(state="error", error=str(exc))
+
+    def _file(self, url: str, final: Path, size: int) -> None:
+        if final.is_file() and final.stat().st_size == size:
+            self.status["done"] += size
+            return
+        final.parent.mkdir(parents=True, exist_ok=True)
+        part = final.with_name(final.name + ".part")
+        have = part.stat().st_size if part.is_file() else 0
+        if size and have >= size:
+            if have == size:
+                self.status["done"] += size
+                return
+            have = 0
+        with _open(url, {"Range": f"bytes={have}-"} if have else None) as response:
+            if have and response.status != 206:
+                have = 0
+            self.status["done"] += have
+            with part.open("ab" if have else "wb") as out:
+                while not self._cancel.is_set() and (chunk := response.read(1 << 20)):
+                    out.write(chunk)
+                    have += len(chunk)
+                    self.status["done"] += len(chunk)
+        if size and have != size and not self._cancel.is_set():
+            raise ValueError("The download stopped early. Press download again to resume.")

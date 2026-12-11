@@ -5,7 +5,7 @@ let lastServerState = null;
 let lastLlamaSrc = null; // tracks key|port|prompt to avoid reload loops
 
 export function initLlama(showView) {
-  $("#promptEdit").onclick = () => showView("chat-settings");
+  $("promptEdit").onclick = () => showView("chat-settings");
 }
 
 export async function refreshMode() {
@@ -19,7 +19,7 @@ export async function refreshMode() {
         try {
           const p = await api("/api/prompt?quant=" + encodeURIComponent(key));
           promptText = p.text || "";
-          const opt = $("#promptQuant")?.querySelector(`option[value="${key}"]`);
+          const opt = $("promptQuant")?.querySelector(`option[value="${key}"]`);
           label = opt ? opt.textContent : key;
         } catch {}
       }
@@ -38,7 +38,7 @@ export function llamaState(state) {
 
 function paint(chatMode, label, promptText) {
   // Prompt strip text
-  const who = $("#promptWho");
+  const who = $("promptWho");
   if (!label || label === "default") {
     who.textContent = "System prompt: default";
   } else if (promptText) {
@@ -48,11 +48,11 @@ function paint(chatMode, label, promptText) {
   }
 
   // Toggle llama class
-  const viewChat = $("#view-chat");
+  const viewChat = $("view-chat");
   viewChat.classList.toggle("llama", chatMode === "llama");
   document.body.classList.toggle("llama", chatMode === "llama");
 
-  const frame = $("#llamaFrame");
+  const frame = $("llamaFrame");
   const server = lastServerState?.server || {};
 
   if (chatMode === "llama" && server.state === "ready" && server.key) {
@@ -78,7 +78,7 @@ function paint(chatMode, label, promptText) {
   }
 
   // chatHint: show hint in llama mode when not ready
-  const chatHint = $("#chatHint");
+  const chatHint = $("chatHint");
   if (chatMode === "llama" && server.state !== "ready") {
     chatHint.textContent = server.state === "idle" ? "Choose a model below and press play." : "";
   } else {

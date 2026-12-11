@@ -6,7 +6,7 @@ import threading
 from pathlib import Path
 from typing import Any, Callable
 
-from . import paths, scanner
+from . import hf, paths, scanner
 from .launch import Ports
 from .model_config import ModelConfig
 from .server import ModelServer
@@ -31,6 +31,7 @@ class App:
         self.shutdown: Callable[[], None] = lambda: None  # main.py replaces this
         self._scan: dict[str, Any] | None = None
         self._scan_lock = threading.Lock()
+        self.downloader = hf.Download()
 
     # --- locations (blank settings mean auto-detect) ---
     def models_dir(self) -> Path:

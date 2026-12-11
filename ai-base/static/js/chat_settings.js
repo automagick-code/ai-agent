@@ -4,6 +4,7 @@ import { api, $ } from "./api.js";
 let currentMode = "agent";
 let currentQuant = "";
 let lastPromptText = "";
+let shown = false;
 
 export function init(showView) {
   // Pill buttons
@@ -16,22 +17,22 @@ export function init(showView) {
       try {
         await api("/api/chat-options", { chat_mode: mode });
       } catch (e) {
-        $(`promptStatus`).textContent = e.message;
+        $("promptStatus").textContent = e.message;
       }
     };
   });
 
   // Prompt select change
-  $("#promptQuant").onchange = loadPrompt;
+  $("promptQuant").onchange = loadPrompt;
 
   // Save button
-  $("#promptSave").onclick = savePrompt;
+  $("promptSave").onclick = savePrompt;
 
   // Use default button
-  $("#promptDefault").onclick = useDefault;
+  $("promptDefault").onclick = useDefault;
 }
 
-export async function onShow() {
+export async function onShow(state) {
   try {
     const [settingsData, modelsData] = await Promise.all([
       api("/api/chat-options"),
@@ -44,7 +45,7 @@ export async function onShow() {
     });
 
     // Populate quant select
-    const select = $("#promptQuant");
+    const select = $("promptQuant");
     const existing = select.value;
     select.innerHTML = '<option value="">Default (all models)</option>';
     if (modelsData.models) {
@@ -58,72 +59,61 @@ export async function onShow() {
       }
     }
 
-    // Pick running model if available, else default
-    if (!existing) {
-      const server = settingsData.server || modelsData.server;
-      // Use state to find running model — check via server status key
-      // We'll let onState handle the initial selection; just pick "" for now
-      select.value = "";
-    }
+    // First show: the running model. Later: keep what was chosen.
+    const running = state?.server.state === "ready" ? state.server.key : "";
+    select.value = shown ? existing : running || "";
+    if (select.selectedIndex < 0) select.value = "";
+    shown = true;
 
     loadPrompt();
   } catch (e) {
-    $(`promptStatus`).textContent = e.message;
+    $("promptStatus").textContent = e.message;
   }
 }
 
-export function onState(state) {
-  // Only update the select value if a model is running — do NOT reload textarea.
-  if (!state || state.server.state !== "ready") return;
-  const key = state.server.key || "";
-  const select = $("#promptQuant");
-  if (key && select.querySelector(`option[value="${key}"]`)) {
-    select.value = key;
-  }
-}
+export function onState() {}
 
 async function loadPrompt() {
-  const quant = $("#promptQuant").value;
+  const quant = $("promptQuant").value;
   currentQuant = quant;
   try {
     const data = await api("/api/prompt" + (quant ? `?quant=${encodeURIComponent(quant)}` : ""));
     lastPromptText = data.text || "";
-    $("#promptText").value = lastPromptText;
+    $("promptText").value = lastPromptText;
     // Editing label
     if (!quant) {
-      $("#editingLabel").textContent = "Editing: Default (all models)";
+      $("editingLabel").textContent = "Editing: Default (all models)";
     } else {
-      const opt = $("#promptQuant").querySelector(`option[value="${quant}"]`);
-      $("#editingLabel").textContent = `Editing: ${opt ? opt.textContent : quant}`;
+      const opt = $("promptQuant").querySelector(`option[value="${quant}"]`);
+      $("editingLabel").textContent = `Editing: ${opt ? opt.textContent : quant}`;
     }
     // Show/hide "Use default" button
     const hasOwn = data.own === true;
-    const isEmpty = !(data.text || "").trim();
-    $("#promptDefault").style.display = (quant && hasOwn) ? "" : "none";
+    $("promptDefault").style.display = (quant && hasOwn) ? "" : "none";
     // Status text
     if (hasOwn) {
-      $("#promptStatus").textContent = "This model has its own text.";
-    } else if (isEmpty) {
-      $("#promptStatus").textContent = "Used by every model without its own text.";
+      $("promptStatus").textContent = "This model has its own text.";
+    } else if (!quant) {
+      $("promptStatus").textContent = "Used by every model without its own text.";
     } else {
-      $("#promptStatus").textContent = "Using the default text. Save to give this model its own.";
+      $("promptStatus").textContent = "Using the default text. Save to give this model its own.";
     }
     // File path
-    $("#promptFile").textContent = data.file || "";
+    $("promptFile").textContent = data.file || "";
   } catch (e) {
-    $("#promptStatus").textContent = e.message;
+    $("promptStatus").textContent = e.message;
   }
 }
 
 async function savePrompt() {
   const quant = currentQuant;
-  const text = $("#promptText").value;
+  const text = $("promptText").value;
   try {
     await api("/api/prompt", { quant, text });
     // Refresh the UI state after save
     loadPrompt();
   } catch (e) {
-    $("#promptStatus").textContent = e.message;
+    $("promptStatus").textContent = e.message;
   }
 }
 
@@ -133,6 +123,6 @@ async function useDefault() {
     await api("/api/prompt", { quant, use_default: true });
     loadPrompt();
   } catch (e) {
-    $("#promptStatus").textContent = e.message;
+    $("promptStatus").textContent = e.message;
   }
 }

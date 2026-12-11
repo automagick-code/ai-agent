@@ -1,14 +1,15 @@
-// Models page: scanned models with their quants.
-import { api, h, fmt, $ } from "./api.js";
-import { playButton, loadQuant, stopModel } from "./playbtn.js";
+// Models page entry point. Delegates left column to hub_list.js, right to hub_detail.js.
+import { api, h, $ } from "./api.js";
+import * as hubList from "./hub_list.js";
+import * as hubDetail from "./hub_detail.js";
 
-let scan = null;
 let st = null;
 
 export function init(showView) {
   $("rescan").onclick = () => refresh(true);
   $("logRefresh").onclick = showLog;
   $("logBox").addEventListener("toggle", () => $("logBox").open && showLog());
+  hubList.init();
 }
 
 export function onShow() {
@@ -18,66 +19,30 @@ export function onShow() {
 export function onState(s) {
   const changed = !st || st.server.key !== s.server.key || st.server.state !== s.server.state;
   st = s;
-  if (scan && changed) render();
+  hubList.setServerState(s);
+  hubDetail.setServerState(s);
+  if (scan && changed) hubList.renderList();
   if ($("logBox").open && s.server.state === "starting") showLog();
 }
+
+let scan = null;
 
 async function refresh(force) {
   try {
     scan = await api("/api/models?refresh=" + (force ? 1 : 0));
-    render();
+    hubList.setScan(scan);
+    hubDetail.setScan(scan);
+    hubList.renderList();
   } catch (e) {
-    $("modelList").replaceChildren(h("div", { class: "error" }, e.message));
+    $("hubList").replaceChildren(h("div", { class: "hub-row empty-msg" }, e.message));
   }
 }
 
-function render() {
-  $("modelsDir").textContent = `Folder: ${scan.root}`;
-  const warn = $("warnings");
-  warn.classList.toggle("hidden", !scan.warnings.length);
-  warn.replaceChildren(...scan.warnings.map((w) => h("div", {}, w)));
-  const list = $("modelList");
-  list.replaceChildren();
-  if (!scan.models.length) {
-    list.append(h("div", { class: "empty" }, "No models found in this folder.", h("br"),
-      "Change the folder in App, or add .gguf files and press Rescan."));
-  }
-  scan.models.forEach((m) => list.append(card(m)));
-}
-
-function card(m) {
-  const i = m.info || {};
-  const badges = [i.architecture, i.moe && "MoE", m.vision && "vision",
-    i.context_length && `${fmt(i.context_length)} ctx max`, m.source === "hub" ? "HF cache" : "local"].filter(Boolean);
-  return h("div", { class: "card" },
-    h("div", { class: "card-head" },
-      h("div", {}, h("div", { class: "card-title" }, m.name), h("div", { class: "muted small" }, m.id)),
-      h("div", { class: "badges" }, badges.map((b) => h("span", { class: "badge" }, b)))),
-    h("div", { class: "quants" }, m.quants.map((q) => quantRow(m, q))));
-}
-
-function quantRow(m, q) {
-  const loaded = st && st.server.key === q.key && st.server.state !== "idle";
-  return h("div", { class: "quant" + (loaded ? " loaded" : "") },
-    h("span", { class: "q-name" }, q.quant),
-    h("span", {}, `${q.size_gb} GB` + (q.shards > 1 ? ` · ${q.shards} parts` : "")),
-    h("span", { class: "q-file muted small", title: q.path }, q.file),
-    playButton({ state: loaded ? st.server.state : "idle", onPlay: () => play(m, q), onStop: doStop }));
-}
-
-// Loads with this quant's saved settings. The server unloads any running model first.
-async function play(m, q) {
-  try { await loadQuant(m, q); } catch (e) { showProblem(e.message); }
-}
-
-async function doStop() {
-  try { await stopModel(); } catch (e) { showProblem(e.message); }
-}
-
-function showProblem(text) {
-  const warn = $("warnings");
-  warn.classList.remove("hidden");
-  warn.replaceChildren(h("div", {}, text));
+export function showDetail(key) {
+  if (!scan || !key) return;
+  // Check if this key is an installed model or a downloaded repo string
+  const m = scan.models.find((mod) => mod.id === key);
+  hubDetail.showDetail(m || key);
 }
 
 async function showLog() {

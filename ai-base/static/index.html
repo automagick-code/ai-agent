@@ -86,14 +86,37 @@
       <div class="page">
         <div class="page-head"><h1>Model Hub</h1><button id="rescan" class="btn">Rescan folder</button></div>
 
-        <p id="modelsDir" class="muted"></p>
-        <div id="warnings" class="warn hidden"></div>
-        <div id="modelList"></div>
-        <details id="logBox" class="log-box">
-          <summary>Server log</summary>
-          <pre id="logText"></pre>
-          <button id="logRefresh" class="btn small" type="button">Refresh log</button>
-        </details>
+        <div class="hub-layout">
+          <!-- Left column -->
+          <div class="hub-left">
+            <label class="hub-label">MODELS FOLDER</label>
+            <div class="hub-folder-row">
+              <input id="modelsDirInput" type="text" readonly>
+              <button id="pickFolderBtn" class="btn small" type="button" title="Pick folder">📁</button>
+            </div>
+            <a id="rescanLink" href="#" class="link">Rescan</a>
+
+            <div class="hub-pills">
+              <button class="ms-pill selected" data-tab="installed">Installed</button>
+              <button class="ms-pill" data-tab="download">Download</button>
+            </div>
+
+            <input id="searchBox" type="text" placeholder="Search…">
+
+            <div id="hubList"></div>
+          </div>
+
+          <!-- Right column -->
+          <div class="hub-right">
+            <div id="hubDetail"></div>
+
+            <details id="logBox" class="log-box">
+              <summary>Server log</summary>
+              <pre id="logText"></pre>
+              <button id="logRefresh" class="btn small" type="button">Refresh log</button>
+            </details>
+          </div>
+        </div>
       </div>
     </section>
 

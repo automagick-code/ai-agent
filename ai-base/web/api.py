@@ -342,3 +342,5 @@ ROUTES = {
 
 from . import api_chat  # noqa: E402
 ROUTES.update(api_chat.ROUTES)
+from . import api_hub  # noqa: E402
+ROUTES.update(api_hub.ROUTES)

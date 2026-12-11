@@ -2,22 +2,22 @@
 import { api, $ } from "./api.js";
 
 export function init() {
-  $("#mcpConfig").oninput = saveMcp;
+  $("mcpConfig").oninput = saveMcp;
 }
 
 export async function onShow() {
   try {
     const data = await api("/api/chat-options");
     renderTools(data.tools || []);
-    $("#mcpConfig").value = data.mcp_config || "";
-    $("#mcpHint").textContent = "";
+    $("mcpConfig").value = data.mcp_config || "";
+    $("mcpHint").textContent = "";
   } catch (e) {
-    $("#mcpHint").textContent = e.message;
+    $("mcpHint").textContent = e.message;
   }
 }
 
 function renderTools(tools) {
-  const container = $("#toolsList");
+  const container = $("toolsList");
   container.replaceChildren();
   for (const tool of tools) {
     const row = document.createElement("label");
@@ -60,21 +60,21 @@ async function toggleTool(id, checked) {
 }
 
 async function saveTools() {
-  const cbs = $("#toolsList").querySelectorAll("input[type=checkbox]");
+  const cbs = $("toolsList").querySelectorAll("input[type=checkbox]");
   const ids = Array.from(cbs).filter((cb) => cb.checked).map((cb) => cb.dataset.id);
   try {
     await api("/api/chat-options", { tools: ids });
   } catch (e) {
-    $("#mcpHint").textContent = e.message;
+    $("mcpHint").textContent = e.message;
   }
 }
 
 async function saveMcp() {
-  const val = $("#mcpConfig").value.trim();
+  const val = $("mcpConfig").value.trim();
   try {
     await api("/api/chat-options", { mcp_config: val });
-    $("#mcpHint").textContent = "";
+    $("mcpHint").textContent = "";
   } catch (e) {
-    $("#mcpHint").textContent = e.message;
+    $("mcpHint").textContent = e.message;
   }
 }
