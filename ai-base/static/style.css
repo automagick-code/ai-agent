@@ -228,3 +228,15 @@ body.llama #chatList, body.llama #newChat, body.llama #sideChat .side-label { di
 .detail-bar-bg { height: 8px; background: var(--line); border-radius: var(--r-field); overflow: hidden; }
 .detail-bar-fill { height: 100%; background: var(--accent); transition: width .3s; width: 0%; border-radius: var(--r-field); }
 .detail-progress-info { margin-top: 4px; font-size: var(--fs-small); }
+
+/* --- API page (step 3) --- */
+.api-counters { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.api-layout { display: flex; gap: 12px; flex: 1; min-height: 0; margin-top: 12px; }
+.api-list { width: 300px; flex-shrink: 0; border-right: 1px solid var(--line); overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
+.api-detail { flex: 1; overflow-y: auto; min-width: 0; font-size: var(--fs-small); }
+.api-row { display: flex; align-items: center; justify-content: space-between; padding: 5px 8px; border-radius: var(--r-field); cursor: pointer; gap: 8px; }
+.api-row:hover { background: var(--panel); }
+.api-row.selected { background: var(--panel2); }
+.api-row-left { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; }
+.api-row-left span:first-child { font-weight: 600; font-size: var(--fs-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.api-row-right { flex-shrink: 0; display: flex; align-items: center; gap: 8px; justify-content: flex-end; }

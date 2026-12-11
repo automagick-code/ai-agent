@@ -88,13 +88,25 @@ def _target(app):
     return st["port"], {"systemMessage": text, "customCss": chat_options.theme_css(), "theme": "dark"}
 
 
-def llamachat(app, req):
+def ensure_wrapper(app):
+    """Start the llama-chat wrapper if not already running. Returns its port."""
     if app.wrapper is None:
         try:
-            app.wrapper = webwrap.start(lambda: _target(app))
+            app.wrapper = webwrap.start(lambda: _target(app), port=webwrap.PORT)
         except OSError as exc:
             raise ApiError(409, f"Port {webwrap.PORT} is already in use. Close the other copy of the app.") from exc
-    return {"url": f"http://127.0.0.1:{app.wrapper.server_address[1]}/"}
+    return app.wrapper.server_address[1]
+
+
+def llamachat(app, req):
+    port = ensure_wrapper(app)
+    return {"url": f"http://127.0.0.1:{port}/"}
+
+
+def requests_get(app, req):
+    port = ensure_wrapper(app)
+    from core import reqlog
+    return {"url": f"http://127.0.0.1:{port}/", "items": reqlog.log.items()}
 
 
 ROUTES = {
@@ -103,4 +115,5 @@ ROUTES = {
     ("GET", "/api/prompt"): prompt_get,
     ("POST", "/api/prompt"): prompt_post,
     ("GET", "/api/llamachat"): llamachat,
+    ("GET", "/api/requests"): requests_get,
 }

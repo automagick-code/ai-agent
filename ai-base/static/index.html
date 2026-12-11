@@ -32,6 +32,7 @@
         <button class="nav-item" data-view="models">Model Hub</button>
         <button class="nav-item" data-view="chat-settings">Chat</button>
         <button class="nav-item" data-view="tools">Tools</button>
+        <button class="nav-item" data-view="api">API</button>
         <button class="nav-item" data-view="settings">App</button>
       </nav>
     </div>
@@ -202,6 +203,26 @@
 
         <h1>Memory</h1>
         <p class="muted small">Coming later.</p>
+      </div>
+    </section>
+
+    <section id="view-api" class="view hidden scroll">
+      <div class="page">
+        <h1>API page</h1>
+        <label>Server address
+          <input id="apiServerAddr" readonly>
+          <button id="apiCopyBtn" class="btn small" type="button">Copy</button>
+          <small>Works while the app is open and a model is loaded. Only programs on this computer can reach it.</small></label>
+
+        <div id="apiCounters" class="api-counters"></div>
+
+        <div id="apiFilterPills" class="pill-group"></div>
+        <input id="apiSearchBox" type="text" placeholder="Search prompts…">
+
+        <div id="apiLayout" class="api-layout">
+          <div id="apiList" class="api-list"></div>
+          <div id="apiDetail" class="api-detail muted small">Select a request to view details.</div>
+        </div>
       </div>
     </section>
   </main>

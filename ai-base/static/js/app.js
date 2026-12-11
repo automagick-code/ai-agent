@@ -6,12 +6,18 @@ import * as settings from "./settings.js";
 import * as modelSettings from "./model_settings.js";
 import * as chatSettings from "./chat_settings.js";
 import * as tools from "./tools.js";
+import * as apiPage from "./api_page.js";
 
-const views = { chat, models, settings, "model-settings": modelSettings, "chat-settings": chatSettings, tools };
+const views = { chat, models, settings, "model-settings": modelSettings, "chat-settings": chatSettings, tools, api: apiPage };
 let state = null;
 let lastSettingsView = "model-settings"; // where the gear goes back to
+let currentViewName = null;
 
 export function showView(name) {
+  // Stop polling on the previous view
+  if (currentViewName && views[currentViewName] && views[currentViewName].onHide) {
+    views[currentViewName].onHide();
+  }
   for (const n of Object.keys(views)) $(`view-${n}`).classList.toggle("hidden", n !== name);
   // The sidebar has two modes: chat, and settings (any page except chat).
   const inSettings = name !== "chat";
@@ -19,6 +25,7 @@ export function showView(name) {
   $("sideChat").classList.toggle("hidden", inSettings);
   $("sideSettings").classList.toggle("hidden", !inSettings);
   document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
+  currentViewName = name;
   views[name].onShow?.(state);
 }
 

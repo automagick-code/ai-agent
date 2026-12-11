@@ -103,7 +103,11 @@ def chat(app, req):
     if text and messages[0]["role"] != "system":
         messages = [{"role": "system", "content": text}] + messages
     max_tokens = int(app.settings.load().get("max_tokens") or 0) or None
-    return Stream(chat_mod.stream_chat(st["port"], messages, max_tokens=max_tokens))
+    try:
+        port = api_chat.ensure_wrapper(app)
+    except ApiError:
+        port = st["port"]
+    return Stream(chat_mod.stream_chat(port, messages, max_tokens=max_tokens))
 
 
 def log(app, req):

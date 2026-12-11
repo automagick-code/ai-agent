@@ -125,3 +125,9 @@ class ChatApiTests(unittest.TestCase):
             "text": "x" * 100001,
         })
         self.assertEqual(status, 400)
+
+    def test_requests_returns_list(self):
+        status, data = self._call("/api/requests")
+        self.assertEqual(status, 200)
+        self.assertIn("url", data)
+        self.assertIsInstance(data["items"], list)

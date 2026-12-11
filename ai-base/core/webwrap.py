@@ -13,6 +13,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Callable
 
+from . import reqlog
+
 PORT = 8137
 DROP_REQUEST = {"host", "origin", "referer", "connection", "accept-encoding", "if-none-match",
                 "if-modified-since", "content-length"}
@@ -66,17 +68,21 @@ class Handler(BaseHTTPRequestHandler):
             headers["Origin"] = f"http://127.0.0.1:{port}"
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length) if length else None
+        item = reqlog.log.begin(self.command, self.path, body)
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3600)
+        status, cancelled = None, False
         try:
             conn.request(self.command, self.path, body=body, headers=headers)
             response = conn.getresponse()
-            self._relay(response, values)
+            status = response.status
+            self._relay(response, values, item)
         except (OSError, http.client.HTTPException):
-            pass                                          # model stopped or the page went away
+            cancelled = status == 200                     # model stopped or the page went away
         finally:
             conn.close()
+            reqlog.log.end(item, status, cancelled)
 
-    def _relay(self, response: http.client.HTTPResponse, values: dict) -> None:
+    def _relay(self, response: http.client.HTTPResponse, values: dict, item) -> None:
         zipped = response.getheader("Content-Encoding") == "gzip"
         page = response.status == 200 and "text/html" in (response.getheader("Content-Type") or "")
         self.send_response(response.status)
@@ -95,6 +101,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Encoding", "gzip")
         self.end_headers()                                # HTTP/1.0: closing the connection ends the body
         while chunk := response.read1(65536):
+            reqlog.log.feed(item, chunk)
             self.wfile.write(chunk)
             self.wfile.flush()
 
