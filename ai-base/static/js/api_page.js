@@ -1,186 +1,75 @@
-// API page: request list with counters, filter pills, search, detail panel.
-import { api, $ } from "./api.js";
+// API panel on the right of the chat. Closed it shows live numbers; open it shows every request.
+import { api, h, $ } from "./api.js";
 
-let cached = [];
-const FILTERS = [
-  { label: "All", value: "all" },
-  { label: "In flight", value: "running" },
-  { label: "Completed", value: "completed" },
-  { label: "Errors", value: "error" },
-  { label: "Cancelled", value: "cancelled" },
-];
+const FILTERS = [["all", "All"], ["running", "In flight"], ["completed", "Completed"], ["error", "Errors"], ["cancelled", "Cancelled"]];
+let items = [], filter = "all", query = "", selected = null, open = false, shown = "";
 
-let currentFilter = "all";
-let searchQuery = "";
-let selectedId = null;
-let pollTimer = null;
+const num = (v, unit = "") => (v == null ? "–" : v.toLocaleString() + unit);
+const ago = (t) => { const s = Math.max(0, Math.round(Date.now() / 1000 - t)); return s < 90 ? s + "s ago" : Math.round(s / 60) + "m ago"; };
+const tile = (label, value, sub) => h("div", { class: "tile" }, h("div", { class: "muted small" }, label), h("b", {}, value),
+  sub ? h("div", { class: "muted small" }, sub) : "");
 
-export function init(showView) {
-  // Filter pills
-  const pillContainer = $("apiFilterPills");
-  FILTERS.forEach((f) => {
-    const btn = document.createElement("button");
-    btn.className = "pill";
-    btn.textContent = f.label;
-    btn.dataset.filter = f.value;
-    btn.onclick = () => {
-      currentFilter = f.value;
-      document.querySelectorAll("#apiFilterPills .pill").forEach((b) => b.classList.remove("selected"));
-      btn.classList.add("selected");
-      renderList();
-    };
-    pillContainer.appendChild(btn);
-  });
-
-  // Search box
-  $("apiSearchBox").oninput = () => {
-    searchQuery = $("apiSearchBox").value.toLowerCase();
-    renderList();
-  };
-
-  // Copy button
-  $("apiCopyBtn").onclick = async () => {
-    try {
-      await navigator.clipboard.writeText($("apiServerAddr").value);
-      $("apiCopyBtn").textContent = "Copied!";
-      setTimeout(() => { $("apiCopyBtn").textContent = "Copy"; }, 1500);
-    } catch {
-      $("apiCopyBtn").textContent = "Failed";
-      setTimeout(() => { $("apiCopyBtn").textContent = "Copy"; }, 1500);
-    }
-  };
+export function init() {
+  $("apiToggle").onclick = () => setOpen(!open);
+  $("apiSearchBox").oninput = () => { query = $("apiSearchBox").value.toLowerCase(); list(); };
+  $("apiFilterPills").replaceChildren(...FILTERS.map(([id, label]) => h("button", {
+    type: "button", class: "pill" + (id === filter ? " selected" : ""), "data-filter": id,
+    onclick: () => { filter = id; document.querySelectorAll("#apiFilterPills .pill").forEach((b) => b.classList.toggle("selected", b.dataset.filter === id)); list(); },
+  }, label)));
+  $("apiCopyBtn").onclick = () => navigator.clipboard.writeText($("apiServerAddr").value).catch(() => {});
+  try { setOpen(localStorage.getItem("api-panel") === "1"); } catch { setOpen(false); }
+  setInterval(poll, 2000);
+  poll();
 }
 
-export async function onShow() {
-  try {
-    const data = await api("/api/requests");
-    $("apiServerAddr").value = data.url.replace(/\/$/, "") + "/v1";
-    cached = data.items;
-    renderCounters(cached);
-    renderList();
-    startPolling();
-  } catch (e) {
-    $("apiDetail").textContent = e.message;
-  }
-}
-
-export function onState(s) {
-  const on = s.server.state === "ready";
-  $("apiModel").textContent = on ? `Running: ${s.server.label} (llama-server port ${s.server.port})` : "No model is loaded.";
-}
-
-export function onHide() {
-  stopPolling();
-}
-
-function startPolling() {
-  stopPolling();
-  pollTimer = setInterval(poll, 2000);
-}
-
-function stopPolling() {
-  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+function setOpen(value) {
+  open = value;
+  $("apiPanel").classList.toggle("open", open);
+  $("apiToggle").textContent = open ? "» Hide API" : "«";
+  try { localStorage.setItem("api-panel", open ? "1" : "0"); } catch { /* not remembered */ }
 }
 
 async function poll() {
+  if ($("view-chat").classList.contains("hidden")) return;
   try {
-    cached = (await api("/api/requests")).items;
-    renderCounters(cached);
-    renderList();
-  } catch { /* ignore */ }
+    const data = await api("/api/requests");
+    $("apiServerAddr").value = data.url.replace(/\/$/, "") + "/v1";
+    items = data.items;
+  } catch (e) { $("apiMini").replaceChildren(h("div", { class: "muted small" }, e.message)); return; }
+  const speeds = items.filter((i) => i.tokens_per_second != null);
+  const last = speeds[0]?.tokens_per_second;
+  const flying = items.filter((i) => i.state === "running").length;
+  const errors = items.filter((i) => i.state === "error").length;
+  const sum = (k) => items.reduce((t, i) => t + (i[k] || 0), 0);
+  const times = items.filter((i) => i.seconds != null).map((i) => i.seconds);
+  $("apiMini").replaceChildren(tile("tok/s", num(last)), tile("busy", String(flying)), tile("errors", String(errors)));
+  $("apiCounters").replaceChildren(tile("In flight", String(flying)), tile("Requests", String(items.length)), tile("Errors", String(errors)),
+    tile("Avg time", times.length ? (times.reduce((a, b) => a + b) / times.length).toFixed(1) + " s" : "–"),
+    tile("Speed", num(last, " tok/s")), tile("Tokens", num(sum("prompt_tokens") + sum("output_tokens")), `${num(sum("prompt_tokens"))} in · ${num(sum("output_tokens"))} out`));
+  list();
 }
 
-function renderCounters(items) {
-  const total = items.length;
-  let inProgress = 0, errors = 0;
-  let totalSpeed = 0, speedCount = 0;
-  items.forEach((i) => {
-    if (i.state === "running") inProgress++;
-    if (i.state === "error") errors++;
-    if (i.tokens_per_second != null) { totalSpeed += i.tokens_per_second; speedCount++; }
-  });
-  const avg = speedCount ? (totalSpeed / speedCount).toFixed(1) : "–";
-  $("apiCounters").innerHTML =
-    `<span class="badge">Total ${total}</span>` +
-    `<span class="badge">In flight ${inProgress}</span>` +
-    `<span class="badge">Errors ${errors}</span>` +
-    `<span class="badge">Avg tok/s ${avg}</span>`;
+function list() {
+  const rows = items.filter((i) => (filter === "all" || i.state === filter) && (!query || (i.prompt || "").toLowerCase().includes(query)));
+  $("apiList").replaceChildren(...rows.map((i) => h("div", { class: "api-row" + (i.id === selected ? " selected" : ""), onclick: () => { selected = i.id; list(); } },
+    h("div", { class: "api-line" }, h("span", {}, h("i", { class: "dot " + (i.state === "completed" ? "ready" : i.state === "running" ? "starting" : "error") }), " ", i.endpoint.replace("/v1", "")),
+      h("span", { class: "muted small" }, ago(i.started))),
+    h("div", { class: "api-line muted small" }, h("span", {}, i.model || ""), h("span", {}, [num(i.seconds, " s"), num(i.tokens_per_second, " tok/s")].join(" · "))),
+    h("div", { class: "api-preview muted small" }, i.reply || i.prompt || ""))));
+  if (!rows.length) $("apiList").replaceChildren(h("div", { class: "muted small" }, "No requests yet."));
+  detail(items.find((i) => i.id === selected));
 }
 
-function renderList() {
-  let items = cached;
-  if (currentFilter !== "all") items = items.filter((i) => i.state === currentFilter);
-  if (searchQuery) items = items.filter((i) => (i.prompt || "").toLowerCase().includes(searchQuery));
-
-  const listEl = $("apiList");
-  listEl.innerHTML = "";
-  if (items.length === 0) {
-    listEl.textContent = "No requests";
-    return;
-  }
-  items.forEach((item) => {
-    const row = document.createElement("div");
-    row.className = "api-row" + (item.id === selectedId ? " selected" : "");
-    const timeAgo = Math.round(Date.now() / 1000 - item.started);
-
-    // Left side: endpoint, time ago
-    const left = document.createElement("div");
-    left.className = "api-row-left";
-    const ep = document.createElement("span");
-    ep.textContent = item.endpoint.replace("/v1/", "");
-    left.appendChild(ep);
-    const ago = document.createElement("span");
-    ago.className = "muted small";
-    ago.textContent = `${timeAgo}s ago`;
-    left.appendChild(ago);
-
-    // Right side: duration, tok/s, prompt preview
-    const right = document.createElement("div");
-    right.className = "api-row-right";
-    if (item.seconds != null) {
-      const dur = document.createElement("span");
-      dur.className = "muted small";
-      dur.textContent = `${item.seconds}s`;
-      right.appendChild(dur);
-    }
-    if (item.tokens_per_second != null) {
-      const spd = document.createElement("span");
-      spd.className = "muted small";
-      spd.textContent = `${item.tokens_per_second} tok/s`;
-      right.appendChild(spd);
-    }
-    const promptPreview = document.createElement("span");
-    promptPreview.className = "small";
-    promptPreview.textContent = (item.prompt || "").slice(0, 60);
-    right.appendChild(promptPreview);
-
-    row.appendChild(left);
-    row.appendChild(right);
-    row.onclick = () => selectItem(item);
-    listEl.appendChild(row);
-  });
-}
-
-function selectItem(item) {
-  selectedId = item.id;
-  renderList(); // update selection highlight
-  const detail = $("apiDetail");
-  let html = "";
-  html += `<p><strong>State:</strong> ${item.state}</p>`;
-  html += `<p><strong>Status:</strong> ${item.status ?? "–"}</p>`;
-  html += `<p><strong>Time:</strong> ${item.seconds ?? "–"}s</p>`;
-  html += `<p><strong>Prompt tokens:</strong> ${item.prompt_tokens ?? "–"}</p>`;
-  html += `<p><strong>Output tokens:</strong> ${item.output_tokens ?? "–"}</p>`;
-  if (item.tokens_per_second != null) {
-    html += `<p><strong>Tok/s:</strong> ${item.tokens_per_second}</p>`;
-  }
-  if (item.stop) {
-    html += `<p><strong>Stop reason:</strong> ${item.stop}</p>`;
-  }
-  html += `<p><strong>Prompt:</strong></p><pre style="max-height:200px;margin-top:4px">${escapeHtml(item.prompt || "")}</pre>`;
-  detail.innerHTML = html;
-}
-
-function escapeHtml(text) {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function detail(i) {
+  const key = i ? `${i.id}:${i.state}` : "";
+  if (key === shown && $("apiDetail").childElementCount) return;      // keep scroll position
+  shown = key;
+  if (!i) return $("apiDetail").replaceChildren(h("div", { class: "muted small" }, "Select a request to see details."));
+  const grid = (...tiles) => h("div", { class: "tiles" }, tiles);
+  const block = (title, text) => (text ? [h("h3", {}, title), h("pre", {}, text)] : []);
+  $("apiDetail").replaceChildren(h("div", { class: "badge" }, i.state), h("h2", {}, `POST ${i.endpoint}`), h("div", { class: "muted small" }, i.model || ""),
+    h("h3", {}, "Timing"), grid(tile("Started", new Date(i.started * 1000).toLocaleTimeString()), tile("Total time", num(i.seconds, " s")),
+      tile("First token", num(i.first, " s")), tile("Prompt speed", num(i.prompt_speed, " tok/s")), tile("Generation speed", num(i.tokens_per_second, " tok/s"))),
+    h("h3", {}, "Tokens"), grid(tile("Input", num(i.prompt_tokens)), tile("Output", num(i.output_tokens)), tile("Stop reason", i.stop || "–")),
+    ...block("System prompt", i.system), ...block("Prompt", i.prompt), ...block("Reply", i.reply));
 }

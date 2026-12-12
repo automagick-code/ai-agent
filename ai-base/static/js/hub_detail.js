@@ -1,5 +1,6 @@
 // Model Hub right side: model card, the quant list (load or download) and download progress.
 import { api, h, $ } from "./api.js";
+import { render } from "./md.js";
 import { playButton, loadQuant, stopModel } from "./playbtn.js";
 
 let models = [];
@@ -45,7 +46,7 @@ export async function show(id) {
   actions();
   if (!isRepo()) return;
   api("/api/hf/readme?repo=" + encodeURIComponent(id))
-    .then((d) => { text.textContent = d.text.replace(/^---[\s\S]*?\n---\n/, "") || "No description."; text.classList.remove("muted"); })
+    .then((d) => { text.replaceChildren(...render(d.text || "No description.")); text.classList.remove("muted"); })
     .catch((e) => { text.textContent = e.message; });
   try {
     const info = await api("/api/hf/repo?repo=" + encodeURIComponent(id));

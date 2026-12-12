@@ -67,7 +67,6 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .status-line { padding: 5px 16px; color: var(--warn); }
 .status-line:empty { display: none; }
-  border-radius: var(--r-pill); height: var(--btn-h); padding: 0 12px; cursor: pointer; max-width: 60%; }
 .caret { color: var(--muted); font-size: var(--fs-small); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #5b6372; flex: none; }
 .dot.ready { background: var(--accent); box-shadow: 0 0 8px #35d39a88; }
@@ -210,22 +209,9 @@ pre { background: #0a0c0f; border: 1px solid var(--line); border-radius: var(--r
 .hub-card { flex: 1; min-height: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 28px; }
 .hub-card h1 { margin-bottom: 8px; font-size: 20px; }
 .hub-card .badges { justify-content: flex-start; margin-bottom: 14px; }
-.readme { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 .hub-progress { display: flex; align-items: center; gap: 10px; }
 .hub-progress .bar { flex: 1; height: 8px; background: var(--line); border-radius: var(--r-pill); overflow: hidden; }
 #hubBar { height: 100%; width: 0; background: var(--accent); }
-
-/* --- API page (step 3) --- */
-.api-counters { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
-.api-layout { display: flex; gap: 12px; flex: 1; min-height: 0; margin-top: 12px; }
-.api-list { width: 300px; flex-shrink: 0; border-right: 1px solid var(--line); overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
-.api-detail { flex: 1; overflow-y: auto; min-width: 0; font-size: var(--fs-small); }
-.api-row { display: flex; align-items: center; justify-content: space-between; padding: 5px 8px; border-radius: var(--r-field); cursor: pointer; gap: 8px; }
-.api-row:hover { background: var(--panel); }
-.api-row.selected { background: var(--panel2); }
-.api-row-left { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; }
-.api-row-left span:first-child { font-weight: 600; font-size: var(--fs-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.api-row-right { flex-shrink: 0; display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
 
 .wide-page { max-width: none; margin: 0; }
 .prompt-box { display: block; width: 100%; margin: 8px 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; resize: vertical; }
@@ -235,3 +221,9 @@ pre { background: #0a0c0f; border: 1px solid var(--line); border-radius: var(--r
 .tool-use.failed { color: var(--warn); }
 .tool-row { display: block; margin: 10px 0; }
 .tool-folder { display: block; width: 100%; margin-top: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-field); padding: 5px 10px; }
+
+.perm-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; }
+.perm-row + .perm-row { border-top: 1px solid var(--line); }
+.ask-card { background: var(--panel); border: 1px solid var(--warn); border-radius: 12px; padding: 10px 14px; margin: 6px 0; }
+.ask-card pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; }
+.ask-card button { margin-right: 8px; }

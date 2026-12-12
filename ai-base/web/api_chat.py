@@ -31,7 +31,7 @@ def ensure_proxy(app):
     """Start the pass-through if it is not running. Returns its port."""
     if app.proxy is None:
         try:
-            app.proxy = apiproxy.start(lambda: _target(app))
+            app.proxy = apiproxy.start(lambda: _target(app), port=apiproxy.PORT)
         except OSError as exc:
             raise ApiError(409, f"Port {apiproxy.PORT} is already in use. Close the other copy of the app.") from exc
     return app.proxy.server_address[1]

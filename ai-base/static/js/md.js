@@ -1,0 +1,52 @@
+// A small, safe Markdown reader for model cards: builds elements, never injects HTML.
+import { h } from "./api.js";
+
+function inline(text) {
+  const out = [];
+  const pattern = /\[([^\]]*)\]\((https?:\/\/[^)\s]+)[^)]*\)|\*\*([^*]+)\*\*|`([^`]+)`/g;
+  let at = 0, m;
+  while ((m = pattern.exec(text))) {
+    out.push(text.slice(at, m.index));
+    if (m[2]) out.push(h("a", { href: m[2], target: "_blank", rel: "noopener" }, m[1] || m[2]));
+    else if (m[3]) out.push(h("b", {}, m[3]));
+    else out.push(h("code", {}, m[4]));
+    at = pattern.lastIndex;
+  }
+  out.push(text.slice(at));
+  return out.filter((x) => x !== "");
+}
+
+const cells = (line) => line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+
+export function render(source) {
+  const text = source.replace(/^---[\s\S]*?\n---\n/, "").replace(/\r/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "").replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[\s*\]\([^)]*\)/g, "");
+  const lines = text.split("\n");
+  const out = [];
+  let list = null;
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i];
+    if (line.startsWith("```")) {
+      const code = [];
+      while (++i < lines.length && !lines[i].startsWith("```")) code.push(lines[i]);
+      out.push(h("pre", {}, code.join("\n"))); list = null; continue;
+    }
+    line = line.replace(/<\/?[a-zA-Z][^>]*>/g, "").trim();
+    if (line.startsWith("|") && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1] || "")) {
+      const head = h("tr", {}, cells(line).map((c) => h("th", {}, inline(c))));
+      const rows = [head];
+      for (i += 2; i < lines.length && lines[i].trim().startsWith("|"); i++) rows.push(h("tr", {}, cells(lines[i]).map((c) => h("td", {}, inline(c)))));
+      i--; out.push(h("div", { class: "md-table" }, h("table", {}, rows))); list = null; continue;
+    }
+    const title = line.match(/^(#{1,6})\s+(.*)/);
+    const item = line.match(/^(?:[-*+]|\d+\.)\s+(.*)/);
+    if (item) {
+      if (!list) { list = h("ul", {}); out.push(list); }
+      list.append(h("li", {}, inline(item[1]))); continue;
+    }
+    list = null;
+    if (title) out.push(h(title[1].length < 3 ? "h2" : "h3", {}, inline(title[2])));
+    else if (line && !/^[-*_]{3,}$/.test(line)) out.push(h("p", {}, inline(line.replace(/^>\s?/, ""))));
+  }
+  return out;
+}

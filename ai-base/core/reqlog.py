@@ -11,6 +11,34 @@ PATHS = ("/v1/chat/completions", "/v1/completions", "/v1/messages", "/v1/respons
          "/v1/embeddings")
 
 
+def _request(body: bytes) -> dict:
+    """Model name and system prompt, for the detail view."""
+    try:
+        data = json.loads(body)
+        system = next((m.get("content") for m in data.get("messages") or [] if m.get("role") == "system"), "")
+        return {"model": str(data.get("model") or "")[:200], "system": str(system or "")[:4000]}
+    except (ValueError, AttributeError, TypeError):
+        return {"model": "", "system": ""}
+
+
+def _reply(tail: str) -> tuple[str, str]:
+    """(text or tool calls, model name) from a streamed or plain reply."""
+    text, tools, model = [], [], ""
+    for line in tail.splitlines():
+        line = line[5:].strip() if line.startswith("data:") else line.strip()
+        try:
+            data = json.loads(line)
+            model = data.get("model") or model
+            choice = (data.get("choices") or [{}])[0]
+            part = choice.get("delta") or choice.get("message") or {}
+            text.append(part.get("content") or "")
+            tools += [(c.get("function") or {}).get("name") or "" for c in part.get("tool_calls") or []]
+        except (ValueError, AttributeError, TypeError, IndexError):
+            continue
+    called = ", ".join(t for t in tools if t)
+    return (("Tool call: " + called + "\n") if called else "") + "".join(text)[:2000], str(model)[:200]
+
+
 def _preview(body: bytes) -> str:
     try:
         data = json.loads(body)
@@ -36,13 +64,16 @@ class Log:
         with self._lock:
             item = {"id": self._next, "endpoint": path, "state": "running", "started": time.time(),
                     "seconds": None, "status": None, "prompt": _preview(body or b""), "prompt_tokens": None,
-                    "output_tokens": None, "tokens_per_second": None, "stop": None, "_tail": b""}
+                    "output_tokens": None, "tokens_per_second": None, "stop": None, "first": None,
+                    "prompt_speed": None, "reply": "", **_request(body or b""), "_tail": b""}
             self._next += 1
             self._items.appendleft(item)
         return item
 
     def feed(self, item: dict | None, chunk: bytes) -> None:
         if item is not None:
+            if item["first"] is None:
+                item["first"] = round(time.time() - item["started"], 2)
             item["_tail"] = (item["_tail"] + chunk)[-65536:]
 
     def end(self, item: dict | None, status: int | None, cancelled: bool = False) -> None:
@@ -57,6 +88,9 @@ class Log:
         speed = last(r'"predicted_per_second"\s*:\s*([\d.]+)')
         prompt, output = last(r'"prompt_tokens"\s*:\s*(\d+)') or last(r'"prompt_n"\s*:\s*(\d+)'), \
             last(r'"completion_tokens"\s*:\s*(\d+)') or last(r'"predicted_n"\s*:\s*(\d+)')
+        reply, model = _reply(tail)
+        read = last(r'"prompt_per_second"\s*:\s*([\d.]+)')
+        item.update(reply=reply, model=item["model"] or model, prompt_speed=round(float(read), 1) if read else None)
         item.update(status=status, seconds=round(time.time() - item["started"], 2),
                     state="cancelled" if cancelled else "completed" if status == 200 else "error",
                     tokens_per_second=round(float(speed), 1) if speed else None,

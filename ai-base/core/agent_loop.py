@@ -6,6 +6,8 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Iterator
 
+from . import approvals, context_budget, usage
+
 MAX_ROUNDS = 25     # tool rounds in one reply
 MAX_REPEATS = 3     # the same failing call this many times = stuck
 
@@ -26,6 +28,9 @@ def _turn(port: int, body: dict, calls: dict) -> Iterator[dict[str, Any]]:
                     continue
                 if data.get("error"):
                     raise ValueError(f"llama-server: {data['error']}")
+                filled = usage.event(data)
+                if filled:
+                    yield filled
                 delta = (data.get("choices") or [{}])[0].get("delta") or {}
                 if delta.get("reasoning_content"):
                     yield {"type": "reasoning", "text": delta["reasoning_content"]}
@@ -44,11 +49,12 @@ def _turn(port: int, body: dict, calls: dict) -> Iterator[dict[str, Any]]:
 
 
 def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], str],
-        max_tokens: int | None = None) -> Iterator[dict[str, Any]]:
+        max_tokens: int | None = None, gate: Callable | None = None, ctx: int | None = None) -> Iterator[dict[str, Any]]:
     messages = list(messages)
     failures: dict[str, int] = {}
     for _ in range(MAX_ROUNDS):
-        body = {"messages": messages, "stream": True, "tools": specs}
+        messages = context_budget.fit(messages, specs, ctx)
+        body = {"messages": messages, "stream": True, "tools": specs, "stream_options": {"include_usage": True}}
         if max_tokens:
             body["max_tokens"] = max_tokens
         calls: dict = {}
@@ -56,7 +62,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
         for event in _turn(port, body, calls):
             if event["type"] == "content":
                 text += event["text"]
-            yield event
+            yield dict(event, ctx=ctx) if event["type"] == "usage" else event
         if not calls:
             return
         asked = [dict(calls[i], id=calls[i]["id"] or f"call_{len(messages)}_{i}") for i in sorted(calls)]
@@ -64,14 +70,19 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
             {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["arguments"] or "{}"}}
             for c in asked]})
         for c in asked:
+            args: dict = {}
             try:
                 args = json.loads(c["arguments"] or "{}")
                 if not isinstance(args, dict):
                     raise ValueError("Arguments must be a JSON object.")
+                question = gate(c["name"], args) if gate else None
+                if question and not (yield from approvals.wait(question)):
+                    raise ValueError("The user said no. Do not try another way; ask them what to do.")
                 result, ok = execute(c["name"], args), True
             except (ValueError, OSError, TypeError) as exc:
-                args, result, ok = {}, f"ERROR: {exc}", False
-            detail = str(args.get("path") or args.get("query") or args.get("url") or args.get("text") or "")
+                result, ok = f"ERROR: {exc}", False
+            args = args if isinstance(args, dict) else {}
+            detail = str(args.get("plan") or args.get("command") or args.get("path") or args.get("query") or args.get("url") or args.get("text") or "")
             yield {"type": "tool", "name": c["name"], "detail": detail[:200], "ok": ok, "result": result[:600]}
             messages.append({"role": "tool", "tool_call_id": c["id"], "content": result})
             if not ok:

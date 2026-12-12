@@ -1,0 +1,46 @@
+/* Gray cards, the API panel and the model card. Colors come from :root in style.css. */
+.chat-wrap { flex: 1; min-height: 0; display: flex; }
+.chat-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.api-panel { flex: none; width: 92px; display: flex; flex-direction: column; gap: 8px; padding: 8px; border-left: 1px solid var(--line); background: var(--side); min-height: 0; }
+.api-panel.open { width: 62%; container-type: inline-size; }
+.api-panel .api-full { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 8px; }
+.api-panel.open .api-full { display: flex; }
+.api-panel.open #apiMini { display: none; }
+#apiMini { display: flex; flex-direction: column; gap: 6px; }
+.card-box, .perm-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; min-width: 0; overflow-wrap: anywhere; }
+.tile b { font-size: var(--fs-title); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
+.api-addr { display: flex; gap: 8px; align-items: center; }
+.api-addr input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-field); padding: 3px 8px; }
+#apiSearchBox { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 3px 12px; }
+.api-full .pill-group { flex-wrap: wrap; margin: 0; }
+.api-layout { display: flex; gap: 8px; flex: 1; min-height: 0; }
+.api-list { width: 40%; flex: none; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+.api-detail { flex: 1; min-width: 0; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.api-detail .tile { background: var(--panel2); }
+.api-detail h3 { margin: 12px 0 5px; font-size: var(--fs-small); color: var(--muted); }
+.api-row { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; cursor: pointer; flex: none; }
+.api-row.selected { border-color: var(--accent); }
+.api-row .dot { display: inline-block; }
+.api-line { display: flex; justify-content: space-between; gap: 8px; }
+.api-preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 560px) { .api-layout { flex-direction: column; } .api-list { width: auto; max-height: 40%; } }
+
+/* Model card */
+.readme { line-height: 1.6; overflow-wrap: anywhere; max-width: 900px; }
+.readme h2 { margin: 18px 0 6px; } .readme h3 { margin: 14px 0 4px; }
+.readme a { color: var(--accent); }
+.readme code { background: var(--panel2); border-radius: 4px; padding: 0 4px; }
+.md-table { overflow-x: auto; } .readme table { border-collapse: collapse; }
+.readme td, .readme th { border: 1px solid var(--line); padding: 3px 10px; text-align: left; }
+.hub-card { background: var(--panel); }
+
+/* Model Settings: nothing may stick out of its gray box at any width */
+.ms-main > * { flex-shrink: 0; }
+.ms-group { grid-template-columns: repeat(auto-fill, minmax(min(var(--col-min), 100%), 1fr)); }
+.ms-row { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
+.ms-ctrl { min-width: 0; max-width: 100%; }
+.ms-ctrl .ms-input { max-width: min(22ch, 100%); }
+.ms-list { width: min(250px, 34%); }
+#msImport { align-self: flex-start; margin-top: 6px; }

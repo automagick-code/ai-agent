@@ -9,6 +9,7 @@ let busy = false;
 let abort = null;
 let ready = false;
 let nav = null;
+let usage = null; // {used, ctx} from the last reply
 let currentServerState = { server: { key: "", state: "idle" } };
 
 function loadChats() {
@@ -46,6 +47,7 @@ export function onState(s) {
 }
 
 export function newChat() {
+  usage = null;
   if (!(active() && !active().messages.length)) {
     const c = { id: String(Date.now()), title: "New chat", messages: [] };
     chats.unshift(c);
@@ -70,11 +72,17 @@ function paintControls(s) {
   if (s && s.server && s.server.port) { chip.classList.remove("hidden"); $("portNum").textContent = s.server.port; }
   else { chip.classList.add("hidden"); }
   // context info
-  if (s && s.server && s.server.ctx) { $("ctxInfo").textContent = "– / " + s.server.ctx; }
+  if (s?.server && !usage) $("ctxInfo").textContent = "– / " + (s.server.ctx || "–");
   // model pill
   const pill = $("modelPill");
   if (s && s.server && s.server.label) { pill.textContent = s.server.label + " ▴"; }
   else { pill.textContent = "Choose model ▴"; }
+}
+
+function showUsage(ev) {
+  usage = ev;
+  const part = ev.ctx ? ` (${Math.round((100 * ev.used) / ev.ctx)}%)` : "";
+  $("ctxInfo").textContent = `${ev.used.toLocaleString()} / ${ev.ctx?.toLocaleString() || "–"}${part}`;
 }
 
 function renderList() {
@@ -99,9 +107,22 @@ function node(m) {
   }
   if (m.reasoning) body.push(h("details", { class: "think", open: !m.content && !m.error }, h("summary", {}, "Thinking"), h("div", { class: "think-text" }, m.reasoning)));
   if (m.content) body.push(h("div", { class: "text" }, m.content));
+  if (m.ask) body.push(askCard(m));
   if (m.error) body.push(h("div", { class: "error" }, m.error));
   if (!body.length) body.push(h("div", { class: "muted" }, "…"));
   return h("div", { class: "msg " + m.role }, h("div", { class: "role" }, m.role === "user" ? "You" : "Model"), body);
+}
+
+function askCard(m) {
+  const reply = async (ok) => {
+    const id = m.ask.id;
+    delete m.ask;
+    try { await api("/api/agent/approve", { id, ok }); } catch (e) { m.error = e.message; }
+  };
+  const card = h("div", { class: "ask-card" }, h("b", {}, m.ask.summary), h("pre", {}, m.ask.detail),
+    h("button", { type: "button", class: "btn primary small", onclick: () => { card.remove(); reply(true); } }, "Allow"),
+    h("button", { type: "button", class: "btn small", onclick: () => { card.remove(); reply(false); } }, "Deny"));
+  return card;
 }
 
 function renderMessages() {
@@ -142,7 +163,10 @@ async function send() {
   };
   try {
     for await (const ev of sse("/api/chat", { messages: history }, abort.signal)) {
-      if (ev.type === "reasoning") reply.reasoning += ev.text;
+      if (ev.type === "ping") continue;
+      if (ev.type === "usage") { showUsage(ev); continue; }
+      if (ev.type === "approve") reply.ask = ev;
+      else if (ev.type === "reasoning") reply.reasoning += ev.text;
       else if (ev.type === "content") reply.content += ev.text;
       else if (ev.type === "tool") (reply.tools ||= []).push(ev);
       else if (ev.type === "error") reply.error = ev.message;
@@ -153,6 +177,7 @@ async function send() {
   } finally {
     busy = false;
     abort = null;
+    delete reply.ask;
     if (!reply.content && !reply.reasoning && !reply.error && !reply.tools) reply.content = "(no reply)";
     saveChats();
     repaint();

@@ -6,6 +6,8 @@ import urllib.error
 import urllib.request
 from typing import Any, Iterator
 
+from . import usage
+
 
 def validate_messages(messages: Any) -> list[dict[str, str]]:
     if not isinstance(messages, list) or not messages:
@@ -24,7 +26,7 @@ def validate_messages(messages: Any) -> list[dict[str, str]]:
 def stream_chat(port: int, messages: list[dict[str, str]], max_tokens: int | None = None,
                 timeout: float = 900) -> Iterator[dict[str, Any]]:
     """Yield {'type': 'reasoning'|'content'|'finish', ...} events. Raises ValueError on failure."""
-    body: dict[str, Any] = {"messages": messages, "stream": True}
+    body: dict[str, Any] = {"messages": messages, "stream": True, "stream_options": {"include_usage": True}}
     if max_tokens:
         body["max_tokens"] = max_tokens
     req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",
@@ -40,9 +42,13 @@ def stream_chat(port: int, messages: list[dict[str, str]], max_tokens: int | Non
                 if data == "[DONE]":
                     return
                 try:
-                    choice = (json.loads(data).get("choices") or [{}])[0]
+                    parsed = json.loads(data)
+                    choice = (parsed.get("choices") or [{}])[0]
                 except ValueError:
                     continue
+                filled = usage.event(parsed)
+                if filled:
+                    yield filled
                 delta = choice.get("delta") or {}
                 if isinstance(delta.get("reasoning_content"), str) and delta["reasoning_content"]:
                     yield {"type": "reasoning", "text": delta["reasoning_content"]}

@@ -7,6 +7,7 @@
 <title>Local Agent</title>
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/model_settings.css">
+<link rel="stylesheet" href="/static/panel.css">
 </head>
 <body>
 <div id="offline" class="offline hidden">The app has stopped. You can close this window.</div>
@@ -32,7 +33,6 @@
         <button class="nav-item" data-view="models">Model Hub</button>
         <button class="nav-item" data-view="chat-settings">Chat</button>
         <button class="nav-item" data-view="tools">Tools</button>
-        <button class="nav-item" data-view="api">API</button>
         <button class="nav-item" data-view="settings">App</button>
       </nav>
     </div>
@@ -49,6 +49,8 @@
     <div id="statusMsg" class="status-line"></div>
 
     <section id="view-chat" class="view">
+    <div class="chat-wrap">
+    <div class="chat-main">
       <div id="promptStrip" class="prompt-strip"><span class="muted small">System prompt: Default</span>
         <button id="promptEdit" type="button" class="link">Edit</button></div>
       <div id="messages" class="messages"></div>
@@ -74,6 +76,19 @@
         <pre id="chatLogText"></pre>
         <button class="btn small" type="button" onclick="document.getElementById('logDialog').close()">Close</button>
       </dialog>
+    </div>
+    <aside id="apiPanel" class="api-panel">
+      <button id="apiToggle" class="btn small" type="button" title="Show or hide the API panel">«</button>
+      <div id="apiMini"></div>
+      <div class="api-full">
+        <div class="card-box api-addr"><b>API</b><input id="apiServerAddr" readonly><button id="apiCopyBtn" class="btn small" type="button">Copy</button></div>
+        <div id="apiCounters" class="tiles"></div>
+        <div id="apiFilterPills" class="pill-group"></div>
+        <input id="apiSearchBox" type="text" placeholder="Search requests…">
+        <div class="api-layout"><div id="apiList" class="api-list"></div><div id="apiDetail" class="api-detail"></div></div>
+      </div>
+    </aside>
+    </div>
     </section>
 
     <section id="view-models" class="view hidden">
@@ -107,11 +122,11 @@
     <section id="view-settings" class="view hidden scroll">
       <div class="page">
         <h1>Appearance</h1>
-        <label>Interface size
+        <label class="card-box">Interface size
           <input id="uiSlider" type="range" min="90" max="160" step="5" value="120">
           <span id="uiLabel">120%</span></label>
         <h1>App</h1>
-        <form id="settingsForm" class="form">
+        <form id="settingsForm" class="form card-box">
           <label>Models folder
             <input id="setModels" placeholder="Leave blank to auto-detect">
             <small id="setModelsHint"></small></label>
@@ -145,6 +160,7 @@
             <pre id="msCmd"></pre>
             <textarea id="msCustom" rows="1" aria-label="Extra arguments" placeholder="Type extra arguments here"></textarea>
           </div>
+          <button id="msImport" class="btn small" type="button" title="Use the settings Unsloth used last time for this model">Import from Unsloth</button>
           <div id="msRows"></div>
         </div>
       </div>
@@ -167,26 +183,6 @@
       </div>
     </section>
 
-    <section id="view-api" class="view hidden scroll">
-      <div class="page">
-        <h1>API</h1>
-        <p id="apiModel" class="muted"></p>
-        <label>Server address
-          <input id="apiServerAddr" readonly>
-          <button id="apiCopyBtn" class="btn small" type="button">Copy</button>
-          <small>Works while the app is open and a model is loaded. Only programs on this computer can reach it.</small></label>
-
-        <div id="apiCounters" class="api-counters"></div>
-
-        <div id="apiFilterPills" class="pill-group"></div>
-        <input id="apiSearchBox" type="text" placeholder="Search prompts…">
-
-        <div id="apiLayout" class="api-layout">
-          <div id="apiList" class="api-list"></div>
-          <div id="apiDetail" class="api-detail muted small">Select a request to view details.</div>
-        </div>
-      </div>
-    </section>
   </main>
 </div>
 

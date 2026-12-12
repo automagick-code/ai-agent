@@ -6,6 +6,7 @@ import unittest
 import urllib.request
 from pathlib import Path
 
+from core import apiproxy
 from core.app import App
 from tests.helpers import FAKE_PREFIX, make_gguf
 from web.server import make_server
@@ -14,6 +15,7 @@ from web.server import make_server
 class ChatApiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        apiproxy.PORT = 0          # any free port, so an open copy of the app does not fail the test
         cls.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         cls.base = Path(cls.tmp.name) / "base"
         cls.models = Path(cls.tmp.name) / "Models"

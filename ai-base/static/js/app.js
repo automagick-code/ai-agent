@@ -8,7 +8,7 @@ import * as chatSettings from "./chat_settings.js";
 import * as tools from "./tools.js";
 import * as apiPage from "./api_page.js";
 
-const views = { chat, models, settings, "model-settings": modelSettings, "chat-settings": chatSettings, tools, api: apiPage };
+const views = { chat, models, settings, "model-settings": modelSettings, "chat-settings": chatSettings, tools };
 let state = null;
 let lastSettingsView = "model-settings"; // where the gear goes back to
 let currentViewName = null;
@@ -56,6 +56,7 @@ async function quit() {
 }
 
 Object.values(views).forEach((v) => v.init?.(showView));
+apiPage.init();
 document.querySelectorAll(".nav-item").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
 // Apply saved zoom on first load.
 api("/api/settings").then((d) => {

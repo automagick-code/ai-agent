@@ -1,11 +1,13 @@
 import json
+import sys
 import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
-from core import agent_loop, agent_tools, agent_web
+from core import agent_loop, agent_tools, agent_web, approvals, danger, permissions
 
 
 class Model(BaseHTTPRequestHandler):
@@ -27,50 +29,102 @@ class Model(BaseHTTPRequestHandler):
             self.wfile.write(b"data: " + json.dumps({"choices": [{"delta": d}]}).encode() + b"\n\n")
 
 
+class FakeApp:
+    def __init__(self, base, **settings):
+        self.base = base
+        self.settings = mock.Mock(load=lambda: settings)
+
+
 class AgentTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name).resolve() / "work"
+        top = Path(self.tmp.name).resolve()
+        self.root = top / "work"
         self.root.mkdir()
+        self.access = permissions.Access(FakeApp(top / "app", folders=[str(self.root)]))
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def call(self, name, **args):
-        return agent_tools.run(self.root, name, args, list(agent_tools.GROUPS))
+        return agent_tools.run(self.access, name, args)
 
-    def test_files_and_backup(self):
+    def gate(self, name, **args):
+        return agent_tools.gate(self.access, name, args)
+
+    def test_files_and_delete(self):
         self.call("write_file", path="a/b.txt", content="one\r\ntwo\r\n")
         self.call("edit_file", path="a/b.txt", old_text="one\ntwo", new_text="three")
-        self.assertIn("three", self.call("read_file", path="a/b.txt"))
-        self.assertIn("a/b.txt:1", self.call("search_files", text="three"))
-        self.assertEqual(len(list((self.root / ".backup").iterdir())), 1)
+        self.assertIn("b.txt:1", self.call("search_files", text="three"))
+        self.assertIsNone(self.gate("write_file", path="a/b.txt", content=""))
+        self.assertIn("DELETES 1", self.gate("delete", path="a")["summary"])
+        fake = lambda p: (p.unlink(), "gone")[1]
+        with mock.patch.object(agent_tools.recycle, "recycle", fake):   # not the real Recycle Bin
+            self.call("delete", path="a/b.txt")
+        self.assertFalse((self.root / "a" / "b.txt").exists())
+        with self.assertRaises(ValueError):
+            self.gate("delete", path=".")
 
-    def test_cannot_leave_work_folder(self):
-        for path in ("../x.txt", str(self.root.parent / "x.txt")):
-            with self.assertRaises(ValueError):
-                self.call("write_file", path=path, content="x")
+    def test_folder_limits(self):
+        outside = str(self.root.parent / "x.txt")
+        with self.assertRaises(ValueError):
+            self.call("write_file", path=outside, content="x")
+        self.access.any = True
+        self.call("write_file", path=outside, content="x")
+        with self.assertRaises(ValueError):
+            self.call("write_file", path=str(self.access.protected / "settings.json"), content="{}")
 
     def test_switched_off_tool_is_refused(self):
+        self.access.modes["change"] = "off"
         with self.assertRaises(ValueError):
-            agent_tools.run(self.root, "write_file", {"path": "a", "content": ""}, ["read"])
+            self.gate("write_file", path="a", content="")
+        self.assertNotIn("write_file", json.dumps(agent_tools.specs(self.access.modes)))
+
+    def test_commands(self):
+        (self.root / "wipe.py").write_text("import shutil\nshutil.rmtree('x')\n")
+        self.assertIsNone(self.gate("run_command", command="echo model format"))
+        self.assertIn("DELETES", self.gate("run_command", command="python wipe.py")["summary"])
+        for bad in (r"del /q C:\Windows\System32\*", "format c: /q", r"rmdir /s /q C:" + "\\", "rm -rf /"):
+            self.assertTrue(danger.inspect(bad, self.root)[1], bad)
+        self.assertFalse(danger.inspect(r'del "C:\work\old.txt"', self.root)[1])
+        self.access.modes["delete"] = "off"
+        with self.assertRaises(ValueError):
+            self.gate("run_command", command="rm a")
+        self.assertIn("hi", self.call("run_command", command=f'"{sys.executable}" -c "print(\'hi\')"'))
+        with self.assertRaises(ValueError):
+            self.call("run_command", command="definitely-not-a-program")
+
+    def test_python_del_statement_is_not_a_delete(self):
+        (self.root / "ok.py").write_text("d = {1: 2}\ndel d[1]\n")
+        self.assertFalse(danger.inspect("python ok.py", self.root)[0])
+
+    def test_approval(self):
+        for allowed in (True, False):
+            steps = approvals.wait({"summary": "s"})
+            question = next(steps)
+            approvals.answer(question["id"], allowed)
+            with self.assertRaises(StopIteration) as done:
+                next(steps)
+            self.assertIs(done.exception.value, allowed)
 
     def test_local_addresses_blocked(self):
         for url in ("http://127.0.0.1:8137/", "http://192.168.1.1/", "file:///c:/x"):
             with self.assertRaises(ValueError):
                 agent_web.check_url(url)
 
-    def test_search_results_are_read(self):
+    def test_search_falls_back(self):
         html = ('<a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fa.com">T</a>'
                 '<a class="result__snippet" href="#">S</a>')
-        self.assertEqual(agent_web.parse_results(html), "T\nhttps://a.com\nS")
+        with mock.patch.object(agent_web, "_tavily", side_effect=ValueError("limit")), \
+                mock.patch.object(agent_web, "_get", return_value=(html, "text/html")):
+            self.assertEqual(agent_web.search("q"), "T\nhttps://a.com\nS")
 
     def test_loop_runs_tool_then_answers(self):
         srv = ThreadingHTTPServer(("127.0.0.1", 0), Model)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         try:
             events = list(agent_loop.run(srv.server_address[1], [{"role": "user", "content": "go"}], [],
-                                         lambda name, args: self.call(name, **args)))
+                                         lambda name, args: agent_tools.run(self.access, name, args)))
         finally:
             srv.shutdown()
             srv.server_close()

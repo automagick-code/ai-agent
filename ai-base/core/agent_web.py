@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import http.client
 import ipaddress
+import json
 import socket
 import urllib.error
 import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 
+TAVILY_URL = "https://api.tavily.com/search"       # works without a key, rate limited
 SEARCH_URL = "https://html.duckduckgo.com/html/?q="
 AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) LocalAgent"
 
@@ -119,6 +121,34 @@ def parse_results(html: str) -> str:
     return "\n\n".join(f"{i['title'].strip()}\n{i['url']}\n{i['text'].strip()}" for i in parser.items[:8])
 
 
+def _tavily(query: str) -> str:
+    request = urllib.request.Request(
+        TAVILY_URL, data=json.dumps({"query": query, "max_results": 5}).encode(), method="POST",
+        headers={"Content-Type": "application/json", "X-Tavily-Access-Mode": "keyless", "User-Agent": AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            items = json.loads(response.read(2_000_000)).get("results") or []
+    except urllib.error.HTTPError as exc:
+        raise ValueError(f"HTTP {exc.code}: {exc.read(300).decode('utf-8', 'replace')}") from exc
+    except (OSError, http.client.HTTPException, ValueError, AttributeError) as exc:
+        raise ValueError(str(exc)) from exc
+    return "\n\n".join(f"{i.get('title', '')}\n{i.get('url', '')}\n{str(i.get('content', ''))[:400]}" for i in items[:5])
+
+
+def _duckduckgo(query: str) -> str:
+    return parse_results(_get(SEARCH_URL + urllib.parse.quote_plus(query))[0])
+
+
 def search(query: str) -> str:
-    body, _ = _get(SEARCH_URL + urllib.parse.quote_plus(query))
-    return parse_results(body) or "No results. The search site may be limiting requests; try web_fetch on a known address."
+    """Tavily first, DuckDuckGo if it fails."""
+    problems = []
+    for name, source in (("Tavily", _tavily), ("DuckDuckGo", _duckduckgo)):
+        try:
+            found = source(query)
+        except ValueError as exc:
+            problems.append(f"{name}: {exc}")
+            continue
+        if found:
+            return found
+        problems.append(f"{name}: no results")
+    raise ValueError("Search failed. " + " | ".join(problems))

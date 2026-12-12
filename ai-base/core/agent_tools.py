@@ -1,72 +1,76 @@
-"""The agent's tools: files inside ONE work folder, plus web search and page reading."""
+"""The agent's tools: files, delete, terminal, web. Descriptions are short to save context."""
 from __future__ import annotations
 
 import shutil
 import time
 from pathlib import Path
 
-from . import agent_web
+from . import agent_web, danger, recycle, shell
+from .permissions import Access
 
-LIMIT = 20_000          # most characters one tool may hand back to the model
-GROUPS = ("read", "write", "web")
-DEFAULT_GROUPS = ["read", "web"]
+LIMIT = 12_000          # most characters a file or web tool hands back
+SKIP = {".git", ".backup", ".trash", "__pycache__", "node_modules", "python3152", "Models", "runtime", "_old"}
 
 
-def _spec(name: str, about: str, required: str, **props: str) -> dict:
-    return {"type": "function", "function": {"name": name, "description": about, "parameters": {
+def _spec(action: str, name: str, about: str, required: str, **props: str) -> tuple:
+    return action, {"type": "function", "function": {"name": name, "description": about, "parameters": {
         "type": "object", "required": required.split(),
         "properties": {k: {"type": v} for k, v in props.items()}}}}
 
 
-SPECS = {
-    "read": [
-        _spec("list_folder", "List files and folders. path '.' is the work folder.", "path", path="string"),
-        _spec("read_file", "Read a text file. start_line begins at 1.", "path", path="string", start_line="integer"),
-        _spec("search_files", "Find lines containing some text in the files of a folder.", "text", text="string", path="string"),
-    ],
-    "write": [
-        _spec("write_file", "Create or replace a whole text file.", "path content", path="string", content="string"),
-        _spec("edit_file", "Replace old_text with new_text. old_text must appear exactly once.",
-              "path old_text new_text", path="string", old_text="string", new_text="string"),
-    ],
-    "web": [
-        _spec("web_search", "Search the web. Returns titles, links and short descriptions.", "query", query="string"),
-        _spec("web_fetch", "Read the text of a web page.", "url", url="string"),
-    ],
-}
+SPECS = [
+    _spec("read", "list_folder", "List a folder.", "path", path="string"),
+    _spec("read", "read_file", "Read a text file from start_line.", "path", path="string", start_line="integer"),
+    _spec("read", "search_files", "Find lines containing text, in a file or folder.", "text", text="string", path="string"),
+    _spec("change", "write_file", "Create or replace a text file.", "path content", path="string", content="string"),
+    _spec("change", "edit_file", "Replace old_text (must occur once) with new_text.",
+          "path old_text new_text", path="string", old_text="string", new_text="string"),
+    _spec("delete", "delete", "Delete a file or folder (to Recycle Bin).", "path", path="string"),
+    _spec("run", "run_command", "Run a Windows cmd command. cwd is optional.", "command", command="string", cwd="string"),
+    _spec("web", "web_search", "Search the web.", "query", query="string"),
+    _spec("web", "web_fetch", "Read a web page.", "url", url="string"),
+    _spec("plan", "plan", "Save your task list for a multi-step job; mark done items.", "plan", plan="string"),
+]
+ACTION = {s["function"]["name"]: a for a, s in SPECS}
 
 
-def work_folder(app) -> Path:
-    value = str(app.settings.load().get("work_folder") or "").strip()
-    folder = Path(value) if value else Path.home() / "AgentWork"
-    check_folder(app, folder)
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder.resolve()
+def specs(modes: dict) -> list[dict]:
+    tools = [s for a, s in SPECS if modes.get(a) != "off"]
+    return tools if len(tools) > 1 else []          # the plan alone is not worth it
 
 
-def check_folder(app, folder: Path) -> None:
-    """The agent must never be able to change the app that runs it."""
-    folder, base = folder.resolve(), app.base.resolve()
-    if not folder.anchor or folder == Path(folder.anchor):
-        raise ValueError("Pick a folder, not a whole drive.")
-    if folder == base or folder in base.parents or base in folder.parents:
-        raise ValueError("The work folder cannot contain, or be inside, the app's own folder.")
-
-
-def enabled(app) -> list[str]:
-    chosen = app.settings.load().get("agent_tools", DEFAULT_GROUPS)
-    return [g for g in GROUPS if g in chosen]
-
-
-def specs(groups: list[str]) -> list[dict]:
-    return [s for g in groups for s in SPECS[g]]
-
-
-def _inside(root: Path, path: str) -> Path:
-    target = (root / (path or ".")).resolve()
-    if target != root and root not in target.parents:
-        raise ValueError(f"Not allowed: {path} is outside the work folder.")
-    return target
+def gate(access: Access, name: str, args: dict) -> dict | None:
+    """None = go ahead. A dict = ask the user first. ValueError = not allowed."""
+    if name == "plan":
+        return None
+    action = ACTION.get(name)
+    if not action or access.modes[action] == "off":
+        raise ValueError(f"The tool {name} is not available.")
+    ask = access.modes[action] == "ask"
+    try:
+        if name == "run_command":
+            command, cwd = str(args["command"]), access.resolve(args.get("cwd") or ".")
+            deletes, warnings, lines = danger.inspect(command, cwd)
+            if deletes and access.modes["delete"] == "off":
+                raise ValueError("Deleting is switched off, and this command deletes.")
+            if not (ask or warnings or (deletes and access.modes["delete"] == "ask")):
+                return None
+            what = "Runs a command that DELETES files" if deletes else "Runs a command"
+            summary = ("WARNING: " + "; ".join(warnings) + ". " if warnings else "") + f"{what} in {cwd}"
+            return {"summary": summary, "detail": "\n".join(lines) or command[:800]}
+        if action in ("change", "delete"):
+            path = access.writable(args["path"])
+            if action == "delete" and (path == Path(path.anchor) or path in access.roots or path == Path.home()):
+                raise ValueError("A whole drive, your user folder or an allowed folder itself cannot be deleted.")
+            system = bool(danger.SYSTEM.search(str(path)))
+            if not (ask or system):
+                return None
+            count = sum(1 for p in path.rglob("*") if p.is_file()) if action == "delete" and path.is_dir() else 1
+            verb = f"DELETES {count} file(s)" if action == "delete" else "Changes a file"
+            return {"summary": ("WARNING: Windows system folder. " if system else "") + verb, "detail": str(path)}
+    except KeyError as exc:
+        raise ValueError(f"Missing argument: {exc.args[0]}") from exc
+    return {"summary": f"Wants to use {name}", "detail": str(args)[:800]} if ask else None
 
 
 def _text(path: Path) -> str:
@@ -78,60 +82,74 @@ def _text(path: Path) -> str:
     return data.decode("utf-8", "replace")
 
 
-def _save(root: Path, path: Path, content: str) -> str:
+def _save(access: Access, path: Path, content: str) -> str:
     if path.is_file():                      # keep the old version, so a bad edit can be undone
-        keep = root / ".backup" / f"{time.time_ns()}-{path.name}"
-        keep.parent.mkdir(exist_ok=True)
+        keep = access.protected.parent / "logs" / "backup" / f"{time.time_ns()}-{path.name}"
+        keep.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, keep)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(content.encode("utf-8"))
-    return f"Saved {path.relative_to(root).as_posix()} ({len(content)} characters)."
+    return f"Saved {path} ({len(content)} characters)."
 
 
-def _search(root: Path, folder: Path, text: str) -> str:
-    found = []
-    for path in sorted(folder.rglob("*")):
-        if ".backup" in path.parts or ".git" in path.parts or not path.is_file() or root not in path.resolve().parents:
+def _files(folder: Path):
+    if folder.is_file():
+        yield folder
+        return
+    for child in sorted(folder.iterdir()):
+        if child.is_symlink() or child.name in SKIP:
             continue
+        try:
+            yield from _files(child)
+        except OSError:
+            continue
+
+
+def _search(folder: Path, text: str) -> str:
+    found, started = [], time.monotonic()
+    for path in _files(folder):
         try:
             lines = _text(path).splitlines()
         except (ValueError, OSError):
             continue
-        for number, line in enumerate(lines, 1):
-            if text.lower() in line.lower():
-                found.append(f"{path.relative_to(root).as_posix()}:{number}: {line.strip()[:200]}")
-        if len(found) >= 100:
+        found += [f"{path}:{n}: {line.strip()[:200]}" for n, line in enumerate(lines, 1) if text.lower() in line.lower()]
+        if len(found) >= 60 or time.monotonic() - started > 30:
             break
-    return "\n".join(found[:100]) or "No matches."
+    return "\n".join(found[:60]) or "No matches."
 
 
-def run(root: Path, name: str, args: dict, groups: list[str]) -> str:
+def run(access: Access, name: str, args: dict) -> str:
     """Runs one tool call. Raises ValueError or OSError with a message the model can act on."""
-    if name not in {s["function"]["name"] for s in specs(groups)}:
-        raise ValueError(f"The tool {name} is not available.")
     try:
         if name == "web_search":
             return agent_web.search(str(args["query"]))[:LIMIT]
         if name == "web_fetch":
             return agent_web.fetch(str(args["url"]))[:LIMIT]
+        if name == "run_command":
+            return shell.run(str(args["command"]), access.resolve(args.get("cwd") or "."))
         if name == "search_files":
-            return _search(root, _inside(root, str(args.get("path") or ".")), str(args["text"]))[:LIMIT]
-        path = _inside(root, str(args["path"]))
+            return _search(access.resolve(args.get("path") or "."), str(args["text"]))[:LIMIT]
+        if name == "delete":
+            path = access.writable(args["path"])
+            if not path.exists():
+                raise ValueError(f"{path} does not exist.")
+            return f"{path} {recycle.recycle(path)}."
+        path = access.writable(args["path"]) if ACTION.get(name) == "change" else access.resolve(args["path"])
         if name == "list_folder":
             return "\n".join(p.name + ("/" if p.is_dir() else "") for p in sorted(path.iterdir()))[:LIMIT] or "(empty)"
         if name == "read_file":
             lines = _text(path).splitlines(keepends=True)
             start = max(int(args.get("start_line") or 1), 1)
             body = "".join(lines[start - 1:])
-            more = f"\n[cut off. The file has {len(lines)} lines; use start_line to read on]" if len(body) > LIMIT else ""
+            more = f"\n[cut off. {len(lines)} lines total; use start_line or search_files]" if len(body) > LIMIT else ""
             return (body[:LIMIT] + more) or "(empty)"
         if name == "write_file":
-            return _save(root, path, str(args["content"]))
+            return _save(access, path, str(args["content"]))
         old, new, text = str(args["old_text"]), str(args["new_text"]), _text(path)
         if "\r\n" in text:
             old, new = old.replace("\r\n", "\n").replace("\n", "\r\n"), new.replace("\r\n", "\n").replace("\n", "\r\n")
         if not old or text.count(old) != 1:
             raise ValueError(f"old_text must appear exactly once; it appears {text.count(old) if old else 0} times.")
-        return _save(root, path, text.replace(old, new))
+        return _save(access, path, text.replace(old, new))
     except KeyError as exc:
         raise ValueError(f"Missing argument: {exc.args[0]}") from exc
