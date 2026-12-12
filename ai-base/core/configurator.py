@@ -14,7 +14,8 @@ CATALOG_HELP = Path(__file__).resolve().parent.parent / "catalog" / "llama-help.
 SAFE_IDS = {"batch_size", "ubatch_size", "kv_cache_type", "cache_prompt", "fit", "gpu_layers", "tensor_split",
             "moe_cache_mib", "cpu_moe", "moe_cache_cpu_share", "load_mode", "lazy_mode", "override_tensor",
             "spec_default", "spec_type", "spec_draft_model", "spec_draft_ngl", "spec_draft_n_max",
-            "spec_draft_n_min", "spec_ngram_mod_n_min", "spec_ngram_mod_n_max"}
+            "spec_draft_n_min", "spec_ngram_mod_n_min", "spec_ngram_mod_n_max",
+            "temp", "top_k", "top_p", "min_p", "presence_penalty"}
 SAFE_EXTRA = {"--flash-attn", "--ple", "--n-cpu-moe", "--mlock", "--threads", "--swa-full", "--cache-ram",
               "--ctx-checkpoints", "--spec-draft-p-min", "--image-min-tokens", "--image-max-tokens",
               "--no-mmproj-offload", "--no-warmup", "--context-shift", "--no-context-shift"}

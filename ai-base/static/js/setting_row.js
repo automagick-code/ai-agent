@@ -44,8 +44,10 @@ function control(entry, o, save) {
     return dropdown({ label: entry.label, shown: real, value: o.value != null ? show(o.value) : null, choices: entry.choices,
       onPick: (c) => save(c === reset ? "" : c) });
   }
-  const box = h("input", { class: "ms-input", type: "text", "aria-label": entry.label, placeholder: real });
+  const under = o.value == null ? real : o.below != null ? show(o.below) : entry.default_text;
+  const box = h("input", { class: "ms-input", type: "text", "aria-label": entry.label, placeholder: under });
   box.value = o.value != null ? show(o.value) : "";
+  box.oninput = () => { if (!box.value) box.placeholder = "default: " + (o.below != null ? show(o.below) : entry.default_text); };
   box.onchange = () => save(box.value.trim()); // Enter or leaving the box; empty = back to what is underneath
   return box;
 }

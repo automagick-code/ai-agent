@@ -5,7 +5,7 @@ export async function suggest(quant, note, redraw, button) {
   note("");
   const label = button.textContent;
   button.disabled = true;
-  button.textContent = "Reading the model's pages… this can take a few minutes";
+  button.textContent = "Reading Unsloth's guide…";
   let r;
   try { r = await api("/api/configure", { quant }); } catch (e) { return note(e.message); }
   finally { button.disabled = false; button.textContent = label; }

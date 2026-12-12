@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any, Iterator
 
-from core import catalog, chat as chat_mod, prompts
+from core import catalog, chat as chat_mod, fitreport, prompts
 from core.command import build_args, preview
 from core.launch import plan
 from core.resolve import resolve, clean
@@ -40,7 +40,12 @@ def _int(body: dict, key: str, lo: int, hi: int, default: int) -> int:
 
 def state(app, req):
     exe = app.server_path()
-    return {"server": app.server.status(), "models_dir": str(app.models_dir()),
+    server = dict(app.server.status())
+    if server.get("state") == "ready":
+        fit = fitreport.report(app.server.log_path)
+        if fit:
+            server["message"] = f"{server.get('message', '')} · {fit}"
+    return {"server": server, "models_dir": str(app.models_dir()),
             "server_path": exe, "server_found": bool(exe) and Path(exe).is_file()}
 
 

@@ -19,7 +19,6 @@ let closed = new Set();       // section titles the user has folded away
 
 export function init() {
   $("msImport").onclick = () => suggest(current, note, async () => { await draw(); await preview(); }, $("msImport"));
-  $("msLocations").onclick = () => showLocations(groups.find((g) => g.popup), preview).catch((e) => note(e.message));
   $("msDefault").onclick = () => choose("");
   $("msCollapse").onclick = async () => {
     const w = document.querySelector(".ms-wrap");
@@ -123,6 +122,8 @@ async function draw() {
   $("msRows").replaceChildren(...allGroups.map((g) => section(g,
     g.settings.map((entry) => settingRow(entry, origin(entry, byId[entry.id], !!key, info), byId[entry.id], info,
       (value) => save(entry, key, value))))));
+  $("msRows").append(h("button", { class: "btn small", type: "button",
+    onclick: () => showLocations(groups.find((g) => g.popup), preview).catch((e) => note(e.message)) }, "File locations…"));
 }
 
 function section(group, rows) {

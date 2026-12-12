@@ -1,7 +1,7 @@
 """Suggest settings for one model, then apply the ones the user ticked."""
 from __future__ import annotations
 
-from core import configurator, probe, research, usage
+from core import configurator, guide, probe, research, usage
 from core.command import split_custom
 from core.unsloth import _quote
 
@@ -26,18 +26,19 @@ def configure(app, req):
     status = app.server.status()
     if model.get("source") != "hub":
         note = "This model has no Hugging Face page, so only your hardware was looked at."
-    elif status["state"] != "ready":
-        note = "To read this model's own pages, load any model first, then press the button again."
     else:
-        pages = research.gather(model["id"], files)
-        read = [label for label, _text in pages]
-        if not pages:
-            note = "The model's pages could not be read (no internet?)."
-        else:
+        ideas, url = guide.ideas(model["id"])
+        if ideas:
+            read = [url]
+        elif status["state"] != "ready":
+            note = "No Unsloth guide was found. Load any model and press again to have it read the model's page."
+        else:                                      # no guide: let the loaded model read the model page
+            pages = research.gather(model["id"], files)
+            read = [label for label, _text in pages]
             ctx = usage.context_size(status["port"]) or status.get("ctx") or 8192
             ideas = research.ideas(status["port"], pages, facts, files, ctx)
             if not ideas:
-                note = "The loaded model found no settings on those pages."
+                note = "No settings were found on this model's pages."
     ideas += research.draft_ideas(files, ideas)
     auto = probe.accepts_auto(app.server_path())
     moe = configurator.moe(facts, auto)

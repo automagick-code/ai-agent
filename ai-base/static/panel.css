@@ -63,3 +63,6 @@
 .loc-row .muted { grid-column: 1 / -1; }
 .sug-row.skip { opacity: .6; }
 .sug-dialog .warn:empty { display: none; }
+textarea.prompt-box, #msCustom, #input { field-sizing: content; }
+textarea.prompt-box { min-height: 7em; max-height: 60vh; }
+#msCustom { max-height: 30vh; }
