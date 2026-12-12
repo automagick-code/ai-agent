@@ -19,7 +19,16 @@ def _quote(token: str) -> str:
     return f'"{token}"' if re.search(r"[\s'{}]", token) else token
 
 
-def parse(line: str, model_file: str) -> str | None:
+# only what clashes with this app: its own port, address and keys
+OWN = {"--port", "--host", "--alias", "--slot-save-path", "--api-key", "--api-key-file", "--path"}
+
+
+def exact(model_path: str, root: Path = LOGS) -> str:
+    """Unsloth's last launch of this model, word for word, minus the parts this app must own."""
+    return last_args(model_path, root, OWN)
+
+
+def parse(line: str, model_file: str, drop: set = DROP) -> str | None:
     try:
         event = json.loads(line[line.index("{"):])["event"]
     except (ValueError, KeyError, TypeError):
@@ -29,11 +38,12 @@ def parse(line: str, model_file: str) -> str | None:
     command = event.split("Starting llama-server:", 1)[1]
     command = re.sub(r"--chat-template-kwargs (\{.*?\})(?= --|$)",
                      lambda m: "--chat-template-kwargs '" + m[1] + "'", command.strip())
-    tokens = shlex.split(command.replace("\\", "/"))[1:]
+    tokens = [t.replace("\x00", '"') for t in
+              shlex.split(command.replace('\\"', "\x00").replace("\\", "/"))[1:]]
     kept, skipping = [], False
     for token in tokens:
         if re.match(r"-{1,2}[A-Za-z]", token):
-            skipping = token in DROP
+            skipping = token in drop
         if not skipping:
             kept.append(_quote(token))
     return " ".join(kept)
@@ -91,7 +101,7 @@ def to_settings(tokens: list[str], entries: list[dict], total_mib: int) -> dict:
         seen.add(entry["id"])
         applied.append((entry["id"], entry["label"], value))
     return {"applied": applied, "custom": " ".join(custom), "skipped": skipped}
-def last_args(model_path: str, root: Path = LOGS) -> str:
+def last_args(model_path: str, root: Path = LOGS, drop: set = DROP) -> str:
     name = Path(str(model_path).replace("\\", "/")).name
     files = sorted((p for p in root.rglob("*.log") if p.is_file()), key=lambda p: p.stat().st_mtime, reverse=True)
     for path in files[:40]:
@@ -99,7 +109,7 @@ def last_args(model_path: str, root: Path = LOGS) -> str:
             handle.seek(max(path.stat().st_size - 4_000_000, 0))
             lines = handle.read().decode("utf-8", "replace").splitlines()
         for line in reversed(lines):
-            found = parse(line, name)
+            found = parse(line, name, drop)
             if found is not None:
                 return found
     raise ValueError("Unsloth's logs have no launch of this model. Load it in Unsloth once, then try again.")

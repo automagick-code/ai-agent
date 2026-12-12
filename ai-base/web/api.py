@@ -88,7 +88,7 @@ def load(app, req):
 
     if app.server.status()["state"] != "idle":
         app.server.stop()
-    app.server.start(quant["path"], port=p["port"], args=p["args"], key=quant_key,
+    app.server.start(p["model"], port=p["port"], args=p["args"], key=quant_key,
                      label=f"{model['name']} · {quant['quant']}")
     app.remember_load(quant_key, {"last_model": model["id"], "time": time.time()})
     return {"status": "starting"}
@@ -334,7 +334,7 @@ def api_preview(app, req):
     p = plan(app, ALL_CATALOG, model, quant, use_mmproj=req["query"].get("mmproj") != "0")
     custom = app.model_config.get_value("custom", quant["key"]) or ""
     return {"command": p["command"], "parts": p["parts"], "port": p["port"],
-            "warnings": p["warnings"], "custom": custom}
+            "warnings": p["warnings"], "custom": custom, "exact": p["exact"]}
 
 
 ROUTES = {

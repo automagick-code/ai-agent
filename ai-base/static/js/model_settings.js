@@ -15,11 +15,13 @@ let server = { state: "idle" };
 let pending = Promise.resolve();
 let starred = "";            // quant key of starred quant, or ""
 let drawing = 0;
+let exact = false;            // this quant runs Unsloth's own command
 let closed = new Set();       // section titles the user has folded away
 
 export function init() {
   $("msImport").onclick = () => suggest(current, note, async () => { await draw(); await preview(); }, $("msImport"));
   $("msDefault").onclick = () => choose("");
+  $("msExact").onclick = () => api("/api/configure/unsloth", { quant: current, on: !exact }).then(preview).catch((e) => note(e.message));
   $("msCollapse").onclick = async () => {
     const w = document.querySelector(".ms-wrap");
     try { await api("/api/appearance", { list_collapsed: !w.classList.contains("collapsed") }); } catch(e) {}
@@ -162,7 +164,9 @@ async function preview() {
     const children = filtered.length > 0 ? filtered.flatMap((x, i) => i > 0 ? [document.createTextNode(" "), h("span", { class: x.cls || (x.template ? "v-template" : "") }, x.text)] : [h("span", { class: x.cls || (x.template ? "v-template" : "") }, x.text)]) : [];
     $("msCmd").replaceChildren(...children);
     $("msCmd").classList.toggle("hidden", filtered.length === 0);
-    note(data.warnings.join("\n"));
+    exact = !!data.exact;
+    $("msExact").textContent = exact ? "Back to my settings" : "Run it Unsloth's way";
+    note([...data.warnings, ...(exact ? ["Running Unsloth's exact command. The settings below are ignored until you switch back."] : [])].join("\n"));
     const saved = data.custom ?? "";
     if (saved && !$("msCustom").value) $("msCustom").value = saved;
   } catch (e) {

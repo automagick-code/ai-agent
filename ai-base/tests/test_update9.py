@@ -19,8 +19,6 @@ class Update9Tests(unittest.TestCase):
         self.assertFalse(gguf.has_mtp(path))
 
     def test_load_mode_and_error_words(self):
-        self.assertEqual(configurator.moe_loading([])[0]["value"], "none")
-        self.assertEqual(configurator.moe_loading([{"flag": "-ot", "value": "per_layer_token_embd=CPU"}]), [])
         said = fitreport.explain("W context type MTP requested but model doesn't contain MTP layers", "exited")
         self.assertIn("no MTP helper", said)
 

@@ -61,16 +61,12 @@ def hardware(f: dict, entries: list[dict]) -> list[dict]:
                     f"(model {f['model_gb']} GB, card {f['vram_gb']} GB)."}]
 
 
-def moe(f: dict, auto: bool) -> list[dict]:
-    """A mixture-of-experts model too big for the card: experts in RAM, spare VRAM caches the busy ones."""
-    if not f["moe"] or (f["model_gb"] or 0) <= f["vram_gb"] * 0.85:
+def moe(saved: dict) -> list[dict]:
+    """Forcing every expert onto the CPU leaves the graphics card idle. Auto fit splits them better."""
+    if not saved.get("cpu_moe"):
         return []
-    out = [{"flag": "--cpu-moe", "value": "on", "source": "Mixture-of-experts",
-            "why": "Keeps the big expert layers in RAM so the rest fits on the graphics card."}]
-    if auto:
-        out.append({"flag": "--moe-cache-mib", "value": "auto", "source": "Mixture-of-experts",
-                    "why": "What Unsloth does: leftover video memory holds the most used experts."})
-    return out
+    return [{"flag": "--cpu-moe", "value": "off", "source": "Speed",
+             "why": "You force ALL experts onto the CPU. Off lets as many as fit run on the graphics card."}]
 
 
 def tidy(ideas: list[dict]) -> list[dict]:
@@ -189,10 +185,3 @@ def fix_for_file(ideas: list[dict], files: list[str], mtp_inside: bool) -> tuple
         return ideas, False
     return [i for i in ideas if i.get("flag") not in ("--spec-type", "--spec-draft-n-max", "--spec-draft-n-min")], True
 
-
-def moe_loading(ideas: list[dict]) -> list[dict]:
-    """llama.cpp asks for this when experts stay in RAM, unless the guide needs another load mode."""
-    if any(i.get("flag") in ("--load-mode", "--lazy-mode") or "per_layer" in str(i.get("value")) for i in ideas):
-        return []
-    return [{"flag": "--load-mode", "value": "none", "source": "Mixture-of-experts",
-             "why": "llama.cpp recommends this when experts are kept in RAM (faster replies, slower loading)."}]

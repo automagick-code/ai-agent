@@ -10,7 +10,8 @@ def total_mib() -> int:
     if not _cached:
         try:
             out = subprocess.run(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
-                                 capture_output=True, text=True, timeout=10).stdout
+                                 capture_output=True, text=True, timeout=10,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
             _cached.append(max(int(x) for x in out.split()))
         except (OSError, ValueError, subprocess.SubprocessError):
             _cached.append(12288)

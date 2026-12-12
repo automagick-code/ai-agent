@@ -20,7 +20,8 @@ def _trim(text: str) -> str:
 
 def _kill(process: subprocess.Popen) -> None:
     if WINDOWS:
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     else:
         os.killpg(process.pid, signal.SIGKILL)
     process.wait(timeout=10)

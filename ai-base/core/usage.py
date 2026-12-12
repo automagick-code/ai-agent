@@ -8,7 +8,9 @@ import urllib.request
 def event(data: dict) -> dict | None:
     usage, timings = data.get("usage") or {}, data.get("timings") or {}
     used = usage.get("total_tokens") or sum(timings.get(k) or 0 for k in ("cache_n", "prompt_n", "predicted_n"))
-    return {"type": "usage", "used": used, "ctx": None} if used else None
+    if not used:
+        return None
+    return {"type": "usage", "used": used, "ctx": None, "tps": timings.get("predicted_per_second")}
 
 
 def context_size(port: int) -> int | None:

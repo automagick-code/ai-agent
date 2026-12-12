@@ -109,16 +109,18 @@ function deleteChat(id) {
 
 function node(m) {
   const body = [];
+  const clock = (t) => h("span", { class: "when" }, t ? new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" }) : "");
   for (const t of m.tools || []) {
     body.push(h("details", { class: "tool-use" + (t.ok ? "" : " failed") },
-      h("summary", {}, `${t.ok ? "🔧" : "⚠"} ${t.name} ${t.detail}`), h("div", { class: "think-text" }, t.result)));
+      h("summary", {}, `${t.ok ? "🔧" : "⚠"} ${t.name} ${t.detail}`, clock(t.time)), h("div", { class: "think-text" }, t.result)));
   }
-  if (m.reasoning) body.push(h("details", { class: "think", open: !m.folded }, h("summary", { onclick: (e) => { m.folded = e.currentTarget.parentElement.open; saveChats(); } }, "Thinking"), h("div", { class: "think-text" }, m.reasoning)));
+  if (m.reasoning) body.push(h("details", { class: "think", open: !m.folded }, h("summary", { onclick: (e) => { m.folded = e.currentTarget.parentElement.open; saveChats(); } }, "Thinking", clock(m.thought)), h("div", { class: "think-text" }, m.reasoning)));
   if (m.content) body.push(h("div", { class: "text" }, m.content));
   if (m.ask) body.push(askCard(m));
   if (m.error) body.push(h("div", { class: "error" }, m.error));
   if (!body.length) body.push(h("div", { class: "muted" }, "…"));
-  return h("div", { class: "msg " + m.role }, h("div", { class: "role" }, (m.role === "user" ? "You" : "Model") + (m.time ? " · " + new Date(m.time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "")), body);
+  return h("div", { class: "msg " + m.role }, h("div", { class: "role" }, m.role === "user" ? "You" : "Model", m.tps ? h("span", { class: "muted" }, ` · ${m.tps.toFixed(1)} tok/s`) : "", clock(m.time)), body,
+    m.done ? h("div", { class: "done" }, "finished ", clock(m.done)) : "");
 }
 
 function askCard(m) {
@@ -172,11 +174,11 @@ async function send() {
   try {
     for await (const ev of sse("/api/chat", { messages: history }, abort.signal)) {
       if (ev.type === "ping") continue;
-      if (ev.type === "usage") { showUsage(ev); continue; }
+      if (ev.type === "usage") { showUsage(ev); if (ev.tps) reply.tps = ev.tps; continue; }
       if (ev.type === "approve") reply.ask = ev;
-      else if (ev.type === "reasoning") reply.reasoning += ev.text;
+      else if (ev.type === "reasoning") { reply.thought ||= Date.now(); reply.reasoning += ev.text; }
       else if (ev.type === "content") reply.content += ev.text;
-      else if (ev.type === "tool") (reply.tools ||= []).push(ev);
+      else if (ev.type === "tool") (reply.tools ||= []).push({ ...ev, time: Date.now() });
       else if (ev.type === "error") reply.error = ev.message;
       repaint();
     }
@@ -186,6 +188,7 @@ async function send() {
     busy = false;
     abort = null;
     delete reply.ask;
+    reply.done = Date.now();
     if (!reply.content && !reply.reasoning && !reply.error && !reply.tools) reply.content = "(no reply)";
     saveChats();
     repaint();

@@ -32,7 +32,7 @@ export function showView(name) {
 
 function paintTop(st) {
   const s = st.server;
-  $("statusMsg").textContent = s.state === "ready" ? ""
+  $("statusMsg").textContent = s.state === "ready" ? (s.message.includes(" · ") ? s.message : "")
     : s.state === "idle" ? (st.server_found ? "" : "llama-server not found. Set it under the gear, then App.") : s.message;
 }
 

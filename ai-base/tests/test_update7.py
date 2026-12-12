@@ -18,8 +18,7 @@ class Update7Tests(unittest.TestCase):
         ideas, url = guide.ideas("unsloth/Qwen4-35B-A3B-GGUF", readme=lambda r: "see https://unsloth.ai/docs/models/qwen4",
                                  read=lambda u: PAGE, search=lambda q: "")
         self.assertEqual(url, "https://unsloth.ai/docs/models/qwen4")
-        moe = configurator.moe({"moe": True, "model_gb": 22, "vram_gb": 12}, True)
-        good, _ = configurator.check(moe + ideas, catalog.settings(catalog.load()), [], {}, [])
+        good, _ = configurator.check(ideas, catalog.settings(catalog.load()), [], {}, [])
         got = {p["key"]: (p["shown"], p["tick"]) for p in good}
         self.assertEqual(got["override_tensor"], ("per_layer_token_embd=CPU", True))
         self.assertEqual(got["lazy_mode"], ("on", True))
