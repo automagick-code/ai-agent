@@ -101,8 +101,11 @@ def draft_ideas(files: list[str], found: list[dict]) -> list[dict]:
     wanted = {str(i.get("value", "")) for i in found if i.get("flag") == "--spec-type"}
     for kind, prefix in (("draft-dflash", "dflash-"), ("draft-mtp", "mtp-")):
         match = [p for p in files if Path(p.replace("\\", "/")).name.lower().startswith(prefix)]
-        if match and (kind in wanted or kind == "draft-dflash"):
+        if match and (kind in wanted or not wanted):
             why = f"You downloaded this {prefix[:-1]} draft file. It only speeds up replies."
-            extra = {"why": why, "source": "Your files", "tick": kind in wanted}
+            extra = {"why": why, "source": "Your files"}
             return [dict(extra, flag="--spec-type", value=kind), dict(extra, flag="--spec-draft-model", value=match[0])]
+    if not wanted:
+        return [{"flag": "--spec-type", "value": "ngram-mod", "source": "No draft model",
+                 "why": "Speeds up repeated text such as code edits. Needs no extra file."}]
     return []

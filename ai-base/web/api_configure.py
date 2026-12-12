@@ -1,7 +1,7 @@
 """Suggest settings for one model, then apply the ones the user ticked."""
 from __future__ import annotations
 
-from core import configurator, research, usage
+from core import configurator, probe, research, usage
 from core.command import split_custom
 from core.unsloth import _quote
 
@@ -39,8 +39,13 @@ def configure(app, req):
             if not ideas:
                 note = "The loaded model found no settings on those pages."
     ideas += research.draft_ideas(files, ideas)
+    auto = probe.accepts_auto(app.server_path())
+    moe = configurator.moe(facts, auto)
+    if moe and not auto:
+        note += " Your llama-server does not accept 'auto' for the MoE cache, so it is left off."
     saved, custom = _saved(app, key)
-    proposals, rejected = configurator.check(ideas + configurator.hardware(facts, main.ALL_CATALOG),
+    custom = split_custom(app.model_config.get_value("custom", "_all") or "") + custom
+    proposals, rejected = configurator.check(moe + ideas + configurator.hardware(facts, main.ALL_CATALOG),
                                              main.ALL_CATALOG, files, saved, custom)
     return {"facts": facts, "proposals": proposals, "rejected": rejected, "read": read, "note": note}
 

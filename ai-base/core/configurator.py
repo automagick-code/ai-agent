@@ -60,6 +60,60 @@ def hardware(f: dict, entries: list[dict]) -> list[dict]:
                     f"(model {f['model_gb']} GB, card {f['vram_gb']} GB)."}]
 
 
+def moe(f: dict, auto: bool) -> list[dict]:
+    """A mixture-of-experts model too big for the card: experts in RAM, spare VRAM caches the busy ones."""
+    if not f["moe"] or (f["model_gb"] or 0) <= f["vram_gb"] * 0.85:
+        return []
+    out = [{"flag": "--cpu-moe", "value": "on", "source": "Mixture-of-experts",
+            "why": "Keeps the big expert layers in RAM so the rest fits on the graphics card."}]
+    if auto:
+        out.append({"flag": "--moe-cache-mib", "value": "auto", "source": "Mixture-of-experts",
+                    "why": "What Unsloth does: leftover video memory holds the most used experts."})
+    return out
+
+
+def tidy(ideas: list[dict]) -> list[dict]:
+    """Removes quotes around values, joins several -ot rules into one, and drops -ot expert rules
+    when --cpu-moe already does the same."""
+    out, rules, first = [], [], None
+    cpu_moe = any(i.get("flag") in ("--cpu-moe", "-cmoe") for i in ideas)
+    for idea in ideas:
+        value = str(idea.get("value") if idea.get("value") is not None else "").strip().strip("\"'`").strip()
+        idea = dict(idea, value=value.replace('"', "").replace("'", ""))
+        if idea.get("flag") not in ("--override-tensor", "-ot"):
+            out.append(idea)
+            continue
+        first = first or idea
+        for rule in idea["value"].split(","):
+            if rule and rule not in rules and not (cpu_moe and "exps" in rule):
+                rules.append(rule)
+    if rules:
+        out.append(dict(first, flag="--override-tensor", value=",".join(rules)))
+    return out
+
+
+def typed_values(custom: list[str], by: dict, saved: dict) -> tuple[dict, set]:
+    """What is already in force. The extra arguments box wins over saved settings.
+    Returns (values by setting id, ids that came from the box)."""
+    now, boxed = dict(saved), set()
+    for i, part in enumerate(custom):
+        flag, _, value = part.partition("=") if part.startswith("--") and "=" in part.split(".")[0] else (part, "", "")
+        if not value and i + 1 < len(custom) and not custom[i + 1].startswith("-"):
+            value = custom[i + 1]
+        if flag in ("--override-tensor", "-ot") and "exps" in value:
+            now["cpu_moe"] = True            # does the same job as --cpu-moe
+            boxed.add("cpu_moe")
+        entry = by.get(flag)
+        if not entry:
+            continue
+        try:
+            now[entry["id"]] = clean(entry, flag != entry.get("off_flag") if entry["type"] in ("switch", "bool") else value)
+        except ValueError:
+            now[entry["id"]] = value
+        boxed.add(entry["id"])
+    return now, boxed
+
+
 def check(ideas: list[dict], entries: list[dict], files: list[str], saved: dict, custom: list[str]) -> tuple[list, list]:
     """ideas = [{flag, value, why, source, tick?}]. Returns (proposals for the screen, rejected)."""
     by = {}
@@ -68,7 +122,10 @@ def check(ideas: list[dict], entries: list[dict], files: list[str], saved: dict,
             if flag:
                 by[flag] = e
     listed, good, bad, seen = known_flags(), [], [], set()
-    for idea in ideas:
+    saved, boxed = typed_values(custom, by, saved)
+    if saved.get("cpu_moe"):                       # experts are already on the CPU
+        ideas = tidy([{"flag": "--cpu-moe", "value": "on"}] + ideas)[1:]
+    for idea in tidy(ideas):
         flag, value = str(idea.get("flag", "")).strip(), str(idea.get("value") if idea.get("value") is not None else "").strip()
         entry = by.get(flag)
         def reject(why):
@@ -117,6 +174,7 @@ def check(ideas: list[dict], entries: list[dict], files: list[str], saved: dict,
             continue
         seen.add(item["key"])
         if current is not None:
-            item.update(tick=False, why=f"You have {current}. Tick to replace it. " + item["why"])
+            where = " in the extra arguments box, which wins: remove it there first" if item["key"] in boxed else ""
+            item.update(tick=False, why=f"You have {current}{where}. " + item["why"])
         good.append(item)
     return good, bad
