@@ -165,11 +165,16 @@ async function send() {
   paintControls();
   const history = c.messages.slice(0, -1).map(({ role, content }) => ({ role, content }));
   let live = $("messages").lastElementChild;
-  const repaint = () => {
+  const repaint = (force) => {
+    const box = $("messages");
+    const picked = window.getSelection();
+    if (!force && picked && !picked.isCollapsed && box.contains(picked.anchorNode)) return;   // don't break a copy
+    const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+    const top = box.scrollTop;
     const fresh = node(reply);
     live.replaceWith(fresh);
     live = fresh;
-    $("messages").scrollTop = $("messages").scrollHeight;
+    box.scrollTop = atEnd ? box.scrollHeight : top;   // follow only if you are at the bottom
   };
   try {
     for await (const ev of sse("/api/chat", { messages: history }, abort.signal)) {
@@ -180,7 +185,7 @@ async function send() {
       else if (ev.type === "content") reply.content += ev.text;
       else if (ev.type === "tool") (reply.tools ||= []).push({ ...ev, time: Date.now() });
       else if (ev.type === "error") reply.error = ev.message;
-      repaint();
+      repaint(ev.type === "approve" || ev.type === "error");
     }
   } catch (e) {
     if (e.name !== "AbortError") reply.error = e.message;
@@ -191,7 +196,7 @@ async function send() {
     reply.done = Date.now();
     if (!reply.content && !reply.reasoning && !reply.error && !reply.tools) reply.content = "(no reply)";
     saveChats();
-    repaint();
+    repaint(true);
     paintControls();
   }
 }

@@ -1,0 +1,109 @@
+"""LongTask — remembers goals, tasks and findings across API calls."""
+import sys
+_am = r"C:\Users\Ghost\ai-agent"
+if _am not in sys.path:
+    sys.path.insert(0, _am)
+del _am
+from agent_memory import db, tasks
+
+_NOTE_MARKER = "__NOTE__"
+
+
+class LongTask:
+    def __init__(self, db_path):
+        db.set_path(db_path)
+        db.init_schema()
+
+    # ---------- high-level workflow --------------------------------
+
+    def start(self, goal: str):
+        pid = tasks.create_project("default")
+        self._goal_id = tasks.create_goal(pid, goal)
+        self._goal_title = goal
+
+    def plan(self, titles: list) -> str:
+        for i, t in enumerate(titles):
+            tasks.add_task(self._goal_id, t, priority=10 - i)
+        with db.conn() as c:
+            first_id = c.execute(
+                "SELECT id FROM tasks WHERE goal_id=? ORDER BY priority DESC, id",
+                (self._goal_id,),
+            ).fetchone()["id"]
+        tasks.set_active(first_id)
+        return self.note()
+
+    def finish(self, finding: str) -> str:
+        active = tasks.get_active(self._goal_id)
+        tasks.complete_and_advance(active["id"], finding)
+        return self.note()
+
+    # ---------- note -----------------------------------------------
+
+    def note(self) -> str:
+        lines = [f"Goal: {self._goal_title}"]
+        active = tasks.get_active(self._goal_id)
+        if active is None:
+            lines.append(f"{_NOTE_MARKER} make_tasks first")
+        else:
+            with db.conn() as c:
+                rows = c.execute(
+                    "SELECT * FROM tasks WHERE goal_id=? ORDER BY priority DESC, id",
+                    (self._goal_id,),
+                ).fetchall()
+            for r in rows:
+                row = dict(r)
+                if row["status"] == "done":
+                    finding = row.get("result_summary", "")
+                    lines.append(f"[DONE] {row['title']} -> {finding}")
+                elif row["id"] == active["id"]:
+                    lines.append(f"[NOW] {row['title']}")
+                else:
+                    lines.append(f"[TODO] {row['title']}")
+        return "\n".join(lines)
+
+    # ---------- trim -----------------------------------------------
+
+    def trim(self, messages: list) -> list:
+        """Return a NEW list with note injected and finished steps dropped."""
+        # 1. find the first user-message index
+        user_idx = None
+        for i, m in enumerate(messages):
+            if m.get("role") == "user":
+                user_idx = i
+                break
+        if user_idx is None:
+            return list(messages)
+
+        # 2. build the note text
+        note_text = self.note()
+
+        # 3. build the new user message (copy, never mutate input)
+        new_user = dict(messages[user_idx])
+        content = new_user.get("content", "")
+
+        if _NOTE_MARKER in content:
+            idx = content.index(_NOTE_MARKER)
+            content = content[:idx].rstrip("\n") + f"\n{_NOTE_MARKER} {note_text}"
+        else:
+            content = content + f"\n{_NOTE_MARKER} {note_text}"
+        new_user["content"] = content
+
+        # 4. find the last finish_task tool-call index
+        last_finish_call = -1
+        for i, m in enumerate(messages):
+            for call in m.get("tool_calls", []):
+                if call.get("function", {}).get("name") == "finish_task":
+                    last_finish_call = i
+
+        # 5. assemble the result
+        result = list(messages[:user_idx]) + [new_user]
+
+        if last_finish_call < 0:
+            result.extend(messages[user_idx + 1:])
+        else:
+            start = last_finish_call + 1
+            if start < len(messages) and messages[start].get("role") == "tool":
+                start += 1
+            result.extend(messages[start:])
+
+        return result

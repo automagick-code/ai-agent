@@ -15,7 +15,7 @@ import time
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable
-from . import command, fitreport
+from . import command, fitreport, jobkill
 
 FLAGS = {"model": "--model", "host": "--host", "port": "--port", "ctx_size": "--ctx-size",
          "gpu_layers": "--gpu-layers", "mmproj": "--mmproj"}
@@ -98,6 +98,7 @@ class ModelServer:
             try:
                 self._proc = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=self._log,
                                               stderr=subprocess.STDOUT, creationflags=flags)
+                jobkill.attach(self._proc)
             except OSError as exc:
                 self._proc = None
                 self._close_log()

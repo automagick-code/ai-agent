@@ -8,7 +8,6 @@ from typing import Any, Callable, Iterator
 
 from . import approvals, usage
 
-MAX_ROUNDS = 25     # tool rounds in one reply
 MAX_REPEATS = 3     # the same failing call this many times = stuck
 
 
@@ -53,7 +52,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
         fit: Callable | None = None) -> Iterator[dict[str, Any]]:
     messages = list(messages)
     failures: dict[str, int] = {}
-    for _ in range(MAX_ROUNDS):
+    while True:     # no round limit: long jobs run until done, stopped by the user, or stuck
         messages = fit(messages, specs) if fit else messages
         body = {"messages": messages, "stream": True, "tools": specs, "stream_options": {"include_usage": True}}
         if max_tokens:
@@ -97,4 +96,3 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 failures[key] = failures.get(key, 0) + 1
                 if failures[key] >= MAX_REPEATS:
                     raise ValueError(f"BLOCKED: the same {c['name']} call failed {MAX_REPEATS} times. {result}")
-    raise ValueError(f"Stopped after {MAX_ROUNDS} tool rounds. Say 'continue' to carry on.")

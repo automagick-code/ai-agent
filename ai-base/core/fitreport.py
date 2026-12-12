@@ -20,6 +20,9 @@ def report(log: Path) -> str:
         sizes[(kind, gpu)] = sizes.get((kind, gpu), 0) + float(mib) / 1024
     parts = []
     layers = LAYERS.findall(text)
+    cpu_only = ("model", False) in sizes and not sizes.get(("model", True))
+    if cpu_only:
+        return f"⚠ RUNNING ON CPU ONLY (graphics card not used, this will be slow) · weights {sizes[('model', False)]:.1f} GB in RAM"
     if layers:
         parts.append(f"GPU layers {layers[-1][0]}/{layers[-1][1]}")
     if ("model", True) in sizes or ("model", False) in sizes:
