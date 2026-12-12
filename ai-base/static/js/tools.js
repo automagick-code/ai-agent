@@ -3,7 +3,7 @@ import { api, h } from "./api.js";
 
 const ITEMS = [
   ["read", "Read files", "List, read and search."],
-  ["change", "Change files", "Create and edit. Old versions are kept in ai-base\\logs\\backup."],
+  ["change", "Change files", "Create and edit files."],
   ["delete", "Delete", "Goes to the Recycle Bin. Also covers terminal commands that delete."],
   ["run", "Terminal commands", "Run programs, Git, scripts. A command can reach outside your folders."],
   ["web", "Web", "Search and read pages."],
@@ -32,14 +32,22 @@ function draw(data, error = "") {
   const anyBox = h("input", { type: "checkbox" });
   anyBox.checked = data.any_folder;
   anyBox.onchange = () => save({ any_folder: anyBox.checked });
-  const folders = h("textarea", { class: "tool-folder", rows: "4" });
-  folders.value = data.folders.join("\n");
-  folders.onchange = () => save({ folders: folders.value.split("\n") });
+  const add = async () => {
+    try {
+      const { path } = await api("/api/pick-folder", {});
+      if (path) save({ folders: [...data.folders, path] });
+    } catch (e) {
+      if (e.message.startsWith("Folder selection was cancelled")) return;
+      const typed = prompt("Folder (full path)");     // only used when the picker is not available
+      if (typed) save({ folders: [...data.folders, typed] });
+    }
+  };
+  const folders = data.folders.map((f, i) => h("div", { class: "mem-row" }, h("span", {}, f, i === 0 ? " (starts here)" : ""),
+    data.folders.length > 1 ? h("button", { class: "link", type: "button", title: "Remove", onclick: () => save({ folders: data.folders.filter((x) => x !== f) }) }, "✕") : ""));
   page.replaceChildren(h("h1", {}, "Permissions"), message, h("div", { class: "perm-card" }, rows),
     h("p", { class: "muted small" }, "Clearly dangerous commands always ask. This catches mistakes, not every trick."),
     h("h1", {}, "Folders"),
-    h("div", { class: "perm-card" },
-      h("label", { class: "tool-row" }, anyBox, " Any folder on this PC"),
-      h("div", { class: "muted small" }, "Or list them, one full path per line. The first is where it starts."),
-      folders));
+    h("div", { class: "perm-card" }, folders,
+      h("div", { class: "row" }, h("button", { class: "btn small", type: "button", onclick: add }, "＋ Add folder…"),
+        h("label", { class: "tool-row" }, anyBox, " Any folder on this PC"))));
 }

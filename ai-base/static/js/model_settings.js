@@ -18,12 +18,10 @@ let closed = new Set();       // section titles the user has folded away
 export function init() {
   $("msImport").onclick = async () => {
     try {
-      const found = await api("/api/unsloth-args?quant=" + encodeURIComponent(current || ""));
-      $("msCustom").value = found.args;
-      $("msCustom").dispatchEvent(new Event("input", { bubbles: true }));
-      $("msCustom").dispatchEvent(new Event("change", { bubbles: true }));
-      $("msCustom").dispatchEvent(new Event("blur"));
-      note("Copied from Unsloth into the extra arguments box. Clear the box to undo.");
+      const r = await api("/api/unsloth-import", { quant: current });
+      await draw();
+      const list = r.applied.map(([label, value]) => `${label} = ${value}`).join(", ");
+      note(`From Unsloth: ${list || "nothing new (all defaults)"}.` + (r.custom ? ` Extra arguments added: ${r.custom}` : ""));
     } catch (e) { note(e.message); }
   };
   $("msDefault").onclick = () => choose("");

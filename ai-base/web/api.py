@@ -99,9 +99,7 @@ def chat(app, req):
     if st["state"] != "ready":
         raise ApiError(409, "No model is ready. Load one on the Models page.")
     messages = chat_mod.validate_messages(req["body"].get("messages"))
-    text = prompts.read_prompt(app.base, "")["text"].strip()
-    if text and messages[0]["role"] != "system":
-        messages = [{"role": "system", "content": text}] + messages
+    messages = [m for m in messages if m["role"] != "system"]
     max_tokens = int(app.settings.load().get("max_tokens") or 0) or None
     try:
         port = api_chat.ensure_proxy(app)
@@ -354,3 +352,5 @@ from . import api_hub  # noqa: E402
 ROUTES.update(api_hub.ROUTES)
 from . import api_agent  # noqa: E402
 ROUTES.update(api_agent.ROUTES)
+from . import api_memory  # noqa: E402
+ROUTES.update(api_memory.ROUTES)

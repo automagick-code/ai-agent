@@ -29,6 +29,7 @@ SPECS = [
     _spec("run", "run_command", "Run a Windows cmd command. cwd is optional.", "command", command="string", cwd="string"),
     _spec("web", "web_search", "Search the web.", "query", query="string"),
     _spec("web", "web_fetch", "Read a web page.", "url", url="string"),
+    _spec("plan", "remember", "Remember a lasting fact or preference for future chats.", "text", text="string"),
     _spec("plan", "plan", "Save your task list for a multi-step job; mark done items.", "plan", plan="string"),
 ]
 ACTION = {s["function"]["name"]: a for a, s in SPECS}
@@ -41,7 +42,7 @@ def specs(modes: dict) -> list[dict]:
 
 def gate(access: Access, name: str, args: dict) -> dict | None:
     """None = go ahead. A dict = ask the user first. ValueError = not allowed."""
-    if name == "plan":
+    if name in ("plan", "remember"):
         return None
     action = ACTION.get(name)
     if not action or access.modes[action] == "off":
@@ -83,10 +84,6 @@ def _text(path: Path) -> str:
 
 
 def _save(access: Access, path: Path, content: str) -> str:
-    if path.is_file():                      # keep the old version, so a bad edit can be undone
-        keep = access.protected.parent / "logs" / "backup" / f"{time.time_ns()}-{path.name}"
-        keep.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(path, keep)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(content.encode("utf-8"))
     return f"Saved {path} ({len(content)} characters)."

@@ -1,4 +1,5 @@
 // Page shell: navigation, status bar, heartbeat. Each view module exports init/onShow/onState.
+import * as memory from "./memory.js";
 import { api, beaconClosed, fmt, $ } from "./api.js";
 import * as models from "./models.js";
 import * as chat from "./chat.js";
@@ -8,7 +9,7 @@ import * as chatSettings from "./chat_settings.js";
 import * as tools from "./tools.js";
 import * as apiPage from "./api_page.js";
 
-const views = { chat, models, settings, "model-settings": modelSettings, "chat-settings": chatSettings, tools };
+const views = { chat, models, settings, "model-settings": modelSettings, "chat-settings": chatSettings, tools, memory };
 let state = null;
 let lastSettingsView = "model-settings"; // where the gear goes back to
 let currentViewName = null;

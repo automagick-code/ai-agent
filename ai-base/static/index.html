@@ -31,7 +31,8 @@
       <nav class="nav">
         <button class="nav-item" data-view="model-settings">Model Settings</button>
         <button class="nav-item" data-view="models">Model Hub</button>
-        <button class="nav-item" data-view="chat-settings">Chat</button>
+        <button class="nav-item" data-view="chat-settings">Roles &amp; prompts</button>
+        <button class="nav-item" data-view="memory">Memory</button>
         <button class="nav-item" data-view="tools">Tools</button>
         <button class="nav-item" data-view="settings">App</button>
       </nav>
@@ -51,7 +52,7 @@
     <section id="view-chat" class="view">
     <div class="chat-wrap">
     <div class="chat-main">
-      <div id="promptStrip" class="prompt-strip"><span class="muted small">System prompt: Default</span>
+      <div id="promptStrip" class="prompt-strip"><span class="muted small">Role</span><select id="roleSelect" class="role-select"></select>
         <button id="promptEdit" type="button" class="link">Edit</button></div>
       <div id="messages" class="messages"></div>
       <div id="chatHint" class="hint"></div>
@@ -168,15 +169,24 @@
 
     <section id="view-chat-settings" class="view hidden scroll">
       <div class="page wide-page">
-        <h1>System prompt</h1>
-        <select id="promptRole"><option value="">Default</option></select>
-        <textarea id="promptText" class="prompt-box" rows="18" placeholder="System prompt text…"></textarea>
+        <h1>Roles</h1>
+        <p class="muted small">A role is the instruction text the model gets at the start of every message. Switch roles here or on the Chat screen. Folders and your memory notes are added after it (see Preview).</p>
+        <div class="row"><select id="promptRole" class="role-select"></select>
+          <input id="roleNew" class="role-new" placeholder="…or type a new role name"><button id="roleMake" class="btn small" type="button">New</button></div>
+        <textarea id="promptText" class="prompt-box" rows="16"></textarea>
         <div class="row">
           <button id="promptSave" class="btn primary" type="button">Save</button>
+          <button id="roleUse" class="btn" type="button">Use this role</button>
+          <button id="roleReset" class="btn" type="button"></button>
+          <button id="rolePreview" class="btn" type="button">Preview what the model receives</button>
           <span class="muted small" id="promptStatus"></span>
         </div>
+        <pre id="previewText" class="hidden"></pre>
+        <p class="muted small">Variables you can use: {folders} {start} {project}</p>
       </div>
     </section>
+
+    <section id="view-memory" class="view hidden scroll"><div class="page"></div></section>
 
     <section id="view-tools" class="view hidden scroll">
       <div class="page">

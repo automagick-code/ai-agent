@@ -36,6 +36,35 @@ class Tracker:
         self.failed = None
 
 
+def get(base: Path) -> dict:
+    data = _store(base).load()
+    return {"lessons": data.get("lessons") or [], "plan": data.get("plan") or "", "notes": data.get("notes") or []}
+
+
+def ensure_notes(base: Path, project) -> None:
+    """The first time, write down what "ai agent" means. After that the user owns the list."""
+    if _store(base).load().get("notes") is None:
+        _store(base).update(notes=[f'"ai agent" means the project folder {project}'])
+
+
+def add_note(base: Path, text: str) -> str:
+    text = " ".join(str(text).split())[:300]
+    if not text:
+        raise ValueError("Nothing to remember.")
+    notes = [n for n in get(base)["notes"] if n != text] + [text]
+    _store(base).update(notes=notes[-60:])
+    return "Remembered."
+
+
+def delete(base: Path, kind: str, index: int) -> None:
+    if kind not in ("notes", "lessons"):
+        raise ValueError("Unknown list.")
+    items = list(get(base)[kind])
+    if 0 <= index < len(items):
+        del items[index]
+        _store(base).update(**{kind: items})
+
+
 def set_plan(base: Path, plan: str) -> str:
     _store(base).update(plan=str(plan)[:2000])
     return "Plan saved."
@@ -44,6 +73,8 @@ def set_plan(base: Path, plan: str) -> str:
 def note(base: Path) -> str:
     data = _store(base).load()
     text = ""
+    if data.get("notes"):
+        text += "\nThings to remember:\n" + "\n".join("- " + x for x in data["notes"][-20:])
     if data.get("lessons"):
         text += "\nLessons from earlier commands:\n" + "\n".join("- " + x for x in data["lessons"][-SHOW:])
     if data.get("plan"):

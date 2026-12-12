@@ -9,16 +9,16 @@ _pending: dict[str, list] = {}
 
 
 def wait(info: dict):
-    """Generator: yields the question, then pings (so a closed page is noticed). Returns True if allowed."""
+    """Generator: yields the question, then pings (so a closed page is noticed). Returns True (allowed), False (denied) or None (no answer in time)."""
     key = secrets.token_hex(8)
     entry = _pending[key] = [threading.Event(), False]
     try:
         yield dict(info, type="approve", id=key)
         for _ in range(WAIT_SECONDS):
             if entry[0].wait(1):
-                break
+                return entry[1]
             yield {"type": "ping"}
-        return entry[1]
+        return None                       # nobody answered
     finally:
         _pending.pop(key, None)
 

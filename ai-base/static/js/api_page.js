@@ -42,7 +42,12 @@ async function poll() {
   const errors = items.filter((i) => i.state === "error").length;
   const sum = (k) => items.reduce((t, i) => t + (i[k] || 0), 0);
   const times = items.filter((i) => i.seconds != null).map((i) => i.seconds);
-  $("apiMini").replaceChildren(tile("tok/s", num(last)), tile("busy", String(flying)), tile("errors", String(errors)));
+  const tokens = sum("prompt_tokens") + sum("output_tokens");
+  const compact = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n));
+  const avg = times.length ? (times.reduce((a, b) => a + b) / times.length).toFixed(1) + " s" : "–";
+  $("apiMini").replaceChildren(tile("tok/s", num(last)), tile("In flight", String(flying)), tile("Errors", String(errors)),
+    tile("Requests", String(items.length)), tile("Tokens", compact(tokens), `${compact(sum("prompt_tokens"))} in · ${compact(sum("output_tokens"))} out`),
+    tile("Avg time", avg));
   $("apiCounters").replaceChildren(tile("In flight", String(flying)), tile("Requests", String(items.length)), tile("Errors", String(errors)),
     tile("Avg time", times.length ? (times.reduce((a, b) => a + b) / times.length).toFixed(1) + " s" : "–"),
     tile("Speed", num(last, " tok/s")), tile("Tokens", num(sum("prompt_tokens") + sum("output_tokens")), `${num(sum("prompt_tokens"))} in · ${num(sum("output_tokens"))} out`));

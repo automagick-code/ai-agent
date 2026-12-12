@@ -48,6 +48,9 @@ def build_args(entries: list[dict], layers: list[tuple[str, dict]], custom: str 
         except ValueError as exc:
             warnings.append(f"{exc} (not sent)")
             continue
+        if e.get("transform") == "vram_percent":
+            from .gpu import total_mib
+            value = max(0, round(total_mib() * (100 - int(value)) / 100))
         if e["type"] == "switch":
             args += [e["flag"]] if value else []
         elif e["type"] == "bool":

@@ -6,7 +6,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Iterator
 
-from . import approvals, context_budget, usage
+from . import approvals, usage
 
 MAX_ROUNDS = 25     # tool rounds in one reply
 MAX_REPEATS = 3     # the same failing call this many times = stuck
@@ -49,11 +49,12 @@ def _turn(port: int, body: dict, calls: dict) -> Iterator[dict[str, Any]]:
 
 
 def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], str],
-        max_tokens: int | None = None, gate: Callable | None = None, ctx: int | None = None) -> Iterator[dict[str, Any]]:
+        max_tokens: int | None = None, gate: Callable | None = None, ctx: int | None = None,
+        fit: Callable | None = None) -> Iterator[dict[str, Any]]:
     messages = list(messages)
     failures: dict[str, int] = {}
     for _ in range(MAX_ROUNDS):
-        messages = context_budget.fit(messages, specs, ctx)
+        messages = fit(messages, specs) if fit else messages
         body = {"messages": messages, "stream": True, "tools": specs, "stream_options": {"include_usage": True}}
         if max_tokens:
             body["max_tokens"] = max_tokens
@@ -76,8 +77,14 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 if not isinstance(args, dict):
                     raise ValueError("Arguments must be a JSON object.")
                 question = gate(c["name"], args) if gate else None
-                if question and not (yield from approvals.wait(question)):
-                    raise ValueError("The user said no. Do not try another way; ask them what to do.")
+                if question:
+                    answer = yield from approvals.wait(question)
+                    if answer is not True:
+                        reason = ("The user did not answer in time" if answer is None else "The user denied this")
+                        denied = f"{reason}. This is not an error and not a bug. Do not retry or try another way; ask the user what to do."
+                        yield {"type": "tool", "name": c["name"], "detail": "waiting for approval", "ok": False, "result": denied}
+                        messages.append({"role": "tool", "tool_call_id": c["id"], "content": denied})
+                        continue
                 result, ok = execute(c["name"], args), True
             except (ValueError, OSError, TypeError) as exc:
                 result, ok = f"ERROR: {exc}", False

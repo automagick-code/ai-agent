@@ -18,9 +18,17 @@ function loadChats() {
 function saveChats() { try { localStorage.setItem(KEY, JSON.stringify(chats.slice(0, 50))); } catch { /* storage unavailable */ } }
 const active = () => chats.find((c) => c.id === activeId);
 
+async function loadRoles() {
+  try {
+    const r = await api("/api/roles");
+    $("roleSelect").replaceChildren(...r.roles.map((n) => h("option", { value: n, selected: n === r.current }, n)));
+  } catch { /* the page still works */ }
+}
+
 export function init(showView) {
   nav = showView;
   $("promptEdit").onclick = () => showView("chat-settings");
+  $("roleSelect").onchange = () => api("/api/roles", { name: $("roleSelect").value, select: true }).catch(() => {});
   $("composer").onsubmit = (e) => { e.preventDefault(); busy ? abort?.abort() : send(); };
   $("input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); }
@@ -38,7 +46,7 @@ export function init(showView) {
   paintControls();
 }
 
-export function onShow() { $("input").focus(); }
+export function onShow() { $("input").focus(); loadRoles(); }
 export function onState(s) {
   ready = s.server.state === "ready";
   currentServerState = s;

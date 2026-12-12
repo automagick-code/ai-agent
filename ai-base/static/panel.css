@@ -44,3 +44,14 @@
 .ms-ctrl .ms-input { max-width: min(22ch, 100%); }
 .ms-list { width: min(250px, 34%); }
 #msImport { align-self: flex-start; margin-top: 6px; }
+
+.api-panel { width: 124px; } .api-panel.open { width: 62%; }
+#apiMini .tile b { font-size: var(--fs-base); }
+.mem-row { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.page .card-box { margin: 10px 0; }
+.role-select, .role-new { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 3px 10px; }
+.role-new { min-width: 220px; }
+.row { flex-wrap: wrap; }
+.ms-slider-wrap { display: flex; align-items: center; gap: 8px; }
+.ms-slider { width: 130px; accent-color: var(--accent); }
+#previewText { white-space: pre-wrap; max-height: 360px; }

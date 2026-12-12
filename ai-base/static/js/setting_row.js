@@ -30,6 +30,14 @@ function control(entry, o, save) {
     box.onchange = () => save(box.checked === base ? "" : box.checked);
     return h("label", { class: "ms-switch" }, box, h("span", {}));
   }
+  if (entry.slider) {
+    const start = o.value != null ? Number(o.value) : parseInt(entry.default_text, 10);
+    const bar = h("input", { type: "range", min: entry.min, max: entry.max, value: start, class: "ms-slider", "aria-label": entry.label });
+    const num = h("span", {}, start + "%");
+    bar.oninput = () => { num.textContent = bar.value + "%"; };
+    bar.onchange = () => save(String(bar.value));
+    return h("span", { class: "ms-slider-wrap" }, bar, num, o.value != null ? h("button", { class: "link", type: "button", title: "Back to default", onclick: () => save("") }, "↺") : "");
+  }
   const real = o.value != null ? show(o.value) : o.fact ? String(o.fact) : entry.default_text;
   if (entry.type === "choice") {
     const reset = o.below != null ? show(o.below) : entry.default_text;

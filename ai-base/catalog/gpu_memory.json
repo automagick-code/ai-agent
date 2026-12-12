@@ -1,6 +1,6 @@
 {"title": "GPU / VRAM / MoE", "order": 20, "settings": [
   {"id": "fit", "label": "Auto fit to memory", "flag": "--fit", "type": "choice", "default_text": "on", "aliases": ["-fit"], "env": ["LLAMA_ARG_FIT"], "choices": ["on", "off"]},
-  {"id": "fit_target", "label": "Fit margin (MiB)", "flag": "--fit-target", "type": "text", "default_text": "1024", "aliases": ["-fitt"], "env": ["LLAMA_ARG_FIT_TARGET"]},
+  {"id": "fit_percent", "label": "GPU memory to use (%)", "flag": "--fit-target", "type": "int", "slider": true, "transform": "vram_percent", "min": 50, "max": 100, "default_text": "92 (llama.cpp leaves 1 GB free)"},
   {"id": "gpu_layers", "label": "GPU layers", "flag": "--gpu-layers", "type": "int", "default_text": "auto", "aliases": ["-ngl", "--n-gpu-layers"], "env": ["LLAMA_ARG_N_GPU_LAYERS"], "min": 0, "words": ["auto", "all"]},
   {"id": "tensor_split", "label": "Split between GPUs", "flag": "--tensor-split", "type": "text", "default_text": "not set", "aliases": ["-ts"], "env": ["LLAMA_ARG_TENSOR_SPLIT"]},
   {"id": "moe_cache_mib", "label": "MoE cache (MiB)", "flag": "--moe-cache-mib", "type": "int", "default_text": "0 (off)", "env": ["LLAMA_ARG_MOE_CACHE_MIB"], "min": 0},
