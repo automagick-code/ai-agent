@@ -16,14 +16,7 @@ let drawing = 0;
 let closed = new Set();       // section titles the user has folded away
 
 export function init() {
-  $("msImport").onclick = async () => {
-    try {
-      const r = await api("/api/unsloth-import", { quant: current });
-      await draw();
-      const list = r.applied.map(([label, value]) => `${label} = ${value}`).join(", ");
-      note(`From Unsloth: ${list || "nothing new (all defaults)"}.` + (r.custom ? ` Extra arguments added: ${r.custom}` : ""));
-    } catch (e) { note(e.message); }
-  };
+  $("msImport").onclick = () => suggest();
   $("msDefault").onclick = () => choose("");
   $("msCollapse").onclick = async () => {
     const w = document.querySelector(".ms-wrap");
@@ -192,4 +185,29 @@ async function stopFromList() {
 function note(text) {
   $("msNote").textContent = text;
   $("msNote").classList.toggle("hidden", !text);
+}
+
+async function suggest() {
+  note("");
+  let r;
+  try { r = await api("/api/configure?quant=" + encodeURIComponent(current || "")); } catch (e) { return note(e.message); }
+  const f = r.facts;
+  const boxes = r.proposals.map((p) => {
+    const box = h("input", { type: "checkbox" });
+    box.checked = true;
+    return { p, box, row: h("label", { class: "sug-row" }, box, h("div", {}, h("b", {}, `${p.label}: ${p.value || "on"}`),
+      h("div", { class: "muted small" }, p.why + "  · from " + p.source))) };
+  });
+  const dialog = h("dialog", { class: "dialog sug-dialog" }, h("h2", {}, "Suggested settings"),
+    h("div", { class: "muted small" }, `Your PC: ${f.vram_gb} GB video memory, ${f.ram_gb} GB RAM. Model: ${f.model_gb ?? "?"} GB${f.moe ? ", mixture-of-experts" : ""}. Your own choices (reasoning, context size, GPU target, API prefix) are never touched.`),
+    r.note ? h("div", { class: "muted small" }, r.note) : "", boxes.map((b) => b.row),
+    h("div", { class: "row end" }, h("button", { class: "btn", type: "button", onclick: () => dialog.close() }, "Cancel"),
+      h("button", { class: "btn primary", type: "button", onclick: async () => {
+        const items = boxes.filter((b) => b.box.checked).map((b) => b.p);
+        dialog.close();
+        try { await api("/api/configure/apply", { quant: current, items }); await draw(); note(`Applied ${items.length} settings.`); } catch (e) { note(e.message); }
+      } }, "Apply selected")));
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
 }

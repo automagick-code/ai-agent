@@ -55,3 +55,5 @@
 .ms-slider-wrap { display: flex; align-items: center; gap: 8px; }
 .ms-slider { width: 130px; accent-color: var(--accent); }
 #previewText { white-space: pre-wrap; max-height: 360px; }
+.sug-dialog { width: min(640px, 94vw); max-height: 85vh; overflow: auto; }
+.sug-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line); }
