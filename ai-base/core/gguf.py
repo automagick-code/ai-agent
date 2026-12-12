@@ -103,3 +103,14 @@ def read_meta_cached(path: str | Path) -> dict[str, Any] | None:
     with _cache_lock:
         _cache[key] = meta
     return meta
+
+
+def has_mtp(path: str | Path) -> bool:
+    """True if the model file carries its own MTP draft helper (its layers are named 'nextn').
+    Looks through the header only. Unsure counts as no, so a load never fails because of it."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(48 * 1024 * 1024)
+    except OSError:
+        return False
+    return b".nextn" in head or b"nextn_predict_layers" in head

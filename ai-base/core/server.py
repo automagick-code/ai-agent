@@ -15,7 +15,7 @@ import time
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable
-from . import command
+from . import command, fitreport
 
 FLAGS = {"model": "--model", "host": "--host", "port": "--port", "ctx_size": "--ctx-size",
          "gpu_layers": "--gpu-layers", "mmproj": "--mmproj"}
@@ -61,7 +61,8 @@ class ModelServer:
             if self._proc is not None and self._proc.poll() is not None and self._s["state"] in ("ready", "starting"):
                 message = ("llama-server exited before the model was ready" if self._s["state"] == "starting"
                            else "llama-server stopped unexpectedly")
-                self._s.update(state="error", message=message, error=self.tail_log())
+                self._s.update(state="error", message=fitreport.explain(self.tail_log(200), message),
+                               error=self.tail_log())
             return dict(self._s, pid=self._proc.pid if self._proc and self._proc.poll() is None else None)
 
     def tail_log(self, lines: int = 12) -> str:
@@ -145,7 +146,8 @@ class ModelServer:
     def _fail(self, gen: int, message: str) -> None:
         with self._lock:
             if gen == self._gen:
-                self._s.update(state="error", message=message, error=self.tail_log())
+                log = self.tail_log()
+                self._s.update(state="error", message=fitreport.explain(self.tail_log(200), message), error=log)
 
     def stop(self) -> None:
         with self._lock:

@@ -179,3 +179,20 @@ def check(ideas: list[dict], entries: list[dict], files: list[str], saved: dict,
             item.update(tick=False, why=f"You have {current}{where}. " + item["why"])
         good.append(item)
     return good, bad
+
+
+def fix_for_file(ideas: list[dict], files: list[str], mtp_inside: bool) -> tuple[list[dict], bool]:
+    """Drops draft-mtp when neither the model file nor a downloaded mtp- file can provide it."""
+    helper = any(Path(p.replace("\\", "/")).name.lower().startswith("mtp-") for p in files)
+    wants = any(i.get("flag") == "--spec-type" and "draft-mtp" in str(i.get("value")) for i in ideas)
+    if mtp_inside or helper or not wants:
+        return ideas, False
+    return [i for i in ideas if i.get("flag") not in ("--spec-type", "--spec-draft-n-max", "--spec-draft-n-min")], True
+
+
+def moe_loading(ideas: list[dict]) -> list[dict]:
+    """llama.cpp asks for this when experts stay in RAM, unless the guide needs another load mode."""
+    if any(i.get("flag") in ("--load-mode", "--lazy-mode") or "per_layer" in str(i.get("value")) for i in ideas):
+        return []
+    return [{"flag": "--load-mode", "value": "none", "source": "Mixture-of-experts",
+             "why": "llama.cpp recommends this when experts are kept in RAM (faster replies, slower loading)."}]

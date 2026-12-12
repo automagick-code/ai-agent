@@ -1,7 +1,7 @@
 """Suggest settings for one model, then apply the ones the user ticked."""
 from __future__ import annotations
 
-from core import configurator, guide, probe, research, usage
+from core import configurator, gguf, guide, probe, research, usage
 from core.command import split_custom
 from core.unsloth import _quote
 
@@ -39,15 +39,30 @@ def configure(app, req):
             ideas = research.ideas(status["port"], pages, facts, files, ctx)
             if not ideas:
                 note = "No settings were found on this model's pages."
+    mtp_inside = gguf.has_mtp(quant["path"])
+    ideas, no_mtp = configurator.fix_for_file(ideas, files, mtp_inside)
     ideas += research.draft_ideas(files, ideas)
     auto = probe.accepts_auto(app.server_path())
     moe = configurator.moe(facts, auto)
     if moe and not auto:
         note += " Your llama-server does not accept 'auto' for the MoE cache, so it is left off."
+    if moe:
+        moe += configurator.moe_loading(ideas)
     saved, custom = _saved(app, key)
+    if "draft-mtp" in str(saved.get("spec_type", "")) and not mtp_inside:
+        no_mtp = True
+        ideas = [i for i in ideas if i.get("flag") != "--spec-type" or "draft-mtp" not in str(i.get("value"))]
+        if not any(i.get("flag") == "--spec-type" for i in ideas):
+            ideas += research.draft_ideas(files, [])
     custom = split_custom(app.model_config.get_value("custom", "_all") or "") + custom
     proposals, rejected = configurator.check(moe + ideas + configurator.hardware(facts, main.ALL_CATALOG),
                                              main.ALL_CATALOG, files, saved, custom)
+    if no_mtp:
+        note += (" This model file has no MTP helper, so draft-mtp is not used (it stops the model loading)."
+                 " For MTP, download the version with MTP in its name from the Model Hub.")
+        for p in proposals:
+            if p["key"] == "spec_type" and "draft-mtp" in str(saved.get("spec_type", "")):
+                p.update(tick=True, why="Your current draft-mtp cannot load with this file. " + p["why"])
     return {"facts": facts, "proposals": proposals, "rejected": rejected, "read": read, "note": note}
 
 

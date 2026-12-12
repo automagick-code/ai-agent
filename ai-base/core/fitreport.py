@@ -27,3 +27,12 @@ def report(log: Path) -> str:
     if ("KV", True) in sizes:
         parts.append(f"chat memory {sizes[('KV', True)]:.1f} GB on GPU")
     return " · ".join(parts)
+
+
+# known load failures, in plain words
+HINTS = [("doesn't contain MTP layers", "This model file has no MTP helper. In Model Settings set Speculative type "
+          "to ngram-mod (or none) and load again.")]
+
+
+def explain(log_tail: str, message: str) -> str:
+    return next((text for sign, text in HINTS if sign in log_tail), message)
