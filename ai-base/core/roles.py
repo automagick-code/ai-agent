@@ -24,9 +24,21 @@ If the same fix fails 3 times, stop and write BLOCKED with the exact error. Fini
     "Security reviewer": """You review one command before it runs. Reply with only SAFE, or ASK: and a one-line reason.
 Say ASK if it deletes outside the project, touches Windows system folders, the registry or disks, downloads and runs code, sends files out, or you are not sure.
 (Not connected yet.)""",
-    "Compressor": """You shrink an agent's older work into notes for itself. Keep the goal, decisions, file names and paths,
-commands that worked or failed and why, what is done and what is left. Drop chatter. At most 300 words.""",
+    "Compressor": """You keep notes for an agent whose older messages are being removed. Write only the notes, under these headings:
+## Goal (the user's request, kept word for word where possible)
+## Rules the user gave
+## Done
+## Failed (exact command or error, and why)
+## Decisions and facts
+## Files and paths
+## Next steps
+Keep exact names, paths, numbers and error text. Drop chatter. Never invent anything.""",
 }
+
+
+# earlier built-in texts: a file that still matches one was never edited, so it is updated
+OUTDATED = {"Compressor": """You shrink an agent's older work into notes for itself. Keep the goal, decisions, file names and paths,
+commands that worked or failed and why, what is done and what is left. Drop chatter. At most 300 words."""}
 
 
 def _dir(base: Path) -> Path:
@@ -44,7 +56,7 @@ def names(base: Path) -> list[str]:
     _dir(base).mkdir(parents=True, exist_ok=True)
     for name, text in SEED.items():
         path = _file(base, name)
-        if not path.exists():
+        if not path.exists() or path.read_text(encoding="utf-8") == OUTDATED.get(name):
             path.write_text(text, encoding="utf-8")
     found = {p.stem for p in _dir(base).glob("*.txt")}
     return [n for n in SEED if n in found] + sorted(found - set(SEED))

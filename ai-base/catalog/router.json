@@ -1,7 +1,0 @@
-{"title": "Router Server", "order": 80, "settings": [
-  {"id": "models_dir", "label": "Router models folder", "flag": "--models-dir", "type": "path", "default_text": "off", "env": ["LLAMA_ARG_MODELS_DIR"], "only_when": {"mode": "router"}},
-  {"id": "models_preset", "label": "Router preset file", "flag": "--models-preset", "type": "path", "default_text": "off", "env": ["LLAMA_ARG_MODELS_PRESET"], "only_when": {"mode": "router"}},
-  {"id": "models_max", "label": "Max loaded models", "flag": "--models-max", "type": "int", "default_text": "4 (0 = unlimited)", "env": ["LLAMA_ARG_MODELS_MAX"], "min": 0, "only_when": {"mode": "router"}},
-  {"id": "models_memory_margin", "label": "Memory margin (MiB)", "flag": "--models-memory-margin", "type": "int", "default_text": "0 (off)", "env": ["LLAMA_ARG_MODELS_MEMORY_MARGIN"], "min": 0, "only_when": {"mode": "router"}},
-  {"id": "models_autoload", "label": "Auto-load models", "flag": "--models-autoload", "type": "bool", "default_text": "on", "aliases": ["--no-models-autoload"], "env": ["LLAMA_ARG_MODELS_AUTOLOAD"], "off_flag": "--no-models-autoload", "only_when": {"mode": "router"}}
-]}

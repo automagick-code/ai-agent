@@ -67,6 +67,11 @@ function quantRows() {
   const have = new Set((m?.quants || []).map((q) => q.quant));
   for (const q of remote || []) {
     if (have.has(q.quant)) continue;
+    const file = q.helper && q.files[0].name.split("/").pop();
+    if (file && (m?.quants || []).some((x) => (x.helpers || []).some((p) => p.replaceAll("\\", "/").endsWith("/" + file)))) {
+      rows.push(h("div", { class: "hub-quant" }, h("b", {}, q.quant), h("span", {}, `${(q.size / 1024 ** 3).toFixed(1)} GB`), h("span", {}, "✓ installed")));
+      continue;
+    }
     rows.push(h("div", { class: "hub-quant" }, h("b", {}, q.quant), h("span", {}, `${(q.size / 1024 ** 3).toFixed(1)} GB`),
       h("span", { class: "muted" }, "not downloaded"),
       h("button", { class: "dl-btn", type: "button", title: "Download", onclick: () => download(q.quant) }, "⬇")));

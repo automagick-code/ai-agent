@@ -78,16 +78,24 @@ def models_dir_post(app, req):
 
 
 def hub_pick_folder(app, req):
+    return _pick("System.Windows.Forms.FolderBrowserDialog", "SelectedPath", "Folder selection was cancelled.")
+
+
+def hub_pick_file(app, req):
+    return _pick("System.Windows.Forms.OpenFileDialog", "FileName", "File selection was cancelled.")
+
+
+def _pick(dialog: str, result: str, cancelled: str):
     if platform.system() != "Windows":
         raise ValueError("Type the path instead")
     script = ("Add-Type -AssemblyName System.Windows.Forms;"
-              "$d = New-Object System.Windows.Forms.FolderBrowserDialog;"
-              "if ($d.ShowDialog() -eq 'OK') { [Console]::OutputEncoding = [Text.Encoding]::UTF8; $d.SelectedPath }")
+              f"$d = New-Object {dialog};"
+              "if ($d.ShowDialog() -eq 'OK') { [Console]::OutputEncoding = [Text.Encoding]::UTF8; $d." + result + " }")
     out = subprocess.run(["powershell", "-NoProfile", "-STA", "-Command", script],
                          capture_output=True, encoding="utf-8", timeout=600,
                          creationflags=subprocess.CREATE_NO_WINDOW)
     if not out.stdout.strip():
-        raise ValueError("Folder selection was cancelled.")
+        raise ValueError(cancelled)
     return {"path": out.stdout.strip()}
 
 
@@ -101,4 +109,5 @@ ROUTES.update({
     ("GET", "/api/models-dir"): models_dir_get,
     ("POST", "/api/models-dir"): models_dir_post,
     ("POST", "/api/pick-folder"): hub_pick_folder,
+    ("POST", "/api/pick-file"): hub_pick_file,
 })

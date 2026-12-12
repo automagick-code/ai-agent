@@ -56,6 +56,12 @@ def _is_projector(name: str, meta: dict | None) -> bool:
     return bool(meta) and (meta.get("architecture") == "clip" or meta.get("type") == "mmproj")
 
 
+def is_helper(relative_name: str) -> bool:
+    """Draft / speed-up files (mtp-, dflash-, or in an MTP folder) work next to a model, not alone."""
+    parts = relative_name.replace("\\", "/").lower().split("/")
+    return parts[-1].startswith(("mtp-", "dflash-")) or "mtp" in parts[:-1]
+
+
 def _projector_rank(path: Path) -> tuple[int, str]:
     low = path.name.lower()
     return (0 if "f16" in low and "bf16" not in low else 1 if "bf16" in low else 2, low)
@@ -92,6 +98,14 @@ def scan(models_dir: str | Path) -> dict[str, Any]:
             key = (repo or str(path.parent), fn)
             if key not in models_files or entry["mtime"] > models_files[key]["mtime"]:
                 models_files[key] = entry
+
+    drafts: dict[str, list[str]] = {}      # repo or folder -> draft files
+    owners = {key[0] for key, e in models_files.items() if not is_helper(e["path"].relative_to(root).as_posix())}
+    for key, e in list(models_files.items()):
+        owner = e["repo"] or str(e["path"].parent.parent if e["path"].parent.name.lower() == "mtp" else e["path"].parent)
+        if is_helper(e["path"].relative_to(root).as_posix()) and (owner in owners):
+            drafts.setdefault(owner, []).append(str(e["path"]))
+            del models_files[key]
 
     files = _assemble_shards(list(models_files.values()), warnings)
     base_counts: dict[str, set] = {}
@@ -135,7 +149,8 @@ def scan(models_dir: str | Path) -> dict[str, Any]:
                 q = f"{q}#{len(seen)}"
             seen.add(q)
             quants.append({"key": f"{mid}::{q}", "quant": q, "file": f["name"], "path": str(f["path"]),
-                           "size_gb": size_gb(f["size"]), "shards": f["shards"], "mmproj": projector_for(f)})
+                           "size_gb": size_gb(f["size"]), "shards": f["shards"], "mmproj": projector_for(f),
+                           "helpers": sorted(drafts.get(repo or group["dir"], []))})
         meta = next((f["meta"] for f in group["files"] if f["meta"]), None) or {}
         models.append({
             "id": mid, "name": name, "source": source, "folder": group["dir"], "quants": quants,

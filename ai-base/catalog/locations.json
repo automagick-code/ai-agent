@@ -1,0 +1,7 @@
+{"title": "File locations", "order": 120, "popup": true, "settings": [
+  {"id": "media_path", "label": "Local media folder", "flag": "--media-path", "type": "path", "default_text": "off", "pick": "folder"},
+  {"id": "video_ffmpeg_dir", "label": "ffmpeg folder", "flag": "--video-ffmpeg-dir", "type": "path", "default_text": "search PATH", "env": ["LLAMA_ARG_VIDEO_FFMPEG_DIR"], "pick": "folder"},
+  {"id": "api_key_file", "label": "API key file", "flag": "--api-key-file", "type": "path", "default_text": "none", "env": ["LLAMA_ARG_API_KEY_FILE"], "pick": "file"},
+  {"id": "ssl_key_file", "label": "SSL key file", "flag": "--ssl-key-file", "type": "path", "default_text": "none", "env": ["LLAMA_ARG_SSL_KEY_FILE"], "pick": "file"},
+  {"id": "ssl_cert_file", "label": "SSL certificate file", "flag": "--ssl-cert-file", "type": "path", "default_text": "none", "env": ["LLAMA_ARG_SSL_CERT_FILE"], "pick": "file"}
+]}

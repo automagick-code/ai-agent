@@ -63,15 +63,3 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class ConfiguratorTests(unittest.TestCase):
-    def test_suggestions_skip_preferences(self):
-        from core import configurator
-        entries = [e for g in load() for e in g["settings"]]
-        tokens = ["--flash-attn", "on", "--reasoning", "on", "-c", "4096", "--fit-target", "369", "--cache-type-k", "q4_0",
-                  "--cache-type-v", "q4_0", "--spec-type", "draft-mtp", "--mystery", "1"]
-        out = configurator.suggest({}, {"size_gb": 20}, entries, tokens, {"vram_gb": 12, "ram_gb": 32, "model_gb": 20, "max_ctx": 32768})
-        keys = [p["key"] for p in out["proposals"]]
-        for gone in ("reasoning", "ctx_size", "fit_percent", "--reasoning", "-c"):
-            self.assertNotIn(gone, keys)
-        for wanted in ("--flash-attn", "fit", "kv_cache_type", "spec_type", "--mystery"):
-            self.assertIn(wanted, keys)

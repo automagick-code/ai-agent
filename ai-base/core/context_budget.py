@@ -40,7 +40,8 @@ def fit(messages: list, specs: list, ctx: int | None, start: float = 0.70, keep_
     latest = next((g for g in reversed(groups) if g[0]["role"] == "user"), [])
     keep = [g for g in groups if g is not goal]
     dropped: list[list] = []
-    placeholder = [{"role": "user", "content": "x" * 2400}]
+    reserve = getattr(summarize, "reserve", None)
+    placeholder = [{"role": "user", "content": "x" * (reserve(messages) * 3 if reserve else 2400)}]
 
     def build(note: list) -> list:
         return head + goal + note + [m for g in keep for m in g]

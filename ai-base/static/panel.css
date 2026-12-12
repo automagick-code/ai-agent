@@ -57,3 +57,9 @@
 #previewText { white-space: pre-wrap; max-height: 360px; }
 .sug-dialog { width: min(640px, 94vw); max-height: 85vh; overflow: auto; }
 .sug-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line); }
+.mem-row span { flex: 1; }
+.mem-row input { align-self: flex-start; }
+.loc-row { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.loc-row .muted { grid-column: 1 / -1; }
+.sug-row.skip { opacity: .6; }
+.sug-dialog .warn:empty { display: none; }

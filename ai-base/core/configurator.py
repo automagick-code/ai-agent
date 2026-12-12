@@ -1,16 +1,24 @@
-"""Suggests settings that make a model run well on THIS computer. Taste settings (reasoning, context size,
-GPU target, API prefix...) are never suggested: those stay yours."""
+"""Turns ideas for settings into a checked list. Taste settings (reasoning, context size, sampling,
+GPU target...) are never suggested, and nothing that is already the default is suggested."""
 from __future__ import annotations
 
 import os
-import shlex
+import re
+from pathlib import Path
 
-from . import gpu, unsloth
+from . import gpu
+from .resolve import clean
 
-# user preferences: never imported or suggested
-PREFERENCE = {"--reasoning", "--reasoning-budget", "--reasoning-format", "--ctx-size", "-c", "--fit-target", "--fit-ctx",
-              "--api-prefix", "--chat-template-kwargs", "--chat-template-file", "--chat-template", "--metrics",
-              "--slot-save-path", "--host", "--alias", "--temp", "--top-k", "--top-p", "--min-p", "--repeat-penalty"}
+CATALOG_HELP = Path(__file__).resolve().parent.parent / "catalog" / "llama-help.txt"
+# only speed and memory settings may come from a web page: nothing that opens access or writes files
+SAFE_IDS = {"batch_size", "ubatch_size", "kv_cache_type", "cache_prompt", "fit", "gpu_layers", "tensor_split",
+            "moe_cache_mib", "cpu_moe", "moe_cache_cpu_share", "load_mode", "lazy_mode", "override_tensor",
+            "spec_default", "spec_type", "spec_draft_model", "spec_draft_ngl", "spec_draft_n_max",
+            "spec_draft_n_min", "spec_ngram_mod_n_min", "spec_ngram_mod_n_max"}
+SAFE_EXTRA = {"--flash-attn", "--ple", "--n-cpu-moe", "--mlock", "--threads", "--swa-full", "--cache-ram",
+              "--ctx-checkpoints", "--spec-draft-p-min", "--image-min-tokens", "--image-max-tokens",
+              "--no-mmproj-offload", "--no-warmup", "--context-shift", "--no-context-shift"}
+FILE_FLAGS = {"--spec-draft-model", "-md", "--model-draft", "--ple"}     # value must be a file on this PC
 
 
 def ram_gb() -> float:
@@ -18,9 +26,9 @@ def ram_gb() -> float:
         if os.name == "nt":
             import ctypes
 
-            class Status(ctypes.Structure):
-                _fields_ = [("l", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong)] + \
-                           [(f"x{i}", ctypes.c_ulonglong) for i in range(5)]
+            class Status(ctypes.Structure):      # MEMORYSTATUSEX: two 32-bit and seven 64-bit numbers
+                _fields_ = [("l", ctypes.c_uint32), ("load", ctypes.c_uint32), ("total", ctypes.c_uint64)] + \
+                           [(f"x{i}", ctypes.c_uint64) for i in range(6)]
             s = Status()
             s.l = ctypes.sizeof(Status)
             ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s))
@@ -28,7 +36,7 @@ def ram_gb() -> float:
         with open("/proc/meminfo") as f:
             return int(f.readline().split()[1]) / 1024 ** 2
     except (OSError, ValueError, AttributeError):
-        return 32.0
+        return 0.0
 
 
 def facts(model: dict, quant: dict) -> dict:
@@ -37,42 +45,78 @@ def facts(model: dict, quant: dict) -> dict:
             "arch": info.get("architecture"), "moe": bool(info.get("moe")), "max_ctx": info.get("context_length")}
 
 
-def suggest(model: dict, quant: dict, entries: list[dict], tokens: list[str] | None, f: dict | None = None) -> dict:
-    """Returns {facts, proposals: [{key, label, value, why, source, kind}]}. kind 'setting' or 'custom'."""
-    f = f or facts(model, quant)
-    ids = {e["id"] for e in entries}
-    props: list[dict] = []
+def known_flags() -> set[str]:
+    """Every flag your llama-server lists."""
+    text = CATALOG_HELP.read_text(encoding="utf-8", errors="replace")
+    heads = [line.split("  ")[0] + " " + line[:40] for line in text.splitlines() if line.startswith("-")]
+    return set(re.findall(r"(?<![\w-])--?[A-Za-z][\w-]*", " ".join(heads)))
 
-    def setting(id_, label, value, why, source="Your hardware"):
-        if id_ in ids:
-            props.append({"key": id_, "label": label, "value": value, "why": why, "source": source, "kind": "setting"})
 
-    props.append({"key": "--flash-attn", "label": "Flash attention", "value": "on", "kind": "custom", "source": "Your hardware",
-                  "why": "Faster and uses less memory on an NVIDIA card. Almost every Unsloth launch uses it."})
-    setting("fit", "Auto-fit to memory", "on", "Lets llama.cpp choose how much goes on the GPU, so it does not run out of memory.")
-    big = (f["model_gb"] or 0) > f["vram_gb"] * 0.55
-    if big or (f["max_ctx"] or 0) >= 65536:
-        setting("kv_cache_type", "KV cache type", "q8_0", f"Halves the memory the conversation takes with almost no quality loss "
-                f"(model {f['model_gb']} GB on a {f['vram_gb']} GB card).")
-    if tokens:
-        data = unsloth.to_settings([t for i, t in enumerate(tokens)], entries, gpu.total_mib())
-        skip = set()
-        for id_, label, value in data["applied"]:
-            entry = next(e for e in entries if e["id"] == id_)
-            if entry["flag"] in PREFERENCE or any(a in PREFERENCE for a in entry.get("aliases", [])):
-                skip.add(id_)
+def hardware(f: dict, entries: list[dict]) -> list[dict]:
+    if (f["model_gb"] or 0) <= f["vram_gb"] * 0.55 and (f["max_ctx"] or 0) < 65536:
+        return []
+    return [{"flag": "--cache-type-k", "value": "q8_0", "source": "Your hardware",
+             "why": f"Halves the memory the conversation takes with almost no quality loss "
+                    f"(model {f['model_gb']} GB, card {f['vram_gb']} GB)."}]
+
+
+def check(ideas: list[dict], entries: list[dict], files: list[str], saved: dict, custom: list[str]) -> tuple[list, list]:
+    """ideas = [{flag, value, why, source, tick?}]. Returns (proposals for the screen, rejected)."""
+    by = {}
+    for e in entries:
+        for flag in [e["flag"], e.get("off_flag"), *e.get("aliases", []), *e.get("also", [])]:
+            if flag:
+                by[flag] = e
+    listed, good, bad, seen = known_flags(), [], [], set()
+    for idea in ideas:
+        flag, value = str(idea.get("flag", "")).strip(), str(idea.get("value") if idea.get("value") is not None else "").strip()
+        entry = by.get(flag)
+        def reject(why):
+            bad.append(f"{flag} {value}".strip() + f": {why}")
+        if not (entry and entry["id"] in SAFE_IDS) and flag not in SAFE_EXTRA:
+            if flag.startswith("-") and not entry:
+                reject("not a speed or memory setting" if flag in listed else "your llama-server does not list it")
+            continue
+        if flag in FILE_FLAGS:
+            name = value.replace("\\", "/").rsplit("/", 1)[-1].lower()
+            match = [p for p in files if Path(p.replace("\\", "/")).name.lower() == name]
+            if not match:
+                reject("that file is not downloaded")
                 continue
-            if not any(p["key"] == id_ for p in props):
-                setting(id_, label, value, "Unsloth used this for this model.", "Unsloth's last launch")
-        parts = shlex.split(data["custom"]) if data["custom"] else []
-        i = 0
-        while i < len(parts):
-            flag, value = parts[i], None
-            i += 1
-            if i < len(parts) and not parts[i].startswith("-"):
-                value, i = parts[i], i + 1
-            if flag in PREFERENCE or any(p["key"] == flag for p in props):
+            value = match[0]
+        elif any(c in value for c in "\"'\n") or value.startswith("--") or len(value) > 200:
+            reject("odd value")
+            continue
+        item = {"why": str(idea.get("why", ""))[:300], "source": idea.get("source", ""), "tick": idea.get("tick", True)}
+        if entry:
+            if entry["type"] in ("switch", "bool"):
+                value = flag != entry.get("off_flag") and value.lower() not in ("off", "false", "0")
+            try:
+                value = clean(entry, value)
+            except ValueError as exc:
+                reject(str(exc))
                 continue
-            props.append({"key": flag, "label": flag, "value": value or "", "kind": "custom", "source": "Unsloth's last launch",
-                          "why": "Unsloth used this for this model (not in the settings list yet)."})
-    return {"facts": f, "proposals": props}
+            text = ("on" if value else "off") if isinstance(value, bool) else str(value)
+            default = str(entry.get("default_text", "")).split(" ")[0].lower()
+            current = saved.get(entry["id"])
+            if current == value or (current is None and text.lower() == default):
+                continue
+            item.update(key=entry["id"], label=entry["label"], value=value, shown=text, kind="setting")
+        else:
+            if flag not in listed:
+                reject("your llama-server does not list it")
+                continue
+            current = None
+            if flag in custom:
+                i = custom.index(flag)
+                current = custom[i + 1] if i + 1 < len(custom) and not custom[i + 1].startswith("-") else ""
+                if current == value:
+                    continue
+            item.update(key=flag, label=flag, value=value, shown=value or "on", kind="custom")
+        if item["key"] in seen:
+            continue
+        seen.add(item["key"])
+        if current is not None:
+            item.update(tick=False, why=f"You have {current}. Tick to replace it. " + item["why"])
+        good.append(item)
+    return good, bad

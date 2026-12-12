@@ -13,7 +13,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from .scanner import parse_name
+from .scanner import parse_name, is_helper
 
 BASE = "https://huggingface.co"
 REPO_RE = re.compile(r"^[A-Za-z0-9][\w.-]*/[A-Za-z0-9][\w.-]*$")
@@ -47,7 +47,7 @@ def repo_info(repo: str) -> dict:
     with _open(f"{BASE}/api/models/{_check(repo)}?blobs=true") as r:
         data = json.load(r)
     quants: dict[str, list] = {}
-    projectors = []
+    projectors, helpers = [], []
     for item in data.get("siblings", []):
         name, size = item.get("rfilename", ""), item.get("size") or 0
         if not name.lower().endswith(".gguf") or ".." in name or name.startswith("/") or "\\" in name or ":" in name:
@@ -55,12 +55,15 @@ def repo_info(repo: str) -> dict:
         leaf = name.rsplit("/", 1)[-1]
         if leaf.lower().startswith("mmproj"):
             projectors.append({"name": name, "size": size})
+        elif is_helper(name):
+            helpers.append({"quant": "draft helper: " + leaf[:-5], "files": [{"name": name, "size": size}], "size": size,
+                            "helper": True})
         else:
             quants.setdefault(parse_name(leaf)[1], []).append({"name": name, "size": size})
     projectors.sort(key=lambda p: (0 if re.search(r"(?<!B)F16", p["name"], re.I) else 1, p["name"]))
     rows = [{"quant": q, "files": sorted(f, key=lambda x: x["name"]), "size": sum(x["size"] for x in f)}
             for q, f in quants.items()]
-    return {"repo": repo, "sha": data.get("sha") or "main", "quants": sorted(rows, key=lambda x: x["size"]),
+    return {"repo": repo, "sha": data.get("sha") or "main", "quants": sorted(rows, key=lambda x: x["size"]) + sorted(helpers, key=lambda x: x["size"]),
             "mmproj": projectors[0] if projectors else None}
 
 
@@ -89,7 +92,7 @@ class Download:
         row = next((q for q in info["quants"] if q["quant"] == quant), None)
         if not row:
             raise ValueError("That quant is not in this repository.")
-        files = row["files"] + ([info["mmproj"]] if info["mmproj"] else [])
+        files = row["files"] + ([info["mmproj"]] if info["mmproj"] and not row.get("helper") else [])
         folder = snapshot_dir(models_dir, repo, info["sha"])
         folder.mkdir(parents=True, exist_ok=True)
         total = sum(f["size"] for f in files)

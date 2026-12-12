@@ -1,7 +1,7 @@
 """Roles (switchable prompts), what the agent remembers, and the context settings."""
 from __future__ import annotations
 
-from core import configurator, lessons, permissions, roles, unsloth
+from core import lessons, permissions, roles
 
 
 def roles_get(app, req):
@@ -47,6 +47,8 @@ def memory_post(app, req):
         lessons.add_note(app.base, b["add_note"])
     if b.get("delete"):
         lessons.delete(app.base, str(b["delete"].get("kind")), int(b["delete"].get("index", -1)))
+    if b.get("toggle"):
+        lessons.toggle(app.base, str(b["toggle"].get("text", "")), b["toggle"].get("on") is True)
     if "plan" in b:
         lessons.set_plan(app.base, str(b["plan"]))
     if "trim_at" in b:
@@ -56,43 +58,5 @@ def memory_post(app, req):
     return _memory(app)
 
 
-def configure(app, req):
-    """Suggestions for one model on this computer (nothing is changed until Apply)."""
-    from . import api as main
-    found = app.find_quant(str(req["query"].get("quant", "")))
-    if not found:
-        raise ValueError("Pick a model on the left first.")
-    try:
-        tokens = unsloth.last_tokens(str(found[1]["path"]))
-        note = ""
-    except ValueError as exc:
-        tokens, note = None, str(exc)
-    out = configurator.suggest(found[0], found[1], main.ALL_CATALOG, tokens)
-    return dict(out, note=note)
-
-
-def configure_apply(app, req):
-    from . import api as main
-    key = str(req["body"].get("quant", ""))
-    chosen = req["body"].get("items") or []
-    mc = app.model_config
-    data = mc._data()
-    scope = data.setdefault("quants", {}).setdefault(key, {})
-    custom = (mc.get_value("custom", key) or "").split()
-    ids = {e["id"]: e for e in main.ALL_CATALOG}
-    for item in chosen:
-        if item.get("kind") == "setting" and item.get("key") in ids:
-            scope[item["key"]] = main.clean(ids[item["key"]], item["value"])
-        elif item.get("kind") == "custom" and str(item.get("key", "")).startswith("-"):
-            if item["key"] in custom:
-                i = custom.index(item["key"])
-                del custom[i:i + (2 if i + 1 < len(custom) and not custom[i + 1].startswith("-") else 1)]
-            custom += [item["key"]] + ([unsloth._quote(str(item["value"]))] if item.get("value") else [])
-    mc._save(data)
-    if custom:
-        mc.set_value("custom", key, " ".join(custom), main.ALL_CATALOG)
-    return {"ok": True, "count": len(chosen)}
-
-
-ROUTES = {("GET", "/api/configure"): configure, ("POST", "/api/configure/apply"): configure_apply, ("GET", "/api/roles"): roles_get, ("POST", "/api/roles"): roles_post, ("GET", "/api/prompt/preview"): preview,
+ROUTES = {("GET", "/api/roles"): roles_get, ("POST", "/api/roles"): roles_post, ("GET", "/api/prompt/preview"): preview,
           ("GET", "/api/memory"): memory_get, ("POST", "/api/memory"): memory_post}

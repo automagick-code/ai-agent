@@ -27,8 +27,8 @@ class LogicTest(unittest.TestCase):
         self.assertEqual(args, ["--cache-type-k", "q8_0", "--cache-type-v", "q8_0"])
 
     def test_on_off(self):
-        args, _ = build_args(ALL, [("m", {"cache_prompt": False, "metrics": True, "offline": False})])
-        self.assertEqual(sorted(args), ["--metrics", "--no-cache-prompt"])
+        args, _ = build_args(ALL, [("m", {"cache_prompt": False, "offline": True})])
+        self.assertEqual(sorted(args), ["--no-cache-prompt", "--offline"])
 
     def test_bad_values_are_refused(self):
         for key, value in [("top_p", 2), ("ctx_size", "lots"), ("reasoning", "maybe")]:
@@ -37,11 +37,6 @@ class LogicTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             clean(BY_ID["ctx_size"], 9000, {"context_length": 8000})
         self.assertEqual(clean(BY_ID["gpu_layers"], "auto"), "auto")
-
-    def test_router_settings_inactive_for_single_model(self):
-        layers = [("m", {"models_max": 2})]
-        self.assertEqual(build_args(ALL, layers)[0], [])
-        self.assertEqual(build_args(ALL, layers, context={"mode": "router"})[0], ["--models-max", "2"])
 
     def test_custom_wins_and_keeps_windows_paths(self):
         args, warnings = build_args(ALL, [("m", {"ctx_size": 4096})], "-c 100")

@@ -10,7 +10,7 @@ from core import (agent_loop, agent_tools, approvals, chat, context_budget, gpu,
 def _trim(app, port, ctx, tools: bool):
     s = app.settings.load()
     start = min(max(int(s.get("trim_at") or 70), 30), 95) / 100
-    summary = summarize.make(port, roles.read(app.base, "Compressor")) if s.get("trim_mode") == "summarize" else None
+    summary = summarize.make(port, roles.read(app.base, "Compressor"), ctx) if s.get("trim_mode") == "summarize" else None
     return lambda msgs, specs: context_budget.fit(msgs, specs, ctx, start, keep_first=tools, summarize=summary)
 
 

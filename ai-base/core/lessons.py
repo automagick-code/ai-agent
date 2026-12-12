@@ -38,7 +38,8 @@ class Tracker:
 
 def get(base: Path) -> dict:
     data = _store(base).load()
-    return {"lessons": data.get("lessons") or [], "plan": data.get("plan") or "", "notes": data.get("notes") or []}
+    return {"lessons": data.get("lessons") or [], "plan": data.get("plan") or "", "notes": data.get("notes") or [],
+            "off": data.get("off") or []}
 
 
 def ensure_notes(base: Path, project) -> None:
@@ -65,6 +66,12 @@ def delete(base: Path, kind: str, index: int) -> None:
         _store(base).update(**{kind: items})
 
 
+def toggle(base: Path, text: str, on: bool) -> None:
+    """A switched-off note or lesson is kept but not sent to the model."""
+    off = [x for x in get(base)["off"] if x != text]
+    _store(base).update(off=off if on else off + [text])
+
+
 def set_plan(base: Path, plan: str) -> str:
     _store(base).update(plan=str(plan)[:2000])
     return "Plan saved."
@@ -73,6 +80,9 @@ def set_plan(base: Path, plan: str) -> str:
 def note(base: Path) -> str:
     data = _store(base).load()
     text = ""
+    off = set(data.get("off") or [])
+    for kind in ("notes", "lessons"):
+        data[kind] = [x for x in data.get(kind) or [] if x not in off]
     if data.get("notes"):
         text += "\nThings to remember:\n" + "\n".join("- " + x for x in data["notes"][-20:])
     if data.get("lessons"):
