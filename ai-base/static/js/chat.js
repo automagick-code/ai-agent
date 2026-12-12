@@ -113,12 +113,12 @@ function node(m) {
     body.push(h("details", { class: "tool-use" + (t.ok ? "" : " failed") },
       h("summary", {}, `${t.ok ? "🔧" : "⚠"} ${t.name} ${t.detail}`), h("div", { class: "think-text" }, t.result)));
   }
-  if (m.reasoning) body.push(h("details", { class: "think", open: !m.content && !m.error }, h("summary", {}, "Thinking"), h("div", { class: "think-text" }, m.reasoning)));
+  if (m.reasoning) body.push(h("details", { class: "think", open: !m.folded }, h("summary", { onclick: (e) => { m.folded = e.currentTarget.parentElement.open; saveChats(); } }, "Thinking"), h("div", { class: "think-text" }, m.reasoning)));
   if (m.content) body.push(h("div", { class: "text" }, m.content));
   if (m.ask) body.push(askCard(m));
   if (m.error) body.push(h("div", { class: "error" }, m.error));
   if (!body.length) body.push(h("div", { class: "muted" }, "…"));
-  return h("div", { class: "msg " + m.role }, h("div", { class: "role" }, m.role === "user" ? "You" : "Model"), body);
+  return h("div", { class: "msg " + m.role }, h("div", { class: "role" }, (m.role === "user" ? "You" : "Model") + (m.time ? " · " + new Date(m.time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "")), body);
 }
 
 function askCard(m) {
@@ -150,9 +150,9 @@ async function send() {
   if (!text || !ready) return;
   if (!active()) newChat();
   const c = active();
-  c.messages.push({ role: "user", content: text });
+  c.messages.push({ role: "user", content: text, time: Date.now() });
   if (c.title === "New chat") c.title = text.slice(0, 40);
-  const reply = { role: "assistant", content: "", reasoning: "" };
+  const reply = { role: "assistant", content: "", reasoning: "", time: Date.now() };
   c.messages.push(reply);
   $("input").value = "";
   $("input").style.height = "auto";

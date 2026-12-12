@@ -72,6 +72,5 @@ def flags(text: str, repo: str) -> list[dict]:
 def ideas(repo: str, **how) -> tuple[list[dict], str]:
     url, text = find(repo, **how)
     out = [dict(i, source="Unsloth's guide", why="Unsloth's run command for this model." + (
-        " Changes how replies are worded, so it is left unticked." if i["flag"] in SAMPLING else ""),
-        tick=i["flag"] not in SAMPLING) for i in flags(text, repo)]
+        " This is their setting for thinking on." if i["flag"] in SAMPLING else "")) for i in flags(text, repo)]
     return out, url

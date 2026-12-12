@@ -1,7 +1,6 @@
 {
- "reasoning_format": "Controls how reasoning/thinking tags are parsed and displayed in chat responses. Some models (like o1-style reasoning models) output their \"thinking\" process inside special tags like <think>...</think>. This flag controls whether those tags are shown, hidden, or formatted differently.",
- "reasoning": "Enables reasoning/thinking mode in chat — when the model is asked to solve a complex problem, it first shows its step-by-step thinking process before giving the final answer. Similar to how OpenAI's o1 models work. Useful for math, coding, and logic problems.",
- "reasoning_effort": "Sets the effort level for reasoning/thinking — controls how much time/depth the model spends on its thinking process. Higher values produce more thorough reasoning but use more tokens; lower values are faster but may skip steps.",
- "reasoning_budget": "Sets a token budget (limit) for the reasoning/thinking phase. The model will stop thinking after using this many tokens, even if it has not fully resolved the problem. Useful for controlling costs or response time on long reasoning tasks.",
- "reasoning_preserve": "Controls whether the model's full reasoning trace (step-by-step thinking) is preserved in the conversation history. When enabled, future messages can reference earlier reasoning; when disabled, only the final answer is kept to save context space."
+ "reasoning": "Whether the model thinks before answering.\nauto: what the model normally does. on: better on hard problems, slower, uses context. off: quick answers.",
+ "reasoning_effort": "How hard to think, for models that support levels (minimal to max). default = the model's own.\nNeeds: Reasoning not off. Ignored by models without levels.",
+ "reasoning_budget": "Most tokens the model may spend thinking. -1 = no limit, 0 = stop thinking at once.\nNeeds: Reasoning not off.",
+ "reasoning_preserve": "Keeps earlier thinking in the chat history, not only the last reply's. Uses more context. Only works with models that support it."
 }

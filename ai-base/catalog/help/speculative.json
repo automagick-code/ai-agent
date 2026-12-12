@@ -1,10 +1,10 @@
 {
- "spec_default": "Enables default speculative decoding configuration — turns on speculative decoding with sensible defaults (usually ngram-based without a separate draft model). This is the easiest way to get speculative decoding working without specifying individual parameters.",
- "spec_type": "Selects which speculative decoding method to use: ngram (pattern matching without a draft model), mod (modded draft model), k (k-varying), or auto (let llama.cpp decide). Different methods have different speed/quality tradeoffs.",
- "spec_draft_model": "Specifies a separate \"draft\" model used for speculative decoding — a technique where a smaller model quickly generates candidate tokens, and the main model verifies them in parallel. The draft model must be the same architecture as the main model but can be much smaller (e.g., 0.5B vs 7B).",
- "spec_draft_ngl": "Sets how many layers of the draft model are loaded onto the GPU. More layers = faster speculative decoding but more VRAM used. Usually set this as high as your GPU allows for the draft model.",
- "spec_draft_n_max": "Sets the maximum number of tokens the draft model can generate before the main model takes over. Higher values allow more speculation (more speedup if accepted) but risk wasting computation on rejected tokens.",
- "spec_draft_n_min": "Sets the minimum number of tokens the draft model must generate. Prevents the draft from generating too few tokens, which would reduce the benefit of speculative decoding.",
- "spec_ngram_mod_n_min": "Sets the minimum number of n-gram tokens for the modded n-gram method. N-grams are repeated sequences found in the prompt — longer minimum lengths catch more meaningful patterns but may miss short ones.",
- "spec_ngram_mod_n_max": "Sets the maximum number of n-gram tokens for the modded method. Limits how long a pattern can be before it is ignored. Shorter max lengths are faster but may miss useful context."
+ "spec_default": "A ready-made llama.cpp speculative setup. Leave OFF if you choose a Speculative type yourself; you do not need both.",
+ "spec_type": "Speculative decoding: something cheap guesses the next words and the model checks them. Faster replies, same answers.\nnone: off.\ndraft-mtp: helper built into the model (Qwen4). Needs no draft file.\ndraft-dflash / draft-eagle3 / draft-simple: need a matching Draft model file.\nngram-mod and other ngram-: no file, guesses by copying text already seen, good when rewriting code.\nSeveral can be listed with commas.",
+ "spec_draft_model": "The helper model file for draft-dflash, draft-eagle3 or draft-simple. Leave empty for draft-mtp (when built in) and for ngram types.",
+ "spec_draft_ngl": "How many layers of the draft model go on the graphics card. auto is fine.\nNeeds: a Draft model.",
+ "spec_draft_n_max": "Most words guessed at a time. More helps only if guesses are usually right. Unsloth uses 2 for Qwen4.\nNeeds: a draft- speculative type.",
+ "spec_draft_n_min": "Do not bother checking guesses shorter than this. 0 is fine.\nNeeds: a draft- speculative type.",
+ "spec_ngram_mod_n_min": "Shortest copied guess.\nOnly used when Speculative type includes ngram-mod.",
+ "spec_ngram_mod_n_max": "Longest copied guess.\nOnly used when Speculative type includes ngram-mod."
 }

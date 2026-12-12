@@ -26,7 +26,7 @@ class Update7Tests(unittest.TestCase):
         self.assertEqual(got["spec_type"], ("draft-mtp", True))
         self.assertEqual(got["spec_draft_n_max"], ("2", True))
         self.assertEqual(got["load_mode"], ("mmap", True))
-        self.assertEqual(got["top_k"], ("20", False))
+        self.assertEqual(got["top_k"], ("20", True))
         self.assertNotIn("presence_penalty", got)
 
     def test_fit_report(self):

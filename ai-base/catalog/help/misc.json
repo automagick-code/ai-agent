@@ -1,5 +1,5 @@
 {
- "offline": "Forces the server to use only models already downloaded to your local cache. It will never try to download anything from the internet, even if you specify a model that is not cached. Useful for air-gapped machines or when you want to prevent accidental network calls.",
- "docker_repo": "Specifies a Docker Hub repository containing a model. Used when running llama.cpp inside a Docker container that pulls models from Docker registries instead of local files. Rarely needed outside Docker setups.",
- "tts_voice": "Specifies which voice to use for TTS audio generation. Some models support multiple voice styles (e.g., male/female, different accents). The available voices depend on the specific model you are using."
+ "offline": "Stops llama-server from downloading anything. Models already on disk load as usual.",
+ "docker_repo": "Downloads the model from Docker's model store. Not used by this app.",
+ "tts_voice": "Voice name for text-to-speech models only."
 }

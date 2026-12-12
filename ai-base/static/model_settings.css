@@ -116,3 +116,17 @@
 .ms-key span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; background: currentColor; }
 .ms-key .k-set { color: var(--v-set); } .ms-key .k-template { color: var(--v-template); }
 .ms-key .k-gguf { color: var(--v-gguf); } .ms-key .k-llama { color: var(--v-llama); }
+
+.ms-row.src-template .ms-label { color: var(--v-template); }
+.ms-row.src-template .ms-switch input:checked + span { background: var(--v-template-line); }
+.ms-row.src-llama .ms-switch input:checked + span, .ms-row.src-gguf .ms-switch input:checked + span { background: var(--v-gguf); }
+.ms-right { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.ms-reset { background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; }
+.ms-reset:hover { color: var(--text); }
+.ms-help, .ms-from { white-space: pre-line; }
+.ms-from { margin-top: 6px; }
+.ms-slider { width: 80px; }
+#msRows > button { align-self: flex-start; margin-top: 14px; flex: none; }
+.ms-row .ms-slider-wrap input.ms-slider { width: 80px; flex: none; min-width: 0; }
+.ms-row.src-template input.ms-slider { accent-color: var(--v-template-line); }
+.ms-row.src-llama input.ms-slider { accent-color: var(--v-gguf); }

@@ -9,10 +9,10 @@ import { dropdown } from "./dropdown.js";
 // below = the value the layer underneath would give (null = llama.cpp's own default).
 export function origin(entry, v, isQuant, info) {
   const below = isQuant ? v?.app_raw ?? null : null;
-  if (isQuant && v?.quant_raw != null) return { value: v.quant_raw, kind: "set", from: "set here (this quant)", below };
+  if (isQuant && v?.quant_raw != null) return { value: v.quant_raw, kind: "set", own: true, from: "set here (this quant)", below };
   if (v?.app_raw != null) {
     return isQuant ? { value: v.app_raw, kind: "template", from: "Default template (all models)", below }
-      : { value: v.app_raw, kind: "set", from: "set here (all models)", below };
+      : { value: v.app_raw, kind: "template", own: true, from: "Default template (all models)", below };
   }
   if (v?.source?.startsWith("environment")) return { value: null, kind: "llama", from: v.source, below };
   const fact = info?.[entry.max_from];
@@ -36,7 +36,7 @@ function control(entry, o, save) {
     const num = h("span", {}, start + "%");
     bar.oninput = () => { num.textContent = bar.value + "%"; };
     bar.onchange = () => save(String(bar.value));
-    return h("span", { class: "ms-slider-wrap" }, bar, num, o.value != null ? h("button", { class: "link", type: "button", title: "Back to default", onclick: () => save("") }, "↺") : "");
+    return h("span", { class: "ms-slider-wrap" }, bar, num, "");
   }
   const real = o.value != null ? show(o.value) : o.fact ? String(o.fact) : entry.default_text;
   if (entry.type === "choice") {
@@ -58,14 +58,12 @@ document.addEventListener("click", (e) => { if (!e.target.closest(".ms-row")) cl
 
 // save(value) stores it; value "" means: back to the default.
 export function settingRow(entry, o, v, modelInfo, save) {
-  const others = [];
-  if (o.kind !== "template" && v?.app_raw != null) others.push("template " + show(v.app_raw));
-  if (o.kind !== "gguf" && modelInfo?.[entry.max_from] != null) others.push("file says " + modelInfo[entry.max_from]);
-  if (o.kind !== "llama") others.push("llama.cpp: " + entry.default_text);
-  const pop = h("div", { class: "ms-pop hidden" },
-    "From: ", h("span", { class: "ms-from" }, o.from),
-    others.length > 0 ? [h("br"), "Others: ", h("span", {}, others.join(" · "))] : "");
-  const help = h("div", { class: "ms-pop hidden" }, entry.help, h("code", {}, entry.flag));
+  const lines = ["Now: " + o.from, "llama.cpp default: " + entry.default_text];
+  if (o.kind !== "template" && v?.app_raw != null) lines.push("Default template: " + show(v.app_raw));
+  if (o.kind !== "gguf" && modelInfo?.[entry.max_from] != null) lines.push("The model file says: " + modelInfo[entry.max_from]);
+  const help = h("div", { class: "ms-pop hidden" }, h("div", { class: "ms-help" }, entry.help),
+    h("div", { class: "ms-from" }, lines.join("\n")), h("code", {}, entry.flag));
+  const reset = o.own ? h("button", { class: "ms-reset", type: "button", title: "Back to default", onclick: () => submit("") }, "↺") : "";
   const error = h("div", { class: "ms-error hidden" });
   const toggle = (pop) => () => { closePops(pop); pop.classList.toggle("hidden"); };
   const submit = (value) => save(value).catch((e) => {
@@ -76,8 +74,7 @@ export function settingRow(entry, o, v, modelInfo, save) {
   return h("div", { class: `ms-row src-${o.kind}`, "data-id": entry.id },
     h("div", { class: "ms-name" },
       h("span", { class: "ms-label" }, entry.label),
-      h("button", { class: "ms-icon", type: "button", title: "Where this value comes from", onclick: toggle(pop) }, "i"),
       h("button", { class: "ms-icon", type: "button", title: "What is this?", onclick: toggle(help) }, "?")),
-    h("div", { class: "ms-ctrl" + (isSwitch ? "" : " pill") }, control(entry, o, submit)),
-    pop, help, error);
+    h("div", { class: "ms-right" }, reset, h("div", { class: "ms-ctrl" + (isSwitch ? "" : " pill") }, control(entry, o, submit))),
+    help, error);
 }
