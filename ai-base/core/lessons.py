@@ -8,7 +8,7 @@ from . import memo
 from .store import JsonStore
 
 KEEP, SHOW = 40, 6
-KIND = {"notes": "constraint", "lessons": "lesson"}      # how each list is filed in memory
+KIND = {"notes": "constraint", "lessons": "lesson", "findings": "project_fact"}      # how each list is filed in memory
 
 
 def _store(base: Path) -> JsonStore:
@@ -56,7 +56,7 @@ def get(base: Path) -> dict:
     _migrate(base)
     data = _store(base).load()
     lists = {kind: [m["value"] for m in memo.items(base, KIND[kind])] for kind in KIND}
-    return dict(lists, plan=data.get("plan") or "", off=data.get("off") or [])
+    return dict(lists, plan=data.get("plan") or "", off=data.get("off") or [], pins=data.get("pins") or [])
 
 
 def ensure_notes(base: Path, project) -> None:
@@ -88,10 +88,50 @@ def delete(base: Path, kind: str, index: int) -> None:
         memo.remove(found[index]["id"])
 
 
+def edit(base: Path, kind: str, index: int, text: str) -> None:
+    text = " ".join(str(text).split())[:500]
+    found = memo.items(base, KIND.get(kind, ""))
+    if not text or not 0 <= index < len(found):
+        raise ValueError("Nothing to change.")
+    old = found[index]["value"]
+    memo.remove(found[index]["id"])
+    memo.add(base, KIND[kind], text)
+    data = _store(base).load()
+    for flag in ("off", "pins"):                      # ticks follow the new wording
+        _store(base).update(**{flag: [text if x == old else x for x in data.get(flag) or []]})
+
+
+def _flag(base: Path, name: str, text: str, on: bool) -> None:
+    rest = [x for x in get(base)[name] if x != text]
+    _store(base).update(**{name: rest + [text] if on else rest})
+
+
 def toggle(base: Path, text: str, on: bool) -> None:
     """A switched-off note or lesson is kept but not sent to the model."""
-    off = [x for x in get(base)["off"] if x != text]
-    _store(base).update(off=off if on else off + [text])
+    _flag(base, "off", text, not on)
+
+
+def pin(base: Path, text: str, on: bool) -> None:
+    """A pinned entry is always sent and never cleaned up."""
+    _flag(base, "pins", text, on)
+
+
+def cleanup(base: Path, apply: bool) -> list[str]:
+    """Repeats, and old unpinned lessons and findings. Returns them; removes them when apply."""
+    pins, doomed = set(get(base)["pins"]), []
+    for kind, keep in (("notes", None), ("lessons", 20), ("findings", 30)):
+        seen, kept = set(), 0
+        for item in reversed(memo.items(base, KIND[kind])):        # newest first
+            same = " ".join(re.findall(r"\w+", item["value"].lower()))
+            if item["value"] not in pins and (same in seen or (keep is not None and kept >= keep)):
+                doomed.append(item)
+            else:
+                kept += 1
+            seen.add(same)
+    if apply:
+        for item in doomed:
+            memo.remove(item["id"])
+    return [d["value"] for d in doomed]
 
 
 def set_plan(base: Path, plan: str) -> str:
@@ -105,12 +145,16 @@ def note(base: Path, job: str | None = None) -> str:
     off = set(data["off"])
     notes = [x for x in data["notes"] if x not in off]
     lessons = [x for x in data["lessons"] if x not in off]
+    pinned = [x for x in data["lessons"] + data["findings"] if x in data["pins"] and x not in off]
     lessons = lessons[-SHOW:] if job is None else memo.related(lessons, job, SHOW)
+    lessons = [x for x in lessons if x not in pinned]
     text = ""
     if notes:
         text += "\nThings to remember:\n" + "\n".join("- " + x for x in notes[-20:])
     if lessons:
         text += "\nLessons from earlier commands:\n" + "\n".join("- " + x for x in lessons)
+    if pinned:
+        text += "\nPinned:\n" + "\n".join("- " + x for x in pinned)
     if data["plan"]:
         text += ("\nYour saved plan (ignore it if the user has moved to something else):\n" + data["plan"])
     return text

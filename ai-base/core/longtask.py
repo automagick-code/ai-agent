@@ -1,4 +1,5 @@
 """LongTask — remembers goals, tasks and findings across API calls."""
+import re
 import sys
 from pathlib import Path
 _am = str(Path(__file__).resolve().parents[2])
@@ -9,10 +10,15 @@ from agent_memory import context, continuation, db, tasks
 from . import memo
 from . import longmemory
 
+_CARRY_ON = {"continue", "go", "go on", "keep going", "resume", "yes", "ok", "finish", "carry on"}
+_LIST_WORDS = re.compile(r"\b(tasks?|plan|steps?|goal|then|roadmap)\b", re.IGNORECASE)
 _NOTE_MARKER = "__NOTE__"
 
 
 class LongTask:
+    request = ""                                  # the user's newest message
+    on_new_goal = staticmethod(lambda goal_id: None)
+
     def __init__(self, db_path):
         self._file = Path(db_path)
         db.set_path(db_path)
@@ -71,7 +77,11 @@ class LongTask:
         if not titles:
             raise ValueError("Give make_tasks a list of short text titles.")
         if self.state()["tasks"]:
-            raise ValueError("The task list already exists. Work on the [NOW] task, then call finish_task.")
+            # a list made for an earlier message makes way for the new job; otherwise keep it
+            if not self.request or self.carry_on() or self.request == self.title:
+                return "The task list already exists. Carry on with it:\n" + self.note()
+            self.start(self.request)
+            self.on_new_goal(self.goal_id)
         for i, t in enumerate(titles):
             tasks.add_task(self._goal_id, t, priority=len(titles) - i)
         with db.conn() as c:
@@ -104,6 +114,23 @@ class LongTask:
             return False  # goal exists but no tasks yet — need to plan
         return all(r["status"] == "done" for r in rows)
 
+    def carry_on(self) -> bool:
+        return self.request.strip().lower().rstrip(".!") in _CARRY_ON
+
+    def wants_list(self) -> bool:
+        """Is this message a job that needs a task list? A plain request is just done."""
+        text = self.request
+        return (not text or len(text) > 400 or bool(_LIST_WORDS.search(text))
+                or len(re.findall(r"(?m)^\s*(?:\d+[.)]|[-*])\s", text)) >= 3)
+
+    def unfinished(self) -> str:
+        """A reminder for a model that stops while tasks are still open ("" if none are)."""
+        left = [t["title"] for t in self.state()["tasks"] if t["status"] != "done"]
+        if not left:
+            return ""
+        return ("[check] Still open: " + "; ".join(left) + ". For each one that is already done, call finish_task now. "
+                "If you are waiting for the user or cannot finish, say why.")
+
     # ---------- note -----------------------------------------------
 
     def note(self) -> str:
@@ -116,7 +143,8 @@ class LongTask:
                 (self._goal_id,),
             ).fetchall()]
         if not rows:
-            lines.append(f"{_NOTE_MARKER} make_tasks first")
+            lines.append(f"{_NOTE_MARKER} " + ("make_tasks first" if self.wants_list() else
+                                               "no task list needed: just do it and answer."))
         for row in rows:
             if row["status"] == "done":
                 lines.append(f"[DONE] {row['title']} -> {row.get('result_summary', '')}")
@@ -136,7 +164,7 @@ class LongTask:
         # 1. find the newest user-message index (the request being worked on)
         user_idx = None
         for i, m in reversed(list(enumerate(messages))):
-            if m.get("role") == "user":
+            if m.get("role") == "user" and not str(m.get("content", "")).startswith("[check]"):
                 user_idx = i
                 break
         if user_idx is None:

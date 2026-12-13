@@ -62,9 +62,10 @@ def stuck(messages: list, call: dict, error: str) -> str:
 
 def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], str],
         max_tokens: int | None = None, gate: Callable | None = None, ctx: int | None = None,
-        fit: Callable | None = None) -> Iterator[dict[str, Any]]:
+        fit: Callable | None = None, unfinished: Callable[[], str] | None = None) -> Iterator[dict[str, Any]]:
     messages = list(messages)
     failures: dict[str, int] = {}
+    worked, nudges = False, 0
     while True:     # no round limit: long jobs run until done, stopped by the user, or stuck
         messages = fit(messages, specs) if fit else messages
         body = {"messages": messages, "stream": True, "tools": specs, "stream_options": {"include_usage": True}}
@@ -78,7 +79,14 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 text += event["text"]
             yield dict(event, ctx=ctx) if event["type"] == "usage" else event
         if not calls:
-            return
+            reminder = unfinished() if unfinished and worked and nudges < 2 else ""
+            if not reminder:
+                return
+            nudges += 1
+            messages += [{"role": "assistant", "content": text}, {"role": "user", "content": reminder}]
+            yield {"type": "content", "text": "\n\n"}
+            continue
+        worked = True
         asked = [dict(calls[i], id=calls[i]["id"] or f"call_{len(messages)}_{i}") for i in sorted(calls)]
         messages.append({"role": "assistant", "content": text, "tool_calls": [
             {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["arguments"] or "{}"}}
@@ -101,6 +109,8 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 result, ok = execute(c["name"], args), True
             except Exception as exc:          # a broken tool must never end the reply
                 result, ok = f"ERROR: {exc}", False
+            if ok and c["name"] == "finish_task":
+                nudges = 0
             args = args if isinstance(args, dict) else {}
             detail = str(args.get("plan") or args.get("command") or args.get("path") or args.get("query") or args.get("url") or args.get("text") or "")
             yield {"type": "tool", "name": c["name"], "detail": detail[:200], "ok": ok, "result": result[:600]}

@@ -19,7 +19,7 @@ def _spec(name: str, description: str, required: str, **props: str) -> dict:
 
 MAKE_TASKS = _spec(
     "make_tasks",
-    "Create the first list of tasks for this long goal.",
+    "Make a task list. Only for jobs with 3 or more separate steps, or when the user asks for tasks.",
     "tasks",
     tasks="array",
 )
@@ -35,7 +35,7 @@ FINISH_TASK = _spec(
 def wrap(task, specs: list, execute, fit) -> tuple:
     """Return (specs, execute, fit) that add make_tasks / finish_task."""
     # build new specs: old tools plus the two long-task tools
-    specs = list(specs) + [MAKE_TASKS, FINISH_TASK]
+    specs = list(specs) + ([MAKE_TASKS] if task.wants_list() else []) + [FINISH_TASK]
 
     def execute_wrapper(name: str, args: dict) -> str:
         if name == "make_tasks":

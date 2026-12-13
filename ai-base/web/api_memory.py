@@ -49,6 +49,14 @@ def memory_post(app, req):
         lessons.delete(app.base, str(b["delete"].get("kind")), int(b["delete"].get("index", -1)))
     if b.get("toggle"):
         lessons.toggle(app.base, str(b["toggle"].get("text", "")), b["toggle"].get("on") is True)
+    if b.get("edit"):
+        lessons.edit(app.base, str(b["edit"].get("kind")), int(b["edit"].get("index", -1)), str(b["edit"].get("text", "")))
+    if b.get("pin"):
+        lessons.pin(app.base, str(b["pin"].get("text", "")), b["pin"].get("on") is True)
+    if b.get("cleanup"):
+        found = lessons.cleanup(app.base, b["cleanup"] == "apply")
+        if b["cleanup"] == "preview":
+            return dict(_memory(app), preview=found)
     if "plan" in b:
         lessons.set_plan(app.base, str(b["plan"]))
     if "trim_at" in b:
