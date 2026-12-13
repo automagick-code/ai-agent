@@ -109,4 +109,7 @@ tool: edit_file | C:\Users\Ghost\ai-agent\ai-base\tests\test_http.py | ok=True |
 tool: run_command | cd C:\Users\Ghost\ai-agent\ai-base && ..\python3152\python.exe -m unittest discover -s tests -t . -v 2>&1 | findstr /R "OK FAILED ERROR test_" | ok=True | test_approval (tests.test_agent.AgentTests.test_approval) ... ok test_commands (tests.test_agent.AgentTests.test_commands) ..
 tool: run_command | cd C:\Users\Ghost\ai-agent\ai-base && ..\python3152\python.exe -m unittest discover -s tasks -t . -v 2>&1 | findstr /R "OK FAILED ERROR test_" | ok=True | test_tools_are_added_and_others_pass_through (tasks.test_longmode.LongModeTests.test_tools_are_added_and_others_pass_through)
 finish: stop
-reply: Let me read START.md and H.md.Good. Task H: remove the reply length limit (max_tokens). Let me read the files involved:Now I understand. Task H: remove the reply length limit (max_tokens). Changes needed: 1. **api.py**: `chat()` → `max_tokens = None`; `save_settings()` → remove max_tokens 2. 
+reply: Let me read START.md and H.md.Good. Task H: remove the reply length limit (max_tokens). Let me read the files involved:Now I understand. Task H: remove the reply length limit (max_tokens). Changes needed: 1. **api.py**: `chat()` → `max_tokens = None`; `save_settings()` → remove max_tokens 2. ## 2026-12-13 04:59 UTC
+user: Read docs/START.md, then do docs/tasks/I.md, including the Finishing steps. Do not tick the ROADMAP.
+finish: stop
+reply: Let me read START.md and I.md.Good. Task I: update the Settings page's system prompt area — remove the "Max response tokens" row (already done in H), keep the system prompt textarea, and add a Save button that POSTs to `/api/settings`. Let me read the current files to see what's already there
