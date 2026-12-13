@@ -95,6 +95,9 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
             detail = str(args.get("plan") or args.get("command") or args.get("path") or args.get("query") or args.get("url") or args.get("text") or "")
             yield {"type": "tool", "name": c["name"], "detail": detail[:200], "ok": ok, "result": result[:600]}
             messages.append({"role": "tool", "tool_call_id": c["id"], "content": result})
+            if c["name"] == "ask_for_help" and ok:
+                yield {"type": "content", "text": result}
+                return
             if not ok:
                 key = c["name"] + c["arguments"]
                 failures[key] = failures.get(key, 0) + 1

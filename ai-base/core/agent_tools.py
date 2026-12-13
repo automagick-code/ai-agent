@@ -31,6 +31,7 @@ SPECS = [
     _spec("web", "web_fetch", "Read a web page.", "url", url="string"),
     _spec("plan", "remember", "Remember a lasting fact or preference for future chats.", "text", text="string"),
     _spec("plan", "plan", "Save your task list for a multi-step job; mark done items.", "plan", plan="string"),
+    _spec("plan", "ask_for_help", "Ask the user's helper model for help when stuck. Fill every field.", "step done happened tried code", step="string", done="string", happened="string", tried="string", code="string"),
 ]
 ACTION = {s["function"]["name"]: a for a, s in SPECS}
 
@@ -42,7 +43,7 @@ def specs(modes: dict) -> list[dict]:
 
 def gate(access: Access, name: str, args: dict) -> dict | None:
     """None = go ahead. A dict = ask the user first. ValueError = not allowed."""
-    if name in ("plan", "remember"):
+    if name in ("plan", "remember", "ask_for_help"):
         return None
     action = ACTION.get(name)
     if not action or access.modes[action] == "off":
@@ -118,6 +119,11 @@ def _search(folder: Path, text: str) -> str:
 def run(access: Access, name: str, args: dict) -> str:
     """Runs one tool call. Raises ValueError or OSError with a message the model can act on."""
     try:
+        if name == "ask_for_help":
+            from .help_request import build
+            text = build(str(args["step"]), str(args["done"]), str(args["happened"]),
+                         str(args["tried"]), str(args["code"]))
+            return "HELP REQUEST - show this, then stop:\n\n```text\n" + text + "\n```"
         if name == "web_search":
             return agent_web.search(str(args["query"]))[:LIMIT]
         if name == "web_fetch":
