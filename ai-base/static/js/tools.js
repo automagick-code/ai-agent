@@ -32,9 +32,7 @@ function draw(data, error = "") {
   const anyBox = h("input", { type: "checkbox" });
   anyBox.checked = data.any_folder;
   anyBox.onchange = () => save({ any_folder: anyBox.checked });
-  const longBox = h("input", { type: "checkbox" });
-  longBox.checked = data.long_task;
-  longBox.onchange = () => save({ long_task: longBox.checked });
+
   const add = async () => {
     try {
       const { path } = await api("/api/pick-folder", {});
@@ -52,6 +50,5 @@ function draw(data, error = "") {
     h("h1", {}, "Folders"),
     h("div", { class: "perm-card" }, folders,
       h("div", { class: "row" }, h("button", { class: "btn small", type: "button", onclick: add }, "＋ Add folder…"),
-        h("label", { class: "tool-row" }, anyBox, " Any folder on this PC"),
-        h("label", { class: "tool-row" }, longBox, " Long task (keep a task list)"))));
+        h("label", { class: "tool-row" }, anyBox, " Any folder on this PC")));
 }

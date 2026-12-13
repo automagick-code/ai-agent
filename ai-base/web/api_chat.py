@@ -1,7 +1,7 @@
 """System prompt routes, and the fixed API address with its request list."""
 from __future__ import annotations
 
-from core import apiproxy, prompts, reqlog
+from core import apiproxy, chatstore, prompts, reqlog
 from .api import ApiError
 
 
@@ -42,8 +42,23 @@ def requests_get(app, req):
     return {"url": f"http://127.0.0.1:{port}/", "items": reqlog.log.items()}
 
 
+def chats_get(app, req):
+    return {"chats": chatstore.load(app.base)}
+
+
+def chats_post(app, req):
+    b = req["body"]
+    chats = b.get("chats", [])
+    if not isinstance(chats, list):
+        raise ApiError(400, "chats must be a list")
+    chatstore.save(app.base, chats)
+    return {"ok": True}
+
+
 ROUTES = {
     ("GET", "/api/prompt"): prompt_get,
     ("POST", "/api/prompt"): prompt_post,
     ("GET", "/api/requests"): requests_get,
+    ("GET", "/api/chats"): chats_get,
+    ("POST", "/api/chats"): chats_post,
 }

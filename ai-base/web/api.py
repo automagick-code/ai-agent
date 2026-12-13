@@ -105,7 +105,7 @@ def chat(app, req):
         raise ApiError(409, "No model is ready. Load one on the Models page.")
     messages = chat_mod.validate_messages(req["body"].get("messages"))
     messages = [m for m in messages if m["role"] != "system"]
-    max_tokens = int(app.settings.load().get("max_tokens") or 0) or None
+    max_tokens = None
     try:
         port = api_chat.ensure_proxy(app)
     except ApiError:
@@ -130,8 +130,7 @@ def save_settings(app, req):
         raise ValueError("That models folder does not exist.")
     if server_path and not Path(server_path).is_file():
         raise ValueError("That llama-server file does not exist.")
-    max_tokens = _int(b, "max_tokens", 16, 131072, 4096)
-    app.settings.update(models_dir=models_dir, server_path=server_path, max_tokens=max_tokens)
+    app.settings.update(models_dir=models_dir, server_path=server_path)
     app.invalidate_scan()
     return get_settings(app, req)
 

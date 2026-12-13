@@ -10,7 +10,6 @@ export async function onShow() {
 function paint(d) {
   $("setModels").value = d.settings.models_dir || "";
   $("setServer").value = d.settings.server_path || "";
-  $("setMax").value = d.settings.max_tokens;
   $("setModelsHint").textContent = `In use: ${d.effective.models_dir}`;
   $("setServerHint").textContent = d.effective.server_path
     ? `In use: ${d.effective.server_path}`
@@ -24,7 +23,7 @@ async function save(e) {
   e.preventDefault();
   const msg = $("settingsMsg");
   try {
-    paint(await api("/api/settings", { models_dir: $("setModels").value, server_path: $("setServer").value, max_tokens: $("setMax").value }));
+    paint(await api("/api/settings", { models_dir: $("setModels").value, server_path: $("setServer").value }));
     msg.textContent = "Saved.";
   } catch (err) {
     msg.textContent = err.message;

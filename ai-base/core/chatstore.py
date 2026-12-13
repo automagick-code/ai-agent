@@ -1,0 +1,29 @@
+"""Save and load chats from a JSON file on disk."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+_MAX_CHATS = 30
+_PATH = Path("config") / "chats.json"
+
+
+def load(base: Path) -> list:
+    """Return a list of chat dicts.  [] on missing or broken file."""
+    p = base / _PATH
+    try:
+        raw = p.read_text(encoding="utf-8")
+        data = json.loads(raw)
+        if isinstance(data, list):
+            # Keep at most _MAX_CHATS entries
+            return data[:_MAX_CHATS]
+    except Exception:
+        pass
+    return []
+
+
+def save(base: Path, chats: list) -> None:
+    """Write *chats* (truncated to _MAX_CHATS) to disk."""
+    p = base / _PATH
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(chats[:_MAX_CHATS], ensure_ascii=False, indent=2), encoding="utf-8")

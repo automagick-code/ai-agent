@@ -114,10 +114,8 @@ class HttpTests(unittest.TestCase):
     def test_settings_validation_and_save(self):
         self.assertEqual(self.jcall("/api/settings", {"models_dir": "/no/such/dir"})[0], 400)
         self.assertEqual(self.jcall("/api/settings", {"server_path": "/no/such/file"})[0], 400)
-        self.assertEqual(self.jcall("/api/settings", {"models_dir": str(self.models), "max_tokens": 0})[0], 400)
-        status, data = self.jcall("/api/settings", {"models_dir": str(self.models), "max_tokens": 1024})
+        status, data = self.jcall("/api/settings", {"models_dir": str(self.models)})
         self.assertEqual(status, 200)
-        self.assertEqual(data["settings"]["max_tokens"], 1024)
         self.assertEqual(data["effective"]["models_dir"], str(self.models))
 
     def test_appearance_save_and_reject(self):

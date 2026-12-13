@@ -59,6 +59,7 @@ async function quit() {
 
 Object.values(views).forEach((v) => v.init?.(showView));
 apiPage.init();
+longbox.init();
 document.querySelectorAll(".nav-item").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
 // Apply saved zoom on first load.
 api("/api/settings").then((d) => {

@@ -1,11 +1,11 @@
-// Chat page. Conversations live in this browser's localStorage (guarded; the page works without it).
+// Chat page. Conversations live in the server, with localStorage as a fallback.
 import { api, sse, h, $ } from "./api.js";
 import { initPicker, pickerState } from "./model_picker.js";
 import { toHistory } from "./history.js";
 
 const KEY = "local-agent-chats-v1";
-let chats = loadChats();
-let activeId = chats[0]?.id || null;
+let chats = [];
+let activeId = null;
 let busy = false;
 let abort = null;
 let ready = false;
@@ -16,7 +16,17 @@ let currentServerState = { server: { key: "", state: "idle" } };
 function loadChats() {
   try { const v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
 }
-function saveChats() { try { localStorage.setItem(KEY, JSON.stringify(chats.slice(0, 50))); } catch { /* storage unavailable */ } }
+
+async function saveChats() {
+  // Trim if server would refuse (> 1.5 MB)
+  let data = JSON.stringify(chats.slice(0, 30));
+  while (data.length > 1_500_000 && chats.length > 1) {
+    chats.pop();
+    data = JSON.stringify(chats);
+  }
+  try { localStorage.setItem(KEY, JSON.stringify(chats)); } catch { /* */ }
+  try { await api("/api/chats", { chats: chats }); } catch { /* server save optional */ }
+}
 const active = () => chats.find((c) => c.id === activeId);
 
 async function loadRoles() {
@@ -26,7 +36,7 @@ async function loadRoles() {
   } catch { /* the page still works */ }
 }
 
-export function init(showView) {
+export async function init(showView) {
   nav = showView;
   $("promptEdit").onclick = () => showView("chat-settings");
   $("roleSelect").onchange = () => api("/api/roles", { name: $("roleSelect").value, select: true }).catch(() => {});
@@ -41,6 +51,14 @@ export function init(showView) {
   $("portChip").addEventListener("click", async () => {
     try { $("chatLogText").textContent = (await api("/api/log")).log || "(log is empty)"; $("logDialog").showModal(); } catch {}
   });
+  // Load chats from server; fall back to localStorage once
+  try {
+    const srv = await api("/api/chats");
+    chats = Array.isArray(srv.chats) && srv.chats.length ? srv.chats : loadChats();
+  } catch {
+    chats = loadChats();
+  }
+  activeId = chats[0]?.id || null;
   initPicker(showView);
   renderList();
   renderMessages();
@@ -155,6 +173,7 @@ async function send() {
   const c = active();
   c.messages.push({ role: "user", content: text, time: Date.now() });
   if (c.title === "New chat") c.title = text.slice(0, 40);
+  saveChats();
   const reply = { role: "assistant", content: "", reasoning: "", time: Date.now() };
   c.messages.push(reply);
   $("input").value = "";
@@ -186,7 +205,7 @@ async function send() {
       else if (ev.type === "content") reply.content += ev.text;
       else if (ev.type === "tool") (reply.tools ||= []).push({ ...ev, time: Date.now() });
       else if (ev.type === "finish" && ev.reason === "length") {
-        reply.error = "Stopped: reply length limit. Raise max reply length in Settings, or type continue.";
+        reply.error = "Stopped: the context is full. Type continue.";
       }
       else if (ev.type === "error") reply.error = ev.message;
       repaint(ev.type === "approve" || ev.type === "error");
