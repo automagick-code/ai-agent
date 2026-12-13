@@ -1,11 +1,16 @@
 # Memory system roadmap. Tick only after the user confirms it works.
 
-## Now (independent; one commit can hold all of them). Files in docs\tasks\
-- [x] A Fix long-task trim, remove leftover files
-- [x] B Show the Long task checkbox (check B after A)
-- [x] C Chats survive a restart
-- [x] D Model remembers tool steps; says why it stopped
-- [x] E Run log docs\last-run.md
+## First round (A-E done by the builder, not yet all confirmed by the user)
+- [ ] A Fix long-task trim, remove leftover files
+- [ ] B Show the Long task checkbox (check B after A)
+- [ ] C Chats survive a restart
+- [ ] D Model remembers tool steps; says why it stopped
+- [ ] E Run log docs\last-run.md
+## Fixes from testing (tick after the user confirms)
+- [ ] F Long task box on Chat screen, stays ticked
+- [ ] G Chats saved in a file
+- [ ] H No reply length limit
+- [ ] I Run log stops hiding errors
 ## Next: able to get help
 - [ ] M2 `ask_for_help` tool: "request help" shows a filled HELP.md request in a code block.
 - [ ] M3 After 3 identical failures the agent writes a help request instead of the BLOCKED error.

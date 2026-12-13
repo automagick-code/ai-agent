@@ -8,6 +8,7 @@ import * as modelSettings from "./model_settings.js";
 import * as chatSettings from "./chat_settings.js";
 import * as tools from "./tools.js";
 import * as apiPage from "./api_page.js";
+import * as longbox from "./longbox.js";
 
 const views = { chat, models, settings, "model-settings": modelSettings, "chat-settings": chatSettings, tools, memory };
 let state = null;

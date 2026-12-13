@@ -111,6 +111,8 @@ def options_post(app, req):
         app.settings.update(folders=folders)
     if "any_folder" in body:
         app.settings.update(any_folder=body["any_folder"] is True)
+    if "long_task" in body:
+        app.settings.update(long_task=body["long_task"] is True)
     if isinstance(body.get("permissions"), dict):
         merged = dict(permissions.modes(app.settings.load()), **body["permissions"])
         app.settings.update(permissions=permissions.modes({"permissions": merged}))
