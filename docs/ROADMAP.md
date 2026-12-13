@@ -1,36 +1,37 @@
-# Roadmap. Goals: GOALS.md. Spec: memorymanagement.txt. Tick only after the user confirms it works.
-Earlier work (A-I, M2-M13: chats, run log, tools, help request, task list, memory screen) is built.
-It was a checklist, not the spec; the steps below replace old M14-M16.
+# ROADMAP (2026-12-13). Design: docs/DESIGN.md. One step at a time. Tick only after the user confirms.
 
-## NOW: the memory system (all on agent_memory)
-- [ ] S1 Stop the mess: old "current plan" removed; task results no longer saved as memories (old ones
-  archived); keeps going until done, stopped by the user, or truly stuck; no self-close while idle.
-- [ ] S2 Prompt builder (spec 8, 9): Advanced switch; a fresh small prompt for every step: goal, task
-  tree, current and next step, failures, searched memories, last 5 exchanges, newest tool results.
-- [ ] S3 (built, to confirm; d by local model in LONG-1) Real memory (spec 6, 7): a) categories and scopes set when saving: preference always, tool fact
-  with its tool, project fact in its project; b) replace outdated facts, keep them marked old;
-  c) at the end of each task or turn the model picks what to keep (lesson, decision, fact), the rest
-  is archived; d) search tasks, events and memories with FTS5; e) Memory screen shows category, scope,
-  source; edit, archive, restore.
-- [ ] S4 (a-c built, to confirm; d: reader in LONG-1, screen later) Task tree and breadcrumbs (spec 5): a) subtasks to any depth with the path shown in every prompt;
-  b) side tasks (a bug) return to the parent; c) pause, switch, list and resume old goals, also after a
-  restart; d) load a roadmap file, keep it updated, show the whole tree on screen.
-- [ ] S5 Tools and protection (spec 11-13): a) each tool's limits and shell rules sent before use;
-  b) learn from a failed call and keep the working form; every change is versioned and can be rolled
-  back; c) important files and folders: marked (by it or by you), tied to the project, delete refused
-  with the reason; d) tool on/off and history screen.
-- [ ] S6 Getting unstuck: blocked state; try a fix, search the web for the error, write down what was
-  tried, put files back if it did not help; then ask for help with a filled prompt, or follow a given
-  workflow. Exact steps: decide with the user first.
-- [ ] S7 Acceptance: the spec 18 scenario, restarted halfway; then "research X, plan it, build it".
+## Rules for the builder (local model)
+Run the app in **Standard** memory while building (plain full context). Read DESIGN.md, then only your step.
+Write the test first (ai-base\tests). From ai-base run:
+`..\python3152\python.exe -m unittest discover -s tests -t . -v`  (same with `-s tasks`)
+Never use `-m unittest tests.name`: this Python does not find it. All pass: commit, push, list
+"Please check:", STOP. Same thing fails twice: find the cause, then docs\HELP.md.
 
-## NEXT: autonomy
-- [ ] Help requests sent to a stronger model (API key, set in the app) and the answer fed back.
-- [ ] The agent writes its own next prompt to the planner.
-- [ ] Model roles (planner, coder, memory, reviewer), autonomy levels, pause (spec 3.3, 4).
-- [ ] Cleanup page: preview, backup, delete only when you say (spec, retention section).
+## Steps
+- [ ] **R1 No more cutting** (core\promptbuild.py, its tests)
+  Advanced = full history and tool results, plus DESIGN prompt part 4 on a copy of the newest message.
+  Delete KEEP_STEPS / OLD_CHARS / TURN_CHARS cutting. core\context_budget.py still handles 70%, and
+  whatever it removes is named: "[removed: read_file db.py; read it again if needed]".
+  First fix agent_memory\search.py (test: tasks\test_search.py, SQL has too few bindings).
+  User check: a job needing two files reads each once.
+- [ ] **R2 Data items** (agent_memory\db.py, core\memo.py, core\lessons.py, core\agent_tools.py, longmode.py)
+  Add the two columns. A `memory` tool: add / update #id / drop #id, fields as in DESIGN. Prompt shows
+  items with IDs. `remember` becomes this tool. Standing rules added.
+  User check: "read X and remember how Y works" gives a short readable item; "correct it" updates the same ID.
+- [ ] **R3 Close a task** (core\longtask.py, longmode.py, lessons.py)
+  Forced question at task close; apply carry-up / drop / replace. Remove the automatic command lessons
+  (lessons.Tracker) and archive the old ones.
+  User check: after a 4-part job, Memory shows a few readable items, no command dumps.
+- [ ] **R4 Errors** (core\agent_loop.py, longtask.py)
+  Second failure of a tool opens the fix subtask and sends the DESIGN fix prompt.
+  User check: ask it to wait 10 seconds. It saves why `timeout /t` fails; in a new chat it is right first time.
+- [ ] **R5 Small context per subtask** (promptbuild.py)
+  Closing a subtask removes its raw results (notes stay). Before any cut, ask for notes.
+  User check: the same job passes with context set to 16k.
+- [ ] **R6 Screen** (static\js\memory.js, web\api_memory.py)
+  Edit, tick, delete goals and tasks; edit item type/keep; show when last sent; list likely duplicates.
 
-## LATER (still wanted)
-Better settings configuration writer (CONFIGURATOR.md); speed benchmark/tuner; full Model Hub page;
-project nicknames and file index; security reviewer; MCP; git; tool loader; browser-login sign-in;
-download and set up a model from Unsloth's notes; policy rules for tools.
+## After R6 (still wanted)
+Important-file protection; roadmap file loaded and shown as a tree; pause/switch/resume polish;
+restart-halfway test (spec 18); help sent to a stronger model by API; the agent writes its own prompts
+and decides whether to code a feature or hand it to the planner; earlier features (old ROADMAP "LATER").

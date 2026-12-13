@@ -41,16 +41,23 @@ def _search_words(c, words: list[str], limit: int) -> list[dict]:
 
     # --- Tasks ---
     task_conds_list = []
-    task_params = []
+    task_where_params = []
     for w in words:
         task_conds_list.append("(LOWER(t.title) LIKE ? OR LOWER(t.result_summary) LIKE ?)")
-        task_params.extend([f"%{w}%", f"%{w}%"])
+        task_where_params.extend([f"%{w}%", f"%{w}%"])
 
     if task_conds_list:
         count_expr = " + ".join(
             f"(CASE WHEN LOWER(t.title) LIKE ? THEN 1 ELSE 0 END + CASE WHEN LOWER(t.result_summary) LIKE ? THEN 1 ELSE 0 END)"
             for w in words
         )
+        # Each word: WHERE uses 2 params, ORDER BY uses 4 (2 CASEs × 2 LIKEs each)
+        # Total params: 2 per word (WHERE) + 4 per word (ORDER BY) = 6 per word
+        task_params = []
+        for w in words:
+            task_params.extend([f"%{w}%", f"%{w}%"])       # WHERE
+            task_params.extend([f"%{w}%", f"%{w}%",        # ORDER BY count_expr
+                                 f"%{w}%", f"%{w}%"])
         sql = (
             "SELECT 'task', t.id, "
             "COALESCE(NULLIF(t.title,''), t.result_summary), "
@@ -67,15 +74,20 @@ def _search_words(c, words: list[str], limit: int) -> list[dict]:
 
     # --- Events ---
     event_conds_list = []
-    event_params = []
+    event_where_params = []
     for w in words:
         event_conds_list.append("LOWER(e.summary) LIKE ?")
-        event_params.append(f"%{w}%")
+        event_where_params.append(f"%{w}%")
 
     if event_conds_list:
         count_expr = " + ".join(
             f"CASE WHEN LOWER(e.summary) LIKE ? THEN 1 ELSE 0 END" for w in words
         )
+        # Each word: WHERE uses 1 param, ORDER BY uses 1 param = 2 per word
+        event_params = []
+        for w in words:
+            event_params.append(f"%{w}%")  # WHERE
+            event_params.append(f"%{w}%")  # ORDER BY
         sql = (
             "SELECT 'event', e.id, e.summary, e.created_at, "
             f"{count_expr} "
@@ -90,15 +102,20 @@ def _search_words(c, words: list[str], limit: int) -> list[dict]:
 
     # --- Memories (active only) ---
     mem_conds_list = []
-    mem_params = []
+    mem_where_params = []
     for w in words:
         mem_conds_list.append("LOWER(m.value) LIKE ?")
-        mem_params.append(f"%{w}%")
+        mem_where_params.append(f"%{w}%")
 
     if mem_conds_list:
         count_expr = " + ".join(
             f"CASE WHEN LOWER(m.value) LIKE ? THEN 1 ELSE 0 END" for w in words
         )
+        # Each word: WHERE uses 1 param, ORDER BY uses 1 param = 2 per word
+        mem_params = []
+        for w in words:
+            mem_params.append(f"%{w}%")  # WHERE
+            mem_params.append(f"%{w}%")  # ORDER BY
         sql = (
             "SELECT 'memory', m.id, m.value, m.created_at, "
             f"{count_expr} "
