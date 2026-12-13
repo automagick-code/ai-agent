@@ -118,10 +118,11 @@ class LongTask:
         if last_finish_call < 0:
             result.extend(messages[user_idx + 1:])
         else:
-            # Skip ALL tool messages after the last finish_task call
-            for m in messages[last_finish_call + 1:]:
-                if m.get("role") == "tool":
-                    continue
-                result.append(m)
+            # Skip only the tool result IMMEDIATELY after finish_task (its own result).
+            # Keep everything else — later assistant calls and their tool results.
+            after = messages[last_finish_call + 1:]
+            if after and after[0].get("role") == "tool":
+                after = after[1:]
+            result.extend(after)
 
         return result

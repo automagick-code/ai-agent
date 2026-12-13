@@ -41,6 +41,10 @@ def _turn(port: int, body: dict, calls: dict) -> Iterator[dict[str, Any]]:
                     call["id"] = part.get("id") or call["id"]
                     call["name"] += function.get("name") or ""
                     call["arguments"] += function.get("arguments") or ""
+                # yield finish reason when the model stops generating
+                choice = (data.get("choices") or [{}])[0]
+                if choice.get("finish_reason"):
+                    yield {"type": "finish", "reason": choice["finish_reason"]}
     except urllib.error.HTTPError as exc:
         raise ValueError(f"llama-server returned HTTP {exc.code}: {exc.read().decode('utf-8', 'replace')[-600:]}") from exc
     except OSError as exc:

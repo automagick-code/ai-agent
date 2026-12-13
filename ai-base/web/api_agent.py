@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from core import (agent_loop, agent_tools, approvals, chat, context_budget, gpu, lessons, permissions, roles,
-                  summarize, unsloth, usage)
+                  runlog, summarize, unsloth, usage)
 from core.longmode import wrap as longmode_wrap
 from core.longtask import LongTask
 
@@ -61,11 +61,13 @@ def run(app, port: int, messages: list, max_tokens: int | None):
         specs, execute, fit = longmode_wrap(lt, specs, execute, fit)
 
     if not specs:
-        return (dict(e, ctx=ctx) if e["type"] == "usage" else e
-                for e in chat.stream_chat(port, fit(messages, []), max_tokens=max_tokens))
+        return runlog.record(app.base, messages,
+                             (dict(e, ctx=ctx) if e["type"] == "usage" else e
+                              for e in chat.stream_chat(port, fit(messages, []), max_tokens=max_tokens)))
 
-    return agent_loop.run(port, messages, specs, execute, max_tokens,
-                          gate=lambda n, a: agent_tools.gate(access, n, a), ctx=ctx, fit=fit)
+    return runlog.record(app.base, messages,
+                         agent_loop.run(port, messages, specs, execute, max_tokens,
+                                        gate=lambda n, a: agent_tools.gate(access, n, a), ctx=ctx, fit=fit))
 
 
 def unsloth_import(app, req):

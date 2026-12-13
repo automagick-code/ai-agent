@@ -31,12 +31,13 @@ PC: RTX 3060 12 GB, 32 GB RAM. Usual model: Qwen3.6-35B-A3B.
   Only its task part is used by the app so far.
 
 ## Design decisions (do not change without asking the user)
-- Files under about 175 lines, one job each. Engine and screens stay separate.
+- New files under about 175 lines, one job each. Some old files are bigger: do not grow them much. Engine and screens stay separate.
 - Normal chat mode must keep working with all memory features off.
 - Prompt order: fixed rules and tools first, then goal/tasks/facts, then current steps (keeps the cache).
 - Drop old material from the prompt, but do not delete stored data.
 - Safety rules are user settings, not hardcoded.
 - The repo is public: no API keys, no email.
+- Commit or push only when the user tells you to.
 
 ## Run tests (from C:\Users\Ghost\ai-agent\ai-base, PowerShell)
     ..\python3152\python.exe -m unittest discover -s tests -t . -v
@@ -46,9 +47,10 @@ Tests use no real model and open no window.
 ## Stuck?
 If the same thing fails twice, or you are unsure what the step means: follow docs/HELP.md.
 
-## Finishing a step
-1. Run both test commands.
-2. Tell the user what to click and what they should see (the task file says).
-3. Only after the user says it works: tick the step in ROADMAP.md and delete its task file.
-4. If the instructions were wrong or incomplete, fix them and add one "Changed:" line saying why.
-5. Never commit or push. The user does that in GitHub Desktop.
+## Finishing (this is part of every task, not extra)
+1. Run both test commands and report pass or fail.
+2. If a test fails, fix your code. Change a test only if the task file says to.
+3. Delete any scratch files you made.
+4. End your reply with a list "Please check:" copied from the task's "User checks". Then wait.
+5. When the user says it works: tick it in ROADMAP.md and delete its task file.
+6. If the instructions were wrong or unclear, fix them and add one "Changed:" line saying why.

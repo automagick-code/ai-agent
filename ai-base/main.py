@@ -45,7 +45,10 @@ def main() -> None:
     logging.basicConfig(filename=BASE / "logs" / "app.log", level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     app = App(BASE)
-    srv = make_server(app)
+    try:
+        srv = make_server(app, port=8765)
+    except OSError:
+        srv = make_server(app)
     app.shutdown = lambda: srv.shutdown()
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     logging.info("serving %s (models: %s, server: %s)", url, app.models_dir(), app.server_path() or "not found")

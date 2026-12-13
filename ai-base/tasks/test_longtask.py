@@ -38,9 +38,8 @@ class LongTaskTests(unittest.TestCase):
         self.assertEqual(out[0], self.base[0])
         self.assertIn("Fix the bug please", out[1]["content"])
         self.assertIn("bug is in a.py", out[1]["content"])
-        # tool results after last finish_task are dropped; assistant call stays
-        self.assertEqual(out[2]["role"], "assistant")
-        self.assertEqual(len(out), 3)
+        # tool result immediately after finish_task is dropped; later steps stay
+        self.assertEqual(out[2:], step("read_file", 3))
 
     def test_trim_twice_is_the_same(self):
         self.task.plan(["find it"])

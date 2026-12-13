@@ -52,5 +52,6 @@ function draw(data, error = "") {
     h("h1", {}, "Folders"),
     h("div", { class: "perm-card" }, folders,
       h("div", { class: "row" }, h("button", { class: "btn small", type: "button", onclick: add }, "＋ Add folder…"),
-        h("label", { class: "tool-row" }, anyBox, " Any folder on this PC"))));
+        h("label", { class: "tool-row" }, anyBox, " Any folder on this PC"),
+        h("label", { class: "tool-row" }, longBox, " Long task (keep a task list)"))));
 }

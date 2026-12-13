@@ -1,6 +1,7 @@
 // Chat page. Conversations live in this browser's localStorage (guarded; the page works without it).
 import { api, sse, h, $ } from "./api.js";
 import { initPicker, pickerState } from "./model_picker.js";
+import { toHistory } from "./history.js";
 
 const KEY = "local-agent-chats-v1";
 let chats = loadChats();
@@ -163,7 +164,7 @@ async function send() {
   busy = true;
   abort = new AbortController();
   paintControls();
-  const history = c.messages.slice(0, -1).map(({ role, content }) => ({ role, content }));
+  const history = toHistory(c.messages.slice(0, -1));
   let live = $("messages").lastElementChild;
   const repaint = (force) => {
     const box = $("messages");
@@ -184,6 +185,9 @@ async function send() {
       else if (ev.type === "reasoning") { reply.thought ||= Date.now(); reply.reasoning += ev.text; }
       else if (ev.type === "content") reply.content += ev.text;
       else if (ev.type === "tool") (reply.tools ||= []).push({ ...ev, time: Date.now() });
+      else if (ev.type === "finish" && ev.reason === "length") {
+        reply.error = "Stopped: reply length limit. Raise max reply length in Settings, or type continue.";
+      }
       else if (ev.type === "error") reply.error = ev.message;
       repaint(ev.type === "approve" || ev.type === "error");
     }
