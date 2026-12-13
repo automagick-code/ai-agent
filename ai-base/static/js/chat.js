@@ -2,6 +2,7 @@
 import { api, sse, h, $ } from "./api.js";
 import { initPicker, pickerState } from "./model_picker.js";
 import { toHistory } from "./history.js";
+import { copyButton } from "./copybtn.js";
 
 const KEY = "local-agent-chats-v1";
 let chats = [];
@@ -134,7 +135,7 @@ function node(m) {
       h("summary", {}, `${t.ok ? "🔧" : "⚠"} ${t.name} ${t.detail}`, clock(t.time)), h("div", { class: "think-text" }, t.result)));
   }
   if (m.reasoning) body.push(h("details", { class: "think", open: !m.folded }, h("summary", { onclick: (e) => { m.folded = e.currentTarget.parentElement.open; saveChats(); } }, "Thinking", clock(m.thought)), h("div", { class: "think-text" }, m.reasoning)));
-  if (m.content) body.push(h("div", { class: "text" }, m.content));
+  if (m.content) body.push(h("div", { class: "text" }, m.content), copyButton(m.content));
   if (m.ask) body.push(askCard(m));
   if (m.error) body.push(h("div", { class: "error" }, m.error));
   if (!body.length) body.push(h("div", { class: "muted" }, "…"));

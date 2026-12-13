@@ -6,7 +6,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Iterator
 
-from . import approvals, usage
+from . import approvals, help_request, usage
 
 MAX_REPEATS = 3     # the same failing call this many times = stuck
 
@@ -49,6 +49,15 @@ def _turn(port: int, body: dict, calls: dict) -> Iterator[dict[str, Any]]:
         raise ValueError(f"llama-server returned HTTP {exc.code}: {exc.read().decode('utf-8', 'replace')[-600:]}") from exc
     except OSError as exc:
         raise ValueError(f"Could not reach the model server: {exc}") from exc
+
+
+def stuck(messages: list, call: dict, error: str) -> str:
+    """The help request shown when the same call keeps failing."""
+    goal = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")
+    text = help_request.build(goal.split("__NOTE__")[0].strip()[:300], "that step works", error[:600],
+                              f"{call['name']} {call['arguments'][:300]} ({MAX_REPEATS} times)", "none")
+    return ("I am stuck: the same step failed 3 times. Press Copy and paste this to a helper AI.\n\n"
+            "```text\n" + text + "\n```")
 
 
 def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], str],
@@ -102,4 +111,5 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 key = c["name"] + c["arguments"]
                 failures[key] = failures.get(key, 0) + 1
                 if failures[key] >= MAX_REPEATS:
-                    raise ValueError(f"BLOCKED: the same {c['name']} call failed {MAX_REPEATS} times. {result}")
+                    yield {"type": "content", "text": "\n\n" + stuck(messages, c, result)}
+                    return

@@ -22,6 +22,11 @@ You have limited context. Never read a whole file if a search or a part of it an
 | _old\ | retired. Do not read |
 PC: RTX 3060 12 GB, 32 GB RAM. Usual model: Qwen3.6-35B-A3B.
 
+## Where things are
+- Your roadmap: docs\ROADMAP.md. Recent runs: docs\last-run.md.
+- Saved chats: ai-base\config\chats.json (big: use search_files, never read it whole).
+- Clipboard: the copy_to_clipboard and read_clipboard tools.
+
 ## What already exists (do not rebuild)
 - core\agent_loop.py (model <-> tools loop), core\agent_tools.py (tools), web\api_agent.py (joins them).
 - core\longtask.py + core\longmode.py: "Long task" mode (checkbox on the Tools screen).

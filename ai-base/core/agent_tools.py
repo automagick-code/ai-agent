@@ -5,7 +5,7 @@ import shutil
 import time
 from pathlib import Path
 
-from . import agent_web, danger, recycle, shell
+from . import agent_web, clipboard, danger, recycle, shell
 from .permissions import Access
 
 LIMIT = 12_000          # most characters a file or web tool hands back
@@ -27,6 +27,8 @@ SPECS = [
           "path old_text new_text", path="string", old_text="string", new_text="string"),
     _spec("delete", "delete", "Delete a file or folder (to Recycle Bin).", "path", path="string"),
     _spec("run", "run_command", "Run a Windows cmd command. cwd is optional.", "command", command="string", cwd="string"),
+    _spec("run", "copy_to_clipboard", "Put text on the user's Windows clipboard.", "text", text="string"),
+    _spec("run", "read_clipboard", "Read the text on the user's Windows clipboard.", ""),
     _spec("web", "web_search", "Search the web.", "query", query="string"),
     _spec("web", "web_fetch", "Read a web page.", "url", url="string"),
     _spec("plan", "remember", "Remember a lasting fact or preference for future chats.", "text", text="string"),
@@ -124,6 +126,10 @@ def run(access: Access, name: str, args: dict) -> str:
             text = build(str(args["step"]), str(args["done"]), str(args["happened"]),
                          str(args["tried"]), str(args["code"]))
             return "HELP REQUEST - show this, then stop:\n\n```text\n" + text + "\n```"
+        if name == "copy_to_clipboard":
+            return clipboard.copy(str(args["text"]))
+        if name == "read_clipboard":
+            return clipboard.paste()[:LIMIT] or "(clipboard is empty)"
         if name == "web_search":
             return agent_web.search(str(args["query"]))[:LIMIT]
         if name == "web_fetch":
