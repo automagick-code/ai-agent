@@ -8,7 +8,10 @@ from typing import Any, Callable, Iterator
 
 from . import approvals, help_request, lastsent, usage
 
-MAX_REPEATS = 3     # the same failing call this many times = stuck
+MAX_REPEATS = 3     # the same failing call or error this many times = stuck
+MAX_SAME = 5        # the same call giving the same answer this many times = going in circles
+MAX_NUDGES = 3      # reminders in a row with nothing new done
+MAX_TOTAL_NUDGES = 12
 
 
 def _turn(port: int, body: dict, calls: dict) -> Iterator[dict[str, Any]]:
@@ -62,13 +65,20 @@ def stuck(messages: list, call: dict, error: str) -> str:
 
 def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], str],
         max_tokens: int | None = None, gate: Callable | None = None, ctx: int | None = None,
-        fit: Callable | None = None, unfinished: Callable[[], str] | None = None) -> Iterator[dict[str, Any]]:
+        fit: Callable | None = None, unfinished: Callable[[], str] | None = None,
+        rebuild: bool = False, must_finish: bool = False) -> Iterator[dict[str, Any]]:
+    """rebuild: fit writes a new prompt each call, so the full history is kept here.
+    must_finish: the user asked for the job, so a reply without tools does not end it."""
     messages = list(messages)
     failures: dict[str, int] = {}
-    worked, nudges = False, 0
+    worked, nudges, total = False, 0, 0
+    seen: set[str] = set()
+    same: dict[tuple, int] = {}
     while True:     # no round limit: long jobs run until done, stopped by the user, or stuck
-        messages = fit(messages, specs) if fit else messages
-        body = {"messages": messages, "stream": True, "tools": specs, "stream_options": {"include_usage": True}}
+        sent = fit(messages, specs) if fit else messages
+        if not rebuild:
+            messages = sent
+        body = {"messages": sent, "stream": True, "tools": specs, "stream_options": {"include_usage": True}}
         if max_tokens:
             body["max_tokens"] = max_tokens
         calls: dict = {}
@@ -79,10 +89,13 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 text += event["text"]
             yield dict(event, ctx=ctx) if event["type"] == "usage" else event
         if not calls:
-            reminder = unfinished() if unfinished and worked and nudges < 2 else ""
+            reminder = unfinished() if unfinished and (worked or must_finish) else ""
             if not reminder:
                 return
-            nudges += 1
+            if nudges >= MAX_NUDGES or total >= MAX_TOTAL_NUDGES:
+                yield {"type": "content", "text": "\n\nI stopped before finishing. Say \"continue\", or tell me what to change."}
+                return
+            nudges, total = nudges + 1, total + 1
             messages += [{"role": "assistant", "content": text}, {"role": "user", "content": reminder}]
             yield {"type": "content", "text": "\n\n"}
             continue
@@ -109,18 +122,26 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 result, ok = execute(c["name"], args), True
             except Exception as exc:          # a broken tool must never end the reply
                 result, ok = f"ERROR: {exc}", False
-            if ok and c["name"] == "finish_task":
+            if ok and c["name"] + c["arguments"] not in seen:     # something new was done
+                seen.add(c["name"] + c["arguments"])
                 nudges = 0
             args = args if isinstance(args, dict) else {}
             detail = str(args.get("plan") or args.get("command") or args.get("path") or args.get("query") or args.get("url") or args.get("text") or "")
             yield {"type": "tool", "name": c["name"], "detail": detail[:200], "ok": ok, "result": result[:600]}
             messages.append({"role": "tool", "tool_call_id": c["id"], "content": result})
+            again = (c["name"], c["arguments"], result)
+            same[again] = same.get(again, 0) + 1
+            if ok and same[again] >= MAX_SAME:
+                yield {"type": "content", "text": f"\n\nI stopped: I was repeating {c['name']} and getting the same answer. "
+                       "Tell me what to change."}
+                return
             if c["name"] == "ask_for_help" and ok:
                 yield {"type": "content", "text": result}
                 return
             if not ok:
-                key = c["name"] + c["arguments"]
-                failures[key] = failures.get(key, 0) + 1
-                if failures[key] >= MAX_REPEATS:
+                keys = (c["name"] + c["arguments"], c["name"] + " " + result[:200])     # same call, or same error
+                for key in keys:
+                    failures[key] = failures.get(key, 0) + 1
+                if max(failures[key] for key in keys) >= MAX_REPEATS:
                     yield {"type": "content", "text": "\n\n" + stuck(messages, c, result)}
                     return

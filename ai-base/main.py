@@ -55,10 +55,16 @@ def main() -> None:
     threading.Timer(0.4, open_window, [url]).start()
 
     def watch() -> None:
+        last = time.monotonic()
         while True:
             time.sleep(1)
+            gap, last = time.monotonic() - last, time.monotonic()
+            if gap > 30:                  # the PC was asleep: give the window time to check in
+                logging.info("woke after %.0f seconds", gap)
+                app.presence.ping()
             if app.presence.expired():
-                logging.info("window closed; shutting down")
+                how = "window said goodbye" if app.presence.closed_at else "nothing heard from the window"
+                logging.info("shutting down: %s", how)
                 srv.shutdown()
                 return
 

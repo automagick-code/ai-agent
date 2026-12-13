@@ -86,6 +86,7 @@ class Handler(BaseHTTPRequestHandler):
         self.close_connection = True
         try:
             for event in stream.events:
+                self.app.presence.ping()         # never shut down in the middle of a reply
                 self.wfile.write(b"data: " + json.dumps(event).encode("utf-8") + b"\n\n")
                 self.wfile.flush()
         except ValueError as exc:  # model-side failure: tell the page

@@ -36,14 +36,13 @@ class MemoryTest(unittest.TestCase):
         self.assertIn("WHERE I LEFT OFF", sent)
         self.assertIn("a49.txt", sent)
 
-    def test_finding_is_recalled_in_a_later_goal(self):
-        first = goals.open_for(self.base, "a")
-        first.start("Fix the printer driver")
-        first.plan(["find printer driver"])
-        first.finish("printer driver lives in D:/drivers")
-        later = goals.open_for(self.base, "b")
-        later.start("Update the printer driver")
-        self.assertIn("D:/drivers", later.note())
+    def test_task_results_are_not_saved_as_memories(self):
+        task = goals.open_for(self.base, "a")
+        task.start("Make a file")
+        task.plan(["create a.txt"])
+        task.finish("created a.txt")
+        self.assertEqual(lessons.get(self.base)["findings"], [])
+        self.assertIn("created a.txt", task.note())
 
     def test_finishing_next_to_another_tool_leaves_no_stray_result(self):
         task = goals.open_for(self.base, "c")
@@ -52,4 +51,4 @@ class MemoryTest(unittest.TestCase):
                  for i, n in (("1", "write_file"), ("2", "finish_task"))]
         messages = [{"role": "user", "content": "go"}, {"role": "assistant", "content": "", "tool_calls": calls},
                     {"role": "tool", "tool_call_id": "1", "content": "ok"}, {"role": "tool", "tool_call_id": "2", "content": "ok"}]
-        self.assertEqual([m["role"] for m in task.trim(messages)], ["user"])
+        self.assertEqual([m["role"] for m in task.trim(messages)], ["user", "assistant", "tool", "tool"])

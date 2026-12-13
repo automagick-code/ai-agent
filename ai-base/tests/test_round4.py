@@ -28,8 +28,6 @@ class Round4Tests(unittest.TestCase):
         track.failure("cp report.txt backup.txt", "exit code 1\n'cp' is not recognized")
         track.success("copy report.txt backup.txt")
         self.assertIn("This worked: `copy report.txt", lessons.note(base))
-        lessons.set_plan(base, "1. test")
-        self.assertIn("1. test", lessons.note(base))
 
     def test_unsloth_command_is_copied(self):
         event = ("Starting llama-server: C:\\u\\llama-server.exe -m C:\\M\\Qwen-Q4.gguf --port 5 -c 4096 --jinja "

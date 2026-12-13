@@ -6,17 +6,16 @@ _am = str(Path(__file__).resolve().parents[2])
 if _am not in sys.path:
     sys.path.insert(0, _am)
 del _am
-from agent_memory import context, continuation, db, tasks
-from . import memo
-from . import longmemory
+from agent_memory import db, events, tasks
+from . import longmemory, promptbuild
 
 _CARRY_ON = {"continue", "go", "go on", "keep going", "resume", "yes", "ok", "finish", "carry on"}
 _LIST_WORDS = re.compile(r"\b(tasks?|plan|steps?|goal|then|roadmap)\b", re.IGNORECASE)
-_NOTE_MARKER = "__NOTE__"
 
 
 class LongTask:
     request = ""                                  # the user's newest message
+    ctx = None                                    # the model's context size, in tokens
     on_new_goal = staticmethod(lambda goal_id: None)
 
     def __init__(self, db_path):
@@ -47,8 +46,15 @@ class LongTask:
         return {"goal": self._goal_title, "tasks": [
             {"title": r["title"], "status": r["status"], "finding": r["result_summary"] or ""} for r in rows]}
 
-    def checkpoint(self, name: str, args: dict, ok: bool) -> None:
+    def checkpoint(self, name: str, args: dict, ok: bool, result: str = "") -> None:
         longmemory.checkpoint(self, name, args, ok)
+        if self._goal_id is None:
+            return
+        active = tasks.get_active(self._goal_id)
+        what = str(args.get("path") or args.get("command") or args.get("query") or args.get("url") or "")[:100]
+        summary = f"{name} {what}: " + ("ok" if ok else "FAILED " + " ".join(str(result).split())[:120])
+        events.log_event("tool_result" if ok else "error", str(result), goal_id=self._goal_id,
+                         task_id=active["id"] if active else None, summary=summary)
 
     @property
     def title(self):
@@ -95,10 +101,12 @@ class LongTask:
     def finish(self, finding: str) -> str:
         active = tasks.get_active(self._goal_id)
         if not active:
+            if self.state()["tasks"]:
+                return self.note()          # already all done: say so instead of an error loop
             raise ValueError("There is no task in progress. Call make_tasks first.")
         finding = " ".join(str(finding).split())[:400]
         tasks.complete_and_advance(active["id"], finding)
-        memo.add(self._file, "project_fact", f"{active['title']}: {finding}")
+        events.archive_task_events(active["id"])       # its steps are over; the result stays on the task
         return self.note()
 
     def needs_goal(self) -> bool:
@@ -131,77 +139,30 @@ class LongTask:
         return ("[check] Still open: " + "; ".join(left) + ". For each one that is already done, call finish_task now. "
                 "If you are waiting for the user or cannot finish, say why.")
 
-    # ---------- note -----------------------------------------------
+    # ---------- what the model is told -------------------------------
 
-    def note(self) -> str:
-        if self._goal_id is None:
-            return "Goal: (none yet)"
+    def plan_text(self) -> str:
+        """Goal and task list with marks."""
         lines = [f"Goal: {self._goal_title}"]
-        with db.conn() as c:
-            rows = [dict(r) for r in c.execute(
-                "SELECT * FROM tasks WHERE goal_id=? ORDER BY priority DESC, id",
-                (self._goal_id,),
-            ).fetchall()]
-        if not rows:
-            lines.append(f"{_NOTE_MARKER} " + ("make_tasks first" if self.wants_list() else
-                                               "no task list needed: just do it and answer."))
-        for row in rows:
-            if row["status"] == "done":
-                lines.append(f"[DONE] {row['title']} -> {row.get('result_summary', '')}")
-            elif row["status"] == "active":
-                lines.append(f"[NOW] {row['title']}")
+        for t in self.state()["tasks"]:
+            if t["status"] == "done":
+                lines.append(f"[DONE] {t['title']} -> {t['finding']}")
             else:
-                lines.append(f"[TODO] {row['title']}")
-        if rows and all(r["status"] == "done" for r in rows):
-            lines.append("All tasks are done. Tell the user the result.")
-        lines += longmemory.extra(self)
+                lines.append(f"{'[NOW]' if t['status'] == 'active' else '[TODO]'} {t['title']}")
         return "\n".join(lines)
 
-    # ---------- trim -----------------------------------------------
+    def note(self) -> str:
+        """The answer to make_tasks and finish_task."""
+        if self._goal_id is None:
+            return "Goal: (none yet)"
+        rows = self.state()["tasks"]
+        if not rows:
+            return self.plan_text() + ("\nmake_tasks first" if self.wants_list() else
+                                       "\nno task list needed: just do it and answer.")
+        if all(t["status"] == "done" for t in rows):
+            return self.plan_text() + "\nAll tasks are done. Tell the user the result."
+        return self.plan_text()
 
     def trim(self, messages: list) -> list:
-        """Return a NEW list with note injected and finished steps dropped."""
-        # 1. find the newest user-message index (the request being worked on)
-        user_idx = None
-        for i, m in reversed(list(enumerate(messages))):
-            if m.get("role") == "user" and not str(m.get("content", "")).startswith("[check]"):
-                user_idx = i
-                break
-        if user_idx is None:
-            return list(messages)
-
-        # 2. build the note text
-        note_text = self.note()
-
-        # 3. build the new user message (copy, never mutate input)
-        new_user = dict(messages[user_idx])
-        content = new_user.get("content", "")
-
-        if _NOTE_MARKER in content:
-            idx = content.index(_NOTE_MARKER)
-            content = content[:idx].rstrip("\n") + f"\n{_NOTE_MARKER} {note_text}"
-        else:
-            content = content + f"\n{_NOTE_MARKER} {note_text}"
-        new_user["content"] = content
-
-        # 4. find the last finish_task tool-call index
-        last_finish_call = -1
-        for i, m in enumerate(messages):
-            for call in m.get("tool_calls", []):
-                if call.get("function", {}).get("name") == "finish_task":
-                    last_finish_call = i
-
-        # 5. assemble the result
-        result = list(messages[:user_idx]) + [new_user]
-
-        if last_finish_call < 0:
-            result.extend(messages[user_idx + 1:])
-        else:
-            # Skip only the tool result IMMEDIATELY after finish_task (its own result).
-            # Keep everything else — later assistant calls and their tool results.
-            after = messages[last_finish_call + 1:]
-            while after and after[0].get("role") == "tool":     # every result of that turn, or none match
-                after = after[1:]
-            result.extend(after)
-
-        return result
+        """A fresh, small prompt for the next model call (see promptbuild)."""
+        return promptbuild.build(self, messages)

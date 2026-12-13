@@ -1,4 +1,4 @@
-"""Remembers what went wrong with a command and what worked instead, and the current plan."""
+"""Remembers notes and rules, and what went wrong with a command and what worked instead."""
 from __future__ import annotations
 
 import re
@@ -12,7 +12,7 @@ KIND = {"notes": "constraint", "lessons": "lesson", "findings": "project_fact"} 
 
 
 def _store(base: Path) -> JsonStore:
-    return JsonStore(base / "config" / "agent_state.json", {"lessons": [], "plan": ""})
+    return JsonStore(base / "config" / "agent_state.json", {"lessons": []})
 
 
 def _words(command: str) -> set[str]:
@@ -56,11 +56,24 @@ def get(base: Path) -> dict:
     _migrate(base)
     data = _store(base).load()
     lists = {kind: [m["value"] for m in memo.items(base, KIND[kind])] for kind in KIND}
-    return dict(lists, plan=data.get("plan") or "", off=data.get("off") or [], pins=data.get("pins") or [])
+    return dict(lists, off=data.get("off") or [], pins=data.get("pins") or [])
+
+
+def _clear_junk(base: Path) -> None:
+    """Once: put away the old task-by-task findings (archived, pinned ones stay) and the stale plan."""
+    data = _store(base).load()
+    if data.get("junk_cleared"):
+        return
+    pins = set(data.get("pins") or [])
+    for item in memo.items(base, KIND["findings"]):
+        if item["value"] not in pins:
+            memo.remove(item["id"])
+    _store(base).update(junk_cleared=True, plan="")
 
 
 def ensure_notes(base: Path, project) -> None:
     """The first time, write down what "ai agent" means. After that the user owns the list."""
+    _clear_junk(base)
     data = _store(base).load()
     if data.get("notes") is None:
         memo.add(base, KIND["notes"], f'"ai agent" means the project folder {project}')
@@ -134,11 +147,6 @@ def cleanup(base: Path, apply: bool) -> list[str]:
     return [d["value"] for d in doomed]
 
 
-def set_plan(base: Path, plan: str) -> str:
-    _store(base).update(plan=str(plan)[:2000])
-    return "Plan saved."
-
-
 def note(base: Path, job: str | None = None) -> str:
     """Standing notes are always sent. With a job, only the lessons that match it."""
     data = get(base)
@@ -155,6 +163,4 @@ def note(base: Path, job: str | None = None) -> str:
         text += "\nLessons from earlier commands:\n" + "\n".join("- " + x for x in lessons)
     if pinned:
         text += "\nPinned:\n" + "\n".join("- " + x for x in pinned)
-    if data["plan"]:
-        text += ("\nYour saved plan (ignore it if the user has moved to something else):\n" + data["plan"])
     return text

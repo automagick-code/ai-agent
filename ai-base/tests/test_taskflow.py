@@ -21,7 +21,7 @@ class TaskFlowTest(unittest.TestCase):
         task.plan(["x"])
         self.assertEqual((task.title, [t["title"] for t in task.state()["tasks"]]), ("new job", ["x"]))
 
-    def test_model_is_reminded_of_open_tasks_at_most_twice(self):
+    def test_model_is_reminded_of_open_tasks_then_gives_up(self):
         turns = []
 
         def fake(port, body, calls):
@@ -32,8 +32,8 @@ class TaskFlowTest(unittest.TestCase):
 
         with mock.patch.object(agent_loop, "_turn", fake):
             list(agent_loop.run(1, [{"role": "user", "content": "go"}], [], lambda n, a: "ok", unfinished=lambda: "[check] open"))
-        self.assertEqual(len(turns), 4)
-        self.assertEqual([m["content"] for m in turns[2:]], ["[check] open"] * 2)
+        self.assertEqual(len(turns), 5)
+        self.assertEqual([m["content"] for m in turns[2:]], ["[check] open"] * 3)
 
     def test_edit_pin_and_cleanup(self):
         lessons.add_note(self.base, "tabs")

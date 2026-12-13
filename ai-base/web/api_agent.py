@@ -27,12 +27,10 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     system = (roles.render(app) + "\n" + lessons.note(app.base, job)).strip()
     messages = ([{"role": "system", "content": system}] if system else []) + messages
     fit = _trim(app, port, ctx, bool(specs))
-    unfinished = None
+    unfinished, advanced, must_finish = None, False, False
     tracker = lessons.Tracker(app.base)
 
     def execute(name: str, args: dict) -> str:
-        if name == "plan":
-            return lessons.set_plan(app.base, args.get("plan", ""))
         if name == "remember":
             return lessons.add_note(app.base, args.get("text", ""), args.get("reason", ""))
         try:
@@ -47,19 +45,16 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
 
     # long task mode
     if app.settings.load().get("long_task") is True:
-        specs = [s for s in specs if s["function"]["name"] != "plan"]     # one task list only
+        advanced = True
         last_user = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")
-        if messages and messages[0]["role"] == "system":      # the plan tool is hidden here
-            messages[0] = dict(messages[0], content=messages[0]["content"].replace(
-                "save a task list with the plan tool and keep it current",
-                "use make_tasks only for jobs of 3 or more steps, and call finish_task after each task"))
         lt = goals.open_for(app.base, chat_id)
-        lt.request = last_user
+        lt.request, lt.ctx = last_user, ctx
         lt.on_new_goal = lambda goal_id: goals.remember(app.base, chat_id, goal_id)
         unfinished = lt.unfinished
         if last_user and (lt.needs_goal() or not (lt.state()["tasks"] or lt.carry_on())):
             lt.start(last_user)
             goals.remember(app.base, chat_id, lt.goal_id)
+        must_finish = lt.carry_on() or lt.wants_list()
         specs, execute, fit = longmode_wrap(lt, specs, execute, fit)
 
     if not specs:
@@ -70,11 +65,13 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     return runlog.record(app.base, messages,
                          agent_loop.run(port, messages, specs, execute, max_tokens,
                                         gate=lambda n, a: None if n in ("make_tasks", "finish_task") else agent_tools.gate(access, n, a),
-                                        ctx=ctx, fit=fit, unfinished=unfinished))
+                                        ctx=ctx, fit=fit, unfinished=unfinished,
+                                        rebuild=advanced, must_finish=must_finish))
 
 
 def goal_get(app, req):
-    return goals.open_for(app.base, str(req["query"].get("chat", ""))).state()
+    state = goals.open_for(app.base, str(req["query"].get("chat", ""))).state()
+    return dict(state, on=app.settings.load().get("long_task") is True)
 
 
 def goal_new(app, req):

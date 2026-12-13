@@ -1,4 +1,4 @@
-// Goal and task list above the chat (Long task mode), and "What the model sees".
+// Goal and task list above the chat (Advanced memory), and "What the model sees".
 import { api, h } from "./api.js";
 import { copyButton } from "./copybtn.js";
 
@@ -7,12 +7,12 @@ let shown = "";
 
 async function refresh(chatId) {
   const panel = document.getElementById("goalPanel");
-  const on = document.getElementById("longTask").checked;
   const id = chatId();
   let data = { goal: "", tasks: [] };
-  if (on && id) {
+  if (id) {
     try { data = await api("/api/goal?chat=" + encodeURIComponent(id)); } catch { return; }
   }
+  const on = data.on === true;
   panel.classList.toggle("hidden", !on);
   const next = JSON.stringify([id, data]);
   if (next === shown) return;   // don't redraw (keeps scrolling and selection)

@@ -34,7 +34,7 @@ def preview(app, req):
 def _memory(app):
     s = app.settings.load()
     lessons.ensure_notes(app.base, permissions.default_folder(app.base))
-    return dict(lessons.get(app.base), trim_at=int(s.get("trim_at") or 70), trim_mode=s.get("trim_mode") or "drop")
+    return dict(lessons.get(app.base), advanced=s.get("long_task") is True, trim_at=int(s.get("trim_at") or 70), trim_mode=s.get("trim_mode") or "drop")
 
 
 def memory_get(app, req):
@@ -57,8 +57,8 @@ def memory_post(app, req):
         found = lessons.cleanup(app.base, b["cleanup"] == "apply")
         if b["cleanup"] == "preview":
             return dict(_memory(app), preview=found)
-    if "plan" in b:
-        lessons.set_plan(app.base, str(b["plan"]))
+    if "advanced" in b:
+        app.settings.update(long_task=b["advanced"] is True)
     if "trim_at" in b:
         app.settings.update(trim_at=min(max(int(b["trim_at"]), 30), 95))
     if b.get("trim_mode") in ("drop", "summarize"):

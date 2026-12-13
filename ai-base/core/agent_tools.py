@@ -32,7 +32,6 @@ SPECS = [
     _spec("web", "web_search", "Search the web.", "query", query="string"),
     _spec("web", "web_fetch", "Read a web page.", "url", url="string"),
     _spec("plan", "remember", "Remember a lasting fact, preference or rule for future chats. Give the reason for a rule.", "text", text="string", reason="string"),
-    _spec("plan", "plan", "Save your task list for a multi-step job; mark done items.", "plan", plan="string"),
     _spec("plan", "ask_for_help", "Ask the user's helper model for help when stuck. Fill every field.", "step done happened tried code", step="string", done="string", happened="string", tried="string", code="string"),
 ]
 ACTION = {s["function"]["name"]: a for a, s in SPECS}
@@ -45,7 +44,7 @@ def specs(modes: dict) -> list[dict]:
 
 def gate(access: Access, name: str, args: dict) -> dict | None:
     """None = go ahead. A dict = ask the user first. ValueError = not allowed."""
-    if name in ("plan", "remember", "ask_for_help"):
+    if name in ("remember", "ask_for_help"):
         return None
     action = ACTION.get(name)
     if not action or access.modes[action] == "off":

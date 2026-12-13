@@ -2,6 +2,7 @@
 
 ## What we are building
 A local AI agent app for Windows, run by a person who is not a coder (no command line, GUI only).
+Read docs/GOALS.md.
 Current top goal: a MEMORY SYSTEM, so the agent can work a long job without losing the goal,
 without rereading everything, and can ask for help when stuck.
 
@@ -29,7 +30,7 @@ PC: RTX 3060 12 GB, 32 GB RAM. Usual model: Qwen3.6-35B-A3B.
 
 ## What already exists (do not rebuild)
 - core\agent_loop.py (model <-> tools loop), core\agent_tools.py (tools), web\api_agent.py (joins them).
-- core\longtask.py + core\longmode.py: "Long task" mode (checkbox on the Tools screen).
+- core\longtask.py + core\promptbuild.py: Advanced memory (switch on the Memory screen).
 - core\lessons.py: user notes, learned command fixes, `plan` tool. core\roles.py: role prompts.
 - core\context_budget.py: drops or summarizes old messages when context fills.
 - agent_memory: tasks, memories with search, events, continuation records, context builder.

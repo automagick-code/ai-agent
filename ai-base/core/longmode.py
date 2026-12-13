@@ -50,10 +50,10 @@ def wrap(task, specs: list, execute, fit) -> tuple:
             return "Please provide a short finding."
         try:
             result = execute(name, args)
-        except Exception:
-            task.checkpoint(name, args, False)
+        except Exception as exc:
+            task.checkpoint(name, args, False, str(exc))
             raise
-        task.checkpoint(name, args, True)
+        task.checkpoint(name, args, True, result)
         return result
 
     def fit_wrapper(messages: list, specs_list: list) -> list:
