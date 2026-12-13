@@ -32,6 +32,9 @@ function draw(data, error = "") {
   const anyBox = h("input", { type: "checkbox" });
   anyBox.checked = data.any_folder;
   anyBox.onchange = () => save({ any_folder: anyBox.checked });
+  const longBox = h("input", { type: "checkbox" });
+  longBox.checked = data.long_task;
+  longBox.onchange = () => save({ long_task: longBox.checked });
   const add = async () => {
     try {
       const { path } = await api("/api/pick-folder", {});

@@ -1,0 +1,56 @@
+"""Long-mode wrappers that add make_tasks / finish_task to agent tools."""
+from __future__ import annotations
+
+
+def _spec(name: str, description: str, required: str, **props: str) -> dict:
+    return {
+        "type": "function",
+        "function": {
+            "name": name,
+            "description": description,
+            "parameters": {
+                "type": "object",
+                "required": required.split(),
+                "properties": {k: {"type": v} for k, v in props.items()},
+            },
+        },
+    }
+
+
+MAKE_TASKS = _spec(
+    "make_tasks",
+    "Create the first list of tasks for this long goal.",
+    "tasks",
+    tasks="array",
+)
+FINISH_TASK = _spec(
+    "finish_task",
+    "Complete the current task with a short finding or result.",
+    "finding",
+    finding="string",
+)
+
+
+def wrap(task, specs: list, execute, fit) -> tuple:
+    """Return (specs, execute, fit) that add make_tasks / finish_task."""
+    # build new specs: old tools plus the two long-task tools
+    specs = list(specs) + [MAKE_TASKS, FINISH_TASK]
+
+    def execute_wrapper(name: str, args: dict) -> str:
+        if name == "make_tasks":
+            titles: list[str] = args.get("tasks", [])
+            if titles:
+                return task.plan(titles)
+            return "Please provide a non-empty list of tasks."
+        if name == "finish_task":
+            finding: str = args.get("finding", "")
+            if finding:
+                return task.finish(finding)
+            return "Please provide a short finding."
+        return execute(name, args)
+
+    def fit_wrapper(messages: list, specs_list: list) -> list:
+        trimmed = task.trim(messages)
+        return fit(trimmed, specs_list)
+
+    return specs, execute_wrapper, fit_wrapper

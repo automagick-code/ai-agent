@@ -5,6 +5,8 @@ from pathlib import Path
 
 from core import (agent_loop, agent_tools, approvals, chat, context_budget, gpu, lessons, permissions, roles,
                   summarize, unsloth, usage)
+from core.longmode import wrap as longmode_wrap
+from core.longtask import LongTask
 
 
 def _trim(app, port, ctx, tools: bool):
@@ -25,9 +27,6 @@ def run(app, port: int, messages: list, max_tokens: int | None):
     system = (roles.render(app) + "\n" + lessons.note(app.base)).strip()
     messages = ([{"role": "system", "content": system}] if system else []) + messages
     fit = _trim(app, port, ctx, bool(specs))
-    if not specs:
-        return (dict(e, ctx=ctx) if e["type"] == "usage" else e
-                for e in chat.stream_chat(port, fit(messages, []), max_tokens=max_tokens))
     tracker = lessons.Tracker(app.base)
 
     def execute(name: str, args: dict) -> str:
@@ -44,6 +43,26 @@ def run(app, port: int, messages: list, max_tokens: int | None):
         if name == "run_command":
             tracker.success(str(args.get("command", "")))
         return result
+
+    # long task mode
+    if app.settings.load().get("long_task") is True:
+        db_path = str(app.base / "config" / "memory.db")
+        lt = LongTask(db_path)
+        # get the newest user message
+        last_user = ""
+        for m in reversed(messages):
+            if m.get("role") == "user":
+                last_user = m.get("content", "")
+                break
+        note = lt.note()
+        # start() when no goal yet or every task is done
+        if last_user and "[NOW]" not in note and "[TODO]" not in note:
+            lt.start(last_user)
+        specs, execute, fit = longmode_wrap(lt, specs, execute, fit)
+
+    if not specs:
+        return (dict(e, ctx=ctx) if e["type"] == "usage" else e
+                for e in chat.stream_chat(port, fit(messages, []), max_tokens=max_tokens))
 
     return agent_loop.run(port, messages, specs, execute, max_tokens,
                           gate=lambda n, a: agent_tools.gate(access, n, a), ctx=ctx, fit=fit)
@@ -76,7 +95,8 @@ def approve(app, req):
 
 def options_get(app, req):
     access = permissions.Access(app)
-    return {"permissions": access.modes, "any_folder": access.any, "folders": [str(r) for r in access.roots]}
+    return {"permissions": access.modes, "any_folder": access.any, "folders": [str(r) for r in access.roots],
+            "long_task": app.settings.load().get("long_task") is True}
 
 
 def options_post(app, req):
