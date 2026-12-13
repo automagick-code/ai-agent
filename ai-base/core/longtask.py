@@ -58,33 +58,31 @@ class LongTask:
         if self._goal_id is None:
             return "Goal: (none yet)"
         lines = [f"Goal: {self._goal_title}"]
-        active = tasks.get_active(self._goal_id)
-        if active is None:
+        with db.conn() as c:
+            rows = [dict(r) for r in c.execute(
+                "SELECT * FROM tasks WHERE goal_id=? ORDER BY priority DESC, id",
+                (self._goal_id,),
+            ).fetchall()]
+        if not rows:
             lines.append(f"{_NOTE_MARKER} make_tasks first")
-        else:
-            with db.conn() as c:
-                rows = c.execute(
-                    "SELECT * FROM tasks WHERE goal_id=? ORDER BY priority DESC, id",
-                    (self._goal_id,),
-                ).fetchall()
-            for r in rows:
-                row = dict(r)
-                if row["status"] == "done":
-                    finding = row.get("result_summary", "")
-                    lines.append(f"[DONE] {row['title']} -> {finding}")
-                elif row["id"] == active["id"]:
-                    lines.append(f"[NOW] {row['title']}")
-                else:
-                    lines.append(f"[TODO] {row['title']}")
+        for row in rows:
+            if row["status"] == "done":
+                lines.append(f"[DONE] {row['title']} -> {row.get('result_summary', '')}")
+            elif row["status"] == "active":
+                lines.append(f"[NOW] {row['title']}")
+            else:
+                lines.append(f"[TODO] {row['title']}")
+        if rows and all(r["status"] == "done" for r in rows):
+            lines.append("All tasks are done. Tell the user the result.")
         return "\n".join(lines)
 
     # ---------- trim -----------------------------------------------
 
     def trim(self, messages: list) -> list:
         """Return a NEW list with note injected and finished steps dropped."""
-        # 1. find the first user-message index
+        # 1. find the newest user-message index (the request being worked on)
         user_idx = None
-        for i, m in enumerate(messages):
+        for i, m in reversed(list(enumerate(messages))):
             if m.get("role") == "user":
                 user_idx = i
                 break

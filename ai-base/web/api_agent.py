@@ -67,7 +67,8 @@ def run(app, port: int, messages: list, max_tokens: int | None):
 
     return runlog.record(app.base, messages,
                          agent_loop.run(port, messages, specs, execute, max_tokens,
-                                        gate=lambda n, a: agent_tools.gate(access, n, a), ctx=ctx, fit=fit))
+                                        gate=lambda n, a: None if n in ("make_tasks", "finish_task") else agent_tools.gate(access, n, a),
+                                        ctx=ctx, fit=fit))
 
 
 def unsloth_import(app, req):

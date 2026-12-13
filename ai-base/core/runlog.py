@@ -54,15 +54,17 @@ def record(base: Path, messages: list, events) -> any:
                 finish_reason = _safe(ev.get("reason", ""))
             elif etype == "content":
                 final_reply += ev.get("text", "")
-            elif etype == "tool" and not ev.get("ok", True):
-                errors.append(_safe(ev.get("result", "")))
             yield ev
 
-    except Exception:
-        # if the upstream stream dies, flush what we have
-        pass
+    except Exception as exc:
+        errors.append(_safe(f"{type(exc).__name__}: {exc}"))
+        raise               # the screen must still show the error
+    finally:
+        _write(base, messages, tools, errors, finish_reason, final_reply)
 
-    # ---------- write summary (best-effort) ----------------------------------
+
+def _write(base, messages, tools, errors, finish_reason, final_reply) -> None:
+    """Write the summary. Best effort."""
     try:
         docs = base.parent / "docs"
         if not docs.is_dir():
@@ -79,13 +81,13 @@ def record(base: Path, messages: list, events) -> any:
                 lines.append(_cut(f"ERROR: {e}"))
         if finish_reason:
             lines.append(_cut(f"finish: {finish_reason}"))
-        lines.append(_cut(f"reply: {_safe(final_reply)}"))
+        lines.append("reply (end): " + " ".join(final_reply.split())[-280:])
         lines.append("")  # blank separator
 
-        old = md.read_text() if md.exists() else ""
+        old = md.read_text(encoding="utf-8", errors="replace") if md.exists() else ""
         all_lines = (old + "\n".join(lines)).splitlines()
         # keep newest 200 lines
         all_lines = all_lines[-200:]
-        md.write_text("\n".join(all_lines))
+        md.write_text("\n".join(all_lines) + "\n", encoding="utf-8")
     except Exception:
         pass  # never break the chat
