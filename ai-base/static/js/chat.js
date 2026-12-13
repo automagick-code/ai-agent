@@ -74,6 +74,8 @@ export function onState(s) {
   pickerState(s);
 }
 
+export const chatId = () => activeId || "";
+
 export function newChat() {
   usage = null;
   if (!(active() && !active().messages.length)) {
@@ -198,7 +200,7 @@ async function send() {
     box.scrollTop = atEnd ? box.scrollHeight : top;   // follow only if you are at the bottom
   };
   try {
-    for await (const ev of sse("/api/chat", { messages: history }, abort.signal)) {
+    for await (const ev of sse("/api/chat", { messages: history, chat: c.id }, abort.signal)) {
       if (ev.type === "ping") continue;
       if (ev.type === "usage") { showUsage(ev); if (ev.tps) reply.tps = ev.tps; continue; }
       if (ev.type === "approve") reply.ask = ev;

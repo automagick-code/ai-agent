@@ -6,6 +6,8 @@ import urllib.error
 import urllib.request
 from typing import Any, Iterator
 
+from . import lastsent
+
 from . import usage
 
 
@@ -29,6 +31,7 @@ def stream_chat(port: int, messages: list[dict[str, str]], max_tokens: int | Non
     body: dict[str, Any] = {"messages": messages, "stream": True, "stream_options": {"include_usage": True}}
     if max_tokens:
         body["max_tokens"] = max_tokens
+    lastsent.save(body)
     req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",
                                  data=json.dumps(body).encode("utf-8"),
                                  headers={"Content-Type": "application/json"}, method="POST")

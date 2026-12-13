@@ -6,7 +6,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Iterator
 
-from . import approvals, help_request, usage
+from . import approvals, help_request, lastsent, usage
 
 MAX_REPEATS = 3     # the same failing call this many times = stuck
 
@@ -71,6 +71,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
         if max_tokens:
             body["max_tokens"] = max_tokens
         calls: dict = {}
+        lastsent.save(body)
         text = ""
         for event in _turn(port, body, calls):
             if event["type"] == "content":
@@ -98,7 +99,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                         messages.append({"role": "tool", "tool_call_id": c["id"], "content": denied})
                         continue
                 result, ok = execute(c["name"], args), True
-            except (ValueError, OSError, TypeError) as exc:
+            except Exception as exc:          # a broken tool must never end the reply
                 result, ok = f"ERROR: {exc}", False
             args = args if isinstance(args, dict) else {}
             detail = str(args.get("plan") or args.get("command") or args.get("path") or args.get("query") or args.get("url") or args.get("text") or "")

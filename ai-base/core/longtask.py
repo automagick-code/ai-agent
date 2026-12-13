@@ -1,6 +1,7 @@
 """LongTask — remembers goals, tasks and findings across API calls."""
 import sys
-_am = r"C:\Users\Ghost\ai-agent"
+from pathlib import Path
+_am = str(Path(__file__).resolve().parents[2])
 if _am not in sys.path:
     sys.path.insert(0, _am)
 del _am
@@ -16,6 +17,27 @@ class LongTask:
         self._goal_id = None
         self._goal_title = ""
 
+    def resume(self, goal_id: int) -> None:
+        """Continue a saved goal (after a restart or a chat switch)."""
+        with db.conn() as c:
+            row = c.execute("SELECT title FROM goals WHERE id=?", (goal_id,)).fetchone()
+        if row:
+            self._goal_id, self._goal_title = goal_id, row["title"]
+
+    @property
+    def goal_id(self):
+        return self._goal_id
+
+    def state(self) -> dict:
+        """Goal and tasks for the Chat panel."""
+        if self._goal_id is None:
+            return {"goal": "", "tasks": []}
+        with db.conn() as c:
+            rows = c.execute("SELECT title, status, result_summary FROM tasks WHERE goal_id=? "
+                             "ORDER BY priority DESC, id", (self._goal_id,)).fetchall()
+        return {"goal": self._goal_title, "tasks": [
+            {"title": r["title"], "status": r["status"], "finding": r["result_summary"] or ""} for r in rows]}
+
     # ---------- high-level workflow --------------------------------
 
     def start(self, goal: str):
@@ -24,8 +46,20 @@ class LongTask:
         self._goal_title = goal
 
     def plan(self, titles: list) -> str:
+        # models send strings, objects like {"title": ...}, or one text with lines
+        if isinstance(titles, str):
+            titles = titles.splitlines()
+        if isinstance(titles, dict):
+            titles = [titles]
+        titles = [str((t.get("title") or t.get("task") or t.get("name") or t.get("description") or next(iter(t.values()), ""))
+                      if isinstance(t, dict) else t).strip() for t in titles]
+        titles = [t for t in titles if t]
+        if not titles:
+            raise ValueError("Give make_tasks a list of short text titles.")
+        if self.state()["tasks"]:
+            raise ValueError("The task list already exists. Work on the [NOW] task, then call finish_task.")
         for i, t in enumerate(titles):
-            tasks.add_task(self._goal_id, t, priority=10 - i)
+            tasks.add_task(self._goal_id, t, priority=len(titles) - i)
         with db.conn() as c:
             first_id = c.execute(
                 "SELECT id FROM tasks WHERE goal_id=? ORDER BY priority DESC, id",
@@ -36,7 +70,9 @@ class LongTask:
 
     def finish(self, finding: str) -> str:
         active = tasks.get_active(self._goal_id)
-        tasks.complete_and_advance(active["id"], finding)
+        if not active:
+            raise ValueError("There is no task in progress. Call make_tasks first.")
+        tasks.complete_and_advance(active["id"], str(finding))
         return self.note()
 
     def needs_goal(self) -> bool:

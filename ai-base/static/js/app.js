@@ -1,4 +1,5 @@
 // Page shell: navigation, status bar, heartbeat. Each view module exports init/onShow/onState.
+import * as goalpanel from "./goalpanel.js";
 import * as memory from "./memory.js";
 import { api, beaconClosed, fmt, $ } from "./api.js";
 import * as models from "./models.js";
@@ -60,6 +61,7 @@ async function quit() {
 Object.values(views).forEach((v) => v.init?.(showView));
 apiPage.init();
 longbox.init();
+goalpanel.init(chat.chatId);
 document.querySelectorAll(".nav-item").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
 // Apply saved zoom on first load.
 api("/api/settings").then((d) => {

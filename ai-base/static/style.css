@@ -227,3 +227,15 @@ pre { background: #0a0c0f; border: 1px solid var(--line); border-radius: var(--r
 .ask-card { background: var(--panel); border: 1px solid var(--warn); border-radius: 12px; padding: 10px 14px; margin: 6px 0; }
 .ask-card pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; }
 .ask-card button { margin-right: 8px; }
+
+.copy-icon { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 4px; margin-top: 4px; border-radius: 6px; display: inline-flex; }
+.copy-icon:hover { color: inherit; background: var(--panel2); }
+.goal-panel { border-bottom: 1px solid var(--line); padding: 8px 16px; max-height: 30vh; overflow: auto; flex: none; }
+.goal-panel.hidden { display: none; }
+.goal-head { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.goal-task { margin-top: 3px; }
+.goal-task.gt-done { color: var(--muted); }
+.goal-task.gt-active { font-weight: 600; }
+dialog.seen { width: min(900px, 90vw); max-height: 85vh; background: var(--panel2); color: inherit; border: 1px solid var(--line); border-radius: var(--radius); }
+dialog.seen pre { white-space: pre-wrap; word-wrap: break-word; }
+#promptStrip .role-select { min-width: 110px; }

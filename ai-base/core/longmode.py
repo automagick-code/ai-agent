@@ -23,6 +23,7 @@ MAKE_TASKS = _spec(
     "tasks",
     tasks="array",
 )
+MAKE_TASKS["function"]["parameters"]["properties"]["tasks"]["items"] = {"type": "string"}
 FINISH_TASK = _spec(
     "finish_task",
     "Complete the current task with a short finding or result.",

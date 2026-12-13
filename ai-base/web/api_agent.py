@@ -3,10 +3,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, approvals, chat, context_budget, gpu, lessons, permissions, roles,
+from core import (agent_loop, agent_tools, approvals, chat, context_budget, goals, gpu, lastsent, lessons, permissions, roles,
                   runlog, summarize, unsloth, usage)
 from core.longmode import wrap as longmode_wrap
-from core.longtask import LongTask
 
 
 def _trim(app, port, ctx, tools: bool):
@@ -16,7 +15,7 @@ def _trim(app, port, ctx, tools: bool):
     return lambda msgs, specs: context_budget.fit(msgs, specs, ctx, start, keep_first=tools, summarize=summary)
 
 
-def run(app, port: int, messages: list, max_tokens: int | None):
+def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = ""):
     """Events for one reply. With every tool off this is a plain chat."""
     access = permissions.Access(app)
     specs = agent_tools.specs(access.modes)
@@ -46,23 +45,16 @@ def run(app, port: int, messages: list, max_tokens: int | None):
 
     # long task mode
     if app.settings.load().get("long_task") is True:
-        db_path = str(app.base / "config" / "memory.db")
-        # a different chat starts its own goal (never carry one over)
-        said = [m.get("content", "") for m in messages if m.get("role") == "user"]
-        if len(said) == 1 or said[:1] != getattr(app, "long_task_chat", None):
-            app.long_task_obj = None
-        app.long_task_chat = said[:1]
-        if not hasattr(app, "long_task_obj") or app.long_task_obj is None:
-            app.long_task_obj = LongTask(db_path)
-        lt = app.long_task_obj
-        # get the newest user message
-        last_user = ""
-        for m in reversed(messages):
-            if m.get("role") == "user":
-                last_user = m.get("content", "")
-                break
+        specs = [s for s in specs if s["function"]["name"] != "plan"]     # one task list only
+        last_user = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")
+        if messages and messages[0]["role"] == "system":      # the plan tool is hidden here
+            messages[0] = dict(messages[0], content=messages[0]["content"].replace(
+                "save a task list with the plan tool and keep it current",
+                "call make_tasks once, then finish_task after each task"))
+        lt = goals.open_for(app.base, chat_id)
         if last_user and lt.needs_goal():
             lt.start(last_user)
+            goals.remember(app.base, chat_id, lt.goal_id)
         specs, execute, fit = longmode_wrap(lt, specs, execute, fit)
 
     if not specs:
@@ -74,6 +66,19 @@ def run(app, port: int, messages: list, max_tokens: int | None):
                          agent_loop.run(port, messages, specs, execute, max_tokens,
                                         gate=lambda n, a: None if n in ("make_tasks", "finish_task") else agent_tools.gate(access, n, a),
                                         ctx=ctx, fit=fit))
+
+
+def goal_get(app, req):
+    return goals.open_for(app.base, str(req["query"].get("chat", ""))).state()
+
+
+def goal_new(app, req):
+    goals.forget(app.base, str(req["body"].get("chat", "")))
+    return {"ok": True}
+
+
+def last_sent(app, req):
+    return {"text": lastsent.text()}
 
 
 def unsloth_import(app, req):
@@ -125,6 +130,7 @@ def options_post(app, req):
     return options_get(app, req)
 
 
-ROUTES = {("GET", "/api/agent/options"): options_get, ("POST", "/api/agent/options"): options_post,
+ROUTES = {
+    ("GET", "/api/goal"): goal_get, ("POST", "/api/goal/new"): goal_new, ("GET", "/api/lastsent"): last_sent,("GET", "/api/agent/options"): options_get, ("POST", "/api/agent/options"): options_post,
           ("POST", "/api/agent/approve"): approve,
           ("POST", "/api/unsloth-import"): unsloth_import}

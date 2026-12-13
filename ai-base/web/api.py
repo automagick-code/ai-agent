@@ -110,7 +110,7 @@ def chat(app, req):
         port = api_chat.ensure_proxy(app)
     except ApiError:
         port = st["port"]
-    return Stream(api_agent.run(app, port, messages, max_tokens))
+    return Stream(api_agent.run(app, port, messages, max_tokens, str(req["body"].get("chat", ""))[:40]))
 
 
 def log(app, req):
