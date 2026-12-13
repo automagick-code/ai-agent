@@ -18,9 +18,14 @@ async function refresh(chatId) {
   if (next === shown) return;   // don't redraw (keeps scrolling and selection)
   shown = next;
   const newGoal = h("button", { type: "button", class: "btn small", onclick: async () => { await api("/api/goal/new", { chat: id }); refresh(chatId); } }, "New goal");
+  const older = id && on ? (await api("/api/goals").catch(() => ({ goals: [] }))).goals.filter((g) => g.open && g.title !== data.goal) : [];
+  const resume = older.length ? h("select", { class: "btn small", title: "Pick up an unfinished job in this chat", onchange: async (e) => {
+    await api("/api/goal/resume", { chat: id, goal: Number(e.target.value) });
+    refresh(chatId);
+  } }, h("option", { value: "" }, "Resume…"), older.map((g) => h("option", { value: g.id }, g.title.slice(0, 60)))) : "";
   panel.replaceChildren(
-    h("div", { class: "goal-head" }, h("b", {}, data.goal ? "Goal: " + data.goal.slice(0, 140) : "No goal yet. Your next message becomes the goal."), data.goal ? newGoal : ""),
-    ...data.tasks.map((t) => h("div", { class: "goal-task gt-" + t.status }, `${MARK[t.status] || "○"} ${t.title}`, t.finding ? h("span", { class: "muted" }, " — " + t.finding.slice(0, 120)) : "")));
+    h("div", { class: "goal-head" }, h("b", {}, data.goal ? "Goal: " + data.goal.slice(0, 140) : "No goal yet. Your next message becomes the goal."), resume, data.goal ? newGoal : ""),
+    ...data.tasks.map((t) => h("div", { class: "goal-task gt-" + t.status, style: `margin-left:${t.depth * 18}px` }, `${MARK[t.status] || "○"} ${t.num}. ${t.title}`, t.finding ? h("span", { class: "muted" }, " — " + t.finding.slice(0, 120)) : "")));
 }
 
 async function showSent() {

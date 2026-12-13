@@ -1,6 +1,8 @@
 """Long-mode wrappers that add make_tasks / finish_task to agent tools."""
 from __future__ import annotations
 
+from . import memo
+
 
 def _spec(name: str, description: str, required: str, **props: str) -> dict:
     return {
@@ -32,10 +34,23 @@ FINISH_TASK = _spec(
 )
 
 
+FINISH_TASK["function"]["parameters"]["properties"].update(
+    also_done={"type": "array", "items": {"type": "string"},
+               "description": "Numbers of other tasks this work already completed, e.g. [\"2\", \"3\"]"},
+    learned={"type": "string", "description": "A lesson or project fact worth keeping for future jobs, if any"})
+SPLIT_TASK = _spec(
+    "split_task",
+    "Break the current task into smaller steps, or add a side problem to solve first. You return to it after.",
+    "steps",
+    steps="array",
+)
+SPLIT_TASK["function"]["parameters"]["properties"]["steps"]["items"] = {"type": "string"}
+
+
 def wrap(task, specs: list, execute, fit) -> tuple:
     """Return (specs, execute, fit) that add make_tasks / finish_task."""
     # build new specs: old tools plus the two long-task tools
-    specs = list(specs) + ([MAKE_TASKS] if task.wants_list() else []) + [FINISH_TASK]
+    specs = list(specs) + ([MAKE_TASKS] if task.wants_list() else []) + [SPLIT_TASK, FINISH_TASK]
 
     def execute_wrapper(name: str, args: dict) -> str:
         if name == "make_tasks":
@@ -43,10 +58,14 @@ def wrap(task, specs: list, execute, fit) -> tuple:
             if titles:
                 return task.plan(titles)
             return "Please provide a non-empty list of tasks."
+        if name == "split_task":
+            return task.split(args.get("steps", []))
         if name == "finish_task":
             finding: str = args.get("finding", "")
             if finding:
-                return task.finish(finding)
+                if args.get("learned"):
+                    memo.add(task.file, "lesson", " ".join(str(args["learned"]).split())[:300])
+                return task.finish(finding, args.get("also_done"))
             return "Please provide a short finding."
         try:
             result = execute(name, args)

@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from core import (agent_loop, agent_tools, approvals, chat, context_budget, goals, gpu, lastsent, lessons, permissions, roles,
-                  runlog, summarize, unsloth, usage)
+                  runlog, summarize, tasktree, unsloth, usage)
 from core.longmode import wrap as longmode_wrap
 
 
@@ -18,7 +18,7 @@ def _trim(app, port, ctx, tools: bool):
 def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = ""):
     """Events for one reply. With every tool off this is a plain chat."""
     access = permissions.Access(app)
-    specs = agent_tools.specs(access.modes)
+    specs = lessons.with_tool_facts(app.base, agent_tools.specs(access.modes))
     ctx = usage.context_size(port) or app.server.status().get("ctx")
     if access.roots[0] == (Path.home() / "AgentWork").resolve():
         access.roots[0].mkdir(parents=True, exist_ok=True)
@@ -32,7 +32,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
 
     def execute(name: str, args: dict) -> str:
         if name == "remember":
-            return lessons.add_note(app.base, args.get("text", ""), args.get("reason", ""))
+            return lessons.remember(app.base, args)
         try:
             result = agent_tools.run(access, name, args)
         except (ValueError, OSError) as exc:
@@ -64,7 +64,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
 
     return runlog.record(app.base, messages,
                          agent_loop.run(port, messages, specs, execute, max_tokens,
-                                        gate=lambda n, a: None if n in ("make_tasks", "finish_task") else agent_tools.gate(access, n, a),
+                                        gate=lambda n, a: None if n in ("make_tasks", "split_task", "finish_task") else agent_tools.gate(access, n, a),
                                         ctx=ctx, fit=fit, unfinished=unfinished,
                                         rebuild=advanced, must_finish=must_finish))
 
@@ -76,6 +76,16 @@ def goal_get(app, req):
 
 def goal_new(app, req):
     goals.forget(app.base, str(req["body"].get("chat", "")))
+    return {"ok": True}
+
+
+def goal_list(app, req):
+    goals.open_for(app.base, "")              # points memory at this app's database
+    return {"goals": tasktree.goals()}
+
+
+def goal_resume(app, req):
+    goals.remember(app.base, str(req["body"].get("chat", "")), int(req["body"].get("goal", 0)))
     return {"ok": True}
 
 
@@ -133,6 +143,7 @@ def options_post(app, req):
 
 
 ROUTES = {
-    ("GET", "/api/goal"): goal_get, ("POST", "/api/goal/new"): goal_new, ("GET", "/api/lastsent"): last_sent,("GET", "/api/agent/options"): options_get, ("POST", "/api/agent/options"): options_post,
+    ("GET", "/api/goal"): goal_get, ("POST", "/api/goal/new"): goal_new,
+    ("GET", "/api/goals"): goal_list, ("POST", "/api/goal/resume"): goal_resume, ("GET", "/api/lastsent"): last_sent,("GET", "/api/agent/options"): options_get, ("POST", "/api/agent/options"): options_post,
           ("POST", "/api/agent/approve"): approve,
           ("POST", "/api/unsloth-import"): unsloth_import}

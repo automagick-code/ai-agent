@@ -23,14 +23,63 @@ function row(kind, text, index, m) {
     link("✕", "Forget this", () => save({ delete: { kind, index } })));
 }
 
+const opened = new Set();      // branches the user has unfolded stay unfolded across redraws
+
+function branch(key, title, count, ...children) {
+  const box = h("details", { class: "tree", "data-key": key }, h("summary", {}, title, h("span", { class: "muted" }, ` (${count})`)),
+    h("div", { class: "tree-in" }, ...children));
+  box.open = opened.has(key);
+  box.ontoggle = () => { if (!query) box.open ? opened.add(key) : opened.delete(key); };
+  return box;
+}
+
 function list(title, help, kind, m) {
   const items = m[kind];
-  return h("div", { class: "card-box" }, h("b", {}, `${title} (${items.length})`), h("div", { class: "muted small" }, help),
+  return branch(kind, title, items.length, h("div", { class: "muted small" }, help),
     items.length ? items.map((text, index) => row(kind, text, index, m)) : h("div", { class: "muted small" }, "Nothing yet."));
+}
+
+function toolTree(m) {
+  const groups = {};
+  m.tools.forEach((text, index) => (groups[text.split(":")[0]] ||= []).push(row("tools", text, index, m)));
+  return branch("tools", "How to use tools", m.tools.length, h("div", { class: "muted small" }, "Sent only together with that tool."),
+    Object.entries(groups).map(([name, rows]) => branch("tool:" + name, name, rows.length, rows)));
+}
+
+function oldTree(m) {
+  return branch("old", "Old and replaced", m.old.length, h("div", { class: "muted small" }, "Kept, never sent to the model."),
+    m.old.map((e) => h("div", { class: "mem-row", "data-text": e.value.toLowerCase() }, h("span", { class: "muted" }, e.value),
+      h("span", { class: "muted small" }, e.status === "superseded" ? "replaced" : "removed"),
+      h("button", { class: "link", type: "button", onclick: () => save({ restore: e.id }) }, "Restore"))));
+}
+
+const MARK = { done: "✓", active: "▶" };
+
+// One goal: tasks nested under their parents.
+function goalTree(goal) {
+  const under = (parent) => goal.tasks.filter((t) => t.parent === parent).map((t) => {
+    const kids = under(t.id);
+    const label = `${MARK[t.status] || "○"} ${t.num}. ${t.title}`;
+    const line = h("div", { class: "goal-task gt-" + t.status, "data-text": (label + " " + t.finding).toLowerCase(), title: t.finding }, label);
+    return kids.length ? h("div", {}, line, h("div", { class: "tree-in" }, kids)) : line;
+  });
+  return branch("goal:" + goal.id, goal.title.slice(0, 90), goal.open ? goal.open + " open" : "finished", under(null));
+}
+
+async function loadGoals() {
+  const spot = page().querySelector("#goalTrees");
+  const { goals } = await api("/api/goals");
+  spot.replaceChildren(branch("goals", "Goals and tasks", goals.length, goals.map(goalTree)));
+  filter();
 }
 
 function filter() {
   for (const el of page().querySelectorAll("[data-text]")) el.style.display = el.dataset.text.includes(query) ? "" : "none";
+  for (const box of [...page().querySelectorAll("details.tree")].reverse()) {
+    const hit = [...box.querySelectorAll("[data-text]")].some((el) => el.style.display !== "none");
+    box.open = query ? hit : opened.has(box.dataset.key);
+    box.style.display = query && !hit ? "none" : "";
+  }
 }
 
 function tools(m) {
@@ -74,10 +123,16 @@ function draw(m, error = "") {
       h("div", { class: "pill-group" }, mode("drop", "Drop the oldest", "Just throw away the oldest messages"),
         mode("summarize", "Summarize the oldest", "Ask the model to write short notes first (uses the Compressor role; one extra model call)"))),
     tools(m),
-    list("Notes and rules", "Facts you or the agent asked it to remember. Always sent. Tell it \"remember that…\" in the chat.", "notes", m),
-    h("div", { class: "card-box" }, note, h("button", { class: "btn small", type: "button", onclick: () => note.value.trim() && save({ add_note: note.value }) }, "Add note")),
-    list("Lessons", "Learned automatically when a command failed and a similar one then worked. Sent when they match the job.", "lessons", m),
-    list("Facts", "Other saved facts. Sent when they match the job.", "findings", m));
+    h("div", { class: "card-box" },
+      list("Your preferences", "Always sent.", "preferences", m),
+      list("Rules and notes", "Always sent. Tell it \"remember that…\" in the chat.", "notes", m),
+      h("div", { class: "row" }, note, h("button", { class: "btn small", type: "button", onclick: () => note.value.trim() && save({ add_note: note.value }) }, "Add note")),
+      toolTree(m),
+      list("Project facts", "Sent when they match the job.", "findings", m),
+      list("Lessons", "Learned from failures and finished tasks. Sent when they match the job.", "lessons", m),
+      oldTree(m)),
+    h("div", { class: "card-box", id: "goalTrees" }));
+  loadGoals().catch(() => {});
   filter();
 }
 

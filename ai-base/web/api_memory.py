@@ -1,7 +1,7 @@
 """Roles (switchable prompts), what the agent remembers, and the context settings."""
 from __future__ import annotations
 
-from core import lessons, permissions, roles
+from core import lessons, memo, permissions, roles
 
 
 def roles_get(app, req):
@@ -34,7 +34,8 @@ def preview(app, req):
 def _memory(app):
     s = app.settings.load()
     lessons.ensure_notes(app.base, permissions.default_folder(app.base))
-    return dict(lessons.get(app.base), advanced=s.get("long_task") is True, trim_at=int(s.get("trim_at") or 70), trim_mode=s.get("trim_mode") or "drop")
+    return dict(lessons.get(app.base), advanced=s.get("long_task") is True, trim_at=int(s.get("trim_at") or 70), trim_mode=s.get("trim_mode") or "drop",
+                old=memo.old(app.base))
 
 
 def memory_get(app, req):
@@ -57,6 +58,8 @@ def memory_post(app, req):
         found = lessons.cleanup(app.base, b["cleanup"] == "apply")
         if b["cleanup"] == "preview":
             return dict(_memory(app), preview=found)
+    if b.get("restore"):
+        memo.restore(int(b["restore"]))
     if "advanced" in b:
         app.settings.update(long_task=b["advanced"] is True)
     if "trim_at" in b:

@@ -12,6 +12,7 @@ MAX_REPEATS = 3     # the same failing call or error this many times = stuck
 MAX_SAME = 5        # the same call giving the same answer this many times = going in circles
 MAX_NUDGES = 3      # reminders in a row with nothing new done
 MAX_TOTAL_NUDGES = 12
+MAX_SAME_REMINDER = 2   # the same list of open tasks is pointed out at most twice
 
 
 def _turn(port: int, body: dict, calls: dict) -> Iterator[dict[str, Any]]:
@@ -73,6 +74,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
     failures: dict[str, int] = {}
     worked, nudges, total = False, 0, 0
     seen: set[str] = set()
+    told, told_times = "", 0
     same: dict[tuple, int] = {}
     while True:     # no round limit: long jobs run until done, stopped by the user, or stuck
         sent = fit(messages, specs) if fit else messages
@@ -91,6 +93,11 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
         if not calls:
             reminder = unfinished() if unfinished and (worked or must_finish) else ""
             if not reminder:
+                return
+            told_times = told_times + 1 if reminder == told else 1
+            told = reminder
+            if told_times > MAX_SAME_REMINDER:      # nothing on the list moved: stop, do not push it around
+                yield {"type": "content", "text": "\n\n(Some tasks are still unticked. I stopped here; say \"continue\" if there is more to do.)"}
                 return
             if nudges >= MAX_NUDGES or total >= MAX_TOTAL_NUDGES:
                 yield {"type": "content", "text": "\n\nI stopped before finishing. Say \"continue\", or tell me what to change."}

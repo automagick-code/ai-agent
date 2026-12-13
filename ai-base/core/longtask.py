@@ -7,7 +7,7 @@ if _am not in sys.path:
     sys.path.insert(0, _am)
 del _am
 from agent_memory import db, events, tasks
-from . import longmemory, promptbuild
+from . import longmemory, promptbuild, tasktree
 
 _CARRY_ON = {"continue", "go", "go on", "keep going", "resume", "yes", "ok", "finish", "carry on"}
 _LIST_WORDS = re.compile(r"\b(tasks?|plan|steps?|goal|then|roadmap)\b", re.IGNORECASE)
@@ -36,15 +36,15 @@ class LongTask:
     def goal_id(self):
         return self._goal_id
 
+    def rows(self) -> list[dict]:
+        """The task tree in reading order, each with its number ("2.1") and depth."""
+        return tasktree.rows(self._goal_id) if self._goal_id is not None else []
+
     def state(self) -> dict:
         """Goal and tasks for the Chat panel."""
         if self._goal_id is None:
             return {"goal": "", "tasks": []}
-        with db.conn() as c:
-            rows = c.execute("SELECT title, status, result_summary FROM tasks WHERE goal_id=? "
-                             "ORDER BY priority DESC, id", (self._goal_id,)).fetchall()
-        return {"goal": self._goal_title, "tasks": [
-            {"title": r["title"], "status": r["status"], "finding": r["result_summary"] or ""} for r in rows]}
+        return {"goal": self._goal_title, "tasks": self.rows()}
 
     def checkpoint(self, name: str, args: dict, ok: bool, result: str = "") -> None:
         longmemory.checkpoint(self, name, args, ok)
@@ -98,15 +98,31 @@ class LongTask:
         tasks.set_active(first_id)
         return self.note()
 
-    def finish(self, finding: str) -> str:
+    def finish(self, finding: str, also_done=None) -> str:
+        """Close the current task, plus any others (by number) that are already done too."""
         active = tasks.get_active(self._goal_id)
         if not active:
             if self.state()["tasks"]:
                 return self.note()          # already all done: say so instead of an error loop
             raise ValueError("There is no task in progress. Call make_tasks first.")
         finding = " ".join(str(finding).split())[:400]
-        tasks.complete_and_advance(active["id"], finding)
-        events.archive_task_events(active["id"])       # its steps are over; the result stays on the task
+        for task_id in [active["id"]] + tasktree.ids(self._goal_id, also_done):
+            tasktree.close(task_id, finding if task_id == active["id"] else "done in the same work")
+            events.archive_task_events(task_id)       # its steps are over; the result stays on the task
+        tasktree.advance(self._goal_id)
+        return self.note()
+
+    def split(self, steps: list) -> str:
+        """Smaller steps (or a side problem) under the current task. It comes back to the task after."""
+        active = tasks.get_active(self._goal_id) if self._goal_id is not None else None
+        if not active:
+            raise ValueError("There is no task in progress to split. Call make_tasks first.")
+        titles = [str(t).strip() for t in (steps.splitlines() if isinstance(steps, str) else steps) if str(t).strip()]
+        if not titles:
+            raise ValueError("Give split_task a list of short text titles.")
+        for i, title in enumerate(titles):
+            tasks.add_task(self._goal_id, title, parent_id=active["id"], priority=len(titles) - i)
+        tasktree.advance(self._goal_id)
         return self.note()
 
     def needs_goal(self) -> bool:
@@ -133,22 +149,25 @@ class LongTask:
 
     def unfinished(self) -> str:
         """A reminder for a model that stops while tasks are still open ("" if none are)."""
-        left = [t["title"] for t in self.state()["tasks"] if t["status"] != "done"]
+        left = [f'{t["num"]}. {t["title"]}' for t in self.rows() if t["status"] != "done"]
         if not left:
             return ""
-        return ("[check] Still open: " + "; ".join(left) + ". For each one that is already done, call finish_task now. "
-                "If you are waiting for the user or cannot finish, say why.")
+        return ("[check] This is an automatic note from the app, NOT the user, who has asked for nothing new. "
+                "The task list still shows these open: " + "; ".join(left) + ". If they are already done, do not redo "
+                "or re-check them: call finish_task once, with their numbers in also_done. "
+                "If you cannot finish or are waiting for the user, say why and stop.")
 
     # ---------- what the model is told -------------------------------
 
     def plan_text(self) -> str:
         """Goal and task list with marks."""
         lines = [f"Goal: {self._goal_title}"]
-        for t in self.state()["tasks"]:
+        for t in self.rows():
+            head = "  " * t["depth"] + t["num"] + ". "
             if t["status"] == "done":
-                lines.append(f"[DONE] {t['title']} -> {t['finding']}")
+                lines.append(f"{head}[DONE] {t['title']} -> {t['finding'][:160]}")
             else:
-                lines.append(f"{'[NOW]' if t['status'] == 'active' else '[TODO]'} {t['title']}")
+                lines.append(f"{head}{'[NOW]' if t['status'] == 'active' else '[TODO]'} {t['title']}")
         return "\n".join(lines)
 
     def note(self) -> str:

@@ -8,6 +8,8 @@ Full technical spec: memorymanagement.txt. Build on the agent_memory module (do 
 Give it almost any task. It works out that it must search the web, gathers the steps, makes a plan,
 executes it until stuck, gets guidance, and carries on. Later it writes its own next prompts to the
 planner model (Claude) itself.
+The user hands it a new feature; it decides whether to code it itself or hand the user a prompt to
+paste into the planner. As systems come online, move planning and prompting to the local model.
 
 ## Memory and prompt building
 1. On every user message, first check memory for anything relevant. The program builds the prompt and

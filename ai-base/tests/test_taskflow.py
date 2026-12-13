@@ -32,8 +32,8 @@ class TaskFlowTest(unittest.TestCase):
 
         with mock.patch.object(agent_loop, "_turn", fake):
             list(agent_loop.run(1, [{"role": "user", "content": "go"}], [], lambda n, a: "ok", unfinished=lambda: "[check] open"))
-        self.assertEqual(len(turns), 5)
-        self.assertEqual([m["content"] for m in turns[2:]], ["[check] open"] * 3)
+        self.assertEqual(len(turns), 4)
+        self.assertEqual([m["content"] for m in turns[2:]], ["[check] open"] * 2)
 
     def test_edit_pin_and_cleanup(self):
         lessons.add_note(self.base, "tabs")

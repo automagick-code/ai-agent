@@ -44,6 +44,26 @@ def remove(memory_id: int) -> None:
     memory.memory_archive(memory_id)
 
 
+def supersede(memory_id: int) -> None:
+    """Replaced by something newer: kept, but never sent again."""
+    with db.conn() as c:
+        c.execute("UPDATE memories SET status='superseded', updated_at=? WHERE id=?", (db.now(), memory_id))
+
+
+def old(base: Path, limit: int = 100) -> list[dict]:
+    """Archived and replaced entries, newest first."""
+    project = open_db(base)
+    with db.conn() as c:
+        rows = c.execute("SELECT id, value, status FROM memories WHERE project_id=? AND status!='active' "
+                         "ORDER BY updated_at DESC, id DESC LIMIT ?", (project, limit)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def restore(memory_id: int) -> None:
+    with db.conn() as c:
+        c.execute("UPDATE memories SET status='active', archived_at=NULL, updated_at=? WHERE id=?", (db.now(), memory_id))
+
+
 def words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9_]{4,}", str(text).lower())} - _COMMON
 

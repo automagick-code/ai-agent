@@ -8,7 +8,8 @@ from . import memo
 from .store import JsonStore
 
 KEEP, SHOW = 40, 6
-KIND = {"notes": "constraint", "lessons": "lesson", "findings": "project_fact"}      # how each list is filed in memory
+KIND = {"notes": "constraint", "lessons": "lesson", "findings": "project_fact",
+        "preferences": "preference", "tools": "tool_fact"}      # how each list is filed in memory
 
 
 def _store(base: Path) -> JsonStore:
@@ -80,7 +81,48 @@ def ensure_notes(base: Path, project) -> None:
         _store(base).update(notes=[])
 
 
-def add_note(base: Path, text: str, reason: str = "") -> str:
+WHERE = {"preference": "preferences", "tool": "tools", "project": "findings", "rule": "notes", "lesson": "lessons"}
+
+
+def remember(base: Path, args: dict) -> str:
+    """The remember tool: file it in its category and retire what it replaces."""
+    text, where = str(args.get("text", "")), WHERE.get(str(args.get("kind", "")).lower(), "notes")
+    tool = str(args.get("tool") or "").strip()
+    if where == "tools":
+        if not tool:
+            where = "notes"
+        elif not text.startswith(tool + ":"):
+            text = f"{tool}: {text}"
+    old = " ".join(str(args.get("replaces") or "").lower().split())
+    replaced = 0
+    if len(old) >= 6:
+        _migrate(base)
+        for kind in KIND.values():
+            for item in memo.items(base, kind):
+                if old in item["value"].lower():
+                    memo.supersede(item["id"])
+                    replaced += 1
+    add_note(base, text, args.get("reason", ""), where)
+    return "Remembered." + (f" Marked {replaced} older entry as replaced." if replaced else "")
+
+
+def with_tool_facts(base: Path, specs: list[dict]) -> list[dict]:
+    """What is known about a tool travels with that tool, and only with it."""
+    data = get(base)
+    facts = [x for x in data["tools"] if x not in data["off"]]
+    out = []
+    for spec in specs:
+        name = spec["function"]["name"]
+        known = [x[len(name) + 1:].strip() for x in facts if x.startswith(name + ":")][-6:]
+        if known:
+            function = dict(spec["function"])
+            function["description"] += " Learned: " + " | ".join(known)
+            spec = dict(spec, function=function)
+        out.append(spec)
+    return out
+
+
+def add_note(base: Path, text: str, reason: str = "", where: str = "notes") -> str:
     text = " ".join(str(text).split())[:300]
     if not text:
         raise ValueError("Nothing to remember.")
@@ -88,7 +130,7 @@ def add_note(base: Path, text: str, reason: str = "") -> str:
     if reason:
         text += f" (why: {reason})"
     _migrate(base)
-    memo.add(base, KIND["notes"], text)
+    memo.add(base, KIND[where], text)
     return "Remembered."
 
 
@@ -157,6 +199,9 @@ def note(base: Path, job: str | None = None) -> str:
     lessons = lessons[-SHOW:] if job is None else memo.related(lessons, job, SHOW)
     lessons = [x for x in lessons if x not in pinned]
     text = ""
+    liked = [x for x in data["preferences"] if x not in off]
+    if liked:
+        text += "\nThe user's preferences:\n" + "\n".join("- " + x for x in liked[-20:])
     if notes:
         text += "\nThings to remember:\n" + "\n".join("- " + x for x in notes[-20:])
     if lessons:
