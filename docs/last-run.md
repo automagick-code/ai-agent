@@ -1,34 +1,3 @@
-## 2026-12-13 03:56 UTC
-user: Open C:\Users\Ghost\ai-agent\ai-base\static\js\history.js Find i < messages.length - 1 and delete the - 1. Save,
-tool: read_file | C:\Users\Ghost\ai-agent\ai-base\static\js\history.js | ok=True | // Convert chat messages to API history, enriching assistant messages with tool results. // So the model can remember what it already did in a reply. export function toHistory(messages) { // Last item should be the as
-tool: edit_file | C:\Users\Ghost\ai-agent\ai-base\static\js\history.js | ok=True | Saved C:\Users\Ghost\ai-agent\ai-base\static\js\history.js (894 characters).
-finish: stop
-reply: Changed `i < messages.length - 1` to `i < messages.length` in `C:\Users\Ghost\ai-agent\ai-base\static\js\history.js`. The file now includes the last message in the history instead of excluding it.## 2026-12-13 04:07 UTC
-user: Read docs/START.md, then do every task file in docs/tasks one at a time, including the Finishing steps. Do not tick the ROADMAP until I say it works.
-tool: read_file | C:\Users\Ghost\ai-agent\docs\START.md | ok=True | # START HERE (every model reads this first, then only your task file) ## What we are building A local AI agent app for Windows, run by a person who is not a coder (no command line, GUI only). Current top goal: a MEMORY SYSTEM, so th
-tool: list_folder | C:\Users\Ghost\ai-agent\docs\tasks | ok=True | F.md G.md H.md I.md
-tool: read_file | C:\Users\Ghost\ai-agent\docs\tasks\F.md | ok=True | # Task F: "Long task" box on the Chat screen, and it stays ticked Read only: web\api_agent.py (options_post), static\index.html (the "promptStrip" line), static\js\tools.js (the longBox lines), static\js\app.js (imports and the en
-tool: read_file | C:\Users\Ghost\ai-agent\ai-base\web\api_agent.py | ok=True | """Agent chat with tools, the Allow/Deny answer, and the Tools page settings.""" from __future__ import annotations from pathlib import Path from core import (agent_loop, agent_tools, approvals, chat, context_budget, gpu,
-tool: read_file | C:\Users\Ghost\ai-agent\ai-base\static\index.html | ok=True | <!doctype html> <html lang="en"> <head> <meta charset="utf-8"> <meta name="viewport" content="width=device-width, initial-scale=1"> <meta name="token" content="__TOKEN__"> <title>Local Agent</title> <link rel="stylesheet
-tool: read_file | C:\Users\Ghost\ai-agent\ai-base\static\js\tools.js | ok=True | // Tools page: Allow / Ask / Off for each action, and which folders the file tools may use. import { api, h } from "./api.js"; const ITEMS = [ ["read", "Read files", "List, read and search."], ["change", "Change files",
-tool: read_file | C:\Users\Ghost\ai-agent\ai-base\static\js\app.js | ok=True | // Page shell: navigation, status bar, heartbeat. Each view module exports init/onShow/onState. import * as memory from "./memory.js"; import { api, beaconClosed, fmt, $ } from "./api.js"; import * as models from "./model
-tool: edit_file | C:\Users\Ghost\ai-agent\ai-base\web\api_agent.py | ok=True | Saved C:\Users\Ghost\ai-agent\ai-base\web\api_agent.py (5547 characters).
-tool: search_files | C:\Users\Ghost\ai-agent\ai-base | ok=True | C:\Users\Ghost\ai-agent\ai-base\config\agent_state.json:15: "plan": "1. Create core/longmode.py with wrap(task, specs, execute, fit)\n2. Update core/app.py - add long_task to SETTINGS_DEFAULTS\n3. Update web/api_agent.py - options_post
-tool: edit_file | C:\Users\Ghost\ai-agent\ai-base\static\index.html | ok=True | Saved C:\Users\Ghost\ai-agent\ai-base\static\index.html (10712 characters).
-tool: write_file | C:\Users\Ghost\ai-agent\ai-base\static\js\longbox.js | ok=True | Saved C:\Users\Ghost\ai-agent\ai-base\static\js\longbox.js (455 characters).
-tool: edit_file | C:\Users\Ghost\ai-agent\ai-base\static\js\app.js | ok=True | Saved C:\Users\Ghost\ai-agent\ai-base\static\js\app.js (3057 characters).
-finish: stop
-reply: I'll start by reading START.md and listing the tasks folder.Good. I've read START.md. There are 4 task files: F.md, G.md, H.md, I.md. I also notice there's a ROADMAP.md mentioned — I should not tick it until the user confirms. Let me start with task F.md.Now let me read the files mentioned in## 2026-12-13 04:31 UTC
-user: Read docs/START.md, then do docs/tasks/G.md, including the Finishing steps. Do not tick the ROADMAP.
-tool: read_file | docs/tasks/G.md | ok=True | # Task G: save chats in a file on this PC Read only: static\js\chat.js (top, init, send), web\api_chat.py, static\js\history.js. Problem: chats are kept in the browser and get lost. Change: 1. New file core\chatstore.py: load(base) and save(base, chats) 
-tool: read_file | docs/START.md | ok=True | # START HERE (every model reads this first, then only your task file) ## What we are building A local AI agent app for Windows, run by a person who is not a coder (no command line, GUI only). Current top goal: a MEMORY SYSTEM, so the agent can work a long 
-tool: make_tasks |  | ok=False | ERROR: The tool make_tasks is not available.
-tool: read_file | ai-base/static/js/chat.js | ok=True | // Chat page. Conversations live in this browser's localStorage (guarded; the page works without it). import { api, sse, h, $ } from "./api.js"; import { initPicker, pickerState } from "./model_picker.js"; import { toHistory } from "./history.j
-tool: read_file | ai-base/web/api_chat.py | ok=True | """System prompt routes, and the fixed API address with its request list.""" from __future__ import annotations from core import apiproxy, prompts, reqlog from .api import ApiError def prompt_get(app, req): return prompts.read_prompt(app.base, st
-tool: read_file | ai-base/static/js/history.js | ok=True | // Convert chat messages to API history, enriching assistant messages with tool results. // So the model can remember what it already did in a reply. export function toHistory(messages) { // Last item should be the assistant reply being buil
-tool: list_folder | ai-base/tests | ok=True | __init__.py __pycache__/ fake_llama.py helpers.py test_agent.py test_apiproxy.py test_catalog.py test_chat_api.py test_gguf.py test_hf.py test_http.py test_hub_api.py test_launch.py test_misc.py test_model_config.py test_model_settings_http.py test_reqlo
-tool: run_command | dir /b C:\Users\Ghost\ai-agent\ai-base\core\chatstore* 2>nul & dir /b C:\Users\Ghost\ai-agent\ai-base\core\chatstore 2>nul | ok=False | ERROR: exit code 1
-tool: read_file | ai-base/tests/test_chat_api.py | ok=True | """Tests for the chat API routes (prompts, requests).""" import json import tempfile import threading import unittest import urllib.request from pathlib import Path from core import apiproxy from core.app import App from tests.helpers impo
 tool: run_command | dir /b C:\Users\Ghost\ai-agent\ai-base\config\ 2>nul | ok=True | agent_state.json memory.db model_settings.json model_settings.old.json profiles.json prompts roles settings.json
 tool: write_file | ai-base/core/chatstore.py | ok=True | Saved C:\Users\Ghost\ai-agent\ai-base\core\chatstore.py (818 characters).
 tool: edit_file | ai-base/web/api_chat.py | ok=True | Saved C:\Users\Ghost\ai-agent\ai-base\web\api_chat.py (1512 characters).
@@ -198,3 +167,34 @@ tool: finish_task |  | ok=True | Goal: copy the word banana to my clipboard [DON
 tool: read_clipboard |  | ok=True | banana
 finish: stop
 reply (end): Done. I already copied "banana" to your clipboard in the previous step. Let me verify it's there:Done! "banana" is on your clipboard (verified). All tasks are complete.
+## 2026-12-13 07:55 UTC
+user: Remember: always name test files test_something, because the test runner only finds those.
+tool: remember | Always name test files test_something (e.g., test_feature.py), because the test runner only discovers files matching the test_*.py pattern. | ok=True | Remembered.
+tool: make_tasks |  | ok=True | Goal: Remember: always name test files test_something, because the test runner only finds those. [NOW] Confirm project structure and locate existing test files [TODO] Review current test naming conventions [TODO] Identify any test files not following test_*.py naming 
+tool: run_command | dir /s /b C:\Users\Ghost\ai-agent\*test*.py | ok=True | C:\Users\Ghost\ai-agent\run_tests.py C:\Users\Ghost\ai-agent\agent_memory\tests\test_01_db.py C:\Users\Ghost\ai-agent\agent_memory\tests\test_02_tasks.py C:\Users\Ghost\ai-agent\agent_memory\tests\test_03_memory.py C:\Users\
+tool: read_file | C:\Users\Ghost\ai-agent\run_tests.py | ok=True | import sys import os sys.path.insert(0, r"C:\Users\Ghost\ai-agent") sys.path.insert(0, r"C:\Users\Ghost\ai-agent\ai-base") import unittest # Set env so agent_memory knows the project root os.environ["AGENT_ROOT"] = r"C:\Users\Ghost\a
+tool: finish_task |  | ok=True | Goal: Remember: always name test files test_something, because the test runner only finds those. [DONE] Confirm project structure and locate existing test files -> Confirmed project structure. Found test files in: - ai-base/tests/ (35 test_*.py files, all compliant) 
+tool: remember | Always name test files test_something.py, because the test runner only finds files matching test_*.py pattern. | ok=True | Remembered.
+tool: run_command | dir /b /s C:\Users\Ghost\ai-agent\ai-base\tests\test_*.py | ok=True | C:\Users\Ghost\ai-agent\ai-base\tests\test_agent.py C:\Users\Ghost\ai-agent\ai-base\tests\test_apiproxy.py C:\Users\Ghost\ai-agent\ai-base\tests\test_catalog.py C:\Users\Ghost\ai-agent\ai-base\tests\test_chatst
+tool: run_command | dir /b /s C:\Users\Ghost\ai-agent\ai-base\tasks\test_*.py | ok=True | C:\Users\Ghost\ai-agent\ai-base\tasks\test_longmode.py C:\Users\Ghost\ai-agent\ai-base\tasks\test_longtask.py
+tool: run_command | dir /b /s C:\Users\Ghost\ai-agent\agent_memory\tests\test_*.py | ok=True | C:\Users\Ghost\ai-agent\agent_memory\tests\test_01_db.py C:\Users\Ghost\ai-agent\agent_memory\tests\test_02_tasks.py C:\Users\Ghost\ai-agent\agent_memory\tests\test_03_memory.py C:\Users\Ghost\ai-agent\age
+tool: search_files | C:\Users\Ghost\ai-agent | ok=True | C:\Users\Ghost\ai-agent\agent_memory\README.md:41: python -m unittest discover -s agent_memory/tests -t . C:\Users\Ghost\ai-agent\agent_memory\tests\base.py:4: import unittest C:\Users\Ghost\ai-agent\agent_memory\tests\base.py:9: class DBTestC
+tool: list_folder | C:\Users\Ghost\ai-agent | ok=True | .git/ .gitignore __pycache__/ _old/ agent_memory/ AGENTS.md ai-base/ bye.txt docs/ hello.txt help/ Models/ one.txt python3152/ README.md run_tests.py runtime/ two.txt UPDATE-11.bat UPDATE-12.bat
+tool: run_command | dir /b C:\Users\Ghost\ai-agent\ai-base\tests\*.py | findstr /v "^test_" | ok=True | fake_llama.py helpers.py __init__.py
+tool: run_command | dir /b C:\Users\Ghost\ai-agent\agent_memory\tests\*.py | findstr /v "^test_" | ok=True | base.py __init__.py
+tool: run_command | dir /b C:\Users\Ghost\ai-agent\ai-base\tasks\*.py | findstr /v "^test_" | ok=True | __init__.py
+tool: read_file | C:\Users\Ghost\ai-agent\ai-base\tests\fake_llama.py | ok=True | """Stand-in for llama-server so tests never need a real model. Env: FAKE_DELAY=seconds before /health turns 200; FAKE_CRASH=1 exits immediately. """ import json import os import sys import time from http.server import 
+tool: read_file | C:\Users\Ghost\ai-agent\ai-base\tests\helpers.py | ok=True | """Test helpers: write tiny fake GGUF files and locate the fake llama-server.""" from __future__ import annotations import struct import sys from pathlib import Path FAKE_LLAMA = Path(__file__).with_name("fake_llama.py") 
+tool: read_file | C:\Users\Ghost\ai-agent\agent_memory\tests\base.py | ok=True | """Base class for database tests — temp DB per test.""" import os import tempfile import unittest from agent_memory import db class DBTestCase(unittest.TestCase): """Each test gets a fresh temporary database.""" def set
+finish: stop
+reply (end): d anywhere in the project - ✅ Helper files (fake_llama.py, helpers.py, base.py) correctly not named as tests - ✅ Rule remembered: "always name test files test_something, because the test runner only finds those" No renames needed. All test files follow the `test_*.py` convention.
+## 2026-12-13 08:05 UTC
+user: Make a file called shed.txt listing 3 shed materials, as two tasks.
+tool: make_tasks |  | ok=False | ERROR: The task list already exists. Work on the [NOW] task, then call finish_task.
+tool: write_file | C:\Users\Ghost\ai-agent\shed.txt | ok=True | Saved C:\Users\Ghost\ai-agent\shed.txt (218 characters).
+tool: finish_task |  | ok=True | Goal: Remember: always name test files test_something, because the test runner only finds those. [DONE] Confirm project structure and locate existing test files -> Confirmed project structure. Found test files in: - ai-base/tests/ (35 test_*.py files, all compliant) 
+tool: read_file | C:\Users\Ghost\ai-agent\shed.txt | ok=True | Shed Materials ============== 1. Cedar - Naturally resistant to rot and insects, lightweight, and has a pleasant aroma. 2. Pine - Affordable and widely available, easy to work with, but requires regular maintenance.
+tool: edit_file | C:\Users\Ghost\ai-agent\shed.txt | ok=True | Saved C:\Users\Ghost\ai-agent\shed.txt (438 characters).
+tool: read_file | C:\Users\Ghost\ai-agent\shed.txt | ok=True | Shed Materials ============== 1. Cedar - Naturally resistant to rot and insects, lightweight, and has a pleasant aroma. 2. Pine - Affordable and widely available, easy to work with, but requires regular maintenance. --- Task 2: Siding Ma
+finish: stop
+reply (end): t and insects, lightweight, pleasant aroma 2. **Pine** — Affordable, widely available, easy to work with, needs regular maintenance **Task 2 — Siding Materials (cont.):** 3. **Redwood** — Highly durable, natural decay/insect resistance, beautiful grain, expensive but long-lasting

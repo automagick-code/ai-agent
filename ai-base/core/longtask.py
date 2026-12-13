@@ -5,13 +5,16 @@ _am = str(Path(__file__).resolve().parents[2])
 if _am not in sys.path:
     sys.path.insert(0, _am)
 del _am
-from agent_memory import db, tasks
+from agent_memory import context, continuation, db, tasks
+from . import memo
+from . import longmemory
 
 _NOTE_MARKER = "__NOTE__"
 
 
 class LongTask:
     def __init__(self, db_path):
+        self._file = Path(db_path)
         db.set_path(db_path)
         db.init_schema()
         self._goal_id = None
@@ -37,6 +40,17 @@ class LongTask:
                              "ORDER BY priority DESC, id", (self._goal_id,)).fetchall()
         return {"goal": self._goal_title, "tasks": [
             {"title": r["title"], "status": r["status"], "finding": r["result_summary"] or ""} for r in rows]}
+
+    def checkpoint(self, name: str, args: dict, ok: bool) -> None:
+        longmemory.checkpoint(self, name, args, ok)
+
+    @property
+    def title(self):
+        return self._goal_title
+
+    @property
+    def file(self):
+        return self._file
 
     # ---------- high-level workflow --------------------------------
 
@@ -72,7 +86,9 @@ class LongTask:
         active = tasks.get_active(self._goal_id)
         if not active:
             raise ValueError("There is no task in progress. Call make_tasks first.")
-        tasks.complete_and_advance(active["id"], str(finding))
+        finding = " ".join(str(finding).split())[:400]
+        tasks.complete_and_advance(active["id"], finding)
+        memo.add(self._file, "project_fact", f"{active['title']}: {finding}")
         return self.note()
 
     def needs_goal(self) -> bool:
@@ -110,6 +126,7 @@ class LongTask:
                 lines.append(f"[TODO] {row['title']}")
         if rows and all(r["status"] == "done" for r in rows):
             lines.append("All tasks are done. Tell the user the result.")
+        lines += longmemory.extra(self)
         return "\n".join(lines)
 
     # ---------- trim -----------------------------------------------
@@ -155,7 +172,7 @@ class LongTask:
             # Skip only the tool result IMMEDIATELY after finish_task (its own result).
             # Keep everything else — later assistant calls and their tool results.
             after = messages[last_finish_call + 1:]
-            if after and after[0].get("role") == "tool":
+            while after and after[0].get("role") == "tool":     # every result of that turn, or none match
                 after = after[1:]
             result.extend(after)
 

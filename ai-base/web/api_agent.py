@@ -23,7 +23,8 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     if access.roots[0] == (Path.home() / "AgentWork").resolve():
         access.roots[0].mkdir(parents=True, exist_ok=True)
     lessons.ensure_notes(app.base, access.project)
-    system = (roles.render(app) + "\n" + lessons.note(app.base)).strip()
+    job = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")
+    system = (roles.render(app) + "\n" + lessons.note(app.base, job)).strip()
     messages = ([{"role": "system", "content": system}] if system else []) + messages
     fit = _trim(app, port, ctx, bool(specs))
     tracker = lessons.Tracker(app.base)
@@ -32,7 +33,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         if name == "plan":
             return lessons.set_plan(app.base, args.get("plan", ""))
         if name == "remember":
-            return lessons.add_note(app.base, args.get("text", ""))
+            return lessons.add_note(app.base, args.get("text", ""), args.get("reason", ""))
         try:
             result = agent_tools.run(access, name, args)
         except (ValueError, OSError) as exc:

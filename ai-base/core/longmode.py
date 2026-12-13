@@ -48,7 +48,13 @@ def wrap(task, specs: list, execute, fit) -> tuple:
             if finding:
                 return task.finish(finding)
             return "Please provide a short finding."
-        return execute(name, args)
+        try:
+            result = execute(name, args)
+        except Exception:
+            task.checkpoint(name, args, False)
+            raise
+        task.checkpoint(name, args, True)
+        return result
 
     def fit_wrapper(messages: list, specs_list: list) -> list:
         trimmed = task.trim(messages)

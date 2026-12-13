@@ -31,7 +31,7 @@ SPECS = [
     _spec("run", "read_clipboard", "Read the text on the user's Windows clipboard.", ""),
     _spec("web", "web_search", "Search the web.", "query", query="string"),
     _spec("web", "web_fetch", "Read a web page.", "url", url="string"),
-    _spec("plan", "remember", "Remember a lasting fact or preference for future chats.", "text", text="string"),
+    _spec("plan", "remember", "Remember a lasting fact, preference or rule for future chats. Give the reason for a rule.", "text", text="string", reason="string"),
     _spec("plan", "plan", "Save your task list for a multi-step job; mark done items.", "plan", plan="string"),
     _spec("plan", "ask_for_help", "Ask the user's helper model for help when stuck. Fill every field.", "step done happened tried code", step="string", done="string", happened="string", tried="string", code="string"),
 ]
