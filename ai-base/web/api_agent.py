@@ -47,6 +47,11 @@ def run(app, port: int, messages: list, max_tokens: int | None):
     # long task mode
     if app.settings.load().get("long_task") is True:
         db_path = str(app.base / "config" / "memory.db")
+        # a different chat starts its own goal (never carry one over)
+        said = [m.get("content", "") for m in messages if m.get("role") == "user"]
+        if len(said) == 1 or said[:1] != getattr(app, "long_task_chat", None):
+            app.long_task_obj = None
+        app.long_task_chat = said[:1]
         if not hasattr(app, "long_task_obj") or app.long_task_obj is None:
             app.long_task_obj = LongTask(db_path)
         lt = app.long_task_obj

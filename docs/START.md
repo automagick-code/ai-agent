@@ -37,7 +37,7 @@ PC: RTX 3060 12 GB, 32 GB RAM. Usual model: Qwen3.6-35B-A3B.
 - Drop old material from the prompt, but do not delete stored data.
 - Safety rules are user settings, not hardcoded.
 - The repo is public: no API keys, no email.
-- Commit or push only when the user tells you to.
+- When a task is done and both test commands pass: commit and push. No need to ask.
 
 ## Run tests (from C:\Users\Ghost\ai-agent\ai-base, PowerShell)
     ..\python3152\python.exe -m unittest discover -s tests -t . -v
@@ -52,5 +52,6 @@ If the same thing fails twice, or you are unsure what the step means: follow doc
 2. If a test fails, fix your code. Change a test only if the task file says to.
 3. Delete any scratch files you made.
 4. End your reply with a list "Please check:" copied from the task's "User checks". Then wait.
+Then, if the tests pass: git add -A, git commit -m "<task id and what changed>", git push.
 5. When the user says it works: tick it in ROADMAP.md and delete its task file.
 6. If the instructions were wrong or unclear, fix them and add one "Changed:" line saying why.
