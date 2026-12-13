@@ -13,6 +13,8 @@ class LongTask:
     def __init__(self, db_path):
         db.set_path(db_path)
         db.init_schema()
+        self._goal_id = None
+        self._goal_title = ""
 
     # ---------- high-level workflow --------------------------------
 
@@ -37,9 +39,24 @@ class LongTask:
         tasks.complete_and_advance(active["id"], finding)
         return self.note()
 
+    def needs_goal(self) -> bool:
+        """Return True if no goal exists or the current goal has tasks and all are done."""
+        if self._goal_id is None:
+            return True
+        with db.conn() as c:
+            rows = c.execute(
+                "SELECT status FROM tasks WHERE goal_id=?",
+                (self._goal_id,),
+            ).fetchall()
+        if not rows:
+            return False  # goal exists but no tasks yet — need to plan
+        return all(r["status"] == "done" for r in rows)
+
     # ---------- note -----------------------------------------------
 
     def note(self) -> str:
+        if self._goal_id is None:
+            return "Goal: (none yet)"
         lines = [f"Goal: {self._goal_title}"]
         active = tasks.get_active(self._goal_id)
         if active is None:
@@ -101,9 +118,10 @@ class LongTask:
         if last_finish_call < 0:
             result.extend(messages[user_idx + 1:])
         else:
-            start = last_finish_call + 1
-            if start < len(messages) and messages[start].get("role") == "tool":
-                start += 1
-            result.extend(messages[start:])
+            # Skip ALL tool messages after the last finish_task call
+            for m in messages[last_finish_call + 1:]:
+                if m.get("role") == "tool":
+                    continue
+                result.append(m)
 
         return result

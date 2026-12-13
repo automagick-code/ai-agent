@@ -47,16 +47,16 @@ def run(app, port: int, messages: list, max_tokens: int | None):
     # long task mode
     if app.settings.load().get("long_task") is True:
         db_path = str(app.base / "config" / "memory.db")
-        lt = LongTask(db_path)
+        if not hasattr(app, "long_task_obj") or app.long_task_obj is None:
+            app.long_task_obj = LongTask(db_path)
+        lt = app.long_task_obj
         # get the newest user message
         last_user = ""
         for m in reversed(messages):
             if m.get("role") == "user":
                 last_user = m.get("content", "")
                 break
-        note = lt.note()
-        # start() when no goal yet or every task is done
-        if last_user and "[NOW]" not in note and "[TODO]" not in note:
+        if last_user and lt.needs_goal():
             lt.start(last_user)
         specs, execute, fit = longmode_wrap(lt, specs, execute, fit)
 
