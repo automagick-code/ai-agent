@@ -32,6 +32,7 @@ SPECS = [
     _spec("web", "web_search", "Search the web.", "query", query="string"),
     _spec("web", "web_fetch", "Read a web page.", "url", url="string"),
     _spec("plan", "remember", "Remember a lasting fact, preference or rule for future chats. Give the reason for a rule. kind: preference (how the user likes things), tool (how one tool must be used; give tool), project (a fact about the project), or rule. If it corrects an older memory, put some of the old wording in replaces.", "text", text="string", reason="string", kind="string", tool="string", replaces="string"),
+    _spec("plan", "memory", "Save or change a data item the model can update by id: add (kind, text, keywords, tool), update #id, drop #id, or set keep (task|parent|goal|project|always). Use this to record what X is, how Y works, or how to fix a tool.", "kind text", kind="string", text="string", keywords="string", tool="string", id="integer", keep="string"),
     _spec("plan", "ask_for_help", "Ask the user's helper model for help when stuck. Fill every field.", "step done happened tried code", step="string", done="string", happened="string", tried="string", code="string"),
 ]
 ACTION = {s["function"]["name"]: a for a, s in SPECS}

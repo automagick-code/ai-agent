@@ -33,6 +33,8 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     def execute(name: str, args: dict) -> str:
         if name == "remember":
             return lessons.remember(app.base, args)
+        if name == "memory":
+            return memo.tool(app.base, args)
         try:
             result = agent_tools.run(access, name, args)
         except (ValueError, OSError) as exc:
@@ -64,7 +66,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
 
     return runlog.record(app.base, messages,
                          agent_loop.run(port, messages, specs, execute, max_tokens,
-                                        gate=lambda n, a: None if n in ("make_tasks", "split_task", "finish_task") else agent_tools.gate(access, n, a),
+                                                                        gate=lambda n, a: None if n in ("make_tasks", "split_task", "finish_task", "memory") else agent_tools.gate(access, n, a),
                                         ctx=ctx, fit=fit, unfinished=unfinished,
                                         rebuild=advanced, must_finish=must_finish))
 

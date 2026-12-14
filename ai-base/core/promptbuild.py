@@ -35,6 +35,16 @@ def _events(job, only_errors: bool, limit: int) -> list[str]:
     return ["- " + r["summary"] for r in reversed(rows)]
 
 
+def _data_items(job) -> list[str]:
+    """The data items the model can add, update, or keep on (shown when they exist)."""
+    items = memo.tool_items(job.file)
+    if not items:
+        return []
+    return ["#" + str(i["id"]) + ("[" + i["keep"] + "]" if i["keep"] else "") +
+            " " + i["value"] + (" (" + i["keywords"] + ")" if i["keywords"] else "")
+            for i in items]
+
+
 def block(job, request: str, system: str, mid_reply: bool) -> str:
     """The memory note that goes under the newest message."""
     state = job.state()
@@ -67,6 +77,9 @@ def block(job, request: str, system: str, mid_reply: bool) -> str:
     found = _relevant(job, f"{request} {job.title} {active}", system)
     if found:
         parts.append("Saved memories that may apply (ignore any that do not):\n" + "\n".join("- " + x for x in found))
+    items = _data_items(job)
+    if items:
+        parts.append("Data items you saved earlier (update with text + #id, drop with drop #id, set keep with #id keep=<task|goal|project|always>):\n" + "\n".join(items))
     return "\n\n".join(parts)
 
 

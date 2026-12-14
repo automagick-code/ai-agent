@@ -11,8 +11,11 @@ if _ROOT not in sys.path:
 from agent_memory import db, memory, tasks  # noqa: E402
 
 _PROJECT = "memory"
+_KINDS = ("note", "fact", "tool", "lesson", "preference", "rule")
+_KEEP = ("task", "parent", "goal", "project", "always")
 _COMMON = {"that", "this", "with", "then", "from", "have", "make", "file", "files", "task", "tasks", "your", "what",
            "create", "please", "users", "into", "will", "when"}
+_KEEP_COLS = {"task": "task_id", "parent": "task_id", "goal": "goal_id", "project": "project_id", "always": None}
 
 
 def open_db(base: Path) -> int:
@@ -26,9 +29,12 @@ def open_db(base: Path) -> int:
     return row["id"] if row else tasks.create_project(_PROJECT)
 
 
-def add(base: Path, kind: str, text: str) -> None:
+def add(base: Path, kind: str, text: str, keywords: str = "", tool: str = "") -> str:
+    """File one item. Returns its id so the model can update or drop it later."""
     project = open_db(base)
-    memory.memory_write(kind, text[:200], text, scope="project", project_id=project)
+    res = memory.memory_write(kind, text[:120], text, scope="project", project_id=project,
+                              keywords=" ".join(words(text))[:120], tool=tool)
+    return str(res["id"])
 
 
 def items(base: Path, kind: str) -> list[dict]:
@@ -75,3 +81,50 @@ def related(texts: list[str], query: str, limit: int) -> list[str]:
     scored = [(len(wanted & words(t)), i, t) for i, t in enumerate(texts)]
     best = sorted((s for s in scored if s[0] >= need), reverse=True)[:limit]
     return [t for _score, _i, t in best]
+
+
+def tool_items(base: Path) -> list[dict]:
+    """Active data items the model can add, update #id, drop #id, or set keep on."""
+    project = open_db(base)
+    with db.conn() as c:
+        rows = c.execute(
+            "SELECT id, kind, value, keywords, tool, keep FROM memories "
+            "WHERE project_id=? AND status='active' ORDER BY id", (project,)
+        ).fetchall()
+    out = []
+    for r in rows:
+        out.append({"id": r["id"], "kind": r["kind"], "value": r["value"],
+                    "keywords": r["keywords"], "tool": r["tool"], "keep": r["keep"] or ""})
+    return out
+
+
+def tool(base: Path, args: dict) -> str:
+    """The `memory` tool: add a data item, update #id, drop #id, or set its keep level."""
+    text = " ".join(str(args.get("text", "")).split())[:300]
+    kind = str(args.get("kind", "")).lower().strip()
+    if not kind or kind not in _KINDS:
+        raise ValueError(f"kind must be one of: {', '.join(_KINDS)}")
+    keep = str(args.get("keep", "")).lower().strip()
+    if keep and keep not in _KEEP:
+        raise ValueError(f"keep must be one of: {', '.join(_KEEP)}")
+
+    if args.get("id"):
+        mid = int(args["id"])
+        if keep:
+            with db.conn() as c:
+                c.execute("UPDATE memories SET keep=?, updated_at=? WHERE id=?", (keep, db.now(), mid))
+            return f"Item {mid} now keeps {keep}."
+        if text:
+            project = open_db(base)
+            memory.memory_write(kind, text[:120], text, scope="project", project_id=project,
+                                keywords=" ".join(words(text))[:120], tool="")
+            new_id = memory.memory_search(text, project_id=project, limit=1)[0]["id"]
+            supersede(mid)
+            return f"Item {mid} replaced by {new_id}."
+        raise ValueError("Provide either text or keep to update #id.")
+
+    if not text:
+        raise ValueError("Nothing to remember.")
+    tool_name = str(args.get("tool", "")).lower().strip() or ""
+    new_id = add(base, kind, text, tool=tool_name)
+    return f"Saved item #{new_id}."
