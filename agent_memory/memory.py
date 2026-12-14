@@ -28,7 +28,7 @@ def _scope_scope(scope):
 def memory_write(kind: str, key: str, value: str, scope: str = "project",
                  project_id=None, goal_id=None, task_id=None,
                  confidence=0.8, source="agent", evidence: str = "",
-                 expires_at=None, keywords: str = "", tool: str = "") -> dict:
+                 expires_at=None) -> dict:
     """Write a memory entry. Returns {id, action} where action is created/superseded/duplicate."""
     if kind not in KINDS:
         raise ValueError(f"Invalid kind '{kind}'")
@@ -76,8 +76,7 @@ def memory_write(kind: str, key: str, value: str, scope: str = "project",
 
         # No existing active memory — create new
         new_id = _insert_memory(c, kind, key, value, scope, project_id,
-                                goal_id, task_id, confidence, source, evidence, expires_at,
-                                keywords, tool)
+                                goal_id, task_id, confidence, source, evidence, expires_at)
         if db.HAS_FTS5:
             c.execute(
                 "INSERT OR REPLACE INTO memories_fts(rowid, key, value) VALUES (?, ?, ?)",
@@ -87,18 +86,16 @@ def memory_write(kind: str, key: str, value: str, scope: str = "project",
 
 
 def _insert_memory(c, kind, key, value, scope, project_id, goal_id, task_id,
-                   confidence, source, evidence, expires_at, supersedes=None,
-                   keywords="", tool=""):
+                   confidence, source, evidence, expires_at, supersedes=None):
     """Insert a memory row and return its id."""
     ts = db.now()
     retention = _retention(kind)
     cur = c.execute(
         "INSERT INTO memories (kind, key, value, scope, project_id, goal_id, task_id, "
-        "confidence, source, evidence, supersedes, retention_class, expires_at, keywords, tool, "
-        "created_at, updated_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "confidence, source, evidence, supersedes, retention_class, expires_at, created_at, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (kind, key, value, scope, project_id, goal_id, task_id, confidence, source,
-         evidence, supersedes, retention, expires_at, keywords, tool, ts, ts),
+         evidence, supersedes, retention, expires_at, ts, ts),
     )
     return int(cur.lastrowid)
 

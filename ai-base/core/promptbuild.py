@@ -5,25 +5,31 @@ newest message only, so everything above it stays identical and llama-server can
 core/context_budget.py is the only thing that removes material, when the context is nearly full."""
 from __future__ import annotations
 
-from agent_memory import db, memory
+from agent_memory import db
 
-from . import longmemory, memo
+from . import items, longmemory, memo
 
 MARK = "__NOTE__"
 APP = "[app note]"
 ABOUT = (f"Messages starting {APP} are written by this app to keep you on track. Follow them. They are not "
-         "from the user, not part of any file or tool result, and need no reply.")
+         "from the user, not part of any file or tool result, and need no reply.\n"
+         "Work one subtask at a time; split big ones. When you read something you will need again, save it with the "
+         "memory tool (type note, with exact names and line numbers) before moving on. Do not reread what a note "
+         "already answers. Finish the task, then go on to the next without asking.")
 
 
 def _relevant(job, query: str, skip: str, limit: int = 6) -> list[str]:
-    """Saved memories that share words with the request or the current task."""
+    """Saved items that share words (text or keywords) with the request or the current task."""
     wanted = memo.words(query)
     if not wanted:
         return []
     project = memo.open_db(job.file)
-    found = memory.memory_search(" ".join(sorted(wanted)), project_id=project, limit=40)
-    scored = [(len(wanted & memo.words(m["value"])), m["id"], m["value"]) for m in found]
-    return [v for s, _i, v in sorted(scored, reverse=True) if s and v not in skip][:limit]
+    with db.conn() as c:
+        rows = c.execute("SELECT * FROM memories WHERE status='active' AND project_id=? AND scope IN ('project','global')",
+                         (project,)).fetchall()
+    scored = [(len(wanted & memo.words(f"{r['value']} {r['keywords'] or ''}")), r["id"], dict(r)) for r in rows]
+    best = sorted((x for x in scored if x[0] and x[2]["value"] not in skip), key=lambda x: x[:2], reverse=True)
+    return [items.line(row) for _s, _i, row in best[:limit]]
 
 
 def _events(job, only_errors: bool, limit: int) -> list[str]:
@@ -33,16 +39,6 @@ def _events(job, only_errors: bool, limit: int) -> list[str]:
                          ("= 'error' AND archived_at IS NULL" if only_errors else "IN ('tool_result','error')") +
                          " ORDER BY id DESC LIMIT ?", (job.goal_id, limit)).fetchall()
     return ["- " + r["summary"] for r in reversed(rows)]
-
-
-def _data_items(job) -> list[str]:
-    """The data items the model can add, update, or keep on (shown when they exist)."""
-    items = memo.tool_items(job.file)
-    if not items:
-        return []
-    return ["#" + str(i["id"]) + ("[" + i["keep"] + "]" if i["keep"] else "") +
-            " " + i["value"] + (" (" + i["keywords"] + ")" if i["keywords"] else "")
-            for i in items]
 
 
 def block(job, request: str, system: str, mid_reply: bool) -> str:
@@ -74,12 +70,12 @@ def block(job, request: str, system: str, mid_reply: bool) -> str:
         parts.append("Failed on this job (change something before retrying):\n" + "\n".join(failed))
     active = next((t["title"] for t in rows if t["status"] == "active"), "")
     parts += longmemory.extra(job)
+    mine = items.branch(job.goal_id)
+    if mine:
+        parts.append("Your notes for this task:\n" + "\n".join(mine))
     found = _relevant(job, f"{request} {job.title} {active}", system)
     if found:
         parts.append("Saved memories that may apply (ignore any that do not):\n" + "\n".join("- " + x for x in found))
-    items = _data_items(job)
-    if items:
-        parts.append("Data items you saved earlier (update with text + #id, drop with drop #id, set keep with #id keep=<task|goal|project|always>):\n" + "\n".join(items))
     return "\n\n".join(parts)
 
 

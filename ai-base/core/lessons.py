@@ -9,7 +9,8 @@ from .store import JsonStore
 
 KEEP, SHOW = 40, 6
 KIND = {"notes": "constraint", "lessons": "lesson", "findings": "project_fact",
-        "preferences": "preference", "tools": "tool_fact"}      # how each list is filed in memory
+        "preferences": "preference", "tools": "tool_fact",
+        "working": "file_reference"}      # how each list is filed in memory
 
 
 def _store(base: Path) -> JsonStore:
@@ -199,11 +200,12 @@ def note(base: Path, job: str | None = None) -> str:
     lessons = lessons[-SHOW:] if job is None else memo.related(lessons, job, SHOW)
     lessons = [x for x in lessons if x not in pinned]
     text = ""
+    number = {m["value"]: f"#{m['id']} " for kind in ("notes", "preferences") for m in memo.items(base, KIND[kind])}
     liked = [x for x in data["preferences"] if x not in off]
     if liked:
-        text += "\nThe user's preferences:\n" + "\n".join("- " + x for x in liked[-20:])
+        text += "\nThe user's preferences:\n" + "\n".join("- " + number.get(x, "") + x for x in liked[-20:])
     if notes:
-        text += "\nThings to remember:\n" + "\n".join("- " + x for x in notes[-20:])
+        text += "\nThings to remember:\n" + "\n".join("- " + number.get(x, "") + x for x in notes[-20:])
     if lessons:
         text += "\nLessons from earlier commands:\n" + "\n".join("- " + x for x in lessons)
     if pinned:

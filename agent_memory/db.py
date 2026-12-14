@@ -141,7 +141,6 @@ def init_schema() -> None:
                 status TEXT DEFAULT 'active',
                 supersedes INTEGER REFERENCES memories(id),
                 retention_class TEXT,
-                keep TEXT,
                 last_accessed_at TEXT,
                 archived_at TEXT,
                 expires_at TEXT,
@@ -181,10 +180,10 @@ def init_schema() -> None:
         # Databases made before continuations had a goal_id column.
         if "goal_id" not in [r[1] for r in db.execute("PRAGMA table_info(continuations)")]:
             db.execute("ALTER TABLE continuations ADD COLUMN goal_id INTEGER")
-        # Databases made before data items had a keywords/tool/keep column.
-        for _col in ("keywords", "tool", "keep"):
-            if _col not in [r[1] for r in db.execute("PRAGMA table_info(memories)")]:
-                db.execute(f"ALTER TABLE memories ADD COLUMN {_col} TEXT")
+        have = [r[1] for r in db.execute("PRAGMA table_info(memories)")]
+        for column in ("keywords", "tool"):      # added later; old databases keep their rows
+            if column not in have:
+                db.execute(f"ALTER TABLE memories ADD COLUMN {column} TEXT")
         # FTS5 setup must happen inside the connection
         _add_fts(db)
 

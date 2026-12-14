@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, approvals, chat, context_budget, goals, gpu, lastsent, lessons, permissions, roles,
+from core import (agent_loop, agent_tools, approvals, chat, context_budget, goals, gpu, items, lastsent, lessons, permissions, roles,
                   runlog, summarize, tasktree, unsloth, usage)
 from core.longmode import wrap as longmode_wrap
 
@@ -29,12 +29,13 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     fit = _trim(app, port, ctx, bool(specs))
     unfinished, advanced, must_finish = None, False, False
     tracker = lessons.Tracker(app.base)
+    job_goal = lambda: None
 
     def execute(name: str, args: dict) -> str:
+        if name == "memory":
+            return items.apply(app.base, args, job_goal())
         if name == "remember":
             return lessons.remember(app.base, args)
-        if name == "memory":
-            return memo.tool(app.base, args)
         try:
             result = agent_tools.run(access, name, args)
         except (ValueError, OSError) as exc:
@@ -53,6 +54,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         lt.request, lt.ctx = last_user, ctx
         lt.on_new_goal = lambda goal_id: goals.remember(app.base, chat_id, goal_id)
         unfinished = lt.unfinished
+        job_goal = lambda: lt.goal_id
         if last_user and (lt.needs_goal() or not (lt.state()["tasks"] or lt.carry_on())):
             lt.start(last_user)
             goals.remember(app.base, chat_id, lt.goal_id)
@@ -66,7 +68,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
 
     return runlog.record(app.base, messages,
                          agent_loop.run(port, messages, specs, execute, max_tokens,
-                                                                        gate=lambda n, a: None if n in ("make_tasks", "split_task", "finish_task", "memory") else agent_tools.gate(access, n, a),
+                                        gate=lambda n, a: None if n in ("make_tasks", "split_task", "finish_task") else agent_tools.gate(access, n, a),
                                         ctx=ctx, fit=fit, unfinished=unfinished,
                                         rebuild=advanced, must_finish=must_finish))
 

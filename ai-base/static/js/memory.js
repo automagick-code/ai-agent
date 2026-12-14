@@ -130,6 +130,7 @@ function draw(m, error = "") {
       toolTree(m),
       list("Project facts", "Sent when they match the job.", "findings", m),
       list("Lessons", "Learned from failures and finished tasks. Sent when they match the job.", "lessons", m),
+      list("Working notes", "Saved while working. Sent only while their task is open.", "working", m),
       oldTree(m)),
     h("div", { class: "card-box", id: "goalTrees" }));
   loadGoals().catch(() => {});

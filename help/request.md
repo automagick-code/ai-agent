@@ -4,11 +4,10 @@ PROJECT: local AI agent app for Windows. Python 3.15, standard library only. Roo
 C:\Users\Ghost\ai-agent; app in ai-base\; Python at python3152\python.exe.
 Files stay under 175 lines.
 OVERALL GOAL: memory system for long tasks.
-CURRENT STEP: Run both test commands from docs\ROADMAP.md, commit and push. Then do step R2 only, push, and stop.
-DONE WHEN: that step works
-WHAT HAPPENED: ERROR: exit code 1
-
-ALREADY TRIED: run_command {"command":"cd C:\\Users\\Ghost\\ai-agent && findstr /s /c:\"CREATE TABLE memories\" ai-base\\tests\\*.py 2>&1"} (3 times)
+CURRENT STEP: M2 test
+DONE WHEN: done
+WHAT HAPPENED: no error
+ALREADY TRIED: none
 RELEVANT CODE: none
 REPLY RULES: Give ONE short PowerShell command at a time (never a list of several), run from
 C:\Users\Ghost\ai-agent, that prints a short result. Wait for that result before the next. If you need to see more first, the block
