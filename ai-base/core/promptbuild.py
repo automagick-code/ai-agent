@@ -1,7 +1,8 @@
 """Advanced memory: write a fresh, small prompt for every model call.
 
 Keeps the rules, the last few exchanges, the newest tool steps, and a memory block (where we are,
-what failed, what is relevant). Everything older is a one-line reminder. Nothing is deleted."""
+what failed, what is relevant). Everything older than the newest group is dropped; nothing is cut
+mid-text."""
 from __future__ import annotations
 
 import json
@@ -14,17 +15,10 @@ MARK = "__NOTE__"
 TOOLS_MARK = "\n\n[Tools already run in that reply]"
 KEEP_TURNS = 5          # earlier user/assistant exchanges
 KEEP_STEPS = 4          # newest tool steps of this reply
-TURN_CHARS = 1500
-OLD_CHARS = 600
-
-
-def _short(text, limit: int) -> str:
-    text = str(text or "")
-    return text if len(text) <= limit else text[:limit] + " [cut]"
 
 
 def _history(messages: list) -> list:
-    out = [{"role": m["role"], "content": _short(str(m.get("content", "")).split(TOOLS_MARK)[0], TURN_CHARS)}
+    out = [{"role": m["role"], "content": str(m.get("content", "")).split(TOOLS_MARK)[0]}
            for m in messages if m["role"] in ("user", "assistant") and not m.get("tool_calls")
            and not str(m.get("content", "")).startswith("[check]")]
     out = out[-KEEP_TURNS * 2:]
@@ -58,12 +52,12 @@ def _line(group: list) -> list[str]:
         except (ValueError, AttributeError):
             what = ""
         bad = results.get(call["id"], "").startswith("ERROR")
-        lines.append(f"- {call['function']['name']} {_short(what, 100)}: {'FAILED' if bad else 'ok'}")
+        lines.append(f"- {call['function']['name']} {what[:100]}: {'FAILED' if bad else 'ok'}")
     return lines
 
 
-def _steps(steps: list, new_chars: int) -> tuple[list, list[str]]:
-    """(messages to send, one-line reminders of the older steps)."""
+def _steps(steps: list) -> tuple[list, list[str]]:
+    """(messages to send, one-line reminders of the older tool groups)."""
     groups = _groups(steps)
     tools = [g for g in groups if g[0].get("tool_calls")]
     # steps of a finished task are over: only the newest group is still needed in full
@@ -75,9 +69,8 @@ def _steps(steps: list, new_chars: int) -> tuple[list, list[str]]:
         if group[0].get("tool_calls"):
             if group not in live:
                 continue
-            limit = new_chars if group is live[-1] else OLD_CHARS
             out.append(group[0])
-            out += [dict(m, content=_short(m.get("content"), limit)) for m in group[1:]]
+            out += group[1:]
         elif group is groups[-1]:            # the latest reminder only
             out += group
     return out, older[-20:]
@@ -148,8 +141,7 @@ def build(job, messages: list) -> list:
         return list(messages)
     system = [m for m in messages[:at] if m["role"] == "system"][:1]
     request = str(messages[at].get("content", "")).split(f"\n{MARK}")[0]
-    ctx = getattr(job, "ctx", None) or 16000
-    steps, older = _steps(messages[at + 1:], min(max(ctx // 2, 2000), 12000))
+    steps, older = _steps(messages[at + 1:])
     note = block(job, request, older, system[0]["content"] if system else "", bool(steps or older))
     user = dict(messages[at], content=f"{request}\n{MARK} {note}")
     return system + _history(messages[:at]) + [user] + steps
