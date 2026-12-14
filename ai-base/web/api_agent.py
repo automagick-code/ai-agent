@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, approvals, chat, closing, context_budget, errors, goals, gpu, items, lastsent, lessons, permissions, roles,
+from core import (agent_loop, agent_tools, approvals, chat, closing, context_budget, errors, goals, gpu, items, lastsent, lessons, permissions, projects, roles,
                   runlog, steer, summarize, tasktree, unsloth, usage)
 from core.longmode import wrap as longmode_wrap
 
@@ -24,14 +24,16 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         access.roots[0].mkdir(parents=True, exist_ok=True)
     lessons.ensure_notes(app.base, access.project)
     job = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")
-    system = (roles.render(app) + "\n" + lessons.note(app.base, job)).strip()
-    messages = ([{"role": "system", "content": system}] if system else []) + messages
     fit = _trim(app, port, ctx, bool(specs))
     unfinished, advanced, must_finish = None, False, False
     open_fix = None
     job_goal = lambda: None
 
+    lt = None
+
     def execute(name: str, args: dict) -> str:
+        if name == "map_project" and lt:
+            return projects.code_map(app.base, lt, access)
         if name == "memory":
             return items.apply(app.base, args, job_goal())
         if name == "remember":
@@ -49,11 +51,18 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         lt.ask, lt.cut_at = closing.asker(port), min(max(int(app.settings.load().get("trim_at") or 70), 30), 95) / 100
         open_fix = lambda name: errors.open_fix(lt, name)
         job_goal = lambda: lt.goal_id
+        if last_user and not projects.of_goal(lt.goal_id) and (lt.goal_id is None or not lt.carry_on()):
+            projects.choose(lt, last_user)
         if last_user and (lt.needs_goal() or not (lt.state()["tasks"] or lt.carry_on())):
             lt.start(last_user)
             goals.remember(app.base, chat_id, lt.goal_id)
-        must_finish = lt.carry_on() or lt.wants_list()
+        elif lt.project_id:
+            projects.move(app.base, lt.goal_id, lt.project_id)
+        must_finish = not lt.hint and (lt.carry_on() or lt.wants_list())
         specs, execute, fit = longmode_wrap(lt, specs, execute, fit)
+
+    system = (roles.render(app) + "\n" + lessons.note(app.base, job, (lt.project_id or 0) if lt else None)).strip()
+    messages = ([{"role": "system", "content": system}] if system else []) + messages
 
     if not specs:
         return runlog.record(app.base, messages,
@@ -69,7 +78,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
 
     def loop(inbox):
         return agent_loop.run(port, messages, specs, execute, max_tokens,
-                              gate=lambda n, a: None if n in ("make_tasks", "split_task", "finish_task") else agent_tools.gate(access, n, a),
+                              gate=lambda n, a: None if n in ("make_tasks", "split_task", "finish_task", "use_project", "map_project") else agent_tools.gate(access, n, a),
                               ctx=ctx, fit=fit, unfinished=unfinished,
                               rebuild=advanced, must_finish=must_finish, open_fix=open_fix, inbox=inbox)
 
@@ -77,8 +86,19 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
 
 
 def goal_get(app, req):
-    state = goals.open_for(app.base, str(req["query"].get("chat", ""))).state()
-    return dict(state, on=app.settings.load().get("long_task") is True)
+    job = goals.open_for(app.base, str(req["query"].get("chat", "")))
+    project = projects.get(job.project_id)
+    return dict(job.state(), on=app.settings.load().get("long_task") is True, project=project["name"] if project else "",
+                projects=[p["name"] for p in projects.listing()])
+
+
+def goal_project(app, req):
+    """The user corrects which project this chat is in."""
+    chat_id = str(req["body"].get("chat", ""))
+    job = goals.open_for(app.base, chat_id)
+    job.on_new_goal = lambda goal_id: goals.remember(app.base, chat_id, goal_id)
+    projects.use(job, str(req["body"].get("name", "")))
+    return {"ok": True}
 
 
 def goal_new(app, req):
@@ -151,6 +171,7 @@ def options_post(app, req):
 
 ROUTES = {
     ("GET", "/api/goal"): goal_get, ("POST", "/api/goal/new"): goal_new,
+    ("POST", "/api/goal/project"): goal_project,
     ("GET", "/api/goals"): goal_list, ("POST", "/api/goal/resume"): goal_resume, ("GET", "/api/lastsent"): last_sent,("GET", "/api/agent/options"): options_get, ("POST", "/api/agent/options"): options_post,
           ("POST", "/api/agent/approve"): approve,
           ("POST", "/api/unsloth-import"): unsloth_import}

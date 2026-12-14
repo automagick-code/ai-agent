@@ -34,7 +34,7 @@ SPECS = [
     _spec("plan", "memory", "Save, change or drop a memory item. op: add, update or drop (update and drop need id, "
           "the number shown as #id). type: note (what you learned while working), fact (about the project), tool (how a "
           "tool must be used; give tool), lesson, preference (how the user likes things), rule. keep: task (until this "
-          "task is done), parent, goal, project, always. keywords: a few words to find it by. source: file and lines.",
+          "task is done), parent, goal, project (this one), always (every project). keywords: a few words to find it by. source: file and lines.",
           "op", op="string", id="integer", text="string", type="string", keep="string", keywords="string",
           tool="string", source="string"),
     _spec("plan", "ask_for_help", "Ask the user's helper model for help when stuck. Fill every field.", "step done happened tried code", step="string", done="string", happened="string", tried="string", code="string"),

@@ -26,17 +26,22 @@ def open_db(base: Path) -> int:
     return row["id"] if row else tasks.create_project(_PROJECT)
 
 
-def add(base: Path, kind: str, text: str) -> None:
-    project = open_db(base)
-    memory.memory_write(kind, text[:200], text, scope="project", project_id=project)
+def add(base: Path, kind: str, text: str, project_id=None, scope: str = "project") -> None:
+    bucket = open_db(base)
+    memory.memory_write(kind, text[:200], text, scope=scope, project_id=project_id or bucket)
+
+
+def visible(row: dict, bucket: int, project_id=None) -> bool:
+    """Saved for everywhere, or in the project at hand."""
+    return row["scope"] == "global" or row["project_id"] in (bucket, project_id, None)
 
 
 def items(base: Path, kind: str) -> list[dict]:
-    """Active memories of one kind, oldest first."""
-    project = open_db(base)
+    """Active memories of one kind from every project, oldest first."""
+    open_db(base)
     with db.conn() as c:
-        rows = c.execute("SELECT id, value FROM memories WHERE kind=? AND project_id=? AND status='active' ORDER BY id",
-                         (kind, project)).fetchall()
+        rows = c.execute("SELECT id, value, scope, project_id FROM memories WHERE kind=? AND status='active' ORDER BY id",
+                         (kind,)).fetchall()
     return [dict(r) for r in rows]
 
 
@@ -52,10 +57,10 @@ def supersede(memory_id: int) -> None:
 
 def old(base: Path, limit: int = 100) -> list[dict]:
     """Archived and replaced entries, newest first."""
-    project = open_db(base)
+    open_db(base)
     with db.conn() as c:
-        rows = c.execute("SELECT id, value, status FROM memories WHERE project_id=? AND status!='active' "
-                         "ORDER BY updated_at DESC, id DESC LIMIT ?", (project, limit)).fetchall()
+        rows = c.execute("SELECT id, value, status FROM memories WHERE status!='active' "
+                         "ORDER BY updated_at DESC, id DESC LIMIT ?", (limit,)).fetchall()
     return [dict(r) for r in rows]
 
 

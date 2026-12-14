@@ -138,7 +138,7 @@ def edit(base: Path, kind: str, index: int, text: str) -> None:
         raise ValueError("Nothing to change.")
     old = found[index]["value"]
     memo.remove(found[index]["id"])
-    memo.add(base, KIND[kind], text)
+    memo.add(base, KIND[kind], text, found[index]["project_id"], found[index]["scope"])
     data = _store(base).load()
     for flag in ("off", "pins"):                      # ticks follow the new wording
         _store(base).update(**{flag: [text if x == old else x for x in data.get(flag) or []]})
@@ -163,13 +163,14 @@ def cleanup(base: Path, apply: bool) -> list[str]:
     """Repeats, and old unpinned lessons and findings. Returns them; removes them when apply."""
     pins, doomed = set(get(base)["pins"]), []
     for kind, keep in (("notes", None), ("lessons", 20), ("findings", 30)):
-        seen, kept = set(), 0
+        seen, kept = set(), {}                                     # counted per project
         for item in reversed(memo.items(base, KIND[kind])):        # newest first
-            same = " ".join(re.findall(r"\w+", item["value"].lower()))
-            if item["value"] not in pins and (same in seen or (keep is not None and kept >= keep)):
+            where = item["project_id"]
+            same = (where, " ".join(re.findall(r"\w+", item["value"].lower())))
+            if item["value"] not in pins and (same in seen or (keep is not None and kept.get(where, 0) >= keep)):
                 doomed.append(item)
             else:
-                kept += 1
+                kept[where] = kept.get(where, 0) + 1
             seen.add(same)
     if apply:
         for item in doomed:
@@ -177,10 +178,15 @@ def cleanup(base: Path, apply: bool) -> list[str]:
     return [d["value"] for d in doomed]
 
 
-def note(base: Path, job: str | None = None) -> str:
-    """Standing notes are always sent. With a job, only the lessons that match it."""
+def note(base: Path, job: str | None = None, project_id: int | None = None) -> str:
+    """Standing notes are always sent. With a job, only the lessons that match it.
+    With a project (0 = none), what belongs to other projects is left out."""
     data = get(base)
     off = set(data["off"])
+    if project_id is not None:
+        bucket = memo.open_db(base)
+        for name, kind in KIND.items():
+            data[name] = [m["value"] for m in memo.items(base, kind) if memo.visible(m, bucket, project_id)]
     notes = [x for x in data["notes"] if x not in off]
     lessons = [x for x in data["lessons"] if x not in off]
     pinned = [x for x in data["lessons"] + data["findings"] if x in data["pins"] and x not in off]

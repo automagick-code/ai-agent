@@ -50,7 +50,7 @@ def _candidates(job, closing: list, about: str) -> tuple[dict, dict]:
     own = {r["id"]: r for r in rows if r["scope"] == "task" and r["task_id"] in closing}
     wanted = memo.words(about)
     scored = [(len(wanted & memo.words(f"{r['value']} {r['keywords'] or ''}")), r["id"], r) for r in rows
-              if r["id"] not in own and r["project_id"] in (project, None) and r["scope"] in ("project", "global")
+              if r["id"] not in own and memo.visible(r, project, job.project_id) and r["scope"] in ("project", "global")
               and r["kind"] not in ("preference", "constraint")]
     best = sorted((x for x in scored if x[0] >= 2), key=lambda x: x[:2], reverse=True)[:6]
     return own, {i: r for _n, i, r in best}
@@ -62,7 +62,7 @@ def review(job, also_done, finding: str) -> str:
     if not job.ask or not active:
         return ""
     from . import tasktree
-    closing = [active["id"], *tasktree.ids(job.goal_id, also_done)]
+    closing = [active["id"], *tasktree.closable(job.goal_id, active["id"], also_done)]
     own, saved = _candidates(job, closing, f"{active['title']} {finding}")
     with db.conn() as c:
         steps = c.execute("SELECT summary FROM events WHERE task_id=? AND archived_at IS NULL "

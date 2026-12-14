@@ -5,7 +5,7 @@ from pathlib import Path
 
 from agent_memory import db, memory, tasks
 
-from . import memo
+from . import memo, projects
 
 KIND = {"note": "file_reference", "fact": "project_fact", "tool": "tool_fact", "lesson": "lesson",
         "preference": "preference", "rule": "constraint"}
@@ -35,6 +35,8 @@ def _place(keep: str, goal_id) -> tuple[str, dict]:
 def apply(base: Path, args: dict, goal_id=None) -> str:
     """One call of the memory tool. Text is never rejected for length."""
     project = memo.open_db(base)
+    mine = projects.of_goal(goal_id)     # what is saved during a job belongs to the job's project
+    project = mine["id"] if mine else project
     action = str(args.get("op") or "add").lower()
     text = str(args.get("text") or "").strip()
     old = None
@@ -66,8 +68,8 @@ def apply(base: Path, args: dict, goal_id=None) -> str:
                       "WHERE id=?", (kind, text[:200], text, source, keywords, tool, db.now(), old["id"]))
             if args.get("keep") in KEEPS:
                 scope, ids = _place(args["keep"], goal_id)
-                c.execute("UPDATE memories SET scope=?, goal_id=?, task_id=? WHERE id=?",
-                          (scope, ids.get("goal_id"), ids.get("task_id"), old["id"]))
+                c.execute("UPDATE memories SET scope=?, goal_id=?, task_id=?, project_id=? WHERE id=?",
+                          (scope, ids.get("goal_id"), ids.get("task_id"), project, old["id"]))
         return f"Updated #{old['id']}."
     default = "task" if kind == "file_reference" else "always" if kind in ("preference", "constraint") else "project"
     keep = args.get("keep") if args.get("keep") in KEEPS else default

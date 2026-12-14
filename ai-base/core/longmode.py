@@ -1,14 +1,14 @@
 """Long-mode wrappers that add make_tasks / finish_task to agent tools."""
 from __future__ import annotations
 
-from . import closing, memo
+from . import closing, memo, projects
 
 
-def _spec(name: str, description: str, required: str, **props: str) -> dict:
+def _spec(tool: str, description: str, required: str, **props: str) -> dict:
     return {
         "type": "function",
         "function": {
-            "name": name,
+            "name": tool,
             "description": description,
             "parameters": {
                 "type": "object",
@@ -47,10 +47,18 @@ SPLIT_TASK = _spec(
 SPLIT_TASK["function"]["parameters"]["properties"]["steps"]["items"] = {"type": "string"}
 
 
+USE_PROJECT = _spec(
+    "use_project",
+    "Switch this chat to a project (new name = new project). Only when the user clearly says so or confirms. "
+    "job: an open job number to continue. folder: where the project's files are.",
+    "name", name="string", job="integer", folder="string")
+MAP_PROJECT = _spec("map_project", "Make a map of the project folder's code files and functions.", "")
+
+
 def wrap(task, specs: list, execute, fit) -> tuple:
     """Return (specs, execute, fit) that add make_tasks / finish_task."""
     # build new specs: old tools plus the two long-task tools
-    specs = list(specs) + ([MAKE_TASKS] if task.wants_list() else []) + [SPLIT_TASK, FINISH_TASK]
+    specs = list(specs) + ([MAKE_TASKS] if task.wants_list() else []) + [SPLIT_TASK, FINISH_TASK, USE_PROJECT, MAP_PROJECT]
 
     def execute_wrapper(name: str, args: dict) -> str:
         if name == "make_tasks":
@@ -58,13 +66,17 @@ def wrap(task, specs: list, execute, fit) -> tuple:
             if titles:
                 return task.plan(titles)
             return "Please provide a non-empty list of tasks."
+        if name == "use_project":
+            job_id = str(args.get("job") or "")
+            return projects.use(task, args.get("name", ""), int(job_id) if job_id.isdigit() else None,
+                                args.get("folder", ""))
         if name == "split_task":
             return task.split(args.get("steps", []))
         if name == "finish_task":
             finding: str = args.get("finding", "")
             if finding:
                 if args.get("learned"):
-                    memo.add(task.file, "lesson", " ".join(str(args["learned"]).split())[:300])
+                    memo.add(task.file, "lesson", " ".join(str(args["learned"]).split())[:300], task.project_id)
                 said = closing.review(task, args.get("also_done"), finding)
                 note = task.finish(finding, args.get("also_done"))
                 return f"{said}\n{note}" if said else note

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from agent_memory import db, tasks
 
-from . import context_budget, items, longmemory, memo
+from . import context_budget, items, longmemory, memo, projects
 
 MARK = "__NOTE__"
 APP = "[app note]"
@@ -26,10 +26,11 @@ def _relevant(job, query: str, skip: str, limit: int = 6) -> list[str]:
         return []
     project = memo.open_db(job.file)
     with db.conn() as c:
-        rows = c.execute("SELECT * FROM memories WHERE status='active' AND project_id=? AND scope IN ('project','global')",
-                         (project,)).fetchall()
+        found = c.execute("SELECT * FROM memories WHERE status='active' AND scope IN ('project','global')").fetchall()
+    rows = [r for r in found if memo.visible(r, project, job.project_id)]
     scored = [(len(wanted & memo.words(f"{r['value']} {r['keywords'] or ''}")), r["id"], dict(r)) for r in rows]
-    best = sorted((x for x in scored if x[0] and x[2]["value"] not in skip), key=lambda x: x[:2], reverse=True)
+    best = sorted((x for x in scored if x[0] and x[2]["value"] not in skip),     # this project's first
+                  key=lambda x: (x[2]["project_id"] == job.project_id, x[0], x[1]), reverse=True)
     items.sent(i for _s, i, _row in best[:limit])
     return [items.line(row) for _s, _i, row in best[:limit]]
 
@@ -48,8 +49,10 @@ def block(job, request: str, system: str, mid_reply: bool) -> str:
     state = job.state()
     rows = state["tasks"]
     left = [t for t in rows if t["status"] != "done"]
-    same_job = job.carry_on() or request == job.title
+    same_job = job.carry_on() or job.continuing or request == job.title
     parts = ["(From memory. The user did not type this.)"]
+    if projects.note(job):
+        parts.append(projects.note(job))
     if rows:
         parts.append(job.plan_text())
         now = next((t["title"] for t in rows if t["status"] == "active"), "")

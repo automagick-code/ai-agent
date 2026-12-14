@@ -23,8 +23,13 @@ async function refresh(chatId) {
     await api("/api/goal/resume", { chat: id, goal: Number(e.target.value) });
     refresh(chatId);
   } }, h("option", { value: "" }, "Resume…"), older.map((g) => h("option", { value: g.id }, g.title.slice(0, 60)))) : "";
+  const pick = data.goal ? h("select", { class: "btn small", title: "The project this chat is in. Change it if it is wrong.", onchange: async (e) => {
+    await api("/api/goal/project", { chat: id, name: e.target.value });
+    refresh(chatId);
+  } }, data.project ? "" : h("option", { value: "", selected: true }, "No project"),
+    (data.projects || []).map((n) => h("option", { value: n, selected: n === data.project }, "Project: " + n))) : "";
   panel.replaceChildren(
-    h("div", { class: "goal-head" }, h("b", {}, data.goal ? "Goal: " + data.goal.slice(0, 140) : "No goal yet. Your next message becomes the goal."), resume, data.goal ? newGoal : ""),
+    h("div", { class: "goal-head" }, pick, h("b", {}, data.goal ? "Goal: " + data.goal.slice(0, 140) : "No goal yet. Your next message becomes the goal."), resume, data.goal ? newGoal : ""),
     ...data.tasks.map((t) => h("div", { class: "goal-task gt-" + t.status, style: `margin-left:${t.depth * 18}px` }, `${MARK[t.status] || "○"} ${t.num}. ${t.title}`, t.finding ? h("span", { class: "muted" }, " — " + t.finding.slice(0, 120)) : "")));
 }
 

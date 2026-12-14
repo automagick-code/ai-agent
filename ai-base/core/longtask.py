@@ -7,7 +7,7 @@ if _am not in sys.path:
     sys.path.insert(0, _am)
 del _am
 from agent_memory import db, events, tasks
-from . import longmemory, promptbuild, tasktree
+from . import longmemory, memo, projects, promptbuild, tasktree
 
 _CARRY_ON = {"continue", "go", "go on", "keep going", "resume", "yes", "ok", "finish", "carry on"}
 _LIST_WORDS = re.compile(r"\b(tasks?|plan|steps?|goal|then|roadmap)\b", re.IGNORECASE)
@@ -18,6 +18,9 @@ class LongTask:
     ctx = None                                    # the model's context size, in tokens
     ask = None                                    # forced questions to the model (see closing.py)
     cut_at = 0.70
+    project_id = None                             # None = not tied to a project (see projects.py)
+    hint = ""                                     # what to ask the user when the project is unclear
+    continuing = False                            # this reply picks up an open job
     on_new_goal = staticmethod(lambda goal_id: None)
 
     def __init__(self, db_path):
@@ -35,6 +38,8 @@ class LongTask:
             row = c.execute("SELECT title FROM goals WHERE id=?", (goal_id,)).fetchone()
         if row:
             self._goal_id, self._goal_title = goal_id, row["title"]
+            project = projects.of_goal(goal_id)
+            self.project_id = project["id"] if project else None
 
     @property
     def goal_id(self):
@@ -71,7 +76,7 @@ class LongTask:
     # ---------- high-level workflow --------------------------------
 
     def start(self, goal: str):
-        pid = tasks.create_project("default")
+        pid = self.project_id or memo.open_db(self._file)
         self._goal_id = tasks.create_goal(pid, goal)
         self._goal_title = goal
 
@@ -110,7 +115,7 @@ class LongTask:
                 return self.note()          # already all done: say so instead of an error loop
             raise ValueError("There is no task in progress. Call make_tasks first.")
         finding = " ".join(str(finding).split())[:400]
-        for task_id in [active["id"]] + tasktree.ids(self._goal_id, also_done):
+        for task_id in [active["id"]] + tasktree.closable(self._goal_id, active["id"], also_done):
             tasktree.close(task_id, finding if task_id == active["id"] else "done in the same work")
             events.archive_task_events(task_id)       # its steps are over; the result stays on the task
         tasktree.advance(self._goal_id)

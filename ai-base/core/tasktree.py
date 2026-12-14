@@ -35,6 +35,17 @@ def ids(goal_id: int, numbers) -> list[int]:
     return [r["id"] for r in rows(goal_id) if r["num"] in wanted and r["status"] != "done"]
 
 
+def closable(goal_id: int, active_id: int, also_done) -> list[int]:
+    """The also_done tasks that may close: never one that still has open subtasks."""
+    wanted = set(ids(goal_id, also_done)) - {active_id}
+    everything = rows(goal_id)
+    for r in reversed(everything):          # children first
+        if r["id"] in wanted and any(c["parent"] == r["id"] and c["status"] != "done"
+                                     and c["id"] not in wanted | {active_id} for c in everything):
+            wanted.discard(r["id"])
+    return [r["id"] for r in everything if r["id"] in wanted]
+
+
 def close(task_id: int, finding: str) -> None:
     ts = db.now()
     with db.conn() as c:
@@ -56,11 +67,11 @@ def advance(goal_id: int) -> None:
 def goals(limit: int = 30) -> list[dict]:
     """Saved goals that have a task list, newest first."""
     with db.conn() as c:
-        found = c.execute("SELECT id, title FROM goals WHERE id IN (SELECT goal_id FROM tasks) "
+        found = c.execute("SELECT id, title, project_id FROM goals WHERE id IN (SELECT goal_id FROM tasks) "
                           "ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     out = []
     for g in found:
         steps = rows(g["id"])
-        out.append({"id": g["id"], "title": g["title"][:200], "tasks": steps,
+        out.append({"id": g["id"], "project_id": g["project_id"], "title": g["title"][:200], "tasks": steps,
                     "open": sum(s["status"] != "done" for s in steps)})
     return out

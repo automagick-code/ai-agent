@@ -148,7 +148,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 seen.add(c["name"] + c["arguments"])
                 nudges = 0
             args = args if isinstance(args, dict) else {}
-            detail = str(args.get("plan") or args.get("command") or args.get("path") or args.get("query") or args.get("url") or args.get("text") or "")
+            detail = str(args.get("plan") or args.get("command") or args.get("path") or args.get("query") or args.get("url") or args.get("text") or args.get("name") or "")
             yield {"type": "tool", "name": c["name"], "detail": detail[:200], "ok": ok, "result": result[:600]}
             messages.append({"role": "tool", "tool_call_id": c["id"], "content": result})
             again = (c["name"], c["arguments"], result)

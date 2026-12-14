@@ -1,0 +1,164 @@
+"""Projects: the top of the tree. The model decides which one a chat is about, and what it saves is filed there."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from agent_memory import db, tasks
+
+from . import agent_tools, memo, tasktree
+
+NOT_REAL = ("memory", "default")     # the everywhere bucket, and the per-goal rows of older versions
+CODE = {".py", ".js", ".ts", ".html", ".css", ".c", ".cpp", ".h", ".cs", ".java", ".go", ".rs", ".bat", ".ps1", ".vbs"}
+_NAMES = re.compile(r"^\s*(?:export\s+)?(?:async\s+)?(?:def|class|function|func|fn)\s+([A-Za-z_]\w*)")
+
+
+def listing() -> list[dict]:
+    """Real projects, newest first. The database must already be open."""
+    with db.conn() as c:
+        rows = c.execute("SELECT id, name, root_path FROM projects WHERE name NOT IN (?, ?) ORDER BY id DESC LIMIT 30",
+                         NOT_REAL).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get(project_id) -> dict | None:
+    return next((p for p in listing() if p["id"] == project_id), None)
+
+
+def of_goal(goal_id) -> dict | None:
+    if goal_id is None:
+        return None
+    with db.conn() as c:
+        row = c.execute("SELECT project_id FROM goals WHERE id=?", (goal_id,)).fetchone()
+    return get(row["project_id"]) if row else None
+
+
+def find_or_make(name: str, folder: str = "") -> int:
+    name = " ".join(str(name).split())[:60]
+    if not name or name.lower() in NOT_REAL:
+        raise ValueError("Give the project a short name.")
+    found = next((p for p in listing() if p["name"].lower() == name.lower()), None)
+    project_id = found["id"] if found else tasks.create_project(name)
+    folder = str(folder or "").strip().strip('"')
+    if folder and Path(folder).is_dir():
+        with db.conn() as c:
+            c.execute("UPDATE projects SET root_path=?, updated_at=? WHERE id=?", (folder, db.now(), project_id))
+    return project_id
+
+
+def move(base: Path, goal_id: int, project_id: int) -> None:
+    """File a goal, and what was saved for it before the project was known, under the project."""
+    bucket = memo.open_db(base)
+    with db.conn() as c:
+        c.execute("UPDATE goals SET project_id=? WHERE id=?", (project_id, goal_id))
+        c.execute("UPDATE memories SET project_id=? WHERE goal_id=? AND project_id=?", (project_id, goal_id, bucket))
+
+
+def _open_jobs(skip=None) -> list[dict]:
+    real = {p["id"] for p in listing()}
+    return [g for g in tasktree.goals() if g["open"] and g["project_id"] in real and g["id"] != skip]
+
+
+def choose(job, message: str) -> None:
+    """Asked when a chat has no project yet. Sets job.project_id, may resume an open job, may leave a hint."""
+    if not job.ask:
+        return
+    known, jobs = listing(), _open_jobs(job.goal_id)
+    lines = []
+    for p in known:
+        lines.append(f"- {p['name']}" + (f" (folder {p['root_path']})" if p["root_path"] else ""))
+        lines += [f"    open job {g['id']}: {g['title'][:120]}" for g in jobs if g["project_id"] == p["id"]][:4]
+    shape = {"type": "object", "required": ["project", "job", "sure"], "properties": {
+        "project": {"type": "string"}, "job": {"type": "integer"}, "sure": {"type": "boolean"}}}
+    try:
+        answer = job.ask("\n".join(
+            ["The user's projects:"] + (lines or ["(none yet)"])
+            + ["", f"New message: {message[:800]}", "",
+               "Which project is this message about? project: the exact name from the list; or a short new name if it "
+               'is clearly work on something not listed; or "" for small talk or a one-off question. job: the number '
+               "of the open job it continues, even if worded differently, else 0. sure: false only if you cannot tell."]),
+            shape)
+        name = " ".join(str(answer.get("project") or "").split())
+        sure = answer.get("sure") is not False
+        found = next((g for g in jobs if g["id"] == answer.get("job")), None)
+        if found and sure:
+            job.resume(found["id"])
+            job.on_new_goal(found["id"])
+            job.continuing = True
+            return
+        if found:
+            project = get(found["project_id"])["name"]
+            job.hint = (f'Unsure: the user may mean the open job {found["id"]} "{found["title"][:120]}" in project '
+                        f'"{project}". Before doing anything, ask: "In your {project} project we were working on '
+                        f'that. Continue it?" If yes, call use_project with name "{project}" and job {found["id"]}.')
+        elif not sure:
+            job.hint = ("Unsure which project this is about. Ask the user in one short line, then call use_project. "
+                        "Projects: " + (", ".join(p["name"] for p in known) or "none yet"))
+        elif name and name.lower() not in NOT_REAL:
+            job.project_id = find_or_make(name)
+    except Exception:              # no project is better than a stopped reply
+        pass
+
+
+def use(job, name: str, goal_id=None, folder: str = "") -> str:
+    """Switch this chat to a project (made if new), optionally picking up one of its open jobs."""
+    found = next((g for g in _open_jobs() if g["id"] == goal_id), None)
+    if found:
+        job.resume(found["id"])
+        job.on_new_goal(found["id"])
+        if folder:
+            find_or_make(get(job.project_id)["name"], folder)
+    else:
+        project_id = find_or_make(name, folder)
+        before = of_goal(job.goal_id)
+        job.project_id = project_id
+        if job.goal_id is not None:
+            if before and before["id"] != project_id and job.rows():    # that work stays where it was
+                job.start(job.request or job.title)
+                job.on_new_goal(job.goal_id)
+            else:
+                move(job.file, job.goal_id, project_id)
+    job.hint, job.continuing = "", True
+    project = get(job.project_id)
+    jobs = [f"open job {g['id']}: {g['title'][:120]}" for g in _open_jobs(job.goal_id) if g["project_id"] == project["id"]]
+    return "\n".join([f"This chat is now in project {project['name']}."] + jobs[:4] + [job.note()])
+
+
+def _map_file(base: Path, project_id: int) -> Path:
+    return base / "config" / "maps" / f"project-{project_id}.txt"
+
+
+def code_map(base: Path, job, access) -> str:
+    """A list of the project's code files with their function and class names."""
+    project = get(job.project_id)
+    if not project or not project["root_path"]:
+        raise ValueError("This project has no folder yet. Call use_project with name and folder first.")
+    root = access.resolve(project["root_path"])
+    lines = []
+    for path in agent_tools._files(root):
+        if path.suffix.lower() not in CODE or path.stat().st_size > 500_000:
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        names = [m.group(1) for m in map(_NAMES.match, text) if m]
+        lines.append(f"{path.relative_to(root).as_posix()} ({len(text)} lines): {', '.join(names)}".rstrip(": "))
+        if len(lines) >= 600:
+            break
+    target = _map_file(base, project["id"])
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("\n".join(lines), encoding="utf-8")
+    body = "\n".join(lines) or "(no code files)"
+    if len(body) > agent_tools.LIMIT:
+        return body[:agent_tools.LIMIT] + f"\n[cut off; the whole map is in {target}]"
+    return body
+
+
+def note(job) -> str:
+    """The project lines of the memory note."""
+    project = get(job.project_id)
+    if not project:
+        return job.hint
+    text = f"Project: {project['name']}" + (f" (folder {project['root_path']})" if project["root_path"] else "")
+    target = _map_file(job.file.parent.parent, project["id"])
+    if target.is_file():
+        text += f"\nCode map: {target} (search it before exploring the folder)"
+    return f"{text}\n{job.hint}".strip()
