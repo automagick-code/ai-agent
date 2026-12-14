@@ -84,9 +84,7 @@ def _search_words(c, words: list[str], limit: int) -> list[dict]:
         count_expr = " + ".join(
             f"CASE WHEN LOWER(e.summary) LIKE ? THEN 1 ELSE 0 END" for _ in words
         )
-        event_params = []
-        for w in words:
-            event_params.extend([f"%{w}%", f"%{w}%", f"%{w}%"])  # SELECT, WHERE, ORDER BY
+        event_params = [f"%{w}%" for w in words] * 3      # SELECT, WHERE, ORDER BY
         sql = (
             "SELECT 'event', e.id, e.summary, e.created_at, "
             f"{count_expr} "
@@ -108,15 +106,13 @@ def _search_words(c, words: list[str], limit: int) -> list[dict]:
         count_expr = " + ".join(
             f"CASE WHEN LOWER(m.value) LIKE ? THEN 1 ELSE 0 END" for _ in words
         )
-        mem_params = []
-        for w in words:
-            mem_params.extend([f"%{w}%", f"%{w}%", f"%{w}%"])  # SELECT, WHERE, ORDER BY
+        mem_params = [f"%{w}%" for w in words] * 3      # SELECT, WHERE, ORDER BY
         sql = (
             "SELECT 'memory', m.id, m.value, m.created_at, "
             f"{count_expr} "
             "FROM memories m "
             "WHERE m.status='active' AND "
-            f"{' OR '.join(mem_conds_list)} "
+            f"({' OR '.join(mem_conds_list)}) "
             "GROUP BY m.id "
             f"ORDER BY {count_expr} DESC, m.created_at DESC"
         )

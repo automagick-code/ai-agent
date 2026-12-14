@@ -1,5 +1,6 @@
 // Memory page: everything the agent is told to remember, and how old messages are handled.
 import { api, h, $ } from "./api.js";
+import { drawEditor } from "./memory_edit.js";
 
 const page = () => document.querySelector("#view-memory .page");
 
@@ -51,26 +52,6 @@ function oldTree(m) {
     m.old.map((e) => h("div", { class: "mem-row", "data-text": e.value.toLowerCase() }, h("span", { class: "muted" }, e.value),
       h("span", { class: "muted small" }, e.status === "superseded" ? "replaced" : "removed"),
       h("button", { class: "link", type: "button", onclick: () => save({ restore: e.id }) }, "Restore"))));
-}
-
-const MARK = { done: "✓", active: "▶" };
-
-// One goal: tasks nested under their parents.
-function goalTree(goal) {
-  const under = (parent) => goal.tasks.filter((t) => t.parent === parent).map((t) => {
-    const kids = under(t.id);
-    const label = `${MARK[t.status] || "○"} ${t.num}. ${t.title}`;
-    const line = h("div", { class: "goal-task gt-" + t.status, "data-text": (label + " " + t.finding).toLowerCase(), title: t.finding }, label);
-    return kids.length ? h("div", {}, line, h("div", { class: "tree-in" }, kids)) : line;
-  });
-  return branch("goal:" + goal.id, goal.title.slice(0, 90), goal.open ? goal.open + " open" : "finished", under(null));
-}
-
-async function loadGoals() {
-  const spot = page().querySelector("#goalTrees");
-  const { goals } = await api("/api/goals");
-  spot.replaceChildren(branch("goals", "Goals and tasks", goals.length, goals.map(goalTree)));
-  filter();
 }
 
 function filter() {
@@ -133,7 +114,7 @@ function draw(m, error = "") {
       list("Working notes", "Saved while working. Sent only while their task is open.", "working", m),
       oldTree(m)),
     h("div", { class: "card-box", id: "goalTrees" }));
-  loadGoals().catch(() => {});
+  drawEditor(page().querySelector("#goalTrees"), branch, filter);
   filter();
 }
 

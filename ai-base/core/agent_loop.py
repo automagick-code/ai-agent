@@ -6,7 +6,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Iterator
 
-from . import approvals, help_request, lastsent, usage
+from . import approvals, errors, help_request, lastsent, usage
 
 MAX_REPEATS = 3     # the same failing call or error this many times = stuck
 MAX_SAME = 5        # the same call giving the same answer this many times = going in circles
@@ -58,17 +58,19 @@ def _turn(port: int, body: dict, calls: dict) -> Iterator[dict[str, Any]]:
 
 def stuck(messages: list, call: dict, error: str) -> str:
     """The help request shown when the same call keeps failing."""
-    goal = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")
+    goal = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"
+                 and not str(m.get("content", "")).startswith(("[check]", "[app note]"))), "")
     text = help_request.build(goal.split("__NOTE__")[0].strip()[:300], "that step works", error[:600],
-                              f"{call['name']} {call['arguments'][:300]} ({MAX_REPEATS} times)", "none")
-    return ("I am stuck: the same step failed 3 times. Press Copy and paste this to a helper AI.\n\n"
+                              f"{call['name']} {call['arguments'][:300]} (kept failing)", "none")
+    return ("I am stuck: the same step kept failing. Press Copy and paste this to a helper AI.\n\n"
             "```text\n" + text + "\n```")
 
 
 def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], str],
         max_tokens: int | None = None, gate: Callable | None = None, ctx: int | None = None,
         fit: Callable | None = None, unfinished: Callable[[], str] | None = None,
-        rebuild: bool = False, must_finish: bool = False) -> Iterator[dict[str, Any]]:
+        rebuild: bool = False, must_finish: bool = False,
+        open_fix: Callable[[str], None] | None = None) -> Iterator[dict[str, Any]]:
     """rebuild: fit writes a new prompt each call, so the full history is kept here.
     must_finish: the user asked for the job, so a reply without tools does not end it."""
     messages = list(messages)
@@ -77,6 +79,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
     seen: set[str] = set()
     told, told_times = "", 0
     same: dict[tuple, int] = {}
+    watch = errors.Watch(open_fix)
     while True:     # no round limit: long jobs run until done, stopped by the user, or stuck
         sent = fit(messages, specs) if fit else messages
         if not rebuild:
@@ -148,12 +151,15 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 return
             if ok and c["name"] in CHANGES:     # something was fixed: earlier failures no longer count
                 failures.clear()
+                watch.clear()
+            give_up = watch.result(c["name"], args, ok)
             if not ok:
                 keys = [c["name"] + c["arguments"]]                     # the same call again
                 if c["name"] != "run_command":      # "exit code 1" alone says nothing about two different commands
                     keys.append(c["name"] + " " + result[:200])
                 for key in keys:
                     failures[key] = failures.get(key, 0) + 1
-                if max(failures[key] for key in keys) >= MAX_REPEATS:
+                if give_up or max(failures[key] for key in keys) >= MAX_REPEATS:
                     yield {"type": "content", "text": "\n\n" + stuck(messages, c, result)}
                     return
+        messages += watch.messages()

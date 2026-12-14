@@ -83,6 +83,15 @@ def line(row: dict) -> str:
     return f"#{row['id']} [{NAME.get(row['kind'], row['kind'])}] {row['value']}{where}"
 
 
+def sent(ids) -> None:
+    """Remember when each item last went to the model (shown on the Memory page)."""
+    ids = list(ids)
+    if ids:
+        with db.conn() as c:
+            c.execute(f"UPDATE memories SET last_accessed_at=? WHERE id IN ({','.join('?' * len(ids))})",
+                      [db.now(), *ids])
+
+
 def branch(goal_id) -> list[str]:
     """Items saved for this goal, or for the current task and the tasks above it."""
     ids, task = [], tasks.get_active(goal_id)
@@ -93,4 +102,5 @@ def branch(goal_id) -> list[str]:
     with db.conn() as c:
         rows = c.execute("SELECT * FROM memories WHERE status='active' AND ((scope='goal' AND goal_id=?) OR "
                          f"(scope='task' AND task_id IN ({marks}))) ORDER BY id", [goal_id, *ids]).fetchall()
+    sent(r["id"] for r in rows)
     return [line(dict(r)) for r in rows]

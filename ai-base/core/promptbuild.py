@@ -2,12 +2,13 @@
 
 Nothing is cut here. The note (where we are, what failed, what is relevant) is added to a copy of the
 newest message only, so everything above it stays identical and llama-server can reuse its cache.
-core/context_budget.py is the only thing that removes material, when the context is nearly full."""
+Two things remove material, and both say what they removed: the raw results of a finished subtask (its
+notes stay), and core/context_budget.py when the context is nearly full."""
 from __future__ import annotations
 
-from agent_memory import db
+from agent_memory import db, tasks
 
-from . import items, longmemory, memo
+from . import context_budget, items, longmemory, memo
 
 MARK = "__NOTE__"
 APP = "[app note]"
@@ -29,6 +30,7 @@ def _relevant(job, query: str, skip: str, limit: int = 6) -> list[str]:
                          (project,)).fetchall()
     scored = [(len(wanted & memo.words(f"{r['value']} {r['keywords'] or ''}")), r["id"], dict(r)) for r in rows]
     best = sorted((x for x in scored if x[0] and x[2]["value"] not in skip), key=lambda x: x[:2], reverse=True)
+    items.sent(i for _s, i, _row in best[:limit])
     return [items.line(row) for _s, _i, row in best[:limit]]
 
 
@@ -79,6 +81,28 @@ def block(job, request: str, system: str, mid_reply: bool) -> str:
     return "\n\n".join(parts)
 
 
+def _drop_finished(job, messages: list) -> list:
+    """Each result belongs to the task it was made for. A finished subtask's raw results leave."""
+    active = tasks.get_active(job.goal_id)
+    names = context_budget._calls(messages)
+    done: dict = {}
+    out = []
+    for m in messages:
+        key = m.get("tool_call_id")
+        if m["role"] == "tool" and key:
+            if key not in job.owner:
+                job.owner[key] = active["id"] if active else None
+            owner = job.owner[key]
+            if owner not in done:
+                task = tasks.get_task(owner) if owner else None
+                done[owner] = bool(task and task["parent_id"] and task["status"] == "done")
+            if done[owner] and len(str(m["content"])) > 600:
+                m = dict(m, content=f"[removed: {names.get(key, 'a result')}; its subtask is finished, notes are "
+                         "kept; run it again only if needed]")
+        out.append(m)
+    return out
+
+
 def build(job, messages: list) -> list:
     """A new list for this one model call. The full history passed in is not changed."""
     messages = [m for m in messages if not str(m.get("content", "")).startswith(APP)]
@@ -86,6 +110,7 @@ def build(job, messages: list) -> list:
                and not str(messages[i].get("content", "")).startswith("[check]")), None)
     if at is None or job.goal_id is None:
         return messages
+    messages = _drop_finished(job, messages)
     system = str(messages[0].get("content", "")) if messages[0]["role"] == "system" else ""
     if system and ABOUT not in system:
         messages = [dict(messages[0], content=f"{system}\n\n{ABOUT}")] + messages[1:]

@@ -1,7 +1,7 @@
 """Long-mode wrappers that add make_tasks / finish_task to agent tools."""
 from __future__ import annotations
 
-from . import memo
+from . import closing, memo
 
 
 def _spec(name: str, description: str, required: str, **props: str) -> dict:
@@ -65,7 +65,9 @@ def wrap(task, specs: list, execute, fit) -> tuple:
             if finding:
                 if args.get("learned"):
                     memo.add(task.file, "lesson", " ".join(str(args["learned"]).split())[:300])
-                return task.finish(finding, args.get("also_done"))
+                said = closing.review(task, args.get("also_done"), finding)
+                note = task.finish(finding, args.get("also_done"))
+                return f"{said}\n{note}" if said else note
             return "Please provide a short finding."
         try:
             result = execute(name, args)
@@ -76,6 +78,7 @@ def wrap(task, specs: list, execute, fit) -> tuple:
         return result
 
     def fit_wrapper(messages: list, specs_list: list) -> list:
+        closing.before_cut(task, messages, specs_list)
         trimmed = task.trim(messages)
         return fit(trimmed, specs_list)
 

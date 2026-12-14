@@ -37,6 +37,11 @@ def remember(base: Path, chat_id: str, goal_id: int) -> None:
     _write(base, data)
 
 
+def forget_goal(base: Path, goal_id: int) -> None:
+    """A deleted goal: no chat may point at its number any more (the database reuses numbers)."""
+    _write(base, {chat: goal for chat, goal in _read(base).items() if goal != goal_id})
+
+
 def forget(base: Path, chat_id: str) -> None:
     data = _read(base)
     if data.pop(chat_id, None) is not None:

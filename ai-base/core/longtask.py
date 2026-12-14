@@ -16,6 +16,8 @@ _LIST_WORDS = re.compile(r"\b(tasks?|plan|steps?|goal|then|roadmap)\b", re.IGNOR
 class LongTask:
     request = ""                                  # the user's newest message
     ctx = None                                    # the model's context size, in tokens
+    ask = None                                    # forced questions to the model (see closing.py)
+    cut_at = 0.70
     on_new_goal = staticmethod(lambda goal_id: None)
 
     def __init__(self, db_path):
@@ -24,6 +26,8 @@ class LongTask:
         db.init_schema()
         self._goal_id = None
         self._goal_title = ""
+        self.noted: set = set()       # results already asked about before a cut
+        self.owner: dict = {}         # tool call id -> the task it was made for
 
     def resume(self, goal_id: int) -> None:
         """Continue a saved goal (after a restart or a chat switch)."""

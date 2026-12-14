@@ -33,6 +33,15 @@ class SearchTests(unittest.TestCase):
     def test_more_matching_words_come_first(self):
         self.assertIn("driver", search.search_all("printer driver")[0]["text"])
 
+    def test_counts_hold_when_times_are_equal(self):
+        with db.conn() as c:
+            for table in ("tasks", "events", "memories"):
+                c.execute(f"UPDATE {table} SET created_at='same'")
+        found = search.search_all("printer driver")
+        self.assertNotEqual(found[0]["text"], "printer not found")
+        self.assertEqual(found[-1]["text"], "printer not found")
+        self.assertEqual(len(found), 3)                 # the archived memory stays out
+
     def test_limit_and_nothing(self):
         self.assertEqual(len(search.search_all("printer", limit=2)), 2)
         self.assertEqual(search.search_all("zebra"), [])

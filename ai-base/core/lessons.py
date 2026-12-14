@@ -1,4 +1,4 @@
-"""Remembers notes and rules, and what went wrong with a command and what worked instead."""
+"""Remembers notes, rules, preferences, lessons and what is known about tools."""
 from __future__ import annotations
 
 import re
@@ -7,7 +7,7 @@ from pathlib import Path
 from . import memo
 from .store import JsonStore
 
-KEEP, SHOW = 40, 6
+SHOW = 6
 KIND = {"notes": "constraint", "lessons": "lesson", "findings": "project_fact",
         "preferences": "preference", "tools": "tool_fact",
         "working": "file_reference"}      # how each list is filed in memory
@@ -15,30 +15,6 @@ KIND = {"notes": "constraint", "lessons": "lesson", "findings": "project_fact",
 
 def _store(base: Path) -> JsonStore:
     return JsonStore(base / "config" / "agent_state.json", {"lessons": []})
-
-
-def _words(command: str) -> set[str]:
-    return {w.lower() for w in re.split(r"[\s\"'\\/&|<>=]+", command)[1:] if len(w) > 3 and not w.startswith("-")}
-
-
-class Tracker:
-    """One per reply: pairs a failed command with the next similar one that works."""
-
-    def __init__(self, base: Path) -> None:
-        self.base, self.failed = base, None
-
-    def failure(self, command: str, error: str) -> None:
-        lines = [line.strip() for line in error.splitlines() if line.strip()]
-        self.failed = (command, (lines[1] if len(lines) > 1 else lines[0] if lines else "failed")[:160])
-
-    def success(self, command: str) -> None:
-        if self.failed and command != self.failed[0] and _words(command) & _words(self.failed[0]):
-            lesson = f"`{self.failed[0][:160]}` failed ({self.failed[1]}). This worked: `{command[:160]}`"
-            _migrate(self.base)
-            memo.add(self.base, KIND["lessons"], lesson)
-            for old in memo.items(self.base, KIND["lessons"])[:-KEEP]:
-                memo.remove(old["id"])
-        self.failed = None
 
 
 def _migrate(base: Path) -> None:
@@ -73,9 +49,20 @@ def _clear_junk(base: Path) -> None:
     _store(base).update(junk_cleared=True, plan="")
 
 
+def _clear_command_dumps(base: Path) -> None:
+    """Once: archive the old automatic "this failed, this worked" lessons."""
+    if _store(base).load().get("dumps_cleared"):
+        return
+    for item in memo.items(base, KIND["lessons"]):
+        if item["value"].startswith("`") and "This worked: `" in item["value"]:
+            memo.remove(item["id"])
+    _store(base).update(dumps_cleared=True)
+
+
 def ensure_notes(base: Path, project) -> None:
     """The first time, write down what "ai agent" means. After that the user owns the list."""
     _clear_junk(base)
+    _clear_command_dumps(base)
     data = _store(base).load()
     if data.get("notes") is None:
         memo.add(base, KIND["notes"], f'"ai agent" means the project folder {project}')
@@ -202,6 +189,9 @@ def note(base: Path, job: str | None = None) -> str:
     text = ""
     number = {m["value"]: f"#{m['id']} " for kind in ("notes", "preferences") for m in memo.items(base, KIND[kind])}
     liked = [x for x in data["preferences"] if x not in off]
+    going = set(liked[-20:] + notes[-20:] + lessons + pinned)
+    from . import items
+    items.sent(m["id"] for kind in KIND.values() for m in memo.items(base, kind) if m["value"] in going)
     if liked:
         text += "\nThe user's preferences:\n" + "\n".join("- " + number.get(x, "") + x for x in liked[-20:])
     if notes:

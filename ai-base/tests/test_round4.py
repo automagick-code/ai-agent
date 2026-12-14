@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core import context_budget, lessons, reqlog, unsloth, usage
+from core import context_budget, reqlog, unsloth, usage
 from core.command import split_custom
 
 
@@ -21,13 +21,6 @@ class Round4Tests(unittest.TestCase):
             if after["role"] == "tool":
                 self.assertEqual(after["tool_call_id"], before["tool_calls"][0]["id"])
         self.assertEqual(small[-1]["content"], "x" * 3000)
-
-    def test_lesson_is_remembered(self):
-        base = Path(tempfile.mkdtemp())
-        track = lessons.Tracker(base)
-        track.failure("cp report.txt backup.txt", "exit code 1\n'cp' is not recognized")
-        track.success("copy report.txt backup.txt")
-        self.assertIn("This worked: `copy report.txt", lessons.note(base))
 
     def test_unsloth_command_is_copied(self):
         event = ("Starting llama-server: C:\\u\\llama-server.exe -m C:\\M\\Qwen-Q4.gguf --port 5 -c 4096 --jinja "

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, approvals, chat, context_budget, goals, gpu, items, lastsent, lessons, permissions, roles,
+from core import (agent_loop, agent_tools, approvals, chat, closing, context_budget, errors, goals, gpu, items, lastsent, lessons, permissions, roles,
                   runlog, summarize, tasktree, unsloth, usage)
 from core.longmode import wrap as longmode_wrap
 
@@ -28,7 +28,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     messages = ([{"role": "system", "content": system}] if system else []) + messages
     fit = _trim(app, port, ctx, bool(specs))
     unfinished, advanced, must_finish = None, False, False
-    tracker = lessons.Tracker(app.base)
+    open_fix = None
     job_goal = lambda: None
 
     def execute(name: str, args: dict) -> str:
@@ -36,15 +36,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
             return items.apply(app.base, args, job_goal())
         if name == "remember":
             return lessons.remember(app.base, args)
-        try:
-            result = agent_tools.run(access, name, args)
-        except (ValueError, OSError) as exc:
-            if name == "run_command":
-                tracker.failure(str(args.get("command", "")), str(exc))
-            raise
-        if name == "run_command":
-            tracker.success(str(args.get("command", "")))
-        return result
+        return agent_tools.run(access, name, args)
 
     # long task mode
     if app.settings.load().get("long_task") is True:
@@ -54,6 +46,8 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         lt.request, lt.ctx = last_user, ctx
         lt.on_new_goal = lambda goal_id: goals.remember(app.base, chat_id, goal_id)
         unfinished = lt.unfinished
+        lt.ask, lt.cut_at = closing.asker(port), min(max(int(app.settings.load().get("trim_at") or 70), 30), 95) / 100
+        open_fix = lambda name: errors.open_fix(lt, name)
         job_goal = lambda: lt.goal_id
         if last_user and (lt.needs_goal() or not (lt.state()["tasks"] or lt.carry_on())):
             lt.start(last_user)
@@ -70,7 +64,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
                          agent_loop.run(port, messages, specs, execute, max_tokens,
                                         gate=lambda n, a: None if n in ("make_tasks", "split_task", "finish_task") else agent_tools.gate(access, n, a),
                                         ctx=ctx, fit=fit, unfinished=unfinished,
-                                        rebuild=advanced, must_finish=must_finish))
+                                        rebuild=advanced, must_finish=must_finish, open_fix=open_fix))
 
 
 def goal_get(app, req):
