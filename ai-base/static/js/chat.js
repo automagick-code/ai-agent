@@ -8,6 +8,7 @@ const KEY = "local-agent-chats-v1";
 let chats = [];
 let activeId = null;
 let busy = false;
+let steer = null;             // while busy: sends a note to the working model
 let abort = null;
 let ready = false;
 let nav = null;
@@ -41,11 +42,13 @@ export async function init(showView) {
   nav = showView;
   $("promptEdit").onclick = () => showView("chat-settings");
   $("roleSelect").onchange = () => api("/api/roles", { name: $("roleSelect").value, select: true }).catch(() => {});
-  $("composer").onsubmit = (e) => { e.preventDefault(); busy ? abort?.abort() : send(); };
+  // while the model works: text in the box is sent to it; an empty box makes the button Stop
+  $("composer").onsubmit = (e) => { e.preventDefault(); if (!busy) send(); else if ($("input").value.trim()) steer?.(); else abort?.abort(); };
   $("input").addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); }
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!busy || $("input").value.trim()) $("composer").requestSubmit(); }
   });
   $("input").addEventListener("input", () => {
+    if (busy) paintControls(currentServerState);
     $("input").style.height = "auto";
     $("input").style.height = Math.min($("input").scrollHeight, 200) + "px";
   });
@@ -90,7 +93,7 @@ export function newChat() {
 }
 
 function paintControls(s) {
-  if (busy) {
+  if (busy && !$("input").value.trim()) {
     $("sendBtn").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 5h14v14H5z"/></svg>';
   } else {
     $("sendBtn").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>';
@@ -199,6 +202,19 @@ async function send() {
     live = fresh;
     box.scrollTop = atEnd ? box.scrollHeight : top;   // follow only if you are at the bottom
   };
+  steer = async () => {
+    const text = $("input").value.trim();
+    let sent = false;
+    try { sent = (await api("/api/chat/note", { chat: c.id, text })).ok; } catch { /* handled below */ }
+    if (!sent) { $("chatHint").textContent = "Could not send that now (it needs a tool switched on). It is still in the box."; return; }
+    const note = { role: "user", content: text, time: Date.now() };
+    c.messages.splice(c.messages.indexOf(reply), 0, note);
+    if (live.isConnected) live.before(node(note));
+    $("input").value = "";
+    $("input").style.height = "auto";
+    paintControls(currentServerState);
+    saveChats();
+  };
   try {
     for await (const ev of sse("/api/chat", { messages: history, chat: c.id }, abort.signal)) {
       if (ev.type === "ping") continue;
@@ -218,6 +234,7 @@ async function send() {
   } finally {
     busy = false;
     abort = null;
+    steer = null;
     delete reply.ask;
     reply.done = Date.now();
     if (!reply.content && !reply.reasoning && !reply.error && !reply.tools) reply.content = "(no reply)";

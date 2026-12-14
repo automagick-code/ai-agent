@@ -1,0 +1,42 @@
+"""Notes the user sends while the model is working."""
+from __future__ import annotations
+
+import threading
+
+PREFIX = "(The user adds this while you are working. Take it into account and carry on.)\n"
+_lock = threading.Lock()
+_open: dict[str, "Inbox"] = {}
+
+
+class Inbox:
+    def __init__(self) -> None:
+        self._notes: list[str] = []
+
+    def waiting(self) -> bool:
+        return bool(self._notes)
+
+    def take(self) -> list[dict]:
+        with _lock:
+            notes, self._notes = self._notes, []
+        return [{"role": "user", "content": PREFIX + text} for text in notes]
+
+
+def open_for(chat_id: str) -> Inbox:
+    with _lock:
+        box = _open[chat_id] = Inbox()
+    return box
+
+
+def close(chat_id: str, box: Inbox) -> None:
+    with _lock:
+        if _open.get(chat_id) is box:
+            del _open[chat_id]
+
+
+def add(chat_id: str, text: str) -> bool:
+    """False = nothing is working on this chat, so the note would go nowhere."""
+    with _lock:
+        box = _open.get(chat_id)
+        if box:
+            box._notes.append(text)
+    return box is not None

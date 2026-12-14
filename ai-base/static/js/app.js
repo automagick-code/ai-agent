@@ -57,6 +57,19 @@ async function quit() {
   $("offline").classList.remove("hidden");
 }
 
+async function restart() {
+  if (!confirm("Restart the app? The model will reload.")) return;
+  await api("/api/restart", {}).catch(() => {});
+  $("statusMsg").textContent = "Restarting…";
+  const wait = () => new Promise((done) => setTimeout(done, 1000));
+  await wait(); await wait();
+  for (let i = 0; i < 30; i++) {
+    try { if ((await fetch("/", { cache: "no-store" })).ok) return location.reload(); } catch { /* not up yet */ }
+    await wait();
+  }
+  $("statusMsg").textContent = "If no new window opened, start the app again.";
+}
+
 Object.values(views).forEach((v) => v.init?.(showView));
 apiPage.init();
 goalpanel.init(chat.chatId);
@@ -68,6 +81,7 @@ api("/api/settings").then((d) => {
 $("newChat").onclick = () => { showView("chat"); chat.newChat(); };
 $("gearBtn").onclick = () => showView($("sideChat").classList.contains("hidden") ? "chat" : lastSettingsView);
 $("quitBtn").onclick = quit;
+$("restartBtn").onclick = restart;
 window.addEventListener("pagehide", beaconClosed);
 setInterval(() => api("/api/ping").catch(() => {}), 4000);
 setInterval(poll, 1000);

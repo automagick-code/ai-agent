@@ -70,7 +70,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
         max_tokens: int | None = None, gate: Callable | None = None, ctx: int | None = None,
         fit: Callable | None = None, unfinished: Callable[[], str] | None = None,
         rebuild: bool = False, must_finish: bool = False,
-        open_fix: Callable[[str], None] | None = None) -> Iterator[dict[str, Any]]:
+        open_fix: Callable[[str], None] | None = None, inbox=None) -> Iterator[dict[str, Any]]:
     """rebuild: fit writes a new prompt each call, so the full history is kept here.
     must_finish: the user asked for the job, so a reply without tools does not end it."""
     messages = list(messages)
@@ -81,6 +81,8 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
     same: dict[tuple, int] = {}
     watch = errors.Watch(open_fix)
     while True:     # no round limit: long jobs run until done, stopped by the user, or stuck
+        if inbox:
+            messages += inbox.take()        # what the user sent while we were working
         sent = fit(messages, specs) if fit else messages
         if not rebuild:
             messages = sent
@@ -90,10 +92,19 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
         calls: dict = {}
         lastsent.save(body)
         text = ""
-        for event in _turn(port, body, calls):
+        reply = _turn(port, body, calls)
+        for event in reply:
             if event["type"] == "content":
                 text += event["text"]
             yield dict(event, ctx=ctx) if event["type"] == "usage" else event
+            if inbox and inbox.waiting():   # stop this thought now and start again with the note
+                break
+        if inbox and inbox.waiting():
+            getattr(reply, "close", lambda: None)()      # also tells llama-server to stop
+            if text:
+                messages.append({"role": "assistant", "content": text})
+            yield {"type": "content", "text": "\n\n"}
+            continue                        # any half-asked tool is dropped, not run
         if not calls:
             reminder = unfinished() if unfinished and (worked or must_finish) else ""
             if not reminder:

@@ -17,6 +17,7 @@ if str(BASE) not in sys.path:
 
 from core.app import App  # noqa: E402
 from web.server import make_server  # noqa: E402
+from web.api_control import autoload  # noqa: E402
 
 
 def find_browser() -> str | None:
@@ -40,19 +41,29 @@ def open_window(url: str) -> None:
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def serve(app, again: bool):
+    """After a restart, wait for our old port so the open window can simply reload."""
+    for _ in range(40 if again else 1):
+        try:
+            return make_server(app, port=8765), True
+        except OSError:
+            time.sleep(0.25 if again else 0)
+    return make_server(app), False
+
+
 def main() -> None:
     (BASE / "logs").mkdir(exist_ok=True)
     logging.basicConfig(filename=BASE / "logs" / "app.log", level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     app = App(BASE)
-    try:
-        srv = make_server(app, port=8765)
-    except OSError:
-        srv = make_server(app)
+    again = "--restart" in sys.argv
+    srv, usual = serve(app, again)
     app.shutdown = lambda: srv.shutdown()
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     logging.info("serving %s (models: %s, server: %s)", url, app.models_dir(), app.server_path() or "not found")
-    threading.Timer(0.4, open_window, [url]).start()
+    if not (again and usual):             # after a restart the old window reloads itself
+        threading.Timer(0.4, open_window, [url]).start()
+    threading.Thread(target=autoload, args=[app], daemon=True).start()
 
     def watch() -> None:
         last = time.monotonic()
@@ -74,6 +85,8 @@ def main() -> None:
     finally:
         app.server.stop()
         srv.server_close()
+        if app.restart:
+            subprocess.Popen([sys.executable, str(BASE / "main.py"), "--restart"], cwd=BASE)
 
 
 if __name__ == "__main__":

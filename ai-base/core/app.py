@@ -29,6 +29,7 @@ class App:
         self.presence = Presence()
         self.proxy = None
         self.shutdown: Callable[[], None] = lambda: None  # main.py replaces this
+        self.restart = False
         self._scan: dict[str, Any] | None = None
         self._scan_lock = threading.Lock()
         self.downloader = hf.Download()

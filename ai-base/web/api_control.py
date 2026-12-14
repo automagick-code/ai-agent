@@ -1,0 +1,48 @@
+"""Sending a note to a working model, restarting the app, and loading the starred model at start."""
+from __future__ import annotations
+
+import json
+import logging
+import threading
+
+from core import steer
+from . import api
+
+log = logging.getLogger("web")
+
+
+def note(app, req):
+    text = str(req["body"].get("text", "")).strip()[:20000]
+    return {"ok": bool(text) and steer.add(str(req["body"].get("chat", ""))[:40], text)}
+
+
+def _keep(app):
+    return app.base / "config" / "relaunch.json"
+
+
+def restart(app, req):
+    """Close the app and start it again (new code is picked up). The same model comes back."""
+    status = app.server.status()
+    if status["state"] != "idle":
+        _keep(app).parent.mkdir(parents=True, exist_ok=True)
+        _keep(app).write_text(json.dumps({"quant": status.get("key", "")}), encoding="utf-8")
+    app.restart = True
+    threading.Timer(0.3, app.shutdown).start()     # let this answer reach the page first
+    return {"status": "restarting"}
+
+
+def autoload(app) -> None:
+    """Load what was running before a restart, or else the starred model."""
+    try:
+        try:
+            key = json.loads(_keep(app).read_text(encoding="utf-8"))["quant"]
+            _keep(app).unlink()
+        except (OSError, ValueError, KeyError):
+            key = app.settings.load().get("starred", "")
+        if key and app.server.status()["state"] == "idle" and app.find_quant(key):
+            api.load(app, {"body": {"quant": key}})
+    except Exception:                     # a model that will not load must not stop the app
+        log.exception("could not load the starred model")
+
+
+ROUTES = {("POST", "/api/chat/note"): note, ("POST", "/api/restart"): restart}

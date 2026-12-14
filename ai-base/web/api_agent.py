@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from core import (agent_loop, agent_tools, approvals, chat, closing, context_budget, errors, goals, gpu, items, lastsent, lessons, permissions, roles,
-                  runlog, summarize, tasktree, unsloth, usage)
+                  runlog, steer, summarize, tasktree, unsloth, usage)
 from core.longmode import wrap as longmode_wrap
 
 
@@ -60,11 +60,20 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
                              (dict(e, ctx=ctx) if e["type"] == "usage" else e
                               for e in chat.stream_chat(port, fit(messages, []), max_tokens=max_tokens)))
 
-    return runlog.record(app.base, messages,
-                         agent_loop.run(port, messages, specs, execute, max_tokens,
-                                        gate=lambda n, a: None if n in ("make_tasks", "split_task", "finish_task") else agent_tools.gate(access, n, a),
-                                        ctx=ctx, fit=fit, unfinished=unfinished,
-                                        rebuild=advanced, must_finish=must_finish, open_fix=open_fix))
+    def listening():
+        inbox = steer.open_for(chat_id)
+        try:
+            yield from loop(inbox)
+        finally:
+            steer.close(chat_id, inbox)
+
+    def loop(inbox):
+        return agent_loop.run(port, messages, specs, execute, max_tokens,
+                              gate=lambda n, a: None if n in ("make_tasks", "split_task", "finish_task") else agent_tools.gate(access, n, a),
+                              ctx=ctx, fit=fit, unfinished=unfinished,
+                              rebuild=advanced, must_finish=must_finish, open_fix=open_fix, inbox=inbox)
+
+    return runlog.record(app.base, messages, listening())
 
 
 def goal_get(app, req):
