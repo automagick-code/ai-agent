@@ -23,6 +23,21 @@ def _groups(messages: list) -> list[list]:
     return groups
 
 
+def _calls(messages: list) -> dict:
+    """call id -> "read_file db.py", so whatever is removed can be named."""
+    names = {}
+    for m in messages:
+        for c in m.get("tool_calls") or []:
+            call = c.get("function") or {}
+            try:
+                args = json.loads(call.get("arguments") or "{}")
+                what = args.get("path") or args.get("command") or args.get("query") or args.get("url") or ""
+            except (ValueError, AttributeError):
+                what = ""
+            names[c.get("id")] = f"{call.get('name', 'tool')} {str(what)[:100]}".strip()
+    return names
+
+
 def fit(messages: list, specs: list, ctx: int | None, start: float = 0.70, keep_first: bool = True,
         summarize: Callable[[list], str] | None = None) -> list:
     """start = how full (0-1) before it acts. keep_first keeps the original request (agent jobs).
@@ -32,7 +47,9 @@ def fit(messages: list, specs: list, ctx: int | None, start: float = 0.70, keep_
     target = max(start - 0.2, 0.25)
     results = [i for i, m in enumerate(messages) if m["role"] == "tool"]
     old = set(results[:-KEEP_RESULTS])
-    messages = [dict(m, content=m["content"][:SHORT] + "\n[trimmed. Run the tool again if you need it.]")
+    names = _calls(messages)
+    messages = [dict(m, content=m["content"][:SHORT] + f"\n[the rest of {names.get(m.get('tool_call_id'), 'this result')} "
+                     "was removed to save space; run it again if you need it]")
                 if i in old and len(m["content"]) > SHORT + 60 else m for i, m in enumerate(messages)]
     head = [m for m in messages if m["role"] == "system"][:1]
     groups = _groups([m for m in messages if m not in head])
@@ -62,4 +79,7 @@ def fit(messages: list, specs: list, ctx: int | None, start: float = 0.70, keep_
             summary = ""
     text = ("[Notes on the older part of this conversation, which was removed to save space]\n" + summary
             if summary else "[Older messages were removed to save space. Follow your plan.]")
+    gone = list(_calls([m for g in dropped for m in g]).values())
+    if gone:
+        text += "\n[Results no longer visible, run again only if needed: " + "; ".join(gone[-30:]) + "]"
     return build([{"role": "user", "content": text}])

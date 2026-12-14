@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from core import agent_loop, goals, lessons, longmode, memo
+from core import agent_loop, context_budget, goals, lessons, longmode, memo
 
 
 class AdvancedTest(unittest.TestCase):
@@ -43,13 +43,20 @@ class AdvancedTest(unittest.TestCase):
         script += [("read_file", {"path": f"a{i}"}) for i in range(30)]
         script += [("finish_task", {"finding": "read them"}), None, ("finish_task", {"finding": "did two"}), None]
         job, sent = self.run_job("do one then two", lambda n: script[n - 1], must_finish=True)
-        all_text = " ".join(json.dumps(m) for m in sent[-1])
-        self.assertGreater(max(len(json.dumps(m)) for m in sent), 12000)      # all steps, not cut
-        self.assertLess(max(len(json.dumps(m)) for m in sent), 200000)        # ...but not unbounded
-        self.assertIn("a29: ok", all_text)                                    # newest tool step included
-        self.assertIn("a0: ok", all_text)                                     # oldest tool step included
-        self.assertIn("You are on: one", sent[20][1]["content"])
+        results = [m for m in sent[-1] if m["role"] == "tool" and m["content"].startswith("x" * 3000)]
+        self.assertGreaterEqual(len(results), 30)                      # also those before finish_task
+        self.assertIn("You are on: one", sent[20][-1]["content"])      # the note is on the newest message
+        self.assertEqual(sent[20][:-1], sent[21][:len(sent[20]) - 1])  # nothing above it changes
         self.assertEqual({t["status"] for t in job.state()["tasks"]}, {"done"})
+
+    def test_what_is_removed_when_full_is_named(self):
+        messages = [{"role": "system", "content": "s"}, {"role": "user", "content": "job"}]
+        for i in range(12):
+            messages += [{"role": "assistant", "content": "", "tool_calls": [{"id": str(i), "type": "function",
+                         "function": {"name": "read_file", "arguments": json.dumps({"path": f"f{i}.py"})}}]},
+                         {"role": "tool", "tool_call_id": str(i), "content": "y" * 3000}]
+        out = json.dumps(context_budget.fit(messages, [], 4000))
+        self.assertIn("read_file f0.py", out)
 
     def test_failures_and_saved_memories_reach_the_prompt(self):
         lessons.add_note(self.base, "keep answers short")
@@ -57,7 +64,7 @@ class AdvancedTest(unittest.TestCase):
         script = [("read_file", {"path": "bad"}), None]
         _job, sent = self.run_job("update the printer driver", lambda n: script[n - 1])
         self.assertIn("D:/drivers", sent[0][1]["content"])
-        self.assertIn("read_file bad: FAILED no such file", sent[1][1]["content"])
+        self.assertIn("read_file bad: FAILED no such file", sent[1][-1]["content"])
 
     def test_same_error_with_different_wording_stops(self):
         _job, sent = self.run_job("go", lambda n: ("read_file", {"path": "bad", "n": n}))

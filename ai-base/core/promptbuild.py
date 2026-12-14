@@ -1,78 +1,15 @@
-"""Advanced memory: write a fresh, small prompt for every model call.
+"""Advanced memory: the whole conversation and every tool result, plus a memory note.
 
-Keeps the rules, the last few exchanges, the newest tool steps, and a memory block (where we are,
-what failed, what is relevant). Everything older than the newest group is dropped; nothing is cut
-mid-text."""
+Nothing is cut here. The note (where we are, what failed, what is relevant) is added to a copy of the
+newest message only, so everything above it stays identical and llama-server can reuse its cache.
+core/context_budget.py is the only thing that removes material, when the context is nearly full."""
 from __future__ import annotations
-
-import json
 
 from agent_memory import db, memory
 
 from . import longmemory, memo
 
 MARK = "__NOTE__"
-TOOLS_MARK = "\n\n[Tools already run in that reply]"
-KEEP_TURNS = 5          # earlier user/assistant exchanges
-
-
-def _history(messages: list) -> list:
-    out = [{"role": m["role"], "content": str(m.get("content", "")).split(TOOLS_MARK)[0]}
-           for m in messages if m["role"] in ("user", "assistant") and not m.get("tool_calls")
-           and not str(m.get("content", "")).startswith("[check]")]
-    out = out[-KEEP_TURNS * 2:]
-    while out and out[0]["role"] != "user":
-        out.pop(0)
-    return out
-
-
-def _groups(steps: list) -> list[list]:
-    """A tool request and its results, or a reply and the reminder after it."""
-    out: list[list] = []
-    for m in steps:
-        if out and (m["role"] == "tool" or (m["role"] == "user" and not out[-1][0].get("tool_calls"))):
-            out[-1].append(m)
-        else:
-            out.append([m])
-    return out
-
-
-def _names(group: list) -> list[str]:
-    return [c["function"]["name"] for c in group[0].get("tool_calls") or []]
-
-
-def _line(group: list) -> list[str]:
-    results = {m.get("tool_call_id"): str(m.get("content", "")) for m in group[1:]}
-    lines = []
-    for call in group[0].get("tool_calls") or []:
-        try:
-            args = json.loads(call["function"].get("arguments") or "{}")
-            what = args.get("path") or args.get("command") or args.get("query") or args.get("url") or ""
-        except (ValueError, AttributeError):
-            what = ""
-        bad = results.get(call["id"], "").startswith("ERROR")
-        lines.append(f"- {call['function']['name']} {what[:100]}: {'FAILED' if bad else 'ok'}")
-    return lines
-
-
-def _steps(steps: list) -> tuple[list, list[str]]:
-    """(messages to send, one-line reminders of the older tool groups)."""
-    groups = _groups(steps)
-    tools = [g for g in groups if g[0].get("tool_calls")]
-    # steps of a finished task are over: only the newest group is still needed in full
-    finished = max((i for i, g in enumerate(tools) if "finish_task" in _names(g)), default=-1)
-    live = tools[max(finished, 0):]
-    older = [line for g in tools if g not in live for line in _line(g)]
-    out = []
-    for group in groups:
-        if group[0].get("tool_calls"):
-            if group not in live:
-                continue
-            out.append(group[0])
-            out += group[1:]
-        elif group is groups[-1]:            # the latest reminder only
-            out += group
-    return out, older[-20:]
 
 
 def _relevant(job, query: str, skip: str, limit: int = 6) -> list[str]:
@@ -95,8 +32,8 @@ def _events(job, only_errors: bool, limit: int) -> list[str]:
     return ["- " + r["summary"] for r in reversed(rows)]
 
 
-def block(job, request: str, older: list[str], system: str, mid_reply: bool) -> str:
-    """The memory block that goes under the user's message."""
+def block(job, request: str, system: str, mid_reply: bool) -> str:
+    """The memory note that goes under the newest message."""
     state = job.state()
     rows = state["tasks"]
     left = [t for t in rows if t["status"] != "done"]
@@ -115,9 +52,7 @@ def block(job, request: str, older: list[str], system: str, mid_reply: bool) -> 
         parts.append(f"Goal: {job.title}")
         if job.wants_list():
             parts.append("This looks like several steps: call make_tasks first.")
-    if older:
-        parts.append("Already done in this reply (do not repeat):\n" + "\n".join(older))
-    elif job.carry_on() and not mid_reply:
+    if job.carry_on() and not mid_reply:
         earlier = _events(job, False, 8)
         if earlier:
             parts.append("Done in earlier replies:\n" + "\n".join(earlier))
@@ -138,9 +73,8 @@ def build(job, messages: list) -> list:
                and not str(messages[i].get("content", "")).startswith("[check]")), None)
     if at is None or job.goal_id is None:
         return list(messages)
-    system = [m for m in messages[:at] if m["role"] == "system"][:1]
+    system = next((str(m.get("content", "")) for m in messages if m["role"] == "system"), "")
     request = str(messages[at].get("content", "")).split(f"\n{MARK}")[0]
-    steps, older = _steps(messages[at + 1:])
-    note = block(job, request, older, system[0]["content"] if system else "", bool(steps or older))
-    user = dict(messages[at], content=f"{request}\n{MARK} {note}")
-    return system + _history(messages[:at]) + [user] + steps
+    note = block(job, request, system, at < len(messages) - 1)
+    newest = dict(messages[-1], content=f"{str(messages[-1].get('content') or '').split(chr(10) + MARK)[0]}\n{MARK} {note}")
+    return messages[:-1] + [newest]
