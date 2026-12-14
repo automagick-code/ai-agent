@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from agent_memory import db, tasks
 
-from . import context_budget, items, longmemory, memo, projects
+from . import context_budget, items, longmemory, memo, projects, recall
 
 MARK = "__NOTE__"
 APP = "[app note]"
@@ -19,20 +19,11 @@ ABOUT = (f"Messages starting {APP} are written by this app to keep you on track.
          "already answers. Finish the task, then go on to the next without asking.")
 
 
-def _relevant(job, query: str, skip: str, limit: int = 6) -> list[str]:
-    """Saved items that share words (text or keywords) with the request or the current task."""
-    wanted = memo.words(query)
-    if not wanted:
-        return []
-    project = memo.open_db(job.file)
-    with db.conn() as c:
-        found = c.execute("SELECT * FROM memories WHERE status='active' AND scope IN ('project','global')").fetchall()
-    rows = [r for r in found if memo.visible(r, project, job.project_id)]
-    scored = [(len(wanted & memo.words(f"{r['value']} {r['keywords'] or ''}")), r["id"], dict(r)) for r in rows]
-    best = sorted((x for x in scored if x[0] and x[2]["value"] not in skip),     # this project's first
-                  key=lambda x: (x[2]["project_id"] == job.project_id, x[0], x[1]), reverse=True)
-    items.sent(i for _s, i, _row in best[:limit])
-    return [items.line(row) for _s, _i, row in best[:limit]]
+def _relevant(job, query: str, skip: str, limit: int = 10) -> list[str]:
+    """The saved items that fit the request or the current task (see recall.py)."""
+    rows = recall.search(memo.open_db(job.file), query, job.project_id, skip=skip, limit=limit, chars=4000)
+    items.sent(r["id"] for r in rows)
+    return [items.line(r) for r in rows]
 
 
 def _events(job, only_errors: bool, limit: int) -> list[str]:
@@ -70,17 +61,22 @@ def block(job, request: str, system: str, mid_reply: bool) -> str:
         earlier = _events(job, False, 8)
         if earlier:
             parts.append("Done in earlier replies:\n" + "\n".join(earlier))
-    failed = _events(job, True, 3)
-    if failed:
-        parts.append("Failed on this job (change something before retrying):\n" + "\n".join(failed))
     active = next((t["title"] for t in rows if t["status"] == "active"), "")
     parts += longmemory.extra(job)
+    memo.open_db(job.file)
+    clashing = items.conflicts(job.project_id)
+    if clashing:
+        parts.append("Saved items that disagree. Do not pick one yourself: ask the user which is right, then drop "
+                     "the wrong one.\n" + "\n".join(clashing[:3]))
     mine = items.branch(job.goal_id)
     if mine:
         parts.append("Your notes for this task:\n" + "\n".join(mine))
     found = _relevant(job, f"{request} {job.title} {active}", system)
     if found:
         parts.append("Saved memories that may apply (ignore any that do not):\n" + "\n".join("- " + x for x in found))
+    failed = _events(job, True, 3)
+    if failed:
+        parts.append("Failed on this job (change something before retrying):\n" + "\n".join(failed))
     return "\n\n".join(parts)
 
 

@@ -31,12 +31,15 @@ SPECS = [
     _spec("run", "read_clipboard", "Read the text on the user's Windows clipboard.", ""),
     _spec("web", "web_search", "Search the web.", "query", query="string"),
     _spec("web", "web_fetch", "Read a web page.", "url", url="string"),
-    _spec("plan", "memory", "Save, change or drop a memory item. op: add, update or drop (update and drop need id, "
-          "the number shown as #id). type: note (what you learned while working), fact (about the project), tool (how a "
-          "tool must be used; give tool), lesson, preference (how the user likes things), rule. keep: task (until this "
-          "task is done), parent, goal, project (this one), always (every project). keywords: a few words to find it by. source: file and lines.",
+    _spec("plan", "memory", "Saved memory. op: search (text = words), add, update or drop (need id, the #number). "
+          "type: note, fact, decision, command, dependency, error, test, next, lesson, tool (give tool), "
+          "preference, rule. keep: task, parent, goal, project (this one), always (every project). keywords: tags. "
+          "source: user, or file and lines; evidence: the words that show it. sure: high/medium/low. days: only "
+          "if it is temporary. replaces: #id it makes out of date (with keep task = only for this task). clashes: "
+          "#id it disagrees with when you cannot tell which is right.",
           "op", op="string", id="integer", text="string", type="string", keep="string", keywords="string",
-          tool="string", source="string"),
+          tool="string", source="string", evidence="string", sure="string", days="integer", replaces="integer",
+          clashes="integer"),
     _spec("plan", "ask_for_help", "Ask the user's helper model for help when stuck. Fill every field.", "step done happened tried code", step="string", done="string", happened="string", tried="string", code="string"),
 ]
 ACTION = {s["function"]["name"]: a for a, s in SPECS}

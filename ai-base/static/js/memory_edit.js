@@ -32,7 +32,7 @@ function itemRow(item, types, send) {
     h("span", { class: "muted small" }, "#" + item.id), text,
     choose(types, item.type, (type) => send({ item: { id: item.id, type } })),
     choose(keeps, item.keep, (keep) => send({ item: { id: item.id, keep } })),
-    h("span", { class: "muted small" }, sent + (item.like ? ` · looks like #${item.like}` : "")),
+    h("span", { class: "muted small", title: item.about }, (item.about ? item.about + " · " : "") + sent + (item.like ? ` · looks like #${item.like}` : "")),
     edit, link("✕", "Forget this", () => send({ item: { id: item.id, drop: true } })));
 }
 

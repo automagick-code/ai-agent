@@ -1,7 +1,7 @@
 """The Memory page's editor: saved items, and the goals and tasks."""
 from __future__ import annotations
 
-from core import goals, items, memo, tasktree
+from core import goals, items, memo, projects, tasktree
 from agent_memory import db
 
 ALIKE = 0.7            # this share of the same words = probably the same item twice
@@ -20,16 +20,30 @@ def _duplicates(rows: list) -> dict:
     return found
 
 
+def _about(r: dict, names: dict) -> str:
+    """The rest of the record, in a few words."""
+    parts = [names.get(r["project_id"], "")] if r["scope"] != "global" else []
+    parts.append(f"sure {round(float(r['confidence'] or 0) * 100)}%")
+    if r["source"]:
+        parts.append(f"from {r['source']}")
+    if r["expires_at"]:
+        parts.append(f"until {r['expires_at'][:10]}")
+    if r["clashes"]:
+        parts.append(f"disagrees with #{r['clashes']}")
+    return " · ".join(p for p in parts if p)
+
+
 def _view(app) -> dict:
     goals.open_for(app.base, "")                 # points memory at this app's database
-    project = memo.open_db(app.base)
+    memo.open_db(app.base)
+    names = {p["id"]: p["name"] for p in projects.listing()}
     with db.conn() as c:
-        rows = [dict(r) for r in c.execute("SELECT * FROM memories WHERE status='active' AND "
-                                           "(project_id=? OR project_id IS NULL) ORDER BY id", (project,))]
+        rows = [dict(r) for r in c.execute("SELECT * FROM memories WHERE status='active' ORDER BY id")]
     same = _duplicates(rows)
     out = [{"id": r["id"], "type": items.NAME.get(r["kind"], r["kind"]), "text": r["value"],
             "keep": "always" if r["scope"] == "global" else r["scope"], "in_goal": r["goal_id"] is not None,
-            "sent": r["last_accessed_at"] or "", "like": same.get(r["id"])} for r in rows]
+            "sent": r["last_accessed_at"] or "", "like": same.get(r["id"]),
+            "about": _about(r, names)} for r in rows]
     return {"items": out, "types": list(items.KIND), "goals": tasktree.goals()}
 
 

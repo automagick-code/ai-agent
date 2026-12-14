@@ -184,6 +184,8 @@ def init_schema() -> None:
         for column in ("keywords", "tool"):      # added later; old databases keep their rows
             if column not in have:
                 db.execute(f"ALTER TABLE memories ADD COLUMN {column} TEXT")
+        if "clashes" not in have:                # the item this one disagrees with
+            db.execute("ALTER TABLE memories ADD COLUMN clashes INTEGER")
         # FTS5 setup must happen inside the connection
         _add_fts(db)
 

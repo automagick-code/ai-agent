@@ -38,6 +38,13 @@ def _calls(messages: list) -> dict:
     return names
 
 
+def _kind(name: str, content: str) -> int:
+    """How early an old result goes: 0 a failed try, 1 something that can be read again, 2 the rest."""
+    if content.startswith("ERROR") or (content.startswith("exit code ") and not content.startswith("exit code 0")):
+        return 0
+    return 1 if name.startswith(("read_file", "list_folder", "search_files", "web_")) else 2
+
+
 def fit(messages: list, specs: list, ctx: int | None, start: float = 0.70, keep_first: bool = True,
         summarize: Callable[[list], str] | None = None) -> list:
     """start = how full (0-1) before it acts. keep_first keeps the original request (agent jobs).
@@ -46,11 +53,17 @@ def fit(messages: list, specs: list, ctx: int | None, start: float = 0.70, keep_
         return messages
     target = max(start - 0.2, 0.25)
     results = [i for i, m in enumerate(messages) if m["role"] == "tool"]
-    old = set(results[:-KEEP_RESULTS])
     names = _calls(messages)
-    messages = [dict(m, content=m["content"][:SHORT] + f"\n[the rest of {names.get(m.get('tool_call_id'), 'this result')} "
-                     "was removed to save space; run it again if you need it]")
-                if i in old and len(m["content"]) > SHORT + 60 else m for i, m in enumerate(messages)]
+    messages = list(messages)
+    for kind in (0, 1, 2):          # old failed tries, then old file reads and searches, then other old output
+        for i in results[:-KEEP_RESULTS]:
+            m = messages[i]
+            name = names.get(m.get("tool_call_id"), "this result")
+            if len(m["content"]) > SHORT + 60 and _kind(name, m["content"]) == kind:
+                messages[i] = dict(m, content=m["content"][:SHORT] + f"\n[the rest of {name} was removed to save "
+                                   "space; run it again if you need it]")
+        if estimate(messages, specs) <= ctx * target:
+            return messages
     head = [m for m in messages if m["role"] == "system"][:1]
     groups = _groups([m for m in messages if m not in head])
     goal = next((g for g in groups if g[0]["role"] == "user"), []) if keep_first else []

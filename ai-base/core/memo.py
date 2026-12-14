@@ -15,6 +15,13 @@ _COMMON = {"that", "this", "with", "then", "from", "have", "make", "file", "file
            "create", "please", "users", "into", "will", "when"}
 
 
+def bucket() -> int:
+    """The everywhere project's id. The database must already be open."""
+    with db.conn() as c:
+        row = c.execute("SELECT id FROM projects WHERE name=?", (_PROJECT,)).fetchone()
+    return row["id"] if row else tasks.create_project(_PROJECT)
+
+
 def open_db(base: Path) -> int:
     """Point agent_memory at the app folder's database (or a .db file). Returns the memories' project id."""
     path = base if base.suffix == ".db" else base / "config" / "memory.db"
@@ -22,8 +29,8 @@ def open_db(base: Path) -> int:
     db.set_path(str(path))
     db.init_schema()
     with db.conn() as c:
-        row = c.execute("SELECT id FROM projects WHERE name=?", (_PROJECT,)).fetchone()
-    return row["id"] if row else tasks.create_project(_PROJECT)
+        c.execute("UPDATE memories SET status='expired' WHERE status='active' AND expires_at < ?", (db.now(),))
+    return bucket()
 
 
 def add(base: Path, kind: str, text: str, project_id=None, scope: str = "project") -> None:

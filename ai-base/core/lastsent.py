@@ -1,12 +1,31 @@
 """Keeps the last request sent to the model, for the "What the model sees" button."""
 from __future__ import annotations
 
+import json
+
 _body: dict = {}
 
 
 def save(body: dict) -> None:
     global _body
     _body = dict(body, messages=list(body.get("messages", [])))
+
+
+def sizes(body: dict) -> str:
+    """About how many tokens each part of the request takes."""
+    part = {"instructions": 0, "tool list": len(json.dumps(body.get("tools", []))), "memory note": 0,
+            "conversation": 0, "tool results": 0}
+    for m in body["messages"]:
+        content = str(m.get("content") or "")
+        if m.get("role") == "system":
+            part["instructions"] += len(content)
+        elif m.get("role") == "tool":
+            part["tool results"] += len(content)
+        else:
+            talk, mark, note = content.partition("[app note]")
+            part["conversation"] += len(talk) + len(json.dumps(m.get("tool_calls") or ""))
+            part["memory note"] += len(mark) + len(note)
+    return "Sizes (about, in tokens): " + ", ".join(f"{k} {v // 3}" for k, v in part.items())
 
 
 def text() -> str:
@@ -17,4 +36,4 @@ def text() -> str:
         calls = "".join(f"\n[calls {c['function']['name']} {c['function']['arguments']}]" for c in m.get("tool_calls", []))
         parts.append(f"===== {m.get('role')} =====\n{m.get('content') or ''}{calls}")
     names = ", ".join(t["function"]["name"] for t in _body.get("tools", []))
-    return "\n\n".join(parts) + f"\n\n===== tools offered =====\n{names or 'none'}"
+    return sizes(_body) + "\n\n" + "\n\n".join(parts) + f"\n\n===== tools offered =====\n{names or 'none'}"

@@ -3,6 +3,7 @@
 The answers are forced into a fixed JSON shape by llama-server, so the format cannot be wrong."""
 from __future__ import annotations
 
+import hashlib
 import json
 import urllib.request
 
@@ -24,7 +25,11 @@ CLOSE = _shape(
     old={"type": "array", "items": _shape(id=NUMBER, keep={"type": "string", "enum": ["drop", *items.KEEPS]})},
     new={"type": "array", "maxItems": 3, "items": _shape(
         type={"type": "string", "enum": list(items.KIND)}, text=TEXT, keywords=TEXT,
-        keep={"type": "string", "enum": list(items.KEEPS)}, replaces=NUMBER)})
+        keep={"type": "string", "enum": list(items.KEEPS)}, sure={"type": "string", "enum": list(items.SURE)},
+        replaces=NUMBER, clashes=NUMBER)})
+CHAT = _shape(items={"type": "array", "maxItems": 6, "items": _shape(
+    type={"type": "string", "enum": ["fact", "decision", "preference", "rule", "next", "lesson"]}, text=TEXT,
+    keywords=TEXT, keep={"type": "string", "enum": ["task", "goal", "project", "always"]})})
 NOTES = _shape(notes={"type": "array", "maxItems": 6, "items": _shape(text=TEXT, source=TEXT, keywords=TEXT)})
 
 
@@ -74,7 +79,8 @@ def review(job, also_done, finding: str) -> str:
         + ["", "Similar saved items:"] + ([items.line(r) for r in saved.values()] or ["(none)"])
         + ["", "old: for each note above, drop it or say how far to keep it (task = only this task, parent, "
            "goal, project, always). For a similar saved item answer only if it is wrong or useless: drop.",
-           "new: at most 3 things a later job would need, or none. replaces = the #id it replaces, else 0."])
+           "new: at most 3 things a later job would need, or none. replaces = the #id it makes out of date, "
+           "else 0. clashes = the #id it disagrees with when you cannot tell which is right, else 0."])
     try:
         answer = job.ask(question, CLOSE)
         done = []
@@ -93,7 +99,7 @@ def review(job, also_done, finding: str) -> str:
             replaces = number in own or number in saved
             if new.get("keep") == "task":          # that task is closing: one level up, or it is lost
                 new = dict(new, keep="parent")
-            args = dict(new, op="update" if replaces else "add", id=number if replaces else None)
+            args = dict(new, op="update" if replaces else "add", id=number if replaces else None, replaces=None)
             try:
                 done.append(items.apply(job.file, args, job.goal_id).rstrip("."))
             except ValueError:          # it replaces an item that was just dropped: save it as new
@@ -103,10 +109,35 @@ def review(job, also_done, finding: str) -> str:
     return "Memory: " + "; ".join(done) + "." if done else ""
 
 
+def _chat_to_memory(job, messages: list) -> None:
+    """Older talk may be dropped soon: ask once what in it is worth keeping."""
+    key = f"noted:{job.goal_id}"
+    seen = set((db.get_setting(key) or "").split())
+    older = {hashlib.sha1(str(m["content"]).encode("utf-8", "replace")).hexdigest()[:12]: m for m in messages[:-6]
+             if m["role"] in ("user", "assistant") and len(str(m.get("content") or "")) > 80
+             and not str(m["content"]).startswith(("[app note]", "[check]"))}
+    fresh = {k: m for k, m in older.items() if k not in seen}
+    if not fresh:
+        return
+    room = max(job.ctx * 3 // 2, 6000)
+    text = "\n".join(f"{m['role']}: {str(m['content']).split('__NOTE__')[0][:2000]}" for m in fresh.values())[-room:]
+    try:
+        answer = job.ask("This older conversation may soon be removed. Keep only what was stated or decided and will "
+                         f"matter later (what the user wants, decisions, facts, next steps), or nothing.\n\n{text}", CHAT)
+        for note in (answer.get("items") or [])[:6]:
+            if str(note.get("text", "")).strip():
+                items.apply(job.file, dict(note, op="add", source="earlier chat"), job.goal_id)
+        db.set_setting(key, " ".join(sorted(seen | set(fresh))))
+    except Exception:                  # asked again next time
+        pass
+
+
 def before_cut(job, messages: list, specs: list) -> None:
-    """When the context is nearly full, ask for notes on the results that are about to leave."""
+    """When the context is nearly full, ask for notes on what is about to leave."""
     if not job.ask or not job.ctx or context_budget.estimate(messages, specs) < job.ctx * job.cut_at:
         return
+    if job.goal_id is not None:
+        _chat_to_memory(job, messages)
     results = [m for m in messages if m["role"] == "tool"][:-context_budget.KEEP_RESULTS]
     fresh = [m for m in results if m.get("tool_call_id") not in job.noted
              and len(str(m.get("content", ""))) > context_budget.SHORT + 60]

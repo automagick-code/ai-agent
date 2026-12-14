@@ -8,9 +8,11 @@ from core import (agent_loop, agent_tools, approvals, chat, closing, context_bud
 from core.longmode import wrap as longmode_wrap
 
 
-def _trim(app, port, ctx, tools: bool):
+def _trim(app, port, ctx, tools: bool, max_tokens: int | None = None):
     s = app.settings.load()
     start = min(max(int(s.get("trim_at") or 70), 30), 95) / 100
+    if ctx:       # always leave room for the reply
+        start = min(start, 1 - min(max_tokens or ctx // 8, ctx // 4) / ctx)
     summary = summarize.make(port, roles.read(app.base, "Compressor"), ctx) if s.get("trim_mode") == "summarize" else None
     return lambda msgs, specs: context_budget.fit(msgs, specs, ctx, start, keep_first=tools, summarize=summary)
 
@@ -24,7 +26,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         access.roots[0].mkdir(parents=True, exist_ok=True)
     lessons.ensure_notes(app.base, access.project)
     job = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")
-    fit = _trim(app, port, ctx, bool(specs))
+    fit = _trim(app, port, ctx, bool(specs), max_tokens)
     unfinished, advanced, must_finish = None, False, False
     open_fix = None
     job_goal = lambda: None
