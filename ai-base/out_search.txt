@@ -1,0 +1,8 @@
+test_finds_all_three_kinds_but_not_archived (tasks.test_search.SearchTests.test_finds_all_three_kinds_but_not_archived) ... ok
+test_limit_and_nothing (tasks.test_search.SearchTests.test_limit_and_nothing) ... ok
+test_more_matching_words_come_first (tasks.test_search.SearchTests.test_more_matching_words_come_first) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.480s
+
+OK

@@ -38,15 +38,17 @@ class AdvancedTest(unittest.TestCase):
                                 specs, run, fit=fit, unfinished=job.unfinished, rebuild=True, **extra))
         return job, sent
 
-    def test_long_job_stays_small_and_keeps_its_place(self):
+    def test_long_job_keeps_every_tool_step(self):
         script = [("make_tasks", {"tasks": ["one", "two"]})]
         script += [("read_file", {"path": f"a{i}"}) for i in range(30)]
         script += [("finish_task", {"finding": "read them"}), None, ("finish_task", {"finding": "did two"}), None]
         job, sent = self.run_job("do one then two", lambda n: script[n - 1], must_finish=True)
-        self.assertLess(max(len(json.dumps(m)) for m in sent), 12000)
+        all_text = " ".join(json.dumps(m) for m in sent[-1])
+        self.assertGreater(max(len(json.dumps(m)) for m in sent), 12000)      # all steps, not cut
+        self.assertLess(max(len(json.dumps(m)) for m in sent), 200000)        # ...but not unbounded
+        self.assertIn("a29: ok", all_text)                                    # newest tool step included
+        self.assertIn("a0: ok", all_text)                                     # oldest tool step included
         self.assertIn("You are on: one", sent[20][1]["content"])
-        self.assertIn("a3: ok", sent[20][1]["content"])                # older steps: one line each
-        self.assertIn("You are on: two", sent[-2][1]["content"])
         self.assertEqual({t["status"] for t in job.state()["tasks"]}, {"done"})
 
     def test_failures_and_saved_memories_reach_the_prompt(self):

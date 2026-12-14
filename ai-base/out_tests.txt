@@ -1,0 +1,235 @@
+test_failures_and_saved_memories_reach_the_prompt (tests.test_advanced.AdvancedTest.test_failures_and_saved_memories_reach_the_prompt) ... ok
+test_going_in_circles_stops (tests.test_advanced.AdvancedTest.test_going_in_circles_stops) ... ok
+test_junk_is_cleared_once_and_pins_survive (tests.test_advanced.AdvancedTest.test_junk_is_cleared_once_and_pins_survive) ... ok
+test_long_job_keeps_every_tool_step (tests.test_advanced.AdvancedTest.test_long_job_keeps_every_tool_step) ... FAIL
+test_same_error_with_different_wording_stops (tests.test_advanced.AdvancedTest.test_same_error_with_different_wording_stops) ... ok
+test_approval (tests.test_agent.AgentTests.test_approval) ... ok
+test_commands (tests.test_agent.AgentTests.test_commands) ... ok
+test_files_and_delete (tests.test_agent.AgentTests.test_files_and_delete) ... ok
+test_folder_limits (tests.test_agent.AgentTests.test_folder_limits) ... ok
+test_local_addresses_blocked (tests.test_agent.AgentTests.test_local_addresses_blocked) ... ok
+test_loop_runs_tool_then_answers (tests.test_agent.AgentTests.test_loop_runs_tool_then_answers) ... ok
+test_python_del_statement_is_not_a_delete (tests.test_agent.AgentTests.test_python_del_statement_is_not_a_delete) ... ok
+test_search_falls_back (tests.test_agent.AgentTests.test_search_falls_back) ... ok
+test_switched_off_tool_is_refused (tests.test_agent.AgentTests.test_switched_off_tool_is_refused) ... ok
+test_prompt_falls_back_to_default (tests.test_apiproxy.PromptTest.test_prompt_falls_back_to_default) ... ok
+test_other_websites_are_refused (tests.test_apiproxy.ProxyTest.test_other_websites_are_refused) ... tempfile.py:538: ResourceWarning: Implicitly cleaning up <HTTPError 403: 'Forbidden'>
+ok
+test_post_passes_with_rewritten_origin (tests.test_apiproxy.ProxyTest.test_post_passes_with_rewritten_origin) ... ok
+test_every_setting_has_help_text (tests.test_catalog.CatalogTest.test_every_setting_has_help_text) ... ok
+test_flags_exist_in_llama_help (tests.test_catalog.CatalogTest.test_flags_exist_in_llama_help) ... ok
+test_no_mistakes (tests.test_catalog.CatalogTest.test_no_mistakes) ... ok
+test_prompt_get_default (tests.test_chat_api.ChatApiTests.test_prompt_get_default) ... ok
+test_prompt_save_and_read (tests.test_chat_api.ChatApiTests.test_prompt_save_and_read) ... ok
+test_prompt_too_long_rejected (tests.test_chat_api.ChatApiTests.test_prompt_too_long_rejected) ... tempfile.py:538: ResourceWarning: Implicitly cleaning up <HTTPError 400: 'Bad Request'>
+ok
+test_prompt_use_default (tests.test_chat_api.ChatApiTests.test_prompt_use_default) ... ok
+test_requests_returns_list (tests.test_chat_api.ChatApiTests.test_requests_returns_list) ... ok
+test_load_broken_json (tests.test_chatstore.ChatStoreTests.test_load_broken_json) ... ok
+test_load_empty_file (tests.test_chatstore.ChatStoreTests.test_load_empty_file) ... ok
+test_load_missing_file (tests.test_chatstore.ChatStoreTests.test_load_missing_file) ... ok
+test_load_string_instead_of_list (tests.test_chatstore.ChatStoreTests.test_load_string_instead_of_list) ... ok
+test_load_trims_to_30 (tests.test_chatstore.ChatStoreTests.test_load_trims_to_30) ... ok
+test_load_valid_chats (tests.test_chatstore.ChatStoreTests.test_load_valid_chats) ... ok
+test_save_and_load (tests.test_chatstore.ChatStoreTests.test_save_and_load) ... ok
+test_save_trims_to_30 (tests.test_chatstore.ChatStoreTests.test_save_trims_to_30) ... ok
+test_copy_keeps_non_english_text (tests.test_clipboard.ClipboardTest.test_copy_keeps_non_english_text) ... ok
+test_paste_decodes (tests.test_clipboard.ClipboardTest.test_paste_decodes) ... ok
+test_cache_refreshes_when_file_changes (tests.test_gguf.GgufTests.test_cache_refreshes_when_file_changes) ... ok
+test_garbage_and_truncated_files_return_none (tests.test_gguf.GgufTests.test_garbage_and_truncated_files_return_none) ... ok
+test_projector_architecture (tests.test_gguf.GgufTests.test_projector_architecture) ... ok
+test_reads_header_fields (tests.test_gguf.GgufTests.test_reads_header_fields) ... ok
+test_request_is_filled_and_capped (tests.test_help_request.HelpTest.test_request_is_filled_and_capped) ... ok
+test_bad_names_are_refused (tests.test_hf.HfTest.test_bad_names_are_refused) ... ok
+test_download_resumes_into_cache_layout (tests.test_hf.HfTest.test_download_resumes_into_cache_layout) ... ok
+test_api_requires_token (tests.test_http.HttpTests.test_api_requires_token) ... tempfile.py:538: ResourceWarning: Implicitly cleaning up <HTTPError 401: 'Unauthorized'>
+ok
+test_appearance_save_and_reject (tests.test_http.HttpTests.test_appearance_save_and_reject)
+POST /api/appearance saves ui_scale and rejects values outside 90–160. ... ok
+test_beacon_token_in_query (tests.test_http.HttpTests.test_beacon_token_in_query) ... ok
+test_custom_scope_empty_deletes (tests.test_http.HttpTests.test_custom_scope_empty_deletes)
+Setting custom scope with '' must delete custom[quant_key]. ... ok
+test_custom_scope_none_deletes (tests.test_http.HttpTests.test_custom_scope_none_deletes)
+Setting custom scope with null must delete custom[quant_key]. ... ok
+test_index_carries_token_and_static_works (tests.test_http.HttpTests.test_index_carries_token_and_static_works) ... ok
+test_list_collapsed_saved_without_affecting_ui_scale (tests.test_http.HttpTests.test_list_collapsed_saved_without_affecting_ui_scale)
+POST /api/appearance with list_collapsed saves it and leaves ui_scale unchanged. ... ok
+test_load_chat_stop_flow (tests.test_http.HttpTests.test_load_chat_stop_flow) ... tempfile.py:538: ResourceWarning: Implicitly cleaning up <HTTPError 409: 'Conflict'>
+tempfile.py:538: ResourceWarning: Implicitly cleaning up <HTTPError 404: 'Not Found'>
+tempfile.py:538: ResourceWarning: Implicitly cleaning up <HTTPError 503: 'Service Unavailable'>
+ok
+test_models_endpoint (tests.test_http.HttpTests.test_models_endpoint) ... ok
+test_path_traversal_blocked (tests.test_http.HttpTests.test_path_traversal_blocked) ... ok
+test_preview_returns_custom_field (tests.test_http.HttpTests.test_preview_returns_custom_field)
+api_preview must include a 'custom' key with saved text or ''. ... ok
+test_quants_scope_accepts_valid_value (tests.test_http.HttpTests.test_quants_scope_accepts_valid_value)
+Setting quants scope with a valid value must succeed. ... ok
+test_quants_scope_empty_deletes (tests.test_http.HttpTests.test_quants_scope_empty_deletes)
+Setting quants scope with '' must delete the value. ... ok
+test_quants_scope_rejects_unknown_id (tests.test_http.HttpTests.test_quants_scope_rejects_unknown_id)
+Setting quants scope with an unknown id must raise ValueError (400). ... ok
+test_quants_scope_validates_value (tests.test_http.HttpTests.test_quants_scope_validates_value)
+Setting quants scope must validate value against catalog entry type. ... ok
+test_resolve_uses_os_environ (tests.test_http.HttpTests.test_resolve_uses_os_environ)
+_resolve_value must pass os.environ so env vars affect resolution. ... ok
+test_settings_validation_and_save (tests.test_http.HttpTests.test_settings_validation_and_save) ... ok
+test_unknown_route_and_bad_json (tests.test_http.HttpTests.test_unknown_route_and_bad_json) ... ok
+test_wrong_host_rejected (tests.test_http.HttpTests.test_wrong_host_rejected) ... ok
+test_models_dir_get (tests.test_hub_api.HubApiTests.test_models_dir_get) ... ok
+test_models_dir_post_bad_folder (tests.test_hub_api.HubApiTests.test_models_dir_post_bad_folder) ... ok
+test_models_dir_post_blank (tests.test_hub_api.HubApiTests.test_models_dir_post_blank) ... ok
+test_models_dir_post_good_folder (tests.test_hub_api.HubApiTests.test_models_dir_post_good_folder) ... ok
+test_progress_when_idle (tests.test_hub_api.HubApiTests.test_progress_when_idle) ... ok
+test_command_has_model_mmproj_host_and_port (tests.test_launch.LaunchTests.test_command_has_model_mmproj_host_and_port) ... ok
+test_load_uses_the_previewed_port_and_command (tests.test_launch.LaunchTests.test_load_uses_the_previewed_port_and_command) ... ok
+test_mmproj_can_be_left_out (tests.test_launch.LaunchTests.test_mmproj_can_be_left_out) ... ok
+test_preview_with_no_quant_contains_template_args (tests.test_launch.LaunchTests.test_preview_with_no_quant_contains_template_args) ... ok
+test_preview_with_no_quant_returns_placeholder (tests.test_launch.LaunchTests.test_preview_with_no_quant_returns_placeholder) ... ok
+test_same_port_every_preview (tests.test_launch.LaunchTests.test_same_port_every_preview) ... ok
+test_settings_and_custom_are_separate_parts (tests.test_launch.LaunchTests.test_settings_and_custom_are_separate_parts) ... ok
+test_template_args_appear_before_model_own_in_preview (tests.test_launch.LaunchTests.test_template_args_appear_before_model_own_in_preview) ... ok
+test_template_args_in_load_command (tests.test_launch.LaunchTests.test_template_args_in_load_command) ... ok
+test_typed_port_wins_and_is_not_doubled (tests.test_launch.LaunchTests.test_typed_port_wins_and_is_not_doubled) ... ok
+test_fifty_steps_still_state_the_goal_and_where_we_were (tests.test_memory.MemoryTest.test_fifty_steps_still_state_the_goal_and_where_we_were) ... ok
+test_finishing_next_to_another_tool_leaves_no_stray_result (tests.test_memory.MemoryTest.test_finishing_next_to_another_tool_leaves_no_stray_result) ... ok
+test_lessons_are_recalled_only_for_a_matching_job (tests.test_memory.MemoryTest.test_lessons_are_recalled_only_for_a_matching_job) ... ok
+test_old_json_notes_move_once_and_reason_is_kept (tests.test_memory.MemoryTest.test_old_json_notes_move_once_and_reason_is_kept) ... ok
+test_task_results_are_not_saved_as_memories (tests.test_memory.MemoryTest.test_task_results_are_not_saved_as_memories) ... ok
+test_close_without_return_expires_after_grace (tests.test_misc.PresenceTests.test_close_without_return_expires_after_grace) ... ok
+test_long_silence_expires (tests.test_misc.PresenceTests.test_long_silence_expires) ... ok
+test_reload_does_not_expire (tests.test_misc.PresenceTests.test_reload_does_not_expire) ... ok
+test_waits_for_first_window_then_gives_up (tests.test_misc.PresenceTests.test_waits_for_first_window_then_gives_up) ... ok
+test_corrupt_file_is_set_aside (tests.test_misc.StoreTests.test_corrupt_file_is_set_aside) ... ok
+test_defaults_update_and_roundtrip (tests.test_misc.StoreTests.test_defaults_update_and_roundtrip) ... ok
+test_non_dict_json_ignored (tests.test_misc.StoreTests.test_non_dict_json_ignored) ... ok
+test_bad_value_raises (tests.test_model_config.AppValueTest.test_bad_value_raises)
+set_value raises ValueError when catalog rejects the value. ... ok
+test_layers_includes_app (tests.test_model_config.AppValueTest.test_layers_includes_app)
+layers(quant_key) returns app settings as first layer. ... ok
+test_set_and_get_app_value (tests.test_model_config.AppValueTest.test_set_and_get_app_value)
+Setting an app-level value is persisted and returned. ... ok
+test_clear_back_to_default_in_resolve (tests.test_model_config.ClearValueTest.test_clear_back_to_default_in_resolve)
+After clearing a quant override, app value (or none) wins. ... ok
+test_clear_does_not_save_empty_string (tests.test_model_config.ClearValueTest.test_clear_does_not_save_empty_string)
+Cleared values are deleted from JSON, not saved as empty. ... ok
+test_clear_removes_key_from_store (tests.test_model_config.ClearValueTest.test_clear_removes_key_from_store)
+After clearing, the value is gone and defaults apply. ... ok
+test_custom_scope_stores_text (tests.test_model_config.CustomScopeTest.test_custom_scope_stores_text)
+Custom scope stores arbitrary text without catalog validation. ... ok
+test_quant_value_overrides_app (tests.test_model_config.QuantOverrideTest.test_quant_value_overrides_app)
+Quant-specific value wins over app-level for the same id. ... ok
+test_resolve_uses_quant_override (tests.test_model_config.QuantOverrideTest.test_resolve_uses_quant_override)
+resolve() picks the quant layer value when both app and quant are set. ... ok
+test_app_value_shared_by_both_quants (tests.test_model_config.TwoQuantsSeparateTest.test_app_value_shared_by_both_quants)
+App-level values are visible to all quant layers. ... ok
+test_two_quants_of_same_model_stay_separate (tests.test_model_config.TwoQuantsSeparateTest.test_two_quants_of_same_model_stay_separate)
+Q4_K_M and F16 for the same model have independent values. ... ok
+test_bad_value_is_refused (tests.test_model_settings_http.ModelSettingsHttpTests.test_bad_value_is_refused) ... ok
+test_catalog_returns_context_group (tests.test_model_settings_http.ModelSettingsHttpTests.test_catalog_returns_context_group) ... ok
+test_clear_value_nonexistent (tests.test_model_settings_http.ModelSettingsHttpTests.test_clear_value_nonexistent) ... ok
+test_custom_text_isolated_between_quants (tests.test_model_settings_http.ModelSettingsHttpTests.test_custom_text_isolated_between_quants)
+Custom text saved for one quant shows in its preview, not another's. ... ok
+test_preview_for_quant (tests.test_model_settings_http.ModelSettingsHttpTests.test_preview_for_quant) ... ok
+test_set_and_clear_value (tests.test_model_settings_http.ModelSettingsHttpTests.test_set_and_clear_value) ... ok
+test_set_quant_override_value (tests.test_model_settings_http.ModelSettingsHttpTests.test_set_quant_override_value) ... ok
+test_values_endpoint_for_app (tests.test_model_settings_http.ModelSettingsHttpTests.test_values_endpoint_for_app) ... ok
+test_values_endpoint_for_quant (tests.test_model_settings_http.ModelSettingsHttpTests.test_values_endpoint_for_quant) ... ok
+test_ignores_other_calls (tests.test_reqlog.LogTest.test_ignores_other_calls) ... ok
+test_records_a_request (tests.test_reqlog.LogTest.test_records_a_request) ... ok
+test_context_is_trimmed_but_keeps_goal_and_pairs (tests.test_round4.Round4Tests.test_context_is_trimmed_but_keeps_goal_and_pairs) ... ok
+test_lesson_is_remembered (tests.test_round4.Round4Tests.test_lesson_is_remembered) ... ok
+test_unsloth_command_is_copied (tests.test_round4.Round4Tests.test_unsloth_command_is_copied) ... ok
+test_usage_and_request_log (tests.test_round4.Round4Tests.test_usage_and_request_log) ... ok
+test_approval_timeout_is_not_a_denial (tests.test_round5.Round5Tests.test_approval_timeout_is_not_a_denial) ... ok
+test_plain_chat_drops_oldest_and_summary_is_used (tests.test_round5.Round5Tests.test_plain_chat_drops_oldest_and_summary_is_used) ... ok
+test_roles_and_notes (tests.test_round5.Round5Tests.test_roles_and_notes) ... ok
+test_unsloth_flags_become_settings (tests.test_round5.Round5Tests.test_unsloth_flags_become_settings) ... ok
+test_300_char_cut (tests.test_runlog.RunlogTests.test_300_char_cut)
+Each item is cut to 300 characters. ... ok
+test_events_pass_through_no_docs_dir (tests.test_runlog.RunlogTests.test_events_pass_through_no_docs_dir)
+Without docs/ the generator yields every event and writes nothing. ... ok
+test_events_pass_through_with_docs_dir (tests.test_runlog.RunlogTests.test_events_pass_through_with_docs_dir)
+With docs/ present, file is written after iteration. ... ok
+test_logging_failure_does_not_break_chat (tests.test_runlog.RunlogTests.test_logging_failure_does_not_break_chat)
+If writing the file fails, events still pass through. ... ok
+test_max_200_lines (tests.test_runlog.RunlogTests.test_max_200_lines)
+Writing many sessions keeps only the newest 200 lines. ... ok
+test_hub_repo (tests.test_scanner.NameTests.test_hub_repo) ... ok
+test_parse_name (tests.test_scanner.NameTests.test_parse_name) ... ok
+test_shard_name (tests.test_scanner.NameTests.test_shard_name) ... ok
+test_size_matches_what_the_old_app_showed (tests.test_scanner.NameTests.test_size_matches_what_the_old_app_showed) ... ok
+test_blobs_folder_and_non_gguf_ignored (tests.test_scanner.ScanTests.test_blobs_folder_and_non_gguf_ignored) ... ok
+test_folder_inside_folder_layout (tests.test_scanner.ScanTests.test_folder_inside_folder_layout) ... ok
+test_incomplete_split_is_reported_not_listed (tests.test_scanner.ScanTests.test_incomplete_split_is_reported_not_listed) ... ok
+test_loose_files_group_quants_of_one_model (tests.test_scanner.ScanTests.test_loose_files_group_quants_of_one_model) ... ok
+test_loose_projector_only_pairs_with_the_right_family (tests.test_scanner.ScanTests.test_loose_projector_only_pairs_with_the_right_family) ... ok
+test_missing_or_empty_folder (tests.test_scanner.ScanTests.test_missing_or_empty_folder) ... ok
+test_projector_found_by_header_when_name_gives_no_hint (tests.test_scanner.ScanTests.test_projector_found_by_header_when_name_gives_no_hint) ... ok
+test_split_models_become_one_entry (tests.test_scanner.ScanTests.test_split_models_become_one_entry) ... ok
+test_the_users_real_layout (tests.test_scanner.ScanTests.test_the_users_real_layout) ... ok
+test_two_snapshots_do_not_duplicate (tests.test_scanner.ScanTests.test_two_snapshots_do_not_duplicate) ... ok
+test_unreadable_header_still_listed_with_warning (tests.test_scanner.ScanTests.test_unreadable_header_still_listed_with_warning) ... ok
+test_args_dedup (tests.test_server.BuildCommandTests.test_args_dedup) ... ok
+test_command_shape (tests.test_server.BuildCommandTests.test_command_shape) ... ok
+test_mmproj_in_command_exactly_once (tests.test_server.BuildCommandTests.test_mmproj_in_command_exactly_once)
+Loading a quant with an mmproj file puts --mmproj in the command exactly once. ... ok
+test_no_args (tests.test_server.BuildCommandTests.test_no_args) ... ok
+test_all_saved_settings_in_launched_command (tests.test_server.ServerTests.test_all_saved_settings_in_launched_command)
+Quant's settings beat all-models; each flag once. ... ok
+test_cannot_start_twice_and_bad_inputs (tests.test_server.ServerTests.test_cannot_start_twice_and_bad_inputs) ... ok
+test_chat_to_dead_port_is_a_clear_error (tests.test_server.ServerTests.test_chat_to_dead_port_is_a_clear_error) ... ok
+test_crash_reports_error_with_log (tests.test_server.ServerTests.test_crash_reports_error_with_log) ... ok
+test_loading_state_lasts_until_health_is_ok (tests.test_server.ServerTests.test_loading_state_lasts_until_health_is_ok) ... ok
+test_message_validation (tests.test_server.ServerTests.test_message_validation) ... ok
+test_missing_server_executable_is_a_clear_error (tests.test_server.ServerTests.test_missing_server_executable_is_a_clear_error) ... ok
+test_start_chat_stop (tests.test_server.ServerTests.test_start_chat_stop) ... ok
+test_start_with_args_list (tests.test_server.ServerTests.test_start_with_args_list) ... ok
+test_bad_values_are_refused (tests.test_settings_logic.LogicTest.test_bad_values_are_refused) ... ok
+test_custom_wins_and_keeps_windows_paths (tests.test_settings_logic.LogicTest.test_custom_wins_and_keeps_windows_paths) ... ok
+test_env_is_shown_but_not_sent (tests.test_settings_logic.LogicTest.test_env_is_shown_but_not_sent) ... ok
+test_kv_sets_both (tests.test_settings_logic.LogicTest.test_kv_sets_both) ... ok
+test_model_layer_beats_app_layer (tests.test_settings_logic.LogicTest.test_model_layer_beats_app_layer) ... ok
+test_nothing_set_sends_nothing (tests.test_settings_logic.LogicTest.test_nothing_set_sends_nothing) ... ok
+test_on_off (tests.test_settings_logic.LogicTest.test_on_off) ... ok
+test_secrets_hidden (tests.test_settings_logic.LogicTest.test_secrets_hidden) ... ok
+test_moe_expert_count (tests.test_star.ExpertsTests.test_moe_expert_count) ... ok
+test_star_sets_and_clears (tests.test_star.StarTests.test_star_sets_and_clears) ... ok
+test_unknown_key_returns_404 (tests.test_star.StarTests.test_unknown_key_returns_404) ... ok
+test_edit_pin_and_cleanup (tests.test_taskflow.TaskFlowTest.test_edit_pin_and_cleanup) ... ok
+test_model_is_reminded_of_open_tasks_then_gives_up (tests.test_taskflow.TaskFlowTest.test_model_is_reminded_of_open_tasks_then_gives_up) ... ok
+test_new_request_replaces_an_unfinished_list_but_continue_does_not (tests.test_taskflow.TaskFlowTest.test_new_request_replaces_an_unfinished_list_but_continue_does_not) ... ok
+test_only_real_jobs_get_a_task_list (tests.test_taskflow.WantsListTest.test_only_real_jobs_get_a_task_list) ... ok
+test_categories_tool_facts_and_replacing (tests.test_tree_memory.TreeAndMemoryTests.test_categories_tool_facts_and_replacing) ... ok
+test_learned_is_kept_as_a_lesson (tests.test_tree_memory.TreeAndMemoryTests.test_learned_is_kept_as_a_lesson) ... ok
+test_reminder_says_it_is_not_the_user (tests.test_tree_memory.TreeAndMemoryTests.test_reminder_says_it_is_not_the_user) ... ok
+test_several_finished_tasks_are_closed_at_once (tests.test_tree_memory.TreeAndMemoryTests.test_several_finished_tasks_are_closed_at_once) ... ok
+test_side_problem_returns_to_its_parent (tests.test_tree_memory.TreeAndMemoryTests.test_side_problem_returns_to_its_parent) ... ok
+test_cpu_moe_is_offered_off (tests.test_update10.Update10Tests.test_cpu_moe_is_offered_off) ... ok
+test_unsloth_command_is_kept_whole (tests.test_update10.Update10Tests.test_unsloth_command_is_kept_whole) ... ok
+test_cpu_only_is_called_out (tests.test_update11.Update11Tests.test_cpu_only_is_called_out) ... ok
+test_catalog_cleanup (tests.test_update4.Update4Tests.test_catalog_cleanup) ... ok
+test_draft_files_are_not_models (tests.test_update4.Update4Tests.test_draft_files_are_not_models) ... ok
+test_no_defaults_no_overwrite_no_unsafe_flags (tests.test_update4.Update4Tests.test_no_defaults_no_overwrite_no_unsafe_flags) ... ok
+test_old_compressor_text_updated_and_notes_switch_off (tests.test_update4.Update4Tests.test_old_compressor_text_updated_and_notes_switch_off) ... ok
+test_research_only_keeps_flags_on_the_page_and_adds_draft_file (tests.test_update4.Update4Tests.test_research_only_keeps_flags_on_the_page_and_adds_draft_file) ... ok
+test_summary_size_and_reads_everything (tests.test_update4.Update4Tests.test_summary_size_and_reads_everything) ... ok
+test_quoted_override_tensor_is_kept_and_joined (tests.test_update5.Update5Tests.test_quoted_override_tensor_is_kept_and_joined) ... ok
+test_spec_fallback (tests.test_update5.Update5Tests.test_spec_fallback) ... ok
+test_fit_report (tests.test_update7.Update7Tests.test_fit_report) ... ok
+test_guide_commands_become_settings (tests.test_update7.Update7Tests.test_guide_commands_become_settings) ... ok
+test_draft_mtp_only_when_the_file_can_do_it (tests.test_update9.Update9Tests.test_draft_mtp_only_when_the_file_can_do_it) ... ok
+test_load_mode_and_error_words (tests.test_update9.Update9Tests.test_load_mode_and_error_words) ... ok
+
+======================================================================
+FAIL: test_long_job_keeps_every_tool_step (tests.test_advanced.AdvancedTest.test_long_job_keeps_every_tool_step)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Ghost\ai-agent\ai-base\tests\test_advanced.py", line 50, in test_long_job_keeps_every_tool_step
+    self.assertIn("a0: ok", all_text)                                     # oldest tool step included
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'a0: ok' not found in '{"role": "system", "content": "rules"} {"role": "user", "content": "do one then two\\n__NOTE__ (Added by the app from memory. The user did not type this.)\\n\\nGoal: do one then two\\n1. [DONE] one -> read them\\n2. [DONE] two -> did two\\n\\nAlready done in this reply (do not repeat):\\n- read_file a11: ok\\n- read_file a12: ok\\n- read_file a13: ok\\n- read_file a14: ok\\n- read_file a15: ok\\n- read_file a16: ok\\n- read_file a17: ok\\n- read_file a18: ok\\n- read_file a19: ok\\n- read_file a20: ok\\n- read_file a21: ok\\n- read_file a22: ok\\n- read_file a23: ok\\n- read_file a24: ok\\n- read_file a25: ok\\n- read_file a26: ok\\n- read_file a27: ok\\n- read_file a28: ok\\n- read_file a29: ok\\n- finish_task : ok"} {"role": "assistant", "content": "", "tool_calls": [{"id": "34", "type": "function", "function": {"name": "finish_task", "arguments": "{\\"finding\\": \\"did two\\"}"}}]} {"role": "tool", "tool_call_id": "34", "content": "Goal: do one then two\\n1. [DONE] one -> read them\\n2. [DONE] two -> did two\\nAll tasks are done. Tell the user the result."}'
+
+----------------------------------------------------------------------
+Ran 186 tests in 43.735s
+
+FAILED (failures=1)

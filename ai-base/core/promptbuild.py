@@ -14,7 +14,6 @@ from . import longmemory, memo
 MARK = "__NOTE__"
 TOOLS_MARK = "\n\n[Tools already run in that reply]"
 KEEP_TURNS = 5          # earlier user/assistant exchanges
-KEEP_STEPS = 4          # newest tool steps of this reply
 
 
 def _history(messages: list) -> list:
@@ -62,7 +61,7 @@ def _steps(steps: list) -> tuple[list, list[str]]:
     tools = [g for g in groups if g[0].get("tool_calls")]
     # steps of a finished task are over: only the newest group is still needed in full
     finished = max((i for i, g in enumerate(tools) if "finish_task" in _names(g)), default=-1)
-    live = tools[max(finished, 0):][-KEEP_STEPS:]
+    live = tools[max(finished, 0):]
     older = [line for g in tools if g not in live for line in _line(g)]
     out = []
     for group in groups:
