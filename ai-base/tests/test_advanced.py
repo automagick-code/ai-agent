@@ -11,18 +11,18 @@ class AdvancedTest(unittest.TestCase):
     def setUp(self):
         self.base = Path(tempfile.mkdtemp())
 
-    def run_job(self, request, replies, **extra):
+    def run_job(self, request, replies, execute=None, **extra):
         """Drive the real loop with a scripted model. Returns every prompt it was sent."""
         job = goals.open_for(self.base, "c")
         job.request = request
         job.start(request)
 
-        def execute(name, args):
+        def read(name, args):
             if args.get("path") == "bad":
                 raise ValueError("no such file")
             return "x" * 3000
 
-        specs, run, fit = longmode.wrap(job, [], execute, lambda m, s: m)
+        specs, run, fit = longmode.wrap(job, [], execute or read, lambda m, s: m)
         sent = []
 
         def fake(port, body, calls):
@@ -65,6 +65,26 @@ class AdvancedTest(unittest.TestCase):
         _job, sent = self.run_job("update the printer driver", lambda n: script[n - 1])
         self.assertIn("D:/drivers", sent[0][1]["content"])
         self.assertIn("read_file bad: FAILED no such file", sent[1][-1]["content"])
+
+    def test_searches_that_find_nothing_do_not_end_the_job(self):
+        script = [("run_command", {"command": f"findstr x{i}"}) for i in range(5)] + [None]
+
+        def fail(name, args):
+            raise ValueError("exit code 1")
+
+        _job, sent = self.run_job("go", lambda n: script[n - 1], execute=fail)
+        self.assertEqual(len(sent), 6)
+
+    def test_an_edit_between_two_test_runs_resets_the_count(self):
+        script = [("run_command", {"command": "test"}), ("edit_file", {"path": "a"})] * 4 + [None]
+
+        def run_tool(name, args):
+            if name == "run_command":
+                raise ValueError("exit code 1")
+            return "saved " + str(args)
+
+        _job, sent = self.run_job("go", lambda n: script[n - 1], execute=run_tool)
+        self.assertEqual(len(sent), 9)
 
     def test_same_error_with_different_wording_stops(self):
         _job, sent = self.run_job("go", lambda n: ("read_file", {"path": "bad", "n": n}))

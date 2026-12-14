@@ -12,6 +12,7 @@ MAX_REPEATS = 3     # the same failing call or error this many times = stuck
 MAX_SAME = 5        # the same call giving the same answer this many times = going in circles
 MAX_NUDGES = 3      # reminders in a row with nothing new done
 MAX_TOTAL_NUDGES = 12
+CHANGES = {"write_file", "edit_file", "delete"}
 MAX_SAME_REMINDER = 2   # the same list of open tasks is pointed out at most twice
 
 
@@ -145,8 +146,12 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
             if c["name"] == "ask_for_help" and ok:
                 yield {"type": "content", "text": result}
                 return
+            if ok and c["name"] in CHANGES:     # something was fixed: earlier failures no longer count
+                failures.clear()
             if not ok:
-                keys = (c["name"] + c["arguments"], c["name"] + " " + result[:200])     # same call, or same error
+                keys = [c["name"] + c["arguments"]]                     # the same call again
+                if c["name"] != "run_command":      # "exit code 1" alone says nothing about two different commands
+                    keys.append(c["name"] + " " + result[:200])
                 for key in keys:
                     failures[key] = failures.get(key, 0) + 1
                 if max(failures[key] for key in keys) >= MAX_REPEATS:

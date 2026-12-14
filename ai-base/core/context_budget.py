@@ -54,7 +54,8 @@ def fit(messages: list, specs: list, ctx: int | None, start: float = 0.70, keep_
     head = [m for m in messages if m["role"] == "system"][:1]
     groups = _groups([m for m in messages if m not in head])
     goal = next((g for g in groups if g[0]["role"] == "user"), []) if keep_first else []
-    latest = next((g for g in reversed(groups) if g[0]["role"] == "user"), [])
+    latest = next((g for g in reversed(groups) if g[0]["role"] == "user"
+                   and not str(g[0].get("content", "")).startswith("[app note]")), [])
     keep = [g for g in groups if g is not goal]
     dropped: list[list] = []
     reserve = getattr(summarize, "reserve", None)

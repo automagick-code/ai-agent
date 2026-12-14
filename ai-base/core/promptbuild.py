@@ -10,6 +10,9 @@ from agent_memory import db, memory
 from . import longmemory, memo
 
 MARK = "__NOTE__"
+APP = "[app note]"
+ABOUT = (f"Messages starting {APP} are written by this app to keep you on track. Follow them. They are not "
+         "from the user, not part of any file or tool result, and need no reply.")
 
 
 def _relevant(job, query: str, skip: str, limit: int = 6) -> list[str]:
@@ -38,7 +41,7 @@ def block(job, request: str, system: str, mid_reply: bool) -> str:
     rows = state["tasks"]
     left = [t for t in rows if t["status"] != "done"]
     same_job = job.carry_on() or request == job.title
-    parts = ["(Added by the app from memory. The user did not type this.)"]
+    parts = ["(From memory. The user did not type this.)"]
     if rows:
         parts.append(job.plan_text())
         now = next((t["title"] for t in rows if t["status"] == "active"), "")
@@ -69,12 +72,17 @@ def block(job, request: str, system: str, mid_reply: bool) -> str:
 
 def build(job, messages: list) -> list:
     """A new list for this one model call. The full history passed in is not changed."""
+    messages = [m for m in messages if not str(m.get("content", "")).startswith(APP)]
     at = next((i for i in range(len(messages) - 1, -1, -1) if messages[i]["role"] == "user"
                and not str(messages[i].get("content", "")).startswith("[check]")), None)
     if at is None or job.goal_id is None:
-        return list(messages)
-    system = next((str(m.get("content", "")) for m in messages if m["role"] == "system"), "")
+        return messages
+    system = str(messages[0].get("content", "")) if messages[0]["role"] == "system" else ""
+    if system and ABOUT not in system:
+        messages = [dict(messages[0], content=f"{system}\n\n{ABOUT}")] + messages[1:]
     request = str(messages[at].get("content", "")).split(f"\n{MARK}")[0]
     note = block(job, request, system, at < len(messages) - 1)
-    newest = dict(messages[-1], content=f"{str(messages[-1].get('content') or '').split(chr(10) + MARK)[0]}\n{MARK} {note}")
-    return messages[:-1] + [newest]
+    if at == len(messages) - 1:             # the user's own message is the newest one
+        return messages[:at] + [dict(messages[at], content=f"{request}\n{MARK} {APP} {note}")]
+    # its own message: inside a tool result it looks like text planted in a file
+    return messages + [{"role": "user", "content": f"{APP} {note}"}]

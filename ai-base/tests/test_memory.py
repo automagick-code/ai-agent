@@ -51,4 +51,4 @@ class MemoryTest(unittest.TestCase):
                  for i, n in (("1", "write_file"), ("2", "finish_task"))]
         messages = [{"role": "user", "content": "go"}, {"role": "assistant", "content": "", "tool_calls": calls},
                     {"role": "tool", "tool_call_id": "1", "content": "ok"}, {"role": "tool", "tool_call_id": "2", "content": "ok"}]
-        self.assertEqual([m["role"] for m in task.trim(messages)], ["user", "assistant", "tool", "tool"])
+        self.assertEqual([m["role"] for m in task.trim(messages)], ["user", "assistant", "tool", "tool", "user"])  # last: app note

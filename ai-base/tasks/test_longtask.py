@@ -35,8 +35,8 @@ class LongTaskTests(unittest.TestCase):
         self.task.finish("bug is in a.py")
         messages += step("finish_task", 2) + step("read_file", 3)
         out = self.task.trim(messages)
-        self.assertEqual(out[:-1], messages[:-1])
-        self.assertTrue(out[-1]["content"].startswith(messages[-1]["content"]))
+        self.assertEqual(out[1:-1], messages[1:])            # every step untouched
+        self.assertTrue(out[-1]["content"].startswith("[app note]"))
         self.assertIn("bug is in a.py", out[-1]["content"])
 
     def test_building_does_not_change_the_history(self):
