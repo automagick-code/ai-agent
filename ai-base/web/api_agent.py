@@ -54,7 +54,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         advanced = True
         last_user = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")
         lt = goals.open_for(app.base, chat_id)
-        lt.request, lt.ctx = last_user, ctx
+        lt.request, lt.ctx, lt.no_save = last_user, ctx, errors.no_saving(last_user)
         lt.on_new_goal = lambda goal_id: goals.remember(app.base, chat_id, goal_id)
         unfinished = lt.unfinished
         lt.ask, lt.cut_at = closing.asker(port), min(max(int(app.settings.load().get("trim_at") or 70), 30), 95) / 100
@@ -129,7 +129,8 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         return agent_loop.run(port, messages, specs, execute, max_tokens,
                               gate=gate,
                               ctx=ctx, fit=fit, unfinished=unfinished,
-                              rebuild=advanced, must_finish=must_finish, open_fix=open_fix, inbox=inbox, keep=True)
+                              rebuild=advanced, must_finish=must_finish, open_fix=open_fix, inbox=inbox, keep=True,
+                              quiet=errors.no_saving(job))
 
     return runlog.record(app.base, messages, listening())
 

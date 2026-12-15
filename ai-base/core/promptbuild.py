@@ -74,6 +74,8 @@ def block(job, request: str, system: str, mid_reply: bool) -> str:
     active = next((t["title"] for t in rows if t["status"] == "active"), "")
     parts += longmemory.extra(job)
     memo.open_db(job.file)
+    if getattr(job, "no_save", False):
+        parts.append("The user said not to save memories for this: do not add or update any with the memory tool.")
     if getattr(job, "kit_note", ""):
         parts.append(job.kit_note)
     clashing = items.conflicts(job.project_id)

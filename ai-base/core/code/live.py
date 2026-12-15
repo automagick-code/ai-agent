@@ -81,7 +81,7 @@ def _part(calls: list, name: str) -> list:
     at = next((i for i, c in enumerate(calls) if c[4] == want or c[4].endswith("." + want)
                or f"{c[2].rsplit('/', 1)[-1].rsplit('.', 1)[0]}.{c[4]}" == want), None)
     if at is None:
-        raise ValueError(f"{name} did not run. These did: " + ", ".join(dict.fromkeys(c[4] for c in calls[:400]))[:1500])
+        raise views.Miss(f"{name} did not run. These did: " + ", ".join(dict.fromkeys(c[4] for c in calls[:400]))[:1500])
     level, out = calls[at][0], [calls[at]]
     for c in calls[at + 1:]:
         if c[1] == calls[at][1]:

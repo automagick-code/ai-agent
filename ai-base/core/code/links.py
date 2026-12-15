@@ -4,6 +4,8 @@ from __future__ import annotations
 import posixpath
 from collections import defaultdict
 
+from .names import is_test
+
 # method names so common that a matching name proves nothing
 COMMON = set(dir(str)) | set(dir(list)) | set(dir(dict)) | set(dir(set)) | set(dir(bytes)) | {
     "read", "write", "close", "open", "run", "start", "stop", "load", "save", "send", "wait", "put", "execute", "commit",
@@ -29,6 +31,7 @@ class Graph:
             stem = stem[:-9] if stem.endswith("/__init__") else stem
             self.modules[stem.rsplit("/", 1)[-1]].append(name)
         self.routes: dict[str, list[str]] = defaultdict(list)     # web address -> the functions that answer it
+        self.handed: dict[tuple, dict] = defaultdict(dict)        # (function, argument) -> {what is put in: from where}
         self.out: dict[str, list[dict]] = defaultdict(list)       # id -> what it leads to, in order
         self.into: dict[str, list[dict]] = defaultdict(list)      # id -> who leads to it
         self._link()
@@ -156,8 +159,49 @@ class Graph:
             return []
         lang = self.files[file]["lang"]
         fits = [k for k in self.by_name.get(last, ()) if self.files[self.defs[k]["file"]]["lang"] == lang
-                and self.defs[k]["in_class"]]
+                and self.defs[k]["in_class"] and (is_test(file) or not is_test(self.defs[k]["file"]))]
         return [(k, False) for k in fits] if 0 < len(fits) <= 3 else []
+
+    # --- functions kept in variables and arguments ---
+    @staticmethod
+    def real(keys) -> list[str]:
+        """Without what only tests put in, unless nothing else does."""
+        keys = sorted(keys)
+        return [k for k in keys if not is_test(k.split("::")[0])] or keys
+
+    def values(self, file: str, scope: str, expr: str, line: int = 10 ** 9, depth: int = 0) -> list[str]:
+        """The project functions this name may stand for at this line."""
+        if depth > 5:
+            return []
+        found = [k for k, sure in self.resolve(file, scope, expr, False) if sure and self.defs[k]["kind"] != "class"]
+        at, gets = scope, self.files[file]["gets"]
+        while True:
+            for source, place, set_at in gets.get(at, {}).get(expr, ()):
+                if at == scope and set_at >= line:
+                    continue
+                if source == "<lambda>":
+                    found.append(f"{file}::{at}")
+                elif source.endswith("()"):
+                    for key, sure in self.resolve(file, at, source[:-2], False):
+                        found += self._given_back(key, place, depth) if sure else []
+                elif source != expr:
+                    found += self.values(file, at, source, set_at, depth + 1)
+            found += self.handed.get((f"{file}::{at}", expr), ())
+            if not at:
+                break
+            at = at.rpartition(".")[0]
+        return [k for k in dict.fromkeys(found) if k in self.defs]
+
+    def _given_back(self, key: str, place, depth: int) -> list[str]:
+        """The functions a function returns (place: which one of a group)."""
+        d, found = self.defs[key], []
+        for what in d.get("gives") or []:
+            what = what if not isinstance(what, list) else what[place] if place is not None and place < len(what) else ""
+            if what == "<lambda>":
+                found.append(key)
+            elif what and "(" not in what:
+                found += self.values(d["file"], d["q"], what, depth=depth + 1)
+        return found
 
     # --- building the links ---
     def _add(self, source: str, target: str, line: int, how: str, sure: bool) -> None:
@@ -173,7 +217,7 @@ class Graph:
                     (k for k, sure in self.resolve(name, "", expr, False) if sure), None)
                 if key and key not in self.routes[path]:
                     self.routes[path].append(key)
-        handed, waiting = defaultdict(set), []       # functions given to a parameter; parameters that are called
+        handed, waiting, given = self.handed, [], []      # parameters that are called; what is given to parameters
         for name, data in self.files.items():
             for scope, how, expr, line, passed in data["uses"]:
                 source = f"{name}::{scope}"
@@ -189,9 +233,8 @@ class Graph:
                     if isinstance(slot, int):
                         slot += target["in_class"] and target["params"][:1] == ["self"]
                         slot = target["params"][slot] if slot < len(target["params"]) else ""
-                    for key, sure in self.resolve(name, scope, value, False):
-                        if sure and slot:
-                            handed[(target["id"], slot)].add(key)
+                    if slot and slot in target["params"]:
+                        given.append((name, scope, value, line, (target["id"], slot)))
                 if not found and "." not in expr:
                     first = self._first(name, scope, expr, 0)
                     if first and first[0] == "param":
@@ -199,8 +242,19 @@ class Graph:
             for path, scope, line in data["urls"]:
                 for key in self.routes.get(path, ()):
                     self._add(f"{name}::{scope}", key, line, "web", len(self.routes[path]) == 1)
+        for _ in range(4):                           # an argument may be passed on again and again
+            before = sum(len(v) for v in handed.values())
+            for name, scope, value, line, slot in given:
+                for key in self.values(name, scope, value, line):
+                    handed[slot].setdefault(key, f"{name}::{scope}")
+            if before == sum(len(v) for v in handed.values()):
+                break
+        for name, scope, value, line, slot in given:         # fit=fit: say what fit is at that place
+            if not any(sure for _k, sure in self.resolve(name, scope, value, False)):
+                for key in self.real(self.values(name, scope, value, line))[:4]:
+                    self._add(f"{name}::{scope}", key, line, "in " + value, False)
         for source, slot, line in waiting:
-            for key in sorted(handed.get(slot, ()))[:4]:
+            for key in self.real(handed.get(slot, ()))[:4]:
                 self._add(source, key, line, "handed in", False)
             if not handed.get(slot):
                 self.out[source].append({"from": source, "to": "", "line": line, "how": "unknown", "sure": False,

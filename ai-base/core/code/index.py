@@ -13,7 +13,7 @@ from pathlib import Path
 from . import parse_js, parse_py
 from .links import Graph
 
-VERSION = 1
+VERSION = 2
 PY, JS = {".py", ".pyw"}, {".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"}
 OTHER = {".html", ".css", ".c", ".cpp", ".h", ".hpp", ".cs", ".java", ".go", ".rs", ".bat", ".ps1", ".vbs", ".php",
          ".rb", ".kt", ".swift", ".lua", ".sh"}
@@ -73,7 +73,8 @@ def _plain(text: str) -> dict:
         a["end"] = max(a["line"], b["line"] - 1)
     if defs:
         defs[-1]["end"] = max(defs[-1]["line"], len(text.splitlines()))
-    return {"lang": "other", "doc": "", "defs": defs, "uses": [], "imports": {}, "types": {}, "routes": [], "urls": []}
+    return {"lang": "other", "doc": "", "defs": defs, "uses": [], "imports": {}, "types": {}, "routes": [], "urls": [],
+            "gets": {}, "words": []}
 
 
 def read(path: Path, old: dict | None = None) -> dict:

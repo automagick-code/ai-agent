@@ -83,7 +83,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
         max_tokens: int | None = None, gate: Callable | None = None, ctx: int | None = None,
         fit: Callable | None = None, unfinished: Callable[[], str] | None = None,
         rebuild: bool = False, must_finish: bool = False,
-        open_fix: Callable[[str], None] | None = None, inbox=None, keep: bool = False) -> Iterator[dict[str, Any]]:
+        open_fix: Callable[[str], None] | None = None, inbox=None, keep: bool = False, quiet: bool = False) -> Iterator[dict[str, Any]]:
     """rebuild: fit writes a new prompt each call, so the full history is kept here.
     must_finish: the user asked for the job, so a reply without tools does not end it.
     keep: work on the caller's list itself, so it holds the whole history afterwards (see transcript.py)."""
@@ -93,7 +93,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
     seen: set[str] = set()
     told, told_times = "", 0
     same: dict[tuple, int] = {}
-    watch = errors.Watch(open_fix)
+    watch = errors.Watch(open_fix, quiet=quiet)
     text = ""
     while True:     # no round limit: long jobs run until done, stopped by the user, or stuck
         if inbox:
@@ -184,8 +184,9 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
             if ok and c["name"] in CHANGES:     # something was fixed: earlier failures no longer count
                 failures.clear()
                 watch.clear()
-            give_up = watch.result(c["name"], args, ok)
-            if not ok:
+            fault = not ok and not errors.harmless(c["name"], args, result)
+            give_up = watch.result(c["name"], args, not fault)
+            if fault:
                 keys = [c["name"] + c["arguments"]]                     # the same call again
                 if c["name"] != "run_command":      # "exit code 1" alone says nothing about two different commands
                     keys.append(c["name"] + " " + result[:200])

@@ -3,7 +3,13 @@ from __future__ import annotations
 
 import difflib
 
+from .names import is_test
+
 LINES = 90           # most lines one answer has
+
+
+class Miss(ValueError):
+    """Nothing (or more than one thing) has that name. An answer for the model, not a fault of the tool."""
 
 
 def place(graph, key: str) -> str:
@@ -23,11 +29,6 @@ def title(graph, key: str) -> str:
     args = "" if d["kind"] == "class" else f"({short_args(d)})"
     return f"{'class ' if d['kind'] == 'class' else ''}{d['q']}{args}  {d['file']}:{d['line']}-{d['end']}" + (
         f"  - {d['doc']}" if d["doc"] else "")
-
-
-def is_test(file: str) -> bool:
-    parts = file.lower().split("/")
-    return any(p in ("test", "tests", "__tests__") for p in parts[:-1]) or parts[-1].startswith("test_") or ".test." in parts[-1]
 
 
 def lookup(graph, name: str) -> list[str]:
@@ -66,11 +67,11 @@ def one(graph, name: str) -> str:
     if len(real) == 1:
         return real[0]
     if not found:
-        raise ValueError(f"No function or class named {name}." + near(graph, name))
+        raise Miss(f"No function or class named {name}." + near(graph, name))
     exact = [k for k in real if graph.defs[k]["q"] == name]
     if len(exact) == 1:
         return exact[0]
-    raise ValueError(f"{name} means {len(real)} things. Ask again with one of these as name:\n" + "\n".join(
+    raise Miss(f"{name} means {len(real)} things. Ask again with one of these as name:\n" + "\n".join(
         f"{graph.defs[k]['file']}:{graph.defs[k]['q']}" for k in real[:20]))
 
 
@@ -82,7 +83,39 @@ def near(graph, name: str) -> str:
     stems = [f for f in graph.files if f.rsplit("/", 1)[-1].rsplit(".", 1)[0].lower() == last]
     if stems:
         return f" That is a file: use op outline with path {stems[0]}."
+    known = about(graph, name)
+    if known:
+        return "\n" + "\n".join(known)
     return (" Close names: " + ", ".join(close) + "." if close else "") + " For other text use search_files."
+
+
+def about(graph, name: str) -> list[str]:
+    """What else the word is: an argument or variable that holds a function, or a quoted name (like a tool's)."""
+    file, _, word = str(name).replace("\\", "/").replace("::", ":").rpartition(":")
+    word = word.removesuffix("()")
+    outer, _, last = word.rpartition(".")
+    lines, held = [], {}
+    for (key, slot), given in graph.handed.items():
+        if slot == last and given and f"/{key.split('::')[0]}".endswith(f"/{file.lstrip('/')}" if file else "") \
+                and (not outer or key.endswith(outer)) and not is_test(key.split("::")[0]):
+            held[key] = graph.real(given)
+    if held:
+        lines.append(f"{last} is an argument. What is put in it:")
+        for key, given in list(held.items())[:8]:
+            lines.append(f"  in {place(graph, key)}: " + ", ".join(place(graph, k) for k in given[:5]))
+    spots = {True: {}, False: {}}
+    for f, data in graph.files.items():
+        if is_test(f) or (file and not f"/{f}".endswith("/" + file.lstrip("/"))):
+            continue
+        for text, scope, line, compared in data["words"] if not outer else ():
+            if text == last:
+                spots[compared].setdefault(f"{f}::{scope}", []).append(line)
+    for compared, said in ((True, f'"{last}" in quotes is checked in:'), (False, f'"{last}" in quotes is also written in:')):
+        if spots[compared]:
+            lines.append(said)
+            lines += [f"  {k.split('::')[0]}:{','.join(map(str, v[:4]))} in {place(graph, k).split(' (')[0]}"
+                      for k, v in list(spots[compared].items())[:8 if compared else 4]]
+    return lines
 
 
 def _cut(lines: list[str]) -> str:
@@ -93,8 +126,8 @@ def _cut(lines: list[str]) -> str:
 def find(graph, name: str) -> str:
     found = lookup(graph, name)
     if not found:
-        raise ValueError(f"No function or class named {name}." + near(graph, name))
-    return _cut([title(graph, k) for k in found])
+        raise Miss(f"No function or class named {name}." + near(graph, name))
+    return _cut([title(graph, k) for k in found] + about(graph, name))
 
 
 def show(graph, name: str) -> str:
@@ -115,7 +148,7 @@ def file_named(graph, path: str) -> str:
     found = [f for f in graph.files if f.lower() == want] or [f for f in graph.files if want and f"/{f.lower()}".endswith("/" + want)]
     if len(found) == 1:
         return found[0]
-    raise ValueError(f"No code file {path} in {graph.root}." if not found else "Which one? " + ", ".join(found[:12]))
+    raise Miss(f"No code file {path} in {graph.root}." if not found else "Which one? " + ", ".join(found[:12]))
 
 
 def outline(graph, path: str) -> str:

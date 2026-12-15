@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from .views import is_test, short_args
+from .names import is_test
+from .views import short_args
 
 SIZE = 4500          # characters, about 1,200-1,500 tokens
 START = "[code map]"

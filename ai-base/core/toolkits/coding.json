@@ -5,6 +5,8 @@
   "instructions": [
     "You are working on code. Use the code tool to understand it before you change it; do not guess how it fits together.",
     "- New to this code: op map. How something works: op trace on where it starts (a function or a web address), then op show on the steps that matter.",
+    "- Asked what happens when..., or what can stop it: start at the button, web address or tool name and go step by step to the very end. Open each step with op show. Report every check, permission and question to the user on the way, and what starts or ends the program itself.",
+    "- Something that is called but is an argument or variable (like a function handed in): op find on its name says what is put in it. Then open that too.",
     "- Before changing a function: op impact, and look at every place listed under \"directly\".",
     "- Links marked (guess) and arguments that are called are not certain. Settle them with op live on a test that uses them.",
     "- op show reads one function. Use read_file only when you need the whole file.",

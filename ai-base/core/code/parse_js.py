@@ -178,6 +178,11 @@ def parse(text: str) -> dict:
     uses += [[inside(m.start()), "ref", m[1], line(m.start()), []] for m in _NAME.finditer(code)
              if m[1] in names and m.start(1) not in found and not any(a <= m.start() < b for a, b in skip)]
     urls = [[s.split("?")[0], inside(at), line(at)] for s, at in strings if re.match(r"/[a-zA-Z][\w\-/.]*(\?|$)", s)]
+    words = []
+    for s, at in strings:
+        if re.fullmatch(r"[A-Za-z_][\w-]{2,38}", s):
+            before, after = code[max(0, at - 12):at - 1].rstrip(), code[at + len(s) + 1:at + len(s) + 8].lstrip()
+            words.append([s, inside(at), line(at), before.endswith(("==", "!=", "case")) or after.startswith(("==", "!="))])
     first = text.lstrip().split("\n", 1)[0]
     return {"lang": "js", "doc": first[2:].strip()[:160] if first.startswith("//") else "", "defs": defs, "uses": uses,
-            "imports": imports, "types": {}, "routes": [], "urls": urls}
+            "imports": imports, "types": {}, "routes": [], "urls": urls, "gets": {}, "words": words}

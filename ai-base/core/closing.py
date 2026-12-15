@@ -67,7 +67,7 @@ def _candidates(job, closing: list, about: str) -> tuple[dict, dict]:
 def review(job, also_done, finding: str) -> str:
     """Asked just before the current task is closed. Returns one line saying what changed."""
     active = tasks.get_active(job.goal_id) if job.goal_id else None
-    if not job.ask or not active:
+    if not job.ask or not active or getattr(job, "no_save", False):      # the user said: save nothing
         return ""
     from . import tasktree
     closing = [active["id"], *tasktree.closable(job.goal_id, active["id"], also_done)]
@@ -139,7 +139,8 @@ def before_cut(job, messages: list, specs: list) -> None:
     """When the context is nearly full, ask for notes on what is about to leave."""
     if not job.ask or not job.ctx or context_budget.estimate(messages, specs) < job.ctx * job.cut_at:
         return
-    if job.goal_id is not None and not getattr(job, "chat_failed", False):
+    if job.goal_id is not None and not (getattr(job, "chat_failed", False)
+                                           or getattr(job, "no_save", False)):
         _chat_to_memory(job, messages)
     results = [m for m in messages if m["role"] == "tool"][:-context_budget.KEEP_RESULTS]
     fresh = [m for m in results if m.get("tool_call_id") not in job.noted

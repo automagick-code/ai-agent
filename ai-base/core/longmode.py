@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import closing, context_budget, cutlog, memo, projects, promptbuild
+from . import closing, context_budget, cutlog, errors, memo, projects, promptbuild
 
 
 def _spec(tool: str, description: str, required: str, **props: str) -> dict:
@@ -76,7 +76,7 @@ def wrap(task, specs: list, execute, fit) -> tuple:
         if name == "finish_task":
             finding: str = args.get("finding", "")
             if finding:
-                if args.get("learned"):
+                if args.get("learned") and not getattr(task, "no_save", False):
                     memo.add(task.file, "lesson", " ".join(str(args["learned"]).split())[:300], task.project_id)
                 said = closing.review(task, args.get("also_done"), finding)
                 note = task.finish(finding, args.get("also_done"))
@@ -85,7 +85,7 @@ def wrap(task, specs: list, execute, fit) -> tuple:
         try:
             result = execute(name, args)
         except Exception as exc:
-            task.checkpoint(name, args, False, str(exc))
+            task.checkpoint(name, args, errors.harmless(name, args, str(exc)), str(exc))
             raise
         task.checkpoint(name, args, True, result)
         return result

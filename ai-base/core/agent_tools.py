@@ -37,7 +37,8 @@ SPECS = [
     _spec("run", "read_clipboard", "Read the text on the user's Windows clipboard.", ""),
     _spec("web", "web_search", "Search the web.", "query", query="string"),
     _spec("web", "web_fetch", "Read a web page.", "url", url="string"),
-    _spec("plan", "memory", "Saved memory. op: search (text = words), add, update or drop (need id, the #number). "
+    _spec("plan", "memory", "Saved memory. op: search (text = words), add, update or drop (need id, the #number; update with keep "
+          "moves it, e.g. to project or always). "
           "type: note, fact, decision, command, dependency, error, test, next, lesson, tool (give tool), "
           "preference, rule. keep: task, parent, goal, project (this one), always (every project). keywords: tags. "
           "source: user, or file and lines; evidence: the words that show it. sure: high/medium/low. days: only "

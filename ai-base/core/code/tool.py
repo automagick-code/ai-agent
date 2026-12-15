@@ -69,6 +69,14 @@ def _known(graph, path: str) -> bool:
 
 
 def run(base: Path, access, args: dict, project_folder=None) -> str:
+    """A name that is not found is an answer, so the app does not treat the tool as broken."""
+    try:
+        return _run(base, access, args, project_folder)
+    except views.Miss as miss:
+        return str(miss)
+
+
+def _run(base: Path, access, args: dict, project_folder=None) -> str:
     op, name, path = str(args.get("op") or "").strip().lower(), str(args.get("name") or "").strip(), args.get("path")
     if op not in OPS:
         raise ValueError("op must be one of: " + ", ".join(OPS))

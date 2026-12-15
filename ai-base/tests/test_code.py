@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from core import agent_tools, permissions, toolkit
+from core import agent_tools, errors, permissions, toolkit
 from core.code import codemap, index, live, parse_js, tool, views
 
 FILES = {
@@ -76,13 +76,11 @@ class Lookups(Base):
     def test_show_outline_and_helpful_errors(self):
         self.assertEqual(self.ask(op="show", name="check").splitlines()[0], "app/store.py lines 7-9")
         self.assertIn("Is it fine?", self.ask(op="outline", path="store.py"))
-        with self.assertRaisesRegex(ValueError, "Close names: check"):
-            self.ask(op="show", name="chek")
+        self.assertIn("Close names: check", self.ask(op="show", name="chek"))         # an answer, not an error
         with self.assertRaisesRegex(ValueError, "op must be one of"):
             self.ask(op="")
         (self.root / "app/two.py").write_text("def post(a): pass\n")
-        with self.assertRaisesRegex(ValueError, "app/two.py:post"):
-            self.ask(op="trace", name="post")
+        self.assertIn("app/two.py:post", self.ask(op="trace", name="post"))
         self.assertIn("app/two.py", self.ask(op="show", name="post", path="app/two.py"))
 
     def test_map_is_small_and_leaves_tests_out(self):
@@ -97,6 +95,66 @@ class Lookups(Base):
         got = parse_js.parse("const a = (x) => b(x);\nfunction b(x) { return /[/}]/.test(x) ? '}' : `}${c(1)}`; }\nfunction c() {}\n")
         self.assertEqual([(d["q"], d["line"], d["end"]) for d in got["defs"]], [("a", 1, 1), ("b", 2, 2), ("c", 3, 3)])
         self.assertIn(["b", "call", "c", 2, []], got["uses"])
+
+
+class Handed(Base):
+    """Functions kept in variables and arguments, and names in quotes (tool names)."""
+
+    def setUp(self):
+        super().setUp()
+        (self.root / "app/loop.py").write_text(
+            "def wrap(run, fit):\n    def run2(a):\n        return run(a)\n\n    def fit2(m):\n        return fit(m)\n"
+            "    return run2, fit2\n\n\ndef make():\n    return lambda m: cut(m)\n\n\ndef cut(m):\n    return m\n\n\n"
+            "def tool(name):\n    if name == 'wipe_disk':\n        return cut(name)\n\n\n"
+            "def loop(run, fit):\n    call(fit)\n    return run(1)\n\n\ndef call(fn):\n    return fn(1)\n\n\n"
+            "def start(long):\n    run, fit = tool, make()\n    if long:\n        run, fit = wrap(run, fit)\n"
+            "    return loop(run, fit=fit)\n")
+        (self.root / "tests/test_loop.py").write_text(
+            "from app import loop\n\n\ndef fake(m):\n    return m\n\n\ndef test_it():\n    loop.loop(fake, fake)\n")
+
+    def test_an_argument_says_what_is_put_in_it(self):
+        said = self.ask(op="find", name="fit", path="app/loop.py")
+        self.assertIn("in loop (app/loop.py:23): make (app/loop.py:10), wrap.fit2 (app/loop.py:5)", said)
+        self.assertIn("in wrap (app/loop.py:1): make", said)
+        self.assertNotIn("fake", said)                                  # only a test puts that in
+        self.assertNotIn("wrap.fit2", said.split("in wrap (")[1].split("\n")[0])      # set before it is wrapped
+
+    def test_trace_goes_through_arguments(self):
+        said = self.ask(op="trace", name="loop.loop", depth=1)
+        self.assertIn("24: wrap.fit2 (app/loop.py:5)  [held by fit, handed on here]  (guess)", said)
+        self.assertIn("25: wrap.run2 (app/loop.py:2)  [handed in as an argument]  (guess)", said)
+        self.assertIn("Test files that reach it: tests/test_loop.py", self.ask(op="impact", name="cut"))
+
+    def test_a_quoted_tool_name_leads_to_its_handler(self):
+        self.assertIn("app/loop.py:19 in tool", self.ask(op="find", name="wipe_disk"))
+
+
+class Faults(unittest.TestCase):
+    def test_a_missing_file_is_an_answer_but_a_real_error_is_not(self):
+        def odd(command, said):
+            return errors.harmless("run_command", {"command": command}, said)
+        self.assertTrue(odd("cd /d C:\\x && del /F a.py 2>&1 & dir /b a.py", "ERROR: exit code 1\nFile Not Found"))
+        self.assertTrue(odd("del a.py", "exit code 1\nCould Not Find C:\\x\\a.py"))
+        self.assertFalse(odd("python a.py", "exit code 1\nFile Not Found"))
+        self.assertFalse(odd("dir x && python a.py", "exit code 1\nTraceback: file not found"))
+        self.assertFalse(odd("del a.py", "exit code 1\nAccess is denied."))
+        watch = errors.Watch()
+        for _ in range(4):
+            self.assertFalse(watch.result("code", {}, True))
+        self.assertEqual(watch.messages(), [])
+
+    def test_do_not_save_is_understood_and_respected(self):
+        for text in ("Do not change anything or save memories.", "don't save any memories", "Answer without saving memories",
+                     "no new memories please", "never add a memory for this", "Do not remember this", "don't write to memory"):
+            self.assertTrue(errors.no_saving(text), text)
+        for text in ("don't forget to save a memory", "save a memory about this", "Do not stop. Read the memory page",
+                     "the memory is not full, do not worry", "Do not fail to save memories", ""):
+            self.assertFalse(errors.no_saving(text), text)
+        for quiet in (True, False):
+            watch = errors.Watch(quiet=quiet)
+            watch.result("x", {}, False)
+            watch.result("x", {}, False)
+            self.assertEqual("save it with the memory tool" in watch.messages()[0]["content"], not quiet)
 
 
 class Fresh(Base):
@@ -134,8 +192,7 @@ class Live(Base):
         said = self.ask(op="live", path="main.py", args='"hi there"', name="post")
         self.assertIn("got hi there", said)
         self.assertIn("part under post:\npost (app/web.py:5)\n  Store.save", said)
-        with self.assertRaisesRegex(ValueError, "did not run. These did: main"):
-            self.ask(op="live", path="main.py", args="1", name="go")
+        self.assertIn("did not run. These did: main", self.ask(op="live", path="main.py", args="1", name="go"))
 
     def test_a_program_that_never_ends_is_stopped(self):
         (self.root / "loop.py").write_text("import time\ndef a(): time.sleep(60)\na()\n")
@@ -238,6 +295,13 @@ class InTheApp(Base):
         sent = self.replies([("read_file", {"path": "main.py"})], coding_help="off")
         self.assertNotIn(codemap.START, json.dumps(sent))
         self.assertNotIn("op impact", json.dumps(sent))
+
+    def test_not_found_makes_no_fix_task_and_no_nudge(self):
+        sent = self.replies([("code", {"op": "find", "name": "nope1"}), ("code", {"op": "find", "name": "nope2"}),
+                             ("code", {"op": "show", "name": "nope3"})], "Do not save memories. How does saving work?")
+        self.assertNotIn("has now failed", json.dumps(sent))
+        self.assertNotIn("fix: code", json.dumps(sent))
+        self.assertIn("The user said not to save memories", json.dumps(sent[-1]))
 
     def test_memories_that_fit_coding_come_first(self):
         from agent_memory import db

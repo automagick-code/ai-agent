@@ -40,6 +40,8 @@ class _Reader(ast.NodeVisitor):
     def __init__(self) -> None:
         self.defs, self.uses, self.imports, self.routes, self.urls = [], [], {}, [], []
         self.types: dict[str, dict] = {}
+        self.gets: dict[str, dict] = {}      # scope -> {variable: [[what it is set from, place in a group or None, line]]}
+        self.words: list = []                # quoted names: [text, scope, line, is it compared with something]
         self.stack: list[dict] = []          # the functions and classes we are inside
 
     @property
@@ -53,6 +55,7 @@ class _Reader(ast.NodeVisitor):
         doc = (ast.get_docstring(node) or "").strip().split("\n")[0][:140]
         made = {"q": f"{self.here}.{node.name}".lstrip("."), "name": node.name, "kind": kind, "line": node.lineno,
                 "end": node.end_lineno or node.lineno, "args": args, "doc": doc, "params": list(params), "locals": [],
+                "gives": [],
                 "in_class": bool(self.stack) and self.stack[-1]["kind"] == "class"}
         self.defs.append(made)
         return made
@@ -132,7 +135,31 @@ class _Reader(ast.NodeVisitor):
 
     visit_Name = visit_Attribute = _plain
 
+    def visit_Return(self, node) -> None:
+        """Remember functions that are given back: return run, return a, run, return lambda: ..."""
+        if node.value is not None and self.stack:
+            group = isinstance(node.value, ast.Tuple)
+            found = ["<lambda>" if isinstance(v, ast.Lambda) else dotted(v) for v in (node.value.elts if group else [node.value])]
+            if any(found):
+                self.stack[-1]["gives"].append(found if group else found[0])
+            self.generic_visit(node)
+
+    def visit_Compare(self, node) -> None:
+        sides = [node.left, *node.comparators]
+        sides += [e for s in sides if isinstance(s, (ast.Tuple, ast.List, ast.Set)) for e in s.elts]
+        for s in sides:
+            self._word(s, True)
+        self.generic_visit(node)
+
+    def _word(self, node, compared: bool) -> None:
+        text = node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else ""
+        if 2 < len(text) < 40 and text.replace("-", "_").isidentifier():
+            at = [text, self.here, node.lineno]
+            if at + [True] not in self.words and at + [compared] not in self.words:
+                self.words.append(at + [compared])
+
     def visit_Constant(self, node) -> None:
+        self._word(node, False)
         if _address(node):
             self.urls.append([_address(node), self.here, node.lineno])
 
@@ -153,9 +180,27 @@ class _Reader(ast.NodeVisitor):
             where = self._class() if name.startswith("self.") else self.here
             self.types.setdefault(where, {}).setdefault(name, made)
 
+    def _set(self, target, value) -> None:
+        """x = make(), a, b = make(), x = other, x = lambda: ...  (functions kept in variables)"""
+        if isinstance(value, ast.IfExp):
+            self._set(target, value.body)
+            self._set(target, value.orelse)
+            return
+        group = isinstance(target, ast.Tuple)
+        if group and isinstance(value, ast.Tuple) and len(value.elts) == len(target.elts):
+            for t, v in zip(target.elts, value.elts):
+                self._set(t, v)
+            return
+        source = "<lambda>" if isinstance(value, ast.Lambda) else dotted(value)
+        for n, t in enumerate(target.elts if group else [target]):
+            name = dotted(t)
+            if source and name and "(" not in name:
+                self.gets.setdefault(self.here, {}).setdefault(name, []).append([source, n if group else None, target.lineno])
+
     def visit_Assign(self, node) -> None:
         for t in node.targets:
             self._known(t, node.value)
+            self._set(t, node.value)
         self.generic_visit(node)
 
     def visit_AnnAssign(self, node) -> None:
@@ -179,4 +224,5 @@ def parse(text: str) -> dict:
     inner = {d["name"] for d in r.defs}
     keep = [u for u in r.uses if u[1] == "call" or u[2].split(".")[0] in top | inner | {"self", "cls"}]
     return {"lang": "py", "doc": (ast.get_docstring(tree) or "").strip().split("\n")[0][:160], "defs": r.defs,
-            "uses": keep, "imports": r.imports, "types": r.types, "routes": r.routes, "urls": r.urls}
+            "uses": keep, "imports": r.imports, "types": r.types, "routes": r.routes, "urls": r.urls,
+            "gets": r.gets, "words": r.words}

@@ -1,13 +1,16 @@
 """How the code hangs together, as short text: callers, trace, impact."""
 from __future__ import annotations
 
-from .views import LINES, _cut, is_test, one, place, title
+from .names import is_test
+from .views import LINES, _cut, one, place, title
 
 HOW = {"web": "web address", "ref": "passes it on / uses it", "handed in": "handed in as an argument"}
 
 
 def _mark(link: dict) -> str:
     how = HOW.get(link["how"], "")
+    if link["how"].startswith("in "):
+        how = f"held by {link['how'][3:]}, handed on here"
     return (f"  [{how}]" if how else "") + ("" if link["sure"] else "  (guess)")
 
 
