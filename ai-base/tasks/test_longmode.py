@@ -11,7 +11,7 @@ class LongModeTests(unittest.TestCase):
         task = LongTask(str(Path(tempfile.mkdtemp()) / "m.db"))
         task.start("goal")
         specs, execute, fit = longmode.wrap(task, [], lambda n, a: "other:" + n, lambda m, s: m)
-        self.assertEqual([s["function"]["name"] for s in specs], ["make_tasks", "split_task", "finish_task", "use_project", "map_project"])
+        self.assertEqual([s["function"]["name"] for s in specs], ["make_tasks", "split_task", "finish_task", "use_project"])
         execute("make_tasks", {"tasks": ["one", "two"]})
         execute("finish_task", {"finding": "did one"})
         self.assertIn("[NOW] two", task.note())

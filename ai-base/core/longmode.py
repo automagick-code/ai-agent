@@ -54,13 +54,12 @@ USE_PROJECT = _spec(
     "Switch this chat to a project (new name = new project). Only when the user clearly says so or confirms. "
     "job: an open job number to continue. folder: where the project's files are.",
     "name", name="string", job="integer", folder="string")
-MAP_PROJECT = _spec("map_project", "Make a map of the project folder's code files and functions.", "")
 
 
 def wrap(task, specs: list, execute, fit) -> tuple:
     """Return (specs, execute, fit) that add make_tasks / finish_task."""
     # build new specs: old tools plus the two long-task tools
-    specs = list(specs) + ([MAKE_TASKS] if task.wants_list() else []) + [SPLIT_TASK, FINISH_TASK, USE_PROJECT, MAP_PROJECT]
+    specs = list(specs) + ([MAKE_TASKS] if task.wants_list() else []) + [SPLIT_TASK, FINISH_TASK, USE_PROJECT]
 
     def execute_wrapper(name: str, args: dict) -> str:
         if name == "make_tasks":

@@ -31,7 +31,7 @@ def _calls(messages: list) -> dict:
             call = c.get("function") or {}
             try:
                 args = json.loads(call.get("arguments") or "{}")
-                what = args.get("path") or args.get("command") or args.get("query") or args.get("url") or ""
+                what = args.get("path") or args.get("command") or args.get("query") or args.get("url") or args.get("name") or ""
             except (ValueError, AttributeError):
                 what = ""
             names[c.get("id")] = f"{call.get('name', 'tool')} {str(what)[:100]}".strip()
@@ -42,7 +42,7 @@ def _kind(name: str, content: str) -> int:
     """How early an old result goes: 0 a failed try, 1 something that can be read again, 2 the rest."""
     if content.startswith("ERROR") or (content.startswith("exit code ") and not content.startswith("exit code 0")):
         return 0
-    return 1 if name.startswith(("read_file", "list_folder", "search_files", "web_")) else 2
+    return 1 if name.startswith(("read_file", "list_folder", "search_files", "web_", "code")) else 2
 
 
 def fit(messages: list, specs: list, ctx: int | None, start: float = 0.70, keep_first: bool = True,

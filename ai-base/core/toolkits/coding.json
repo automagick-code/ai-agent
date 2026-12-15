@@ -1,0 +1,14 @@
+{
+  "title": "Coding help",
+  "tools": ["code"],
+  "prefer": ["file_reference", "project_fact", "decision", "dependency", "test_result", "lesson"],
+  "instructions": [
+    "You are working on code. Use the code tool to understand it before you change it; do not guess how it fits together.",
+    "- New to this code: op map. How something works: op trace on where it starts (a function or a web address), then op show on the steps that matter.",
+    "- Before changing a function: op impact, and look at every place listed under \"directly\".",
+    "- Links marked (guess) and arguments that are called are not certain. Settle them with op live on a test that uses them.",
+    "- op show reads one function. Use read_file only when you need the whole file.",
+    "- After a change run the tests that op impact listed.",
+    "- Each program is its own project. If this one has no project or no folder yet, call use_project with name and folder."
+  ]
+}

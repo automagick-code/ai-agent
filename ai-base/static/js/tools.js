@@ -29,6 +29,13 @@ function draw(data, error = "") {
       type: "button", class: "pill" + (data.permissions[id] === mode ? " selected" : ""),
       onclick: () => save({ permissions: { [id]: mode } }),
     }, label)))));
+  const coding = h("div", { class: "perm-row" },
+    h("div", {}, h("b", {}, "Coding help"), h("div", { class: "muted small" },
+      "A code map, lookups and live trace, with coding instructions. Auto: only when the work is code.")),
+    h("div", { class: "pill-group" }, [["auto", "Auto"], ["on", "Always"], ["off", "Off"]].map(([mode, label]) => h("button", {
+      type: "button", class: "pill" + (data.coding_help === mode ? " selected" : ""),
+      onclick: () => save({ coding_help: mode }),
+    }, label))));
   const anyBox = h("input", { type: "checkbox" });
   anyBox.checked = data.any_folder;
   anyBox.onchange = () => save({ any_folder: anyBox.checked });
@@ -47,6 +54,7 @@ function draw(data, error = "") {
     data.folders.length > 1 ? h("button", { class: "link", type: "button", title: "Remove", onclick: () => save({ folders: data.folders.filter((x) => x !== f) }) }, "✕") : ""));
   page.replaceChildren(h("h1", {}, "Permissions"), message, h("div", { class: "perm-card" }, rows),
     h("p", { class: "muted small" }, "Clearly dangerous commands always ask. This catches mistakes, not every trick."),
+    h("h1", {}, "Toolkits"), h("div", { class: "perm-card" }, coding),
     h("h1", {}, "Folders"),
     h("div", { class: "perm-card" }, folders,
       h("div", { class: "row" }, h("button", { class: "btn small", type: "button", onclick: add }, "＋ Add folder…"),

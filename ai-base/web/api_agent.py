@@ -4,7 +4,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from core import (agent_loop, agent_tools, approvals, chat, closing, context_budget, errors, goals, gpu, items, lastsent, lessons, permissions, projects, roles,
-                  runlog, steer, summarize, tasktree, transcript, unsloth, usage)
+                  runlog, steer, summarize, tasktree, toolkit, transcript, unsloth, usage)
+from core.code import tool as code_tool
 from core.longmode import wrap as longmode_wrap
 
 
@@ -21,7 +22,8 @@ def _trim(app, port, ctx, tools: bool, max_tokens: int | None = None):
 def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = ""):
     """Events for one reply. With every tool off this is a plain chat."""
     access = permissions.Access(app)
-    specs = lessons.with_tool_facts(app.base, agent_tools.specs(access.modes))
+    kit = toolkit.Coding(app.base, app.settings.load())
+    specs = lessons.with_tool_facts(app.base, kit.tools(agent_tools.specs(access.modes)))
     ctx = usage.context_size(port) or app.server.status().get("ctx")
     if access.roots[0] == (Path.home() / "AgentWork").resolve():
         access.roots[0].mkdir(parents=True, exist_ok=True)
@@ -35,13 +37,17 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     lt = None
 
     def execute(name: str, args: dict) -> str:
-        if name == "map_project" and lt:
-            return projects.code_map(app.base, lt, access)
+        folder = projects.folder(lt)
+        if name == "code":
+            return code_tool.run(app.base, access, args, folder)
         if name == "memory":
             return items.apply(app.base, args, job_goal())
         if name == "remember":
             return lessons.remember(app.base, args)
-        return agent_tools.run(access, name, args)
+        result = agent_tools.run(access, name, args)
+        if kit.mode != "off" and name in ("read_file", "search_files", "edit_file") and toolkit.touches_code(name, args):
+            result += code_tool.first_map(app.base, access, args, folder, messages)
+        return result
 
     # long task mode
     if app.settings.load().get("long_task") is True:
@@ -64,6 +70,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
             goals.remember(app.base, chat_id, lt.goal_id)
         elif lt.project_id:
             projects.move(app.base, lt.goal_id, lt.project_id)
+        lt.kit = kit = toolkit.Coding(app.base, app.settings.load(), projects.folder(lt))
         must_finish = not lt.hint and (lt.carry_on() or lt.wants_list())
         specs, execute, fit = longmode_wrap(lt, specs, execute, fit)
 
@@ -111,9 +118,16 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         except Exception:
             pass
 
+    def gate(name: str, args: dict):
+        if name in ("make_tasks", "split_task", "finish_task", "use_project"):
+            return None
+        if name == "code" and args.get("op") == "live":
+            args = code_tool.live_args(access, args, projects.folder(lt))
+        return agent_tools.gate(access, name, args)
+
     def loop(inbox):
         return agent_loop.run(port, messages, specs, execute, max_tokens,
-                              gate=lambda n, a: None if n in ("make_tasks", "split_task", "finish_task", "use_project", "map_project") else agent_tools.gate(access, n, a),
+                              gate=gate,
                               ctx=ctx, fit=fit, unfinished=unfinished,
                               rebuild=advanced, must_finish=must_finish, open_fix=open_fix, inbox=inbox, keep=True)
 
@@ -183,6 +197,7 @@ def approve(app, req):
 def options_get(app, req):
     access = permissions.Access(app)
     return {"permissions": access.modes, "any_folder": access.any, "folders": [str(r) for r in access.roots],
+            "coding_help": toolkit.mode(app.settings.load()),
             "long_task": app.settings.load().get("long_task") is True}
 
 
@@ -196,6 +211,8 @@ def options_post(app, req):
         app.settings.update(folders=folders)
     if "any_folder" in body:
         app.settings.update(any_folder=body["any_folder"] is True)
+    if body.get("coding_help") in toolkit.MODES:
+        app.settings.update(coding_help=body["coding_help"])
     if "long_task" in body:
         app.settings.update(long_task=body["long_task"] is True)
     if isinstance(body.get("permissions"), dict):

@@ -58,8 +58,8 @@ def _fresh(stamp: str) -> float:
 
 
 def search(bucket: int, query: str, project_id=None, goal_id=None, task_ids=(), wide: bool = False,
-           skip: str = "", limit: int = 10, chars: int = 4000) -> list[dict]:
-    """The best matches, best first. The database must already be open."""
+           skip: str = "", limit: int = 10, chars: int = 4000, prefer=()) -> list[dict]:
+    """The best matches, best first. prefer: kinds that fit the work at hand, put a little higher. The database must already be open."""
     words = terms(query)
     if not words:
         return []
@@ -72,7 +72,7 @@ def search(bucket: int, query: str, project_id=None, goal_id=None, task_ids=(), 
         here = 1.0 if project_id not in (None, bucket) and r["project_id"] == project_id else 0.0
         tagged = 0.5 if set(words) & set(terms(r["keywords"] or "")) else 0.0
         return (2 * match[r["id"]] + here + _WHERE.get(r["scope"], 0) + tagged + float(r["confidence"] or 0)
-                + 0.5 * _fresh(r["updated_at"]))
+                + (0.4 if r["kind"] in prefer else 0) + 0.5 * _fresh(r["updated_at"]))
 
     out, used = [], 0
     for r in sorted((r for r in rows if r["id"] in match), key=lambda r: (score(r), r["id"]), reverse=True):

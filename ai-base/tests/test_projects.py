@@ -2,10 +2,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from core.code import tool
 from core import goals, items, lessons, longmode, projects, promptbuild
 
 
 class Access:
+    roots = []
+
     def resolve(self, path):
         return Path(path)
 
@@ -76,8 +79,10 @@ class ProjectTests(unittest.TestCase):
         folder.mkdir()
         (folder / "m.py").write_text("class A:\n    def go(self):\n        pass\n", encoding="utf-8")
         run("use_project", {"name": "Code", "folder": str(folder)})
-        self.assertIn("m.py (3 lines): A, go", projects.code_map(self.base, job, Access()))
-        self.assertIn("Code map:", projects.note(job))
+        self.assertEqual(projects.folder(job), str(folder))
+        said = tool.run(self.base, Access(), {"op": "map"}, projects.folder(job))
+        self.assertIn("m.py (3 lines)", said)
+        self.assertIn("A.go()", said)
 
     def test_also_done_keeps_a_task_with_open_subtasks(self):
         job = self.chat("a", "jobs")

@@ -9,11 +9,11 @@ from . import agent_web, clipboard, danger, recycle, shell
 from .permissions import Access
 
 LIMIT = 12_000          # most characters a file or web tool hands back
-SKIP = {".git", ".backup", ".trash", "__pycache__", "node_modules", "python3152", "Models", "runtime", "_old"}
+SKIP = {".git", ".backup", ".trash", "__pycache__", "node_modules", "python3152", "Models", "runtime", "_old", "_ready"}
 
 
-def _spec(action: str, name: str, about: str, required: str, **props: str) -> tuple:
-    return action, {"type": "function", "function": {"name": name, "description": about, "parameters": {
+def _spec(action: str, tool: str, about: str, required: str, /, **props: str) -> tuple:
+    return action, {"type": "function", "function": {"name": tool, "description": about, "parameters": {
         "type": "object", "required": required.split(),
         "properties": {k: {"type": v} for k, v in props.items()}}}}
 
@@ -22,6 +22,12 @@ SPECS = [
     _spec("read", "list_folder", "List a folder.", "path", path="string"),
     _spec("read", "read_file", "Read a text file from start_line.", "path", path="string", start_line="integer"),
     _spec("read", "search_files", "Find lines containing text, in a file or folder.", "text", text="string", path="string"),
+    _spec("read", "code", "Understand a project's code without reading whole files. op: map (overview), find (where name is), "
+          "show (one function's text), outline (path: what is in a file), callers (who uses name), trace (what name leads "
+          "to, depth 1-6), impact (what may break if name changes, and its tests), live (RUN path, a Python script or test "
+          "file, and list the functions that really ran; name: only under this function; test: one test; args: for the "
+          "script). name: function, Class.method, file.py:function or a web address.",
+          "op", op="string", name="string", path="string", depth="integer", test="string", args="string"),
     _spec("change", "write_file", "Create or replace a text file.", "path content", path="string", content="string"),
     _spec("change", "edit_file", "Replace old_text (must occur once) with new_text.",
           "path old_text new_text", path="string", old_text="string", new_text="string"),
@@ -55,6 +61,8 @@ def gate(access: Access, name: str, args: dict) -> dict | None:
     if name in ("memory", "remember", "ask_for_help"):
         return None
     action = ACTION.get(name)
+    if name == "code" and args.get("op") == "live" and action:       # it runs a program: same rules as a command
+        return gate(access, "run_command", {"command": f'python "{args.get("path") or ""}" {args.get("args") or ""}'.strip()})
     if not action or access.modes[action] == "off":
         raise ValueError(f"The tool {name} is not available.")
     ask = access.modes[action] == "ask"

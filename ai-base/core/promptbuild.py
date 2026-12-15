@@ -26,7 +26,8 @@ def _short(title: str) -> str:
 
 def _relevant(job, query: str, skip: str, limit: int = 10) -> list[str]:
     """The saved items that fit the request or the current task (see recall.py)."""
-    rows = recall.search(memo.open_db(job.file), query, job.project_id, skip=skip, limit=limit, chars=4000)
+    rows = recall.search(memo.open_db(job.file), query, job.project_id, skip=skip, limit=limit, chars=4000,
+                         prefer=getattr(job, "prefer", ()))
     items.sent(r["id"] for r in rows)
     return [items.line(r) for r in rows]
 
@@ -73,6 +74,8 @@ def block(job, request: str, system: str, mid_reply: bool) -> str:
     active = next((t["title"] for t in rows if t["status"] == "active"), "")
     parts += longmemory.extra(job)
     memo.open_db(job.file)
+    if getattr(job, "kit_note", ""):
+        parts.append(job.kit_note)
     clashing = items.conflicts(job.project_id)
     if clashing:
         parts.append("Saved items that disagree. Do not pick one yourself: ask the user which is right, then drop "
@@ -122,6 +125,8 @@ def build(job, messages: list) -> list:
     if system and ABOUT not in system:
         messages = [dict(messages[0], content=f"{system}\n\n{ABOUT}")] + messages[1:]
     request = str(messages[at].get("content", "")).split(f"\n{MARK}")[0]
+    kit = getattr(job, "kit", None)         # a toolkit that fits the work (see toolkit.py)
+    job.kit_note, job.prefer = (kit.note(messages), kit.prefer(messages)) if kit else ("", ())
     note = block(job, request, system, at < len(messages) - 1)
     if at == len(messages) - 1:             # the user's own message is the newest one
         return messages[:at] + [dict(messages[at], content=f"{request}\n{MARK} {APP} {note}")]

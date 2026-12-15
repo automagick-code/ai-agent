@@ -1,16 +1,13 @@
 """Projects: the top of the tree. The model decides which one a chat is about, and what it saves is filed there."""
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 from agent_memory import db, tasks
 
-from . import agent_tools, memo, tasktree
+from . import memo, tasktree
 
 NOT_REAL = ("memory", "default")     # the everywhere bucket, and the per-goal rows of older versions
-CODE = {".py", ".js", ".ts", ".html", ".css", ".c", ".cpp", ".h", ".cs", ".java", ".go", ".rs", ".bat", ".ps1", ".vbs"}
-_NAMES = re.compile(r"^\s*(?:export\s+)?(?:async\s+)?(?:def|class|function|func|fn)\s+([A-Za-z_]\w*)")
 
 
 def listing() -> list[dict]:
@@ -124,32 +121,10 @@ def use(job, name: str, goal_id=None, folder: str = "") -> str:
     return "\n".join([f"This chat is now in project {project['name']}."] + jobs[:4] + [job.note()])
 
 
-def _map_file(base: Path, project_id: int) -> Path:
-    return base / "config" / "maps" / f"project-{project_id}.txt"
-
-
-def code_map(base: Path, job, access) -> str:
-    """A list of the project's code files with their function and class names."""
-    project = get(job.project_id)
-    if not project or not project["root_path"]:
-        raise ValueError("This project has no folder yet. Call use_project with name and folder first.")
-    root = access.resolve(project["root_path"])
-    lines = []
-    for path in agent_tools._files(root):
-        if path.suffix.lower() not in CODE or path.stat().st_size > 500_000:
-            continue
-        text = path.read_text(encoding="utf-8", errors="replace").splitlines()
-        names = [m.group(1) for m in map(_NAMES.match, text) if m]
-        lines.append(f"{path.relative_to(root).as_posix()} ({len(text)} lines): {', '.join(names)}".rstrip(": "))
-        if len(lines) >= 600:
-            break
-    target = _map_file(base, project["id"])
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text("\n".join(lines), encoding="utf-8")
-    body = "\n".join(lines) or "(no code files)"
-    if len(body) > agent_tools.LIMIT:
-        return body[:agent_tools.LIMIT] + f"\n[cut off; the whole map is in {target}]"
-    return body
+def folder(job) -> str:
+    """The folder of this chat's project, or ""."""
+    project = get(job.project_id) if job else None
+    return str((project or {}).get("root_path") or "")
 
 
 def note(job) -> str:
@@ -158,7 +133,4 @@ def note(job) -> str:
     if not project:
         return job.hint
     text = f"Project: {project['name']}" + (f" (folder {project['root_path']})" if project["root_path"] else "")
-    target = _map_file(job.file.parent.parent, project["id"])
-    if target.is_file():
-        text += f"\nCode map: {target} (search it before exploring the folder)"
     return f"{text}\n{job.hint}".strip()
