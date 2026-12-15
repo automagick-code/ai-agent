@@ -25,6 +25,7 @@ def open_for(base: Path, chat_id: str) -> LongTask:
     """This chat's task list (empty if it has no goal yet)."""
     (base / "config").mkdir(parents=True, exist_ok=True)
     task = LongTask(str(base / "config" / "memory.db"))
+    task.chat_id = chat_id
     goal_id = _read(base).get(chat_id)
     if goal_id is not None:
         task.resume(goal_id)

@@ -254,3 +254,28 @@ pre { background: #0a0c0f; border: 1px solid var(--line); border-radius: var(--r
 dialog.seen { width: min(900px, 90vw); max-height: 85vh; background: var(--panel2); color: inherit; border: 1px solid var(--line); border-radius: var(--radius); }
 dialog.seen pre { white-space: pre-wrap; word-wrap: break-word; }
 #promptStrip .role-select { min-width: 0; }
+
+/* Context ring in the right panel */
+.ctx-meter { display: flex; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--muted); white-space: nowrap; padding: 2px 4px; }
+.ctx-meter svg { flex: none; }
+/* Model button: tiny ready light */
+#modelPill { gap: 6px; }
+#modelPill .dot { width: 7px; height: 7px; }
+.dot.down { background: var(--err); }
+/* Memory page: short rows, details box */
+.mem-short { cursor: pointer; align-items: center; justify-content: flex-start; }
+.mem-short:hover { background: var(--panel2); }
+.mem-short .mem-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mem-short .mem-type { flex: none; font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 7px; }
+.mem-short.off .mem-text { color: var(--muted); text-decoration: line-through; }
+.mem-short .mem-flag { flex: none; font-size: 11px; color: var(--muted); }
+dialog.mem-dialog { width: min(720px, 94vw); max-height: 88vh; overflow: auto; background: var(--panel2); color: inherit; border: 1px solid var(--line-hi, var(--line)); border-radius: var(--radius); padding: 14px 18px; }
+dialog.mem-dialog::backdrop, dialog.seen::backdrop { background: #0008; }
+.mem-fields { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 10px 0; font-size: var(--fs-small); }
+.mem-fields dt { color: var(--muted); }
+.mem-fields dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.mem-dialog textarea { width: 100%; min-height: 5em; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-field); padding: 6px 8px; }
+.mem-dialog .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.mem-hist { font-size: var(--fs-small); border-top: 1px solid var(--line); padding: 4px 0; }
+.cut-row summary { cursor: pointer; padding: 3px 0; }
+.cut-msg { font-size: var(--fs-small); border-top: 1px solid var(--line); padding: 3px 0; overflow-wrap: anywhere; white-space: pre-wrap; }

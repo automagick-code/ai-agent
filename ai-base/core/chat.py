@@ -30,7 +30,8 @@ def validate_messages(messages: Any) -> list[dict[str, str]]:
 def stream_chat(port: int, messages: list[dict[str, str]], max_tokens: int | None = None,
                 timeout: float = 900) -> Iterator[dict[str, Any]]:
     """Yield {'type': 'reasoning'|'content'|'finish', ...} events. Raises ValueError on failure."""
-    body: dict[str, Any] = {"messages": messages, "stream": True, "stream_options": {"include_usage": True}}
+    body: dict[str, Any] = {"messages": messages, "stream": True, "stream_options": {"include_usage": True},
+                            "id_slot": 0}   # same slot every time: the saved prompt is reused
     if max_tokens:
         body["max_tokens"] = max_tokens
     lastsent.save(body)

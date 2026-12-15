@@ -1,30 +1,15 @@
-// Memory page: everything the agent is told to remember, and how old messages are handled.
+// Memory page: this chat (goal, what was sent, what was cut), the settings, and every saved memory
+// grouped by project and goal. Details of a memory open in a separate box (memory_edit.js).
 import { api, h, $ } from "./api.js";
 import { drawEditor } from "./memory_edit.js";
+import { draw as drawGoal } from "./goalpanel.js";
+import { chatId } from "./chat.js";
 
 const page = () => document.querySelector("#view-memory .page");
-
 let query = "";
-
-function row(kind, text, index, m) {
-  const pinned = m.pins.includes(text), off = m.off.includes(text);
-  const line = h("span", { class: off ? "muted" : "" }, text);
-  const edit = () => {
-    const box = h("input", { class: "role-new", value: text });
-    box.onkeydown = (e) => { if (e.key === "Enter") save({ edit: { kind, index, text: box.value } }); if (e.key === "Escape") box.replaceWith(line); };
-    line.replaceWith(box);
-    box.focus();
-  };
-  const link = (label, title, onclick) => h("button", { class: "link", type: "button", title, onclick }, label);
-  return h("div", { class: "mem-row", "data-text": text.toLowerCase() },
-    h("input", { type: "checkbox", title: "Send this to the model", checked: !off, onchange: (e) => save({ toggle: { text, on: e.target.checked } }) }),
-    line,
-    link(pinned ? "Unpin" : "Pin", "Pinned entries are always sent and never cleaned up", () => save({ pin: { text, on: !pinned } })),
-    link("Edit", "Change the wording (Enter saves, Esc cancels)", edit),
-    link("✕", "Forget this", () => save({ delete: { kind, index } })));
-}
-
-const opened = new Set();      // branches the user has unfolded stay unfolded across redraws
+const opened = new Set(["project:null"]);      // branches the user has unfolded stay unfolded across redraws
+const when = (t) => new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const short = (n) => (n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n));
 
 function branch(key, title, count, ...children) {
   const box = h("details", { class: "tree", "data-key": key }, h("summary", {}, title, h("span", { class: "muted" }, ` (${count})`)),
@@ -34,47 +19,58 @@ function branch(key, title, count, ...children) {
   return box;
 }
 
-function list(title, help, kind, m) {
-  const items = m[kind];
-  return branch(kind, title, items.length, h("div", { class: "muted small" }, help),
-    items.length ? items.map((text, index) => row(kind, text, index, m)) : h("div", { class: "muted small" }, "Nothing yet."));
-}
-
-function toolTree(m) {
-  const groups = {};
-  m.tools.forEach((text, index) => (groups[text.split(":")[0]] ||= []).push(row("tools", text, index, m)));
-  return branch("tools", "How to use tools", m.tools.length, h("div", { class: "muted small" }, "Sent only together with that tool."),
-    Object.entries(groups).map(([name, rows]) => branch("tool:" + name, name, rows.length, rows)));
-}
-
-function oldTree(m) {
-  return branch("old", "Old and replaced", m.old.length, h("div", { class: "muted small" }, "Kept, never sent to the model."),
-    m.old.map((e) => h("div", { class: "mem-row", "data-text": e.value.toLowerCase() }, h("span", { class: "muted" }, e.value),
-      h("span", { class: "muted small" }, e.status === "superseded" ? "replaced" : "removed"),
-      h("button", { class: "link", type: "button", onclick: () => save({ restore: e.id }) }, "Restore"))));
-}
-
 function filter() {
-  for (const el of page().querySelectorAll("[data-text]")) el.style.display = el.dataset.text.includes(query) ? "" : "none";
-  for (const box of [...page().querySelectorAll("details.tree")].reverse()) {
+  for (const el of page().querySelectorAll("#memTree [data-text]")) el.style.display = el.dataset.text.includes(query) ? "" : "none";
+  for (const box of [...page().querySelectorAll("#memTree details.tree")].reverse()) {
     const hit = [...box.querySelectorAll("[data-text]")].some((el) => el.style.display !== "none");
     box.open = query ? hit : opened.has(box.dataset.key);
     box.style.display = query && !hit ? "none" : "";
   }
 }
 
+// What the model got last, in a box.
+async function showSent() {
+  let box = document.getElementById("sentDialog");
+  if (!box) { box = h("dialog", { id: "sentDialog", class: "seen" }); document.body.append(box); box.onclick = (e) => { if (e.target === box) box.close(); }; }
+  let text = "";
+  try { text = (await api("/api/lastsent")).text; } catch (e) { text = e.message; }
+  box.replaceChildren(h("div", { class: "row", style: "justify-content:space-between" }, h("b", {}, "The last request sent to the model (any chat)"),
+    h("button", { class: "link", type: "button", onclick: () => box.close() }, "Close ✕")), h("pre", {}, text));
+  box.showModal();
+}
+
+async function drawCuts(el) {
+  const id = chatId();
+  let cuts = [];
+  if (id) { try { cuts = (await api("/api/memory/cuts?chat=" + encodeURIComponent(id))).cuts; } catch { /* none */ } }
+  el.replaceChildren(h("b", {}, "What was cut"),
+    h("div", { class: "muted small" }, "Each time the context got too full, the oldest part of this chat was removed. Newest first."),
+    ...(cuts.length ? cuts.map((c) => h("details", { class: "cut-row" },
+      h("summary", {}, `${when(c.time)} — about ${short(c.before)} → ${short(c.after)} tokens, ${c.removed.length} messages removed`),
+      ...c.removed.map((m) => h("div", { class: "cut-msg" }, h("span", { class: "muted" }, `${m.role} · ${m.chars.toLocaleString()} chars: `), m.text + (m.chars > m.text.length ? "…" : "")))))
+      : [h("div", { class: "muted small" }, "Nothing has been cut in this chat.")]));
+}
+
+function thisChat() {
+  const goal = h("div", {}), cuts = h("div", {});
+  const again = () => drawGoal(goal, chatId(), again);
+  again();
+  drawCuts(cuts);
+  return h("div", { class: "card-box" }, h("b", {}, "This chat"), goal,
+    h("div", { class: "row" }, h("button", { class: "btn small", type: "button", onclick: showSent }, "What the model got last")), cuts);
+}
+
 function tools(m) {
-  const chars = [...m.notes, ...m.lessons, ...m.findings].join("").length;
   const search = h("input", { class: "role-new", placeholder: "Search memory", value: query });
   search.oninput = () => { query = search.value.toLowerCase(); filter(); };
   const button = (label, body) => h("button", { class: "btn small", type: "button", onclick: () => save(body) }, label);
+  const note = h("input", { class: "role-new", placeholder: 'Add a note, e.g. "my notes live in D:\\Notes"' });
   const preview = !m.preview ? "" : m.preview.length
     ? h("div", {}, h("div", { class: "small" }, `These ${m.preview.length} would be removed (repeats and old entries):`),
       h("ul", { class: "small" }, m.preview.map((t) => h("li", {}, t))), button("Remove them", { cleanup: "apply" }), button("Keep all", {}))
     : h("div", { class: "muted small" }, "Nothing to clean up.");
-  return h("div", { class: "card-box" }, search,
-    h("div", { class: "muted small" }, `Size: ${chars} characters (about ${Math.ceil(chars / 4)} tokens) stored. Only part is sent each time.`),
-    button("Clean up…", { cleanup: "preview" }), preview);
+  return h("div", { class: "card-box" }, h("div", { class: "row" }, search, button("Clean up…", { cleanup: "preview" })), preview,
+    h("div", { class: "row" }, note, h("button", { class: "btn small", type: "button", onclick: () => note.value.trim() && save({ add_note: note.value }) }, "Add note")));
 }
 
 async function save(body) {
@@ -83,7 +79,6 @@ async function save(body) {
 
 function draw(m, error = "") {
   if (!m) return page().replaceChildren(h("p", { class: "warn" }, error));
-  const note = h("input", { class: "role-new", placeholder: 'Add a note, e.g. "my notes live in D:\\Notes"' });
   const slider = h("input", { type: "range", min: "30", max: "95", value: String(m.trim_at) });
   const shown = h("b", {}, m.trim_at + "%");
   slider.oninput = () => { shown.textContent = slider.value + "%"; };
@@ -97,7 +92,7 @@ function draw(m, error = "") {
   const type = (on, label, help) => h("button", { type: "button", class: "pill" + (m.advanced === on ? " selected" : ""),
     title: help, onclick: () => save({ advanced: on }) }, label);
   page().replaceChildren(h("h1", {}, "Memory"), error ? h("p", { class: "warn" }, error) : "",
-    h("p", { class: "muted small" }, "This is everything the model is told beyond your role text. Nothing is hidden: use Preview on the Roles page to see the exact result."),
+    thisChat(),
     h("div", { class: "card-box" }, h("b", {}, "Memory type"),
       h("div", { class: "pill-group" }, type(false, "Standard", "Plain chat history"),
         type(true, "Advanced", "Task list, memory search, and a fresh prompt for every step")),
@@ -110,18 +105,8 @@ function draw(m, error = "") {
       h("div", { class: "pill-group" }, mode("drop", "Drop the oldest", "Just throw away the oldest messages"),
         mode("summarize", "Summarize the oldest", "Ask the model to write short notes first (uses the Compressor role; one extra model call)"))),
     tools(m),
-    h("div", { class: "card-box" },
-      list("Your preferences", "Always sent.", "preferences", m),
-      list("Rules and notes", "Always sent. Tell it \"remember that…\" in the chat.", "notes", m),
-      h("div", { class: "row" }, note, h("button", { class: "btn small", type: "button", onclick: () => note.value.trim() && save({ add_note: note.value }) }, "Add note")),
-      toolTree(m),
-      list("Project facts", "Sent when they match the job.", "findings", m),
-      list("Lessons", "Learned from failures and finished tasks. Sent when they match the job.", "lessons", m),
-      list("Working notes", "Saved while working. Sent only while their task is open.", "working", m),
-      oldTree(m)),
-    h("div", { class: "card-box", id: "goalTrees" }));
-  drawEditor(page().querySelector("#goalTrees"), branch, filter);
-  filter();
+    h("div", { class: "card-box", id: "memTree" }));
+  drawEditor(page().querySelector("#memTree"), branch, filter);
 }
 
 export function init() {}

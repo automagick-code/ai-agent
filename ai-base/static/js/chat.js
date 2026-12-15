@@ -3,6 +3,7 @@ import { api, sse, h, $ } from "./api.js";
 import { initPicker, pickerState } from "./model_picker.js";
 import { toHistory } from "./history.js";
 import { copyButton } from "./copybtn.js";
+import * as meter from "./ctxmeter.js";
 
 const KEY = "local-agent-chats-v1";
 let chats = [];
@@ -31,23 +32,8 @@ async function saveChats() {
 }
 const active = () => chats.find((c) => c.id === activeId);
 
-async function loadRoles() {
-  try {
-    const r = await api("/api/roles");
-    $("roleSelect").replaceChildren(...r.roles.map((n) => h("option", { value: n, selected: n === r.current }, n)),
-      h("option", { value: "\u0000edit" }, "Edit roles…"));
-    $("roleSelect").dataset.current = r.current;
-  } catch { /* the page still works */ }
-}
-
 export async function init(showView) {
   nav = showView;
-  $("roleSelect").onchange = () => {
-    const sel = $("roleSelect");
-    if (sel.value === "\u0000edit") { sel.value = sel.dataset.current || ""; return showView("chat-settings"); }
-    sel.dataset.current = sel.value;
-    api("/api/roles", { name: sel.value, select: true }).catch(() => {});
-  };
   // while the model works: text in the box is sent to it; an empty box makes the button Stop
   $("composer").onsubmit = (e) => { e.preventDefault(); if (!busy) send(); else if ($("input").value.trim()) steer?.(); else abort?.abort(); };
   $("input").addEventListener("keydown", (e) => {
@@ -55,8 +41,7 @@ export async function init(showView) {
   });
   $("input").addEventListener("input", () => {
     if (busy) paintControls(currentServerState);
-    $("input").style.height = "auto";
-    $("input").style.height = Math.min($("input").scrollHeight, 200) + "px";
+    fitInput();
   });
   $("portChip").addEventListener("click", async () => {
     try { $("chatLogText").textContent = (await api("/api/log")).log || "(log is empty)"; $("logDialog").showModal(); } catch {}
@@ -75,7 +60,7 @@ export async function init(showView) {
   paintControls();
 }
 
-export function onShow() { $("input").focus(); loadRoles(); }
+export function onShow() { $("input").focus(); }
 export function onState(s) {
   ready = s.server.state === "ready";
   currentServerState = s;
@@ -87,6 +72,7 @@ export const chatId = () => activeId || "";
 
 export function newChat() {
   usage = null;
+  meter.set(null, currentServerState.server?.ctx);
   if (!(active() && !active().messages.length)) {
     const c = { id: String(Date.now()), title: "New chat", messages: [] };
     chats.unshift(c);
@@ -110,18 +96,31 @@ function paintControls(s) {
   const chip = $("portChip");
   if (s && s.server && s.server.port) { chip.classList.remove("hidden"); $("portNum").textContent = s.server.port; }
   else { chip.classList.add("hidden"); }
-  // context info
-  if (s?.server && !usage) $("ctxInfo").textContent = "– / " + (s.server.ctx || "–");
-  // model pill
-  const pill = $("modelPill");
-  if (s && s.server && s.server.label) { pill.textContent = s.server.label + " ▴"; }
-  else { pill.textContent = "Choose model ▴"; }
+  // context ring (right panel)
+  if (s?.server && !usage) meter.set(null, s.server.ctx);
+  // model pill: name, and a dot that is green when the model is ready
+  if (s && s.server) {
+    const st = s.server.state;
+    $("modelName").textContent = (s.server.label || "Choose model") + " ▴";
+    $("modelDot").className = "dot " + (st === "ready" ? "ready" : st === "starting" ? "starting" : "down");
+    $("modelPill").title = st === "ready" ? "Model loaded and ready" : st === "starting" ? "Model is loading…" : "No model loaded";
+  }
 }
 
 function showUsage(ev) {
   usage = ev;
-  const part = ev.ctx ? ` (${Math.round((100 * ev.used) / ev.ctx)}%)` : "";
-  $("ctxInfo").textContent = `${ev.used.toLocaleString()} / ${ev.ctx?.toLocaleString() || "–"}${part}`;
+  meter.set(ev.used, ev.ctx);
+}
+
+// The message box grows as you type (up to 200px) and the chat moves up with it,
+// so a word that wraps to a new line never ends up hidden.
+function fitInput() {
+  const box = $("messages"), input = $("input");
+  const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 200) + "px";
+  if (input.selectionEnd === input.value.length) input.scrollTop = input.scrollHeight;
+  if (atEnd) box.scrollTop = box.scrollHeight;
 }
 
 function renderList() {
@@ -204,7 +203,7 @@ async function send() {
   const reply = { role: "assistant", content: "", reasoning: "", time: Date.now() };
   c.messages.push(reply);
   $("input").value = "";
-  $("input").style.height = "auto";
+  fitInput();
   renderList();
   renderMessages();
   busy = true;
@@ -232,7 +231,7 @@ async function send() {
     c.messages.splice(c.messages.indexOf(reply), 0, note);
     if (live.isConnected) live.before(node(note));
     $("input").value = "";
-    $("input").style.height = "auto";
+    fitInput();
     paintControls(currentServerState);
     saveChats();
   };

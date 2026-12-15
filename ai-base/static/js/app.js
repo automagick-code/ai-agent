@@ -1,5 +1,4 @@
 // Page shell: navigation, status bar, heartbeat. Each view module exports init/onShow/onState.
-import * as goalpanel from "./goalpanel.js";
 import * as memory from "./memory.js";
 import { api, beaconClosed, fmt, $ } from "./api.js";
 import * as models from "./models.js";
@@ -28,11 +27,15 @@ export function showView(name) {
   $("sideSettings").classList.toggle("hidden", !inSettings);
   document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
   currentViewName = name;
+  $("statusMsg").classList.toggle("hidden", name === "chat");   // loading/memory messages: settings pages only
   views[name].onShow?.(state);
 }
 
+let restarting = false;
 function paintTop(st) {
   const s = st.server;
+  if (restarting) return;
+  $("statusMsg").classList.toggle("hidden", (currentViewName || "chat") === "chat");   // settings pages only
   $("statusMsg").textContent = s.state === "ready" ? (s.message.includes(" · ") ? s.message : "")
     : s.state === "idle" ? (st.server_found ? "" : "llama-server not found. Set it under the gear, then App.") : s.message;
 }
@@ -60,6 +63,8 @@ async function quit() {
 async function restart() {
   if (!confirm("Restart the app? The model will reload.")) return;
   await api("/api/restart", {}).catch(() => {});
+  restarting = true;
+  $("statusMsg").classList.remove("hidden");
   $("statusMsg").textContent = "Restarting…";
   const wait = () => new Promise((done) => setTimeout(done, 1000));
   await wait(); await wait();
@@ -72,7 +77,6 @@ async function restart() {
 
 Object.values(views).forEach((v) => v.init?.(showView));
 apiPage.init();
-goalpanel.init(chat.chatId);
 document.querySelectorAll(".nav-item").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
 // Apply saved zoom on first load.
 api("/api/settings").then((d) => {

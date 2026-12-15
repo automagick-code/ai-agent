@@ -1,7 +1,7 @@
 """The Memory page's editor: saved items, and the goals and tasks."""
 from __future__ import annotations
 
-from core import goals, items, memo, projects, tasktree
+from core import cutlog, goals, items, lessons, memo, projects, tasktree
 from agent_memory import db
 
 ALIKE = 0.7            # this share of the same words = probably the same item twice
@@ -40,11 +40,67 @@ def _view(app) -> dict:
     with db.conn() as c:
         rows = [dict(r) for r in c.execute("SELECT * FROM memories WHERE status='active' ORDER BY id")]
     same = _duplicates(rows)
-    out = [{"id": r["id"], "type": items.NAME.get(r["kind"], r["kind"]), "text": r["value"],
-            "keep": "always" if r["scope"] == "global" else r["scope"], "in_goal": r["goal_id"] is not None,
-            "sent": r["last_accessed_at"] or "", "like": same.get(r["id"]),
-            "about": _about(r, names)} for r in rows]
-    return {"items": out, "types": list(items.KIND), "goals": tasktree.goals()}
+    out = [dict(_short(r, names), keep="always" if r["scope"] == "global" else r["scope"],
+                in_goal=r["goal_id"] is not None, like=same.get(r["id"]), about=_about(r, names)) for r in rows]
+    with db.conn() as c:
+        gone = [dict(r) for r in c.execute("SELECT * FROM memories WHERE status!='active' "
+                                           "ORDER BY updated_at DESC, id DESC LIMIT 200")]
+        heads = {r["id"]: {"title": r["title"][:200], "project": r["project_id"] if r["project_id"] in names else None}
+                 for r in c.execute("SELECT id, title, project_id FROM goals")}
+    flags = lessons.get(app.base)
+    return {"items": out, "goal_names": heads, "old": [_short(r, names) for r in gone], "types": list(items.KIND),
+            "goals": tasktree.goals(100), "projects": [{"id": k, "name": v} for k, v in names.items()],
+            "pins": flags["pins"], "off": flags["off"]}
+
+
+def _short(r: dict, names: dict) -> dict:
+    """What the short row needs: type, text, where it belongs."""
+    return {"id": r["id"], "type": items.NAME.get(r["kind"], r["kind"]), "text": r["value"], "status": r["status"],
+            "project": r["project_id"] if r["project_id"] in names and r["scope"] != "global" else None,
+            "goal": r["goal_id"], "sent": r["last_accessed_at"] or ""}
+
+
+def _history(number: int) -> list:
+    """This item's older versions and what replaced it, oldest first."""
+    with db.conn() as c:
+        get = lambda i: c.execute("SELECT id, value, status, created_at, updated_at, supersedes FROM memories WHERE id=?",
+                                  (i,)).fetchone()
+        chain, row, seen = [], get(number), set()
+        while row and row["id"] not in seen:              # walk back to the first version
+            seen.add(row["id"])
+            chain.insert(0, dict(row))
+            row = get(row["supersedes"]) if row["supersedes"] else None
+        row = c.execute("SELECT id FROM memories WHERE supersedes=?", (number,)).fetchone()
+        while row and row["id"] not in seen:              # and forward to the newest
+            seen.add(row["id"])
+            chain.append(dict(get(row["id"])))
+            row = c.execute("SELECT id FROM memories WHERE supersedes=?", (row["id"],)).fetchone()
+    return chain if len(chain) > 1 else []
+
+
+def item_get(app, req):
+    """Every field of one saved item, with names instead of numbers, and its history."""
+    _view(app)
+    number = int(req["query"].get("id") or 0)
+    with db.conn() as c:
+        row = c.execute("SELECT * FROM memories WHERE id=?", (number,)).fetchone()
+        if not row:
+            raise ValueError(f"There is no saved item #{number}.")
+        row = dict(row)
+        name = lambda sql, i: (c.execute(sql, (i,)).fetchone() or [""])[0] if i is not None else ""
+        row["project_name"] = name("SELECT name FROM projects WHERE id=?", row["project_id"])
+        row["goal_title"] = name("SELECT title FROM goals WHERE id=?", row["goal_id"])
+        row["task_title"] = name("SELECT title FROM tasks WHERE id=?", row["task_id"])
+    if row["project_name"] in projects.NOT_REAL:
+        row["project_name"] = "everywhere"
+    row["type"] = items.NAME.get(row["kind"], row["kind"])
+    flags = lessons.get(app.base)
+    row["pinned"], row["off"] = row["value"] in flags["pins"], row["value"] in flags["off"]
+    return {"item": row, "history": _history(number), "types": list(items.KIND)}
+
+
+def cuts_get(app, req):
+    return {"cuts": list(reversed(cutlog.read(app.base / "config", str(req["query"].get("chat", "")))))}
 
 
 def _item(app, b: dict) -> None:
@@ -145,4 +201,5 @@ def edit_post(app, req):
     return _view(app)
 
 
-ROUTES = {("GET", "/api/memory/edit"): edit_get, ("POST", "/api/memory/edit"): edit_post}
+ROUTES = {("GET", "/api/memory/edit"): edit_get, ("POST", "/api/memory/edit"): edit_post,
+          ("GET", "/api/memory/item"): item_get, ("GET", "/api/memory/cuts"): cuts_get}

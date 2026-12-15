@@ -183,6 +183,8 @@ def apply(base: Path, args: dict, goal_id=None) -> str:
 
 def line(row: dict) -> str:
     where = f" ({row['source']})" if row.get("source") and row["source"] not in ("agent", "model") else ""
+    if where and str(row["value"]).rstrip().endswith(where.strip()):
+        where = ""                      # the text already ends with its source: say it once
     unsure = " (unsure)" if float(row.get("confidence") or 1) < 0.6 else ""
     until = f" (until {row['expires_at'][:10]})" if row.get("expires_at") else ""
     return f"#{row['id']} [{NAME.get(row['kind'], row['kind'])}] {row['value']}{where}{unsure}{until}"

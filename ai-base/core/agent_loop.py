@@ -101,7 +101,8 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
         sent = (yield from live.call("Preparing the next step (memory)", fit, messages, specs)) if fit else messages
         if not rebuild:
             messages[:] = sent              # in place: the caller keeps the history for the next message
-        body = {"messages": sent, "stream": True, "tools": specs, "stream_options": {"include_usage": True}}
+        body = {"messages": sent, "stream": True, "tools": specs, "stream_options": {"include_usage": True},
+                "id_slot": 0}              # always the same server slot, so its saved prompt is reused
         if max_tokens:
             body["max_tokens"] = max_tokens
         calls: dict = {}

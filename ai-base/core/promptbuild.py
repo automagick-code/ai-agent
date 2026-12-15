@@ -46,7 +46,9 @@ def block(job, request: str, system: str, mid_reply: bool) -> str:
     rows = state["tasks"]
     left = [t for t in rows if t["status"] != "done"]
     same_job = job.carry_on() or job.continuing or request == job.title
-    parts = ["(From memory. The user did not type this.)"]
+    parts = ["(From memory. The user did not type this.)",
+             "The whole chat so far, including long pastes and your earlier tool steps, is in the messages above. "
+             "The Goal line below is only a short label, not all you have."]
     if projects.note(job):
         parts.append(projects.note(job))
     if rows:

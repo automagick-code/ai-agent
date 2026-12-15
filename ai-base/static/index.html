@@ -53,7 +53,6 @@
     <section id="view-chat" class="view">
     <div class="chat-wrap">
     <div class="chat-main">
-      <div id="goalPanel" class="goal-panel hidden"></div>
       <div id="messages" class="messages"></div>
       <div id="liveStatus" class="live"></div>
       <div id="chatHint" class="hint"></div>
@@ -68,9 +67,7 @@
           <div class="bottom-row">
             <span id="portChip" class="chip muted hidden">127.0.0.1:<span id="portNum"></span> · logs</span>
             <div class="bottom-right">
-              <span id="promptStrip"><select id="roleSelect" class="role-select badge" title="Role: the instructions the model gets"></select></span>
-              <span id="ctxInfo" class="muted small">– / –</span>
-              <button id="modelPill" type="button" class="badge">No model</button>
+              <button id="modelPill" type="button" class="badge"><i id="modelDot" class="dot down"></i><span id="modelName">No model</span></button>
             </div>
           </div>
         </div>
@@ -82,6 +79,7 @@
     </div>
     <aside id="apiPanel" class="api-panel">
       <button id="apiToggle" class="btn small" type="button" title="Show or hide the API panel">«</button>
+      <div id="ctxMeter" class="ctx-meter" title="How full the context is"></div>
       <div id="apiMini"></div>
       <div class="api-full">
         <div class="card-box api-addr"><b>API</b><input id="apiServerAddr" readonly><button id="apiCopyBtn" class="btn small" type="button">Copy</button></div>
