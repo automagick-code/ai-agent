@@ -13,6 +13,12 @@ _CARRY_ON = {"continue", "go", "go on", "keep going", "resume", "yes", "ok", "fi
 _LIST_WORDS = re.compile(r"\b(tasks?|plan|steps?|goal|then|roadmap)\b", re.IGNORECASE)
 
 
+def short(title: str, limit: int = 200) -> str:
+    """A goal is the user's whole first message; notes show only its start."""
+    line = " ".join(str(title).split())
+    return line if len(line) <= limit else line[:limit].rstrip() + "..."
+
+
 class LongTask:
     request = ""                                  # the user's newest message
     ctx = None                                    # the model's context size, in tokens
@@ -170,7 +176,7 @@ class LongTask:
 
     def plan_text(self) -> str:
         """Goal and task list with marks."""
-        lines = [f"Goal: {self._goal_title}"]
+        lines = [f"Goal: {short(self._goal_title)}"]
         for t in self.rows():
             head = "  " * t["depth"] + t["num"] + ". "
             if t["status"] == "done":

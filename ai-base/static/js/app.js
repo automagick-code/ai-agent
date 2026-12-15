@@ -63,7 +63,7 @@ async function restart() {
   $("statusMsg").textContent = "Restarting…";
   const wait = () => new Promise((done) => setTimeout(done, 1000));
   await wait(); await wait();
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 60; i++) {
     try { if ((await fetch("/", { cache: "no-store" })).ok) return location.reload(); } catch { /* not up yet */ }
     await wait();
   }

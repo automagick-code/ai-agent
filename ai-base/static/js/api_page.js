@@ -2,6 +2,7 @@
 import { api, h, $ } from "./api.js";
 
 const FILTERS = [["all", "All"], ["running", "In flight"], ["completed", "Completed"], ["error", "Errors"], ["cancelled", "Cancelled"]];
+let full = { sent: "", reply: "" };
 let items = [], filter = "all", query = "", selected = null, open = false, shown = "";
 
 const num = (v, unit = "") => (v == null ? "–" : v.toLocaleString() + unit);
@@ -51,12 +52,20 @@ async function poll() {
   $("apiCounters").replaceChildren(tile("In flight", String(flying)), tile("Requests", String(items.length)), tile("Errors", String(errors)),
     tile("Avg time", times.length ? (times.reduce((a, b) => a + b) / times.length).toFixed(1) + " s" : "–"),
     tile("Speed", num(last, " tok/s")), tile("Tokens", num(sum("prompt_tokens") + sum("output_tokens")), `${num(sum("prompt_tokens"))} in · ${num(sum("output_tokens"))} out`));
+  await load();
   list();
+}
+
+async function load() {
+  const i = items.find((x) => x.id === selected);
+  if (!i) return;
+  if (full.id === i.id && full.state === i.state && i.state !== "running") return;
+  try { full = { id: i.id, state: i.state, ...(await api("/api/requests/one?id=" + i.id)) }; } catch { /* next poll */ }
 }
 
 function list() {
   const rows = items.filter((i) => (filter === "all" || i.state === filter) && (!query || (i.prompt || "").toLowerCase().includes(query)));
-  $("apiList").replaceChildren(...rows.map((i) => h("div", { class: "api-row" + (i.id === selected ? " selected" : ""), onclick: () => { selected = i.id; list(); } },
+  $("apiList").replaceChildren(...rows.map((i) => h("div", { class: "api-row" + (i.id === selected ? " selected" : ""), onclick: async () => { selected = i.id; await load(); list(); } },
     h("div", { class: "api-line" }, h("span", {}, h("i", { class: "dot " + (i.state === "completed" ? "ready" : i.state === "running" ? "starting" : "error") }), " ", i.endpoint.replace("/v1", "")),
       h("span", { class: "muted small" }, ago(i.started))),
     h("div", { class: "api-line muted small" }, h("span", {}, i.model || ""), h("span", {}, [num(i.seconds, " s"), num(i.tokens_per_second, " tok/s")].join(" · "))),
@@ -66,15 +75,16 @@ function list() {
 }
 
 function detail(i) {
-  const key = i ? `${i.id}:${i.state}` : "";
+  const mine = i && full.id === i.id ? full : { sent: "", reply: "" };
+  const key = i ? `${i.id}:${i.state}:${mine.sent.length}:${mine.reply.length}` : "";
   if (key === shown && $("apiDetail").childElementCount) return;      // keep scroll position
   shown = key;
   if (!i) return $("apiDetail").replaceChildren(h("div", { class: "muted small" }, "Select a request to see details."));
   const grid = (...tiles) => h("div", { class: "tiles" }, tiles);
   const block = (title, text) => (text ? [h("h3", {}, title), h("pre", {}, text)] : []);
   $("apiDetail").replaceChildren(h("div", { class: "badge" }, i.state), h("h2", {}, `POST ${i.endpoint}`), h("div", { class: "muted small" }, i.model || ""),
+    ...block("Everything sent to the model", mine.sent), ...block("Reply", mine.reply),
     h("h3", {}, "Timing"), grid(tile("Started", new Date(i.started * 1000).toLocaleTimeString()), tile("Total time", num(i.seconds, " s")),
       tile("First token", num(i.first, " s")), tile("Prompt speed", num(i.prompt_speed, " tok/s")), tile("Generation speed", num(i.tokens_per_second, " tok/s"))),
-    h("h3", {}, "Tokens"), grid(tile("Input", num(i.prompt_tokens)), tile("Output", num(i.output_tokens)), tile("Stop reason", i.stop || "–")),
-    ...block("System prompt", i.system), ...block("Prompt", i.prompt), ...block("Reply", i.reply));
+    h("h3", {}, "Tokens"), grid(tile("Input", num(i.prompt_tokens)), tile("Output", num(i.output_tokens)), tile("Stop reason", i.stop || "–")));
 }

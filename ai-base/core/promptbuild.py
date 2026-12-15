@@ -2,8 +2,8 @@
 
 Nothing is cut here. The note (where we are, what failed, what is relevant) is added to a copy of the
 newest message only, so everything above it stays identical and llama-server can reuse its cache.
-Two things remove material, and both say what they removed: the raw results of a finished subtask (its
-notes stay), and core/context_budget.py when the context is nearly full."""
+Only at the cut point (longmode.fit_wrapper) is anything removed, and it says what it removed: first the raw
+results of finished subtasks (their notes stay), then core/context_budget.py."""
 from __future__ import annotations
 
 from agent_memory import db, tasks
@@ -17,6 +17,11 @@ ABOUT = (f"Messages starting {APP} are written by this app to keep you on track.
          "Work one subtask at a time; split big ones. When you read something you will need again, save it with the "
          "memory tool (type note, with exact names and line numbers) before moving on. Do not reread what a note "
          "already answers. Finish the task, then go on to the next without asking.")
+
+
+def _short(title: str) -> str:
+    line = " ".join(str(title).split())
+    return line if len(line) <= 200 else line[:200].rstrip() + "..."
 
 
 def _relevant(job, query: str, skip: str, limit: int = 10) -> list[str]:
@@ -54,9 +59,11 @@ def block(job, request: str, system: str, mid_reply: bool) -> str:
                          if same_job or mid_reply else
                          "This job is still open. Deal with the user's new message first.")
     else:
-        parts.append(f"Goal: {job.title}")
+        parts.append(f"Goal: {_short(job.title)}")
         if job.wants_list():
             parts.append("This looks like several steps: call make_tasks first.")
+    if (job.carry_on() or job.continuing) and not mid_reply and len(job.title) > 200:
+        parts.append("The goal in full:\n" + job.title[:6000])
     if job.carry_on() and not mid_reply:
         earlier = _events(job, False, 8)
         if earlier:
@@ -80,7 +87,7 @@ def block(job, request: str, system: str, mid_reply: bool) -> str:
     return "\n\n".join(parts)
 
 
-def _drop_finished(job, messages: list) -> list:
+def drop_finished(job, messages: list) -> list:
     """Each result belongs to the task it was made for. A finished subtask's raw results leave."""
     active = tasks.get_active(job.goal_id)
     names = context_budget._calls(messages)
@@ -109,7 +116,6 @@ def build(job, messages: list) -> list:
                and not str(messages[i].get("content", "")).startswith("[check]")), None)
     if at is None or job.goal_id is None:
         return messages
-    messages = _drop_finished(job, messages)
     system = str(messages[0].get("content", "")) if messages[0]["role"] == "system" else ""
     if system and ABOUT not in system:
         messages = [dict(messages[0], content=f"{system}\n\n{ABOUT}")] + messages[1:]

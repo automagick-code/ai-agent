@@ -1,12 +1,14 @@
 """Talks to llama-server with tools: model asks for a tool, we run it, repeat until it answers."""
 from __future__ import annotations
 
+import contextlib
 import json
+import time
 import urllib.error
 import urllib.request
 from typing import Any, Callable, Iterator
 
-from . import approvals, errors, help_request, lastsent, usage
+from . import approvals, errors, help_request, lastsent, live, usage
 
 MAX_REPEATS = 3     # the same failing call or error this many times = stuck
 MAX_SAME = 5        # the same call giving the same answer this many times = going in circles
@@ -20,9 +22,16 @@ def _turn(port: int, body: dict, calls: dict) -> Iterator[dict[str, Any]]:
     """One model reply. Yields text events and collects tool requests into *calls*."""
     req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json"}, method="POST")
+    heard, started = False, time.monotonic()
+    said = started
     try:
-        with urllib.request.urlopen(req, timeout=900) as response:
+        with contextlib.closing(live.lines(req)) as response:
             for raw in response:
+                if raw is None:                 # a silent second
+                    yield live.status("Waiting for the model" if heard else "The model is reading the prompt",
+                                      time.monotonic() - started)
+                    continue
+                heard = True
                 line = raw.decode("utf-8", "replace").strip()
                 if not line.startswith("data:") or line[5:].strip() == "[DONE]":
                     continue
@@ -46,6 +55,10 @@ def _turn(port: int, body: dict, calls: dict) -> Iterator[dict[str, Any]]:
                     call["id"] = part.get("id") or call["id"]
                     call["name"] += function.get("name") or ""
                     call["arguments"] += function.get("arguments") or ""
+                    if time.monotonic() - said >= 0.5:
+                        said = time.monotonic()
+                        yield live.status(f"Writing a {call['name'] or 'tool'} request "
+                                          f"({len(call['arguments'])} characters)", said - started)
                 # yield finish reason when the model stops generating
                 choice = (data.get("choices") or [{}])[0]
                 if choice.get("finish_reason"):
@@ -70,36 +83,41 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
         max_tokens: int | None = None, gate: Callable | None = None, ctx: int | None = None,
         fit: Callable | None = None, unfinished: Callable[[], str] | None = None,
         rebuild: bool = False, must_finish: bool = False,
-        open_fix: Callable[[str], None] | None = None, inbox=None) -> Iterator[dict[str, Any]]:
+        open_fix: Callable[[str], None] | None = None, inbox=None, keep: bool = False) -> Iterator[dict[str, Any]]:
     """rebuild: fit writes a new prompt each call, so the full history is kept here.
-    must_finish: the user asked for the job, so a reply without tools does not end it."""
-    messages = list(messages)
+    must_finish: the user asked for the job, so a reply without tools does not end it.
+    keep: work on the caller's list itself, so it holds the whole history afterwards (see transcript.py)."""
+    messages = messages if keep else list(messages)
     failures: dict[str, int] = {}
     worked, nudges, total = False, 0, 0
     seen: set[str] = set()
     told, told_times = "", 0
     same: dict[tuple, int] = {}
     watch = errors.Watch(open_fix)
+    text = ""
     while True:     # no round limit: long jobs run until done, stopped by the user, or stuck
         if inbox:
             messages += inbox.take()        # what the user sent while we were working
-        sent = fit(messages, specs) if fit else messages
+        sent = (yield from live.call("Preparing the next step (memory)", fit, messages, specs)) if fit else messages
         if not rebuild:
-            messages = sent
+            messages[:] = sent              # in place: the caller keeps the history for the next message
         body = {"messages": sent, "stream": True, "tools": specs, "stream_options": {"include_usage": True}}
         if max_tokens:
             body["max_tokens"] = max_tokens
         calls: dict = {}
         lastsent.save(body)
-        text = ""
+        gap, text = bool(text), ""          # gap: it wrote something before the last tool step
         reply = _turn(port, body, calls)
         for event in reply:
             if event["type"] == "content":
+                if gap and event["text"].strip():
+                    gap = False
+                    yield {"type": "content", "text": "\n\n"}   # keep "done.Next" from running together
                 text += event["text"]
             yield dict(event, ctx=ctx) if event["type"] == "usage" else event
-            if inbox and inbox.waiting():   # stop this thought now and start again with the note
+            if inbox and inbox.waiting() and not calls:   # start again with the note (never mid tool request)
                 break
-        if inbox and inbox.waiting():
+        if inbox and inbox.waiting() and not calls:
             getattr(reply, "close", lambda: None)()      # also tells llama-server to stop
             if text:
                 messages.append({"role": "assistant", "content": text})
@@ -141,7 +159,9 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                         yield {"type": "tool", "name": c["name"], "detail": "waiting for approval", "ok": False, "result": denied}
                         messages.append({"role": "tool", "tool_call_id": c["id"], "content": denied})
                         continue
-                result, ok = execute(c["name"], args), True
+                what = str(args.get("command") or args.get("path") or args.get("query") or args.get("url") or "")[:80]
+                result = yield from live.call(f"Running {c['name']} {what}".strip(), execute, c["name"], args)
+                ok = True
             except Exception as exc:          # a broken tool must never end the reply
                 result, ok = f"ERROR: {exc}", False
             if ok and c["name"] + c["arguments"] not in seen:     # something new was done

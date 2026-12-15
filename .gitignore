@@ -32,3 +32,4 @@ agent_memory/data/
 # retired material kept on this PC
 _old/
 ai-base/config/
+_ready/

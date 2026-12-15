@@ -106,8 +106,8 @@ def build_context(project_id=None, goal_id=None, task_id=None, user_request="",
         total_tokens = estimate_tokens(full_text)
 
         # 2. Drop memories from the end (least specific first)
-        while "KNOWN FACTS" in sections and total_tokens > budget_tokens:
-            mem_items_trimmed = mem_items[:-1] if mem_items else []
+        while mem_items and total_tokens > budget_tokens:    # must end: the goal alone can be over budget
+            mem_items_trimmed = mem_items[:-1]
             lines = ["=== KNOWN FACTS ==="]
             for m in mem_items_trimmed:
                 scope_label = m.get("scope", "global")
@@ -121,6 +121,10 @@ def build_context(project_id=None, goal_id=None, task_id=None, user_request="",
             full_text = "\n\n".join(parts)
             total_tokens = estimate_tokens(full_text)
             mem_items = mem_items_trimmed
+            if not mem_items:
+                del sections["KNOWN FACTS"]
+                full_text = "\n\n".join(sections.values())
+                total_tokens = estimate_tokens(full_text)
 
         if total_tokens > budget_tokens:
             over_budget = True

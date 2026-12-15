@@ -76,15 +76,14 @@ class StepTests(unittest.TestCase):
         job = goals.open_for(self.base, "c")
         self.assertEqual([t["title"] for t in job.rows()], ["read", "fix: read_file", "report"])
 
-    def test_a_finished_subtask_drops_its_raw_results(self):
+    def test_a_finished_subtask_keeps_its_results_until_the_cut(self):
         (self.base / "big.txt").write_text("z" * 2000, encoding="utf-8")
         self.app.settings.update(folders=[str(self.base)])
         script = [("make_tasks", {"tasks": ["read", "report"]}), ("split_task", {"steps": ["open it"]}),
                   ("read_file", {"path": str(self.base / "big.txt")}), ("finish_task", {"finding": "z file"})]
         sent, _asked = self.run_app(script)
         self.assertIn("z" * 2000, json.dumps(sent[3]))
-        self.assertNotIn("z" * 2000, json.dumps(sent[4]))
-        self.assertIn("its subtask is finished", json.dumps(sent[4]))
+        self.assertIn("z" * 2000, json.dumps(sent[4]))         # far below 70%: nothing is removed
 
     def test_notes_are_asked_for_before_a_cut(self):
         job = goals.open_for(self.base, "c")

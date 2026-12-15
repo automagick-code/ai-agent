@@ -88,6 +88,10 @@ function draw(m, error = "") {
   const shown = h("b", {}, m.trim_at + "%");
   slider.oninput = () => { shown.textContent = slider.value + "%"; };
   slider.onchange = () => save({ trim_at: Number(slider.value) });
+  const cut = h("input", { type: "range", min: "5", max: "60", value: String(m.trim_keep || 15) });
+  const cutShown = h("b", {}, (m.trim_keep || 15) + "%");
+  cut.oninput = () => { cutShown.textContent = cut.value + "%"; };
+  cut.onchange = () => save({ trim_keep: Number(cut.value) });
   const mode = (id, label, help) => h("button", { type: "button", class: "pill" + (m.trim_mode === id ? " selected" : ""),
     title: help, onclick: () => save({ trim_mode: id }) }, label);
   const type = (on, label, help) => h("button", { type: "button", class: "pill" + (m.advanced === on ? " selected" : ""),
@@ -101,6 +105,8 @@ function draw(m, error = "") {
     h("div", { class: "card-box" }, h("b", {}, "When the conversation gets long"),
       h("div", { class: "muted small" }, "When the context is this full, older messages are handled automatically. Your first request in a task is always kept."),
       h("div", { class: "row" }, "Act at ", slider, shown, " full"),
+      h("div", { class: "row", title: "One big cut down to this much, so the model re-reads its prompt only once per cut" },
+        "Cut down to ", cut, cutShown, " full"),
       h("div", { class: "pill-group" }, mode("drop", "Drop the oldest", "Just throw away the oldest messages"),
         mode("summarize", "Summarize the oldest", "Ask the model to write short notes first (uses the Compressor role; one extra model call)"))),
     tools(m),

@@ -17,7 +17,6 @@ class ControlTests(unittest.TestCase):
         def fake(port, body, calls):
             sent.append(json.dumps(body["messages"]))
             if len(sent) == 1:
-                calls[0] = {"id": "1", "name": "read_file", "arguments": "{}"}
                 self.assertTrue(steer.add("c", "use the other file"))
                 yield {"type": "reasoning", "text": "hmm"}
                 self.fail("the thought was not interrupted")
@@ -29,6 +28,24 @@ class ControlTests(unittest.TestCase):
         self.assertIn("use the other file", sent[1])
         self.assertEqual(ran, [])
         self.assertFalse(steer.add("c", "too late"))
+
+    def test_a_note_never_throws_away_a_tool_request(self):
+        inbox, sent, ran = steer.open_for("d"), [], []
+
+        def fake(port, body, calls):
+            sent.append(json.dumps(body["messages"]))
+            if len(sent) == 1:
+                calls[0] = {"id": "1", "name": "read_file", "arguments": "{}"}
+                steer.add("d", "are you there")
+                yield {"type": "reasoning", "text": "hmm"}
+            yield {"type": "content", "text": "ok"}
+
+        with mock.patch.object(agent_loop, "_turn", fake):
+            list(agent_loop.run(1, [{"role": "user", "content": "go"}], [], lambda n, a: ran.append(n) or "data",
+                                inbox=inbox))
+        steer.close("d", inbox)
+        self.assertEqual(ran, ["read_file"])
+        self.assertIn("are you there", sent[1])
 
     def test_starred_model_loads_and_a_restart_brings_back_the_running_one(self):
         app = App(Path(tempfile.mkdtemp()))

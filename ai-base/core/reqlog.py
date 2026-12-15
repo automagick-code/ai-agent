@@ -7,6 +7,8 @@ import re
 import threading
 import time
 
+from . import lastsent
+
 PATHS = ("/v1/chat/completions", "/v1/completions", "/v1/messages", "/v1/responses", "/completion",
          "/v1/embeddings")
 
@@ -21,9 +23,20 @@ def _request(body: bytes) -> dict:
         return {"model": "", "system": ""}
 
 
+FULL = 30              # this many newest requests keep their full text
+LIMIT = 4_000_000      # bytes of one reply kept
+
+
+def _sent(body: bytes) -> str:
+    try:
+        return lastsent.render(json.loads(body))
+    except (ValueError, KeyError, AttributeError, TypeError):
+        return body.decode("utf-8", "replace")[:400_000]
+
+
 def _reply(tail: str) -> tuple[str, str]:
-    """(text or tool calls, model name) from a streamed or plain reply."""
-    text, tools, model = [], [], ""
+    """(thinking, text and tool requests in full, model name) from a streamed or plain reply."""
+    thought, text, calls, model = [], [], {}, ""
     for line in tail.splitlines():
         line = line[5:].strip() if line.startswith("data:") else line.strip()
         try:
@@ -31,12 +44,22 @@ def _reply(tail: str) -> tuple[str, str]:
             model = data.get("model") or model
             choice = (data.get("choices") or [{}])[0]
             part = choice.get("delta") or choice.get("message") or {}
+            thought.append(part.get("reasoning_content") or "")
             text.append(part.get("content") or "")
-            tools += [(c.get("function") or {}).get("name") or "" for c in part.get("tool_calls") or []]
+            for i, c in enumerate(part.get("tool_calls") or []):
+                call = calls.setdefault(c.get("index", i), ["", ""])
+                function = c.get("function") or {}
+                call[0] += function.get("name") or ""
+                call[1] += function.get("arguments") or ""
         except (ValueError, AttributeError, TypeError, IndexError):
             continue
-    called = ", ".join(t for t in tools if t)
-    return (("Tool call: " + called + "\n") if called else "") + "".join(text)[:2000], str(model)[:200]
+    out = []
+    if "".join(thought):
+        out.append("[thinking]\n" + "".join(thought))
+    if "".join(text):
+        out.append("".join(text))
+    out += [f"[tool request] {name} {arguments}" for name, arguments in calls.values()]
+    return "\n\n".join(out), str(model)[:200]
 
 
 def _preview(body: bytes) -> str:
@@ -65,9 +88,12 @@ class Log:
             item = {"id": self._next, "endpoint": path, "state": "running", "started": time.time(),
                     "seconds": None, "status": None, "prompt": _preview(body or b""), "prompt_tokens": None,
                     "output_tokens": None, "tokens_per_second": None, "stop": None, "first": None,
-                    "prompt_speed": None, "reply": "", **_request(body or b""), "_tail": b""}
+                    "prompt_speed": None, "reply": "", **_request(body or b""), "sent": _sent(body or b""),
+                    "_tail": b"", "_all": bytearray()}
             self._next += 1
             self._items.appendleft(item)
+            if len(self._items) > FULL:
+                self._items[FULL].update(sent="(too old, no longer kept)", _all=bytearray())
         return item
 
     def feed(self, item: dict | None, chunk: bytes) -> None:
@@ -75,6 +101,8 @@ class Log:
             if item["first"] is None:
                 item["first"] = round(time.time() - item["started"], 2)
             item["_tail"] = (item["_tail"] + chunk)[-65536:]
+            if len(item["_all"]) < LIMIT:
+                item["_all"] += chunk
 
     def end(self, item: dict | None, status: int | None, cancelled: bool = False) -> None:
         if item is None:
@@ -88,18 +116,29 @@ class Log:
         speed = last(r'"predicted_per_second"\s*:\s*([\d.]+)')
         prompt, output = last(r'"prompt_tokens"\s*:\s*(\d+)') or last(r'"prompt_n"\s*:\s*(\d+)'), \
             last(r'"completion_tokens"\s*:\s*(\d+)') or last(r'"predicted_n"\s*:\s*(\d+)')
-        reply, model = _reply(tail)
+        reply, model = _reply(item["_all"].decode("utf-8", "replace"))
         read = last(r'"prompt_per_second"\s*:\s*([\d.]+)')
-        item.update(reply=reply, model=item["model"] or model, prompt_speed=round(float(read), 1) if read else None)
+        item.update(reply=reply[:2000], full_reply=reply, model=item["model"] or model, prompt_speed=round(float(read), 1) if read else None)
         item.update(status=status, seconds=round(time.time() - item["started"], 2),
                     state="cancelled" if cancelled else "completed" if status == 200 else "error",
                     tokens_per_second=round(float(speed), 1) if speed else None,
                     prompt_tokens=int(prompt) if prompt else None, output_tokens=int(output) if output else None,
-                    stop=last(r'"finish_reason"\s*:\s*"(\w+)"'), _tail=b"")
+                    stop=last(r'"finish_reason"\s*:\s*"(\w+)"'), _tail=b"", _all=bytearray())
 
     def items(self) -> list[dict]:
         with self._lock:
-            return [{k: v for k, v in i.items() if k != "_tail"} for i in self._items]
+            return [{k: v for k, v in i.items() if k not in ("_tail", "_all", "sent", "full_reply")}
+                    for i in self._items]
+
+    def one(self, number: int) -> dict:
+        """Everything sent and received for one request (the reply so far, if it is still running)."""
+        with self._lock:
+            item = next((i for i in self._items if i["id"] == number), None)
+        if item is None:
+            return {"sent": "", "reply": ""}
+        running = item["state"] == "running"
+        reply = _reply(bytes(item["_all"]).decode("utf-8", "replace"))[0] if running else item.get("full_reply", "")
+        return {"sent": item["sent"], "reply": reply}
 
 
 log = Log()

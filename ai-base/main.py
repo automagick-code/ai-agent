@@ -41,11 +41,33 @@ def open_window(url: str) -> None:
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+USUAL_PORT = 8765
+
+
+def old_port() -> int | None:
+    """After a restart: the port the open window is using (passed as --port=N)."""
+    for a in sys.argv:
+        if a.startswith("--port="):
+            return int(a.split("=", 1)[1])
+    return None
+
+
+def already_running(port: int) -> bool:
+    """Is our app already answering on this port? Then just show its window, don't start a second copy."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/settings", timeout=2) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
 def serve(app, again: bool):
-    """After a restart, wait for our old port so the open window can simply reload."""
-    for _ in range(40 if again else 1):
+    """After a restart, wait for the old port so the open window can simply reload."""
+    port = old_port() or USUAL_PORT
+    for _ in range(120 if again else 1):     # up to 30 s while the old copy lets go
         try:
-            return make_server(app, port=8765), True
+            return make_server(app, port=port), True
         except OSError:
             time.sleep(0.25 if again else 0)
     return make_server(app), False
@@ -55,8 +77,12 @@ def main() -> None:
     (BASE / "logs").mkdir(exist_ok=True)
     logging.basicConfig(filename=BASE / "logs" / "app.log", level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    app = App(BASE)
     again = "--restart" in sys.argv
+    if not again and already_running(USUAL_PORT):
+        logging.info("already running: showing its window")
+        open_window(f"http://127.0.0.1:{USUAL_PORT}/")
+        return
+    app = App(BASE)
     srv, usual = serve(app, again)
     app.shutdown = lambda: srv.shutdown()
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
@@ -83,10 +109,12 @@ def main() -> None:
     try:
         srv.serve_forever(poll_interval=0.5)
     finally:
-        app.server.stop()
-        srv.server_close()
+        port = srv.server_address[1]
+        srv.server_close()                # free the port, so a restarted copy can take it
+        app.server.stop()                 # unload the model before a new copy loads one
         if app.restart:
-            subprocess.Popen([sys.executable, str(BASE / "main.py"), "--restart"], cwd=BASE)
+            logging.info("restarting on port %s", port)
+            subprocess.Popen([sys.executable, str(BASE / "main.py"), "--restart", f"--port={port}"], cwd=BASE)
 
 
 if __name__ == "__main__":

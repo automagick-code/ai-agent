@@ -234,8 +234,23 @@ pre { background: #0a0c0f; border: 1px solid var(--line); border-radius: var(--r
 .goal-panel.hidden { display: none; }
 .goal-head { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 .goal-task { margin-top: 3px; }
+.goal-title { flex: 1; min-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.goal-head select { max-width: 180px; flex: none; }
+.goal-head { flex-wrap: wrap; }
+.goal-head .goal-title { flex-basis: 160px; }
+.goal-head button { flex: none; }
+.goal-step { background: none; border: 0; padding: 2px 0 0; color: var(--muted); cursor: pointer; text-align: left; }
+.live { padding: 0 max(20px, calc((100% - 760px) / 2)) 4px; font-size: var(--fs-small); color: var(--muted); }
+.live:empty { display: none; }
+#promptStrip, #ctxInfo, #modelPill, #portChip { white-space: nowrap; }
+.composer .bottom-row { flex-wrap: wrap; gap: 4px; }
+.composer .role-select { max-width: 120px; cursor: pointer; appearance: none; -webkit-appearance: none;
+  text-overflow: ellipsis; padding-right: 9px; }
+.composer .role-select option { background: var(--panel); color: var(--text, inherit); }
+.live.busy::before { content: "●"; margin-right: 6px; color: var(--accent); animation: live-pulse 1s infinite alternate; }
+@keyframes live-pulse { to { opacity: .2; } }
 .goal-task.gt-done { color: var(--muted); }
 .goal-task.gt-active { font-weight: 600; }
 dialog.seen { width: min(900px, 90vw); max-height: 85vh; background: var(--panel2); color: inherit; border: 1px solid var(--line); border-radius: var(--radius); }
 dialog.seen pre { white-space: pre-wrap; word-wrap: break-word; }
-#promptStrip .role-select { min-width: 110px; }
+#promptStrip .role-select { min-width: 0; }

@@ -53,10 +53,9 @@
     <section id="view-chat" class="view">
     <div class="chat-wrap">
     <div class="chat-main">
-      <div id="promptStrip" class="prompt-strip"><span class="muted small">Role</span><select id="roleSelect" class="role-select"></select>
-        <button id="promptEdit" type="button" class="link">Edit</button><button id="seenBtn" type="button" class="link">What the model sees</button></div>
       <div id="goalPanel" class="goal-panel hidden"></div>
       <div id="messages" class="messages"></div>
+      <div id="liveStatus" class="live"></div>
       <div id="chatHint" class="hint"></div>
       <form id="composer" class="composer">
         <div class="composer-box">
@@ -69,6 +68,7 @@
           <div class="bottom-row">
             <span id="portChip" class="chip muted hidden">127.0.0.1:<span id="portNum"></span> · logs</span>
             <div class="bottom-right">
+              <span id="promptStrip"><select id="roleSelect" class="role-select badge" title="Role: the instructions the model gets"></select></span>
               <span id="ctxInfo" class="muted small">– / –</span>
               <button id="modelPill" type="button" class="badge">No model</button>
             </div>

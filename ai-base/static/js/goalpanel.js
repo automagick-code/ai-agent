@@ -1,9 +1,9 @@
-// Goal and task list above the chat (Advanced memory), and "What the model sees".
+// Goal and task list above the chat (Advanced memory). One line each; click the step to see all.
 import { api, h } from "./api.js";
-import { copyButton } from "./copybtn.js";
 
 const MARK = { done: "✓", active: "▶" };
 let shown = "";
+let open = false;
 
 async function refresh(chatId) {
   const panel = document.getElementById("goalPanel");
@@ -14,7 +14,7 @@ async function refresh(chatId) {
   }
   const on = data.on === true;
   panel.classList.toggle("hidden", !on);
-  const next = JSON.stringify([id, data]);
+  const next = JSON.stringify([id, data, open]);
   if (next === shown) return;   // don't redraw (keeps scrolling and selection)
   shown = next;
   const newGoal = h("button", { type: "button", class: "btn small", onclick: async () => { await api("/api/goal/new", { chat: id }); refresh(chatId); } }, "New goal");
@@ -28,22 +28,15 @@ async function refresh(chatId) {
     refresh(chatId);
   } }, data.project ? "" : h("option", { value: "", selected: true }, "No project"),
     (data.projects || []).map((n) => h("option", { value: n, selected: n === data.project }, "Project: " + n))) : "";
+  const now = data.tasks.find((t) => t.status === "active") || data.tasks.find((t) => t.status !== "done");
+  const summary = !data.tasks.length ? "" : h("button", { type: "button", class: "goal-step", onclick: () => { open = !open; refresh(chatId); } },
+    `${open ? "▾" : "▸"} ${now ? `Step ${now.num} of ${data.tasks.filter((t) => !t.depth).length}: ${now.title}` : "All steps done"}`);
   panel.replaceChildren(
-    h("div", { class: "goal-head" }, pick, h("b", {}, data.goal ? "Goal: " + data.goal.slice(0, 140) : "No goal yet. Your next message becomes the goal."), resume, data.goal ? newGoal : ""),
-    ...data.tasks.map((t) => h("div", { class: "goal-task gt-" + t.status, style: `margin-left:${t.depth * 18}px` }, `${MARK[t.status] || "○"} ${t.num}. ${t.title}`, t.finding ? h("span", { class: "muted" }, " — " + t.finding.slice(0, 120)) : "")));
-}
-
-async function showSent() {
-  const { text } = await api("/api/lastsent");
-  const box = h("dialog", { class: "seen" });
-  box.append(h("div", { class: "goal-head" }, h("b", {}, "What the model saw last"), copyButton(text),
-    h("button", { type: "button", class: "btn small", onclick: () => box.remove() }, "Close")), h("pre", {}, text));
-  box.addEventListener("close", () => box.remove());
-  document.body.append(box);
-  box.showModal();
+    h("div", { class: "goal-head" }, pick, h("b", { class: "goal-title", title: data.goal.slice(0, 1000) }, data.goal ? "Goal: " + data.goal.slice(0, 200) : "No goal yet. Your next message becomes the goal."), resume, data.goal ? newGoal : ""),
+    summary,
+    ...(open ? data.tasks : []).map((t) => h("div", { class: "goal-task gt-" + t.status, style: `margin-left:${t.depth * 18}px` }, `${MARK[t.status] || "○"} ${t.num}. ${t.title}`, t.finding ? h("span", { class: "muted" }, " — " + t.finding.slice(0, 120)) : "")));
 }
 
 export function init(chatId) {
-  document.getElementById("seenBtn").onclick = () => showSent().catch(() => {});
   setInterval(() => refresh(chatId), 1000);
 }

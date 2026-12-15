@@ -1,7 +1,7 @@
 """Long-mode wrappers that add make_tasks / finish_task to agent tools."""
 from __future__ import annotations
 
-from . import closing, memo, projects
+from . import closing, context_budget, memo, projects, promptbuild
 
 
 def _spec(tool: str, description: str, required: str, **props: str) -> dict:
@@ -90,8 +90,14 @@ def wrap(task, specs: list, execute, fit) -> tuple:
         return result
 
     def fit_wrapper(messages: list, specs_list: list) -> list:
-        closing.before_cut(task, messages, specs_list)
-        trimmed = task.trim(messages)
-        return fit(trimmed, specs_list)
+        """Everything is sent until the cut point. Then one cut, kept in the history itself, so the start
+        of the prompt stays the same (and cached) until the next cut."""
+        if task.ctx and context_budget.estimate(messages, specs_list) >= task.ctx * task.cut_at:
+            closing.before_cut(task, messages, specs_list)      # notes on what is about to leave
+            cut = fit(promptbuild.drop_finished(task, messages), specs_list)
+            if getattr(task, "fresh_system", "") and cut and cut[0].get("role") == "system":
+                cut = [dict(cut[0], content=task.fresh_system)] + cut[1:]   # memories as they are now
+            messages[:] = cut
+        return task.trim(messages)
 
     return specs, execute_wrapper, fit_wrapper

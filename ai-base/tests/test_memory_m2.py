@@ -100,7 +100,7 @@ class Context(Base):
     def test_failed_tries_leave_first_then_reads_then_output(self):
         full = context_budget.estimate(self.chat(), [])
         for ctx_tokens, gone in ((int((full - 900) / 0.25), [1, 0, 0]), (int((full - 2200) / 0.25), [1, 1, 0])):
-            out = [m for m in context_budget.fit(self.chat(), [], ctx_tokens, start=0.25) if m["role"] == "tool"]
+            out = [m for m in context_budget.fit(self.chat(), [], ctx_tokens, start=0.25, keep=0.25) if m["role"] == "tool"]
             self.assertEqual([int("removed" in m["content"]) for m in out[:3]], gone)
 
     def test_older_chat_becomes_memories_once(self):
@@ -129,6 +129,7 @@ class SpecScenario(Base):
         job.request = "Build a GGUF downloader: plan the tasks"
         job.project_id = projects.find_or_make("Downloader")
         job.start(job.request)
+        job.ctx = 20000                       # 50 outputs pass the 70% cut point, so a cut happens
         specs, run, fit = longmode.wrap(job, [], lambda n, a: "OUT-" + a["command"] + " " + "x" * 2000,
                                         lambda m, s: m)
         script = [("make_tasks", {"tasks": ["Design CLI", "Download", "Validate", "Resume"]}),

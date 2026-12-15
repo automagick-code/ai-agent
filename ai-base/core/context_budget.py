@@ -46,12 +46,14 @@ def _kind(name: str, content: str) -> int:
 
 
 def fit(messages: list, specs: list, ctx: int | None, start: float = 0.70, keep_first: bool = True,
-        summarize: Callable[[list], str] | None = None) -> list:
-    """start = how full (0-1) before it acts. keep_first keeps the original request (agent jobs).
+        summarize: Callable[[list], str] | None = None, keep: float = 0.15) -> list:
+    """start = how full (0-1) before it acts; keep = how full it is after one cut (0.15: 70% -> 15%).
+    A big, rare cut: the prompt's start changes, and is re-read, only once per cut.
+    keep_first keeps the original request (agent jobs).
     summarize turns the removed messages into short notes; without it they are just dropped."""
     if not ctx or estimate(messages, specs) < ctx * start:
         return messages
-    target = max(start - 0.2, 0.25)
+    target = min(max(keep, 0.05), start)
     results = [i for i, m in enumerate(messages) if m["role"] == "tool"]
     names = _calls(messages)
     messages = list(messages)

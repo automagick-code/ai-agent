@@ -33,6 +33,9 @@ CHAT = _shape(items={"type": "array", "maxItems": 6, "items": _shape(
 NOTES = _shape(notes={"type": "array", "maxItems": 6, "items": _shape(text=TEXT, source=TEXT, keywords=TEXT)})
 
 
+ASK_SECONDS = 120
+
+
 def asker(port: int):
     """A function (question, shape) -> answer, using the loaded model."""
     def ask(question: str, shape: dict) -> dict:
@@ -42,7 +45,7 @@ def asker(port: int):
         request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",
                                          data=json.dumps(body).encode(),
                                          headers={"Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(request, timeout=900) as response:
+        with urllib.request.urlopen(request, timeout=ASK_SECONDS) as response:
             return json.loads(json.loads(response.read())["choices"][0]["message"]["content"])
     return ask
 
@@ -128,15 +131,15 @@ def _chat_to_memory(job, messages: list) -> None:
             if str(note.get("text", "")).strip():
                 items.apply(job.file, dict(note, op="add", source="earlier chat"), job.goal_id)
         db.set_setting(key, " ".join(sorted(seen | set(fresh))))
-    except Exception:                  # asked again next time
-        pass
+    except Exception:                  # asked again with the next message, not at every step
+        job.chat_failed = True
 
 
 def before_cut(job, messages: list, specs: list) -> None:
     """When the context is nearly full, ask for notes on what is about to leave."""
     if not job.ask or not job.ctx or context_budget.estimate(messages, specs) < job.ctx * job.cut_at:
         return
-    if job.goal_id is not None:
+    if job.goal_id is not None and not getattr(job, "chat_failed", False):
         _chat_to_memory(job, messages)
     results = [m for m in messages if m["role"] == "tool"][:-context_budget.KEEP_RESULTS]
     fresh = [m for m in results if m.get("tool_call_id") not in job.noted

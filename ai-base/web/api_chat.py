@@ -42,6 +42,11 @@ def requests_get(app, req):
     return {"url": f"http://127.0.0.1:{port}/", "items": reqlog.log.items()}
 
 
+def request_one(app, req):
+    number = str(req["query"].get("id", ""))
+    return reqlog.log.one(int(number) if number.isdigit() else 0)
+
+
 def chats_get(app, req):
     return {"chats": chatstore.load(app.base)}
 
@@ -59,6 +64,7 @@ ROUTES = {
     ("GET", "/api/prompt"): prompt_get,
     ("POST", "/api/prompt"): prompt_post,
     ("GET", "/api/requests"): requests_get,
+    ("GET", "/api/requests/one"): request_one,
     ("GET", "/api/chats"): chats_get,
     ("POST", "/api/chats"): chats_post,
 }

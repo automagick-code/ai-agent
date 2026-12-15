@@ -1,12 +1,14 @@
 """Chat with the running llama-server (OpenAI-style streaming endpoint)."""
 from __future__ import annotations
 
+import contextlib
 import json
+import time
 import urllib.error
 import urllib.request
 from typing import Any, Iterator
 
-from . import lastsent
+from . import lastsent, live
 
 from . import usage
 
@@ -35,9 +37,13 @@ def stream_chat(port: int, messages: list[dict[str, str]], max_tokens: int | Non
     req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",
                                  data=json.dumps(body).encode("utf-8"),
                                  headers={"Content-Type": "application/json"}, method="POST")
+    started = time.monotonic()
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as response:
+        with contextlib.closing(live.lines(req, timeout)) as response:
             for raw in response:
+                if raw is None:
+                    yield live.status("Waiting for the model", time.monotonic() - started)
+                    continue
                 line = raw.decode("utf-8", "replace").strip()
                 if not line.startswith("data:"):
                     continue

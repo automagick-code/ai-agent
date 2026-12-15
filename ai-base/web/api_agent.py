@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from core import (agent_loop, agent_tools, approvals, chat, closing, context_budget, errors, goals, gpu, items, lastsent, lessons, permissions, projects, roles,
-                  runlog, steer, summarize, tasktree, unsloth, usage)
+                  runlog, steer, summarize, tasktree, transcript, unsloth, usage)
 from core.longmode import wrap as longmode_wrap
 
 
@@ -14,7 +14,8 @@ def _trim(app, port, ctx, tools: bool, max_tokens: int | None = None):
     if ctx:       # always leave room for the reply
         start = min(start, 1 - min(max_tokens or ctx // 8, ctx // 4) / ctx)
     summary = summarize.make(port, roles.read(app.base, "Compressor"), ctx) if s.get("trim_mode") == "summarize" else None
-    return lambda msgs, specs: context_budget.fit(msgs, specs, ctx, start, keep_first=tools, summarize=summary)
+    keep = min(max(int(s.get("trim_keep") or 15), 5), 60) / 100
+    return lambda msgs, specs: context_budget.fit(msgs, specs, ctx, start, keep_first=tools, summarize=summary, keep=keep)
 
 
 def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = ""):
@@ -55,7 +56,10 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         job_goal = lambda: lt.goal_id
         if last_user and not projects.of_goal(lt.goal_id) and (lt.goal_id is None or not lt.carry_on()):
             projects.choose(lt, last_user)
-        if last_user and (lt.needs_goal() or not (lt.state()["tasks"] or lt.carry_on())):
+        # a follow-up reopens this chat's goal; only a big new job after the old one is done starts a new one
+        fresh = lt.goal_id is None or ((lt.needs_goal() or not lt.state()["tasks"]) and lt.wants_list()
+                                       and not lt.carry_on())
+        if last_user and fresh:
             lt.start(last_user)
             goals.remember(app.base, chat_id, lt.goal_id)
         elif lt.project_id:
@@ -64,6 +68,13 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         specs, execute, fit = longmode_wrap(lt, specs, execute, fit)
 
     system = (roles.render(app) + "\n" + lessons.note(app.base, job, (lt.project_id or 0) if lt else None)).strip()
+    saved = transcript.load(app.base, chat_id, messages) if specs and chat_id and messages \
+        and messages[-1].get("role") == "user" else None
+    if saved:           # the full history from earlier replies, and the same start, so the cache is reused
+        system = saved[0] or system
+        messages = saved[1] + messages[-1:]
+    if lt:
+        lt.fresh_system = (roles.render(app) + "\n" + lessons.note(app.base, None, lt.project_id or 0)).strip()
     messages = ([{"role": "system", "content": system}] if system else []) + messages
 
     if not specs:
@@ -73,16 +84,38 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
 
     def listening():
         inbox = steer.open_for(chat_id)
+        said = ""                       # the reply's text after its last tool step
         try:
-            yield from loop(inbox)
+            for ev in loop(inbox):
+                if ev.get("type") == "tool":
+                    said = ""
+                elif ev.get("type") == "content":
+                    said += ev.get("text", "")
+                yield ev
         finally:
             steer.close(chat_id, inbox)
+            keep(said)
+
+    def keep(said: str) -> None:
+        """Save the whole history for the next message (a failed save must not break the reply)."""
+        if not chat_id:
+            return
+        try:
+            last = messages[-1] if messages else {}
+            if said.strip() and not (last.get("role") == "assistant" and not last.get("tool_calls")
+                                     and str(last.get("content", "")).strip() == said.strip()):
+                messages.append({"role": "assistant", "content": said.strip()})
+            head = messages[0] if messages and messages[0].get("role") == "system" else None
+            transcript.save(app.base, chat_id, str(head["content"]) if head else "",
+                            [m for m in messages if m is not head])
+        except Exception:
+            pass
 
     def loop(inbox):
         return agent_loop.run(port, messages, specs, execute, max_tokens,
                               gate=lambda n, a: None if n in ("make_tasks", "split_task", "finish_task", "use_project", "map_project") else agent_tools.gate(access, n, a),
                               ctx=ctx, fit=fit, unfinished=unfinished,
-                              rebuild=advanced, must_finish=must_finish, open_fix=open_fix, inbox=inbox)
+                              rebuild=advanced, must_finish=must_finish, open_fix=open_fix, inbox=inbox, keep=True)
 
     return runlog.record(app.base, messages, listening())
 

@@ -31,9 +31,14 @@ def sizes(body: dict) -> str:
 def text() -> str:
     if not _body:
         return "Nothing has been sent since the app started."
+    return render(_body)
+
+
+def render(body: dict) -> str:
+    """A whole request as readable text: every message and the tool names."""
     parts = []
-    for m in _body["messages"]:
+    for m in body["messages"]:
         calls = "".join(f"\n[calls {c['function']['name']} {c['function']['arguments']}]" for c in m.get("tool_calls", []))
         parts.append(f"===== {m.get('role')} =====\n{m.get('content') or ''}{calls}")
-    names = ", ".join(t["function"]["name"] for t in _body.get("tools", []))
-    return sizes(_body) + "\n\n" + "\n\n".join(parts) + f"\n\n===== tools offered =====\n{names or 'none'}"
+    names = ", ".join(t["function"]["name"] for t in body.get("tools", []))
+    return sizes(body) + "\n\n" + "\n\n".join(parts) + f"\n\n===== tools offered =====\n{names or 'none'}"

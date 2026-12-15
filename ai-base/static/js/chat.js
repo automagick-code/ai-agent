@@ -34,14 +34,20 @@ const active = () => chats.find((c) => c.id === activeId);
 async function loadRoles() {
   try {
     const r = await api("/api/roles");
-    $("roleSelect").replaceChildren(...r.roles.map((n) => h("option", { value: n, selected: n === r.current }, n)));
+    $("roleSelect").replaceChildren(...r.roles.map((n) => h("option", { value: n, selected: n === r.current }, n)),
+      h("option", { value: "\u0000edit" }, "Edit roles…"));
+    $("roleSelect").dataset.current = r.current;
   } catch { /* the page still works */ }
 }
 
 export async function init(showView) {
   nav = showView;
-  $("promptEdit").onclick = () => showView("chat-settings");
-  $("roleSelect").onchange = () => api("/api/roles", { name: $("roleSelect").value, select: true }).catch(() => {});
+  $("roleSelect").onchange = () => {
+    const sel = $("roleSelect");
+    if (sel.value === "\u0000edit") { sel.value = sel.dataset.current || ""; return showView("chat-settings"); }
+    sel.dataset.current = sel.value;
+    api("/api/roles", { name: sel.value, select: true }).catch(() => {});
+  };
   // while the model works: text in the box is sent to it; an empty box makes the button Stop
   $("composer").onsubmit = (e) => { e.preventDefault(); if (!busy) send(); else if ($("input").value.trim()) steer?.(); else abort?.abort(); };
   $("input").addEventListener("keydown", (e) => {
@@ -145,7 +151,7 @@ function node(m) {
   if (m.error) body.push(h("div", { class: "error" }, m.error));
   if (!body.length) body.push(h("div", { class: "muted" }, "…"));
   return h("div", { class: "msg " + m.role }, h("div", { class: "role" }, m.role === "user" ? "You" : "Model", m.tps ? h("span", { class: "muted" }, ` · ${m.tps.toFixed(1)} tok/s`) : "", clock(m.time)), body,
-    m.done ? h("div", { class: "done" }, "finished ", clock(m.done)) : "");
+    m.done ? h("div", { class: "done" }, (m.ended || "finished") + " ", clock(m.done)) : "");
 }
 
 function askCard(m) {
@@ -170,6 +176,21 @@ function renderMessages() {
   }
   box.replaceChildren(...c.messages.map(node));
   box.scrollTop = box.scrollHeight;
+}
+
+// What is happening right now, under the chat. Counts up so a silent wait is visible.
+let doing = "", since = 0, ticker = null;
+function show(text, busyNow) {
+  const line = $("liveStatus");
+  line.classList.toggle("busy", busyNow);
+  if (!busyNow) { clearInterval(ticker); ticker = null; doing = ""; line.textContent = text; return; }
+  if (text !== doing) { doing = text; since = Date.now(); }
+  const paint = () => {
+    const s = Math.round((Date.now() - since) / 1000);
+    line.textContent = doing + (s >= 2 ? ` · ${s}s` : "");
+  };
+  paint();
+  ticker ||= setInterval(paint, 1000);
 }
 
 async function send() {
@@ -215,9 +236,12 @@ async function send() {
     paintControls(currentServerState);
     saveChats();
   };
+  let ended = "Done";
+  show("Sent to the app", true);
   try {
     for await (const ev of sse("/api/chat", { messages: history, chat: c.id }, abort.signal)) {
       if (ev.type === "ping") continue;
+      if (ev.type === "status") { show(ev.text, true); continue; }
       if (ev.type === "usage") { showUsage(ev); if (ev.tps) reply.tps = ev.tps; continue; }
       if (ev.type === "approve") reply.ask = ev;
       else if (ev.type === "reasoning") { reply.thought ||= Date.now(); reply.reasoning += ev.text; }
@@ -227,15 +251,23 @@ async function send() {
         reply.error = "Stopped: the context is full. Type continue.";
       }
       else if (ev.type === "error") reply.error = ev.message;
+      if (ev.type === "approve") show("Waiting for you: press Allow or Deny", true);
+      else if (ev.type === "reasoning") show("Thinking", true);
+      else if (ev.type === "content") show("Writing the reply", true);
+      else if (ev.type === "tool") show(`Finished ${ev.name}`, true);
       repaint(ev.type === "approve" || ev.type === "error");
     }
   } catch (e) {
     if (e.name !== "AbortError") reply.error = e.message;
+    else ended = "Stopped by you";
   } finally {
     busy = false;
     abort = null;
     steer = null;
     delete reply.ask;
+    if (reply.error) ended = "Stopped with an error";
+    reply.ended = ended;
+    show(ended, false);
     reply.done = Date.now();
     if (!reply.content && !reply.reasoning && !reply.error && !reply.tools) reply.content = "(no reply)";
     saveChats();
