@@ -1,15 +1,12 @@
 """The agent's tools: files, delete, terminal, web. Descriptions are short to save context."""
 from __future__ import annotations
 
-import shutil
-import time
 from pathlib import Path
 
-from . import agent_web, clipboard, danger, recycle, shell
+from . import agent_web, checks, clipboard, danger, dbview, recycle, shell, textfile
 from .permissions import Access
 
-LIMIT = 12_000          # most characters a file or web tool hands back
-SKIP = {".git", ".backup", ".trash", "__pycache__", "node_modules", "python3152", "Models", "runtime", "_old", "_ready"}
+LIMIT = 12_000          # most characters a web or list tool hands back (files: see textfile.py)
 
 
 def _spec(action: str, tool: str, about: str, required: str, /, **props: str) -> tuple:
@@ -20,19 +17,29 @@ def _spec(action: str, tool: str, about: str, required: str, /, **props: str) ->
 
 SPECS = [
     _spec("read", "list_folder", "List a folder.", "path", path="string"),
-    _spec("read", "read_file", "Read a text file from start_line.", "path", path="string", start_line="integer"),
-    _spec("read", "search_files", "Find lines containing text, in a file or folder.", "text", text="string", path="string"),
+    _spec("read", "read_file", "Read a text file, with line numbers. start_line and end_line: only that part.", "path",
+          path="string", start_line="integer", end_line="integer"),
+    _spec("read", "search_files", "Find where something is written: gives file, line number and line. Use this first, not "
+          "findstr or a script. text: the exact text, or a pattern such as save|load. path: a file or folder. files: only "
+          "these, e.g. *.py,*.js. around: lines to show before and after each match (0-10).", "text",
+          text="string", path="string", files="string", around="integer"),
+    _spec("read", "query_database", "Look inside a SQLite .db file (read only). Use this, not a script. Without sql: all "
+          "tables and columns. With sql: one SELECT; every value comes with its column's real name.", "path",
+          path="string", sql="string"),
     _spec("read", "code", "Understand a project's code without reading whole files. op: map (overview), find (where name is), "
           "show (one function's text), outline (path: what is in a file), callers (who uses name), trace (what name leads "
           "to, depth 1-6), impact (what may break if name changes, and its tests), live (RUN path, a Python script or test "
           "file, and list the functions that really ran; name: only under this function; test: one test; args: for the "
           "script). name: function, Class.method, file.py:function or a web address.",
           "op", op="string", name="string", path="string", depth="integer", test="string", args="string"),
-    _spec("change", "write_file", "Create or replace a text file.", "path content", path="string", content="string"),
-    _spec("change", "edit_file", "Replace old_text (must occur once) with new_text.",
+    _spec("change", "write_file", "Create a text file, or replace a whole one. To change part of a file use edit_file.", "path content", path="string", content="string"),
+    _spec("change", "edit_file", "Change part of a file: old_text (copied from the file, only one place) becomes new_text. "
+          "Shows the result and checks the syntax.",
           "path old_text new_text", path="string", old_text="string", new_text="string"),
     _spec("delete", "delete", "Delete a file or folder (to Recycle Bin).", "path", path="string"),
-    _spec("run", "run_command", "Run a Windows cmd command. cwd is optional.", "command", command="string", cwd="string"),
+    _spec("run", "run_command", "Run a Windows cmd command: programs, tests, git. Not for "
+          "finding, reading or changing text or looking in a database: the other tools do that without quoting trouble. "
+          "Python longer than one short line: write_file a .py file, then run it. cwd is optional.", "command", command="string", cwd="string"),
     _spec("run", "copy_to_clipboard", "Put text on the user's Windows clipboard.", "text", text="string"),
     _spec("run", "read_clipboard", "Read the text on the user's Windows clipboard.", ""),
     _spec("web", "web_search", "Search the web.", "query", query="string"),
@@ -93,45 +100,23 @@ def gate(access: Access, name: str, args: dict) -> dict | None:
     return {"summary": f"Wants to use {name}", "detail": str(args)[:800]} if ask else None
 
 
-def _text(path: Path) -> str:
-    if path.stat().st_size > 5_000_000:
-        raise ValueError("That file is too big to read.")
-    data = path.read_bytes()
-    if b"\0" in data[:4096]:
-        raise ValueError("That is not a text file.")
-    return data.decode("utf-8", "replace")
+def _there(access: Access, path: Path) -> Path:
+    if not path.exists():
+        raise ValueError(textfile.missing(access, path))
+    return path
 
 
-def _save(access: Access, path: Path, content: str) -> str:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(content.encode("utf-8"))
-    return f"Saved {path} ({len(content)} characters)."
-
-
-def _files(folder: Path):
-    if folder.is_file():
-        yield folder
-        return
-    for child in sorted(folder.iterdir()):
-        if child.is_symlink() or child.name in SKIP:
-            continue
+def _save(path: Path, content: str) -> str:
+    before = None
+    if path.is_file():
         try:
-            yield from _files(child)
-        except OSError:
-            continue
-
-
-def _search(folder: Path, text: str) -> str:
-    found, started = [], time.monotonic()
-    for path in _files(folder):
-        try:
-            lines = _text(path).splitlines()
+            before = textfile.load(path)[0]
         except (ValueError, OSError):
-            continue
-        found += [f"{path}:{n}: {line.strip()[:200]}" for n, line in enumerate(lines, 1) if text.lower() in line.lower()]
-        if len(found) >= 60 or time.monotonic() - started > 30:
-            break
-    return "\n".join(found[:60]) or "No matches."
+            pass
+    textfile.save(path, content)
+    said = f"Saved {path} ({len(content)} characters, {len(textfile.rows(content))} lines"
+    said += f"; it had {len(textfile.rows(before))} lines before)." if before is not None else ")."
+    return said + checks.syntax(path, content, before)
 
 
 def run(access: Access, name: str, args: dict) -> str:
@@ -153,28 +138,30 @@ def run(access: Access, name: str, args: dict) -> str:
         if name == "run_command":
             return shell.run(str(args["command"]), access.resolve(args.get("cwd") or "."))
         if name == "search_files":
-            return _search(access.resolve(args.get("path") or "."), str(args["text"]))[:LIMIT]
+            return textfile.search(access, _there(access, access.resolve(args.get("path") or ".")), str(args["text"]),
+                                   args.get("files") or "", args.get("around") or 0)
+        if name == "query_database":
+            return dbview.look(_there(access, access.resolve(args["path"])), args.get("sql") or "")
         if name == "delete":
             path = access.writable(args["path"])
-            if not path.exists():
-                raise ValueError(f"{path} does not exist.")
+            _there(access, path)
             return f"{path} {recycle.recycle(path)}."
         path = access.writable(args["path"]) if ACTION.get(name) == "change" else access.resolve(args["path"])
-        if name == "list_folder":
-            return "\n".join(p.name + ("/" if p.is_dir() else "") for p in sorted(path.iterdir()))[:LIMIT] or "(empty)"
-        if name == "read_file":
-            lines = _text(path).splitlines(keepends=True)
-            start = max(int(args.get("start_line") or 1), 1)
-            body = "".join(lines[start - 1:])
-            more = f"\n[cut off. {len(lines)} lines total; use start_line or search_files]" if len(body) > LIMIT else ""
-            return (body[:LIMIT] + more) or "(empty)"
         if name == "write_file":
-            return _save(access, path, str(args["content"]))
-        old, new, text = str(args["old_text"]), str(args["new_text"]), _text(path)
-        if "\r\n" in text:
-            old, new = old.replace("\r\n", "\n").replace("\n", "\r\n"), new.replace("\r\n", "\n").replace("\n", "\r\n")
-        if not old or text.count(old) != 1:
-            raise ValueError(f"old_text must appear exactly once; it appears {text.count(old) if old else 0} times.")
-        return _save(access, path, text.replace(old, new))
+            return _save(path, str(args["content"]))
+        _there(access, path)
+        if name == "list_folder":
+            if path.is_file():
+                raise ValueError(f"{path} is a file. Use read_file.")
+            return "\n".join(p.name + ("/" if p.is_dir() else "") for p in sorted(path.iterdir()))[:LIMIT] or "(empty)"
+        if path.is_dir():
+            raise ValueError(f"{path} is a folder. Use list_folder.")
+        if name == "read_file":
+            return textfile.read(path, args.get("start_line"), args.get("end_line"))
+        if name != "edit_file":
+            raise ValueError(f"There is no tool called {name}.")
+        before, made, encoding, said = textfile.edit(path, str(args["old_text"]), str(args["new_text"]))
+        textfile.save(path, made, encoding)
+        return f"Saved {path}.{said}" + checks.syntax(path, made, before)
     except KeyError as exc:
         raise ValueError(f"Missing argument: {exc.args[0]}") from exc

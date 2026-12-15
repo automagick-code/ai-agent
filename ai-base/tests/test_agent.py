@@ -78,7 +78,7 @@ class AgentTests(unittest.TestCase):
         self.access.modes["change"] = "off"
         with self.assertRaises(ValueError):
             self.gate("write_file", path="a", content="")
-        self.assertNotIn("write_file", json.dumps(agent_tools.specs(self.access.modes)))
+        self.assertNotIn("write_file", [s["function"]["name"] for s in agent_tools.specs(self.access.modes)])
 
     def test_commands(self):
         (self.root / "wipe.py").write_text("import shutil\nshutil.rmtree('x')\n")

@@ -134,11 +134,12 @@ def show(graph, name: str) -> str:
     """The text of one function only."""
     key = one(graph, name)
     d = graph.defs[key]
-    text = (graph.root / d["file"]).read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    text = (graph.root / d["file"]).read_text(encoding="utf-8-sig", errors="replace").split("\n")
     body = text[d["line"] - 1:d["end"]]
     kept = body[:260]
     more = f"\n[{len(body) - 260} more lines: read_file {d['file']} from line {d['line'] + 260}]" if len(body) > 260 else ""
-    return f"{d['file']} lines {d['line']}-{d['end']}\n" + "\n".join(kept) + more
+    return f"{d['file']} lines {d['line']}-{d['end']} (the number and | are not in the file)\n" + "\n".join(
+        f"{n}| {line}" for n, line in enumerate(kept, d["line"])) + more
 
 
 def file_named(graph, path: str) -> str:

@@ -175,7 +175,9 @@ def init_schema() -> None:
                 created_at TEXT
             );
 
-            INSERT OR REPLACE INTO schema_version (version) VALUES (1);
+            -- one row only (older versions added one at every start)
+            DELETE FROM schema_version WHERE rowid > (SELECT min(rowid) FROM schema_version);
+            INSERT INTO schema_version (version) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM schema_version);
         """)
         # Databases made before continuations had a goal_id column.
         if "goal_id" not in [r[1] for r in db.execute("PRAGMA table_info(continuations)")]:

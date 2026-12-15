@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, approvals, chat, closing, context_budget, errors, goals, gpu, items, lastsent, lessons, permissions, projects, roles,
-                  runlog, steer, summarize, tasktree, toolkit, transcript, unsloth, usage)
+from core import (agent_loop, agent_tools, approvals, chat, checks, closing, context_budget, errors, goals, gpu, items, lastsent, lessons, permissions, projects, roles,
+                  runlog, steer, summarize, tasktree, toolkit, transcript, undo, unsloth, usage)
 from core.code import tool as code_tool
 from core.longmode import wrap as longmode_wrap
 
@@ -35,6 +35,8 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     job_goal = lambda: None
 
     lt = None
+    undo.tidy(app.base)
+    changes = undo.Changes(app.base, chat_id)
 
     def execute(name: str, args: dict) -> str:
         folder = projects.folder(lt)
@@ -44,7 +46,12 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
             return items.apply(app.base, args, job_goal())
         if name == "remember":
             return lessons.remember(app.base, args)
-        result = agent_tools.run(access, name, args)
+        if name in agent_loop.CHANGES and args.get("path"):
+            with changes.watch(access.writable(args["path"])):
+                return _with_map(name, args, agent_tools.run(access, name, args), folder)
+        return _with_map(name, args, agent_tools.run(access, name, args), folder)
+
+    def _with_map(name: str, args: dict, result: str, folder) -> str:
         if kit.mode != "off" and name in ("read_file", "search_files", "edit_file") and toolkit.touches_code(name, args):
             result += code_tool.first_map(app.base, access, args, folder, messages)
         return result
@@ -79,7 +86,8 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         and messages[-1].get("role") == "user" else None
     if saved:           # the full history from earlier replies, and the same start, so the cache is reused
         system = saved[0] or system
-        messages = saved[1] + messages[-1:]
+        undone = undo.news(app.base, chat_id)
+        messages = saved[1] + ([{"role": "user", "content": undone}] if undone else []) + messages[-1:]
     if lt:
         lt.fresh_system = (roles.render(app) + "\n" + lessons.note(app.base, None, lt.project_id or 0)).strip()
     messages = ([{"role": "system", "content": system}] if system else []) + messages
@@ -99,6 +107,8 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
                 elif ev.get("type") == "content":
                     said += ev.get("text", "")
                 yield ev
+                if ev.get("type") == "tool" and ev.get("name") in agent_loop.CHANGES and changes.event():
+                    yield changes.event()
         finally:
             steer.close(chat_id, inbox)
             keep(said)
@@ -125,12 +135,15 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
             args = code_tool.live_args(access, args, projects.folder(lt))
         return agent_tools.gate(access, name, args)
 
+    checker = checks.Checker(app.base, access, projects.folder(lt) or None,
+                             on=permissions.check_edits(app.settings.load()))
+
     def loop(inbox):
         return agent_loop.run(port, messages, specs, execute, max_tokens,
                               gate=gate,
                               ctx=ctx, fit=fit, unfinished=unfinished,
                               rebuild=advanced, must_finish=must_finish, open_fix=open_fix, inbox=inbox, keep=True,
-                              quiet=errors.no_saving(job))
+                              quiet=errors.no_saving(job), checks=checker)
 
     return runlog.record(app.base, messages, listening())
 
@@ -195,10 +208,19 @@ def approve(app, req):
     return {"ok": True}
 
 
+def undo_post(app, req):
+    """The Undo link under a reply, and "Put back" after it."""
+    chat_id = str(req["body"].get("chat", ""))
+    if steer.busy(chat_id):
+        raise ValueError("The model is still working in this chat. Stop it first, then undo.")
+    return undo.switch(app.base, chat_id, str(req["body"].get("id", "")), req["body"].get("back") is not False)
+
+
 def options_get(app, req):
     access = permissions.Access(app)
     return {"permissions": access.modes, "any_folder": access.any, "folders": [str(r) for r in access.roots],
             "coding_help": toolkit.mode(app.settings.load()),
+            "check_edits": permissions.check_edits(app.settings.load()),
             "long_task": app.settings.load().get("long_task") is True}
 
 
@@ -214,6 +236,8 @@ def options_post(app, req):
         app.settings.update(any_folder=body["any_folder"] is True)
     if body.get("coding_help") in toolkit.MODES:
         app.settings.update(coding_help=body["coding_help"])
+    if "check_edits" in body:
+        app.settings.update(check_edits=body["check_edits"] is True)
     if "long_task" in body:
         app.settings.update(long_task=body["long_task"] is True)
     if isinstance(body.get("permissions"), dict):
@@ -226,5 +250,5 @@ ROUTES = {
     ("GET", "/api/goal"): goal_get, ("POST", "/api/goal/new"): goal_new,
     ("POST", "/api/goal/project"): goal_project,
     ("GET", "/api/goals"): goal_list, ("POST", "/api/goal/resume"): goal_resume, ("GET", "/api/lastsent"): last_sent,("GET", "/api/agent/options"): options_get, ("POST", "/api/agent/options"): options_post,
-          ("POST", "/api/agent/approve"): approve,
+          ("POST", "/api/agent/approve"): approve, ("POST", "/api/undo"): undo_post,
           ("POST", "/api/unsloth-import"): unsloth_import}

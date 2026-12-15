@@ -74,7 +74,7 @@ class Lookups(Base):
         self.assertIn("tests/test_store.py", said)
 
     def test_show_outline_and_helpful_errors(self):
-        self.assertEqual(self.ask(op="show", name="check").splitlines()[0], "app/store.py lines 7-9")
+        self.assertEqual(self.ask(op="show", name="check").splitlines()[0], "app/store.py lines 7-9 (the number and | are not in the file)")
         self.assertIn("Is it fine?", self.ask(op="outline", path="store.py"))
         self.assertIn("Close names: check", self.ask(op="show", name="chek"))         # an answer, not an error
         with self.assertRaisesRegex(ValueError, "op must be one of"):

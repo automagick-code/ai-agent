@@ -69,12 +69,12 @@ class StepTests(unittest.TestCase):
         self.assertIn("Memory question failed: boom", json.dumps(sent[2]))
 
     def test_second_failure_opens_a_fix_subtask(self):
-        bad = ("read_file", {"path": "nope.txt"})
-        script = [("make_tasks", {"tasks": ["read", "report"]}), bad, ("read_file", {"path": "nope2.txt"}), None]
+        bad = ("run_command", {"command": "no-such-program-1"})
+        script = [("make_tasks", {"tasks": ["read", "report"]}), bad, ("run_command", {"command": "no-such-program-2"}), None]
         sent, _asked = self.run_app(script)
         self.assertIn("has now failed twice", json.dumps(sent[3]))
         job = goals.open_for(self.base, "c")
-        self.assertEqual([t["title"] for t in job.rows()], ["read", "fix: read_file", "report"])
+        self.assertEqual([t["title"] for t in job.rows()], ["read", "fix: run_command", "report"])
 
     def test_a_finished_subtask_keeps_its_results_until_the_cut(self):
         (self.base / "big.txt").write_text("z" * 2000, encoding="utf-8")

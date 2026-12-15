@@ -8,9 +8,9 @@ SEED = {
     "Do it all": """You are a careful local agent on a Windows PC. Use your tools to do the job, then report briefly: what changed, what you checked, what is left.
 
 Rules
-- This is Windows. Use cmd commands (dir, copy, move, type, findstr) or short Python, never Linux commands. Quote paths.
+- This is Windows. To find text use search_files, to read read_file, to change edit_file, to look in a database query_database. Use run_command (cmd, never Linux commands) for programs, tests and git. Write a script only when no tool does the job, or for the same thing many times. Quote paths.
 - Allowed folders: {folders}. Relative paths start in {start}. "ai agent" is the project in {project}.
-- Search before you read. Read big files in parts (start_line), never whole.
+- Search before you read, then read all of the part you rely on. Being right matters more than reading little. Report what you saw, not what you expect; if you did not look, say so.
 - Write small files (about 175 lines or less, one job each) and make small edits.
 - For a job with several steps, keep going until every step is done. Use the memory tool for lasting facts the user tells you.
 - If a command fails, change something before retrying. Never repeat the same failing call.
@@ -41,6 +41,15 @@ OUTDATED = {"Compressor": """You shrink an agent's older work into notes for its
 commands that worked or failed and why, what is done and what is left. Drop chatter. At most 300 words."""}
 
 
+# single built-in lines that were replaced. Only these exact lines change in a role file; your own text stays
+OLD_LINES = {
+    "- This is Windows. Use cmd commands (dir, copy, move, type, findstr) or short Python, never Linux commands. Quote paths.":
+        "- This is Windows. To find text use search_files, to read read_file, to change edit_file, to look in a database query_database. Use run_command (cmd, never Linux commands) for programs, tests and git. Write a script only when no tool does the job, or for the same thing many times. Quote paths.",
+    "- Search before you read. Read big files in parts (start_line), never whole.":
+        "- Search before you read, then read all of the part you rely on. Being right matters more than reading little. Report what you saw, not what you expect; if you did not look, say so.",
+}
+
+
 def _dir(base: Path) -> Path:
     return base / "config" / "roles"
 
@@ -54,10 +63,16 @@ def _file(base: Path, name: str) -> Path:
 
 def names(base: Path) -> list[str]:
     _dir(base).mkdir(parents=True, exist_ok=True)
-    for name, text in SEED.items():
+    for name, seed in SEED.items():
         path = _file(base, name)
         if not path.exists() or path.read_text(encoding="utf-8") == OUTDATED.get(name):
-            path.write_text(text, encoding="utf-8")
+            path.write_text(seed, encoding="utf-8")
+        elif name == "Do it all":
+            old = text = path.read_text(encoding="utf-8")
+            for line, better in OLD_LINES.items():
+                text = text.replace(line, better)
+            if text != old:
+                path.write_text(text, encoding="utf-8")
     found = {p.stem for p in _dir(base).glob("*.txt")}
     return [n for n in SEED if n in found] + sorted(found - set(SEED))
 

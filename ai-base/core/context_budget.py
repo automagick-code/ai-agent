@@ -42,7 +42,7 @@ def _kind(name: str, content: str) -> int:
     """How early an old result goes: 0 a failed try, 1 something that can be read again, 2 the rest."""
     if content.startswith("ERROR") or (content.startswith("exit code ") and not content.startswith("exit code 0")):
         return 0
-    return 1 if name.startswith(("read_file", "list_folder", "search_files", "web_", "code")) else 2
+    return 1 if name.startswith(("read_file", "list_folder", "search_files", "query_database", "web_", "code")) else 2
 
 
 def fit(messages: list, specs: list, ctx: int | None, start: float = 0.70, keep_first: bool = True,

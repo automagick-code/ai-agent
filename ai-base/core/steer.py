@@ -40,3 +40,9 @@ def add(chat_id: str, text: str) -> bool:
         if box:
             box._notes.append(text)
     return box is not None
+
+
+def busy(chat_id: str) -> bool:
+    """Is a reply being made in this chat?"""
+    with _lock:
+        return chat_id in _open

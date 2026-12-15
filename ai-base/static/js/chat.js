@@ -150,7 +150,29 @@ function node(m) {
   if (m.error) body.push(h("div", { class: "error" }, m.error));
   if (!body.length) body.push(h("div", { class: "muted" }, "…"));
   return h("div", { class: "msg " + m.role }, h("div", { class: "role" }, m.role === "user" ? "You" : "Model", m.tps ? h("span", { class: "muted" }, ` · ${m.tps.toFixed(1)} tok/s`) : "", clock(m.time)), body,
+    m.changed ? changedLine(m) : "",
     m.done ? h("div", { class: "done" }, (m.ended || "finished") + " ", clock(m.done)) : "");
+}
+
+// Under a reply that changed files: which ones, and a link that puts them back (and forth).
+function changedLine(m) {
+  const n = m.changed.files.length;
+  const names = m.changed.files.map((f) => f.split(/[\\/]/).pop());
+  const line = h("div", { class: "changed-line", title: m.changed.files.join("\n") });
+  const flip = async () => {
+    const chat = chats.find((c) => c.messages.includes(m));
+    try {
+      const out = await api("/api/undo", { chat: chat?.id || "", id: m.changed.id, back: !m.undone });
+      m.undone = out.undone;
+      m.undoNote = out.left.join("; ");
+    } catch (e) { m.undoNote = e.message; }
+    saveChats();
+    line.replaceWith(changedLine(m));
+  };
+  line.append(`${m.undone ? "Undone" : "Changed"} ${n} file${n === 1 ? "" : "s"}: ${names.slice(0, 4).join(", ")}${n > 4 ? "…" : ""} `,
+    m.done ? h("button", { type: "button", class: "link", onclick: flip }, m.undone ? "Put back" : "Undo") : "");
+  if (m.undoNote) line.append(h("div", { class: "warn" }, m.undoNote));
+  return line;
 }
 
 function askCard(m) {
@@ -245,7 +267,8 @@ async function send() {
       if (ev.type === "approve") reply.ask = ev;
       else if (ev.type === "reasoning") { reply.thought ||= Date.now(); reply.reasoning += ev.text; }
       else if (ev.type === "content") reply.content += ev.text;
-      else if (ev.type === "tool") (reply.tools ||= []).push({ ...ev, time: Date.now() });
+      else if (ev.type === "changed") reply.changed = ev;
+      else if (ev.type === "tool" || ev.type === "checked") (reply.tools ||= []).push({ ...ev, time: Date.now() });
       else if (ev.type === "finish" && ev.reason === "length") {
         reply.error = "Stopped: the context is full. Type continue.";
       }

@@ -4,7 +4,7 @@ from __future__ import annotations
 from agent_memory import context, continuation, tasks
 
 
-def checkpoint(job, name: str, args: dict, ok: bool) -> None:
+def checkpoint(job, name: str, args: dict, ok: bool, how: str = "") -> None:
     """Write down where we are after every step, before old steps can be dropped."""
     if job.goal_id is None:
         return
@@ -19,7 +19,7 @@ def checkpoint(job, name: str, args: dict, ok: bool) -> None:
     detail = str(args.get("path") or args.get("command") or args.get("query") or args.get("url") or "")[:120]
     continuation.continuation_write(
         active["id"], active["title"], important_files=files,
-        next_action=f"last step was {name} {detail} ({'ok' if ok else 'FAILED'}); carry on from there")
+        next_action=f"last step was {name} {detail} ({how or ('ok' if ok else 'FAILED')}); carry on from there")
 
 def extra(job) -> list:
     """Where we left off (from the continuation record)."""

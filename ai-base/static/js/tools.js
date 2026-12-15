@@ -36,6 +36,13 @@ function draw(data, error = "") {
       type: "button", class: "pill" + (data.coding_help === mode ? " selected" : ""),
       onclick: () => save({ coding_help: mode }),
     }, label))));
+  const checking = h("div", { class: "perm-row" },
+    h("div", {}, h("b", {}, "Check changes"), h("div", { class: "muted small" },
+      "Runs the project's tests before and after the model changes code. If it broke something, it has to fix it.")),
+    h("div", { class: "pill-group" }, [[true, "On"], [false, "Off"]].map(([on, label]) => h("button", {
+      type: "button", class: "pill" + (data.check_edits === on ? " selected" : ""),
+      onclick: () => save({ check_edits: on }),
+    }, label))));
   const anyBox = h("input", { type: "checkbox" });
   anyBox.checked = data.any_folder;
   anyBox.onchange = () => save({ any_folder: anyBox.checked });
@@ -54,7 +61,7 @@ function draw(data, error = "") {
     data.folders.length > 1 ? h("button", { class: "link", type: "button", title: "Remove", onclick: () => save({ folders: data.folders.filter((x) => x !== f) }) }, "✕") : ""));
   page.replaceChildren(h("h1", {}, "Permissions"), message, h("div", { class: "perm-card" }, rows),
     h("p", { class: "muted small" }, "Clearly dangerous commands always ask. This catches mistakes, not every trick."),
-    h("h1", {}, "Toolkits"), h("div", { class: "perm-card" }, coding),
+    h("h1", {}, "Toolkits"), h("div", { class: "perm-card" }, coding, checking),
     h("h1", {}, "Folders"),
     h("div", { class: "perm-card" }, folders,
       h("div", { class: "row" }, h("button", { class: "btn small", type: "button", onclick: add }, "＋ Add folder…"),

@@ -13,6 +13,11 @@ def modes(settings: dict) -> dict:
     return {a: saved.get(a) if saved.get(a) in MODES else DEFAULTS[a] for a in ACTIONS}
 
 
+def check_edits(settings: dict) -> bool:
+    """Run a project's tests after the model changed its code? On unless switched off."""
+    return settings.get("check_edits") is not False
+
+
 def default_folder(base: Path) -> Path:
     """The project that holds this app, so "ai agent" works without being told."""
     return base.parent if (base.parent / "AGENTS.md").is_file() else Path.home() / "AgentWork"

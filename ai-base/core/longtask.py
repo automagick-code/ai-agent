@@ -62,12 +62,13 @@ class LongTask:
         return {"goal": self._goal_title, "tasks": self.rows()}
 
     def checkpoint(self, name: str, args: dict, ok: bool, result: str = "") -> None:
-        longmemory.checkpoint(self, name, args, ok)
+        gone = ok and str(result).startswith("There is no file or folder ")
+        longmemory.checkpoint(self, name, args, ok, "not there" if gone else "")
         if self._goal_id is None:
             return
         active = tasks.get_active(self._goal_id)
         what = str(args.get("path") or args.get("command") or args.get("query") or args.get("url") or "")[:100]
-        summary = f"{name} {what}: " + ("ok" if ok else "FAILED " + " ".join(str(result).split())[:120])
+        summary = f"{name} {what}: " + ("not there" if gone else "ok" if ok else "FAILED " + " ".join(str(result).split())[:120])
         events.log_event("tool_result" if ok else "error", str(result), goal_id=self._goal_id,
                          task_id=active["id"] if active else None, summary=summary)
 
