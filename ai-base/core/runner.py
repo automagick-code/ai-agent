@@ -1,0 +1,218 @@
+"""Runs the agent's tool calls for one reply: learned fixes, settings, permissions, copies for Undo, a clear answer, and learning."""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+from . import agent_tools, cards, errors, important, learn, policy, recipes, shell, textfile, toolbox, undo, watch
+from .policy import NotRun
+
+_ran: dict[str, dict] = {}           # chat -> command -> what happened then
+
+
+def _ago(seconds: float) -> str:
+    return f"{int(seconds)} seconds" if seconds < 90 else f"{int(seconds / 60)} minutes" if seconds < 5400 else f"{int(seconds / 3600)} hours"
+
+
+class Runner:
+    """project: a function, because a chat can move to another project in the middle. folder too."""
+
+    def __init__(self, base: Path, access, changes, ask=None, project=None, folder=None, goal=None, quiet: bool = False, calls: int = 0) -> None:
+        self.base, self.access, self.changes, self.opt = base, access, changes, access.opt
+        self.project, self.folder = project or (lambda: None), folder or (lambda: "")
+        self.number, self.state, self.notes = calls, "", []
+        cards.open_db(base)
+        self.learner = learn.Learner(base, self.opt, ask, None, access.chat_id, goal, "", quiet)
+        self.checker = None                       # set by api_agent: the project's tests
+
+    # ---------- before ----------
+    def prepare(self, name: str, args: dict) -> tuple[dict, list, dict]:
+        """A command as it will really run: with the card's settings and automatic fixes."""
+        card = cards.merged(name, self.project())
+        args, use = dict(args), card["with"]
+        if name != "run_command":
+            return args, [], {}
+        command, used, keep = cards.fix(str(args.get("command") or ""), card["fixes"])
+        args["command"] = command
+        for part in ("cwd", "seconds"):
+            if use.get(part) and not args.get(part):
+                args[part] = use[part]
+        args["env"] = {**(use.get("env") or {}), **(args.get("env") if isinstance(args.get("env"), dict) else {})}
+        args["path"] = [*(args.get("path") if isinstance(args.get("path"), list) else [args["path"]] if args.get("path") else []), *(use.get("path") or [])]
+        return args, used, keep
+
+    def gate(self, name: str, args: dict):
+        if name == "tool":
+            call = toolbox.under(self.base, self.opt, args, self.project(), self.folder())
+            question = self.gate("run_command", call) if call else None
+            if not question and "ask" in (self.opt("tool.tool"), self.opt(f"tool.{args.get('name')}") if args.get("op") == "use" else ""):
+                verdict = policy.Verdict()
+                verdict.add("ask", f"use its own tool {args.get('name') or ''}", str((call or args).get("command") or args)[:800])
+                return policy.settle(self.access, name, args, verdict)
+            return question
+        return agent_tools.gate(self.access, name, self.prepare(name, args)[0])
+
+    # ---------- the call ----------
+    def execute(self, name: str, args: dict) -> str:
+        self.state, self.notes = "", []
+        cards.check_limits(name, args, self.project())
+        if name == "run_command":
+            return self._command(args)
+        if name == "tool":
+            return self._tool(args)
+        if name == "program":
+            said = shell.program(args.get("op"), args.get("number"), args.get("seconds"))
+            self.state = said.state
+            return said
+        if name == "undo":
+            return self._undo(args)
+        if name == "delete":
+            path = self.access.writable(args["path"])
+            said = agent_tools.run(self.access, name, args)
+            if self.access.last_trash:
+                self.changes.deleted(path, at=self.access.last_trash)
+                self.changes.close()
+            self.access.made(gone=[path])
+            important.forget()
+            return said
+        if name in ("write_file", "edit_file") and args.get("path"):
+            path = self.access.writable(args["path"])
+            new = not path.exists()
+            with self.changes.watch(path):
+                said = agent_tools.run(self.access, name, args)
+            if new:
+                self.access.made([path])
+            return said
+        return agent_tools.run(self.access, name, args)
+
+    def _command(self, given: dict) -> str:
+        args, used, keep = self.prepare("run_command", given)
+        command, cwd = str(args.get("command") or ""), self.access.resolve(args.get("cwd") or ".")
+        key, earlier = f"{cwd}|{command}", _ran.setdefault(self.access.chat_id, {})
+        before = earlier.get(key)
+        looking = watch.Watch(self.access, command, cwd) if self.opt("keep.watch") else None
+        if looking:
+            looking.start()
+        failed, files, lists = None, "", {}
+        try:
+            said = shell.run(command, cwd, args.get("seconds"), self.opt, args["env"], args["path"], args.get("background") is True)
+            self.state = said.state
+            text = cards.cut(str(said), keep)
+        except ValueError as exc:
+            failed, text = exc, cards.cut(str(exc), keep)
+        finally:
+            if looking:
+                files, lists = looking.finish(self.changes)
+        if lists.get("gone"):
+            important.forget()
+        if self.checker:
+            for path in [*lists.get("made", []), *lists.get("changed", [])][:200]:
+                self.checker.by_command(Path(path))
+        parts = [text]
+        if files:
+            parts.append(f"[{files}]")
+        if used:
+            parts.append("[Automatic fix used, so this ran: " + command[:400] + "]")
+        if before and self.opt("answers.repeat"):
+            parts.append(f"[You ran exactly this before: call {before['call']}, {_ago(time.time() - before['time'])} ago. Then it {before['how']}. {before['files']}]")
+        if not failed and text == "(done, no output)" and files and not any(lists.get(k) for k in ("made", "changed", "gone")):
+            parts.append("[It ended well, said nothing and changed no files. If you expected something, check it another way.]")
+        earlier[key] = {"call": self.number + 1, "time": time.time(), "how": "FAILED" if failed else "WORKED", "files": files}
+        said = "\n".join(parts)
+        if failed:
+            raise ValueError(said)
+        return said
+
+    def _tool(self, args: dict) -> str:
+        op, project, folder = str(args.get("op") or "find").lower(), self.project(), self.folder()
+        args = dict(args, op=op)
+        if op == "find":
+            return toolbox.find(self.opt, project, str(args.get("text") or args.get("name") or ""))
+        if op == "look":
+            return toolbox.look(self.opt, project, str(args.get("name") or ""))
+        if op == "undo":
+            return toolbox.undo(args, project)
+        if op == "use":
+            name, call = str(args.get("name")), toolbox.under(self.base, self.opt, args, project, folder)
+            try:
+                said = self._command(call)
+            except ValueError as exc:
+                self.notes += cards.note_call(name, args.get("inputs") or {}, False, str(exc), project, self.access.chat_id, self.opt)
+                raise
+            self.notes += cards.note_call(name, args.get("inputs") or {}, True, "", project, self.access.chat_id, self.opt)
+            return said
+        if op == "change":
+            return toolbox.change(self.base, self.opt, args, project, folder)
+        if op != "make":
+            raise ValueError("op is find, look, use, make, change or undo.")
+        kind = "script" if args.get("code") else "recipe"
+        recipes.check_name(args.get("name"), toolbox.builtin())
+        cards.may(kind, self.opt)
+        tried, worked = "", None
+        if kind == "recipe":                 # it must work once before it is kept
+            call = toolbox.under(self.base, self.opt, args, project, folder)
+            try:
+                tried, worked = self._command(call), call
+            except ValueError as exc:
+                raise ValueError(f"Not saved, because it does not work yet (test: the values for its blanks). {exc}") from None
+        said = toolbox.change(self.base, self.opt, args, project, folder, worked)
+        return said + (f"\nTried once, its answer:\n{tried[:2000]}" if tried else "\nNow run it once with op use.")
+
+    def _undo(self, args: dict) -> str:
+        op, chat = str(args.get("op") or "list").lower(), self.access.chat_id
+        if op == "checkpoint":
+            name = " ".join(str(args.get("name") or "").split())[:60] or "checkpoint"
+            return f"Checkpoint \"{name}\" ({self.changes.checkpoint(name)}). Go back to it with op back and this number or name."
+        rows = undo.sets(self.base, chat)
+        if op == "list":
+            lines = [f"{r['id']}{' ' + repr(r['name']) if r['name'] else ''}, {_ago(time.time() - (r['time'] or 0))} ago: "
+                     + (", ".join(textfile.short(self.access, Path(f)) for f in r["files"][:10]) or "nothing") for r in rows[:15]]
+            return "\n".join(lines) or "Nothing has been changed in this chat."
+        if op != "back":
+            raise ValueError("op is list, checkpoint or back.")
+        wanted = str(args.get("name") or args.get("id") or "").strip()
+        target = next((r["id"] for r in rows if wanted in (r["id"], r["name"])), None) if wanted else self.changes.id
+        if not target:
+            raise ValueError("There is no such checkpoint. op list shows them.")
+        ids = [r["id"] for r in rows if r["id"].isdigit() and int(r["id"]) >= int(target)]
+        out = undo.switch(self.base, chat, "-".join(reversed(ids)), True, tell=False)
+        self.changes.checkpoint("after going back")
+        important.forget()
+        return (f"Back to how the files were at {wanted or 'the last checkpoint'}: " + (", ".join(out["done"]) or "nothing had to be changed") + "."
+                + (" Left alone: " + "; ".join(out["left"]) + "." if out["left"] else ""))
+
+    # ---------- after ----------
+    def after(self, name: str, args: dict, ok: bool, result: str, fault: bool) -> str:
+        """Writes the call down and asks the learning question. Slow when it asks: run it with a status line."""
+        if name in ("memory", "ask_for_help", "make_tasks", "split_task", "finish_task", "use_project", "tool") or str(result).startswith("NOT RUN"):
+            notes, self.notes = self.notes, []
+            return "\n".join(notes)
+        try:
+            notes = self.notes + cards.note_call(name, args, not fault, result, self.project(), self.access.chat_id, self.opt)
+            self.learner.project_id, self.learner.folder = self.project(), self.folder()
+            said = self.learner.result(name, args, not fault and ok, result) if fault or ok else ""
+        except Exception as exc:                  # book-keeping must never stop the work
+            notes, said = [], f"(Could not note this call: {str(exc)[:160]})"
+        self.notes = []
+        return "\n".join([*notes, *([said] if said else [])])
+
+    def label(self, name: str, args: dict, ok: bool, result: str) -> str:
+        """The first line of every answer: which tool, which call, and did it work?"""
+        self.number += 1
+        if not self.opt("answers.label"):
+            return result
+        if result.startswith("NOT RUN"):
+            word, result = "NOT RUN", result[7:].lstrip(": ")
+        elif ok and self.state == "running":
+            word = "STILL RUNNING"
+        elif ok:
+            word = "WORKED"
+        elif errors.harmless(name, args, result):
+            word = "WORKED, but there was nothing to find"
+        else:
+            word = "FAILED"
+        self.state = ""
+        return f"[{name}, call {self.number}: {word}]\n{result}"
+
+
+__all__ = ["NotRun", "Runner"]

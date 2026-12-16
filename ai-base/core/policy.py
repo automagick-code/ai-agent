@@ -1,0 +1,140 @@
+"""May this tool call run? The answer comes from the switches on the Tools page (core/options.py), never from the model.
+
+yes    it runs.
+think  it is not run the first time; the model is told what is special and may send it again with why.
+ask    the user is asked; no answer in time = later.
+later  it goes on the user's list and the model carries on with other work.
+no     refused, with the reason and what is allowed instead."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from . import kinds, options, places
+
+PLACE = {p[0]: p[1] for p in options.PLACES}
+ACT = {a[0]: a[1] for a in options.ACTS}
+
+
+class NotRun(ValueError):
+    """Refused or held back. Not a fault of the tool, and nothing to work around."""
+
+
+class Verdict:
+    """The strictest answer so far, and why."""
+
+    def __init__(self) -> None:
+        self.answer, self.why, self.lines = "yes", [], []
+
+    def add(self, answer: str, why: str, line: str = "") -> None:
+        if answer == "yes":
+            return
+        if options.ORDER[answer] > options.ORDER[self.answer]:
+            self.answer, self.why, self.lines = answer, [], []
+        if answer == self.answer:
+            if why not in self.why:
+                self.why.append(why)
+            if line and line not in self.lines:
+                self.lines.append(line)
+
+
+def place(access, verdict: Verdict, path: Path, way: str, line: str = "") -> str:
+    """Adds what the files table says about this path. Returns the kind of place."""
+    kind = places.kind(access, path)
+    answer = access.opt(f"file.{kind}.{way}")
+    if kind == "outside" and access.any:
+        answer = "yes"
+    if way != "read" and access.locked(path):
+        verdict.add("no", f"{path} is locked by the user", line)
+        return kind
+    why = access.why_important(path)
+    said = {"important": f"{path} is important: {why}"}.get(kind, f"{path} belongs to: {PLACE[kind]}")
+    verdict.add(answer, f"{said}. It would be {'deleted' if way == 'delete' else 'changed' if way == 'change' else 'read'}", line)
+    return kind
+
+
+def command(access, text: str, cwd: Path) -> Verdict:
+    verdict = Verdict()
+    acts, touched = kinds.look(text, cwd)
+    verdict.add(access.opt("do.commands"), ACT["commands"])
+    for act, line in acts.items():
+        verdict.add(access.opt(f"do.{act}"), ACT[act], line)
+    if "delete" in acts and access.modes["delete"] != "allow":
+        verdict.add("no" if access.modes["delete"] == "off" else "ask", "Deleting (the whole group)", acts["delete"])
+    for name, way, line in touched:
+        path = Path(name).expanduser()
+        if any(c in name for c in "*?"):
+            path = path.parent
+        if way == "read" and not places.secret(name):      # programs are started and looked at everywhere
+            continue
+        if access.own(path):
+            if way != "read":
+                verdict.add("no", "This is the app's own settings folder", line)
+            continue
+        place(access, verdict, path, way, line)
+    if "delete" in acts:
+        for path, why in access.important().items():       # named without its folder, or inside a script
+            if re.search(r"(?<![\w.])" + re.escape(path.name) + r"(?![\w.])", acts["delete"]):
+                verdict.add(access.opt("file.important.delete"), f"{path} is important: {why}. It would be deleted", acts["delete"])
+    return verdict
+
+
+def files(access, name: str, args: dict, path: Path) -> Verdict:
+    """For the file tools."""
+    verdict = Verdict()
+    way = {"write_file": "change", "edit_file": "change", "delete": "delete"}.get(name, "read")
+    place(access, verdict, path, way)
+    if name == "delete" and path.is_dir():
+        for inside, why in access.important().items():
+            if path in inside.parents:
+                verdict.add(access.opt("file.important.delete"), f"{inside} is in it, and that is important: {why}")
+                break
+        for inside in access.locks():
+            if path in inside.parents:
+                verdict.add("no", f"{inside} is in it, and that is locked by the user")
+    if way == "change" and path.is_file():
+        gone = _emptied(name, args, path)
+        if gone >= access.opt("important.empty") and places.kind(access, path) == "important":
+            verdict.add(access.opt("file.important.delete"),
+                        f"{path} is important: {access.why_important(path)}. This takes {gone}% of it away, which is like deleting it")
+    return verdict
+
+
+def _emptied(name: str, args: dict, path: Path) -> int:
+    """How much of the file disappears, in percent. A rewrite of about the same size is a normal change."""
+    try:
+        before = path.stat().st_size
+    except OSError:
+        return 0
+    if before < 400:
+        return 0
+    if name == "write_file":
+        after = len(str(args.get("content") or "").encode("utf-8", "replace"))
+    else:
+        after = before - len(str(args.get("old_text") or "").encode("utf-8", "replace")) + len(str(args.get("new_text") or "").encode("utf-8", "replace"))
+    return max(0, round(100 * (before - after) / before))
+
+
+def settle(access, name: str, args: dict, verdict: Verdict) -> dict | None:
+    """None = run it. A dict = the question for the user. NotRun = not now, with the reason for the model."""
+    if verdict.answer == "yes":
+        return None
+    why = "; ".join(verdict.why[:4])
+    shown = "\n".join(verdict.lines[:6]) or str(args.get("command") or args.get("path") or "")[:800]
+    if verdict.answer == "no":
+        raise NotRun(f"{why}. The user has switched this off on the Tools page. This is not an error, and another way to do the same is "
+                     "not allowed either. Do what you can without it, and say in your report what you left out and why.")
+    if verdict.answer == "think":
+        key = (name, str(args.get("command") or args.get("path") or ""))
+        reason = " ".join(str(args.get("why") or "").split())
+        if key in access.warned and reason:
+            access.log(name, args, why, reason)
+            return None
+        access.warned.add(key)
+        raise NotRun(f"Think twice first. {why}. Is this really what the job needs, and is it the right file? If yes, send the same call "
+                     "again with why: your reason in one sentence. Then it runs at once; the user does not have to be there. If not, do it another way.")
+    if verdict.answer == "later":
+        number = access.hold(name, args, why, shown)
+        raise NotRun(f"{why}. This needs the user, who may be away. It is on their list now (number {number}). Do not wait and do not try it "
+                     "another way: go on with everything that does not depend on it, and mention it in your report.")
+    return {"summary": f"Wants to: {why}", "detail": shown, "wait": access.opt("answers.wait"), "hold": lambda: access.hold(name, args, why, shown)}

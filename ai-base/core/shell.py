@@ -1,56 +1,222 @@
-"""Runs one terminal command (Windows cmd) with a time limit. Multi-line commands become a .bat."""
+"""Runs one terminal command: PowerShell or cmd, with a time limit, and never waiting for a window nobody will click."""
 from __future__ import annotations
 
 import os
-import signal
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import uuid
 from pathlib import Path
 
-LIMIT = 8000
+from . import jobkill, procs
+from .options import Options
+
 WINDOWS = os.name == "nt"
+PLACE = Path(tempfile.gettempdir()) / "local-agent-commands"
+_jobs: dict[int, dict] = {}
+
+_PS = re.compile(r"\$(?:\w|\{|\()|(?<![\w\-])[A-Z][a-z]+-[A-Z]\w+|@['\"({]|\|\s*(?:select|where|sort|measure|foreach|group|\?|%)\b|(?:^|[;|&\n])\s*(?:ls|cat|rm|cp|mv|pwd|sleep)\b", re.M)
+_CMD = re.compile(r"&&|\|\||%\w+%|>\s*nul\b|(?:^|[&|\n])\s*(?:if\s+(?:not\s+)?(?:exist|errorlevel)|for\s+/|set\s+\w+=|pushd|popd|call|@?echo\s+(?:on|off)|rem\b)"
+                  r"|\bcd\s+/d\b|(?:^|[&|;\n])\s*(?:dir|del|erase|rmdir|rd|copy|move|xcopy|type|ren|mklink|findstr)\b[^|;&\n]*\s/[a-z]|^\s*\"[^\"\n]+\"\s+\S|\\\"|\^\s*\n", re.I | re.M)
 
 
-def _trim(text: str) -> str:
-    if len(text) <= LIMIT:
+class Said(str):
+    """A command's answer. state: "" = it ended well, "running" = it is still going."""
+    state = ""
+
+
+def _trim(text: str, limit: int) -> str:
+    if len(text) <= limit:
         return text
-    return f"{text[:LIMIT // 4]}\n[... {len(text) - LIMIT} characters cut ...]\n{text[-LIMIT * 3 // 4:]}"
+    return f"{text[:limit // 4]}\n[... {len(text) - limit} characters cut ...]\n{text[-limit * 3 // 4:]}"
 
 
 def _kill(process: subprocess.Popen) -> None:
-    if WINDOWS:
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    else:
-        os.killpg(process.pid, signal.SIGKILL)
-    process.wait(timeout=10)
+    procs.stop([process.pid] if WINDOWS else (procs.family(process.pid) or [process.pid]))
+    try:
+        process.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        pass
 
 
-def run(command: str, cwd: Path, timeout: int = 120) -> str:
+def choose(command: str, wanted: str = "auto") -> str:
+    """powershell or cmd. Auto looks at how the command is written, so both ways of writing work."""
+    if wanted in ("powershell", "cmd"):
+        return wanted
+    return "cmd" if _CMD.search(command) and not _PS.search(command) else "powershell"
+
+
+def _and(command: str) -> str:
+    """a && b, for Windows' own PowerShell 5, which does not know it."""
+    parts, quote, start, i = [], "", 0, 0
+    while i < len(command):
+        c = command[i]
+        if quote:
+            quote = "" if c == quote else quote
+        elif c in "'\"":
+            quote = c
+        elif command.startswith("&&", i):
+            parts.append(command[start:i].strip())
+            i, start = i + 1, i + 2
+        i += 1
+    parts.append(command[start:].strip())
+    out = parts.pop()
+    while parts:
+        out = f"{parts.pop()}; if ($?) {{ {out} }}"
+    return out
+
+
+def _build(command: str, shell: str, folder: Path):
+    """What to start, for Windows."""
+    if shell == "cmd":
+        if "\n" in command:                       # cmd would only run the first line
+            script = folder / "command.bat"
+            script.write_text("@echo off\n" + command + "\n", encoding="utf-8")
+            return f'"{script}"', True
+        return command, True
+    new = shutil.which("pwsh")
+    if not new:
+        command = _and(command)
+    script = folder / "command.ps1"
+    script.write_text("$ProgressPreference='SilentlyContinue'\n[Console]::OutputEncoding=[Text.Encoding]::UTF8\n$OutputEncoding=[Text.Encoding]::UTF8\n"
+                      "$global:LASTEXITCODE=0\n" + command + "\n$__ok=$?\nif ($__ok) { exit 0 }\nif ($LASTEXITCODE) { exit $LASTEXITCODE }\n"
+                      # a program that only wrote a remark to its error channel did not fail
+                      "if ($Error.Count -and \"$($Error[0].FullyQualifiedErrorId)\" -like 'NativeCommandError*') { exit 0 }\nexit 1\n", encoding="utf-8-sig")
+    return [new or "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(script)], False
+
+
+def environment(opt, env: dict | None = None, path: list | None = None) -> dict:
+    """What the command gets: the PC's own, then the Tools page, then what came with the call."""
+    out = dict(os.environ, PYTHONIOENCODING="utf-8")
+    extra = [*(path or []), *opt.lines("run.path")]
+    for line in opt.lines("run.env"):
+        name, sign, value = line.partition("=")
+        if sign and name.strip():
+            out[name.strip()] = value.strip()
+    out.update({str(k): str(v) for k, v in (env or {}).items() if str(k).upper() != "PATH"})
+    out["PATH"] = os.pathsep.join([*map(str, extra), str(Path(sys.executable).parent), out.get("PATH", "")])      # "python" works
+    return out
+
+
+def run(command: str, cwd: Path, timeout: float | None = None, opt=None, env: dict | None = None, path: list | None = None,
+        background: bool = False) -> Said:
     """Returns the output. A failed command raises ValueError, so repeats get noticed."""
-    command = command.strip()
+    command, opt = command.strip(), opt or Options({})
     if not command:
         raise ValueError("The command is empty.")
-    env = dict(os.environ, PYTHONIOENCODING="utf-8")
-    env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", "")   # "python" works
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder, tempfile.TemporaryFile() as out:
-        if WINDOWS and "\n" in command:                       # cmd would only run the first line
-            script = Path(folder) / "command.bat"
-            script.write_text("@echo off\n" + command + "\n", encoding="utf-8")
-            command = f'"{script}"'
-        process = subprocess.Popen(command, shell=True, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                                   stdout=out, stderr=subprocess.STDOUT, start_new_session=not WINDOWS,
-                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        try:
-            code = process.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
+    timeout = min(float(timeout or opt("run.seconds")), float(opt("run.most")))
+    folder = PLACE / uuid.uuid4().hex[:12]
+    folder.mkdir(parents=True, exist_ok=True)
+    out, shell = folder / "out.txt", choose(command, opt("run.shell"))
+    start, plain = _build(command, shell, folder) if WINDOWS else (command, True)
+    with out.open("wb") as screen:
+        process = subprocess.Popen(start, shell=plain, cwd=cwd, env=environment(opt, env, path), stdin=subprocess.DEVNULL, stdout=screen,
+                                   stderr=subprocess.STDOUT, start_new_session=not WINDOWS, creationflags=procs.QUIET)
+    jobkill.attach(process)                       # nothing stays behind when the app ends
+    ran, waited, shown = f" [{shell}]" if WINDOWS else "", time.monotonic(), []
+    look = float(opt("run.window"))
+    while process.poll() is None:
+        spent = time.monotonic() - waited
+        if background and spent > 1.5:
+            return _keep(process, command, out, opt, f"It runs in the background{ran}.")
+        if spent >= look:
+            look += 2
+            shown = procs.windows(procs.family(process.pid))
+            if shown:
+                return _keep(process, command, out, opt, f"It opened a window and is still running{ran}. Nobody is there to click. The window says: " + "; ".join(shown))
+        if spent >= timeout:
             _kill(process)
-            code = None
-        out.seek(0)
-        text = _trim(out.read().decode("utf-8", "replace").replace("\r\n", "\n").strip())
-    if code is None:
-        raise ValueError(f"Stopped after {timeout} seconds. Do not run programs that wait forever.\n{text}")
+            raise ValueError(f"Stopped after {timeout:g} seconds. Do not run programs that wait forever. If it only needs longer: seconds (at most "
+                             f"{opt('run.most')}). If it should go on while you work: background true.\n{_read(out, opt)}")
+        time.sleep(0.05 if spent < 2 else 0.25)
+    text, code = _read(out, opt), process.returncode
+    left = procs.family(process.pid)
+    left.pop(process.pid, None)
+    if left:
+        shown = procs.windows(left)
+        said = _keep(process, command, out, opt, f"The command ended (exit code {code}{ran}) but left running: " + ", ".join(sorted(set(left.values())))
+                     + ("; its window says: " + "; ".join(shown) if shown else "") + ".", left)
+        if not code:
+            return said
+        text = f"{said}\n{text}"
+    else:
+        shutil.rmtree(folder, ignore_errors=True)
     if code:
-        raise ValueError(f"exit code {code}\n{text}")
-    return text or "(done, no output)"
+        raise ValueError(f"exit code {code}{ran}\n{text}")
+    return Said(text or "(done, no output)")
+
+
+def _read(out: Path, opt) -> str:
+    try:
+        return _trim(out.read_bytes().decode("utf-8", "replace").replace("\r\n", "\n").strip(), int(opt("run.output")))
+    except OSError:
+        return ""
+
+
+# ---------- programs that keep running ----------
+
+def _keep(process, command: str, out: Path, opt, why: str, pids: dict | None = None) -> Said:
+    number = max(_jobs, default=0) + 1
+    _jobs[number] = {"process": process, "pids": pids, "command": command, "out": out, "opt": opt, "started": time.time(), "asked": 0}
+    said = Said(f"{why}\nIt is program {number}: use the program tool (op look, wait or stop).\nOutput so far:\n{_read(out, opt) or '(none)'}")
+    said.state = "running"
+    return said
+
+
+def _alive(job: dict) -> dict[int, str]:
+    if job["pids"] is None:
+        return procs.family(job["process"].pid) if job["process"].poll() is None else {}
+    return {p: n for pid in job["pids"] for p, n in procs.family(pid).items()}
+
+
+def tidy(opt=None) -> None:
+    """Background programs that have had their time, and old output."""
+    for job in list(_jobs.values()):
+        if time.time() - job["started"] > float((opt or job["opt"])("run.keep")) * 60:
+            procs.stop(_alive(job))
+    for folder in PLACE.glob("*") if PLACE.is_dir() else ():
+        try:
+            if time.time() - folder.stat().st_mtime > 2 * 86400 and not any(j["out"].parent == folder for j in _jobs.values()):
+                shutil.rmtree(folder, ignore_errors=True)
+        except OSError:
+            continue
+
+
+def started(pid: int) -> bool:
+    """Is this one of the programs the agent started?"""
+    return any(pid in _alive(job) for job in _jobs.values())
+
+
+def program(op: str, number=None, seconds=None) -> Said:
+    """The program tool."""
+    op = str(op or "list").lower()
+    if op == "list" or not _jobs:
+        rows = [f"{n}. {'running' if _alive(j) else 'ended'} for {int(time.time() - j['started'])}s: {j['command'][:120]}" for n, j in _jobs.items()]
+        return Said("\n".join(rows) or "No programs were left running.")
+    try:
+        job = _jobs[int(number or max(_jobs))]
+    except (KeyError, ValueError):
+        raise ValueError("There is no such program. op list shows them.") from None
+    if op == "stop":
+        procs.stop(_alive(job))
+        time.sleep(0.3)
+        left = _alive(job)
+        if left:
+            raise ValueError("Still running: " + ", ".join(left.values()))
+        return Said(f"Stopped. Its output:\n{_read(job['out'], job['opt']) or '(none)'}")
+    if op == "wait":
+        end = time.monotonic() + min(float(seconds or 60), float(job["opt"]("run.most")))
+        while _alive(job) and time.monotonic() < end:
+            time.sleep(0.3)
+    elif op != "look":
+        raise ValueError("op is list, look, wait or stop.")
+    alive = _alive(job)
+    shown = procs.windows(alive)
+    code = job["process"].poll()
+    said = Said((f"Running: {', '.join(sorted(set(alive.values())))}." if alive else f"Ended (exit code {code}).")
+                + (" Its window says: " + "; ".join(shown) if shown else "") + f"\nOutput:\n{_read(job['out'], job['opt']) or '(none)'}")
+    said.state = "running" if alive else ""
+    return said

@@ -57,16 +57,16 @@ class AgentTests(unittest.TestCase):
         self.call("edit_file", path="a/b.txt", old_text="one\ntwo", new_text="three")
         self.assertIn("b.txt:1", self.call("search_files", text="three"))
         self.assertIsNone(self.gate("write_file", path="a/b.txt", content=""))
-        self.assertIn("DELETES 1", self.gate("delete", path="a")["summary"])
-        fake = lambda p: (p.unlink(), "gone")[1]
-        with mock.patch.object(agent_tools.recycle, "recycle", fake):   # not the real Recycle Bin
-            self.call("delete", path="a/b.txt")
+        self.assertIsNone(self.gate("delete", path="a"))
+        self.call("delete", path="a/b.txt")
+        self.assertTrue(self.access.last_trash.is_file())
         self.assertFalse((self.root / "a" / "b.txt").exists())
         with self.assertRaises(ValueError):
             self.gate("delete", path=".")
 
     def test_folder_limits(self):
         outside = str(self.root.parent / "x.txt")
+        self.access.opt.saved = {"file.outside.change": "no"}
         with self.assertRaises(ValueError):
             self.call("write_file", path=outside, content="x")
         self.access.any = True
@@ -83,7 +83,9 @@ class AgentTests(unittest.TestCase):
     def test_commands(self):
         (self.root / "wipe.py").write_text("import shutil\nshutil.rmtree('x')\n")
         self.assertIsNone(self.gate("run_command", command="echo model format"))
-        self.assertIn("DELETES", self.gate("run_command", command="python wipe.py")["summary"])
+        self.assertIsNone(self.gate("run_command", command="python wipe.py"))
+        self.access.modes["delete"] = "ask"
+        self.assertIn("Deleting", self.gate("run_command", command="python wipe.py")["summary"])
         for bad in (r"del /q C:\Windows\System32\*", "format c: /q", r"rmdir /s /q C:" + "\\", "rm -rf /"):
             self.assertTrue(danger.inspect(bad, self.root)[1], bad)
         self.assertFalse(danger.inspect(r'del "C:\work\old.txt"', self.root)[1])

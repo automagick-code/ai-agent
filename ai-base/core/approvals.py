@@ -13,8 +13,8 @@ def wait(info: dict):
     key = secrets.token_hex(8)
     entry = _pending[key] = [threading.Event(), False]
     try:
-        yield dict(info, type="approve", id=key)
-        for _ in range(WAIT_SECONDS):
+        yield dict({k: v for k, v in info.items() if not callable(v) and k != "wait"}, type="approve", id=key)
+        for _ in range(int(info.get("wait") or WAIT_SECONDS)):
             if entry[0].wait(1):
                 return entry[1]
             yield {"type": "ping"}

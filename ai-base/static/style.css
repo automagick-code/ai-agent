@@ -284,3 +284,29 @@ dialog.mem-dialog::backdrop, dialog.seen::backdrop { background: #0008; }
 .mem-hist { font-size: var(--fs-small); border-top: 1px solid var(--line); padding: 4px 0; }
 .cut-row summary { cursor: pointer; padding: 3px 0; }
 .cut-msg { font-size: var(--fs-small); border-top: 1px solid var(--line); padding: 3px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+/* Tools page */
+.tools-tabs { flex-wrap: wrap; position: sticky; top: 0; background: var(--bg); padding: 6px 0; z-index: 2; }
+.tools-head { margin-top: 18px; gap: 10px; }
+.perm-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 14px; margin: 6px 0; }
+.perm-card .pill { padding: 2px 11px; }
+.perm-card .pill-group { gap: 5px; margin: 0; flex-wrap: wrap; }
+.perm-text { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.perm-text pre { margin: 4px 0 0; max-height: 120px; }
+.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.answer-wrap { display: inline-flex; align-items: center; gap: 5px; }
+.answer-wrap.wide textarea { width: 320px; max-width: 60vw; }
+.perm-card select, .perm-card input, .perm-card textarea:not(.prompt-box), .tools-head select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-field); padding: 3px 7px; font-size: var(--fs-small); }
+.perm-card input[type=number] { width: 88px; }
+.perm-card select:focus-visible, .perm-card input:focus-visible, .perm-card textarea:focus-visible { outline: 1px solid var(--accent); }
+select.answer.a-yes { border-color: #35d39a88; }
+select.answer.a-think { border-color: #6fa8ff99; }
+select.answer.a-ask, select.answer.a-later { border-color: #f0b34a99; }
+select.answer.a-no { border-color: #ff6b6b99; }
+.undo-dot { padding: 0 2px; }
+.place-table { display: grid; grid-template-columns: minmax(140px, 1fr) repeat(3, max-content); gap: 8px 10px; align-items: center; }
+.note { background: #35d39a14; border: 1px solid #35d39a44; border-radius: var(--r-field); padding: 6px 10px; margin: 8px 0; }
+.card-links { flex-wrap: wrap; margin-top: 4px; }
+.add-row { margin: 6px 0; }
+.add-fields { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.add-fields input { flex: 1 1 220px; }
+.mem-dialog pre { max-height: 200px; }

@@ -1,0 +1,207 @@
+"""Every switch and number of the tool system, in one list. The Tools page draws itself from it, and the code asks it.
+Saved in settings.json under "agent", only what differs from the default here. The model cannot change any of it."""
+from __future__ import annotations
+
+ANSWERS = ("yes", "think", "ask", "later", "no")
+SAY = {"yes": "Yes", "think": "Think twice", "ask": "Ask me", "later": "Put on my list", "no": "No"}
+ORDER = {"yes": 0, "think": 1, "ask": 2, "later": 3, "no": 4}          # the strictest one wins
+
+# ---------- what it may do, whatever tool it uses ----------
+ACTS = [
+    ("commands", "Run commands", "Any terminal command. The rows below are stricter versions of this one.", "yes"),
+    ("scripts", "Run scripts", "A .py, .ps1 or .bat file, or code typed into a command.", "yes"),
+    ("delete", "Commands that delete", "del, rm, Remove-Item, rmtree... Copies are kept.", "yes"),
+    ("commit", "Git: save work", "commit, add, branch, merge.", "yes"),
+    ("discard", "Git: throw work away", "reset --hard, clean, restore, force push, deleting a branch.", "think"),
+    ("send", "Send out", "git push, upload, post, mail: something leaves this PC. Searching and downloading do not count.", "later"),
+    ("download", "Download files", "curl, wget, git clone, Invoke-WebRequest.", "yes"),
+    ("packages", "Add or remove code packages", "pip, npm, cargo: parts a project needs.", "think"),
+    ("install", "Install or uninstall programs", "winget, msiexec, setup files.", "no"),
+    ("admin", "Admin commands", "Services, users, scheduled tasks, drivers, run as administrator.", "no"),
+    ("registry", "Change the Windows registry", "reg add or delete, regedit.", "no"),
+    ("stop", "Stop programs it did not start", "taskkill, Stop-Process. Programs it started itself are always fine.", "think"),
+    ("power", "Shut down, format, partition", "Cannot be undone.", "no"),
+    ("live", "Open programs with a window", "Starting a program that shows a window.", "yes"),
+]
+
+# ---------- files, by where they are ----------
+PLACES = [
+    ("mine", "Files it made itself", "Recently made by the agent (see Copies: days).", ("yes", "yes", "yes")),
+    ("project", "Your opened folders", "The folders in the list at the bottom of this page.", ("yes", "yes", "yes")),
+    ("important", "Important files", "Databases, the most used code files, and what the project sheet or a memory marks.", ("yes", "yes", "think")),
+    ("outside", "Elsewhere on this PC", "Anything that fits no other row.", ("yes", "think", "think")),
+    ("userdata", "App settings and saved games", "AppData, ProgramData, Saved Games, My Games.", ("yes", "think", "think")),
+    ("programs", "Installed programs", "Program Files, game folders, and where Windows says a program is installed.", ("yes", "think", "no")),
+    ("windows", "Windows' own files", "C:\\Windows and the files that start the PC.", ("yes", "no", "no")),
+    ("secrets", "Keys and passwords", ".env, .ssh, key files, saved browser logins.", ("no", "no", "no")),
+]
+WAYS = ("read", "change", "delete")
+
+
+def _n(id_, label, help_, default, low, high, unit=""):
+    return {"id": id_, "label": label, "help": help_, "type": "number", "default": default, "min": low, "max": high, "unit": unit}
+
+
+def _b(id_, label, help_, default):
+    return {"id": id_, "label": label, "help": help_, "type": "switch", "default": default}
+
+
+def _c(id_, label, help_, default, *choices):
+    return {"id": id_, "label": label, "help": help_, "type": "choice", "default": default, "choices": [list(c) for c in choices]}
+
+
+def _t(id_, label, help_, default, lines=False):
+    return {"id": id_, "label": label, "help": help_, "type": "lines" if lines else "text", "default": default}
+
+
+CHANGE = (("yes", "Yes"), ("later", "Put on my list"), ("no", "No"))
+GROUPS = [
+    ("run", "Running commands", [
+        _c("run.shell", "Shell", "Auto: PowerShell, but a command written for cmd (&&, %NAME%, dir /b) runs in cmd.", "auto",
+           ("auto", "Auto"), ("powershell", "PowerShell"), ("cmd", "cmd")),
+        _n("run.seconds", "Time limit", "A command still busy after this is stopped. The model can ask for more or run it in the background.", 120, 5, 3600, "seconds"),
+        _n("run.most", "Most it may ask for", "The longest time limit the model can set itself.", 900, 10, 86400, "seconds"),
+        _n("run.window", "Window wait", "A program that opened a window and is still there after this is reported to the model, not waited for.", 8, 1, 600, "seconds"),
+        _n("run.keep", "Background programs", "Stopped after this long.", 240, 1, 10080, "minutes"),
+        _n("run.output", "Output shown", "Longer output is cut in the middle.", 8000, 1000, 60000, "characters"),
+        _t("run.env", "Environment variables", "One per line: NAME=value. Every command gets them.", "", True),
+        _t("run.path", "Added to PATH", "One folder per line.", "", True),
+    ]),
+    ("keep", "Copies and undo", [
+        _b("keep.watch", "Check files before and after commands", "Makes Undo work for commands and scripts, and tells the model what its command did.", True),
+        _c("keep.delete", "Deleted files go to", "The app's trash keeps the folder structure and puts date and time in the name.", "trash",
+           ("trash", "App's trash"), ("bin", "Recycle Bin")),
+        _n("keep.days", "Keep for", "Older copies and deleted files are removed for good.", 30, 1, 3650, "days"),
+        _n("keep.gb", "Most space", "Over this, the oldest go first. The last day always stays.", 20, 1, 2000, "GB"),
+        _n("keep.free", "Keep this much disk free", "Below this, the oldest copies go early. The last day always stays.", 15, 0, 2000, "GB"),
+        _n("keep.copy", "Copy files up to", "Bigger files are guarded against deleting (costs no space), but not against being overwritten by a command.", 100, 1, 10000, "MB"),
+        _n("keep.files", "Most files to watch", "A folder with more files than this is not watched.", 60000, 100, 1000000, "files"),
+        _n("keep.mine", "Its own files stay its own for", "After this, a file the agent made counts as a normal project file.", 7, 0, 3650, "days"),
+        _t("keep.skip", "Folders not watched", "One name per line. Made by programs, easy to make again.",
+           ".git\nnode_modules\n__pycache__\n.venv\nvenv\n.trash\npython3152\nruntime\n.mypy_cache\n.pytest_cache", True),
+    ]),
+    ("important", "Important files", [
+        _b("important.db", "Databases", "Mark .db and .sqlite files.", True),
+        _b("important.git", "Git history", "Mark the .git folder.", True),
+        _n("important.code", "Most used code files", "Mark this many from the code map (0 = none).", 10, 0, 100, "files"),
+        _b("important.sheet", "From the project sheet", "Mark the files the sheet calls important.", True),
+        _b("important.memory", "From memories", "Mark files saved as a memory of type important.", True),
+        _n("important.empty", "Counts as emptied", "Replacing a file so that more than this much of it is gone counts as deleting.", 60, 10, 100, "%"),
+        _t("important.lock", "Locked by you", "One path per line. The model can read these, never change or delete them.", "", True),
+    ]),
+    ("answers", "What the model is told", [
+        _b("answers.label", "Label every tool answer", "First line: tool, number, and WORKED, FAILED, NOT RUN or STILL RUNNING.", True),
+        _b("answers.repeat", "Say when a command already ran", "And what it changed then.", True),
+        _n("answers.wait", "Wait for your answer", "Then the question goes on your list and the model carries on.", 600, 5, 86400, "seconds"),
+    ]),
+    ("learn", "Learning from mistakes", [
+        _b("learn.on", "Learning loop", "After failed, then worked: ask the model what made the difference, and keep it with the tool.", True),
+        _n("learn.after", "Ask after", "Failures before the one that worked.", 1, 1, 10, "failures"),
+        _n("learn.most", "At most", "Each question takes the model a few seconds.", 5, 0, 50, "per reply"),
+        _n("learn.good", "Keep a change after", "Until then it is on trial.", 5, 1, 100, "good uses"),
+        _n("learn.bad", "Take it back after", "If the tool also fails clearly more often than before.", 3, 1, 100, "bad uses"),
+        _n("learn.rules", "Rules sent per tool", "The newest ones. More rules = more to read.", 8, 0, 50, "rules"),
+        _c("learn.rule", "It may add rules, examples and limits", "", "yes", *CHANGE),
+        _c("learn.fix", "It may add automatic fixes", "Rewrites a command before it runs.", "yes", *CHANGE),
+        _c("learn.recipe", "It may make recipes", "A saved command with blanks. It follows the same permissions as any command.", "yes", *CHANGE),
+        _c("learn.script", "It may make script tools", "A small Python program of its own.", "yes", *CHANGE),
+    ]),
+    ("sheet", "Project sheet", [
+        _c("sheet.make", "Get to know a project", "Auto: at the first job in a project that has a folder.", "auto", ("auto", "Auto"), ("hand", "Only when I press the button"), ("off", "Off")),
+        _n("sheet.words", "Size", "Sent with every chat in that project.", 900, 100, 5000, "words"),
+        _n("sheet.files", "Important files", "How many it may name.", 15, 0, 60, "files"),
+        _b("sheet.try", "Try the commands", "Runs the test command once before it is saved as a recipe.", True),
+    ]),
+]
+SETTINGS = {s["id"]: s for _g, _t2, items in GROUPS for s in items}
+TOOL_STATES = ("on", "ask", "off")
+
+
+def default(id_: str):
+    if id_ in SETTINGS:
+        return SETTINGS[id_]["default"]
+    part = id_.split(".")
+    if part[0] == "do":
+        return next((d for a, _l, _h, d in ACTS if a == part[1]), "yes")
+    if part[0] == "file" and len(part) == 3:
+        return next((d[WAYS.index(part[2])] for a, _l, _h, d in PLACES if a == part[1] and part[2] in WAYS), "yes")
+    return "on" if part[0] == "tool" else None
+
+
+def known(id_: str) -> bool:
+    part = id_.split(".", 1)
+    return (id_ in SETTINGS or (part[0] == "tool" and len(part) == 2 and 0 < len(part[1]) < 80)
+            or id_ in {f"do.{a[0]}" for a in ACTS} or id_ in {f"file.{p[0]}.{w}" for p in PLACES for w in WAYS})
+
+
+def clean(id_: str, value):
+    """The value as it may be saved. ValueError says what is wrong."""
+    if not known(id_):
+        raise ValueError(f"There is no setting called {id_}.")
+    rule = SETTINGS.get(id_)
+    if rule is None:
+        allowed = TOOL_STATES if id_.startswith("tool.") else ANSWERS
+        if value not in allowed:
+            raise ValueError(f"{id_}: choose one of {', '.join(allowed)}.")
+        return value
+    if rule["type"] == "switch":
+        return value is True
+    if rule["type"] == "number":
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"{rule['label']}: type a number.") from None
+        if not rule["min"] <= number <= rule["max"]:
+            raise ValueError(f"{rule['label']}: from {rule['min']} to {rule['max']}.")
+        return int(number) if number == int(number) else number
+    if rule["type"] == "choice":
+        if value not in [c[0] for c in rule["choices"]]:
+            raise ValueError(f"{rule['label']}: choose one of the list.")
+        return value
+    return str(value or "")[:20_000].replace("\r\n", "\n").strip()
+
+
+class Options:
+    """opt("run.seconds"), opt("do.install"), opt("file.windows.delete"), opt("tool.delete")."""
+
+    def __init__(self, settings: dict) -> None:
+        saved = settings.get("agent")
+        self.saved = saved if isinstance(saved, dict) else {}
+
+    def __call__(self, id_: str):
+        if id_ in self.saved:
+            try:
+                return clean(id_, self.saved[id_])
+            except ValueError:              # an old or broken value: the default
+                pass
+        return default(id_)
+
+    def lines(self, id_: str) -> list[str]:
+        return [x.strip() for x in str(self(id_) or "").splitlines() if x.strip()]
+
+
+def change(settings: dict, changes: dict) -> dict:
+    """The new "agent" part of settings.json. None = back to the default."""
+    saved = dict(settings.get("agent") or {})
+    for id_, value in changes.items():
+        if value is None:
+            saved.pop(id_, None)
+            continue
+        value = clean(str(id_), value)
+        if value == default(id_):
+            saved.pop(id_, None)
+        else:
+            saved[id_] = value
+    return saved
+
+
+def page(settings: dict) -> dict:
+    """Everything the Tools page needs to draw the switches."""
+    opt = Options(settings)
+    return {"answers": [[a, SAY[a]] for a in ANSWERS],
+            "acts": [{"id": f"do.{a}", "label": label, "help": help_, "value": opt(f"do.{a}"), "default": d}
+                     for a, label, help_, d in ACTS],
+            "places": [{"label": label, "help": help_,
+                        "cells": [{"id": f"file.{p}.{w}", "value": opt(f"file.{p}.{w}"), "default": d[i]} for i, w in enumerate(WAYS)]}
+                       for p, label, help_, d in PLACES],
+            "groups": [{"id": g, "title": title, "items": [dict(s, value=opt(s["id"])) for s in items]} for g, title, items in GROUPS]}

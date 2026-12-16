@@ -344,9 +344,61 @@ def replace(text: str, old: str, new: str) -> tuple[str, int, int, str]:
     raise ValueError("old_text is not in the file, so nothing was changed. " + _closest(plain, want))
 
 
-def edit(path: Path, old: str, new: str) -> tuple[str, str, str, str]:
+def _everywhere(text: str, old: str, new: str) -> tuple[str, str]:
+    """Every place at once. (new text, what to tell the model)."""
+    if not old.strip() or old == new:
+        return replace(text, old, new)[0], ""          # says what is wrong
+    if "\r\n" in text:
+        old, new = (x.replace("\r\n", "\n").replace("\n", "\r\n") for x in (old, new))
+    count = text.count(old)
+    if not count:
+        return replace(text, old, new)[0], ""
+    spots, at = [], text.find(old)
+    while at >= 0 and len(spots) < 40:
+        spots.append(str(text.count("\n", 0, at) + 1))
+        at = text.find(old, at + len(old))
+    return text.replace(old, new), f" {count} place(s) changed, on the old lines {', '.join(spots)}{'...' if count > 40 else ''}."
+
+
+def named(access, folder: Path, name: str) -> str:
+    """Files and folders with this name, or fitting a * pattern."""
+    mask = name.strip().strip("\"'").replace("\\", "/").lower()
+    if not mask.strip("*?/"):
+        raise ValueError("name is too general. Give part of the name, or something like *.py.")
+    whole = any(c in mask for c in "*?")
+    skip, out, started, stopped = own(access, folder), [], time.monotonic(), False
+    todo = [folder]
+    while todo:
+        here = todo.pop()
+        try:
+            inner = sorted(here.iterdir(), key=lambda p: p.name.lower())
+        except OSError:
+            continue
+        for p in inner:
+            near = p.relative_to(folder).as_posix().lower()
+            if (fnmatch.fnmatch(p.name.lower(), mask) or fnmatch.fnmatch(near, mask)) if whole else (mask in p.name.lower() or ("/" in mask and near.endswith(mask))):
+                out.append(p)
+            if p.is_dir() and not p.is_symlink() and p not in skip and p.name not in (SKIP - {"Models", "_old", "_ready"}):
+                todo.append(p)
+        if time.monotonic() - started > SECONDS or len(out) > 2000:
+            stopped = True
+            break
+    rows = []
+    for p in out[:SHOWN]:
+        try:
+            rows.append(f"{short(access, p)}/" if p.is_dir() else f"{short(access, p)}  ({p.stat().st_size:,} bytes)")
+        except OSError:
+            rows.append(short(access, p))
+    tail = f"\n[{len(out)} found" + (f", the first {SHOWN} shown" if len(out) > SHOWN else "") + ("; stopped early, NOT everything was searched" if stopped else "") + ".]"
+    return ("\n".join(rows) or f'Nothing is called "{name}" under {short(access, folder)}.') + tail
+
+
+def edit(path: Path, old: str, new: str, every: bool = False) -> tuple[str, str, str, str]:
     """(old text, new text, encoding, what to tell the model). Nothing is written here."""
     text, encoding = load(path)
+    if every:
+        made, said = _everywhere(text, old, new)
+        return text, made, encoding, said
     made, first, count, remark = replace(text, old, new)
     lines = rows(made)
     a, b = max(first - 3, 1), min(first + count + 2, len(lines), first + 60)

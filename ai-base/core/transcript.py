@@ -47,13 +47,23 @@ def _matches(saved: list, earlier: list) -> bool:
     return all(any(x == y for y in rest) for x in saved)
 
 
-def save(base: Path, chat_id: str, system: str, history: list) -> None:
+def tools(base: Path, chat_id: str) -> list:
+    """The tool list this chat started with. It stands at the start of the prompt, so it stays the same until a cut."""
+    path = _file(base, chat_id)
+    try:
+        found = json.loads(path.read_text(encoding="utf-8")).get("tools")
+        return found if isinstance(found, list) else []
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def save(base: Path, chat_id: str, system: str, history: list, specs: list | None = None) -> None:
     path = _file(base, chat_id)
     if not path:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"system": system, "history": history}, ensure_ascii=False), encoding="utf-8")
+    tmp.write_text(json.dumps({"system": system, "history": history, "tools": specs or []}, ensure_ascii=False), encoding="utf-8")
     tmp.replace(path)
 
 

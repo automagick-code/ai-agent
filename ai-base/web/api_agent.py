@@ -1,10 +1,11 @@
 """Agent chat with tools, the Allow/Deny answer, and the Tools page settings."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, approvals, chat, checks, closing, context_budget, errors, goals, gpu, items, lastsent, lessons, permissions, projects, promptbuild, roles,
-                  runlog, steer, summarize, tasktree, toolkit, today, transcript, undo, unsloth, usage)
+from core import (agent_loop, agent_tools, approvals, cards, chat, checks, closing, context_budget, errors, goals, gpu, items, lastsent, lessons, live, permissions, projects, promptbuild, roles,
+                  runlog, runner, sheet, shell, steer, summarize, tasktree, toolkit, today, transcript, undo, unsloth, usage)
 from core.code import tool as code_tool
 from core.longmode import wrap as longmode_wrap
 
@@ -21,9 +22,9 @@ def _trim(app, port, ctx, tools: bool, max_tokens: int | None = None):
 
 def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = ""):
     """Events for one reply. With every tool off this is a plain chat."""
-    access = permissions.Access(app)
+    access = permissions.Access(app, chat_id)
     kit = toolkit.Coding(app.base, app.settings.load())
-    specs = lessons.with_tool_facts(app.base, kit.tools(agent_tools.specs(access.modes)))
+    specs = kit.tools(agent_tools.specs(access.modes, access.opt))
     ctx = usage.context_size(port) or app.server.status().get("ctx")
     if access.roots[0] == (Path.home() / "AgentWork").resolve():
         access.roots[0].mkdir(parents=True, exist_ok=True)
@@ -35,8 +36,15 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     job_goal = lambda: None
 
     lt = None
-    undo.tidy(app.base)
+    for tidy in (lambda: undo.tidy(app.base, access.opt), lambda: shell.tidy(access.opt)):
+        try:
+            tidy()
+        except OSError:                 # cleaning up must never stop a reply
+            pass
     changes = undo.Changes(app.base, chat_id)
+    desk = runner.Runner(app.base, access, changes, ask=closing.asker(port), project=lambda: lt.project_id if lt else None,
+                         folder=lambda: projects.folder(lt), goal=lambda: job_goal(), quiet=errors.no_saving(job),
+                         calls=sum(1 for m in messages if m.get("role") == "tool"))
 
     def execute(name: str, args: dict) -> str:
         folder = projects.folder(lt)
@@ -46,10 +54,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
             return items.apply(app.base, args, job_goal())
         if name == "remember":
             return lessons.remember(app.base, args)
-        if name in agent_loop.CHANGES and args.get("path"):
-            with changes.watch(access.writable(args["path"])):
-                return _with_map(name, args, agent_tools.run(access, name, args), folder)
-        return _with_map(name, args, agent_tools.run(access, name, args), folder)
+        return _with_map(name, args, desk.execute(name, args), folder)
 
     def _with_map(name: str, args: dict, result: str, folder) -> str:
         if kit.mode != "off" and name in ("read_file", "search_files", "edit_file") and toolkit.touches_code(name, args):
@@ -80,17 +85,26 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
             projects.move(app.base, lt.goal_id, lt.project_id)
         lt.kit = kit = toolkit.Coding(app.base, app.settings.load(), projects.folder(lt))
         must_finish = not lt.hint and (lt.carry_on() or lt.wants_list())
+    specs = lessons.with_tool_facts(app.base, cards.describe(specs, lt.project_id if lt else None, access.opt))
+    if lt:
         specs, execute, fit = longmode_wrap(lt, specs, execute, fit)
+        lt.fresh_specs = list(specs)
 
-    system = (roles.render(app) + "\n" + lessons.note(app.base, job, (lt.project_id or 0) if lt else None)).strip()
+    known = sheet.note(app.base, lt.project_id, access.opt) if lt else ""
+    system = (roles.render(app) + "\n" + lessons.note(app.base, job, (lt.project_id or 0) if lt else None) + known).strip()
     saved = transcript.load(app.base, chat_id, messages) if specs and chat_id and messages \
         and messages[-1].get("role") == "user" else None
     if saved:           # the full history from earlier replies, and the same start, so the cache is reused
         system = saved[0] or system
         undone = undo.news(app.base, chat_id)
         messages = saved[1] + ([{"role": "user", "content": undone}] if undone else []) + messages[-1:]
+        desk.number = sum(1 for m in messages if m.get("role") == "tool")
+        first = transcript.tools(app.base, chat_id)
+        names = lambda rows: {x["function"]["name"] for x in rows} - {"make_tasks"}
+        if first and names(first) == names(specs) and ("make_tasks" in json.dumps(first) or "make_tasks" not in json.dumps(specs)):
+            specs = first           # same tools, older wording: the start of the prompt stays as it was until a cut
     if lt:
-        lt.fresh_system = (roles.render(app) + "\n" + lessons.note(app.base, None, lt.project_id or 0)).strip()
+        lt.fresh_system = (roles.render(app) + "\n" + lessons.note(app.base, None, lt.project_id or 0) + known).strip()
     messages = ([{"role": "system", "content": system}] if system else []) + messages
     if not lt and specs and messages[-1].get("role") == "user":     # with a task list the note under the message says it
         messages[-1] = dict(messages[-1], content=f"{messages[-1].get('content', '')}\n{promptbuild.MARK} {promptbuild.APP} {today.say()}")
@@ -100,7 +114,41 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
                              (dict(e, ctx=ctx) if e["type"] == "usage" else e
                               for e in chat.stream_chat(port, fit(messages, []), max_tokens=max_tokens)))
 
+    def meet():
+        """The first job in a project: get to know it, before the work starts."""
+        project = projects.get(lt.project_id) if lt else None
+        if not project or not project["root_path"] or not Path(project["root_path"]).is_dir() or access.opt("sheet.make") != "auto":
+            return
+        have = sheet.get(app.base, project["id"])
+        if have and (saved or have["by_hand"] or not sheet.stale(have) or sheet.old(have) < 1):
+            return
+        if not have and not (lt.wants_list() or len(job) > 60 or kit.folder_has_code):
+            return
+
+        def work():
+            def attempt(command: str) -> tuple[bool, str]:
+                try:
+                    call = {"command": command, "cwd": project["root_path"]}
+                    if desk.gate("run_command", call):
+                        return False, "not run: the user is asked for commands first"
+                    return True, desk.execute("run_command", call)
+                except ValueError as exc:
+                    return False, str(exc)
+            return sheet.make(app.base, project, closing.asker(port), access.opt, ctx, attempt)
+
+        try:
+            made = yield from live.call(f"Getting to know the project {project['name']} (once)", work)
+        except Exception as exc:
+            yield {"type": "tool", "name": "project sheet", "detail": project["name"], "ok": False, "result": f"Not made: {exc}"}
+            return
+        yield {"type": "tool", "name": "project sheet", "detail": project["name"], "ok": True, "result": made["text"][:4000]}
+        fresh = sheet.note(app.base, project["id"], access.opt)
+        if messages and messages[0].get("role") == "system" and not saved:
+            messages[0] = dict(messages[0], content=messages[0]["content"].replace(known, "").rstrip() + "\n" + fresh)
+        lt.fresh_system = lt.fresh_system.replace(known, "").rstrip() + "\n" + fresh
+
     def listening():
+        yield from meet()
         inbox = steer.open_for(chat_id)
         said = ""                       # the reply's text after its last tool step
         try:
@@ -110,7 +158,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
                 elif ev.get("type") == "content":
                     said += ev.get("text", "")
                 yield ev
-                if ev.get("type") == "tool" and ev.get("name") in agent_loop.CHANGES and changes.event():
+                if ev.get("type") == "tool" and ev.get("name") in agent_loop.CHANGES | {"run_command", "tool", "undo"} and changes.event():
                     yield changes.event()
         finally:
             steer.close(chat_id, inbox)
@@ -127,7 +175,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
                 messages.append({"role": "assistant", "content": said.strip()})
             head = messages[0] if messages and messages[0].get("role") == "system" else None
             transcript.save(app.base, chat_id, str(head["content"]) if head else "",
-                            [m for m in messages if m is not head])
+                            [m for m in messages if m is not head], specs)
         except Exception:
             pass
 
@@ -136,17 +184,18 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
             return None
         if name == "code" and args.get("op") == "live":
             args = code_tool.live_args(access, args, projects.folder(lt))
-        return agent_tools.gate(access, name, args)
+        return desk.gate(name, args)
 
     checker = checks.Checker(app.base, access, projects.folder(lt) or None,
                              on=permissions.check_edits(app.settings.load()))
+    desk.checker = checker
 
     def loop(inbox):
         return agent_loop.run(port, messages, specs, execute, max_tokens,
                               gate=gate,
                               ctx=ctx, fit=fit, unfinished=unfinished,
                               rebuild=advanced, must_finish=must_finish, open_fix=open_fix, inbox=inbox, keep=True,
-                              quiet=errors.no_saving(job), checks=checker)
+                              quiet=errors.no_saving(job) or access.opt("learn.on"), checks=checker, desk=desk)
 
     return runlog.record(app.base, messages, listening())
 

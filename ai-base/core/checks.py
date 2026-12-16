@@ -256,6 +256,14 @@ class Checker:
                 self.homes.setdefault(*found)
                 self.dirty.add(found[0])
 
+    def by_command(self, path: Path) -> None:
+        """A command or script changed this file. Only counts where the tests were already run before the first change."""
+        if self.on and path.suffix.lower() in index.PY | index.JS:
+            found = find_tests(path, self._top(path))
+            if found and found[0] in self.first:
+                self.homes.setdefault(*found)
+                self.dirty.add(found[0])
+
     def _broken(self) -> list[str]:
         out = []
         for path, valid in self.files.items():

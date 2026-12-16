@@ -3,16 +3,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import agent_web, checks, clipboard, danger, dbview, recycle, shell, textfile
+from . import agent_web, checks, clipboard, dbview, policy, recycle, shell, textfile, trash
 from .permissions import Access
 
 LIMIT = 12_000          # most characters a web or list tool hands back (files: see textfile.py)
 
 
+WHY = "why: only after the app said think twice."
+
+
 def _spec(action: str, tool: str, about: str, required: str, /, **props: str) -> tuple:
     return action, {"type": "function", "function": {"name": tool, "description": about, "parameters": {
         "type": "object", "required": required.split(),
-        "properties": {k: {"type": v} for k, v in props.items()}}}}
+        "properties": {k: {"type": v, "items": {"type": "string"}} if v == "array" else {"type": v} for k, v in props.items()}}}}
 
 
 SPECS = [
@@ -23,6 +26,8 @@ SPECS = [
           "findstr or a script. text: the exact text, or a pattern such as save|load. path: a file or folder. files: only "
           "these, e.g. *.py,*.js. around: lines to show before and after each match (0-10).", "text",
           text="string", path="string", files="string", around="integer"),
+    _spec("read", "find_files", "Find files or folders by name, also in the folders inside. name: part of the name, or with * such as *.gguf.", "name",
+          name="string", path="string"),
     _spec("read", "query_database", "Look inside a SQLite .db file (read only). Use this, not a script. Without sql: all "
           "tables and columns. With sql: one SELECT; every value comes with its column's real name.", "path",
           path="string", sql="string"),
@@ -32,14 +37,21 @@ SPECS = [
           "file, and list the functions that really ran; name: only under this function; test: one test; args: for the "
           "script). name: function, Class.method, file.py:function or a web address.",
           "op", op="string", name="string", path="string", depth="integer", test="string", args="string"),
-    _spec("change", "write_file", "Create a text file, or replace a whole one. To change part of a file use edit_file.", "path content", path="string", content="string"),
+    _spec("change", "write_file", "Create a text file, or replace a whole one. To change part of a file use edit_file. " + WHY, "path content", path="string", content="string", why="string"),
     _spec("change", "edit_file", "Change part of a file: old_text (copied from the file, only one place) becomes new_text. "
-          "Shows the result and checks the syntax.",
-          "path old_text new_text", path="string", old_text="string", new_text="string"),
-    _spec("delete", "delete", "Delete a file or folder (to Recycle Bin).", "path", path="string"),
-    _spec("run", "run_command", "Run a Windows cmd command: programs, tests, git. Not for "
-          "finding, reading or changing text or looking in a database: the other tools do that without quoting trouble. "
-          "Python longer than one short line: write_file a .py file, then run it. cwd is optional.", "command", command="string", cwd="string"),
+          "all true: every place where old_text stands. Shows the result and checks the syntax.",
+          "path old_text new_text", path="string", old_text="string", new_text="string", all="boolean", why="string"),
+    _spec("delete", "delete", "Delete a file or folder. It can be put back for a while. " + WHY, "path", path="string", why="string"),
+    _spec("change", "undo", "Put files back. op: list (what was changed in this chat, with numbers), checkpoint (name: remember how "
+          "everything is now, before a risky step), back (name or id: as it was at that point; without: your last changes). Works for "
+          "commands and scripts too.", "op", op="string", name="string", id="string"),
+    _spec("run", "run_command", "Run a Windows command in PowerShell; a command written for cmd (dir /b, &&, %NAME%) runs in cmd. For programs, tests, git. "
+          "Not for finding, reading or changing text or looking in a database: the other tools do that without quoting trouble. "
+          "Python longer than one short line: write_file a .py file, then run it. The answer says what it did to the files. cwd: the folder. "
+          "seconds: time limit. background true: it keeps running while you work (see program). env: {\"NAME\": \"value\"}. path: folders added to PATH. " + WHY,
+          "command", command="string", cwd="string", seconds="integer", background="boolean", env="object", path="array", why="string"),
+    _spec("run", "program", "Programs a command left running (a server, a window). op: list, look (its output and what its window says), wait "
+          "(seconds), stop. number: which one.", "op", op="string", number="integer", seconds="integer"),
     _spec("run", "copy_to_clipboard", "Put text on the user's Windows clipboard.", "text", text="string"),
     _spec("run", "read_clipboard", "Read the text on the user's Windows clipboard.", ""),
     _spec("web", "web_search", "Search the web.", "query", query="string"),
@@ -47,7 +59,7 @@ SPECS = [
     _spec("plan", "memory", "Saved memory. op: search (text = words, or a number such as #32), add, update or drop (need id, the #number; "
           "update replaces the whole text, so look at it first; with keep it moves, e.g. to project or always). "
           "type: note, fact, decision, command, dependency, error, test, next, lesson, tool (give tool), "
-          "preference, rule. keep: task, parent, goal (this job only: what you found or checked while doing it), project (would "
+          "preference, rule, important (a file that matters: \"path: what it is for\"). keep: task, parent, goal (this job only: what you found or checked while doing it), project (would "
           "help in a DIFFERENT job on this project), always (every project). The date is kept by itself. keywords: tags. "
           "source: user, or file and lines; evidence: the words that show it. sure: high/medium/low. days: only "
           "if it is temporary. replaces: #id it makes out of date (with keep task = only for this task). clashes: "
@@ -55,50 +67,59 @@ SPECS = [
           "op", op="string", id="integer", text="string", type="string", keep="string", keywords="string",
           tool="string", source="string", evidence="string", sure="string", days="integer", replaces="integer",
           clashes="integer", different="boolean"),
+    _spec("plan", "tool", "Your own tools. op: find (text: what for), look (name: its card, rules, versions, how often it works; built-in tools too), use (name, inputs), "
+          "make (name, about, and command with {blanks}, or code = a Python program that reads --name value; test: values for the blanks, it is "
+          "tried once), change (name, what: rule, example, fix, setting or limit; text for the first two, value for the rest), undo (name). "
+          "where: project or always. Make a recipe of a command you will need again, such as how to run the tests.",
+          "op", op="string", name="string", text="string", about="string", command="string", code="string", inputs="object", test="object",
+          what="string", value="object", where="string", why="string"),
     _spec("plan", "ask_for_help", "Ask the user's helper model for help when stuck. Fill every field.", "step done happened tried code", step="string", done="string", happened="string", tried="string", code="string"),
 ]
 ACTION = {s["function"]["name"]: a for a, s in SPECS}
 
 
-def specs(modes: dict) -> list[dict]:
-    tools = [s for a, s in SPECS if modes.get(a) != "off"]
-    return tools if len(tools) > 1 else []          # the plan alone is not worth it
+def specs(modes: dict, opt=None) -> list[dict]:
+    """The tools the model gets to see. What is switched off is not in the prompt at all."""
+    tools = [s for a, s in SPECS if modes.get(a) != "off" and not (opt and opt(f"tool.{s['function']['name']}") == "off")]
+    plan = {s["function"]["name"] for a, s in SPECS if a == "plan"}
+    return tools if any(s["function"]["name"] not in plan for s in tools) else []          # the plan alone is not worth it
 
 
 def gate(access: Access, name: str, args: dict) -> dict | None:
-    """None = go ahead. A dict = ask the user first. ValueError = not allowed."""
-    if name in ("memory", "remember", "ask_for_help"):
-        return None
+    """None = go ahead. A dict = ask the user first. NotRun = refused or held back, with the reason (see policy.py)."""
+    if name in ("memory", "remember", "ask_for_help", "tool"):
+        verdict = policy.Verdict()
+        if access.opt(f"tool.{name}") == "ask":
+            verdict.add("ask", f"use {name}", str(args)[:800])
+        return policy.settle(access, name, args, verdict)
     action = ACTION.get(name)
     if name == "code" and args.get("op") == "live" and action:       # it runs a program: same rules as a command
-        return gate(access, "run_command", {"command": f'python "{args.get("path") or ""}" {args.get("args") or ""}'.strip()})
-    if not action or access.modes[action] == "off":
-        raise ValueError(f"The tool {name} is not available.")
-    ask = access.modes[action] == "ask"
+        return gate(access, "run_command", {"command": f'python "{args.get("path") or ""}" {args.get("args") or ""}'.strip(), "why": args.get("why")})
+    state = access.opt(f"tool.{name}")
+    if not action or access.modes[action] == "off" or state == "off":
+        raise policy.NotRun(f"The tool {name} is not available: the user has switched it off on the Tools page. Use another tool if one fits, "
+                            "or say what you left out.")
+    ask = access.modes[action] == "ask" or state == "ask"
     try:
         if name == "run_command":
-            command, cwd = str(args["command"]), access.resolve(args.get("cwd") or ".")
-            deletes, warnings, lines = danger.inspect(command, cwd)
-            if deletes and access.modes["delete"] == "off":
-                raise ValueError("Deleting is switched off, and this command deletes.")
-            if not (ask or warnings or (deletes and access.modes["delete"] == "ask")):
-                return None
-            what = "Runs a command that DELETES files" if deletes else "Runs a command"
-            summary = ("WARNING: " + "; ".join(warnings) + ". " if warnings else "") + f"{what} in {cwd}"
-            return {"summary": summary, "detail": "\n".join(lines) or command[:800]}
-        if action in ("change", "delete"):
-            path = access.writable(args["path"])
-            if action == "delete" and (path == Path(path.anchor) or path in access.roots or path == Path.home()):
-                raise ValueError("A whole drive, your user folder or an allowed folder itself cannot be deleted.")
-            system = bool(danger.SYSTEM.search(str(path)))
-            if not (ask or system):
-                return None
-            count = sum(1 for p in path.rglob("*") if p.is_file()) if action == "delete" and path.is_dir() else 1
-            verb = f"DELETES {count} file(s)" if action == "delete" else "Changes a file"
-            return {"summary": ("WARNING: Windows system folder. " if system else "") + verb, "detail": str(path)}
+            cwd = access.resolve(args.get("cwd") or ".")
+            verdict = policy.command(access, str(args["command"]), cwd)
+            if args.get("background") is True:
+                verdict.add(access.opt("do.live"), policy.ACT["live"], str(args["command"])[:200])
+        elif name == "web_fetch" or name == "web_search":
+            verdict = policy.Verdict()
+        elif args.get("path") or name in ("write_file", "edit_file", "delete"):
+            path = access.resolve_for(name, args["path"])
+            if name == "delete" and (path == Path(path.anchor) or path in access.roots or path == Path.home()):
+                raise policy.NotRun("A whole drive, your user folder or an opened folder itself cannot be deleted.")
+            verdict = policy.files(access, name, args, path)
+        else:
+            verdict = policy.Verdict()
     except KeyError as exc:
         raise ValueError(f"Missing argument: {exc.args[0]}") from exc
-    return {"summary": f"Wants to use {name}", "detail": str(args)[:800]} if ask else None
+    if ask:
+        verdict.add("ask", f"use {name}", str(args.get("command") or args.get("path") or args)[:800])
+    return policy.settle(access, name, args, verdict)
 
 
 def _there(access: Access, path: Path) -> Path:
@@ -137,16 +158,22 @@ def run(access: Access, name: str, args: dict) -> str:
         if name == "web_fetch":
             return agent_web.fetch(str(args["url"]))[:LIMIT]
         if name == "run_command":
-            return shell.run(str(args["command"]), access.resolve(args.get("cwd") or "."))
+            return shell.run(str(args["command"]), access.resolve(args.get("cwd") or "."), args.get("seconds"), access.opt, args.get("env"), args.get("path"))
         if name == "search_files":
             return textfile.search(access, _there(access, access.resolve(args.get("path") or ".")), str(args["text"]),
                                    args.get("files") or "", args.get("around") or 0)
+        if name == "find_files":
+            return textfile.named(access, _there(access, access.resolve(args.get("path") or ".")), str(args["name"]))
         if name == "query_database":
             return dbview.look(_there(access, access.resolve(args["path"])), args.get("sql") or "")
         if name == "delete":
             path = access.writable(args["path"])
             _there(access, path)
-            return f"{path} {recycle.recycle(path)}."
+            access.last_trash = None
+            if access.opt("keep.delete") == "bin":
+                return f"{path} {recycle.recycle(path)}."
+            access.last_trash = trash.put(access.base, path)
+            return f"Deleted {path}. It can be put back with undo, for {access.opt('keep.days')} days."
         path = access.writable(args["path"]) if ACTION.get(name) == "change" else access.resolve(args["path"])
         if name == "write_file":
             return _save(path, str(args["content"]))
@@ -161,7 +188,7 @@ def run(access: Access, name: str, args: dict) -> str:
             return textfile.read(path, args.get("start_line"), args.get("end_line"))
         if name != "edit_file":
             raise ValueError(f"There is no tool called {name}.")
-        before, made, encoding, said = textfile.edit(path, str(args["old_text"]), str(args["new_text"]))
+        before, made, encoding, said = textfile.edit(path, str(args["old_text"]), str(args["new_text"]), args.get("all") is True)
         textfile.save(path, made, encoding)
         return f"Saved {path}.{said}" + checks.syntax(path, made, before)
     except KeyError as exc:

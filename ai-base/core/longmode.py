@@ -97,6 +97,8 @@ def wrap(task, specs: list, execute, fit) -> tuple:
             cut = fit(promptbuild.drop_finished(task, messages), specs_list)
             if getattr(task, "fresh_system", "") and cut and cut[0].get("role") == "system":
                 cut = [dict(cut[0], content=task.fresh_system)] + cut[1:]   # memories as they are now
+            if getattr(task, "fresh_specs", None):
+                specs_list[:] = task.fresh_specs                # and the tools with what was learned since
             messages[:] = cut
             try:                                                 # for the Memory page: what was cut
                 cutlog.record(Path(task.file).parent, getattr(task, "chat_id", ""), before, cut,

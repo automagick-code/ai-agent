@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Callable
 
 KEEP_RESULTS = 3               # newest tool results stay complete
@@ -40,6 +41,9 @@ def _calls(messages: list) -> dict:
 
 def _kind(name: str, content: str) -> int:
     """How early an old result goes: 0 a failed try, 1 something that can be read again, 2 the rest."""
+    if re.match(r"\[\w+, call \d+: (FAILED|NOT RUN)", content):
+        return 0
+    content = re.sub(r"^\[\w+, call \d+: [^\]]*\]\n", "", content)
     if content.startswith("ERROR") or (content.startswith("exit code ") and not content.startswith("exit code 0")):
         return 0
     return 1 if name.startswith(("read_file", "list_folder", "search_files", "query_database", "web_", "code")) else 2

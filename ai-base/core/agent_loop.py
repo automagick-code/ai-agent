@@ -9,6 +9,7 @@ import urllib.request
 from typing import Any, Callable, Iterator
 
 from . import approvals, errors, help_request, lastsent, live, usage
+from .policy import NotRun
 
 MAX_REPEATS = 3     # the same failing call or error this many times = stuck
 MAX_SAME = 5        # the same call giving the same answer this many times = going in circles
@@ -84,11 +85,12 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
         fit: Callable | None = None, unfinished: Callable[[], str] | None = None,
         rebuild: bool = False, must_finish: bool = False,
         open_fix: Callable[[str], None] | None = None, inbox=None, keep: bool = False, quiet: bool = False,
-        checks=None) -> Iterator[dict[str, Any]]:
+        checks=None, desk=None) -> Iterator[dict[str, Any]]:
     """rebuild: fit writes a new prompt each call, so the full history is kept here.
     must_finish: the user asked for the job, so a reply without tools does not end it.
     keep: work on the caller's list itself, so it holds the whole history afterwards (see transcript.py).
-    checks: looks after changed files and runs the project's tests (see checks.py)."""
+    checks: looks after changed files and runs the project's tests (see checks.py).
+    desk: labels every answer and learns from what went wrong (see runner.py)."""
     messages = messages if keep else list(messages)
     failures: dict[str, int] = {}
     worked, nudges, total = False, 0, 0
@@ -164,9 +166,12 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                     answer = yield from approvals.wait(question)
                     if answer is not True:
                         reason = ("The user did not answer in time" if answer is None else "The user denied this")
-                        denied = f"{reason}. This is not an error and not a bug. Do not retry or try another way; ask the user what to do."
+                        denied = f"NOT RUN: {reason}. This is not an error and not a bug. Do not retry or try another way; ask the user what to do."
+                        if answer is None and question.get("hold"):
+                            denied = (f"NOT RUN: {reason}. It is on their list now (number {question['hold']()}). This is not an error. Do not wait and do "
+                                      "not try another way: go on with everything that does not depend on it, and mention it in your report.")
                         yield {"type": "tool", "name": c["name"], "detail": "waiting for approval", "ok": False, "result": denied}
-                        messages.append({"role": "tool", "tool_call_id": c["id"], "content": denied})
+                        messages.append({"role": "tool", "tool_call_id": c["id"], "content": desk.label(c["name"], args, False, denied) if desk else denied})
                         continue
                 if checks:
                     yield from checks.before(c["name"], args)
@@ -175,6 +180,8 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 ok = True
                 if checks:
                     checks.after(c["name"], args)
+            except NotRun as exc:             # refused or held back by the user's switches: not a fault
+                result, ok = f"NOT RUN: {exc}", False
             except Exception as exc:          # a broken tool must never end the reply
                 result, ok = f"ERROR: {exc}", False
                 move = errors.advise(c["name"], args, result)
@@ -185,10 +192,17 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
             args = args if isinstance(args, dict) else {}
             detail = " ".join(str(args[k]) for k in ("op", "name", "path") if args.get(k)) if c["name"] == "code" else str(args.get("plan") or args.get("command") or args.get("path") or args.get("query") or args.get("url") or args.get("text") or args.get("sql") or args.get("name") or "")
             yield {"type": "tool", "name": c["name"], "detail": detail[:200], "ok": ok, "result": result[:600]}
-            messages.append({"role": "tool", "tool_call_id": c["id"], "content": result})
+            fault = not ok and not errors.harmless(c["name"], args, result)
+            shown = result
+            if desk:
+                shown = desk.label(c["name"], args, ok, result)
+                learned = yield from live.call("Thinking about what went wrong before", desk.after, c["name"], args, ok, result, fault)
+                if learned:
+                    shown += f"\n[{learned}]"
+                    yield {"type": "tool", "name": "learning", "detail": learned.splitlines()[0][:200], "ok": not learned.startswith("("), "result": learned[:1500]}
+            messages.append({"role": "tool", "tool_call_id": c["id"], "content": shown})
             again = (c["name"], c["arguments"], result)
             same[again] = same.get(again, 0) + 1
-            fault = not ok and not errors.harmless(c["name"], args, result)
             if not fault and same[again] >= MAX_SAME:
                 yield {"type": "content", "text": f"\n\nI stopped: I was repeating {c['name']} and getting the same answer. "
                        "Tell me what to change."}

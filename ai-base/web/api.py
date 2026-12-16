@@ -356,6 +356,8 @@ from . import api_hub  # noqa: E402
 ROUTES.update(api_hub.ROUTES)
 from . import api_agent  # noqa: E402
 ROUTES.update(api_agent.ROUTES)
+from . import api_tools  # noqa: E402
+ROUTES.update(api_tools.ROUTES)
 from . import api_memory  # noqa: E402
 ROUTES.update(api_memory.ROUTES)
 from . import api_edit  # noqa: E402

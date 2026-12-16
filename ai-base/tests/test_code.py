@@ -211,7 +211,8 @@ class Live(Base):
             agent_tools.gate(off, "code", args)
         (self.root / "app/wipe.py").write_text("import shutil\nshutil.rmtree('x')\n")
         full = tool.live_args(self.access, {"op": "live", "path": "wipe.py"}, str(self.root / "app"))
-        self.assertIn("DELETES", agent_tools.gate(self.access, "code", full)["summary"])
+        self.access.modes["delete"] = "ask"
+        self.assertIn("Deleting", agent_tools.gate(self.access, "code", full)["summary"])
         with self.assertRaises(ValueError):
             self.ask(op="live", path=os.path.join(self.tmp.name, "outside.py"))
 

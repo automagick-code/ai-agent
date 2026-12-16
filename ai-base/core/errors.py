@@ -8,8 +8,9 @@ from agent_memory import tasks
 FIX_AT, STOP_AT = 2, 5          # second failure: find the cause. Three more tries after that: ask for help
 _SEARCH = re.compile(r"^\s*(findstr|find|where)\b", re.IGNORECASE)      # "nothing found" is not a fault
 
-_LOOKS = re.compile(r"(?:^|[&|(]\s*|\s)(del|erase|dir|where|findstr|find|if\s+exist)\b", re.IGNORECASE)
-_ABSENT = ("file not found", "could not find ", "cannot find the file specified")
+_LOOKS = re.compile(r"(?:^|[&|(]\s*|\s)(del|erase|dir|where|findstr|find|if\s+exist|ls|rm|type|cat|get-childitem|get-item|get-content|remove-item|test-path)\b", re.IGNORECASE)
+_LAST = re.compile(r"(?:^|[|;&]\s*)(findstr|find|where|fc|grep|select-string)\b[^|;&]*$", re.IGNORECASE)      # ends in a search: exit code 1 = no match
+_ABSENT = ("file not found", "could not find ", "cannot find the file specified", "because it does not exist", "no such file or directory")
 _REAL = ("traceback", "error:", "not recognized", "access is denied", "syntax", "failed")
 _DONT = re.compile(r"\b(?:do\s+not|don'?t|dont|never|without|no)\s+(?!forget|fail|miss)(?:[\w']+[ ,]+){0,6}?"
                    r"(?:sav(?:e|ing)|writ(?:e|ing)|add(?:ing)?|mak(?:e|ing)|creat(?:e|ing)|remember(?:ing)?)?\s*"
@@ -35,8 +36,13 @@ def harmless(name: str, args: dict, result: str) -> bool:
     """A command that only says a file is not there (after a clean-up, or a look around) is an answer, not a fault."""
     if str(result).startswith(("There is no file or folder ", "ERROR: There is no file or folder ")):
         return True             # it was told what is there instead
+    if str(result).startswith(("NOT RUN", "ERROR: NOT RUN")):
+        return True             # held back by the user's own switches
     command, said = str(args.get("command") or ""), str(result).lower()
-    said = re.sub(r"^(error: )?exit code 1\b", "", said)
+    said, ended = re.subn(r"^(error: )?exit code 1\b( \[\w+\])?", "", said)
+    said = re.sub(r"\n\[[^\n]*\]", "", said)          # the app's own remarks
+    if name == "run_command" and ended and not said.strip() and _LAST.search(command.strip()):
+        return True             # it searched, and there was no match
     return (name == "run_command" and bool(_LOOKS.search(command)) and any(a in said for a in _ABSENT)
             and not any(r in said for r in _REAL))
 
@@ -50,13 +56,13 @@ def advise(name: str, args: dict, result: str) -> str:
     if "sqlite" in command.lower() or "no such column" in low or "no such table" in low:
         return "Next: use query_database on the .db file. Without sql it lists every table and its real column names."
     if inline and ("syntaxerror" in low or "unterminated" in low or "nameerror" in low or "error" not in low):
-        return ("Next: Windows cmd changes quotes and % inside python -c. Do not fix the quotes: write_file a small .py "
+        return ("Next: the terminal changes quotes and % inside python -c. Do not fix the quotes: write_file a small .py "
                 "file and run that.")
     unknown = re.search(r"'\"?([^'\"]+)\"?' is not recognized|(?:^|: )([\w.-]+): (?:command )?not found", result)
     if unknown:
         word = (unknown[1] or unknown[2]).strip()
         use = _UNIX.get(word.lower().removesuffix(".exe"))
-        return f"Next: this is Windows cmd, which has no {word}. Use {use}." if use else (
+        return f"Next: Windows has no {word}. Use {use}." if use else (
             f"Next: Windows does not find {word}. Check that it is installed (where {word}) or give its full path.")
     module = re.search(r"No module named '([\w.]+)'", result)
     if module:

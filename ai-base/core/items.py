@@ -11,7 +11,8 @@ from . import alike, memo, projects, recall, today
 
 KIND = {"note": "file_reference", "fact": "project_fact", "tool": "tool_fact", "lesson": "lesson",
         "preference": "preference", "rule": "constraint", "command": "command", "error": "error",
-        "decision": "decision", "dependency": "dependency", "test": "test_result", "next": "next_step"}
+        "decision": "decision", "dependency": "dependency", "test": "test_result", "next": "next_step",
+        "important": "important_file"}
 NAME = {v: k for k, v in KIND.items()}
 KEEPS = ("task", "parent", "goal", "project", "always")
 SURE = {"high": 0.95, "medium": 0.7, "low": 0.4}
