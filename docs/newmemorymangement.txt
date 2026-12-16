@@ -1,0 +1,2531 @@
+# Agent Memory, Task, and Tool System — Design Specification
+
+## Change notes
+
+- Removed the requirement to support a remote frontier model. Model/provider selection is now explicitly backend configuration and irrelevant to the core agent design.
+- Changed “the agent must not directly modify its own source code” to: the agent **may** modify tool definitions, tool parameters, constraints, examples, and create new tools, subject to a configurable change policy.
+- Added automatic tool-constraint learning: if a tool call fails because of a constraint, the agent may update the tool definition or propose a corrected call without requiring user approval, depending on configuration.
+- Added tool on/off checkboxes and a “normal mode” configuration that disables the advanced memory/task/tool-management behavior and uses standard context/compression.
+- Added visible configuration and activity output so you can inspect, edit, enable/disable, and roll back tool and memory changes.
+- Removed hardcoded destructive-command safeguards. Safety rules are now optional, user-configurable policies.
+- Changed the task workflow from a rigid approval pipeline to a simple default: `created → active → done`, with optional approval/pause policies.
+- Changed compaction from “summarize everything” to event classification, selective retention, context eviction, and continuation records.
+- Added explicit memory conflict resolution: global/project/task scoping, supersession, temporary overrides, duplicates, ambiguity, and clarification.
+- Merged all previous prompts, code examples, and design fragments into one complete specification.
+- Made explicit that the implementation is for **your own agent**, not Hermes.
+- Made explicit that this is program-level infrastructure; the reasoning model is a replaceable backend.
+
+***
+
+# 1. Purpose
+
+Build a local, offline-capable AI agent system that can work on long-horizon software tasks without losing the overall objective, repeatedly re-reading irrelevant material, or filling its context with low-value command output.
+
+The system must let the agent:
+
+- Accept a high-level goal such as “build me an AI agent.”
+- Break it into tasks and subtasks.
+- Work autonomously through those tasks.
+- Remember durable facts about the user, project, tools, and environment.
+- Maintain an active task breadcrumb.
+- Avoid carrying stale, irrelevant, or transient information in context.
+- Recover cleanly after context reduction.
+- Learn tool constraints before calling tools.
+- Modify existing tools and add new tools when needed.
+- Expose all important state, configuration, and activity through a user-visible interface.
+
+This is program-level infrastructure. The reasoning model is a replaceable backend.
+
+The agent must not depend on a particular model, provider, cloud service, or remote API.
+
+***
+
+# 2. Core principles
+
+## 2.1 Autonomy by default
+
+The default behavior is:
+
+```text
+Receive goal
+Plan if needed
+Execute work
+Record useful state
+Continue until done or blocked
+Present results for review
+```
+
+The user should be able to say:
+
+```text
+Go do your thing and let me review the results.
+```
+
+The agent should not require constant approval for ordinary work.
+
+## 2.2 Approval is optional
+
+Approval is not part of the normal task lifecycle.
+
+Use simple task states:
+
+```text
+created
+active
+blocked
+done
+failed
+cancelled
+```
+
+Approval, review, or confirmation should occur only when policy, user configuration, or an actual conflict requires it.
+
+## 2.3 Do not treat every event as memory
+
+The agent must distinguish:
+
+| Category | Meaning | Lifetime |
+|---|---|---|
+| Durable memory | Facts likely to matter across tasks or sessions | Long-lived |
+| Task state | Information needed to continue the current goal | Until task completes or is archived |
+| Transient event | Raw output, repeated reads, failed attempts, temporary reasoning | Brief; then evicted or archived |
+
+The agent should not preserve everything “just in case.”
+
+## 2.4 Context budgeting, not blanket compression
+
+The system must not repeatedly summarize the entire conversation.
+
+Instead, it must classify events and decide whether they belong in:
+
+```text
+Active context
+Task state
+Durable memory
+Transient archive
+```
+
+Context reduction should preserve:
+
+```text
+Active task
+Parent goal
+Continuation record
+Relevant durable memories
+Recent useful working state
+```
+
+It should evict:
+
+```text
+Old command output
+Repeated file reads
+Resolved failed attempts
+Completed subtask details
+Stale temporary hypotheses
+Irrelevant historical conversation
+```
+
+## 2.5 Tool constraints must be known before use
+
+The agent must know a tool’s limits before calling it.
+
+Example:
+
+```text
+Tool: create_skill
+Description limit: 60 characters
+```
+
+The agent must see:
+
+```text
+description: string, maximum 60 characters
+```
+
+before attempting to write a description.
+
+If it submits an invalid value, the system must return a precise validation error and, when configured, allow the agent to correct the tool definition or retry with a valid value.
+
+## 2.6 Tools are configurable and modifiable
+
+The agent must be able to:
+
+- Read tool definitions.
+- Enable or disable tools.
+- Modify tool descriptions.
+- Modify parameter constraints.
+- Add examples.
+- Add new tools.
+- Update tool policies.
+- Learn from failed tool calls.
+- Correct tool definitions when appropriate.
+
+These changes must be visible, versioned, and reversible.
+
+## 2.7 No hardcoded safety rules
+
+Do not hardcode rules such as:
+
+```text
+Block rm -rf
+Block Remove-Item -Recurse -Force
+Require approval for git push
+```
+
+Instead, implement a configurable policy engine.
+
+The default policy may be:
+
+```text
+allow
+```
+
+The user may later add rules that:
+
+```text
+allow
+warn
+require_approval
+block
+transform
+log
+```
+
+## 2.8 Normal mode must exist
+
+There must be a simple configuration mode that disables the advanced memory, task-tree, tool-learning, and context-budgeting systems.
+
+This is called:
+
+```text
+normal mode
+```
+
+In normal mode, the agent uses:
+
+```text
+Standard conversation context
+Standard compression or summarization
+No mandatory task tree
+No mandatory memory writes
+No automatic tool modification
+No advanced tool policies
+```
+
+This provides a fallback if the advanced system becomes unreliable.
+
+***
+
+# 3. System overview
+
+## 3.1 Major components
+
+```text
+User / GUI
+   │
+   ▼
+Agent Controller
+   │
+   ├── Model Router
+   ├── Context Assembler
+   ├── Context Evictor
+   ├── Task Manager
+   ├── Memory Manager
+   ├── Event Classifier
+   ├── Tool Registry
+   ├── Tool Policy Engine
+   ├── Tool Contract Validator
+   ├── Tool Change Manager
+   ├── Continuation Record Manager
+   └── Local Storage / SQLite
+```
+
+## 3.2 Data stores
+
+Use SQLite as the primary local database.
+
+Use FTS5 for full-text search over memories, task summaries, events, and tool documentation.
+
+Do not use a cloud service.
+
+Do not require internet access.
+
+Do not store secrets in plaintext.
+
+## 3.3 Model roles
+
+Model roles are configuration, not hardcoded model requirements.
+
+Supported roles:
+
+```text
+planner
+executor
+coder
+memory
+compactor
+reviewer
+```
+
+Each role must be configurable.
+
+Example:
+
+```yaml
+roles:
+  planner:
+    model: large-local-model
+    thinking: high
+    max_tokens: 8192
+    use_for:
+      - new_goal
+      - complex_research
+      - architecture
+      - major_decision
+
+  executor:
+    model: fast-local-model
+    thinking: low
+    max_tokens: 4096
+    use_for:
+      - default
+      - tool_use
+      - simple_tasks
+
+  coder:
+    model: coding-model
+    thinking: medium
+    max_tokens: 8192
+    use_for:
+      - code_edit
+      - debugging
+      - implementation
+
+  memory:
+    model: small-local-model
+    thinking: low
+    max_tokens: 2048
+    use_for:
+      - session_end
+      - task_completion
+      - memory_cleanup
+
+  compactor:
+    model: small-local-model
+    thinking: low
+    max_tokens: 2048
+    use_for:
+      - context_threshold
+
+  reviewer:
+    model: default-model
+    thinking: medium
+    max_tokens: 4096
+    use_for:
+      - user_requested_review
+      - policy_required_review
+```
+
+All roles may point to the same model.
+
+The router chooses a role based on the current step, task type, and user configuration.
+
+***
+
+# 4. Operating modes
+
+## 4.1 Normal mode
+
+Normal mode is the fallback configuration.
+
+In normal mode:
+
+```text
+- Use standard conversation context.
+- Use standard compression or summarization.
+- Do not require a task tree.
+- Do not require memory writes.
+- Do not automatically modify tools.
+- Do not automatically create tools.
+- Do not apply advanced tool policies.
+```
+
+This mode must be selectable in the GUI.
+
+## 4.2 Advanced mode
+
+Advanced mode enables:
+
+```text
+- Task tree
+- Active-task context
+- Durable memory
+- Event classification
+- Context eviction
+- Continuation records
+- Tool contracts
+- Tool-rule retrieval
+- Tool modification
+- Tool creation
+- Memory conflict resolution
+```
+
+## 4.3 Autonomy levels
+
+Each project, goal, task, or session may have an autonomy level.
+
+| Mode | Behavior |
+|---|---|
+| `autonomous` | Plan, execute, record, and continue without asking |
+| `checkpoint` | Work autonomously, pause at configured major decision points |
+| `confirm` | Ask before significant actions |
+| `review_only` | Research and plan, but do not execute |
+| `manual` | Wait for explicit user instruction |
+
+Default:
+
+```text
+autonomous
+```
+
+## 4.4 Pause and resume
+
+The user must be able to pause the agent at any time.
+
+When paused, the agent must preserve:
+
+```text
+Active task
+Continuation record
+Recent useful context
+Open questions
+Pending tool calls
+Memory changes
+```
+
+When resumed, it must continue from the continuation record, not from a lost conversation transcript.
+
+***
+
+# 5. Task tree
+
+## 5.1 Hierarchy
+
+Use this hierarchy:
+
+```text
+User
+└── Project
+    └── Goal
+        └── Task
+            └── Subtask
+                └── Sub-subtask
+```
+
+Example:
+
+```text
+User: Ghost
+└── Project: ai-agent
+    └── Goal: Build an AI coding agent
+        ├── Task: Build a GGUF downloader
+        │   ├── Subtask: Design CLI interface
+        │   ├── Subtask: Implement Hugging Face download
+        │   ├── Subtask: Validate GGUF files
+        │   └── Subtask: Add resume support
+        ├── Task: Add model runner
+        └── Task: Add agent memory system
+```
+
+## 5.2 Task states
+
+Use these states:
+
+```text
+created
+active
+blocked
+done
+failed
+cancelled
+```
+
+Optional states may be added by configuration:
+
+```text
+awaiting_user
+needs_research
+needs_review
+paused
+```
+
+But they must not be mandatory.
+
+## 5.3 Active task
+
+Only one task may be active at a time per agent session.
+
+The active task is the leaf task currently being worked on.
+
+Example:
+
+```text
+Goal: Build an AI coding agent
+└── Task: Build a GGUF downloader
+    └── Subtask: Fix resume bug
+        Status: active
+```
+
+## 5.4 Parent breadcrumb
+
+Every context assembly must include a breadcrumb:
+
+```text
+Goal: Build an AI coding agent
+Task: Build a GGUF downloader
+Active subtask: Fix resume bug
+```
+
+This prevents the agent from getting lost deep in a project.
+
+## 5.5 Task completion
+
+When a task completes, the agent must:
+
+1. Write a concise result summary.
+2. Save durable discoveries to memory.
+3. Archive transient events.
+4. Update the parent task.
+5. Select the next task or return to the parent.
+
+A completed task must retain:
+
+```text
+Title
+Status
+Result summary
+Important durable memories
+Relevant file references
+Relevant command references
+```
+
+It must not retain:
+
+```text
+Every command output
+Every file read
+Every failed attempt
+Every intermediate reasoning step
+```
+
+## 5.6 Task result summary
+
+A result summary must be concise and factual.
+
+Good example:
+
+```text
+Implemented resume support in downloader.py.
+Root cause: missing Range header handling.
+Added tests.
+All tests pass.
+```
+
+Bad example:
+
+```text
+The agent explored the project and fixed some issues.
+```
+
+***
+
+# 6. Memory system
+
+## 6.1 Memory categories
+
+Use these memory kinds:
+
+```text
+preference
+constraint
+project_fact
+file_reference
+command
+error
+decision
+dependency
+test_result
+next_step
+lesson
+tool_fact
+```
+
+## 6.2 Memory scopes
+
+Every memory must have a scope:
+
+```text
+global
+project
+goal
+task
+tool
+```
+
+Scope resolution order:
+
+```text
+Task-specific memory
+Goal-specific memory
+Project-specific memory
+Global memory
+```
+
+More specific scope overrides more general scope when there is a conflict.
+
+## 6.3 Memory record
+
+Every memory must include:
+
+```json
+{
+  "id": "mem_123",
+  "kind": "preference",
+  "key": "approval_policy",
+  "value": "ask_before_destructive_actions",
+  "scope": "global",
+  "project_id": null,
+  "goal_id": null,
+  "task_id": null,
+  "confidence": 0.95,
+  "source": "user_message",
+  "evidence": "User said: run without asking",
+  "created_at": "2026-11-29T13:00:00Z",
+  "updated_at": "2026-11-29T13:00:00Z",
+  "supersedes": null,
+  "expires_at": null,
+  "status": "active"
+}
+```
+
+## 6.4 Memory status
+
+Use these statuses:
+
+```text
+active
+superseded
+archived
+expired
+rejected
+```
+
+Do not physically delete memories by default.
+
+## 6.5 Memory conflict resolution
+
+When new information conflicts with existing memory, classify it as one of:
+
+```text
+supersede
+task_scoped_override
+temporary_override
+duplicate
+ambiguous
+contradiction
+```
+
+### Supersede
+
+Use when new information clearly replaces old information.
+
+Example:
+
+```text
+Old:
+Project root: C:\old\project
+
+New:
+Project root: C:\Users\Ghost\ai-agent
+
+Action:
+Mark old memory superseded.
+Create new active memory.
+```
+
+### Task-scoped override
+
+Use when new information applies only to the current task.
+
+Example:
+
+```text
+Global preference:
+Run without asking.
+
+New instruction:
+For this task, ask before deleting files.
+
+Action:
+Keep global preference.
+Create task-scoped override.
+```
+
+### Temporary override
+
+Use when new information applies for a limited time.
+
+Example:
+
+```text
+Use verbose logging for the next debugging session.
+
+Action:
+Create temporary override with expiry.
+```
+
+### Duplicate
+
+Use when new information repeats existing information.
+
+Action:
+
+```text
+Merge or increment confidence.
+Do not create a duplicate memory.
+```
+
+### Ambiguous
+
+Use when the agent cannot determine whether new information conflicts.
+
+Action:
+
+```text
+Ask one focused clarifying question.
+```
+
+### Contradiction
+
+Use when two active memories directly conflict and neither is clearly superseded.
+
+Action:
+
+```text
+Surface the conflict to the user.
+Do not silently choose one.
+```
+
+## 6.6 Memory retrieval
+
+Do not inject every memory into every prompt.
+
+Retrieve memories using:
+
+```text
+1. Active task memories
+2. Parent task memories
+3. Active goal memories
+4. Project memories
+5. Global preferences and constraints
+6. Recent high-confidence memories
+```
+
+Use filters:
+
+```text
+Project
+Goal
+Task
+Memory kind
+Keyword
+File path
+Recency
+Confidence
+Status
+```
+
+Limit retrieval to a configurable maximum, such as:
+
+```text
+20 memories
+or
+2,000 tokens
+```
+
+## 6.7 Memory writes
+
+The agent may write memory automatically.
+
+It does not need to ask permission for ordinary factual updates.
+
+Examples of automatic writes:
+
+```text
+Project root discovered
+Entry point identified
+Build command learned
+Test command learned
+Dependency discovered
+Tool constraint learned
+Recurring error identified
+User preference stated
+```
+
+The agent must not write:
+
+```text
+“I read a file.”
+“I ran a command.”
+“I am still thinking.”
+```
+
+unless those events produced a durable fact.
+
+## 6.8 Memory correction
+
+The agent must be able to update memories when it learns new information.
+
+Example:
+
+```text
+Old memory:
+Build command: python main.py
+
+New discovery:
+Build command: python -m src.main
+
+Action:
+Supersede old memory.
+Create new memory.
+```
+
+***
+
+# 7. Event classification
+
+## 7.1 Event types
+
+Every agent action produces an event.
+
+Event types:
+
+```text
+user_message
+model_response
+tool_call
+tool_result
+file_read
+file_write
+command_run
+error
+decision
+memory_write
+task_update
+plan_created
+task_completed
+context_eviction
+compaction
+```
+
+## 7.2 Event classification
+
+Each event must be classified as:
+
+```text
+durable
+task_scoped
+transient
+```
+
+### Durable
+
+Save to long-term memory.
+
+Examples:
+
+```text
+User preference
+Project root
+Build command
+Architecture decision
+Tool constraint
+Recurring error
+```
+
+### Task-scoped
+
+Save to the active task.
+
+Examples:
+
+```text
+Current bug
+Relevant file
+Current hypothesis
+Pending next action
+Task-specific constraint
+```
+
+### Transient
+
+Keep briefly, then evict or archive.
+
+Examples:
+
+```text
+Raw command output
+Repeated file read
+Resolved failed attempt
+Temporary reasoning
+Intermediate search result
+```
+
+## 7.3 Event retention
+
+Default retention rules:
+
+| Event | Initial retention | After task completion |
+|---|---|---|
+| User message | Keep while relevant | Archive or summarize |
+| Tool call | Keep briefly | Archive |
+| Tool result | Keep briefly | Archive unless durable |
+| File read | Keep briefly | Archive |
+| File write | Keep while relevant | Keep reference |
+| Command run | Keep briefly | Archive unless important |
+| Error | Keep while unresolved | Keep if recurring |
+| Decision | Keep while relevant | Save durable version |
+| Memory write | Keep | Keep |
+| Task update | Keep | Keep compact version |
+
+## 7.4 Event eviction
+
+Evict events when:
+
+```text
+They are no longer needed for the active task.
+They have been superseded.
+They are duplicated.
+They are transient and old.
+They are associated with a completed subtask.
+They exceed the context budget.
+```
+
+Eviction does not necessarily mean deletion.
+
+It means removal from active context.
+
+The event may remain in the database and be searchable later.
+
+***
+
+# 8. Context assembly
+
+## 8.1 Context layers
+
+The live model prompt must contain only:
+
+```text
+System prompt
+Active task breadcrumb
+Active task details
+Relevant durable memories
+Relevant tool rules
+Recent useful working context
+Current user request
+Continuation record
+```
+
+## 8.2 Context assembly order
+
+Use this order:
+
+```text
+1. System prompt
+2. Agent identity
+3. User preferences
+4. Project context
+5. Goal breadcrumb
+6. Active task
+7. Relevant durable memories
+8. Relevant tool rules
+9. Recent working context
+10. Current user request
+```
+
+## 8.3 Context exclusions
+
+Do not include:
+
+```text
+Entire conversation history
+Every prior command
+Every file read
+Every completed subtask
+Entire planning discussion
+Raw tool output by default
+Old failed attempts
+Stale temporary hypotheses
+```
+
+## 8.4 Context budget
+
+The context assembler must track:
+
+```text
+System prompt tokens
+Tool definition tokens
+Memory tokens
+Task-state tokens
+Working-context tokens
+User-request tokens
+Expected output tokens
+```
+
+It must stop adding material before the model’s context limit is reached.
+
+## 8.5 Context eviction order
+
+Evict in this order:
+
+```text
+1. Old transient events
+2. Resolved failed attempts
+3. Completed subtask details
+4. Low-confidence stale memories
+5. Old file reads
+6. Old command output
+7. Older task-state detail
+```
+
+Never evict:
+
+```text
+Active task
+Parent goal breadcrumb
+Continuation record
+Active high-confidence constraints
+Current user request
+```
+
+***
+
+# 9. Continuation records
+
+## 9.1 Purpose
+
+A continuation record preserves enough state to resume work after:
+
+```text
+Context eviction
+Compaction
+Session pause
+Model switch
+Task interruption
+```
+
+## 9.2 When to write
+
+Write a continuation record:
+
+```text
+Before producing a final answer
+Before ending a session
+Before context compaction
+After completing a subtask
+After a major decision
+After a significant tool discovery
+```
+
+## 9.3 Continuation record format
+
+```json
+{
+  "active_task_id": 42,
+  "objective": "Fix resume bug in downloader",
+  "completed": [
+    "Located downloader.py",
+    "Identified missing Range header"
+  ],
+  "important_files": [
+    "src/downloader.py",
+    "tests/test_downloader.py"
+  ],
+  "next_action": "Implement Range-header handling and run tests",
+  "constraints": [
+    "Use PowerShell",
+    "Ask before deleting files"
+  ],
+  "open_questions": [],
+  "discard": [
+    "Old command output",
+    "Resolved failed attempts"
+  ]
+}
+```
+
+## 9.4 Continuation record rules
+
+The continuation record must always preserve:
+
+```text
+Active task ID
+Current objective
+Next action
+Important constraints
+Parent goal breadcrumb
+```
+
+It may discard:
+
+```text
+Raw command output
+Old failed attempts
+Repeated file reads
+Temporary reasoning
+Completed subtask details
+```
+
+***
+
+# 10. Compaction
+
+## 10.1 Compaction is a fallback
+
+Compaction must not be the primary memory system.
+
+The primary system is:
+
+```text
+Explicit memory writes
+Task-state updates
+Continuation records
+Selective retrieval
+Context eviction
+```
+
+## 10.2 When compaction runs
+
+Compaction runs only when:
+
+```text
+Active context exceeds a configured threshold
+A task completes
+A session ends
+The user requests it
+```
+
+## 10.3 Compaction procedure
+
+Before compaction:
+
+```text
+1. Save durable facts.
+2. Update task state.
+3. Write continuation record.
+4. Archive transient events.
+5. Create compact task-state summary.
+6. Evict raw history from active context.
+```
+
+## 10.4 Compaction output
+
+The compaction output must be a compact task-state summary, not a narrative conversation summary.
+
+Good output:
+
+```text
+Goal: Build an AI coding agent
+Task: Build a GGUF downloader
+Active subtask: Fix resume bug
+Completed: Located downloader.py; identified missing Range header
+Files: src/downloader.py, tests/test_downloader.py
+Next action: Implement Range-header handling and run tests
+Constraints: Use PowerShell; ask before deleting files
+```
+
+Bad output:
+
+```text
+The agent explored the project and encountered some issues.
+```
+
+## 10.5 Normal-mode compaction
+
+In normal mode, the agent may use conventional conversation compression.
+
+But even then, it must preserve:
+
+```text
+Current objective
+Recent user request
+Important constraints
+Active task state
+```
+
+***
+
+# 11. Tool system
+
+## 11.1 Tool registry
+
+Maintain a local tool registry.
+
+Each tool must have:
+
+```text
+Name
+Description
+Purpose
+Input schema
+Output schema
+Examples
+Constraints
+Permissions
+Enable/disable state
+Version
+Source
+Owner
+Created_at
+Updated_at
+```
+
+## 11.2 Tool definition
+
+Example:
+
+```json
+{
+  "name": "create_skill",
+  "description": "Create a reusable skill.",
+  "purpose": "Create a structured, reusable capability for future tasks.",
+  "enabled": true,
+  "version": 3,
+  "input_schema": {
+    "name": {
+      "type": "string",
+      "required": true,
+      "max_length": 40
+    },
+    "description": {
+      "type": "string",
+      "required": true,
+      "max_length": 60
+    },
+    "purpose": {
+      "type": "string",
+      "required": true,
+      "max_length": 300
+    }
+  },
+  "constraints": {
+    "description": "Description must be 60 characters or fewer.",
+    "required_fields": [
+      "name",
+      "description",
+      "purpose"
+    ]
+  },
+  "examples": [
+    {
+      "name": "download_gguf",
+      "description": "Download GGUF models",
+      "purpose": "Download and validate GGUF files from Hugging Face."
+    }
+  ],
+  "policy": {
+    "approval": "none",
+    "allow_agent_modification": true,
+    "allow_agent_creation": true
+  }
+}
+```
+
+## 11.3 Tool contract injection
+
+Before every tool call, inject the relevant tool contract:
+
+```text
+TOOL: create_skill
+
+CONSTRAINTS:
+- name: maximum 40 characters
+- description: maximum 60 characters
+- purpose: maximum 300 characters
+- Required fields: name, description, purpose
+
+EXAMPLE:
+{
+  "name": "download_gguf",
+  "description": "Download GGUF models",
+  "purpose": "Download and validate GGUF files from Hugging Face."
+}
+```
+
+The agent must see this before calling the tool.
+
+## 11.4 Tool validation
+
+Before executing a tool, validate:
+
+```text
+Required fields
+Field types
+Field lengths
+Allowed values
+Target shell
+Timeout
+Approval policy
+Tool enabled state
+```
+
+If validation fails, return a precise error:
+
+```text
+ERROR: description is 82 characters; maximum is 60.
+Suggested fix: shorten to “Download and validate GGUF files.”
+```
+
+## 11.5 Tool failure learning
+
+When a tool call fails because of a constraint, the agent may:
+
+```text
+1. Read the validation error.
+2. Correct the arguments.
+3. Retry.
+4. If the constraint is unsuitable, update the tool definition.
+```
+
+Example:
+
+```text
+Tool description limit: 60 characters
+Agent tries: 82-character description
+Validation fails
+
+Agent may:
+1. Shorten description and retry.
+2. If the limit is genuinely too restrictive, propose a tool-definition update.
+```
+
+Depending on configuration, the agent may:
+
+```text
+Automatically update the constraint.
+Automatically create a new tool.
+Require user approval.
+```
+
+## 11.6 Tool modification
+
+The agent must be able to modify:
+
+```text
+Tool description
+Tool purpose
+Parameter limits
+Required fields
+Examples
+Constraints
+Approval policy
+Enable/disable state
+```
+
+It must not silently overwrite important tool definitions.
+
+Every modification must:
+
+```text
+Create a new version
+Record the reason
+Record the change
+Record the previous version
+Allow rollback
+```
+
+## 11.7 Tool creation
+
+The agent must be able to create new tools.
+
+A new tool definition must include:
+
+```text
+Name
+Description
+Purpose
+Input schema
+Output schema
+Examples
+Constraints
+Permissions
+Enable/disable state
+```
+
+The agent may create a tool automatically if policy allows.
+
+The user must be able to inspect, disable, edit, or delete the tool through the GUI.
+
+## 11.8 Tool on/off configuration
+
+Every tool must have an enable/disable checkbox in the GUI.
+
+Example:
+
+```text
+[x] run_command
+[x] read_file
+[x] write_file
+[ ] create_skill
+[x] memory_write
+[x] memory_search
+[ ] browser_research
+```
+
+Disabled tools must not be exposed to the model.
+
+## 11.9 Tool policy engine
+
+Do not hardcode safety rules.
+
+Implement a configurable policy engine.
+
+Policy actions:
+
+```text
+allow
+warn
+require_approval
+block
+transform
+log
+```
+
+Policy scopes:
+
+```text
+global
+project
+goal
+task
+tool
+```
+
+Example:
+
+```json
+{
+  "tool": "run_command",
+  "scope": "project:ai-agent",
+  "rules": {
+    "shell": "powershell",
+    "timeout_seconds": 120,
+    "approval": "none"
+  }
+}
+```
+
+The user may later add:
+
+```json
+{
+  "tool": "run_command",
+  "scope": "global",
+  "rules": {
+    "approval": "require_approval",
+    "blocked_patterns": [
+      "rm -rf",
+      "Remove-Item -Recurse -Force"
+    ]
+  }
+}
+```
+
+## 11.10 Shell policy
+
+On Windows, the default shell policy must be configurable.
+
+Example:
+
+```yaml
+shell:
+  default: powershell
+  allow_bash: false
+  inject_shell_rules: true
+```
+
+The policy engine must inject shell rules before command execution:
+
+```text
+SHELL RULES:
+- Use PowerShell syntax.
+- Do not use Bash syntax.
+- Use Remove-Item for deletion.
+- Use Get-ChildItem for directory listing.
+```
+
+The agent must not freely choose between Bash and PowerShell.
+
+***
+
+# 12. Tool-rule retrieval
+
+## 12.1 Rule sources
+
+Before a tool call, retrieve rules from:
+
+```text
+Tool definition
+Active task
+Parent task
+Active goal
+Project
+User preferences
+Global policy
+```
+
+## 12.2 Rule priority
+
+Use this priority:
+
+```text
+Task-specific rule
+Goal-specific rule
+Project-specific rule
+Tool-specific rule
+Global rule
+```
+
+## 12.3 Rule injection
+
+Inject only relevant rules.
+
+Example:
+
+```text
+TOOL RULES FOR run_command:
+
+Shell: PowerShell
+Timeout: 120 seconds
+Approval: none
+
+Project rules:
+- Use PowerShell syntax.
+- Do not assume Bash.
+
+Task rules:
+- Do not delete files without approval.
+```
+
+## 12.4 Rule discovery
+
+The agent must be able to find a rule attached to a leaf task before calling a tool.
+
+Example:
+
+```text
+Task: Fix resume bug
+Rule: Use PowerShell
+
+Tool: run_command
+
+Before calling run_command:
+Retrieve task rule.
+Inject rule.
+Validate command.
+Execute.
+```
+
+***
+
+# 13. Tool-change proposals
+
+## 13.1 Proposal types
+
+The agent may propose:
+
+```text
+tool_parameter_change
+tool_constraint_change
+tool_description_change
+tool_schema_change
+tool_policy_change
+new_tool
+tool_disable
+tool_enable
+```
+
+## 13.2 Proposal format
+
+```json
+{
+  "proposal_type": "tool_constraint_change",
+  "tool": "create_skill",
+  "change": {
+    "description_max_length": 200
+  },
+  "reason": "60-character limit causes incomplete skill descriptions.",
+  "risk": "low",
+  "validation_plan": [
+    "Create a test skill with a 150-character description.",
+    "Verify the tool accepts it.",
+    "Verify rollback works."
+  ],
+  "rollback": {
+    "restore_version": 3
+  }
+}
+```
+
+## 13.3 Automatic versus approved changes
+
+Configure whether tool changes require approval.
+
+```yaml
+tool_changes:
+  parameter_limit_change: auto
+  description_change: auto
+  schema_change: approval
+  new_tool: approval
+  policy_change: approval
+```
+
+The user must be able to change these settings.
+
+## 13.4 Tool-change visibility
+
+The GUI must show:
+
+```text
+Tool name
+Current version
+Change type
+Before value
+After value
+Reason
+Risk
+Status
+Rollback button
+```
+
+***
+
+# 14. GUI requirements
+
+## 14.1 Required views
+
+The GUI must provide:
+
+```text
+Agent activity
+Task tree
+Active task
+Memory browser
+Tool registry
+Tool editor
+Tool-change history
+Configuration
+Model-role configuration
+Context inspector
+Compaction history
+```
+
+## 14.2 Agent activity view
+
+Show:
+
+```text
+Current goal
+Active task
+Recent tool calls
+Recent tool results
+Memory writes
+Task updates
+Context usage
+Evicted events
+Compaction events
+```
+
+## 14.3 Task tree view
+
+Show:
+
+```text
+Goal
+Tasks
+Subtasks
+Status
+Priority
+Active task
+Result summaries
+Acceptance criteria
+```
+
+## 14.4 Memory browser
+
+Show:
+
+```text
+Memory kind
+Key
+Value
+Scope
+Confidence
+Source
+Evidence
+Created date
+Updated date
+Status
+Superseded by
+```
+
+Allow:
+
+```text
+Search
+Edit
+Archive
+Restore
+Delete
+Pin
+Unpin
+```
+
+## 14.5 Tool registry view
+
+Show:
+
+```text
+Tool name
+Description
+Version
+Enabled/disabled
+Parameters
+Constraints
+Examples
+Policy
+Change history
+```
+
+Allow:
+
+```text
+Enable
+Disable
+Edit
+Delete
+View history
+Roll back
+```
+
+## 14.6 Configuration view
+
+Show:
+
+```text
+Normal mode / advanced mode
+Autonomy level
+Context limit
+Context threshold
+Memory retrieval limit
+Tool-change policy
+Shell policy
+Model-role configuration
+Tool on/off checkboxes
+```
+
+***
+
+# 15. Agent loop
+
+## 15.1 Main loop
+
+```text
+1. Receive user request.
+
+2. Determine operating mode:
+   - normal
+   - advanced
+
+3. Resolve active goal and task.
+
+4. Retrieve context:
+   - Active task
+   - Parent goal
+   - Relevant memories
+   - Relevant tool rules
+   - Recent working context
+
+5. Select model role.
+
+6. Ask model for:
+   - Plan
+   - Next action
+   - Tool call
+   - Final answer
+
+7. If tool call:
+   - Retrieve tool contract
+   - Validate arguments
+   - Resolve memory conflicts
+   - Execute tool
+   - Store event
+   - Classify event
+   - Feed result back
+
+8. After milestone:
+   - Update task state
+   - Write continuation record
+   - Save durable facts
+
+9. If context budget exceeded:
+   - Evict transient events
+   - Preserve continuation record
+   - Compact only if necessary
+
+10. Continue or return result.
+```
+
+## 15.2 New-goal flow
+
+```text
+1. User gives goal.
+
+2. Agent determines whether planning is needed.
+
+3. If planning is needed:
+   - Use planner role.
+   - Research if needed.
+   - Create goal and task tree.
+   - Save durable findings.
+   - Create continuation record.
+
+4. If autonomous:
+   - Select first ready task.
+   - Begin execution.
+
+5. If review_only:
+   - Present plan for review.
+   - Wait for user.
+```
+
+## 15.3 Task-execution flow
+
+```text
+1. Load active task.
+
+2. Load parent breadcrumb.
+
+3. Load relevant memories.
+
+4. Load relevant tool rules.
+
+5. Ask model for next action.
+
+6. Execute tool call.
+
+7. Classify result.
+
+8. Update task state.
+
+9. Write continuation record if needed.
+
+10. Repeat until task completes.
+
+11. Write result summary.
+
+12. Archive transient events.
+
+13. Return to parent task.
+
+14. Select next task.
+```
+
+## 15.4 Conflict flow
+
+```text
+1. Agent detects conflicting memory or instruction.
+
+2. Classify conflict.
+
+3. If clear:
+   - Supersede or create scoped override.
+
+4. If ambiguous:
+   - Ask one focused question.
+
+5. If contradiction:
+   - Surface conflict to user.
+
+6. Do not silently overwrite important durable preferences.
+```
+
+***
+
+# 16. SQLite schema
+
+## 16.1 Tables
+
+Create these tables:
+
+```text
+users
+projects
+goals
+tasks
+memories
+events
+tool_definitions
+tool_versions
+tool_policies
+tool_changes
+continuation_records
+configurations
+```
+
+## 16.2 Users
+
+```sql
+CREATE TABLE users (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+```
+
+## 16.3 Projects
+
+```sql
+CREATE TABLE projects (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  root_path TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id)
+);
+```
+
+## 16.4 Goals
+
+```sql
+CREATE TABLE goals (
+  id INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT,
+  status TEXT NOT NULL DEFAULT 'created',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (project_id) REFERENCES projects(id)
+);
+```
+
+## 16.5 Tasks
+
+```sql
+CREATE TABLE tasks (
+  id INTEGER PRIMARY KEY,
+  goal_id INTEGER NOT NULL,
+  parent_id INTEGER,
+  title TEXT NOT NULL,
+  description TEXT,
+  status TEXT NOT NULL DEFAULT 'created',
+  priority INTEGER DEFAULT 0,
+  acceptance_criteria TEXT,
+  result_summary TEXT,
+  active_context TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  completed_at TEXT,
+  FOREIGN KEY (goal_id) REFERENCES goals(id),
+  FOREIGN KEY (parent_id) REFERENCES tasks(id)
+);
+```
+
+## 16.6 Memories
+
+```sql
+CREATE TABLE memories (
+  id INTEGER PRIMARY KEY,
+  kind TEXT NOT NULL,
+  key TEXT NOT NULL,
+  value TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  project_id INTEGER,
+  goal_id INTEGER,
+  task_id INTEGER,
+  confidence REAL DEFAULT 0.5,
+  source TEXT,
+  evidence TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  supersedes INTEGER,
+  expires_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+```
+
+## 16.7 Events
+
+```sql
+CREATE TABLE events (
+  id INTEGER PRIMARY KEY,
+  project_id INTEGER,
+  goal_id INTEGER,
+  task_id INTEGER,
+  event_type TEXT NOT NULL,
+  classification TEXT NOT NULL,
+  content TEXT,
+  metadata TEXT,
+  created_at TEXT NOT NULL,
+  archived_at TEXT
+);
+```
+
+## 16.8 Tool definitions
+
+```sql
+CREATE TABLE tool_definitions (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  description TEXT,
+  purpose TEXT,
+  input_schema TEXT NOT NULL,
+  output_schema TEXT,
+  examples TEXT,
+  constraints TEXT,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+```
+
+## 16.9 Tool versions
+
+```sql
+CREATE TABLE tool_versions (
+  id INTEGER PRIMARY KEY,
+  tool_id INTEGER NOT NULL,
+  version INTEGER NOT NULL,
+  definition TEXT NOT NULL,
+  change_reason TEXT,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (tool_id) REFERENCES tool_definitions(id)
+);
+```
+
+## 16.10 Tool policies
+
+```sql
+CREATE TABLE tool_policies (
+  id INTEGER PRIMARY KEY,
+  tool_id INTEGER,
+  scope TEXT NOT NULL,
+  project_id INTEGER,
+  goal_id INTEGER,
+  task_id INTEGER,
+  rules TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+```
+
+## 16.11 Tool changes
+
+```sql
+CREATE TABLE tool_changes (
+  id INTEGER PRIMARY KEY,
+  tool_id INTEGER NOT NULL,
+  change_type TEXT NOT NULL,
+  before_value TEXT,
+  after_value TEXT,
+  reason TEXT,
+  risk TEXT,
+  status TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  applied_at TEXT,
+  rolled_back_at TEXT,
+  FOREIGN KEY (tool_id) REFERENCES tool_definitions(id)
+);
+```
+
+## 16.12 Continuation records
+
+```sql
+CREATE TABLE continuation_records (
+  id INTEGER PRIMARY KEY,
+  task_id INTEGER NOT NULL,
+  objective TEXT NOT NULL,
+  completed_steps TEXT,
+  important_files TEXT,
+  next_action TEXT,
+  constraints TEXT,
+  open_questions TEXT,
+  discard_items TEXT,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (task_id) REFERENCES tasks(id)
+);
+```
+
+***
+
+# 17. Tool API
+
+## 17.1 Task tools
+
+```text
+task_create_goal
+task_add_task
+task_set_active
+task_update_status
+task_complete
+task_get_context
+task_get_task
+task_list_children
+task_pause
+task_resume
+```
+
+## 17.2 Memory tools
+
+```text
+memory_write
+memory_update
+memory_search
+memory_forget
+memory_archive
+memory_restore
+memory_get_conflicts
+```
+
+## 17.3 Tool-management tools
+
+```text
+tool_list
+tool_get
+tool_enable
+tool_disable
+tool_update
+tool_create
+tool_propose_change
+tool_rollback
+tool_get_history
+```
+
+## 17.4 Context tools
+
+```text
+context_get
+context_evict
+context_compact
+continuation_write
+continuation_get
+```
+
+***
+
+# 18. Initial implementation milestone
+
+Do not implement every feature at once.
+
+Build this first:
+
+```text
+1. SQLite schema
+2. Task tree
+3. Active-task selection
+4. Memory write
+5. Memory search
+6. Event classification
+7. Context assembly
+8. Context eviction
+9. Continuation record
+10. Tool contract validation
+11. Tool-rule retrieval
+12. Tool modification
+13. Tool creation
+14. Normal mode
+```
+
+Then test with this scenario:
+
+```text
+Goal:
+Build a GGUF downloader.
+
+Tasks:
+1. Design CLI interface
+2. Implement Hugging Face download
+3. Validate GGUF files
+4. Add resume support
+
+Subtask:
+Fix resume bug.
+
+Simulate:
+- Several tool calls
+- File reads
+- Command output
+- A failed attempt
+- A successful fix
+- Task completion
+- Return to parent task
+```
+
+Verify that:
+
+```text
+1. The agent retains the goal.
+2. The agent retains the active task.
+3. The agent saves durable facts.
+4. The agent archives transient output.
+5. The agent returns to the parent task.
+6. The agent can select the next subtask.
+7. The agent does not carry all 50 command outputs forward.
+```
+
+***
+
+# 19. Acceptance criteria
+
+The system is successful when the agent can:
+
+```text
+1. Start with a high-level goal.
+2. Create a task tree.
+3. Work autonomously.
+4. Maintain a parent-goal breadcrumb.
+5. Save durable facts.
+6. Avoid preserving irrelevant command output.
+7. Complete a subtask.
+8. Archive transient details.
+9. Return to the parent task.
+10. Select the next subtask.
+11. Recover after context reduction.
+12. Know tool constraints before calling tools.
+13. Modify tool definitions when appropriate.
+14. Create new tools when appropriate.
+15. Show all memory, task, tool, and configuration state in the GUI.
+16. Fall back to normal mode if advanced features are unreliable.
+```
+
+***
+
+# 20. Non-goals
+
+Do not implement:
+
+```text
+Cloud-only memory
+Mandatory cloud authentication
+Hardcoded destructive-command blocking
+Mandatory approval for every task
+Automatic summarization after every turn
+Retention of every file read
+Retention of every command output
+Model-specific logic baked into the core agent
+```
+
+***
+
+# 21. Final design rule
+
+The agent must always be able to answer:
+
+```text
+What is the ultimate goal?
+What task am I working on?
+What have I learned?
+What remains?
+What should I do next?
+What rules apply to this tool?
+What can safely be forgotten?
+```
+
+The system must preserve the path from:
+
+```text
+Fix this little bug
+```
+
+back to:
+
+```text
+Build me an AI agent
+```
+
+without carrying every intermediate command, file read, or failed attempt in active context.
+
+
+# Additional Feature: Retention and Cleanup
+
+## Purpose
+
+The initial system should retain memories, events, task records, tool definitions, and continuation records by default. It should remove information from the active model context when it is no longer useful, but it should not permanently delete stored data during normal agent operation.
+
+A separate maintenance and cleanup feature may be added later to reduce database size and remove obsolete transient data.
+
+## Retention classes
+
+Every memory, event, task record, and continuation record should include a retention class.
+
+Supported retention classes:
+
+```text
+permanent
+long_lived
+task_lived
+session_lived
+transient
+```
+
+Recommended defaults:
+
+| Record type | Retention class |
+|---|---|
+| User preferences | permanent |
+| Project root | long_lived |
+| Architecture decisions | long_lived |
+| Tool definitions | permanent |
+| Tool-change history | permanent |
+| Continuation records | long_lived |
+| Task result summaries | task_lived |
+| Task state | task_lived |
+| Command output | transient |
+| File reads | transient |
+| Failed attempts | transient |
+| Temporary hypotheses | transient |
+| Search results | transient |
+| Context snapshots | session_lived |
+
+## Required fields
+
+Add the following fields to memories, events, task records, and continuation records:
+
+```text
+retention_class
+last_accessed_at
+archived_at
+expires_at
+```
+
+These fields allow a later cleanup process to identify records that are old, unused, expired, or no longer needed.
+
+## Context eviction versus deletion
+
+Context eviction and database deletion are separate operations.
+
+| Operation | Meaning |
+|---|---|
+| Context eviction | Remove information from the active model prompt |
+| Archival | Mark a record as no longer active, but retain it in the database |
+| Supersession | Mark an older record as replaced by newer information |
+| Expiration | Mark a record as no longer applicable after a date or event |
+| Deletion | Permanently remove a record from the database |
+
+The normal agent must only perform context eviction, archival, supersession, and expiration.
+
+The normal agent must not permanently delete records during ordinary operation.
+
+## Cleanup function
+
+Add a separate maintenance function:
+
+```text
+maintenance_cleanup
+```
+
+It must accept:
+
+```text
+older_than_days
+retention_classes
+project_id
+goal_id
+task_id
+dry_run
+```
+
+Example:
+
+```text
+maintenance_cleanup(
+  older_than_days = 30,
+  retention_classes = ["transient"],
+  project_id = 1,
+  dry_run = true
+)
+```
+
+The cleanup function must support:
+
+```text
+dry_run
+preview
+archive
+delete
+compact
+vacuum
+```
+
+## Dry-run requirement
+
+Cleanup must always support a dry-run or preview mode.
+
+In dry-run mode, it must report:
+
+```text
+Number of records selected
+Record types selected
+Total estimated storage reclaimed
+Oldest and newest selected records
+Sample records that would be removed
+Any protected records that would be skipped
+```
+
+No records may be deleted until the user explicitly confirms the cleanup operation.
+
+## Protected records
+
+The following record types must never be automatically deleted:
+
+```text
+User preferences
+Project roots
+Tool definitions
+Tool-change history
+Continuation records
+Task result summaries
+High-confidence decisions
+Memory conflict history
+Audit or event history required for debugging
+```
+
+These records are small, valuable, and useful for recovering context, debugging agent behavior, or understanding past decisions.
+
+## Aggressive cleanup targets
+
+The following record types may be selected for cleanup:
+
+```text
+Raw command output
+Full file contents stored as events
+Repeated file reads
+Resolved failed attempts
+Temporary hypotheses
+Old search results
+Old context snapshots
+Expired temporary overrides
+Archived transient events
+```
+
+Even when these records are deleted, the system should retain a compact reference where useful.
+
+Example:
+
+```text
+Before cleanup:
+Full command output, stack trace, and 200 lines of logs.
+
+After cleanup:
+Command failed.
+Exit code: 1.
+Root cause: missing dependency.
+Relevant file: src/downloader.py
+```
+
+## Compaction before deletion
+
+Before permanently deleting a transient event, the cleanup process may create a compact summary.
+
+The compact summary should preserve:
+
+```text
+Command or action
+Exit status
+Root cause
+Relevant file paths
+Important error message
+Outcome
+```
+
+It should not preserve:
+
+```text
+Full stack traces
+Complete command output
+Entire file contents
+Repeated log lines
+Temporary reasoning
+```
+
+## GUI maintenance view
+
+Add a maintenance page to the GUI.
+
+It must display:
+
+```text
+Database size
+Record counts by type
+Record counts by retention class
+Oldest records
+Largest records
+Cleanup preview
+Retention rules
+Dry-run button
+Delete button
+Backup button
+```
+
+The cleanup controls must be separate from the normal agent controls.
+
+The user must be able to run cleanup manually.
+
+The user may optionally configure scheduled cleanup, but automatic deletion must be disabled by default.
+
+## Configuration
+
+Add configuration options such as:
+
+```yaml
+maintenance:
+  enabled: false
+  auto_cleanup: false
+  default_retention_days:
+    transient: 30
+    session_lived: 90
+    task_lived: 180
+  protected_classes:
+    - permanent
+    - long_lived
+  require_dry_run_before_delete: true
+  backup_before_delete: true
+```
+
+## Acceptance criteria
+
+The cleanup feature is successful when it can:
+
+```text
+1. Identify records by retention class, age, project, goal, and task.
+2. Preview cleanup results without deleting anything.
+3. Archive obsolete records.
+4. Compact large transient records before deletion.
+5. Permanently delete only records explicitly selected by the user.
+6. Protect permanent and long-lived records by default.
+7. Preserve compact references for useful deleted events.
+8. Show storage usage and cleanup history in the GUI.
+9. Support backup before deletion.
+10. Operate independently from the main agent loop.
+```
+
+## Design rule
+
+The main agent should evict information from active context, but it should not permanently delete stored information during normal operation.
+
+Permanent deletion must be a separate, explicit maintenance action with preview, confirmation, protection rules, and optional backup.
