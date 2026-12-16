@@ -109,10 +109,10 @@ class StepTests(unittest.TestCase):
 
         self.run_app([("make_tasks", {"tasks": ["read", "report"]}), ("split_task", {"steps": ["inner"]}),
                       ("memory", {"op": "add", "type": "note", "text": "the server port is 8080 today"})], answers=None)
-        items.apply(self.base, {"type": "fact", "text": "the server port is 8080 today ok"})
+        items.apply(self.base, {"type": "fact", "text": "The server port is 8080 today."})
         view = post()
         note = next(i for i in view["items"] if i["type"] == "note")
-        self.assertTrue(any(i["like"] == note["id"] for i in view["items"]))
+        self.assertEqual(note["like"], next(i["id"] for i in view["items"] if i["text"].startswith("The server")))   # the longer kept one
         self.assertTrue(note["sent"])
         view = post(item={"id": note["id"], "type": "fact", "keep": "always"})
         self.assertEqual(memory.memory_get(note["id"])["scope"], "global")

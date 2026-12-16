@@ -1,6 +1,7 @@
 """Projects: the top of the tree. The model decides which one a chat is about, and what it saves is filed there."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from agent_memory import db, tasks
@@ -56,8 +57,57 @@ def _open_jobs(skip=None) -> list[dict]:
     return [g for g in tasktree.goals() if g["open"] and g["project_id"] in real and g["id"] != skip]
 
 
+def adopt(base: Path, *folders) -> None:
+    """A project without a folder that is called like one of the agent's own folders ("AI agent" = ai-agent) gets it."""
+    memo.open_db(base)
+    plain = lambda name: re.sub(r"[^a-z0-9]", "", str(name).lower())
+    for p in listing():
+        if not p["root_path"]:
+            folder = next((f for f in folders if plain(p["name"]) and plain(p["name"]) == plain(Path(f).name) and Path(f).is_dir()), None)
+            if folder:
+                with db.conn() as c:
+                    c.execute("UPDATE projects SET root_path=?, updated_at=? WHERE id=?", (str(folder), db.now(), p["id"]))
+
+
+def named_in(message: str) -> int | None:
+    """The one project whose folder holds a file or folder the message names, or None."""
+    names = re.findall(r"(?:[A-Za-z]:)?[\w.\-]*(?:[\\/][\w.\-]+)+|\b[\w\-]+\.[A-Za-z]\w{0,4}\b", str(message)[:8000])
+    found = set()
+    for p in listing():
+        root = Path(p["root_path"]) if p["root_path"] else None
+        if not root or not root.is_dir():
+            continue
+        for name in names[:60]:
+            path = Path(name.rstrip(".").replace("\\", "/"))
+            try:
+                if path.is_absolute():
+                    hit = path.exists() and (path == root or root in path.parents)
+                else:
+                    hit = ".." not in path.parts and (root / path).exists()
+            except OSError:
+                hit = False
+            if hit:
+                found.add(p["id"])
+                break
+    return found.pop() if len(found) == 1 else None
+
+
 def choose(job, message: str) -> None:
-    """Asked when a chat has no project yet. Sets job.project_id, may resume an open job, may leave a hint."""
+    """Asked when a chat has no project yet. Sets job.project_id, may resume an open job, may leave a hint.
+    A file or folder named in the message settles the project; the model is then only asked about open jobs."""
+    sure_of = named_in(message)
+    if sure_of:
+        _ask(job, message)
+        chosen = of_goal(job.goal_id) if job.continuing else None
+        if not (chosen and chosen["id"] == sure_of):
+            job.hint = job.hint if "Continue it?" in job.hint and f'"{get(sure_of)["name"]}"' in job.hint else ""
+            if not job.continuing:
+                job.project_id = sure_of
+        return
+    _ask(job, message)
+
+
+def _ask(job, message: str) -> None:
     if not job.ask:
         return
     known, jobs = listing(), _open_jobs(job.goal_id)

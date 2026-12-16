@@ -27,7 +27,7 @@ def _user_msg(messages: list) -> str:
     """Newest user message (the last one that matters)."""
     for m in reversed(messages):
         if m.get("role") == "user":
-            return _safe(m.get("content", ""))
+            return _safe(str(m.get("content", "")).split("\n__NOTE__")[0])
     return "(none)"
 
 

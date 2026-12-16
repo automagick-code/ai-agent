@@ -9,11 +9,14 @@ import urllib.request
 
 from agent_memory import db, tasks
 
-from . import context_budget, items, memo
+from . import context_budget, items, memo, today
 
 SYSTEM = ("You keep the memory of an agent that forgets everything between prompts. Save only what a later "
           "step or job would really need: exact names, paths, line numbers, commands that work. Plain short "
-          "sentences. Never copy command output.")
+          "sentences. Never copy command output. Do not write the date: it is saved by itself.")
+LEVELS = ("keep: goal = only about this job: what you found, checked or concluded while doing it (two files are the same, a "
+          "review's result, what was read). project = would help someone doing a DIFFERENT job in this project: how to run "
+          "it, where things are, a decision. always = true in every project. If unsure between two, take the shorter.")
 
 
 def _shape(**properties) -> dict:
@@ -39,7 +42,7 @@ ASK_SECONDS = 120
 def asker(port: int):
     """A function (question, shape) -> answer, using the loaded model."""
     def ask(question: str, shape: dict) -> dict:
-        body = {"messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}],
+        body = {"messages": [{"role": "system", "content": f"{SYSTEM}\n{today.say()}"}, {"role": "user", "content": question}],
                 "max_tokens": 1500, "stream": False, "chat_template_kwargs": {"enable_thinking": False},
                 "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "schema": shape}}}
         request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",
@@ -64,25 +67,30 @@ def _candidates(job, closing: list, about: str) -> tuple[dict, dict]:
     return own, {i: r for _n, i, r in best}
 
 
-def review(job, also_done, finding: str) -> str:
-    """Asked just before the current task is closed. Returns one line saying what changed."""
+def review(job, also_done, finding: str, learned: str = "") -> str:
+    """Asked just before the current task is closed. Returns one line saying what changed.
+    learned: what the model wrote down itself; it is filed here with the rest, so it is saved once and for long enough."""
+    learned = " ".join(str(learned or "").split())
     active = tasks.get_active(job.goal_id) if job.goal_id else None
     if not job.ask or not active or getattr(job, "no_save", False):      # the user said: save nothing
+        if learned and not getattr(job, "no_save", False):
+            return items.apply(job.file, {"op": "add", "type": "lesson", "text": learned}, job.goal_id, items.keep_both)
         return ""
     from . import tasktree
     closing = [active["id"], *tasktree.closable(job.goal_id, active["id"], also_done)]
-    own, saved = _candidates(job, closing, f"{active['title']} {finding}")
+    own, saved = _candidates(job, closing, f"{active['title']} {finding} {learned}")
     with db.conn() as c:
         steps = c.execute("SELECT summary FROM events WHERE task_id=? AND archived_at IS NULL "
                           "ORDER BY id DESC LIMIT 15", (active["id"],)).fetchall()
     question = "\n".join(
-        [f"Task just finished: {active['title']}", f"Result: {finding}", "", "What was done:"]
+        [f"Task just finished: {active['title']}", f"Result: {finding}"]
+        + ([f"Learned (your own words; put it in new if a later job needs it): {learned}"] if learned else []) + ["", "What was done:"]
         + ["- " + r["summary"] for r in reversed(steps)]
         + ["", "Notes of this task:"] + ([items.line(r) for r in own.values()] or ["(none)"])
         + ["", "Similar saved items:"] + ([items.line(r) for r in saved.values()] or ["(none)"])
         + ["", "old: for each note above, drop it or say how far to keep it (task = only this task, parent, "
            "goal, project, always). For a similar saved item answer only if it is wrong or useless: drop.",
-           "new: at most 3 things a later job would need, or none. replaces = the #id it makes out of date, "
+           "new: at most 3 things that will be needed later and that no saved item above says already, or none. " + LEVELS, "replaces = the #id it makes out of date, "
            "else 0. clashes = the #id it disagrees with when you cannot tell which is right, else 0."])
     try:
         answer = job.ask(question, CLOSE)
@@ -103,10 +111,12 @@ def review(job, also_done, finding: str) -> str:
             if new.get("keep") == "task":          # that task is closing: one level up, or it is lost
                 new = dict(new, keep="parent")
             args = dict(new, op="update" if replaces else "add", id=number if replaces else None, replaces=None)
+            decide = items.decider(job.ask)
             try:
-                done.append(items.apply(job.file, args, job.goal_id).rstrip("."))
+                said = items.apply(job.file, args, job.goal_id, decide)
             except ValueError:          # it replaces an item that was just dropped: save it as new
-                done.append(items.apply(job.file, dict(new, op="add"), job.goal_id).rstrip("."))
+                said = items.apply(job.file, dict(new, op="add"), job.goal_id, decide)
+            done.append(said.split("\n")[0].rstrip("."))
     except Exception as exc:          # a failed question must never stop the job
         return f"(Memory question failed: {str(exc)[:200]})"
     return "Memory: " + "; ".join(done) + "." if done else ""
@@ -126,10 +136,10 @@ def _chat_to_memory(job, messages: list) -> None:
     text = "\n".join(f"{m['role']}: {str(m['content']).split('__NOTE__')[0][:2000]}" for m in fresh.values())[-room:]
     try:
         answer = job.ask("This older conversation may soon be removed. Keep only what was stated or decided and will "
-                         f"matter later (what the user wants, decisions, facts, next steps), or nothing.\n\n{text}", CHAT)
+                         f"matter later (what the user wants, decisions, facts, next steps), or nothing. {LEVELS}\n\n{text}", CHAT)
         for note in (answer.get("items") or [])[:6]:
             if str(note.get("text", "")).strip():
-                items.apply(job.file, dict(note, op="add", source="earlier chat"), job.goal_id)
+                items.apply(job.file, dict(note, op="add", source="earlier chat"), job.goal_id, items.decider(job.ask))
         db.set_setting(key, " ".join(sorted(seen | set(fresh))))
     except Exception:                  # asked again with the next message, not at every step
         job.chat_failed = True
@@ -158,6 +168,6 @@ def before_cut(job, messages: list, specs: list) -> None:
                          f"conversation. Note what you still need.\n\n{text}", NOTES)
         for note in (answer.get("notes") or [])[:6]:
             if str(note.get("text", "")).strip():
-                items.apply(job.file, dict(note, op="add", type="note", keep="task"), job.goal_id)
+                items.apply(job.file, dict(note, op="add", type="note", keep="task"), job.goal_id, items.keep_both)
     except Exception:                  # the cut goes ahead; it names what it removed
         pass

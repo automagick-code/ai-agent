@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import closing, context_budget, cutlog, errors, memo, projects, promptbuild
+from . import closing, context_budget, cutlog, errors, projects, promptbuild
 
 
 def _spec(tool: str, description: str, required: str, **props: str) -> dict:
@@ -39,7 +39,7 @@ FINISH_TASK = _spec(
 FINISH_TASK["function"]["parameters"]["properties"].update(
     also_done={"type": "array", "items": {"type": "string"},
                "description": "Numbers of other tasks this work already completed, e.g. [\"2\", \"3\"]"},
-    learned={"type": "string", "description": "A lesson or project fact worth keeping for future jobs, if any"})
+    learned={"type": "string", "description": "Only what would help in a DIFFERENT job later (not what this job found), if anything"})
 SPLIT_TASK = _spec(
     "split_task",
     "Break the current task into smaller steps, or add a side problem to solve first. You return to it after.",
@@ -76,9 +76,7 @@ def wrap(task, specs: list, execute, fit) -> tuple:
         if name == "finish_task":
             finding: str = args.get("finding", "")
             if finding:
-                if args.get("learned") and not getattr(task, "no_save", False):
-                    memo.add(task.file, "lesson", " ".join(str(args["learned"]).split())[:300], task.project_id)
-                said = closing.review(task, args.get("also_done"), finding)
+                said = closing.review(task, args.get("also_done"), finding, args.get("learned") or "")
                 note = task.finish(finding, args.get("also_done"))
                 return f"{said}\n{note}" if said else note
             return "Please provide a short finding."

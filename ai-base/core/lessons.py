@@ -4,6 +4,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from agent_memory import db
+
 from . import memo
 from .store import JsonStore
 
@@ -118,8 +120,10 @@ def add_note(base: Path, text: str, reason: str = "", where: str = "notes") -> s
     if reason:
         text += f" (why: {reason})"
     _migrate(base)
-    memo.add(base, KIND[where], text)
-    return "Remembered."
+    from . import items
+    said = items.apply(base, {"op": "add", "type": items.NAME[KIND[where]], "text": text, "keep": "project", "source": "user"},
+                       None, items.keep_both)
+    return said if said.startswith("Already") else "Remembered."
 
 
 def delete(base: Path, kind: str, index: int) -> None:
@@ -172,6 +176,12 @@ def cleanup(base: Path, apply: bool) -> list[str]:
             else:
                 kept[where] = kept.get(where, 0) + 1
             seen.add(same)
+    from . import items
+    with db.conn() as c:                                       # the same thing said twice, whatever its type
+        rows = [dict(r) for r in c.execute("SELECT * FROM memories WHERE status='active'") if r["value"] not in pins]
+    gone = {d["id"] for d in doomed}
+    twice = items.copies([r for r in rows if r["id"] not in gone])
+    doomed += [dict(r, value=f"#{r['id']} {r['value']}  (#{twice[r['id']]} says the same)") for r in rows if r["id"] in twice]
     if apply:
         for item in doomed:
             memo.remove(item["id"])

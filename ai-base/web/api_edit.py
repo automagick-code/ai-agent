@@ -4,22 +4,6 @@ from __future__ import annotations
 from core import cutlog, goals, items, lessons, memo, projects, tasktree
 from agent_memory import db
 
-ALIKE = 0.7            # this share of the same words = probably the same item twice
-
-
-def _duplicates(rows: list) -> dict:
-    """id -> the older item it looks like."""
-    found, seen = {}, []
-    for r in rows:
-        words = memo.words(r["value"])
-        for number, other in seen:
-            if words and len(words & other) / len(words | other) >= ALIKE:
-                found[r["id"]] = number
-                break
-        seen.append((r["id"], words))
-    return found
-
-
 def _about(r: dict, names: dict) -> str:
     """The rest of the record, in a few words."""
     parts = [names.get(r["project_id"], "")] if r["scope"] != "global" else []
@@ -39,7 +23,7 @@ def _view(app) -> dict:
     names = {p["id"]: p["name"] for p in projects.listing()}
     with db.conn() as c:
         rows = [dict(r) for r in c.execute("SELECT * FROM memories WHERE status='active' ORDER BY id")]
-    same = _duplicates(rows)
+    same = items.copies(rows)
     out = [dict(_short(r, names), keep="always" if r["scope"] == "global" else r["scope"],
                 in_goal=r["goal_id"] is not None, like=same.get(r["id"]), about=_about(r, names)) for r in rows]
     with db.conn() as c:
@@ -57,7 +41,7 @@ def _short(r: dict, names: dict) -> dict:
     """What the short row needs: type, text, where it belongs."""
     return {"id": r["id"], "type": items.NAME.get(r["kind"], r["kind"]), "text": r["value"], "status": r["status"],
             "project": r["project_id"] if r["project_id"] in names and r["scope"] != "global" else None,
-            "goal": r["goal_id"], "sent": r["last_accessed_at"] or ""}
+            "goal": r["goal_id"], "find": f"{r['source'] or ''} {r['keywords'] or ''} {r['tool'] or ''}", "sent": r["last_accessed_at"] or ""}
 
 
 def _history(number: int) -> list:

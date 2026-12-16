@@ -39,7 +39,6 @@ result = loop.run_agent(
 
 ```bash
 python -m unittest discover -s agent_memory/tests -t .
-python agent_memory/selfcheck.py   # one-command check
 ```
 
 ## Data & Schema

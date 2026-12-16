@@ -45,7 +45,9 @@ def memory_get(app, req):
 def memory_post(app, req):
     b = req["body"]
     if b.get("add_note"):
-        lessons.add_note(app.base, b["add_note"])
+        said = lessons.add_note(app.base, b["add_note"])
+        if said.startswith("Already"):
+            return dict(_memory(app), said=said)
     if b.get("delete"):
         lessons.delete(app.base, str(b["delete"].get("kind")), int(b["delete"].get("index", -1)))
     if b.get("toggle"):

@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, approvals, chat, checks, closing, context_budget, errors, goals, gpu, items, lastsent, lessons, permissions, projects, roles,
-                  runlog, steer, summarize, tasktree, toolkit, transcript, undo, unsloth, usage)
+from core import (agent_loop, agent_tools, approvals, chat, checks, closing, context_budget, errors, goals, gpu, items, lastsent, lessons, permissions, projects, promptbuild, roles,
+                  runlog, steer, summarize, tasktree, toolkit, today, transcript, undo, unsloth, usage)
 from core.code import tool as code_tool
 from core.longmode import wrap as longmode_wrap
 
@@ -67,6 +67,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         lt.ask, lt.cut_at = closing.asker(port), min(max(int(app.settings.load().get("trim_at") or 70), 30), 95) / 100
         open_fix = lambda name: errors.open_fix(lt, name)
         job_goal = lambda: lt.goal_id
+        projects.adopt(app.base, *access.roots, access.project)
         if last_user and not projects.of_goal(lt.goal_id) and (lt.goal_id is None or not lt.carry_on()):
             projects.choose(lt, last_user)
         # a follow-up reopens this chat's goal; only a big new job after the old one is done starts a new one
@@ -91,6 +92,8 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     if lt:
         lt.fresh_system = (roles.render(app) + "\n" + lessons.note(app.base, None, lt.project_id or 0)).strip()
     messages = ([{"role": "system", "content": system}] if system else []) + messages
+    if not lt and specs and messages[-1].get("role") == "user":     # with a task list the note under the message says it
+        messages[-1] = dict(messages[-1], content=f"{messages[-1].get('content', '')}\n{promptbuild.MARK} {promptbuild.APP} {today.say()}")
 
     if not specs:
         return runlog.record(app.base, messages,

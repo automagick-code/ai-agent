@@ -267,6 +267,11 @@ dialog.seen pre { white-space: pre-wrap; word-wrap: break-word; }
 .mem-short:hover { background: var(--panel2); }
 .mem-short .mem-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mem-short .mem-type { flex: none; font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 7px; }
+.mem-short .mem-num { flex: none; min-width: 2.6em; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.mem-short.seen .mem-num::before { content: "✓ "; color: var(--accent); }
+.mem-short.last { background: var(--panel2); box-shadow: inset 2px 0 0 var(--accent); }
+#memTree.full .mem-short { align-items: baseline; }
+#memTree.full .mem-short .mem-text { white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; }
 .mem-short.off .mem-text { color: var(--muted); text-decoration: line-through; }
 .mem-short .mem-flag { flex: none; font-size: 11px; color: var(--muted); }
 dialog.mem-dialog { width: min(720px, 94vw); max-height: 88vh; overflow: auto; background: var(--panel2); color: inherit; border: 1px solid var(--line-hi, var(--line)); border-radius: var(--radius); padding: 14px 18px; }

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from agent_memory import db, memory, tasks
 
-from . import memo, projects, recall
+from . import alike, memo, projects, recall, today
 
 KIND = {"note": "file_reference", "fact": "project_fact", "tool": "tool_fact", "lesson": "lesson",
         "preference": "preference", "rule": "constraint", "command": "command", "error": "error",
@@ -80,49 +80,113 @@ def _replace(number: int, args: dict, keep: str) -> str:
     return f" It replaces #{old['id']}."
 
 
-def _plain(text: str) -> list[str]:
-    return re.findall(r"[a-z0-9_]+", text.lower())
+_WIDE = {"task": 0, "goal": 1, "project": 2, "global": 3}
 
 
-def _close(kind: str, text: str, scope: str, project: int, ids: dict) -> tuple[dict | None, dict | None]:
-    """(the same thing already saved, something similar enough to be worth pointing out)."""
-    with db.conn() as c:
-        rows = [dict(r) for r in c.execute("SELECT * FROM memories WHERE status='active' AND kind=? AND scope=? "
-                                           "ORDER BY id DESC", (kind, scope))]
-    rows = [r for r in rows if (scope == "global" or r["project_id"] == project)
-            and all(r[k] == v for k, v in ids.items())]
-    words = _plain(text)
-    same = next((r for r in rows if _plain(r["value"]) == words), None)
-    if same:
-        return same, None
-    overlap = [(len(set(words) & set(_plain(r["value"]))) / (len(set(words) | set(_plain(r["value"]))) or 1), r["id"], r)
-               for r in rows]
-    best = max(overlap, default=(0, 0, None), key=lambda x: x[:2])
-    return None, best[2] if best[0] >= 0.5 else None
-
-
-def _search(project: int, goal_id, query: str) -> str:
-    if not query:
-        raise ValueError("Give the words to look for in text.")
+def _ids_above(goal_id) -> list[int]:
+    """The current task and the tasks above it."""
     ids, task = [], tasks.get_active(goal_id) if goal_id else None
     while task:
         ids.append(task["id"])
         task = tasks.get_task(task["parent_id"]) if task["parent_id"] else None
-    bucket = memo.bucket()
-    rows = recall.search(bucket, query, project, goal_id, ids, wide=True, limit=15, chars=6000)
-    sent(r["id"] for r in rows)
-    return "\n".join(line(r) for r in rows) or "Nothing saved about that."
+    return ids
 
 
-def apply(base: Path, args: dict, goal_id=None) -> str:
-    """One call of the memory tool. Text is never rejected for length."""
+def _close(text: str, project: int, goal_id, skip=()) -> tuple[dict | None, list[dict]]:
+    """Compared with everything that can be seen from here, whatever its type and however long it is kept:
+    (one that already says all of this, those about the same thing, closest first)."""
+    bucket, above, new = memo.bucket(), _ids_above(goal_id), alike.parts(text)
+    with db.conn() as c:
+        rows = [dict(r) for r in c.execute("SELECT * FROM memories WHERE status='active' ORDER BY id DESC")]
+    near = []
+    for r in rows:
+        if r["id"] in skip or not recall._seen(r, bucket, project, goal_id, above, False):
+            continue
+        old = alike.parts(r["value"])
+        if " ".join(r["value"].split()).lower() == " ".join(text.split()).lower() or alike.covers(old, new):
+            return r, []
+        near.append((alike.close(old, new), r["id"], r))
+    return None, [r for score, _i, r in sorted(near, key=lambda x: x[:2], reverse=True) if score][:3]
+
+
+VERDICT = {"type": "object", "required": ["verdict", "id"], "properties": {
+    "verdict": {"type": "string", "enum": ["same", "newer", "different", "disagree"]}, "id": {"type": "integer"}}}
+
+
+def decider(ask):
+    """For saves the app makes itself: the model settles what a close match means. No answer = keep both."""
+    def decide(text: str, near: list[dict]) -> tuple[str, int]:
+        try:
+            said = ask("About to save this memory:\n" + text + "\n\nAlready saved:\n" + "\n".join(line(r) for r in near)
+                       + "\n\nverdict: same = a saved one already says it (nothing new). newer = it replaces or completes a saved "
+                       "one. disagree = they cannot both be true and you cannot tell which is. different = both are worth "
+                       "keeping. id: the # of that saved one, or 0.", VERDICT)
+            number = int(said.get("id") or 0)
+            if said.get("verdict") in ("same", "newer", "disagree") and number in {r["id"] for r in near}:
+                return said["verdict"], number
+        except Exception:                 # a question that fails must not lose what was to be saved
+            pass
+        return "different", 0
+    return decide
+
+
+def keep_both(text: str, near: list[dict]) -> tuple[str, int]:
+    """For what the user typed: only a true copy is left out."""
+    return "different", 0
+
+
+def _numbers(text: str) -> list[int]:
+    """"32", "#32", "#32 and #40", "memory 32": the items asked for by number."""
+    if re.fullmatch(r"\s*#?\d+\s*", text):
+        return [int(text.strip().lstrip("#"))]
+    found = re.findall(r"#(\d+)|\b(?:memory|memories|item|number|id)\s+(\d+)", text, re.IGNORECASE)
+    return list(dict.fromkeys(int(a or b) for a, b in found))
+
+
+def _whose(row: dict) -> str:
+    project = projects.get(row["project_id"])
+    return f"project {project['name']}" if project else "no project"
+
+
+def _by_number(number: int) -> str:
+    row = memory.memory_get(number)
+    if not row:
+        return f"There is no #{number}."
+    if row["status"] == "active":
+        where = "every project" if row["scope"] == "global" else f"{_whose(row)}, kept for: {row['scope']}"
+        return f"{line(row)}\n   [{where}]"
+    with db.conn() as c:
+        after = c.execute("SELECT id FROM memories WHERE supersedes=?", (number,)).fetchone()
+    return f"{line(row)}\n   [NOT in use: {row['status']}" + (f", replaced by #{after['id']}" if after else "") + "]"
+
+
+def _search(project: int, goal_id, query: str, number=None) -> str:
+    wanted = ([number] if number else []) + [n for n in _numbers(query) if n != number]
+    if not query and not wanted:
+        raise ValueError("Give the words to look for in text, or a number like #32.")
+    out = [_by_number(n) for n in wanted[:10]]
+    words = re.sub(r"#?\b\d+\b", " ", query) if wanted else query
+    bucket, rows, others = memo.bucket(), [], []
+    if recall.terms(words) and not (wanted and len(recall.terms(words)) < 2):
+        rows = recall.search(bucket, words, project, goal_id, _ids_above(goal_id), wide=True, limit=15, chars=6000)
+        others = recall.search(bucket, words, project, limit=5, chars=2500, others=True)
+    sent([r["id"] for r in rows + others] + wanted)
+    out += [line(r) for r in rows]
+    if others:
+        out += ["From other projects (may not apply here):"] + [f"{line(r)} [{_whose(r)}]" for r in others]
+    return "\n".join(out) or "Nothing saved about that."
+
+
+def apply(base: Path, args: dict, goal_id=None, decide=None) -> str:
+    """One call of the memory tool, and the only way anything is saved. Text is never rejected for length.
+    decide: settles a close match when there is nobody to ask again (see decider and keep_both)."""
     project = memo.open_db(base)
     mine = projects.of_goal(goal_id)     # what is saved during a job belongs to the job's project
     project = mine["id"] if mine else project
     action = str(args.get("op") or "add").lower()
     text = str(args.get("text") or "").strip()
     if action == "search":
-        return _search(project, goal_id, text)
+        return _search(project, goal_id, text, _number(args.get("id")))
     old = None
     if action in ("update", "drop"):
         old = _live(args.get("id"))
@@ -155,30 +219,83 @@ def apply(base: Path, args: dict, goal_id=None) -> str:
             if args.get("keep") in KEEPS:
                 scope, ids = _place(args["keep"], goal_id)
                 c.execute("UPDATE memories SET scope=?, goal_id=?, task_id=?, project_id=? WHERE id=?",
-                          (scope, ids.get("goal_id"), ids.get("task_id"), project, old["id"]))
+                          (scope, ids.get("goal_id"), ids.get("task_id"), project if mine else old["project_id"], old["id"]))
         _details(old["id"], args)
-        return f"Updated #{old['id']}." + _replace(old["id"], args, str(args.get("keep") or old["scope"]))
+        copy = _close(text, project, goal_id, (old["id"],))[0] if text != old["value"] else None
+        return (f"Updated #{old['id']}." + _replace(old["id"], args, str(args.get("keep") or old["scope"])) + _lost(old["value"], text)
+                + (f" #{copy['id']} already says the same: drop one of them." if copy else "") + _early(text, source, old["id"]))
     default = ("task" if kind in ("file_reference", "next_step", "test_result", "error")
                else "always" if kind in ("preference", "constraint") else "project")
     keep = args.get("keep") if args.get("keep") in KEEPS else default
     scope, ids = _place(keep, goal_id)
-    same, similar = _close(kind, text, scope, project, ids)
+    same, near = _close(text, project, goal_id)
     if same:
-        with db.conn() as c:          # said twice: surer, not saved twice (and no longer temporary unless said)
-            c.execute("UPDATE memories SET confidence=MIN(1.0, confidence+0.1), updated_at=?, expires_at="
-                      "CASE WHEN ? THEN expires_at ELSE NULL END WHERE id=?",
-                      (db.now(), bool(args.get("days")), same["id"]))
-        return f"Already saved as #{same['id']}."
+        return _again(same, args, scope, ids, project)
+    settled = args.get("replaces") or args.get("clashes") or args.get("different") is True
+    if near and not settled and scope != "task":
+        if decide is None:
+            return ("NOT saved yet. Already there about the same thing:\n" + "\n".join(line(r) for r in near)
+                    + "\nIf one of these says it: you are done. If yours is newer or more complete: op update with its id and the "
+                    "full text. If both are worth keeping: send this again with different true. If they disagree and you "
+                    "cannot tell which is right: send it again with clashes.")
+        verdict, number = decide(text, near)
+        chosen = next((r for r in near if r["id"] == number), None)
+        if verdict == "same" and chosen:
+            return _again(chosen, args, scope, ids, project)
+        if verdict == "newer" and chosen:
+            return apply(base, dict(args, op="update", id=number, keep=args.get("keep") if _WIDE[scope] > _WIDE.get(chosen["scope"], 2)
+                                    else None), goal_id)
+        if verdict == "disagree" and chosen:
+            args = dict(args, clashes=number)
     sure = 0.95 if kind in ("preference", "constraint") else 0.8
     saved = memory.memory_write(kind, text[:200], text, scope=scope, project_id=project, confidence=sure, **ids)
     with db.conn() as c:
         c.execute("UPDATE memories SET keywords=?, tool=?, source=? WHERE id=?", (keywords, tool, source, saved["id"]))
     _details(saved["id"], args)
-    note = _replace(saved["id"], args, keep)
-    if similar and similar["id"] != saved["id"] and not (args.get("replaces") or args.get("clashes")):
-        note += (f" Similar: #{similar['id']} \"{similar['value'][:120]}\". If the new one replaces it, drop that. "
-                 "If they disagree and you cannot tell which is right, ask the user.")
-    return f"Saved as #{saved['id']}." + note
+    return f"Saved as #{saved['id']}." + _replace(saved["id"], args, keep) + _early(text, source, saved["id"])
+
+
+def _again(same: dict, args: dict, scope: str, ids: dict, project: int) -> str:
+    """Said twice: surer, not saved twice, no longer temporary unless said, and kept as long as the longer of the two."""
+    wider = args.get("keep") in KEEPS and _WIDE[scope] > _WIDE.get(same["scope"], 2)
+    with db.conn() as c:
+        c.execute("UPDATE memories SET confidence=MIN(1.0, confidence+0.1), updated_at=?, expires_at="
+                  "CASE WHEN ? THEN expires_at ELSE NULL END WHERE id=?", (db.now(), bool(args.get("days")), same["id"]))
+        if wider:
+            c.execute("UPDATE memories SET scope=?, goal_id=?, task_id=?, project_id=? WHERE id=?",
+                      (scope, ids.get("goal_id"), ids.get("task_id"), project, same["id"]))
+    return f"Already saved as #{same['id']}." + (f" Now kept for: {args['keep']}." if wider else "")
+
+
+def _lost(old: str, new: str) -> str:
+    """After an update: was something dropped that the model may not have meant to drop?"""
+    before, after = alike.parts(old), alike.parts(new)
+    gone = (before[0] | before[1]) - after[0] - after[1]
+    if len(gone) < 4:
+        return ""
+    return (f"\nIt used to say: {old[:2000]}\nIf part of that is still true and is missing now, update it again with the "
+            "full text.")
+
+
+def _early(text: str, source: str, number: int) -> str:
+    day = today.ahead(f"{text} {source}")
+    return (f" Check the date: {day} has not come yet, today is {today.now():%Y-%m-%d}. If you meant today, update #{number} "
+            "(the day of saving is kept by itself, so you can leave it out).") if day else ""
+
+
+def copies(rows: list[dict]) -> dict:
+    """number -> the item that already says all of it. Of two equal ones the one kept for longer stays, then the older."""
+    ranked = sorted(rows, key=lambda r: (-_WIDE.get(r["scope"], 2), r["id"]))
+    parts, out = {r["id"]: alike.parts(r["value"]) for r in rows}, {}
+    for i, a in enumerate(ranked):
+        for b in ranked[i + 1:]:
+            if a["id"] in out or b["id"] in out or not (a["scope"] == "global" or a["project_id"] == b["project_id"]):
+                continue
+            if a["scope"] in ("goal", "task") and (a["goal_id"], a["task_id"]) != (b["goal_id"], b["task_id"]):
+                continue
+            if alike.covers(parts[a["id"]], parts[b["id"]]):
+                out[b["id"]] = a["id"]
+    return out
 
 
 def line(row: dict) -> str:

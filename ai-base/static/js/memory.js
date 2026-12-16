@@ -9,6 +9,8 @@ const page = () => document.querySelector("#view-memory .page");
 let query = "";
 const opened = new Set(["project:null"]);      // branches the user has unfolded stay unfolded across redraws
 const when = (t) => new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+let fullText = false;
+try { fullText = localStorage.getItem("mem-full") === "1"; } catch { /* private window */ }
 const short = (n) => (n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n));
 
 function branch(key, title, count, ...children) {
@@ -20,7 +22,16 @@ function branch(key, title, count, ...children) {
 }
 
 function filter() {
-  for (const el of page().querySelectorAll("#memTree [data-text]")) el.style.display = el.dataset.text.includes(query) ? "" : "none";
+  // "#32" = exactly that number. "32" = that number, or the digits in a text. Several words: all of them, in any order.
+  const exact = /^#\d+$/.test(query.trim()) ? query.trim().slice(1) : "";
+  const words = query.trim().split(/\s+/).filter(Boolean);
+  const fits = (el) => (exact ? el.dataset.id === exact : words.every((w) => el.dataset.text.includes(w)));
+  for (const el of page().querySelectorAll("#memTree [data-text]")) el.style.display = fits(el) ? "" : "none";
+  const found = page().querySelector("#memFound");
+  if (found) {
+    const n = [...page().querySelectorAll("#memTree .mem-short")].filter((el) => el.style.display !== "none").length;
+    found.textContent = query.trim() ? `${n} found` : "";
+  }
   for (const box of [...page().querySelectorAll("#memTree details.tree")].reverse()) {
     const hit = [...box.querySelectorAll("[data-text]")].some((el) => el.style.display !== "none");
     box.open = query ? hit : opened.has(box.dataset.key);
@@ -61,15 +72,23 @@ function thisChat() {
 }
 
 function tools(m) {
-  const search = h("input", { class: "role-new", placeholder: "Search memory", value: query });
+  const search = h("input", { class: "role-new", style: "min-width:300px", placeholder: "Search: words, or a number like #32", value: query });
   search.oninput = () => { query = search.value.toLowerCase(); filter(); };
+  const full = h("input", { type: "checkbox", checked: fullText, onchange: (e) => {
+    fullText = e.target.checked;
+    try { localStorage.setItem("mem-full", fullText ? "1" : "0"); } catch { /* private window */ }
+    page().querySelector("#memTree").classList.toggle("full", fullText);
+  } });
   const button = (label, body) => h("button", { class: "btn small", type: "button", onclick: () => save(body) }, label);
   const note = h("input", { class: "role-new", placeholder: 'Add a note, e.g. "my notes live in D:\\Notes"' });
   const preview = !m.preview ? "" : m.preview.length
     ? h("div", {}, h("div", { class: "small" }, `These ${m.preview.length} would be removed (repeats and old entries):`),
       h("ul", { class: "small" }, m.preview.map((t) => h("li", {}, t))), button("Remove them", { cleanup: "apply" }), button("Keep all", {}))
     : h("div", { class: "muted small" }, "Nothing to clean up.");
-  return h("div", { class: "card-box" }, h("div", { class: "row" }, search, button("Clean up…", { cleanup: "preview" })), preview,
+  return h("div", { class: "card-box" }, h("div", { class: "row" }, search, h("span", { id: "memFound", class: "muted small" }),
+      h("label", { class: "small", title: "Show every memory in full, so you can read the list without opening each one" }, full, " Full text"),
+      button("Clean up…", { cleanup: "preview" })), preview,
+    m.said ? h("div", { class: "muted small" }, m.said) : "",
     h("div", { class: "row" }, note, h("button", { class: "btn small", type: "button", onclick: () => note.value.trim() && save({ add_note: note.value }) }, "Add note")));
 }
 
@@ -105,7 +124,7 @@ function draw(m, error = "") {
       h("div", { class: "pill-group" }, mode("drop", "Drop the oldest", "Just throw away the oldest messages"),
         mode("summarize", "Summarize the oldest", "Ask the model to write short notes first (uses the Compressor role; one extra model call)"))),
     tools(m),
-    h("div", { class: "card-box", id: "memTree" }));
+    h("div", { class: "card-box" + (fullText ? " full" : ""), id: "memTree" }));
   drawEditor(page().querySelector("#memTree"), branch, filter);
 }
 

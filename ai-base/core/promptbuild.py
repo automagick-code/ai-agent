@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from agent_memory import db, tasks
 
-from . import context_budget, items, longmemory, memo, projects, recall
+from . import context_budget, items, longmemory, memo, projects, recall, today
 
 MARK = "__NOTE__"
 APP = "[app note]"
@@ -47,7 +47,7 @@ def block(job, request: str, system: str, mid_reply: bool) -> str:
     rows = state["tasks"]
     left = [t for t in rows if t["status"] != "done"]
     same_job = job.carry_on() or job.continuing or request == job.title
-    parts = ["(From memory. The user did not type this.)",
+    parts = ["(From memory. The user did not type this.)", today.say(),
              "The whole chat so far, including long pastes and your earlier tool steps, is in the messages above. "
              "The Goal line below is only a short label, not all you have."]
     if projects.note(job):
@@ -85,7 +85,7 @@ def block(job, request: str, system: str, mid_reply: bool) -> str:
     mine = items.branch(job.goal_id)
     if mine:
         parts.append("Your notes for this task:\n" + "\n".join(mine))
-    found = _relevant(job, f"{request} {job.title} {active}", system)
+    found = _relevant(job, f"{request} {job.title} {active}", "\n".join([system, *mine]))
     if found:
         parts.append("Saved memories that may apply (ignore any that do not):\n" + "\n".join("- " + x for x in found))
     failed = _events(job, True, 3)

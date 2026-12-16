@@ -55,8 +55,8 @@ class Records(Base):
     def test_disagreement_is_shown_until_one_is_dropped(self):
         job = self.job()
         first, _ = self.save(job, "tests run with pytest")
-        _second, out = self.save(job, "tests run with unittest")
-        self.assertIn(f"Similar: #{first}", out)
+        out = items.apply(self.base, {"op": "add", "type": "fact", "text": "tests run with unittest"}, job.goal_id)
+        self.assertIn(f"NOT saved yet. Already there about the same thing:\n#{first}", out)
         third, _ = self.save(job, "the tests are started by run_tests.py", clashes=first)
         self.assertEqual(len(items.conflicts(job.project_id)), 1)
         self.assertIn(f"disagrees with #{first}", str(_view(type("App", (), {"base": self.base}))))
@@ -73,7 +73,8 @@ class Finding(Base):
         found = items.apply(self.base, {"op": "search", "text": "where is the downloading code"}, here.goal_id)
         self.assertIn("fetch.py", found.splitlines()[0])
         self.assertIn("downloads must resume", found)
-        self.assertNotIn("get.py", found)
+        self.assertNotIn("get.py", found.split("From other projects")[0])      # others come last, with their name
+        self.assertIn("get.py [project Beta]", found)
 
     def test_search_reaches_finished_task_notes(self):
         job = self.job()

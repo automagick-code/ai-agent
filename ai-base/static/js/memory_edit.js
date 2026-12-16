@@ -42,8 +42,24 @@ function dialog() {
   return box;
 }
 
+// Rows opened since the page was loaded are marked, and the last one is highlighted.
+const visited = new Set();
+let last = null;
+function mark(id) {
+  visited.add(id);
+  last = id;
+  for (const el of document.querySelectorAll("#memTree .mem-short")) {
+    el.classList.toggle("seen", visited.has(Number(el.dataset.id)));
+    el.classList.toggle("last", Number(el.dataset.id) === last);
+  }
+}
+
+// The rows now on screen, top to bottom: what Previous and Next walk through.
+const shownIds = () => [...document.querySelectorAll("#memTree .mem-short")].filter((el) => el.offsetParent).map((el) => Number(el.dataset.id));
+
 export async function openItem(id, changed) {
   const box = dialog();
+  mark(id);
   let data;
   try { data = await api("/api/memory/item?id=" + id); } catch (e) { box.replaceChildren(h("p", { class: "warn" }, e.message), link("Close", "", () => box.close())); if (!box.open) box.showModal(); return; }
   const m = data.item;
@@ -68,7 +84,7 @@ export async function openItem(id, changed) {
     ...data.history.map((v) => h("div", { class: "mem-hist" + (v.id === m.id ? " gt-active" : "") },
       h("span", { class: "muted" }, `#${v.id} · ${v.status} · ${when(v.updated_at || v.created_at)}`), h("div", {}, v.value)))] : [];
   box.replaceChildren(
-    h("div", { class: "row", style: "justify-content:space-between" }, h("b", {}, `Saved item #${m.id}`), link("Close ✕", "Close", () => box.close())),
+    h("div", { class: "row", style: "justify-content:space-between" }, h("b", {}, `Saved item #${m.id}`), steps(id, changed), link("Close ✕", "Close", () => box.close())),
     fields,
     ...history,
     h("h3", {}, "Change it"),
@@ -86,12 +102,23 @@ export async function openItem(id, changed) {
   if (!box.open) box.showModal();
 }
 
+function steps(id, changed) {
+  const ids = shownIds(), at = ids.indexOf(id);
+  const go = (label, to) => h("button", { class: "btn small", type: "button", disabled: at < 0 || ids[to] == null, onclick: () => {
+    openItem(ids[to], changed);
+    document.querySelector(`#memTree .mem-short[data-id="${ids[to]}"]`)?.scrollIntoView({ block: "nearest" });
+  } }, label);
+  return h("span", { class: "row" }, go("‹ Previous", at - 1), h("span", { class: "muted small" }, at < 0 ? "" : `${at + 1} of ${ids.length}`), go("Next ›", at + 1));
+}
+
 // ---------- the tree ----------
 function shortRow(item, data, changed) {
   const off = data.off.includes(item.text), pinned = data.pins.includes(item.text);
-  return h("div", { class: "mem-row mem-short" + (off ? " off" : ""), "data-text": item.text.toLowerCase(), title: "Click to see all details",
+  return h("div", { class: "mem-row mem-short" + (off ? " off" : "") + (visited.has(item.id) ? " seen" : "") + (item.id === last ? " last" : ""),
+    "data-id": item.id, "data-text": `#${item.id} ${item.type} ${item.text} ${item.find || ""}`.toLowerCase(), title: "Click to see all details",
     onclick: () => openItem(item.id, changed) },
-    h("span", { class: "mem-type" }, item.type), h("span", { class: "mem-text" }, item.text), pinned ? h("span", { class: "mem-flag" }, "📌") : "");
+    h("span", { class: "mem-num" }, "#" + item.id), h("span", { class: "mem-type" }, item.type), h("span", { class: "mem-text" }, item.text),
+    item.like ? h("span", { class: "mem-flag", title: "Says the same" }, `same as #${item.like}`) : "", pinned ? h("span", { class: "mem-flag" }, "📌") : "");
 }
 
 function taskRows(goal, send) {

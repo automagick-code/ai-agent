@@ -9,7 +9,7 @@ import sqlite3
 
 from agent_memory import db
 
-from . import memo
+from . import alike, memo
 
 _SKIP = {"the", "and", "for", "that", "this", "with", "then", "from", "have", "make", "your", "what", "create",
          "please", "into", "will", "when", "you", "can", "are", "was", "how", "now", "all", "not", "but", "use",
@@ -58,14 +58,17 @@ def _fresh(stamp: str) -> float:
 
 
 def search(bucket: int, query: str, project_id=None, goal_id=None, task_ids=(), wide: bool = False,
-           skip: str = "", limit: int = 10, chars: int = 4000, prefer=()) -> list[dict]:
-    """The best matches, best first. prefer: kinds that fit the work at hand, put a little higher. The database must already be open."""
+           skip: str = "", limit: int = 10, chars: int = 4000, prefer=(), others: bool = False) -> list[dict]:
+    """The best matches, best first. Two that say the same never come together. others: only what belongs to other
+    projects. prefer: kinds that fit the work at hand, put a little higher. The database must already be open."""
     words = terms(query)
     if not words:
         return []
     with db.conn() as c:
         rows = [dict(r) for r in c.execute("SELECT * FROM memories WHERE status='active'")]
-    rows = [r for r in rows if r["value"] not in skip and _seen(r, bucket, project_id, goal_id, task_ids, wide)]
+    rows = [r for r in rows if r["value"] not in skip and (
+        r["scope"] == "project" and not memo.visible(r, bucket, project_id) if others
+        else _seen(r, bucket, project_id, goal_id, task_ids, wide))]
     match = _relevance(rows, words)
 
     def score(r: dict) -> float:
@@ -75,7 +78,12 @@ def search(bucket: int, query: str, project_id=None, goal_id=None, task_ids=(), 
                 + (0.4 if r["kind"] in prefer else 0) + 0.5 * _fresh(r["updated_at"]))
 
     out, used = [], 0
+    said = [alike.parts(re.sub(r"^- |^#\d+ (?:\[\w+\] )?", "", re.sub(r"^- ", "", x))) for x in skip.splitlines() if len(x) > 20]
     for r in sorted((r for r in rows if r["id"] in match), key=lambda r: (score(r), r["id"]), reverse=True):
+        mine = alike.parts(r["value"])
+        if any(alike.same(mine, other) for other in said):
+            continue
+        said.append(mine)
         used += len(r["value"])
         if len(out) >= limit or (out and used > chars):
             break
