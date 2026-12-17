@@ -103,7 +103,7 @@ def with_tool_facts(base: Path, specs: list[dict]) -> list[dict]:
     out = []
     for spec in specs:
         name = spec["function"]["name"]
-        known = [x[len(name) + 1:].strip() for x in facts if x.startswith(name + ":")][-6:]
+        known = [x[len(name) + 1:].strip() for x in facts if x.startswith((name + ":", name + " "))][-6:]
         if known:
             function = dict(spec["function"])
             function["description"] += " Learned: " + " | ".join(known)

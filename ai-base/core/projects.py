@@ -71,11 +71,22 @@ def adopt(base: Path, *folders) -> None:
 
 def named_in(message: str) -> int | None:
     """The one project whose folder holds a file or folder the message names, or None."""
-    names = re.findall(r"(?:[A-Za-z]:)?[\w.\-]*(?:[\\/][\w.\-]+)+|\b[\w\-]+\.[A-Za-z]\w{0,4}\b", str(message)[:8000])
+    message = str(message)[:8000]
+    names = re.findall(r"(?:[A-Za-z]:)?[\w.\-]*(?:[\\/][\w.\-]+)+|\b[\w\-]+\.[A-Za-z]\w{0,4}\b", message)
+    names = [re.sub(r"^(?:\.{1,2}[\\/])+", "", n) for n in names]          # "..\\x" is meant from some folder inside
+    words = set(re.findall(r"[\w.\-]{4,}", message))
     found = set()
     for p in listing():
         root = Path(p["root_path"]) if p["root_path"] else None
         if not root or not root.is_dir():
+            continue
+        try:
+            inside = [x for x in root.iterdir() if x.is_dir() and not x.name.startswith((".", "_"))][:60]
+        except OSError:
+            inside = []
+        # "the ai-base folder": a telling name (not just "tests" or "docs") of one of its folders, or of the project's own folder
+        if any(x.name in words and re.search(r"[-_.\d]", x.name) for x in [root, *inside]):
+            found.add(p["id"])
             continue
         for name in names[:60]:
             path = Path(name.rstrip(".").replace("\\", "/"))
@@ -83,13 +94,33 @@ def named_in(message: str) -> int | None:
                 if path.is_absolute():
                     hit = path.exists() and (path == root or root in path.parents)
                 else:
-                    hit = ".." not in path.parts and (root / path).exists()
+                    hit = ".." not in path.parts and ((root / path).exists() or (len(path.parts) > 1 and any((x / path).exists() for x in inside)))
             except OSError:
                 hit = False
             if hit:
                 found.add(p["id"])
                 break
     return found.pop() if len(found) == 1 else None
+
+
+def by_work(job, args: dict, resolve) -> str:
+    """The chat has no project yet, but the work is in a project's folder: then it is that one. Returns its name, or ""."""
+    if not job or job.goal_id is None or of_goal(job.goal_id):
+        return ""
+    for text in (args.get("path"), args.get("cwd")):
+        if not isinstance(text, str) or not text.strip():
+            continue
+        try:
+            path = resolve(text)
+        except (OSError, ValueError):
+            continue
+        fit = [p for p in listing() if p["root_path"] and (path == Path(p["root_path"]) or Path(p["root_path"]) in path.parents)]
+        if fit:
+            best = max(fit, key=lambda p: len(p["root_path"]))         # the innermost folder
+            move(job.file, job.goal_id, best["id"])
+            job.project_id, job.hint = best["id"], ""
+            return best["name"]
+    return ""
 
 
 def choose(job, message: str) -> None:

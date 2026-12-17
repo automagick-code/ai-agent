@@ -20,7 +20,7 @@ _jobs: dict[int, dict] = {}
 
 _PS = re.compile(r"\$(?:\w|\{|\()|(?<![\w\-])[A-Z][a-z]+-[A-Z]\w+|@['\"({]|\|\s*(?:select|where|sort|measure|foreach|group|\?|%)\b|(?:^|[;|&\n])\s*(?:ls|cat|rm|cp|mv|pwd|sleep)\b", re.M)
 _CMD = re.compile(r"&&|\|\||%\w+%|>\s*nul\b|(?:^|[&|\n])\s*(?:if\s+(?:not\s+)?(?:exist|errorlevel)|for\s+/|set\s+\w+=|pushd|popd|call|@?echo\s+(?:on|off)|rem\b)"
-                  r"|\bcd\s+/d\b|(?:^|[&|;\n])\s*(?:dir|del|erase|rmdir|rd|copy|move|xcopy|type|ren|mklink|findstr)\b[^|;&\n]*\s/[a-z]|^\s*\"[^\"\n]+\"\s+\S|\\\"|\^\s*\n", re.I | re.M)
+                  r"|\bcd\s+/d\b|(?:^|[&|;\n])\s*(?:dir|del|erase|rmdir|rd|copy|move|xcopy|type|ren|mklink|findstr)\b[^|;&\n]*\s/[a-z]|^\s*\"[^\"\n]+\"\s+\S|\\\"|\^\s*\n|\^[&|<>]", re.I | re.M)
 
 
 class Said(str):

@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from core.code import tool
-from core import goals, items, lessons, longmode, projects, promptbuild
+from core import memo, goals, items, lessons, longmode, projects, promptbuild
 
 
 class Access:
@@ -91,3 +91,19 @@ class ProjectTests(unittest.TestCase):
         job.split(["two a", "two b"])
         job.finish("a done", ["2"])
         self.assertEqual([t["status"] for t in job.rows()], ["done", "created", "done", "active"])
+
+
+class NamedIn(unittest.TestCase):
+    def test_the_message_that_went_wrong(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            top = Path(folder).resolve()
+            (top / "ai-agent/ai-base/tasks").mkdir(parents=True)
+            (top / "ai-agent/docs").mkdir()
+            (top / "ai-agent/ai-base/tasks/shell_trial.py").write_text("")
+            (top / "other/docs").mkdir(parents=True)
+            memo.open_db(top)
+            number = projects.find_or_make("ai-agent", str(top / "ai-agent"))
+            projects.find_or_make("other", str(top / "other"))
+            for said in ("In the ai-base folder run the tests.", r"run ..\python3152\python.exe tasks\shell_trial.py please"):
+                self.assertEqual(projects.named_in(said), number, said)
+            self.assertIsNone(projects.named_in("Write some docs about cats."))

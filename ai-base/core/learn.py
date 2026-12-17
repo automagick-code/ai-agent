@@ -46,7 +46,8 @@ Empty fields: ""."""
 
 
 def _words(args: dict) -> set[str]:
-    text = " ".join(str(v) for k, v in args.items() if k not in ("why", "content", "new_text"))
+    text = " ".join(str(v) for k, v in args.items() if k not in ("why", "content", "new_text", "cwd", "seconds", "background", "env"))
+    text = re.sub(r"\S*(?:\.exe|\.cmd)\b|(?:[A-Za-z]:)?(?:[\w.\- ]*[\\/])+", " ", text)        # which Python and which folder say nothing about the aim
     return {w.lower() for w in re.findall(r"[\w.\-]{3,}", text)}
 
 

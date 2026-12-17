@@ -148,6 +148,12 @@ class Loop(Base):
         self.call("run_command", command="echo hello")
         self.assertFalse(hasattr(self, "asked"))
 
+    def test_the_same_python_and_folder_is_not_the_same_aim(self):
+        where = r"C:\\Users\\Me\\app"
+        one = {"command": r"..\\py\\python.exe -m unittest tests.test_windows -v", "cwd": where, "seconds": 120}
+        self.assertFalse(learn.alike(one, {"command": r"..\\py\\python.exe tasks\\shell_trial.py", "cwd": where, "seconds": 120}))
+        self.assertTrue(learn.alike(one, {"command": r"..\\py\\python.exe -m unittest discover -s tests -p test_windows.py", "cwd": where}))
+
     def test_a_job_thing_becomes_a_memory_not_a_rule(self):
         self.answer = {"keep": "checklist", "where": "this_kind_of_job", "text": "Program does not start: look at the folder, then PATH, then the version.", "keywords": "start run"}
         self.call("run_command", command="badprog build project")
@@ -316,6 +322,15 @@ class InAReply(unittest.TestCase):
         self.assertIn("there is no ecko", json.dumps(sent3[0]["tools"]))
         api_agent.undo_post(self.app, {"body": {"chat": "c", "id": changed["id"]}})
         self.assertEqual((self.root / "data.db").read_text(), "d" * 100)
+
+    def test_a_chat_without_a_project_joins_the_one_it_works_in(self):
+        projects.memo.open_db(self.base)
+        number = projects.find_or_make("calc", str(self.root))
+        items.apply(self.base, {"op": "add", "type": "tool", "tool": "x", "text": "Run the calc tests with discover.", "keep": "project"}, None, items.keep_both)
+        with mock.patch.object(projects, "choose", lambda job, message: None):
+            sent, _events, _asked = self.reply([("read_file", {"path": "calc.py"})], "hello there, show me the tests of it")
+        self.assertIn("now belongs to project calc", json.dumps(sent[1]["messages"]))
+        self.assertEqual(api_agent.goals.open_for(self.base, "c").project_id, number)
 
     def test_nobody_answers(self):
         self.app.settings.update(agent={"do.commands": "ask", "answers.wait": 5, "sheet.make": "off"})

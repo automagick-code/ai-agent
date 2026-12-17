@@ -54,7 +54,12 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
             return items.apply(app.base, args, job_goal())
         if name == "remember":
             return lessons.remember(app.base, args)
-        return _with_map(name, args, desk.execute(name, args), folder)
+        joined = projects.by_work(lt, args, access._full)
+        result = desk.execute(name, args)
+        if joined:              # what is saved about it was not in the prompt: say where it is
+            found = sheet.note(app.base, lt.project_id, access.opt)
+            result += f"\n\n[app note] This chat now belongs to project {joined}; its memories come along from here on.{found}"
+        return _with_map(name, args, result, folder)
 
     def _with_map(name: str, args: dict, result: str, folder) -> str:
         if kit.mode != "off" and name in ("read_file", "search_files", "edit_file") and toolkit.touches_code(name, args):
