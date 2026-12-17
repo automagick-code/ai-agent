@@ -18,7 +18,8 @@ main = threading.get_ident()
 def ours(code):
     """The short file name when this code belongs to the project, else ""."""
     if code not in names:
-        path = os.path.normcase(os.path.realpath(code.co_filename)) if code.co_filename[:1] != "<" else ""
+        # a name without its folder is Python's own library out of a zip (python315.zip), not the project
+        path = os.path.normcase(os.path.realpath(code.co_filename)) if os.path.isabs(code.co_filename) else ""
         inside = path.startswith(root) and not any(s in path[len(root) - 1:] for s in skip)
         names[code] = os.path.realpath(code.co_filename)[len(root):].replace(os.sep, "/") if inside else ""
     return names[code]

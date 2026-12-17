@@ -6,9 +6,10 @@ export function toHistory(messages) {
   const history = [];
   for (let i = 0; i < messages.length; i++) {
     const m = messages[i];
-    if (m.role === "assistant" && m.tools && m.tools.length > 0) {
+    const tools = m.parts ? m.parts.filter((p) => p.kind === "tool") : m.tools || [];
+    if (m.role === "assistant" && tools.length > 0) {
       // Attach tool results to content
-      const toolLines = m.tools.slice(-10).map(t =>
+      const toolLines = tools.slice(-10).map(t =>
         `- ${t.name} ${t.detail} -> ${t.ok ? "ok" : "failed"}: ${(t.result || "").slice(0, 300)}`
       );
       history.push({

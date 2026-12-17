@@ -17,7 +17,22 @@ def _trim(app, port, ctx, tools: bool, max_tokens: int | None = None):
         start = min(start, 1 - min(max_tokens or ctx // 8, ctx // 4) / ctx)
     summary = summarize.make(port, roles.read(app.base, "Compressor"), ctx) if s.get("trim_mode") == "summarize" else None
     keep = min(max(int(s.get("trim_keep") or 15), 5), 60) / 100
-    return lambda msgs, specs: context_budget.fit(msgs, specs, ctx, start, keep_first=tools, summarize=summary, keep=keep)
+
+    def fit(msgs: list, specs: list, notes: str = "") -> list:
+        before = context_budget.estimate(msgs, specs)
+        made = summary
+        if notes:
+            made = lambda dropped: notes
+            made.reserve = lambda messages: len(notes) // 3
+        out = context_budget.fit(msgs, specs, ctx, start, keep_first=tools, summarize=made, keep=keep)
+        fit.said = {"before": before, "after": context_budget.estimate(out, specs)}
+        return out
+
+    fit.said = {}
+    fit.with_notes = fit
+    fit.due = lambda msgs, specs: bool(ctx and context_budget.estimate(msgs, specs) >= ctx * start)
+    fit.last = lambda: dict(fit.said)
+    return fit
 
 
 def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = ""):
@@ -74,6 +89,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         lt.request, lt.ctx, lt.no_save = last_user, ctx, errors.no_saving(last_user)
         lt.on_new_goal = lambda goal_id: goals.remember(app.base, chat_id, goal_id)
         unfinished = lt.unfinished
+        lt.ask_here = closing.asker_here(port)
         lt.ask, lt.cut_at = closing.asker(port), min(max(int(app.settings.load().get("trim_at") or 70), 30), 95) / 100
         open_fix = lambda name: errors.open_fix(lt, name)
         job_goal = lambda: lt.goal_id
@@ -125,15 +141,15 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         if not project or not project["root_path"] or not Path(project["root_path"]).is_dir() or access.opt("sheet.make") != "auto":
             return
         have = sheet.get(app.base, project["id"])
-        if have and (saved or have["by_hand"] or not sheet.stale(have) or sheet.old(have) < 1):
+        if have and (saved or have["by_hand"] or not sheet.stale(have) or (sheet.old(have) < 1 and "test_folder" in have["data"])):
             return
         if not have and not (lt.wants_list() or len(job) > 60 or kit.folder_has_code):
             return
 
         def work():
-            def attempt(command: str) -> tuple[bool, str]:
+            def attempt(command: str, where: str) -> tuple[bool, str]:
                 try:
-                    call = {"command": command, "cwd": project["root_path"]}
+                    call = {"command": command, "cwd": where}
                     if desk.gate("run_command", call):
                         return False, "not run: the user is asked for commands first"
                     return True, desk.execute("run_command", call)

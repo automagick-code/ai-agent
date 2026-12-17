@@ -9,6 +9,8 @@ import json
 import re
 from pathlib import Path
 
+from . import steer
+
 
 def _file(base: Path, chat_id: str) -> Path | None:
     name = re.sub(r"[^\w\-]", "", chat_id)[:60]
@@ -17,7 +19,7 @@ def _file(base: Path, chat_id: str) -> Path | None:
 
 def _said(messages: list) -> list[str]:
     """What the user typed, in order: how a saved history is matched to the browser's chat."""
-    return [" ".join(str(m.get("content", "")).split("\n__NOTE__")[0].split())
+    return [" ".join(str(m.get("content", "")).split("\n__NOTE__")[0].removeprefix(steer.PREFIX).split())
             for m in messages if m.get("role") == "user"
             and not str(m.get("content", "")).startswith(("[app note]", "[check]", "[Notes on", "[Older messages"))]
 

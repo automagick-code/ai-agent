@@ -182,6 +182,13 @@ def cleanup(base: Path, apply: bool) -> list[str]:
     gone = {d["id"] for d in doomed}
     twice = items.copies([r for r in rows if r["id"] not in gone])
     doomed += [dict(r, value=f"#{r['id']} {r['value']}  (#{twice[r['id']]} says the same)") for r in rows if r["id"] in twice]
+    from . import grounded, projects
+    for r in rows:                                             # made up by the model: it names files that do not exist
+        if r["id"] in gone or r["id"] in twice or r["scope"] not in ("project", "global") or "user" in str(r["source"] or ""):
+            continue
+        bad = grounded.invented(r["value"], (projects.get(r["project_id"]) or {}).get("root_path"))
+        if bad:
+            doomed.append(dict(r, value=f"#{r['id']} {r['value']}  (names what does not exist: {', '.join(bad[:3])})"))
     if apply:
         for item in doomed:
             memo.remove(item["id"])

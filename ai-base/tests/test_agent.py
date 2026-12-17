@@ -66,10 +66,11 @@ class AgentTests(unittest.TestCase):
 
     def test_folder_limits(self):
         outside = str(self.root.parent / "x.txt")
-        self.access.opt.saved = {"file.outside.change": "no"}
+        self.access.opt.saved = {"file.outside.change": "no", "file.mine.change": "no"}      # mine: Windows keeps its temporary folder there
         with self.assertRaises(ValueError):
             self.call("write_file", path=outside, content="x")
         self.access.any = True
+        self.access.opt.saved = {"file.outside.change": "no"}
         self.call("write_file", path=outside, content="x")
         with self.assertRaises(ValueError):
             self.call("write_file", path=str(self.access.protected / "settings.json"), content="{}")

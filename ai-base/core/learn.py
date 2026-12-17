@@ -42,6 +42,7 @@ keep, the one that helps most next time:
   recipe: a command worth its own name (how to run the tests, build, start): name = short_name, text = what it does,
     value = the command that worked; a part that differs each time becomes {{blank}}.
   checklist: when the cause differs every time ("why does this not run"): text = what to look at, in order, to find it. keywords = words for such a job.
+Every text must make sense alone, weeks later, to somebody who saw none of this: name the command, the file and the folder. Not "it worked when".
 Empty fields: ""."""
 
 

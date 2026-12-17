@@ -7,7 +7,7 @@ from pathlib import Path
 
 from agent_memory import db, memory, tasks
 
-from . import alike, memo, projects, recall, today
+from . import alike, grounded, memo, projects, recall, today
 
 KIND = {"note": "file_reference", "fact": "project_fact", "tool": "tool_fact", "lesson": "lesson",
         "preference": "preference", "rule": "constraint", "command": "command", "error": "error",
@@ -203,6 +203,12 @@ def apply(base: Path, args: dict, goal_id=None, decide=None) -> str:
     text = text or (old["value"] if old else "")
     if not text:
         raise ValueError("Give the text to save.")
+    wide = args.get("keep") in ("project", "always") or (not args.get("keep") and kind not in ("file_reference", "next_step", "test_result", "error"))
+    if wide and str(args.get("source") or "") != "user" and args.get("different") is not True and not (old and text == old["value"]):
+        bad = [x for x in grounded.invented(text, (mine or {}).get("root_path")) if not (old and x in old["value"])]
+        if bad:
+            return ("NOT saved: this names files that do not exist here: " + ", ".join(bad) + ". Never write a path or name you did not see. Look it up "
+                    "(find_files) and send it again, or send it with different true if it is meant like that.")
     if kind == "tool_fact" and tool and not text.startswith(tool + ":"):
         text = f"{tool}: {text}"
     keywords = _words(args.get("keywords")) or (old or {}).get("keywords") or ""

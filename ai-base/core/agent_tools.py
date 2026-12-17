@@ -42,9 +42,9 @@ SPECS = [
           "all true: every place where old_text stands. Shows the result and checks the syntax.",
           "path old_text new_text", path="string", old_text="string", new_text="string", all="boolean", why="string"),
     _spec("delete", "delete", "Delete a file or folder. It can be put back for a while. " + WHY, "path", path="string", why="string"),
-    _spec("change", "undo", "Put files back. op: list (what was changed in this chat, with numbers), checkpoint (name: remember how "
-          "everything is now, before a risky step), back (name or id: as it was at that point; without: your last changes). Works for "
-          "commands and scripts too.", "op", op="string", name="string", id="string"),
+    _spec("change", "undo", "Put files back, also what a command changed or deleted. op: back (takes back your last step that changed files, one tool "
+          "call; again = one more step; path: only this file, also a deleted one; name: everything since that checkpoint), list (the steps, newest "
+          "first), checkpoint (name: remember how everything is now, before a risky job).", "op", op="string", name="string", path="string"),
     _spec("run", "run_command", "Run a Windows command in PowerShell; a command written for cmd (dir /b, &&, %NAME%) runs in cmd. For programs, tests, git. "
           "Not for finding, reading or changing text or looking in a database: the other tools do that without quoting trouble. "
           "Python longer than one short line: write_file a .py file, then run it. The answer says what it did to the files. cwd: the folder. "

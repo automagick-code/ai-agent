@@ -193,7 +193,7 @@ class Loop(Base):
         self.assertIn("question failed", self.call("run_command", command="echo run tests")[2])
 
 
-SHEET = {"what": "A small calculator.", "starts": "calc.py", "parts": ["calc.py: adds"], "run": "", "test": "python -m unittest discover -s tests",
+SHEET = {"what": "A small calculator.", "starts": "calc.py", "parts": ["calc.py: adds"], "run": "", "test_folder": "", "test": "python -m unittest discover -s tests",
          "important": [{"path": "calc.py", "why": "does the work"}, {"path": "gone.py", "why": "x"}], "careful": ["Keep it small."], "questions": []}
 
 
@@ -214,8 +214,8 @@ class Sheet(Base):
         return sheet.make(self.base, self.project, ask, Options({"agent": agent}), 8000, run)
 
     def test_made_tried_and_used(self):
-        def run(command):
-            return True, shell.run(command, self.root)
+        def run(command, folder):
+            return True, shell.run(command, folder)
         made = self.make(run)
         for part in ("# Calc", "calc.py", "Tests were found"):
             self.assertIn(part, self.question)

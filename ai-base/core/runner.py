@@ -68,6 +68,7 @@ class Runner:
             return self._undo(args)
         if name == "delete":
             path = self.access.writable(args["path"])
+            self.changes.step(f"delete {textfile.short(self.access, path)}")
             said = agent_tools.run(self.access, name, args)
             if self.access.last_trash:
                 self.changes.deleted(path, at=self.access.last_trash)
@@ -78,6 +79,7 @@ class Runner:
         if name in ("write_file", "edit_file") and args.get("path"):
             path = self.access.writable(args["path"])
             new = not path.exists()
+            self.changes.step(f"{name} {textfile.short(self.access, path)}")
             with self.changes.watch(path):
                 said = agent_tools.run(self.access, name, args)
             if new:
@@ -91,6 +93,7 @@ class Runner:
         key, earlier = f"{cwd}|{command}", _ran.setdefault(self.access.chat_id, {})
         before = earlier.get(key)
         looking = watch.Watch(self.access, command, cwd) if self.opt("keep.watch") else None
+        self.changes.step(f"run_command {command}")
         if looking:
             looking.start()
         failed, files, lists = None, "", {}
@@ -163,23 +166,40 @@ class Runner:
         if op == "checkpoint":
             name = " ".join(str(args.get("name") or "").split())[:60] or "checkpoint"
             return f"Checkpoint \"{name}\" ({self.changes.checkpoint(name)}). Go back to it with op back and this number or name."
-        rows = undo.sets(self.base, chat)
+        rows = [r for r in undo.sets(self.base, chat) if r["files"] or r["name"]]
+        short = lambda f: textfile.short(self.access, Path(f))
         if op == "list":
-            lines = [f"{r['id']}{' ' + repr(r['name']) if r['name'] else ''}, {_ago(time.time() - (r['time'] or 0))} ago: "
-                     + (", ".join(textfile.short(self.access, Path(f)) for f in r["files"][:10]) or "nothing") for r in rows[:15]]
-            return "\n".join(lines) or "Nothing has been changed in this chat."
+            lines = [(f"{r['id']} checkpoint \"{r['name']}\"" if r["name"] else r["id"]) + f", {_ago(time.time() - (r['time'] or 0))} ago"
+                     + (f", {r['what']}" if r["what"] else "") + ": " + (", ".join(short(f) for f in r["files"][:10]) or "no files") for r in rows[:20]]
+            return "Newest first. op back takes back the top one.\n" + "\n".join(lines) if lines else "Nothing has been changed in this chat."
         if op != "back":
             raise ValueError("op is list, checkpoint or back.")
-        wanted = str(args.get("name") or args.get("id") or "").strip()
-        target = next((r["id"] for r in rows if wanted in (r["id"], r["name"])), None) if wanted else self.changes.id
-        if not target:
-            raise ValueError("There is no such checkpoint. op list shows them.")
-        ids = [r["id"] for r in rows if r["id"].isdigit() and int(r["id"]) >= int(target)]
-        out = undo.switch(self.base, chat, "-".join(reversed(ids)), True, tell=False)
-        self.changes.checkpoint("after going back")
+        wanted, only = str(args.get("name") or args.get("id") or "").strip(), ""
+        if args.get("path"):                          # one file, back to how it was before its last change
+            full = str(self.access._full(args["path"]))
+            hit = next(((r, f) for r in rows for f in r["files"] if f == full or (Path(f).name == str(args["path"]).strip())), None)
+            if not hit:
+                raise ValueError(f"Nothing in this chat changed or deleted {args['path']}. op list shows what did change.")
+            ids, only, said = [hit[0]["id"]], hit[1], f"the last change to {short(hit[1])}"
+        elif wanted:
+            target = next((r for r in rows if wanted in (r["id"], r["name"])), None)
+            if not target:
+                raise ValueError("There is no such step or checkpoint. op list shows them.")
+            ids = [r["id"] for r in rows if r["id"].isdigit() and int(r["id"]) >= int(target["id"])]
+            said = f"everything since {wanted}"
+        else:
+            last = next((r for r in rows if r["files"]), None)
+            if not last:
+                raise ValueError("There is nothing left to take back in this chat.")
+            ids, said = [last["id"]], "the last step" + (f" ({last['what']})" if last["what"] else "")
+        out = undo.switch(self.base, chat, "-".join(reversed(ids)), True, tell=False, only=only)
+        self.changes.checkpoint()
         important.forget()
-        return (f"Back to how the files were at {wanted or 'the last checkpoint'}: " + (", ".join(out["done"]) or "nothing had to be changed") + "."
-                + (" Left alone: " + "; ".join(out["left"]) + "." if out["left"] else ""))
+        now = [f"{short(f)} {'is there again, as it was before' if Path(f).exists() else 'is gone again: it did not exist before'}" for f in out["done"]]
+        if not now:
+            raise ValueError(f"Could not take back {said}: " + ("; ".join(out["left"]) or "its files are already like that") + ".")
+        return (f"Took back {said}. " + "; ".join(now[:20]) + "." + (" Left alone: " + "; ".join(out["left"]) + "." if out["left"] else "")
+                + " op back again goes one more step back.")
 
     # ---------- after ----------
     def after(self, name: str, args: dict, ok: bool, result: str, fault: bool) -> str:

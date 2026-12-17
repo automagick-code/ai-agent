@@ -114,8 +114,8 @@ def collect(base: Path, root: Path, project_id, room: int) -> str:
 
 def _form(most: int) -> dict:
     text, some = {"type": "string"}, {"type": "array", "maxItems": 8, "items": {"type": "string"}}
-    return {"type": "object", "required": ["what", "starts", "parts", "run", "test", "important", "careful", "questions"], "properties": {
-        "what": text, "starts": text, "parts": some, "run": text, "test": text,
+    return {"type": "object", "required": ["what", "starts", "parts", "run", "test", "test_folder", "important", "careful", "questions"], "properties": {
+        "what": text, "starts": text, "parts": some, "run": text, "test": text, "test_folder": text,
         "important": {"type": "array", "maxItems": max(most, 1), "items": {"type": "object", "required": ["path", "why"], "properties": {"path": text, "why": text}}},
         "careful": some, "questions": some}}
 
@@ -126,7 +126,8 @@ what: what this project is and does, 2-4 sentences.
 starts: where it starts and how the main parts hang together.
 parts: the folders or modules that matter, each "name: what it is for".
 run: the exact command that starts it, or "".
-test: the exact command that runs its tests, or "". It is run from the project's folder in a Windows terminal.
+test: the exact command that runs its tests, or "".
+test_folder: the folder it must be run in, from the project's folder; "" = the project's folder itself.
 important: at most {most} files that matter most, path from the project's folder, and why. Files whose loss would hurt: data, settings, the core of the code.
 careful: what must not be touched or goes wrong easily.
 questions: what you would have to ask the user.
@@ -135,7 +136,7 @@ questions: what you would have to ask the user.
 
 
 def make(base: Path, project: dict, ask, opt, ctx: int | None = None, run=None) -> dict:
-    """Builds and saves it. run(command) -> (worked, what it said); None = do not try."""
+    """Builds and saves it. run(command, folder) -> (worked, what it said); None = do not try."""
     open_db(base)
     root = Path(project["root_path"])
     found = collect(base, root, project["id"], min(max(int((ctx or 16000) * 1.2), 6000), 60000))
@@ -146,13 +147,19 @@ def make(base: Path, project: dict, ask, opt, ctx: int | None = None, run=None) 
     data["important"] = [x for x in data.get("important") or [] if (root / str(x.get("path", "")).strip("/\\ ").replace("\\", "/")).exists() and x.get("path")][:most]
     test, tried = str(data.get("test") or "").strip(), ""
     if test and run and opt("sheet.try"):
-        worked, said = run(test)
+        home = checks.find_tests(root / "x", root)
+        places = [root / str(data.get("test_folder") or "").strip("/\\. ").replace("\\", "/"), root, *([home[0]] if home else [])]
+        for place in dict.fromkeys(p.resolve() for p in places if p.is_dir()):
+            worked, said = run(test, str(place))
+            if worked:
+                break
+        data["test_folder"] = "" if place == root.resolve() else str(place)
         tried = "works" if worked else "tried, did not work: " + " ".join(str(said).split())[-300:]
         if worked:
             try:
                 name = "test_" + (re.sub(r"[^a-z0-9]+", "_", project["name"].lower()).strip("_") or "project")[:30]
                 toolbox.change(base, opt, {"op": "make", "name": name, "about": f"Runs the tests of {project['name']}.", "command": test, "why": "project sheet"},
-                               project["id"], str(root), {"command": test, "cwd": str(root)})
+                               project["id"], str(root), {"command": test, "cwd": data["test_folder"] or str(root)})
                 data["recipe"] = name
             except ValueError:
                 pass
@@ -165,6 +172,7 @@ def _text(data: dict, words: int) -> str:
     for key, title in (("starts", "Where it starts"), ("run", "Start it"), ("test", "Run its tests")):
         if str(data.get(key) or "").strip():
             extra = f" ({data['tried']})" if key == "test" and data.get("tried") else " (not tried)" if key in ("run", "test") else ""
+            extra += f" [in {data['test_folder']}]" if key == "test" and data.get("test_folder") else ""
             extra += f" [tool {data['recipe']}]" if key == "test" and data.get("recipe") else ""
             lines.append(f"{title}: {data[key]}{extra}")
     for key, title in (("careful", "Be careful"), ("parts", "Parts")):
@@ -217,6 +225,8 @@ def save(base: Path, project_id: int, root: Path, data: dict, text: str, by_hand
 def stale(sheet: dict) -> str:
     """Why it should be looked at again, or ""."""
     root, old = Path(sheet["root"]), sheet["files"]
+    if "test_folder" not in sheet["data"] and not sheet["by_hand"]:
+        return "made by an older version of the app"
     gone = [p for p in old if not (root / p).exists()]
     if gone:
         return "no longer there: " + ", ".join(gone[:5])

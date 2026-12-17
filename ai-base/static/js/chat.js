@@ -2,7 +2,8 @@
 import { api, sse, h, $ } from "./api.js";
 import { initPicker, pickerState } from "./model_picker.js";
 import { toHistory } from "./history.js";
-import { copyButton } from "./copybtn.js";
+import { message, take } from "./reply.js";
+import { follow } from "./follow.js";
 import * as meter from "./ctxmeter.js";
 
 const KEY = "local-agent-chats-v1";
@@ -13,6 +14,8 @@ let steer = null;             // while busy: sends a note to the working model
 let abort = null;
 let ready = false;
 let nav = null;
+let stick = null;            // keeps the chat at its end (follow.js)
+let open = null;             // { chat, reply, view } of the reply being written
 let usage = null; // {used, ctx} from the last reply
 let currentServerState = { server: { key: "", state: "idle" } };
 
@@ -34,6 +37,8 @@ const active = () => chats.find((c) => c.id === activeId);
 
 export async function init(showView) {
   nav = showView;
+  stick = follow($("messages"));
+  $("messages").tabIndex = 0;          // so the arrow keys work in it
   // while the model works: text in the box is sent to it; an empty box makes the button Stop
   $("composer").onsubmit = (e) => { e.preventDefault(); if (!busy) send(); else if ($("input").value.trim()) steer?.(); else abort?.abort(); };
   $("input").addEventListener("keydown", (e) => {
@@ -115,12 +120,11 @@ function showUsage(ev) {
 // The message box grows as you type (up to 200px) and the chat moves up with it,
 // so a word that wraps to a new line never ends up hidden.
 function fitInput() {
-  const box = $("messages"), input = $("input");
-  const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  const input = $("input");
   input.style.height = "auto";
   input.style.height = Math.min(input.scrollHeight, 200) + "px";
   if (input.selectionEnd === input.value.length) input.scrollTop = input.scrollHeight;
-  if (atEnd) box.scrollTop = box.scrollHeight;
+  stick.added();
 }
 
 function renderList() {
@@ -135,23 +139,6 @@ function deleteChat(id) {
   saveChats();
   renderList();
   renderMessages();
-}
-
-function node(m) {
-  const body = [];
-  const clock = (t) => h("span", { class: "when" }, t ? new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" }) : "");
-  for (const t of m.tools || []) {
-    body.push(h("details", { class: "tool-use" + (t.ok ? "" : " failed") },
-      h("summary", {}, `${t.ok ? "🔧" : "⚠"} ${t.name} ${t.detail}`, clock(t.time)), h("div", { class: "think-text" }, t.result)));
-  }
-  if (m.reasoning) body.push(h("details", { class: "think", open: !m.folded }, h("summary", { onclick: (e) => { m.folded = e.currentTarget.parentElement.open; saveChats(); } }, "Thinking", clock(m.thought)), h("div", { class: "think-text" }, m.reasoning)));
-  if (m.content) body.push(h("div", { class: "text" }, m.content), copyButton(m.content));
-  if (m.ask) body.push(askCard(m));
-  if (m.error) body.push(h("div", { class: "error" }, m.error));
-  if (!body.length) body.push(h("div", { class: "muted" }, "…"));
-  return h("div", { class: "msg " + m.role }, h("div", { class: "role" }, m.role === "user" ? "You" : "Model", m.tps ? h("span", { class: "muted" }, ` · ${m.tps.toFixed(1)} tok/s`) : "", clock(m.time)), body,
-    m.changed ? changedLine(m) : "",
-    m.done ? h("div", { class: "done" }, (m.ended || "finished") + " ", clock(m.done)) : "");
 }
 
 // Under a reply that changed files: which ones, and a link that puts them back (and forth).
@@ -187,6 +174,8 @@ function askCard(m) {
   return card;
 }
 
+const extra = { ask: askCard, changed: changedLine };
+
 function renderMessages() {
   const box = $("messages");
   const c = active();
@@ -195,8 +184,9 @@ function renderMessages() {
       h("div", {}, ready ? "Type a message below." : "Load a model first, then start typing.")));
     return;
   }
-  box.replaceChildren(...c.messages.map(node));
-  box.scrollTop = box.scrollHeight;
+  // the reply that is being written keeps its element, also when you look at another chat in between
+  box.replaceChildren(...c.messages.map((m) => (m === open?.reply ? open.view.el : message(m, extra).el)));
+  stick.jump();
 }
 
 // What is happening right now, under the chat. Counts up so a silent wait is visible.
@@ -222,38 +212,47 @@ async function send() {
   c.messages.push({ role: "user", content: text, time: Date.now() });
   if (c.title === "New chat") c.title = text.slice(0, 40);
   saveChats();
-  const reply = { role: "assistant", content: "", reasoning: "", time: Date.now() };
-  c.messages.push(reply);
+  let reply;
+  const begin = () => {               // a fresh reply at the end of the chat
+    reply = { role: "assistant", content: "", parts: [], time: Date.now() };
+    c.messages.push(reply);
+    open = { chat: c.id, reply, view: message(reply, extra) };
+    if (active() === c) $("messages").append(open.view.el);
+  };
   $("input").value = "";
   fitInput();
   renderList();
-  renderMessages();
   busy = true;
   abort = new AbortController();
+  const history = toHistory(c.messages);
+  begin();
+  renderMessages();
   paintControls();
-  const history = toHistory(c.messages.slice(0, -1));
-  let live = $("messages").lastElementChild;
-  const repaint = (force) => {
-    const box = $("messages");
-    const picked = window.getSelection();
-    if (!force && picked && !picked.isCollapsed && box.contains(picked.anchorNode)) return;   // don't break a copy
-    const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-    const top = box.scrollTop;
-    const fresh = node(reply);
-    live.replaceWith(fresh);
-    live = fresh;
-    box.scrollTop = atEnd ? box.scrollHeight : top;   // follow only if you are at the bottom
-  };
   steer = async () => {
     const text = $("input").value.trim();
     let sent = false;
     try { sent = (await api("/api/chat/note", { chat: c.id, text })).ok; } catch { /* handled below */ }
     if (!sent) { $("chatHint").textContent = "Could not send that now (it needs a tool switched on). It is still in the box."; return; }
+    // what it wrote so far stays above; your message comes under it, and it goes on below that
+    if (reply.parts.length || reply.ask) {
+      reply.done = Date.now();
+      reply.ended = "went on below";
+      open.view.update();
+    } else {
+      c.messages.splice(c.messages.indexOf(reply), 1);
+      open.view.el.remove();
+    }
     const note = { role: "user", content: text, time: Date.now() };
-    c.messages.splice(c.messages.indexOf(reply), 0, note);
-    if (live.isConnected) live.before(node(note));
+    c.messages.push(note);
+    if (active() === c) $("messages").append(message(note, extra).el);
+    const ask = reply.ask;
+    delete reply.ask;
+    open.view.update();
+    begin();
+    if (ask) { reply.ask = ask; open.view.update(); }
     $("input").value = "";
     fitInput();
+    if (active() === c) stick.jump();
     paintControls(currentServerState);
     saveChats();
   };
@@ -265,19 +264,18 @@ async function send() {
       if (ev.type === "status") { show(ev.text, true); continue; }
       if (ev.type === "usage") { showUsage(ev); if (ev.tps) reply.tps = ev.tps; continue; }
       if (ev.type === "approve") reply.ask = ev;
-      else if (ev.type === "reasoning") { reply.thought ||= Date.now(); reply.reasoning += ev.text; }
-      else if (ev.type === "content") reply.content += ev.text;
       else if (ev.type === "changed") reply.changed = ev;
-      else if (ev.type === "tool" || ev.type === "checked") (reply.tools ||= []).push({ ...ev, time: Date.now() });
-      else if (ev.type === "finish" && ev.reason === "length") {
-        reply.error = "Stopped: the context is full. Type continue.";
-      }
+      else if (ev.type === "finish" && ev.reason === "length") reply.error = "Stopped: the context is full. Type continue.";
       else if (ev.type === "error") reply.error = ev.message;
+      else take(reply, ev);
       if (ev.type === "approve") show("Waiting for you: press Allow or Deny", true);
       else if (ev.type === "reasoning") show("Thinking", true);
       else if (ev.type === "content") show("Writing the reply", true);
       else if (ev.type === "tool") show(`Finished ${ev.name}`, true);
-      repaint(ev.type === "approve" || ev.type === "error");
+      else if (ev.type === "cut" && ev.state === "start") show("Compressing the context", true);
+      else if (ev.type === "cut") show("Going on with the work", true);
+      open.view.update();
+      if (active() === c) stick.added();
     }
   } catch (e) {
     if (e.name !== "AbortError") reply.error = e.message;
@@ -291,9 +289,12 @@ async function send() {
     reply.ended = ended;
     show(ended, false);
     reply.done = Date.now();
-    if (!reply.content && !reply.reasoning && !reply.error && !reply.tools) reply.content = "(no reply)";
+    if (!reply.parts.length && !reply.error) reply.content = "(no reply)", reply.parts.push({ kind: "text", text: reply.content });
+    for (const p of reply.parts) if (p.kind === "cut" && !p.done) Object.assign(p, { done: true });
+    open.view.update();
+    open = null;
+    if (active() === c) stick.added();
     saveChats();
-    repaint(true);
     paintControls();
   }
 }

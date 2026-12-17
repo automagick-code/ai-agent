@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import urllib.request
 
 from agent_memory import db, tasks
@@ -122,6 +123,60 @@ def review(job, also_done, finding: str, learned: str = "") -> str:
     return "Memory: " + "; ".join(done) + "." if done else ""
 
 
+def asker_here(port: int):
+    """Asks inside the running conversation: same start of the prompt, so nothing is read again, and the model has really seen all of it."""
+    def ask(messages: list, specs: list, question: str) -> str:
+        body = {"messages": messages + [{"role": "user", "content": question}], "tools": specs, "stream": False, "max_tokens": 4000,
+                "id_slot": 0, "chat_template_kwargs": {"enable_thinking": False}}
+        request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(),
+                                         headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(request, timeout=400) as response:
+            return json.loads(response.read())["choices"][0]["message"].get("content") or ""
+    return ask
+
+
+HANDOVER = """[check] This is an automatic note from the app, NOT the user. The conversation is nearly full. After your answer, everything above is removed except the user's first and newest message, the last few results and what you write now. Do not call a tool.
+
+Look at the goal, the task you are on, your notes and the saved memories. Then write what you need to go straight on WITHOUT doing any of this work again. Use exactly these headings, with short lines that start with "- ":
+
+NOW: what you were in the middle of, and the very next step.
+DONE: what is finished, and what you checked with its outcome.
+KNOWN: what you worked out and will need again: exact names, paths, line numbers, commands that work. If you read code or text to understand something, say how it works in one or two sentences, so that you never have to read it again.
+FAILED: what did not work, and why.
+SAVE: only what will still help in a DIFFERENT job, later. Each line starts with [project] or [always]. Not what is saved already, not results of this job. Often there is nothing.
+
+Write only what you can see above. Never guess a path or a name: leave it out."""
+_HEADS = ("NOW", "DONE", "KNOWN", "FAILED", "SAVE")
+
+
+def handover(job, messages: list, specs: list) -> tuple[str, list[str]]:
+    """Before a cut: (the model's own notes for going on, what went to memory). ("", []) = it did not work, use the older way."""
+    here = getattr(job, "ask_here", None)
+    if not here:
+        return "", []
+    try:
+        said = str(here(job.trim(messages), specs, HANDOVER)).strip()
+    except Exception:
+        return "", []
+    said = re.sub(r"(?m)^[#*\s]*(NOW|DONE|KNOWN|FAILED|SAVE)[*\s]*:?[*]*", r"\1:", said)
+    parts = re.split(r"(?m)^(NOW|DONE|KNOWN|FAILED|SAVE):", said)
+    found = {parts[i]: parts[i + 1].strip() for i in range(1, len(parts) - 1, 2)}
+    if not found.get("NOW") or not (found.get("DONE") or found.get("KNOWN")):
+        return "", []
+    saved = []
+    if not getattr(job, "no_save", False):
+        for keep, text in re.findall(r"(?mi)^\s*[-*]\s*\[(project|always)\]\s*(.{12,})$", found.get("SAVE", ""))[:5]:
+            try:
+                answer = items.apply(job.file, {"op": "add", "type": "fact", "text": text.strip(), "keep": keep.lower(), "source": "notes before a cut"},
+                                     job.goal_id, items.keep_both)
+                saved.append(f"{answer.splitlines()[0]} {text.strip()}")
+            except Exception:              # one that cannot be saved must not lose the rest
+                continue
+    notes = "\n".join(f"{h}:\n{found[h]}" for h in _HEADS[:4] if found.get(h))
+    job.noted.update(m.get("tool_call_id") for m in messages if m["role"] == "tool")
+    return notes + "\n(You wrote this yourself from the full conversation. Rely on it; do not look up again what it answers.)", saved
+
+
 def _chat_to_memory(job, messages: list) -> None:
     """Older talk may be dropped soon: ask once what in it is worth keeping."""
     key = f"noted:{job.goal_id}"
@@ -139,6 +194,8 @@ def _chat_to_memory(job, messages: list) -> None:
                          f"matter later (what the user wants, decisions, facts, next steps), or nothing. {LEVELS}\n\n{text}", CHAT)
         for note in (answer.get("items") or [])[:6]:
             if str(note.get("text", "")).strip():
+                if note.get("keep") == "always" and note.get("type") not in ("preference", "rule"):
+                    note = dict(note, keep="project")           # a fact from one job is hardly ever true everywhere
                 items.apply(job.file, dict(note, op="add", source="earlier chat"), job.goal_id, items.decider(job.ask))
         db.set_setting(key, " ".join(sorted(seen | set(fresh))))
     except Exception:                  # asked again with the next message, not at every step

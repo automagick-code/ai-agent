@@ -1,9 +1,11 @@
 """Notes the user sends while the model is working."""
 from __future__ import annotations
 
+import re
 import threading
 
 PREFIX = "(The user adds this while you are working. Take it into account and carry on.)\n"
+STOP = re.compile(r"^\W*(?:please\s+|ok(?:ay)?\W+|no\W+|wait\W+|hey\W+)*(?:stop|halt|pause|quit|abort|cancel|enough|never\s?mind|hold on|leave it|that'?s enough)\b", re.I)
 _lock = threading.Lock()
 _open: dict[str, "Inbox"] = {}
 
@@ -11,6 +13,7 @@ _open: dict[str, "Inbox"] = {}
 class Inbox:
     def __init__(self) -> None:
         self._notes: list[str] = []
+        self.stopped = False              # the newest note told it to stop: then nobody pushes it to go on
 
     def waiting(self) -> bool:
         return bool(self._notes)
@@ -18,6 +21,7 @@ class Inbox:
     def take(self) -> list[dict]:
         with _lock:
             notes, self._notes = self._notes, []
+        self.stopped = any(STOP.search(text) for text in notes) or (self.stopped and not notes)
         return [{"role": "user", "content": PREFIX + text} for text in notes]
 
 

@@ -102,7 +102,13 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
     while True:     # no round limit: long jobs run until done, stopped by the user, or stuck
         if inbox:
             messages += inbox.take()        # what the user sent while we were working
-        sent = (yield from live.call("Preparing the next step (memory)", fit, messages, specs)) if fit else messages
+        cutting = bool(fit and getattr(fit, "due", None) and fit.due(messages, specs))
+        if cutting:
+            yield {"type": "cut", "state": "start"}
+        label = "Compressing the context: writing down what it needs to go on" if cutting else "Preparing the next step (memory)"
+        sent = (yield from live.call(label, fit, messages, specs)) if fit else messages
+        if cutting:
+            yield dict(fit.last(), type="cut", state="done")
         if not rebuild:
             messages[:] = sent              # in place: the caller keeps the history for the next message
         body = {"messages": sent, "stream": True, "tools": specs, "stream_options": {"include_usage": True},
@@ -135,7 +141,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 yield {"type": "content", "text": "\n\n"}
                 continue
         if not calls:
-            reminder = unfinished() if unfinished and (worked or must_finish) else ""
+            reminder = unfinished() if unfinished and (worked or must_finish) and not (inbox and getattr(inbox, "stopped", False)) else ""
             if not reminder:
                 return
             told_times = told_times + 1 if reminder == told else 1

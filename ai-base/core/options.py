@@ -79,6 +79,8 @@ GROUPS = [
         _n("keep.mine", "Its own files stay its own for", "After this, a file the agent made counts as a normal project file.", 7, 0, 3650, "days"),
         _t("keep.skip", "Folders not watched", "One name per line. Made by programs, easy to make again.",
            ".git\nnode_modules\n__pycache__\n.venv\nvenv\n.trash\npython3152\nruntime\n.mypy_cache\n.pytest_cache", True),
+        _t("keep.quiet", "Changes not mentioned", "One per line. Files that other programs keep writing to (downloads, logs). Deleting one is still noticed.",
+           "*.log\n*.incomplete\n*.part\n*.crdownload\n*.tmp\n*.lock", True),
     ]),
     ("important", "Important files", [
         _b("important.db", "Databases", "Mark .db and .sqlite files.", True),

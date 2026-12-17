@@ -135,9 +135,9 @@ def sheet_post(app, req):
     access = permissions.Access(app)
     desk = Runner(app.base, access, undo.Changes(app.base, "sheet"), project=lambda: project["id"], folder=lambda: project["root_path"])
 
-    def attempt(command: str) -> tuple[bool, str]:
+    def attempt(command: str, where: str) -> tuple[bool, str]:
         try:
-            call = {"command": command, "cwd": project["root_path"]}
+            call = {"command": command, "cwd": where}
             if desk.gate("run_command", call):
                 return False, "not run: commands are set to ask first"
             return True, desk.execute("run_command", call)

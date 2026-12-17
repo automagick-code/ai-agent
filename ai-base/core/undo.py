@@ -53,7 +53,14 @@ class Changes:
         self.parts.append(self.id)
         self.folder = _home(self.base, self.chat_id) / self.id
         self.files: list[dict] = []
-        self.name = name
+        self.name, self.what = name, ""
+
+    def step(self, what: str) -> None:
+        """One tool call is about to change files: it can be undone on its own."""
+        if self.files:
+            self.shown = self._all()
+            self._start()
+        self.what = " ".join(str(what).split())[:160]
 
     def checkpoint(self, name: str = "") -> str:
         """Everything from here on can be undone on its own."""
@@ -74,7 +81,7 @@ class Changes:
         """Write it down."""
         with _lock:
             self.folder.mkdir(parents=True, exist_ok=True)
-            _write(self.folder / "files.json", {"id": self.id, "time": time.time(), "name": self.name, "files": self.files})
+            _write(self.folder / "files.json", {"id": self.id, "time": time.time(), "name": self.name, "what": self.what, "files": self.files})
 
     @contextlib.contextmanager
     def watch(self, path: Path):
@@ -155,14 +162,14 @@ def _load(base: Path, chat_id: str, id_: str) -> tuple[Path, dict]:
         raise ValueError("These changes are no longer saved, so they cannot be undone here.") from exc
 
 
-def switch(base: Path, chat_id: str, id_: str, back: bool = True, tell: bool = True) -> dict:
+def switch(base: Path, chat_id: str, id_: str, back: bool = True, tell: bool = True, only: str = "") -> dict:
     """back: put the files as they were before the reply. Not back: as the model left them.
-    A reply with checkpoints has several parts: "1-2-3", undone from the last to the first."""
+    A reply has a part for each step: "1-2-3", undone from the last to the first. only: just this file."""
     with _lock:
         parts = [x for x in str(id_).split("-") if x]
         done, left, undone = [], [], False
         for part in (reversed(parts) if back else parts):
-            one = _switch(base, chat_id, part, back, len(parts) > 1)
+            one = _switch(base, chat_id, part, back, len(parts) > 1, only)
             done, left, undone = done + one["done"], left + one["left"], undone or one["undone"]
         done = list(dict.fromkeys(done))
         if done and tell:
@@ -170,7 +177,7 @@ def switch(base: Path, chat_id: str, id_: str, back: bool = True, tell: bool = T
         return {"done": done, "left": left, "undone": undone}
 
 
-def _switch(base: Path, chat_id: str, id_: str, back: bool, gone_is_fine: bool = False) -> dict:
+def _switch(base: Path, chat_id: str, id_: str, back: bool, gone_is_fine: bool = False, only: str = "") -> dict:
     try:
         folder, data = _load(base, chat_id, id_)
     except ValueError:
@@ -181,7 +188,7 @@ def _switch(base: Path, chat_id: str, id_: str, back: bool, gone_is_fine: bool =
     rows = list(enumerate(data["files"]))
     for n, f in (reversed(rows) if back else rows):
         path = Path(f["path"])
-        if bool(f.get("undone")) == back:
+        if bool(f.get("undone")) == back or (only and f["path"] != only):
             continue
         have, want, copy = (f["after"], f["before"], f.get("copy")) if back else (f["before"], f["after"], f.get("made"))
         try:
@@ -222,7 +229,7 @@ def sets(base: Path, chat_id: str) -> list[dict]:
             data = json.loads((folder / "files.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        out.append({"id": folder.name, "time": data.get("time"), "name": data.get("name", ""),
+        out.append({"id": folder.name, "time": data.get("time"), "name": data.get("name", ""), "what": data.get("what", ""),
                     "files": [f["path"] for f in data["files"] if not f.get("undone")]})
     return out
 

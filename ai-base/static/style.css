@@ -310,3 +310,10 @@ select.answer.a-no { border-color: #ff6b6b99; }
 .add-fields { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .add-fields input { flex: 1 1 220px; }
 .mem-dialog pre { max-height: 200px; }
+/* Chat: a reply in the order it happened */
+.parts { display: flex; flex-direction: column; gap: 6px; }
+.parts .think, .parts .tool-use { margin-bottom: 0; }
+.messages { overflow-anchor: none; outline: none; }
+.cut-note { border-top: 1px dashed var(--line-hi); border-bottom: 1px dashed var(--line-hi); color: var(--muted); font-size: var(--fs-small); padding: 4px 10px; margin: 4px 0; }
+.cut-note summary { cursor: pointer; }
+.cut-note.busy { color: var(--warn); animation: pulse 1.4s infinite; }

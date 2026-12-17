@@ -7,9 +7,11 @@ and saves them from being deleted, but not from being overwritten."""
 from __future__ import annotations
 
 import filecmp
+import fnmatch
 import hashlib
 import json
 import os
+import re
 import shutil
 import threading
 import time
@@ -79,6 +81,7 @@ class Watch:
     def __init__(self, access, command: str, cwd: Path) -> None:
         self.access, self.opt, self.base = access, access.opt, access.base
         self.skip = set(self.opt.lines("keep.skip"))
+        self.quiet = re.compile("|".join(fnmatch.translate(x) for x in self.opt.lines("keep.quiet")) or r"(?!)", re.I)
         self.places = areas(access, command, cwd)
         self.before: dict[Path, dict] = {}
         self.unwatched: list[Path] = []
@@ -115,7 +118,8 @@ class Watch:
                         room -= size
                         continue
                     if size > limit or size > room:
-                        self._link(path)
+                        if not self.quiet.match(os.path.basename(path)):
+                            self._link(path)
                         continue
                     try:
                         shutil.copyfile(path, copy)
@@ -162,7 +166,7 @@ class Watch:
                     if not copy or not copy.exists() or not changes.deleted(Path(path), copy):
                         lost.append(path)
                 for path in sorted(after.keys() & before.keys()):
-                    if after[path] == before[path]:
+                    if after[path] == before[path] or self.quiet.match(os.path.basename(path)):
                         continue
                     copy = store / _mark(path) if path in known else None
                     try:
