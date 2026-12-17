@@ -53,6 +53,25 @@ def save(app, req):
     return page(app, req)
 
 
+def try_it(app, req):
+    """What would happen? Nothing is run."""
+    from core import places, policy, shell
+    access, text = permissions.Access(app), str(req["body"].get("text") or "").strip().strip('"')
+    if not text:
+        raise ValueError("Type a command, or the full path of a file or folder.")
+    path = Path(text).expanduser()
+    if path.is_absolute() and path.exists():
+        kind, out = places.kind(access, path), {}
+        for way in options.WAYS:
+            verdict = policy.Verdict()
+            policy.place(access, verdict, path, way)
+            out[way] = options.SAY[verdict.answer]
+        return {"answer": "", "kind": policy.PLACE[kind], "ways": out, "why": [w for w in [access.why_important(path) and f"important: {access.why_important(path)}",
+                                                                                         access.locked(path) and "locked by you"] if w]}
+    verdict = policy.command(access, text, access.roots[0])
+    return {"answer": options.SAY[verdict.answer], "why": verdict.why or ["No rule holds it back."], "lines": verdict.lines, "shell": shell.choose(text, access.opt("run.shell"))}
+
+
 def card_get(app, req):
     cards.open_db(app.base)
     row = cards.get(int(req["query"].get("id") or 0))
@@ -148,6 +167,6 @@ def sheet_post(app, req):
 
 
 ROUTES = {("GET", "/api/tools"): page, ("POST", "/api/tools"): save, ("GET", "/api/tools/card"): card_get, ("POST", "/api/tools/card"): card_post,
-          ("POST", "/api/tools/add"): card_add, ("POST", "/api/held"): held_post, ("GET", "/api/trash"): trash_get, ("POST", "/api/trash"): trash_post,
+          ("POST", "/api/tools/add"): card_add, ("POST", "/api/tools/try"): try_it, ("POST", "/api/held"): held_post, ("GET", "/api/trash"): trash_get, ("POST", "/api/trash"): trash_post,
           ("GET", "/api/sheets"): sheets, ("POST", "/api/sheets"): sheet_post}
 __all__ = ["ROUTES", "recipes"]

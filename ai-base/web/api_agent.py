@@ -89,7 +89,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         lt.request, lt.ctx, lt.no_save = last_user, ctx, errors.no_saving(last_user)
         lt.on_new_goal = lambda goal_id: goals.remember(app.base, chat_id, goal_id)
         unfinished = lt.unfinished
-        lt.ask_here = closing.asker_here(port)
+        lt.ask_here, lt.opt = closing.asker_here(port), access.opt
         lt.ask, lt.cut_at = closing.asker(port), min(max(int(app.settings.load().get("trim_at") or 70), 30), 95) / 100
         open_fix = lambda name: errors.open_fix(lt, name)
         job_goal = lambda: lt.goal_id
@@ -141,7 +141,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         if not project or not project["root_path"] or not Path(project["root_path"]).is_dir() or access.opt("sheet.make") != "auto":
             return
         have = sheet.get(app.base, project["id"])
-        if have and (saved or have["by_hand"] or not sheet.stale(have) or (sheet.old(have) < 1 and "test_folder" in have["data"])):
+        if have and (saved or have["by_hand"] or not sheet.stale(have) or (sheet.old(have) < 1 and "tests" in have["data"])):
             return
         if not have and not (lt.wants_list() or len(job) > 60 or kit.folder_has_code):
             return

@@ -1,5 +1,5 @@
 // The last three tabs of the Tools page: what waits for you, what was deleted, and what is known about each project.
-import { api, h } from "./api.js";
+import { api, h, local } from "./api.js";
 
 const when = (seconds) => new Date(seconds * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const size = (n) => n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : n > 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.ceil(n / 1e3) + " KB";
@@ -41,7 +41,7 @@ export function projectTab(tell) {
     ...data.projects.map((p) => {
       const text = h("textarea", { class: "prompt-box", rows: p.text ? 14 : 3, placeholder: "No sheet yet.", "aria-label": "Sheet of " + p.name });
       text.value = p.text;
-      const state = h("span", { class: "muted small" }, p.made ? `${p.by_hand ? "edited by you" : "made"} ${p.made.slice(0, 10)}` + (p.stale ? ` · may be out of date: ${p.stale}` : "") : "");
+      const state = h("span", { class: "muted small" }, p.made ? `${p.by_hand ? "edited by you" : "made"} ${local(p.made)}` + (p.stale ? ` · may be out of date: ${p.stale}` : "") : "");
       const send = async (body, busy) => {
         state.textContent = busy;
         try { draw(await api("/api/sheets", { id: p.id, ...body })); } catch (e) { state.textContent = e.message; }

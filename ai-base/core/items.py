@@ -7,7 +7,7 @@ from pathlib import Path
 
 from agent_memory import db, memory, tasks
 
-from . import alike, grounded, memo, projects, recall, today
+from . import alike, grounded, keeping, memo, projects, recall, today
 
 KIND = {"note": "file_reference", "fact": "project_fact", "tool": "tool_fact", "lesson": "lesson",
         "preference": "preference", "rule": "constraint", "command": "command", "error": "error",
@@ -203,6 +203,16 @@ def apply(base: Path, args: dict, goal_id=None, decide=None) -> str:
     text = text or (old["value"] if old else "")
     if not text:
         raise ValueError("Give the text to save.")
+    remark, by_model = "", bool(mine) and not str(args.get("source") or "").lower().startswith("user")
+    if by_model and args.get("keep") in ("project", "always"):
+        keep, remark = keeping.level(kind, args["keep"], text, mine.get("root_path") or "", mine["name"])
+        args = dict(args, keep=keep)
+    if by_model and old and text != old["value"] and args.get("different") is not True:
+        lost = keeping.poorer(old["value"], text)
+        if lost:
+            return (f"NOT changed: the new text would lose what #{old['id']} says now:\n{old['value'][:1500]}\nMissing: {', '.join(lost[:12])}.\n"
+                    "If both are true, add the new one as a memory of its own (op add). If you only left it out, send the full text. If the old part is wrong, "
+                    "send this again with different true.")
     wide = args.get("keep") in ("project", "always") or (not args.get("keep") and kind not in ("file_reference", "next_step", "test_result", "error"))
     if wide and str(args.get("source") or "") != "user" and args.get("different") is not True and not (old and text == old["value"]):
         bad = [x for x in grounded.invented(text, (mine or {}).get("root_path")) if not (old and x in old["value"])]
@@ -230,10 +240,12 @@ def apply(base: Path, args: dict, goal_id=None, decide=None) -> str:
         _details(old["id"], args)
         copy = _close(text, project, goal_id, (old["id"],))[0] if text != old["value"] else None
         return (f"Updated #{old['id']}." + _replace(old["id"], args, str(args.get("keep") or old["scope"])) + _lost(old["value"], text)
-                + (f" #{copy['id']} already says the same: drop one of them." if copy else "") + _early(text, source, old["id"]))
+                + (f" #{copy['id']} already says the same: drop one of them." if copy else "") + remark + _early(text, source, old["id"]))
     default = ("task" if kind in ("file_reference", "next_step", "test_result", "error")
                else "always" if kind in ("preference", "constraint") else "project")
     keep = args.get("keep") if args.get("keep") in KEEPS else default
+    if by_model and not args.get("keep"):
+        keep, remark = keeping.level(kind, keep, text, mine.get("root_path") or "", mine["name"])
     scope, ids = _place(keep, goal_id)
     same, near = _close(text, project, goal_id)
     if same:
@@ -249,7 +261,7 @@ def apply(base: Path, args: dict, goal_id=None, decide=None) -> str:
         chosen = next((r for r in near if r["id"] == number), None)
         if verdict == "same" and chosen:
             return _again(chosen, args, scope, ids, project)
-        if verdict == "newer" and chosen:
+        if verdict == "newer" and chosen and not keeping.yours(chosen) and not keeping.poorer(chosen["value"], text):
             return apply(base, dict(args, op="update", id=number, keep=args.get("keep") if _WIDE[scope] > _WIDE.get(chosen["scope"], 2)
                                     else None), goal_id)
         if verdict == "disagree" and chosen:
@@ -259,7 +271,7 @@ def apply(base: Path, args: dict, goal_id=None, decide=None) -> str:
     with db.conn() as c:
         c.execute("UPDATE memories SET keywords=?, tool=?, source=? WHERE id=?", (keywords, tool, source, saved["id"]))
     _details(saved["id"], args)
-    return f"Saved as #{saved['id']}." + _replace(saved["id"], args, keep) + _early(text, source, saved["id"])
+    return f"Saved as #{saved['id']}." + remark + _replace(saved["id"], args, keep) + _early(text, source, saved["id"])
 
 
 def _again(same: dict, args: dict, scope: str, ids: dict, project: int) -> str:

@@ -110,6 +110,8 @@ def under(base: Path, opt, args: dict, project_id, folder: str) -> dict | None:
         call = recipes.call(base, mine(name, project_id)["card"], args.get("inputs") or {}, folder)
     elif args.get("op") == "make" and args.get("command"):
         call = recipes.call(base, {"command": str(args["command"])}, args.get("test") or {}, folder)
+        extra = args.get("value") if isinstance(args.get("value"), dict) else {}
+        call |= {k: extra[k] for k in ("env", "path", "cwd", "seconds") if extra.get(k)}          # kept with the recipe when it works
     else:
         return None
     return dict(call, why=args["why"]) if args.get("why") else call

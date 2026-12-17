@@ -230,3 +230,10 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                     yield {"type": "content", "text": "\n\n" + stuck(messages, c, result)}
                     return
         messages += watch.messages()
+        stock = getattr(fit, "stock", None)
+        if stock and not (inbox and inbox.waiting()) and stock.due(messages, specs):
+            noted = yield from live.call("Taking stock: what was found, what is next", stock, messages, specs)
+            if noted:
+                messages.append({"role": "user", "content": noted})
+                yield {"type": "tool", "name": "taking stock", "detail": f"{noted.count('Noted: ')} notes" + (", new steps" if "steps of its own" in noted or "task list" in noted else ""),
+                       "ok": True, "result": noted.split("\n", 1)[-1][:3000]}

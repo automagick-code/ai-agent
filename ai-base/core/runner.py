@@ -10,6 +10,14 @@ from .policy import NotRun
 _ran: dict[str, dict] = {}           # chat -> command -> what happened then
 
 
+def _proof(path: Path) -> str:
+    """Looked at after the call, so nobody has to look again."""
+    try:
+        return f" (checked: {path.stat().st_size:,} bytes)" if path.is_file() else " (checked)"
+    except OSError:
+        return ""
+
+
 def _ago(seconds: float) -> str:
     return f"{int(seconds)} seconds" if seconds < 90 else f"{int(seconds / 60)} minutes" if seconds < 5400 else f"{int(seconds / 3600)} hours"
 
@@ -75,7 +83,7 @@ class Runner:
                 self.changes.close()
             self.access.made(gone=[path])
             important.forget()
-            return said
+            return said + (" Checked: it is gone." if not path.exists() else "")
         if name in ("write_file", "edit_file") and args.get("path"):
             path = self.access.writable(args["path"])
             new = not path.exists()
@@ -195,7 +203,7 @@ class Runner:
         out = undo.switch(self.base, chat, "-".join(reversed(ids)), True, tell=False, only=only)
         self.changes.checkpoint()
         important.forget()
-        now = [f"{short(f)} {'is there again, as it was before' if Path(f).exists() else 'is gone again: it did not exist before'}" for f in out["done"]]
+        now = [f"{short(f)} {'is there again, as it was before' + _proof(Path(f)) if Path(f).exists() else 'is gone again: it did not exist before'}" for f in out["done"]]
         if not now:
             raise ValueError(f"Could not take back {said}: " + ("; ".join(out["left"]) or "its files are already like that") + ".")
         return (f"Took back {said}. " + "; ".join(now[:20]) + "." + (" Left alone: " + "; ".join(out["left"]) + "." if out["left"] else "")

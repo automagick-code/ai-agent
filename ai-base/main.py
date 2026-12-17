@@ -16,6 +16,7 @@ if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 
 from core.app import App  # noqa: E402
+from core import fixups  # noqa: E402
 from web.server import make_server  # noqa: E402
 from web.api_control import autoload  # noqa: E402
 
@@ -83,6 +84,7 @@ def main() -> None:
         open_window(f"http://127.0.0.1:{USUAL_PORT}/")
         return
     app = App(BASE)
+    fixups.run(BASE)
     srv, usual = serve(app, again)
     app.shutdown = lambda: srv.shutdown()
     url = f"http://127.0.0.1:{srv.server_address[1]}/"

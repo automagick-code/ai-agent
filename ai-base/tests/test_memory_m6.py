@@ -60,8 +60,8 @@ class Saving(Base):
     def test_type_and_level_do_not_hide_a_copy(self):
         job = self.job()
         self.save(LONG, job, type="lesson")
-        self.assertEqual(self.save(SHORT, job, type="fact", keep="always"), "Already saved as #1. Now kept for: always.")
-        self.assertEqual([r["scope"] for r in self.live()], ["global"])
+        self.assertEqual(self.save(SHORT, job, type="fact", keep="always"), "Already saved as #1.")           # a fact from one project is not for every project
+        self.assertEqual([r["scope"] for r in self.live()], ["project"])
 
     def test_a_close_match_must_be_settled_first(self):
         job = self.job()
@@ -95,7 +95,9 @@ class Saving(Base):
         job = self.job()
         self.save("On this PC grep is missing. The live database is ai-base/config/memory.db. Python starts from the root folder.", job)
         said = items.apply(self.base, {"op": "update", "id": 1, "text": "Use search_files, grep is missing."}, job.goal_id)
-        self.assertIn("It used to say: On this PC", said)
+        self.assertIn("NOT changed: the new text would lose", said)
+        self.assertIn("On this PC grep is missing", self.live()[0]["value"])
+        self.assertIn("It used to say: On this PC", items.apply(self.base, {"op": "update", "id": 1, "text": "Use search_files, grep is missing.", "different": True}, job.goal_id))
         self.assertNotIn("used to say", items.apply(self.base, {"op": "update", "id": 1, "text": "Use search_files; grep is missing here."}, job.goal_id))
 
     def test_moving_a_memory_from_a_chat_without_a_project_keeps_its_project(self):

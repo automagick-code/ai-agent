@@ -54,7 +54,7 @@ class StepTests(unittest.TestCase):
                   ("memory", {"op": "add", "type": "note", "text": "useful note"}),
                   ("memory", {"op": "add", "type": "note", "text": "scratch note"}),
                   ("finish_task", {"finding": "read it"})]
-        sent, _asked = self.run_app(script, answers=answers)
+        sent, _asked = self.run_app(script, request="read START.md then report", answers=answers)
         self.assertIn("useful note", self.values())
         self.assertIn("the plan is in START.md", self.values())
         self.assertNotIn("scratch note", self.values())
@@ -65,6 +65,7 @@ class StepTests(unittest.TestCase):
             raise ValueError("boom")
 
         script = [("make_tasks", {"tasks": ["read", "report"]}), ("finish_task", {"finding": "read it"})]
+        self.app.settings.update(agent={"memory.after": 0})
         sent, _asked = self.run_app(script, answers=answers)
         self.assertIn("Memory question failed: boom", json.dumps(sent[2]))
 

@@ -182,16 +182,26 @@ def cleanup(base: Path, apply: bool) -> list[str]:
     gone = {d["id"] for d in doomed}
     twice = items.copies([r for r in rows if r["id"] not in gone])
     doomed += [dict(r, value=f"#{r['id']} {r['value']}  (#{twice[r['id']]} says the same)") for r in rows if r["id"] in twice]
-    from . import grounded, projects
-    for r in rows:                                             # made up by the model: it names files that do not exist
-        if r["id"] in gone or r["id"] in twice or r["scope"] not in ("project", "global") or "user" in str(r["source"] or ""):
+    from . import grounded, keeping, projects
+    moves = []
+    for r in rows:                                             # what the model saved and should not have
+        if r["id"] in gone or r["id"] in twice or r["scope"] not in ("project", "global") or keeping.yours(r):
             continue
-        bad = grounded.invented(r["value"], (projects.get(r["project_id"]) or {}).get("root_path"))
-        if bad:
-            doomed.append(dict(r, value=f"#{r['id']} {r['value']}  (names what does not exist: {', '.join(bad[:3])})"))
+        project = projects.get(r["project_id"]) or {}
+        bad = grounded.invented(r["value"], project.get("root_path"))
+        why = (f"names what does not exist: {', '.join(bad[:3])}" if bad else "only says how one job went" if keeping.result(r["value"])
+               else "about the app's own tools" if r["kind"] != "tool_fact" and keeping.own_tools(r["value"]) else "")
+        if why:
+            doomed.append(dict(r, value=f"#{r['id']} {r['value']}  ({why})"))
+        elif r["scope"] == "global" and project and keeping.level(r["kind"], "always", r["value"], project.get("root_path") or "", project["name"])[0] == "project":
+            moves.append(dict(r, value=f"MOVE, not removed: #{r['id']} {r['value']}  (only true for project {project['name']})"))
     if apply:
         for item in doomed:
             memo.remove(item["id"])
+        with db.conn() as c:
+            for item in moves:
+                c.execute("UPDATE memories SET scope='project', updated_at=? WHERE id=?", (db.now(), item["id"]))
+    doomed += moves
     return [d["value"] for d in doomed]
 
 

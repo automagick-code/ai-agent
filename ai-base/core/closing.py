@@ -10,7 +10,8 @@ import urllib.request
 
 from agent_memory import db, tasks
 
-from . import context_budget, items, memo, today
+from . import context_budget, grounded, items, keeping, memo, projects, today
+from .options import Options
 
 SYSTEM = ("You keep the memory of an agent that forgets everything between prompts. Save only what a later "
           "step or job would really need: exact names, paths, line numbers, commands that work. Plain short "
@@ -68,6 +69,42 @@ def _candidates(job, closing: list, about: str) -> tuple[dict, dict]:
     return own, {i: r for _n, i, r in best}
 
 
+GOOD = ("Most tasks leave nothing behind: an empty list is the normal, right answer. Save something only if a person doing a DIFFERENT job next month "
+        "would do it wrong or lose time without that sentence, and could not see it at a glance.\n"
+        "Worth it: \"The app reads ai-base/config/memory.db; agent_memory/data/memory.db is an old empty copy.\" \"Port 8765 stays taken for some seconds after a restart.\"\n"
+        "NOT worth it: what this job did or how it went (\"all tests pass\", \"file was restored\", \"memory updated\"), how your own tools work, where you found "
+        "something, anything a saved item says in other words.")
+
+
+def settings(job):
+    return getattr(job, "opt", None) or Options({})
+
+
+def _root(job) -> str:
+    project = projects.get(job.project_id)
+    return (project or {}).get("root_path") or ""
+
+
+def _seen(job) -> str:
+    """Everything the tools really answered in this job, and what the user wrote."""
+    with db.conn() as c:
+        rows = c.execute("SELECT summary, content FROM events WHERE goal_id=? ORDER BY id DESC LIMIT 120", (job.goal_id,)).fetchall()
+    return "\n".join([str(job.title), str(job.request), *(f"{r['summary']}\n{r['content']}" for r in rows)])
+
+
+def refuse(job, text: str, seen: str, own: bool = True) -> str:
+    """Why the app does not save this by itself, or ""."""
+    if keeping.result(text):
+        return "only says how this job went"
+    if own and keeping.own_tools(text):
+        return "is about your own tools"
+    missing = keeping.unseen(text, seen)
+    if missing:
+        return "names what was not seen in this job: " + ", ".join(missing[:4])
+    invented = grounded.invented(text, _root(job))
+    return "names files that do not exist: " + ", ".join(invented[:4]) if invented else ""
+
+
 def review(job, also_done, finding: str, learned: str = "") -> str:
     """Asked just before the current task is closed. Returns one line saying what changed.
     learned: what the model wrote down itself; it is filed here with the rest, so it is saved once and for long enough."""
@@ -83,6 +120,11 @@ def review(job, also_done, finding: str, learned: str = "") -> str:
     with db.conn() as c:
         steps = c.execute("SELECT summary FROM events WHERE task_id=? AND archived_at IS NULL "
                           "ORDER BY id DESC LIMIT 15", (active["id"],)).fetchall()
+        count = c.execute("SELECT COUNT(*) FROM events WHERE task_id=? AND archived_at IS NULL", (active["id"],)).fetchone()[0]
+    opt = settings(job)
+    if not own and not learned and count < int(opt("memory.after")):          # a small task: nothing worth a question
+        return ""
+    saved = {i: r for i, r in saved.items() if not keeping.yours(r)}
     question = "\n".join(
         [f"Task just finished: {active['title']}", f"Result: {finding}"]
         + ([f"Learned (your own words; put it in new if a later job needs it): {learned}"] if learned else []) + ["", "What was done:"]
@@ -90,8 +132,8 @@ def review(job, also_done, finding: str, learned: str = "") -> str:
         + ["", "Notes of this task:"] + ([items.line(r) for r in own.values()] or ["(none)"])
         + ["", "Similar saved items:"] + ([items.line(r) for r in saved.values()] or ["(none)"])
         + ["", "old: for each note above, drop it or say how far to keep it (task = only this task, parent, "
-           "goal, project, always). For a similar saved item answer only if it is wrong or useless: drop.",
-           "new: at most 3 things that will be needed later and that no saved item above says already, or none. " + LEVELS, "replaces = the #id it makes out of date, "
+           "goal, project, always). For a similar saved item answer only if this job PROVED it wrong: drop.",
+           f"new: at most {opt('memory.new')}. " + GOOD, LEVELS, "replaces = the #id it makes out of date, "
            "else 0. clashes = the #id it disagrees with when you cannot tell which is right, else 0."])
     try:
         answer = job.ask(question, CLOSE)
@@ -104,19 +146,21 @@ def review(job, also_done, finding: str, learned: str = "") -> str:
             elif number in own and keep in items.KEEPS and keep != "task":
                 items.apply(job.file, {"op": "update", "id": number, "keep": keep}, job.goal_id)
                 done.append(f"kept #{number} ({keep})")
-        for new in (answer.get("new") or [])[:3]:
+        seen = _seen(job) if answer.get("new") else ""
+        for new in (answer.get("new") or [])[:int(opt("memory.new"))]:
             if not str(new.get("text", "")).strip():
+                continue
+            no = refuse(job, str(new["text"]), seen)
+            if no:
+                done.append(f"not saved, it {no}: {' '.join(str(new['text']).split())[:90]}")
                 continue
             number = new.get("replaces")
             replaces = number in own or number in saved
             if new.get("keep") == "task":          # that task is closing: one level up, or it is lost
                 new = dict(new, keep="parent")
-            args = dict(new, op="update" if replaces else "add", id=number if replaces else None, replaces=None)
-            decide = items.decider(job.ask)
-            try:
-                said = items.apply(job.file, args, job.goal_id, decide)
-            except ValueError:          # it replaces an item that was just dropped: save it as new
-                said = items.apply(job.file, dict(new, op="add"), job.goal_id, decide)
+            # never written over: the new one is added and the old one is put away, so it can come back
+            args = dict(new, op="add", replaces=number if replaces else None)
+            said = items.apply(job.file, args, job.goal_id, items.decider(job.ask))
             done.append(said.split("\n")[0].rstrip("."))
     except Exception as exc:          # a failed question must never stop the job
         return f"(Memory question failed: {str(exc)[:200]})"
@@ -143,7 +187,7 @@ NOW: what you were in the middle of, and the very next step.
 DONE: what is finished, and what you checked with its outcome.
 KNOWN: what you worked out and will need again: exact names, paths, line numbers, commands that work. If you read code or text to understand something, say how it works in one or two sentences, so that you never have to read it again.
 FAILED: what did not work, and why.
-SAVE: only what will still help in a DIFFERENT job, later. Each line starts with [project] or [always]. Not what is saved already, not results of this job. Often there is nothing.
+SAVE: only what will still help in a DIFFERENT job, later. Each line starts with [project] or [always]. Not what is saved already, not results of this job, not how your tools work. Usually there is nothing.
 
 Write only what you can see above. Never guess a path or a name: leave it out."""
 _HEADS = ("NOW", "DONE", "KNOWN", "FAILED", "SAVE")
@@ -165,7 +209,12 @@ def handover(job, messages: list, specs: list) -> tuple[str, list[str]]:
         return "", []
     saved = []
     if not getattr(job, "no_save", False):
-        for keep, text in re.findall(r"(?mi)^\s*[-*]\s*\[(project|always)\]\s*(.{12,})$", found.get("SAVE", ""))[:5]:
+        seen = "\n".join(f"{m.get('content')} {json.dumps(m.get('tool_calls') or '')}" for m in messages)
+        for keep, text in re.findall(r"(?mi)^\s*[-*]\s*\[(project|always)\]\s*(.{12,})$", found.get("SAVE", ""))[:3]:
+            no = refuse(job, text, seen)
+            if no:
+                saved.append(f"Not saved, it {no}: {text.strip()[:120]}")
+                continue
             try:
                 answer = items.apply(job.file, {"op": "add", "type": "fact", "text": text.strip(), "keep": keep.lower(), "source": "notes before a cut"},
                                      job.goal_id, items.keep_both)
@@ -175,6 +224,57 @@ def handover(job, messages: list, specs: list) -> tuple[str, list[str]]:
     notes = "\n".join(f"{h}:\n{found[h]}" for h in _HEADS[:4] if found.get(h))
     job.noted.update(m.get("tool_call_id") for m in messages if m["role"] == "tool")
     return notes + "\n(You wrote this yourself from the full conversation. Rely on it; do not look up again what it answers.)", saved
+
+
+STOCK = """[check] This is an automatic note from the app, NOT the user. You have done {count} steps on: {task}
+Take stock, then you go on. Do not call a tool now. Answer with exactly these headings, short lines that start with "- ":
+
+FOUND: what you know now and will need again: exact names, paths, line numbers, how something works in one sentence. Only what you saw above and did not note yet. Nothing: leave it empty.
+PARTS: only if this turned out to hold separate pieces of work that each need their own looking into (a question to answer, a thing to find out, a part to build): 2 to 6 short titles, in order. Not what is done. Not single tool calls. Otherwise leave it empty.
+NEXT: the one next step."""
+
+
+def stock(job, messages: list, specs: list) -> str:
+    """During long work: notes on what was found, and steps of its own for what turned out to be bigger. Returns a message for the
+    model, or "". The model does not have to think of it: it never did by itself."""
+    opt, here = settings(job), getattr(job, "ask_here", None)
+    count, job.since = getattr(job, "since", 0), 0
+    if not here or job.goal_id is None:
+        return ""
+    active = tasks.get_active(job.goal_id)
+    try:
+        said = str(here(job.trim(messages), specs, STOCK.format(count=count, task=active["title"] if active else job.title[:300])))
+    except Exception:                       # never stop the work for this
+        return ""
+    said = re.sub(r"(?m)^[#*\s]*(FOUND|PARTS|NEXT)[*\s]*:?[*]*", r"\1:", said)
+    cut = re.split(r"(?m)^(FOUND|PARTS|NEXT):", said)
+    found = {cut[i]: cut[i + 1] for i in range(1, len(cut) - 1, 2)}
+    lines = lambda key: [x.strip() for x in re.findall(r"(?m)^\s*(?:[-*]|\d+[.)])\s+(.{4,})$", found.get(key, ""))
+                         if not re.match(r"\W*(?:none|nothing|n/?a|empty|\(none\))\b", x.strip(), re.I)]
+    out, seen = [], "\n".join(str(m.get("content")) for m in messages)
+    if not getattr(job, "no_save", False):
+        for text in lines("FOUND")[:5]:
+            if keeping.unseen(text, seen):
+                continue                    # it names something that stands nowhere above
+            try:
+                answer = items.apply(job.file, {"op": "add", "type": "note", "text": text, "keep": "task", "source": "taking stock"}, job.goal_id, items.keep_both)
+                out += [f"Noted: {text}"] if answer.startswith("Saved") else []
+            except Exception:
+                continue
+    parts, rows = lines("PARTS")[:6], job.rows()
+    depth = next((r["depth"] for r in rows if active and r["id"] == active["id"]), -1) + 1
+    known = {" ".join(r["title"].lower().split()) for r in rows}
+    parts = [p.rstrip(".") for p in parts if " ".join(p.lower().rstrip(".").split()) not in known]
+    if len(parts) >= 2 and opt("memory.split") and depth < int(opt("memory.deep")) and (active or not rows):
+        try:
+            (job.split if active else job.plan)(parts)
+            out.append(("This task now has steps of its own:" if active else "This job now has a task list:") + "\n" + job.plan_text())
+        except Exception:
+            pass
+    if not out:
+        return ""
+    return ("[check] This is an automatic note from the app, NOT the user. It wrote down what you said:\n" + "\n".join(out)
+            + "\nGo on with the task marked [NOW]. Call finish_task with what you found as soon as it is done; you then come back to the task above it.")
 
 
 def _chat_to_memory(job, messages: list) -> None:
@@ -194,8 +294,8 @@ def _chat_to_memory(job, messages: list) -> None:
                          f"matter later (what the user wants, decisions, facts, next steps), or nothing. {LEVELS}\n\n{text}", CHAT)
         for note in (answer.get("items") or [])[:6]:
             if str(note.get("text", "")).strip():
-                if note.get("keep") == "always" and note.get("type") not in ("preference", "rule"):
-                    note = dict(note, keep="project")           # a fact from one job is hardly ever true everywhere
+                if refuse(job, str(note["text"]), "\n".join(str(m.get("content")) for m in messages)):
+                    continue
                 items.apply(job.file, dict(note, op="add", source="earlier chat"), job.goal_id, items.decider(job.ask))
         db.set_setting(key, " ".join(sorted(seen | set(fresh))))
     except Exception:                  # asked again with the next message, not at every step

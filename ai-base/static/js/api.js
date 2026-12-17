@@ -61,4 +61,7 @@ export function h(tag, attrs = {}, ...kids) {
   return el;
 }
 
+// The server keeps times in UTC ("2026-12-17T03:14:42Z"). On the page they are yours.
+export const local = (iso) => iso ? new Date(iso).toLocaleString([], { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+
 export const fmt = (n) => Number(n).toLocaleString();

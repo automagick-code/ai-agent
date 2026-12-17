@@ -219,9 +219,9 @@ class Sheet(Base):
         made = self.make(run)
         for part in ("# Calc", "calc.py", "Tests were found"):
             self.assertIn(part, self.question)
-        self.assertIn("Run its tests: python -m unittest discover -s tests (works) [tool test_calc]", made["text"])
+        self.assertRegex(made["text"], r"Tests of work: in .*work run .* -m unittest discover -s tests \(works\)")
         self.assertNotIn("gone.py", made["text"])
-        self.assertEqual(cards.find("test_calc", self.project["id"])[0]["kind"], "recipe")
+        self.assertEqual(cards.find("tests_work", self.project["id"])[0]["kind"], "recipe")
         self.assertIn("A small calculator", sheet.note(self.base, self.project["id"], Options({})))
         self.assertEqual(sheet.note(self.base, self.project["id"], Options({"agent": {"sheet.make": "off"}})), "")
         self.assertEqual(sheet.important(self.base), {self.root / "calc.py": "does the work"})

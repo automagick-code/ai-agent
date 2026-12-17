@@ -49,7 +49,7 @@ def block(job, request: str, system: str, mid_reply: bool) -> str:
     same_job = job.carry_on() or job.continuing or request == job.title
     parts = ["(From memory. The user did not type this.)", today.say(),
              "The whole chat so far, including long pastes and your earlier tool steps, is in the messages above. "
-             "The Goal line below is only a short label, not all you have."]
+             "The Goal line below is only a short label, not all you have. If anything here does not fit the user's newest message, the message is right."]
     if projects.note(job):
         parts.append(projects.note(job))
     if rows:
@@ -71,6 +71,10 @@ def block(job, request: str, system: str, mid_reply: bool) -> str:
         earlier = _events(job, False, 8)
         if earlier:
             parts.append("Done in earlier replies:\n" + "\n".join(earlier))
+    if mid_reply:
+        lately = _events(job, False, 8)
+        if lately:
+            parts.append("Your last steps (ok = it worked and was checked by the app; do not check it again, build on it):\n" + "\n".join(lately))
     active = next((t["title"] for t in rows if t["status"] == "active"), "")
     parts += longmemory.extra(job)
     memo.open_db(job.file)

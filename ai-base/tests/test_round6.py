@@ -102,7 +102,7 @@ class Handover(test_memory_m2.Base):
         messages = [{"role": "system", "content": "s"}, {"role": "user", "content": "work"}]
         for n in range(30):
             messages += [{"role": "assistant", "content": "", "tool_calls": [{"id": str(n), "type": "function", "function": {"name": "x", "arguments": "{}"}}]},
-                         {"role": "tool", "tool_call_id": str(n), "content": f"OUT{n} " + "x" * 2000}]
+                         {"role": "tool", "tool_call_id": str(n), "content": f"OUT{n} run_one_test_file " + "x" * 2000}]
         self.assertTrue(wrapped.due(messages, []))
         wrapped(messages, [])
         return wrapped, messages, asked
@@ -115,6 +115,7 @@ class Handover(test_memory_m2.Base):
         self.assertIn("undo back takes back one step", text)
         self.assertNotIn("OUT0 ", text)
         self.assertNotIn("SAVE:", text)
+        self.assertTrue(any("nowhere_at_all" in x and x.startswith("Not saved") for x in wrapped.last()["saved"]))
         last = wrapped.last()
         self.assertGreater(last["before"], last["after"])
         self.assertEqual(len([x for x in last["saved"] if x.startswith("Saved")]), 1 if not projects.listing() else len([x for x in last["saved"] if x.startswith("Saved")]))

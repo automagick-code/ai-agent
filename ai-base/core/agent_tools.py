@@ -69,7 +69,7 @@ SPECS = [
           clashes="integer", different="boolean"),
     _spec("plan", "tool", "Your own tools. op: find (text: what for), look (name: its card, rules, versions, how often it works; built-in tools too), use (name, inputs), "
           "make (name, about, and command with {blanks}, or code = a Python program that reads --name value; test: values for the blanks, it is "
-          "tried once), change (name, what: rule, example, fix, setting or limit; text for the first two, value for the rest), undo (name). "
+          "tried once; value: what it must always run with, such as {\"env\": {..}, \"path\": [..], \"cwd\": \"..\"}), change (name, what: rule, example, fix, setting or limit; text for the first two, value for the rest), undo (name). "
           "where: project or always. Make a recipe of a command you will need again, such as how to run the tests.",
           "op", op="string", name="string", text="string", about="string", command="string", code="string", inputs="object", test="object",
           what="string", value="object", where="string", why="string"),

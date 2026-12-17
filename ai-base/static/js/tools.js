@@ -60,7 +60,9 @@ function rulesTab() {
     h("div", { class: "muted small" }, ""), ["Read", "Change", "Delete"].map((x) => h("div", { class: "muted small" }, x)),
     data.places.map((p) => [h("div", { class: "perm-text" }, h("b", {}, p.label), h("div", { class: "muted small" }, p.help)),
       ...p.cells.map((c, i) => h("div", {}, answer(c, `${p.label}: ${["read", "change", "delete"][i]}`)))]).flat());
-  return [legend,
+  const mix = h("p", { class: "muted small" }, h("b", {}, "When several rules fit, the strictest one wins"), ", also between this page and a tool's own switch. A folder you opened counts as \"Your opened folders\", even inside AppData or Program Files. "
+    + "Important files, keys and Windows' own files keep their own row there. Opening a folder does not switch on an action that is set to No.");
+  return [legend, mix, tryBox(),
     head("Whole groups", ""), h("div", { class: "perm-card" }, GROUPS.map(([id, title]) => row(title, "", pills(MODES, old.permissions[id], (v) => saveOld({ permissions: { [id]: v } }))))),
     head("What it may do", setAll(data.acts.map((a) => a.id))), h("div", { class: "perm-card" }, data.acts.map((a) => row(a.label, a.help, answer(a, a.label)))),
     head("Files, by where they are", setAll(cells)), h("div", { class: "perm-card" }, table),
@@ -68,6 +70,18 @@ function rulesTab() {
     head("Your opened folders", ""), folders(),
     head(`Important files (${data.important.length})`, ""), h("div", { class: "perm-card" }, h("details", {}, h("summary", {}, "Found by the app. Set how under Settings."),
       data.important.map((x) => h("div", { class: "mem-row small" }, h("span", {}, x.path), h("span", { class: "muted" }, x.why)))))];
+}
+function tryBox() {
+  const text = h("input", { class: "try-text", placeholder: "Try it: type a command or a full path. Nothing is run.", "aria-label": "Try a command or path" }), out = h("div", { class: "small" });
+  const go = async () => {
+    try {
+      const r = await api("/api/tools/try", { text: text.value });
+      out.replaceChildren(h("b", {}, r.answer || r.kind), r.ways ? `  read: ${r.ways.read} · change: ${r.ways.change} · delete: ${r.ways.delete}` : `  (would run in ${r.shell})`,
+        ...r.why.map((w) => h("div", { class: "muted" }, w)), ...(r.lines || []).map((l) => h("div", { class: "muted" }, "↳ " + l)));
+    } catch (e) { out.replaceChildren(e.message); }
+  };
+  text.onkeydown = (e) => { if (e.key === "Enter") go(); };
+  return h("div", { class: "perm-card" }, h("div", { class: "row" }, text, h("button", { type: "button", class: "btn small", onclick: go }, "What would happen?")), out);
 }
 const head = (title, extra) => h("div", { class: "page-head tools-head" }, h("h1", {}, title), extra);
 
@@ -90,7 +104,7 @@ function folders() {
 // ---------- Tools ----------
 function toolsTab() {
   const state = [["on", "On"], ["ask", "Ask"], ["off", "Off"]];
-  const one = (t) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, t.name), h("span", { class: "muted small" }, t.calls ? `  works ${t.works}% of the last ${t.calls}` : ""),
+  const one = (t) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, t.name), h("span", { class: "muted small" }, t.calls ? `  works ${t.works}% of the last ${t.calls}` : "", t.name === "code" ? "  part of Coding help above" + (old.coding_help === "off" ? ": off now" : "") : ""),
     h("div", { class: "muted small clamp", title: t.about }, t.about),
     t.cards.length ? h("div", { class: "row card-links" }, t.cards.map((c) => h("button", { type: "button", class: "btn small", onclick: () => openCard(c.id, onShow) },
       `Card v${c.version} · ${c.where}` + (c.status === "trial" ? ` · on trial ${c.good}/${c.good + c.bad}` : "")))) : ""),
@@ -98,8 +112,8 @@ function toolsTab() {
   const own = data.tools.filter((t) => t.kind !== "built in");
   return [h("p", { class: "muted small" }, "Off = not in the prompt at all. A card holds what the agent learned about a tool: rules, automatic fixes, settings. Open it to see every version and roll back."),
     head("Extra help", ""), h("div", { class: "perm-card" },
-      row("Coding help", "A code map, lookups and live trace, with coding instructions. Auto: only when the work is code.", pills([["auto", "Auto"], ["on", "Always"], ["off", "Off"]], old.coding_help, (v) => saveOld({ coding_help: v }))),
-      row("Check changes", "Runs the project's tests before and after the model changes code. If it broke something, it has to fix it.", pills([[true, "On"], [false, "Off"]], old.check_edits, (v) => saveOld({ check_edits: v })))),
+      row("Coding help", "Instructions for code work, plus the tool called code (below). Auto: the tool is there, the instructions only come along when the work is code. Off: both are off.", pills([["auto", "Auto"], ["on", "Always"], ["off", "Off"]], old.coding_help, (v) => saveOld({ coding_help: v }))),
+      row("Check changes", "Only where a project already has Python tests: runs them before and after the model changes code, and what it broke it has to fix. It makes no tests itself.", pills([[true, "On"], [false, "Off"]], old.check_edits, (v) => saveOld({ check_edits: v })))),
     head(`Made by the agent (${own.length})`, ""), h("div", { class: "perm-card" }, own.length ? own.map(one) : h("div", { class: "muted small" }, "No recipes or scripts yet.")),
     head("Built in", ""), h("div", { class: "perm-card" }, data.tools.filter((t) => t.kind === "built in").map(one)),
     head("Add to a card yourself", ""), h("div", { class: "perm-card" }, addForm(data.tools, async (body) => {
@@ -115,7 +129,10 @@ function control(s) {
     : h("input", { type: s.type === "number" ? "number" : "text", min: s.min, max: s.max, step: "any", "aria-label": s.label });
   box.value = s.value;
   box.onchange = () => save({ [s.id]: box.value });
-  return h("span", { class: "answer-wrap" + (s.type === "lines" ? " wide" : "") }, box, s.unit ? h("span", { class: "muted small" }, s.unit) : "");
+  const pick = (what) => h("button", { type: "button", class: "btn small", onclick: async () => {
+    try { const { path } = await api(`/api/pick-${what}`, {}); if (path) save({ [s.id]: [box.value.trim(), path].filter(Boolean).join("\n") }); } catch (e) { if (!/cancelled/.test(e.message)) tell(e.message, true); }
+  } }, `＋ ${what === "file" ? "File" : "Folder"}…`);
+  return h("span", { class: "answer-wrap" + (s.type === "lines" ? " wide" : "") }, box, ...(s.pick || []).map(pick), s.unit ? h("span", { class: "muted small" }, s.unit) : "");
 }
 function settingsTab() {
   return data.groups.map((g) => [head(g.title, h("button", { type: "button", class: "link", onclick: () => save(Object.fromEntries(g.items.map((s) => [s.id, null]))) }, "Defaults")),

@@ -13,6 +13,7 @@ from pathlib import Path
 from agent_memory import db
 
 from . import cards, checks, items, memo, textfile, toolbox
+from .code.live import python_for
 
 _SKIP = textfile.SKIP | {"venv", ".venv", "dist", "build", ".idea", ".vscode"}
 
@@ -65,6 +66,39 @@ def _read(path: Path, limit: int) -> str:
         return ""
 
 
+def suites(root: Path) -> list[dict]:
+    """The project's test collections and the command that runs each: worked out by the app, because the model guesses it wrong."""
+    out = []
+    try:
+        parts = [root] + sorted(p for p in root.iterdir() if p.is_dir() and p.name not in _SKIP and not p.name.startswith((".", "_")))[:40]
+    except OSError:
+        return out
+    for home in parts:
+        start = next((home / n for n in ("tests", "test") if checks._has_tests(home / n)), None)
+        if not start:
+            continue
+        top = home
+        while (top / "__init__.py").is_file() and top != top.parent:
+            top = top.parent
+        python = python_for(home)
+        try:                          # the shorter, relative way when Python belongs to the project
+            python = os.path.relpath(python, top) if root in Path(python).parents else python
+        except ValueError:
+            pass
+        python, where = f'"{python}"' if " " in python else python, start.relative_to(top).as_posix()
+        files = sorted((p for p in start.glob("test*.py") if "windows" not in p.name), key=lambda p: p.stat().st_size)
+        real = next((p for p in files if "def test" in _read(p, 20_000)), None)
+        if not real:
+            continue
+        if checks._how(home, start) == "pytest":
+            all_, one = f"{python} -m pytest -q {where}", f"{python} -m pytest -q {where}/{{file}}"
+        else:
+            base = f"{python} -m unittest discover -s {where}" + (" -t ." if (start / "__init__.py").is_file() else "")
+            all_, one = base, base + " -p {file}"
+        out.append({"name": home.name if home != root else root.name, "folder": str(top), "all": all_, "one": one, "try": real.name})
+    return out[:6]
+
+
 def _git(root: Path) -> str:
     if not (root / ".git").exists() or not shutil.which("git"):
         return ""
@@ -92,9 +126,9 @@ def collect(base: Path, root: Path, project_id, room: int) -> str:
             parts.append("Most used code:\n" + codemap.make(graph, size=4500))
     except Exception:
         pass
-    found = checks.find_tests(root / "x", root)
+    found = suites(root)
     if found:
-        parts.append(f"Tests were found in {found[1]}, they belong to {found[0]}, written for {checks._how(*found)}.")
+        parts.append("Tests were found (the app adds the commands to the sheet itself): " + ", ".join(f"{x['name']} in {x['folder']}" for x in found))
     if _git(root):
         parts.append("Last changes:\n" + _git(root))
     with db.conn() as c:
@@ -129,7 +163,7 @@ run: the exact command that starts it, or "".
 test: the exact command that runs its tests, or "".
 test_folder: the folder it must be run in, from the project's folder; "" = the project's folder itself.
 important: at most {most} files that matter most, path from the project's folder, and why. Files whose loss would hurt: data, settings, the core of the code.
-careful: what must not be touched or goes wrong easily.
+careful: what in this project must not be touched or goes wrong easily. Nothing about your own tools, and no wishes or rules of the user: those are sent separately.
 questions: what you would have to ask the user.
 
 {found}"""
@@ -145,25 +179,25 @@ def make(base: Path, project: dict, ask, opt, ctx: int | None = None, run=None) 
     if not str(data.get("what") or "").strip():
         raise ValueError("The model gave an empty sheet. Try again.")
     data["important"] = [x for x in data.get("important") or [] if (root / str(x.get("path", "")).strip("/\\ ").replace("\\", "/")).exists() and x.get("path")][:most]
-    test, tried = str(data.get("test") or "").strip(), ""
-    if test and run and opt("sheet.try"):
-        home = checks.find_tests(root / "x", root)
-        places = [root / str(data.get("test_folder") or "").strip("/\\. ").replace("\\", "/"), root, *([home[0]] if home else [])]
-        for place in dict.fromkeys(p.resolve() for p in places if p.is_dir()):
-            worked, said = run(test, str(place))
-            if worked:
-                break
-        data["test_folder"] = "" if place == root.resolve() else str(place)
-        tried = "works" if worked else "tried, did not work: " + " ".join(str(said).split())[-300:]
+    data["tests"] = []
+    for x in suites(root):
+        worked, said = run(x["one"].replace("{file}", x["try"]), x["folder"]) if run and opt("sheet.try") else (None, "")
+        data["tests"].append(dict(x, works=worked, said="" if worked or worked is None else " ".join(str(said).split())[:200]))
         if worked:
             try:
-                name = "test_" + (re.sub(r"[^a-z0-9]+", "_", project["name"].lower()).strip("_") or "project")[:30]
-                toolbox.change(base, opt, {"op": "make", "name": name, "about": f"Runs the tests of {project['name']}.", "command": test, "why": "project sheet"},
-                               project["id"], str(root), {"command": test, "cwd": data["test_folder"] or str(root)})
-                data["recipe"] = name
+                name = "tests_" + (re.sub(r"[^a-z0-9]+", "_", x["name"].lower()).strip("_") or "project")[:30]
+                if not any(r["name"] == name and r["card"].get("command") == x["one"] for r in cards.find(name, project["id"])):
+                    toolbox.change(base, opt, {"op": "make", "name": name, "about": f"Runs the tests of {x['name']}: one file, or all.", "command": x["one"], "why": "project sheet",
+                                               "inputs": {"file": f"test*.py for all of them, or one file such as {x['try']}"}}, project["id"], str(root), {"cwd": x["folder"]})
+                data["tests"][-1]["recipe"] = name
             except ValueError:
                 pass
-    data["tried"] = tried
+    if data["tests"]:
+        data["test"] = ""
+    elif str(data.get("test") or "").strip() and run and opt("sheet.try"):              # tests the app does not know (not Python)
+        place = (root / str(data.get("test_folder") or "").strip("/\\. ").replace("\\", "/")).resolve()
+        worked, said = run(data["test"], str(place if place.is_dir() else root))
+        data["tried"] = "works" if worked else "tried, did not work: " + " ".join(str(said).split())[-200:]
     return save(base, project["id"], root, data, _text(data, int(opt("sheet.words"))))
 
 
@@ -171,10 +205,12 @@ def _text(data: dict, words: int) -> str:
     lines = [f"What it is: {data.get('what', '')}"]
     for key, title in (("starts", "Where it starts"), ("run", "Start it"), ("test", "Run its tests")):
         if str(data.get(key) or "").strip():
-            extra = f" ({data['tried']})" if key == "test" and data.get("tried") else " (not tried)" if key in ("run", "test") else ""
+            extra = f" ({data.get('tried') or 'not tried'})" if key == "test" else " (not tried)" if key == "run" else ""
             extra += f" [in {data['test_folder']}]" if key == "test" and data.get("test_folder") else ""
-            extra += f" [tool {data['recipe']}]" if key == "test" and data.get("recipe") else ""
             lines.append(f"{title}: {data[key]}{extra}")
+    for x in data.get("tests") or []:
+        state = "works" if x.get("works") else "not tried" if x.get("works") is None else f"did not work: {x.get('said', '')}"
+        lines.append(f"Tests of {x['name']}: in {x['folder']} run {x['all']} ({state}); one file: {x['one']}" + (f"; or your own tool {x['recipe']} with file" if x.get("recipe") else ""))
     for key, title in (("careful", "Be careful"), ("parts", "Parts")):
         rows = [str(x).strip() for x in data.get(key) or [] if str(x).strip()]
         if rows:
@@ -225,7 +261,7 @@ def save(base: Path, project_id: int, root: Path, data: dict, text: str, by_hand
 def stale(sheet: dict) -> str:
     """Why it should be looked at again, or ""."""
     root, old = Path(sheet["root"]), sheet["files"]
-    if "test_folder" not in sheet["data"] and not sheet["by_hand"]:
+    if "tests" not in sheet["data"] and not sheet["by_hand"]:
         return "made by an older version of the app"
     gone = [p for p in old if not (root / p).exists()]
     if gone:

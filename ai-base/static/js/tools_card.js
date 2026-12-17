@@ -1,5 +1,5 @@
 // One tool's card: what is on it, every version, roll back; and the small form to add a rule, fix or setting by hand.
-import { api, h } from "./api.js";
+import { api, h, local } from "./api.js";
 
 export async function openCard(id, done) {
   const card = await api("/api/tools/card?id=" + id);
@@ -18,7 +18,7 @@ export async function openCard(id, done) {
       h("button", { type: "button", class: "btn small", onclick: () => confirm(`Remove the card of ${card.name}?`) && act({ op: "remove" }) }, "Remove"),
       h("button", { type: "button", class: "btn small", onclick: () => box.close() }, "Close")),
     h("h2", {}, "History"), ...card.versions.map((v) => h("details", { class: "mem-hist" },
-      h("summary", {}, `v${v.version} · ${v.status} · ${v.who} · ${v.created_at.replace("T", " ").replace("Z", "")} · ${v.what}`),
+      h("summary", {}, `v${v.version} · ${v.status} · ${v.who} · ${local(v.created_at)} · ${v.what}`),
       v.why ? h("div", {}, "Why: " + v.why) : "", h("pre", {}, JSON.stringify(v.card, null, 2)),
       v.version !== card.version ? h("button", { type: "button", class: "btn small", onclick: () => act({ op: "back", version: v.version }) }, "Go back to this version") : "")));
   box.onclose = () => box.remove();

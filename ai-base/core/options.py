@@ -15,7 +15,7 @@ ACTS = [
     ("discard", "Git: throw work away", "reset --hard, clean, restore, force push, deleting a branch.", "think"),
     ("send", "Send out", "git push, upload, post, mail: something leaves this PC. Searching and downloading do not count.", "later"),
     ("download", "Download files", "curl, wget, git clone, Invoke-WebRequest.", "yes"),
-    ("packages", "Add or remove code packages", "pip, npm, cargo: parts a project needs.", "think"),
+    ("packages", "Add or remove code libraries", "With pip (Python), npm (JavaScript) or cargo (Rust).", "think"),
     ("install", "Install or uninstall programs", "winget, msiexec, setup files.", "no"),
     ("admin", "Admin commands", "Services, users, scheduled tasks, drivers, run as administrator.", "no"),
     ("registry", "Change the Windows registry", "reg add or delete, regedit.", "no"),
@@ -50,8 +50,9 @@ def _c(id_, label, help_, default, *choices):
     return {"id": id_, "label": label, "help": help_, "type": "choice", "default": default, "choices": [list(c) for c in choices]}
 
 
-def _t(id_, label, help_, default, lines=False):
-    return {"id": id_, "label": label, "help": help_, "type": "lines" if lines else "text", "default": default}
+def _t(id_, label, help_, default, lines=False, pick=()):
+    """pick: buttons that choose a folder or a file."""
+    return {"id": id_, "label": label, "help": help_, "type": "lines" if lines else "text", "default": default, "pick": list(pick)}
 
 
 CHANGE = (("yes", "Yes"), ("later", "Put on my list"), ("no", "No"))
@@ -64,11 +65,11 @@ GROUPS = [
         _n("run.window", "Window wait", "A program that opened a window and is still there after this is reported to the model, not waited for.", 8, 1, 600, "seconds"),
         _n("run.keep", "Background programs", "Stopped after this long.", 240, 1, 10080, "minutes"),
         _n("run.output", "Output shown", "Longer output is cut in the middle.", 8000, 1000, 60000, "characters"),
-        _t("run.env", "Environment variables", "One per line: NAME=value. Every command gets them.", "", True),
-        _t("run.path", "Added to PATH", "One folder per line.", "", True),
+        _t("run.env", "Environment variables", "One per line: NAME=value. Every command gets them. Only you change these; the model can set its own for one command, one tool or one recipe.", "", True),
+        _t("run.path", "Added to PATH", "One folder per line.", "", True, ("folder",)),
     ]),
     ("keep", "Copies and undo", [
-        _b("keep.watch", "Check files before and after commands", "Makes Undo work for commands and scripts, and tells the model what its command did.", True),
+        _b("keep.watch", "Check files before and after commands", "Only around the agent's own commands: what they change can be undone. What you change yourself is not recorded.", True),
         _c("keep.delete", "Deleted files go to", "The app's trash keeps the folder structure and puts date and time in the name.", "trash",
            ("trash", "App's trash"), ("bin", "Recycle Bin")),
         _n("keep.days", "Keep for", "Older copies and deleted files are removed for good.", 30, 1, 3650, "days"),
@@ -89,7 +90,7 @@ GROUPS = [
         _b("important.sheet", "From the project sheet", "Mark the files the sheet calls important.", True),
         _b("important.memory", "From memories", "Mark files saved as a memory of type important.", True),
         _n("important.empty", "Counts as emptied", "Replacing a file so that more than this much of it is gone counts as deleting.", 60, 10, 100, "%"),
-        _t("important.lock", "Locked by you", "One path per line. The model can read these, never change or delete them.", "", True),
+        _t("important.lock", "Locked by you", "Files or whole folders, one per line. With a folder everything in it is locked. The model can read it, never change or delete it.", "", True, ("folder", "file")),
     ]),
     ("answers", "What the model is told", [
         _b("answers.label", "Label every tool answer", "First line: tool, number, and WORKED, FAILED, NOT RUN or STILL RUNNING.", True),
@@ -107,6 +108,13 @@ GROUPS = [
         _c("learn.fix", "It may add automatic fixes", "Rewrites a command before it runs.", "yes", *CHANGE),
         _c("learn.recipe", "It may make recipes", "A saved command with blanks. It follows the same permissions as any command.", "yes", *CHANGE),
         _c("learn.script", "It may make script tools", "A small Python program of its own.", "yes", *CHANGE),
+    ]),
+    ("memory", "Memory and tasks by themselves", [
+        _n("memory.stock", "Take stock every", "During long work the app stops the model for a moment: what did you find, and does this need steps of its own? 0 = never.", 8, 0, 100, "steps"),
+        _b("memory.split", "Make subtasks from that", "When a task turns out to hold several pieces of work.", True),
+        _n("memory.deep", "Deepest level of subtasks", "", 4, 1, 10, "levels"),
+        _n("memory.after", "Ask what to keep after", "A finished task with fewer steps, and without notes, is not asked about.", 5, 0, 100, "steps"),
+        _n("memory.new", "New memories per finished task", "At most. Each is checked: was it seen, does the file exist, is it more than a result of this job?", 1, 0, 5, "memories"),
     ]),
     ("sheet", "Project sheet", [
         _c("sheet.make", "Get to know a project", "Auto: at the first job in a project that has a folder.", "auto", ("auto", "Auto"), ("hand", "Only when I press the button"), ("off", "Off")),

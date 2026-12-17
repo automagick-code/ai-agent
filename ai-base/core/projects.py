@@ -8,6 +8,7 @@ from agent_memory import db, tasks
 
 from . import memo, tasktree
 
+GO_ON = re.compile(r"\b(?:continue|resume|carry on|go on with|keep (?:going|working)|pick\s+(?:\w+\s+){0,3}up|left off|back to|(?<!you )(?<!once )(?<!we )finish)\b", re.I)
 NOT_REAL = ("memory", "default")     # the everywhere bucket, and the per-goal rows of older versions
 
 
@@ -159,6 +160,10 @@ def _ask(job, message: str) -> None:
         name = " ".join(str(answer.get("project") or "").split())
         sure = answer.get("sure") is not False
         found = next((g for g in jobs if g["id"] == answer.get("job")), None)
+        goes_on = job.carry_on() or bool(GO_ON.search(message[:300]))
+        if found and not goes_on and (sure or len(message) > 80):       # like an old job, but a job of its own
+            job.project_id = found["project_id"]
+            return
         if found and sure:
             job.resume(found["id"])
             job.on_new_goal(found["id"])

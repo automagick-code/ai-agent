@@ -82,9 +82,9 @@ function tools(m) {
   const button = (label, body) => h("button", { class: "btn small", type: "button", onclick: () => save(body) }, label);
   const note = h("input", { class: "role-new", placeholder: 'Add a note, e.g. "my notes live in D:\\Notes"' });
   const preview = !m.preview ? "" : m.preview.length
-    ? h("div", {}, h("div", { class: "small" }, `These ${m.preview.length} would be removed (repeats and old entries):`),
-      h("ul", { class: "small" }, m.preview.map((t) => h("li", {}, t))), button("Remove them", { cleanup: "apply" }), button("Keep all", {}))
-    : h("div", { class: "muted small" }, "Nothing to clean up.");
+    ? h("div", {}, h("div", { class: "small" }, `${m.preview.length} of your memories. The reason stands behind each. Removed ones stay under the archived items and can be put back:`),
+      h("ul", { class: "small" }, m.preview.map((t) => h("li", {}, t))), button("Clean these up", { cleanup: "apply" }), button("Keep all", {}))
+    : h("div", { class: "muted small" }, "Checked all of them: nothing to clean up.");
   return h("div", { class: "card-box" }, h("div", { class: "row" }, search, h("span", { id: "memFound", class: "muted small" }),
       h("label", { class: "small", title: "Show every memory in full, so you can read the list without opening each one" }, full, " Full text"),
       button("Clean up…", { cleanup: "preview" })), preview,

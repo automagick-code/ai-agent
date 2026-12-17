@@ -64,6 +64,7 @@ def wrap(task, specs: list, execute, fit) -> tuple:
 
     def execute_wrapper(name: str, args: dict) -> str:
         if name == "make_tasks":
+            task.since = 0
             titles: list[str] = args.get("tasks", [])
             if titles:
                 return task.plan(titles)
@@ -72,6 +73,8 @@ def wrap(task, specs: list, execute, fit) -> tuple:
             job_id = str(args.get("job") or "")
             return projects.use(task, args.get("name", ""), int(job_id) if job_id.isdigit() else None,
                                 args.get("folder", ""))
+        if name in ("split_task", "finish_task"):
+            task.since = 0
         if name == "split_task":
             return task.split(args.get("steps", []))
         if name == "finish_task":
@@ -87,6 +90,8 @@ def wrap(task, specs: list, execute, fit) -> tuple:
             task.checkpoint(name, args, errors.harmless(name, args, str(exc)), str(exc))
             raise
         task.checkpoint(name, args, True, result)
+        if name not in ("memory", "tool"):
+            task.since = getattr(task, "since", 0) + 1
         return result
 
     def due(messages: list, specs_list: list) -> bool:
@@ -120,5 +125,11 @@ def wrap(task, specs: list, execute, fit) -> tuple:
                 pass
         return task.trim(messages)
 
+    def stock(messages: list, specs_list: list) -> str:
+        return closing.stock(task, messages, specs_list)
+
+    every = int(closing.settings(task)("memory.stock"))
+    stock.due = lambda messages, specs_list: bool(every and getattr(task, "since", 0) >= every and not due(messages, specs_list))
+    fit_wrapper.stock = stock
     fit_wrapper.due, fit_wrapper.last = due, lambda: dict(getattr(task, "last_cut", {}))      # for the chat page (see agent_loop)
     return specs, execute_wrapper, fit_wrapper
