@@ -8,7 +8,7 @@ from agent_memory import db, events, tasks
 
 from .. import ageing, alike, context_budget, errors, items, keeping, memo, projects, recall, steer, tasktree, toolkit
 from ..policy import NotRun
-from . import board, claims, keep, kinds, planner, proof, store, view
+from . import board, claims, figures, keep, kinds, planner, proof, rails, store, view, workings
 
 NUDGES = 2              # reminders in a row with nothing new done
 KEEP_ON = re.compile(r"\b(?:shall|should|can|may) i\b[^?]{0,30}\b(?:continue|proceed|go on|go ahead|start|carry on|keep going)\b|\b(?:want|like) me to\b[^?]{0,15}\b(?:continue|proceed|go on|go ahead|start|carry on|keep going)\b", re.I)
@@ -24,14 +24,22 @@ GOAL = {"type": "string", "description": "what you want from this call, one sent
 TOOLS = [
     _spec("step_done", "The NOW step is answered or done. answer: the complete result (exact names, numbers, paths; the raw material is removed afterwards). proof: where it "
           "stands, such as \"call 12: 38, 60-62; call 14\". step: only to close another step than NOW.", "answer", answer=_TEXT, proof=_TEXT, step={"type": "integer"}),
-    _spec("change_plan", "Add steps after the NOW step, or drop open ones. add: \"kind: what\" with kind one of " + ", ".join(kinds.KINDS) + ". drop: step numbers. why: one sentence.",
-          "why", add=_LIST, drop={"type": "array", "items": {"type": "integer"}}, why=_TEXT),
-    _spec("look_again", "Show an earlier tool answer of this chat again, without running anything. call: its number. lines: such as 40-80 (leave out for all).", "call",
-          call={"type": "integer"}, lines=_TEXT),
+    _spec("change_plan", "Add steps after the NOW step, drop open ones, or reword an open step. add: \"kind: what\" with kind one of " + ", ".join(kinds.KINDS) +
+          ". drop: step numbers. edit: {step: number, what: the new wording} (the kind stays). why: one sentence.",
+          "why", add=_LIST, drop={"type": "array", "items": {"type": "integer"}}, edit={"type": "object", "properties": {"step": {"type": "integer"}, "what": _TEXT}}, why=_TEXT),
+    _spec("report", "Say what the tool answers above showed, before anything else. results: one entry per call that ran: call (its number), found: did THAT call find what ITS goal "
+          "said (yes; partly = only some of it; no = nothing useful; it is about the call, not about the whole step), lines (the lines of that answer that show it, "
+          "such as 12-14, or a short piece of the text; the app copies them exactly), note (the exact fact in a few words: names, paths, numbers). Keep everything "
+          "you will need later: after the report only what you kept stays. answered: true when what is kept now answers the NOW step.",
+          "results", results={"type": "array", "items": {"type": "object", "required": ["call", "found"], "properties": {
+              "call": {"type": "integer"}, "found": {"type": "string", "enum": list(rails.FOUND)}, "lines": _TEXT, "note": _TEXT}}}, answered={"type": "boolean"}),
+    _spec("look_again", "Show an earlier tool answer of this chat again, without running anything. call: its number. lines: such as 40-80 (leave out for all). "
+          "step: instead of call, a step number: its whole result and proof.", "",
+          call={"type": "integer"}, lines=_TEXT, step={"type": "integer"}),
 ]
 MEMORY = _spec("memory", "What is saved from earlier jobs. op: search (text: words, or a number such as #32), drop (id; only when you proved it wrong), remember (text: the user's "
                "own words, only when the user asked to remember something). Results of this job are kept by the app: do not save them.", "op", op=_TEXT, text=_TEXT, id={"type": "integer"})
-OWN = {"step_done", "change_plan", "look_again"}
+OWN = {"step_done", "change_plan", "look_again", "report"}
 
 
 def _what(args: dict) -> str:
@@ -55,6 +63,10 @@ class Plan:
         self.held: dict[str, int] = {}                                  # what was refused, how often
         self._found: dict = {}
         self.sealed = False                                             # the job is finished: nothing is asked any more
+        self.pending: dict[int, int] = {}                               # call number -> its batch: answers not reported yet
+        self.replan = ""                                                # something was not found: the plan must change first
+        self._closing = False
+        self.watch = workings.Watch(base, chat)
         memo.open_db(lt.file)
         store.open_db()
 
@@ -154,6 +166,9 @@ class Plan:
         """run: the real tools. Returns the function the loop calls."""
         def call(name: str, args: dict) -> str:
             goal = " ".join(str(args.pop("goal", "") or "").split())
+            block = self._gate(name)
+            if block:
+                raise NotRun(block)
             if name in OWN:
                 return getattr(self, "_" + name)(args)
             if name == "memory":
@@ -174,6 +189,10 @@ class Plan:
 
     def _work(self, name: str, args: dict, goal: str, run) -> str:
         self._open()
+        self._change_gate(name, args)
+        again = self._done_before(name, args)
+        if again:
+            raise NotRun(again)
         step = self._place(name, args, goal)
         self._guard(name, args, step)
         sig, again = store.signature(name, args), None
@@ -191,11 +210,209 @@ class Plan:
             ok = errors.harmless(name, args, str(exc))
             self._note(step, number, name, args, sig, goal, ok, False, str(exc))
             self.lt.checkpoint(name, args, ok, str(exc))
+            self._kept_after(name, args, number, False, str(exc))
             raise
         self._note(step, number, name, args, sig, goal, True, name in ("write_file", "edit_file", "delete", "undo") or self._changes() not in ((), before), result)
         self.lt.checkpoint(name, args, True, result)
         self.nudged = 0
+        self._kept_after(name, args, number, True, str(result))
         return result
+
+    # ---------- the rails: every answer is reported or kept by the app before the work goes on ----------
+    def _batch(self) -> int:
+        """Which model answer the calls now running came from."""
+        return max((i for i, m in enumerate(self.history) if m.get("role") == "assistant" and m.get("tool_calls")), default=-1)
+
+    def _gate(self, name: str) -> str:
+        """Why this call may not run now ("" = it may)."""
+        waiting = sorted(n for n, b in self.pending.items() if b != self._batch())
+        if waiting and name not in ("report", "step_done"):
+            self._force = "report"
+            return (f"Not run: first report what call {workings._span(waiting)} showed (their full answers are above, once). Call report with one entry per call: "
+                    "found (yes, partly or no), lines and note. Nothing else runs before that.\n" + self._where())
+        if self.replan and name not in ("change_plan", "report", "step_done", "look_again") and (name in kinds.WORK or name == "memory"):
+            self._force = "change_plan"
+            return f"Not run: {self.replan} Before any other tool: change_plan with why (how you will get the rest), and add or reword a step if needed.\n" + self._where()
+        return ""
+
+    def _kept_after(self, name: str, args: dict, number: int, ok: bool, raw: str) -> None:
+        """Commands and changes are kept by the app; what was looked at waits for the model's report."""
+        what = _what(args)
+        try:
+            if name in rails.REPORT and not (name == "code" and args.get("op") == "live"):
+                if ok and not self._planned():
+                    return                            # one question, no plan: light, as before
+                if ok:
+                    self.pending[number] = self._batch()
+                    self._force = "report"
+                else:
+                    store.keep(self.chat, number, "fail", rails.fail_note(name, what, raw))
+            elif name in kinds.RUN or name == "code":
+                store.keep(self.chat, number, "run", rails.run_note(f"{name} {what}".strip(), ok, raw))
+                self._autoclose()
+            elif name in kinds.CHANGE:
+                store.keep(self.chat, number, "edit", rails.edit_note(name, args, ok, raw))
+        except Exception:                             # keeping must never stop the work
+            pass
+
+    def _change_gate(self, name: str, args: dict) -> None:
+        """Files change only in a change (or write) step, and a change rests on something found. Checked before any step is made for the call."""
+        if name not in ("write_file", "edit_file", "delete") or not self._planned():
+            return
+        path, goal_file = str(args.get("path") or ""), planner.target(self.message)
+        asked = bool(goal_file) and path.replace("\\", "/").lower().endswith(goal_file.replace("\\", "/").lower().lstrip("./"))
+        now = self.now()
+        if not now and not asked:
+            raise NotRun("Not run: all steps of the plan are done, and none of them changes files. If this change is needed: change_plan with add "
+                         "[\"change: what and where\"], then send it again.\n" + self._where())
+        if now and now["kind"] not in ("change", "write"):
+            first = {"check": "Run the check first (run_command): the app ticks it.", "ask": "Ask the user first."}.get(
+                now["kind"], "If what is kept already answers it: step_done, and the plan moves on to the next step.")
+            raise NotRun(f"Not run: files are changed only in a change step, and NOW is {board.step_line(now)}. {first} "
+                         "If the plan has no step for this change: change_plan with add [\"change: what and where\"].\n" + self._where())
+        if now and now["kind"] == "change" and not self._found_any():
+            raise NotRun("Not run: nothing is kept yet that this change rests on. First find the problem and report it (found yes, with the lines that show it).\n" + self._where())
+
+    def _done_before(self, name: str, args: dict) -> str:
+        """The same look-up or run as earlier in this job, with nothing changed since: its kept result instead of running it again."""
+        if name not in kinds.LOOK | kinds.WEB | kinds.RUN or (name == "code" and args.get("op") == "live") or not self._planned():
+            return ""
+        sig, rows = store.signature(name, args), store.job_calls(self.lt.goal_id)
+        for i, c in enumerate(rows):
+            if c["sig"] == sig and c["ok"] and c.get("kept") is not None and not any(x["changed"] for x in rows[i + 1:]):
+                step = next((s for s in self.steps() if s["id"] == c["task_id"]), None)
+                return (f"Not run: you did exactly this already in call {c['number']}" + (f" (step {step['n']})" if step else "") + ", and nothing changed since. "
+                        f"What was kept of it:\n{c['kept'][:900]}\nUse that. To see its full answer again: look_again with call {c['number']}.\n" + self._where())
+        return ""
+
+    def _where(self) -> str:
+        """Where the job stands, in three lines: for every refusal, so the model never has to guess."""
+        now = self.now()
+        if not now:
+            return "WHERE YOU ARE: all steps are done. NEXT: tell the user the result."
+        return (f"WHERE YOU ARE: step {now['n']} of {len(self.steps())} ({now['kind']}): {board._short(now['title'], 200)}\n"
+                f"TO FINISH IT: {board.finish(now)}\nALLOWED NOW: {self._allowed(now)}")
+
+    def _allowed(self, now: dict | None) -> str:
+        if self.pending:
+            return f"only report, for call {workings._span(sorted(self.pending))}."
+        if self.replan:
+            return "only change_plan (say how you will get what was not found)."
+        if not now:
+            return "no more tools: tell the user the result."
+        fit = [t for t in kinds.KINDS[now["kind"]][1] if t in self.tools]
+        files = "files may be changed (edit_file, write_file)" if now["kind"] in ("change", "write") else "files may NOT be changed in this step"
+        close = ("the app ticks it after a test run that works" if now["kind"] in ("change", "check") else "step_done when it is finished")
+        return (", ".join(fit) + "; " if fit else "") + f"{files}; {close}; change_plan to add, drop or reword steps."
+
+    def _planned(self) -> bool:
+        """The job has a plan (not only steps the app made for single calls)."""
+        return any(not s["by_app"] for s in self.steps())
+
+    def _found_any(self) -> bool:
+        """Something was found in this job that a change can rest on."""
+        if any(s["done"] and s["kind"] in ("find", "understand", "web", "decide") and s["sure"] not in ("dropped", "unverified") for s in self.steps()):
+            return True
+        return any(c.get("found") in ("yes", "partly") for c in store.kept(self.lt.goal_id))
+
+    def _autoclose(self) -> None:
+        """The app ticks change and check steps from what really ran. A check after a change that fails means: undo or find out why."""
+        if self._closing or not self.mine:
+            return
+        self._closing = True
+        try:
+            while True:
+                now = self.now()
+                if not now:
+                    return
+                kept = store.kept(self.lt.goal_id)
+                edits = [c for c in kept if c.get("found") == "edit" and c["ok"]]
+                last = max((c["number"] for c in edits), default=0)
+                runs = [c for c in kept if c.get("found") == "run" and c["number"] > last]
+                if now["kind"] == "change":
+                    mine = [c for c in edits if c["task_id"] == now["id"]]
+                    if mine and any(r["ok"] for r in runs):
+                        self.close(now, "\n".join(c["kept"] for c in mine), "", "high", by_app=True)
+                        continue
+                elif now["kind"] == "check":
+                    later = re.search(r"\b(?:after|again|confirm|still|now pass)", now["title"], re.I)
+                    fit = [r for r in runs if (r["ok"] or not edits) and (r["task_id"] == now["id"] or rails.testlike(r["kept"]))
+                           and not (later and not edits)]
+                    if fit:
+                        self.close(now, fit[-1]["kept"], "", "high", by_app=True)
+                        continue
+                if edits and runs and not runs[-1]["ok"] and now["kind"] in ("change", "check") and not self.replan:
+                    self.replan = (f"The run after your change failed:\n{runs[-1]['kept'][:700]}\nUndo the change (undo op back) or find out why.")
+                    self._force = "change_plan"
+                return
+        finally:
+            self._closing = False
+
+    def _report(self, args: dict) -> str:
+        results = args.get("results")
+        if isinstance(results, dict):
+            results = [results]
+        if not isinstance(results, list):
+            results = [args] if args.get("found") else []
+        waiting = sorted(self.pending)
+        raws, rows = view.raws(self.history), store.of_chat(self.chat)
+        given, loose, info = {}, [], []
+        for e in results:
+            if not isinstance(e, dict):
+                continue
+            n = re.sub(r"\D", "", str(e.get("call") or ""))
+            if n and int(n) in self.pending:
+                given[int(n)] = e
+            elif n and int(n) in raws and (int(n) not in rows or "NOT RUN" in raws[int(n)][:80]):
+                info.append(f"call {n} was not run (it was refused), so there is nothing to report for it.")
+            elif n and int(n) in rows and rows[int(n)].get("kept") is not None:
+                info.append(f"call {n} is kept already.")
+            elif not n:
+                loose.append(e)
+        if not waiting:
+            return "\n".join(info + ["Nothing is waiting for a report: every tool answer that ran is reported. Do not send this report again."]) + "\n" + self._where()
+        for n in waiting:
+            if n not in given and loose:
+                given[n] = loose.pop(0)
+        others = [self.message] + [s["answer"] for s in self.steps() if s["done"]]
+        problems, done = [], []
+        for n in waiting:
+            row, e = rows.get(n) or {}, given.get(n)
+            if e is None:
+                problems.append(f"call {n} ({row.get('tool', '')} {row.get('what', '')}) has no entry.")
+                continue
+            found, kept, problem = rails.check(n, e, raws.get(n, ""), row.get("goal") or "", f"{row.get('tool', '')} {row.get('what', '')}".strip(), others)
+            (problems.append(problem) if problem else done.append((n, found, kept, str(e.get("lines") or ""))))
+        if problems:
+            self.held["report"] = self.held.get("report", 0) + 1
+            if self.held["report"] <= int(self.opt("plan.no")):
+                self._force = "report"
+                raise NotRun("Report not taken:\n- " + "\n- ".join(problems) + f"\nSend report again, with entries for call {workings._span(waiting)}.")
+            got = {d[0] for d in done}
+            done += [(n, "partly", "(not checked) " + " ".join(str((given.get(n) or {}).get("note") or "").split())[:600], "") for n in waiting if n not in got]
+        self.held["report"] = 0
+        now = self.now()
+        if now:
+            store.call(self.lt.goal_id, now["id"], self.chat, self.count() + 1, "report", "", "", "", True, False, "")
+        for n, found, kept, _lines in done:
+            store.keep(self.chat, n, found, kept)
+            self.pending.pop(n, None)
+        said = info + [f"Kept call {n}: {rails.LABEL[found]}." for n, found, _k, _l in done]
+        misses = [n for n, found, _k, _l in done if found in ("no", "partly")]
+        if misses:
+            self.replan = f"Call {workings._span(misses)} did not find (all of) what it looked for."
+            self._force = "change_plan"
+            return "\n".join(said) + f"\n{self.replan}\nNEXT: change_plan: say how you will find the rest (add a step, reword this one, or why: what you try next). No other tool before that.\n" + self._where()
+        if args.get("answered") in (True, "true", "yes") and now and now["kind"] in ("find", "understand", "web"):
+            mine = [c for c in store.calls(now["id"]) if c.get("found") in ("yes", "partly")]
+            answer = "\n".join(f"call {c['number']} {c['tool']} {c['what']}: {c['kept']}" for c in mine) or "(nothing kept)"
+            where = "; ".join(f"call {n}: {l}" for n, _f, _k, l in done if l)
+            return "\n".join(said) + "\n" + self.close(now, answer, where, "high")
+        return "\n".join(said) + "\n" + self._where()
+
+    def _next_line(self) -> str:
+        now = self.now()
+        return ("NOW: " + board.step_line(now) + "\nNEXT: " + board.next_move(now, store.calls(now["id"]), self.tools)) if now else "All steps are done. Tell the user the result."
 
     changes = None                                    # set by api_agent: undo.Changes, knows which files changed
 
@@ -221,6 +438,8 @@ class Plan:
         kind = kinds.of_tool(name, args)
         if not steps or not now:
             title = goal or " ".join(self.message.split())[:200] or f"{name} {_what(args)}"
+            if kind == "change" and name in ("write_file", "edit_file") and "write" in self.allowed() and planner.target(self.message):
+                kind = "write"
             return self._step(store.add(self.lt.goal_id, kind if kind in self.allowed() else "check", title, by_app=True))
         fits = {"web": kinds.WEB, "change": kinds.CHANGE | kinds.RUN | kinds.LOOK, "write": {"write_file", "edit_file"} | kinds.LOOK, "check": kinds.RUN | kinds.LOOK,
                 "find": kinds.LOOK | kinds.RUN, "understand": kinds.LOOK | kinds.RUN, "decide": kinds.LOOK, "ask": set()}
@@ -248,13 +467,29 @@ class Plan:
         asked = bool(goal_file) and path.replace("\\", "/").lower().endswith(goal_file.replace("\\", "/").lower().lstrip("./"))
         if hands and not asked and (hands == "all" or toolkit.is_code(path)):
             raise NotRun(f"The user said not to change {'code' if hands == 'code' else 'anything'} in this job. Leave {path} as it is and go on with the plan; mention in the result what you would change.")
-        if step["kind"] not in ("change", "write", "check") and not step["by_app"]:
+
+        planned = any(not s["by_app"] for s in self.steps())
+        if not asked and step["kind"] not in ("change", "write", "check") and (not step["by_app"] or planned):
             self._hold(f"change {step['id']}", f"The plan has no step that changes files; NOW is {board.step_line(step)}. Did the user ask for this change? Yes: change_plan with "
                        f"add [\"change: what and where\"], then send this again. No: leave it, and go on with the NOW step.")
+        if name in ("write_file", "edit_file"):
+            self._figures(f"numbers {path}", str(args.get("content") or args.get("new_text") or ""), f"this {name} for {path.replace(chr(92), '/').rsplit('/', 1)[-1]}")
         if name == "write_file":
             tool = claims.false(str(args.get("content") or ""), self.tools, self.used())
             if tool:
                 self._hold("claim", claims.say(tool) + " Then write the file with what you found.", tool)
+
+    def _sources(self) -> list[str]:
+        """Everything a number may come from: the user's message, every tool answer of this chat, earlier steps' results."""
+        done = [f"{s['answer']}\n{s['proof'] or ''}" for s in self.steps() if s["done"]]
+        return [self.message, *view.raws(self.history).values(), *done]
+
+    def _figures(self, key: str, text: str, what: str) -> None:
+        if self.opt("plan.numbers") is False:
+            return
+        rows = figures.unbacked(text, self._sources())
+        if rows:
+            self._hold(key, figures.say(rows, what))
 
     # ---------- closing a step ----------
     def _step_done(self, args: dict) -> str:
@@ -275,7 +510,7 @@ class Plan:
             self._force = tool
             raise NotRun("The step stays open. " + claims.say(tool))
         sure = "high"
-        if not kinds.enough(step["kind"], calls):
+        if not kinds.enough(step["kind"], calls) and not (step["kind"] in ("find", "understand") and self._found_any()):
             said, tool = kinds.missing(step["kind"], calls, self.tools)
             tries = store.refuse(step["id"])
             failed = [c for c in calls if not c["ok"]]
@@ -283,7 +518,13 @@ class Plan:
                 self._force = tool if not failed else ""
                 raise NotRun(f"The step stays open: {said}. " + (f"Call {tool} now for: {step['title']}. " if tool else "") + "If it really cannot be done, call step_done again and say what is in the way.")
             sure = "unverified"
-        return self.close(step, answer, args.get("proof"), sure)
+        if sure == "high" and step["kind"] in ("web", "find", "understand", "check"):
+            self._figures(f"numbers step {step['id']}", answer, "this step's answer")
+        said = self.close(step, answer, args.get("proof"), sure)
+        for n in list(self.pending):                  # its answer is the report of what was still open
+            store.keep(self.chat, n, "step", "(kept in the step result)")
+            self.pending.pop(n, None)
+        return said
 
     def close(self, step: dict, answer: str, where, sure: str, by_app: bool = False) -> str:
         calls, text, pointed = store.calls(step["id"]), "", True
@@ -301,6 +542,7 @@ class Plan:
         ageing.used(self.lt.file, answer)
         tasktree.advance(self.lt.goal_id)
         self.nudged = 0
+        self._autoclose()
         now = self.now()
         head = f"Step {step['n']} is closed" + (" as NOT VERIFIED" if sure == "unverified" else "") + "."
         return head + ("\nNOW: " + board.step_line(now) if now else "\nAll steps are done. Tell the user the result.")
@@ -314,13 +556,31 @@ class Plan:
     # ---------- the other tools ----------
     def _change_plan(self, args: dict) -> str:
         self._open()
+        if self.replan and (args.get("why") or args.get("add") or args.get("drop") or args.get("edit")):
+            self.replan = ""
         why, said, steps, now = " ".join(str(args.get("why") or "").split()), [], self.steps(), self.now()
         drop = args.get("drop") if isinstance(args.get("drop"), list) else [args["drop"]] if args.get("drop") else []
         for n in drop:
             step = next((s for s in steps if str(s["n"]) == str(n).strip().lstrip("#")), None)
+            keeper = self._deliverable(step, steps) if step and not step["done"] else ""
+            if keeper:
+                self.held[f"drop {step['id']}"] = self.held.get(f"drop {step['id']}", 0) + 1
+                if self.held[f"drop {step['id']}"] <= int(self.opt("plan.no")):
+                    said.append(f"Not dropped: step {step['n']} {keeper}")
+                    continue
             if step and not step["done"]:
                 store.close(step, store.DROPPED + (why or "no reason given"), "", "dropped")
                 said.append(f"Dropped step {step['n']}.")
+        change = args.get("edit") if isinstance(args.get("edit"), dict) else None
+        if change and change.get("what"):
+            step = next((s for s in steps if str(s["n"]) == str(change.get("step") or (now or {}).get("n", "")).strip().lstrip("#")), None)
+            if not step or step["done"]:
+                said.append("Not reworded: only an open step can be reworded.")
+            else:
+                with db.conn() as c:
+                    c.execute("UPDATE tasks SET title=? WHERE id=?", (" ".join(str(change["what"]).split())[:400], step["id"]))
+                said.append(f"Step {step['n']} now reads: {step['kind']}: {' '.join(str(change['what']).split())[:200]} (what closes it stays the same: {board.finish(step)})")
+            steps = self.steps()
         add = args.get("add") if isinstance(args.get("add"), list) else [args["add"]] if args.get("add") else []
         allowed, have = self.allowed(), list(steps)
         for i, row in enumerate(add[:planner.MOST], 1):
@@ -340,9 +600,30 @@ class Plan:
                 have = self.steps()
                 said.append(f"Added {kind}: {what[:120]}")
         tasktree.advance(self.lt.goal_id)
-        return "\n".join(said or ["Nothing changed: give add or drop."]) + "\n" + board.plan(self.steps(), self.now())
+        now = self.now()
+        if now:                                       # its answer belongs to the step at hand, so it stays in sight with it
+            store.call(self.lt.goal_id, now["id"], self.chat, self.count() + 1, "change_plan", "", "", "", True, False, "")
+        return "\n".join(said or ["Nothing changed: give add or drop."]) + "\n" + board.plan(self.steps(), now)
+
+    def _deliverable(self, step: dict, steps: list[dict]) -> str:
+        """Why this step may not be dropped ("" = it may): it is what the user asked for in the end."""
+        last = [s for s in steps if not s["done"] and s["sure"] != "dropped" and not s["by_app"]]
+        if step["kind"] in ("write", "change") and (planner.target(self.message) or (last and last[-1]["id"] == step["id"])):
+            return "is what the user asked for in the end. Do it now (it can be the NOW step), then step_done."
+        if step["kind"] == "decide":
+            return "holds the recommendation or decision the user asked for. It needs no tool: call step_done with it, resting each point on a step above."
+        return ""
 
     def _look_again(self, args: dict) -> str:
+        if args.get("step") and not args.get("call"):
+            wanted = str(args["step"]).strip().lstrip("#")
+            step = next((s for s in self.steps() if str(s["n"]) == wanted), None)
+            if not step or not step["done"]:
+                raise ValueError(f"Step {wanted} has no result yet." if step else f"There is no step {wanted}.")
+            now = self.now()
+            if now:
+                store.call(self.lt.goal_id, now["id"], self.chat, self.count() + 1, "look_again", f"step {wanted}", "", "", False, False, "")
+            return board.result(step)
         n = int(re.sub(r"\D", "", str(args.get("call") or "0")) or 0)
         raw = view.raws(self.history).get(n)
         if raw is None:
@@ -374,7 +655,15 @@ class Plan:
     # ---------- the prompt ----------
     def note(self) -> str:
         now = self.now()
-        return board.note(store.message(self.lt.goal_id) if self.mine else self.message, self.steps(), now, store.calls(now["id"]) if now else [], self.tools, self._extra(now), self.mine)
+        nxt = ""
+        if self.pending:
+            nxt = (f"call report for call {workings._span(sorted(self.pending))}: for each, found (yes, partly or no), lines (the lines that show it, such as 12-14) "
+                   "and note (the exact fact: names, paths, numbers). Keep everything you will need later: after the report the full answers are gone. "
+                   "answered: true if that answers the NOW step.")
+        elif self.replan:
+            nxt = self.replan + " change_plan now: how you will get the rest (add a step, or why: what you try next)."
+        return board.note(store.message(self.lt.goal_id) if self.mine else self.message, self.steps(), now, store.calls(now["id"]) if now else [], self.tools,
+                          self._extra(now), self.mine, nxt, self._allowed(now) if self._planned() else "")
 
     def _extra(self, now: dict | None) -> list[str]:
         out = []
@@ -421,7 +710,7 @@ class Plan:
         system = str(self.history[0].get("content") or "") if self.history and self.history[0].get("role") == "system" else ""
         out, bucket = [], memo.open_db(self.lt.file)
         rows = recall.search(bucket, query, self.lt.project_id, skip=system, limit=int(self.opt("plan.memories")), chars=1800)
-        rows = [r for r in rows if r["scope"] in ("global", "project")]
+        rows = [r for r in rows if r["scope"] in ("global", "project") and self._about_step(r, now, query)]
         items.sent(r["id"] for r in rows)
         if rows:
             out.append("Saved memories that may help (check what can have changed; if one helped, name its # in your answer):\n" + "\n".join("- " + items.line(r) + keep.aged(r, self._root()) for r in rows))
@@ -430,6 +719,25 @@ class Plan:
             if earlier:
                 out.append("Looked up in an earlier job (may be out of date):\n" + "\n".join(earlier))
         return out
+
+    def _about_step(self, row: dict, now: dict | None, query: str) -> bool:
+        """A memory goes into a step's note only when it is about that step: a lesson or rule for a tool it uses, or a fact naming a file or
+        folder of the job. Decisions, workflow and preferences stay out (12-18: a git rule and the workflow story confused round 1)."""
+        kind, text = str(row.get("kind") or ""), f"{row.get('value') or ''} {row.get('tool') or ''}".lower()
+        if kind in ("decision", "preference", "workflow", "user", "note"):
+            return False
+        fit = set(kinds.KINDS[now["kind"]][1]) if now else set()
+        if row.get("tool") and row["tool"] in fit | self.used():
+            return True
+        if kind == "lesson":
+            return any(t in text for t in fit | self.used())
+        if now:                                       # a fact on the step's own subject: two or more of its words
+            mine = {w for w in re.findall(r"[a-z][a-z0-9_-]{3,}", now["title"].lower())} - {"find", "that", "this", "with", "what", "which", "from", "into", "they", "them", "their", "make", "sure"}
+            if len(mine & set(re.findall(r"[a-z][a-z0-9_-]{3,}", text))) >= 2:
+                return True
+        names = rails.names(query) | {w.lower() for w in re.findall(r"[\w.-]+\.(?:py|md|json|txt|js|ts|csv|db)\b|\b[\w-]{4,}(?=[\\/])", query)}
+        names |= {p.lower() for p in re.findall(r"\b(?:in|the)\s+([\w-]{4,})\s+(?:folder|project|directory)\b", query, re.I)}
+        return any(n in text for n in names)
 
     def _root(self) -> str:
         return projects.folder(self.lt)
@@ -440,23 +748,59 @@ class Plan:
             note, now = self.note(), self.now()
             if self.ctx and now:
                 limit = int(self.ctx * int(self.opt("plan.raw")) / 100)
-                if view.too_big(messages, self.chat, note, specs, limit, int(limit * 0.6), store.calls(now["id"])):
+                if view.too_big(messages, self.chat, note, specs, limit, int(limit * 0.6), store.calls(now["id"]), self._short()):
                     note = self.note()
-            sent = view.build(messages, self.chat, note)
-            if sent and sent[0].get("role") == "system" and board.ABOUT not in str(sent[0]["content"]):
-                sent[0] = dict(sent[0], content=f"{sent[0]['content']}\n\n{board.ABOUT}")
+            sent = self._make(messages, note)
+            if self.ctx and context_budget.estimate(sent, specs) >= self.ctx * self.lt.cut_at:
+                sent = self._shorten(messages, note, specs, sent)
             if self.ctx and context_budget.estimate(sent, specs) >= self.ctx * self.lt.cut_at:
                 sent = trim(sent, specs)
+            try:
+                self.watch.see(sent, specs, self.steps(), view.raws(self.history), note)
+            except Exception:                         # looking on must never stop the work
+                pass
             return sent
         build.force, build.ending, build.rule = self.force, self.ending, "plan"
         return build
+
+    def _short(self) -> frozenset:
+        """The steps whose result is sent shortened. Once short it stays short, so the prompt's start stays the same."""
+        if not self.mine or self.lt.goal_id is None:
+            return frozenset()
+        try:
+            return frozenset(json.loads(db.get_setting(f"short:{self.lt.goal_id}") or "[]"))
+        except ValueError:
+            return frozenset()
+
+    def _make(self, messages: list, note: str) -> list:
+        sent = view.build(messages, self.chat, note, self._short())
+        if sent and sent[0].get("role") == "system" and board.ABOUT not in str(sent[0]["content"]):
+            sent[0] = dict(sent[0], content=f"{sent[0]['content']}\n\n{board.ABOUT}")
+        return sent
+
+    def _shorten(self, messages: list, note: str, specs: list, sent: list) -> list:
+        """Too full: the older half of the full results is cut down, oldest first, until there is room again. Nothing is dropped."""
+        goal = self.ctx * max(self.lt.cut_at - 0.15, 0.3)
+        while context_budget.estimate(sent, specs) >= goal:
+            full = [s["id"] for s in self.steps() if s["done"] and s["sure"] != "dropped" and s["id"] not in self._short() and len(s["answer"]) > board.SHORT]
+            if not full:
+                break
+            short = sorted(self._short() | set(full[:max(1, len(full) // 2)]))
+            db.set_setting(f"short:{self.lt.goal_id}", json.dumps(short))
+            sent = self._make(messages, note)
+        return sent
+
+    def workings(self) -> dict | None:
+        """What the app did before the last model call, for the chat (None when the switch is off or nothing to say)."""
+        card = self.watch.take()
+        return card if card and self.opt("show.workings") is not False else None
 
     def force(self) -> dict | str | None:
         """What the next answer must be: a call to this one tool, or (when several fit) any tool call. None = free."""
         tool, self._force = self._force, ""
         if not tool or tool not in self.tools | OWN or self.opt("plan.force") is not True:
             return None
-        return {"type": "function", "function": {"name": tool}} if tool in kinds.WEB else "required"
+        return {"type": "function", "function": {"name": tool}} if tool in kinds.WEB | {"report", "change_plan"} else "required"
 
     # ---------- the model wants to stop ----------
     def ending(self, text: str) -> tuple[str, str]:
@@ -502,8 +846,17 @@ class Plan:
             if not self._provable(step) or (step["kind"] == "decide" and any(not s["done"] for s in earlier)) or step["kind"] == "ask":
                 continue
             calls = store.calls(step["id"])
+            if self.pending or step["kind"] == "check":
+                continue                              # unreported answers stay open; checks are ticked only by a real run
+            if step["kind"] in ("find", "understand", "web") and self._planned():
+                kept = [c for c in calls if c.get("found") in ("yes", "partly")]
+                if not kept or any(c["tool"] in rails.REPORT and c["ok"] and c.get("kept") is None for c in calls):
+                    continue                          # its answer is what was kept, never the closing words
+                self.close(step, "\n".join(f"call {c['number']} {c['tool']} {c['what']}: {c['kept']}" for c in kept), "", "high", by_app=True)
+                continue
             if step["kind"] in ("change", "write"):
-                answer = self._did(step) or text[:600]
+                edits = [c["kept"] for c in calls if c.get("found") == "edit" and c["ok"]]
+                answer = "\n".join(edits) or self._did(step) or text[:600]
             else:
                 wanted = alike.parts(step["title"])
                 lines = [x.strip() for x in re.split(r"\n+", text) if len(x.strip()) > 20]
@@ -522,7 +875,9 @@ class Plan:
         if self.sealed or not self.finished() or getattr(self.lt, "no_save", False) or not self.ask:
             return ""
         self.sealed = True
-        return keep.after(self.base, self.lt, self.steps(), self.ask, self.opt, self._root())
+        ended = keep.outcome(self.base, self.lt, self.steps(), store.kept(self.lt.goal_id))
+        more = keep.after(self.base, self.lt, self.steps(), self.ask, self.opt, self._root())
+        return "\n".join(x for x in (ended, more) if x)
 
 
 __all__ = ["OWN", "Plan", "db", "tasks"]

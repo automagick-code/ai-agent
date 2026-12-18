@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 
 from .. import context_budget
-from . import board, proof, store
+from . import board, proof, rails, store
 
 PUT_AWAY = "[put away to save space: {what}.{gist} look_again with call {n} shows it.]"
 
@@ -44,7 +44,7 @@ def _app(m: dict) -> bool:
     return m.get("role") == "user" and str(m.get("content", "")).startswith(("[check]", board.APP))
 
 
-def build(history: list, chat: str, note: str) -> list:
+def build(history: list, chat: str, note: str, short=frozenset()) -> list:
     noted, groups = store.of_chat(chat), _groups(history)
     last_tool = max((i for i, g in enumerate(groups) if g["calls"]), default=-1)
     last_user = max((i for i, g in enumerate(groups) if g["messages"][0].get("role") == "user" and not _app(g["messages"][0])), default=-1)
@@ -52,6 +52,10 @@ def build(history: list, chat: str, note: str) -> list:
     done = {s["id"]: s for goal in {c["goal_id"] for c in noted.values() if c["goal_id"]} for s in store.steps(goal) if s["done"] and s["id"] in ids}
     shown: set[int] = set()
     out: list[dict] = []
+    def idle(m: dict) -> bool:                        # a refused call, or a report that had nothing to report
+        text = str(m.get("content") or "")[:200]
+        return m.get("role") == "tool" and (": NOT RUN]" in text.split("\n", 1)[0] or "Nothing is waiting for a report" in text or "Nothing to report" in text)
+    last_good = max((i for i, g in enumerate(groups) if g["calls"] and any(not idle(m) for m in g["messages"][1:])), default=-1)
     before = None                                     # a call without a note belongs to the step of the call before it
     for i, g in enumerate(groups):
         first = g["messages"][0]
@@ -67,20 +71,25 @@ def build(history: list, chat: str, note: str) -> list:
         steps = []
         for n in g["calls"]:
             row = noted.get(n)
-            before = row["task_id"] if row else before
-            steps.append(before)
+            if row:
+                before = row["task_id"]
+            steps.append(before if row or before not in done else None)     # a refused call after a closed step belongs to the open one
         for step in dict.fromkeys(steps):
             if step in done and step not in shown:
                 shown.add(step)
-                text = board.result(done[step])
+                text = board.result(done[step], step in short)
                 if text:
                     out.append({"role": "user", "content": text})
         if steps and all(s in done or (s is None and i < last_user) for s in steps):
             continue
+        if i < last_good and all(idle(m) for m in g["messages"][1:]):
+            continue                                  # done with: what still matters is in the note
         messages = []
         for m, n in zip(g["messages"], [None, *g["calls"]]):
             row = noted.get(n) if n else None
-            if row and row["folded"] and len(str(m.get("content") or "")) > 700:
+            if row and row.get("kept") is not None:     # reported: only what was kept stays
+                m = dict(m, content=f"[call {n} {row['tool']} {row['what']}: {rails.LABEL.get(row.get('found') or '', 'kept')}]\n{row['kept']}")
+            elif row and row["folded"] and len(str(m.get("content") or "")) > 700:
                 m = dict(m, content=PUT_AWAY.format(what=f"{row['tool']} {row['what']}".strip(), n=n, gist=f" It showed: {row['gist']}." if row["gist"] else ""))
             elif n and not row and i < last_user and len(str(m.get("content") or "")) > 700:
                 m = dict(m, content=str(m["content"])[:300] + f"\n[older answer, shortened. look_again with call {n} shows it.]")
@@ -89,9 +98,9 @@ def build(history: list, chat: str, note: str) -> list:
     return out + ([{"role": "user", "content": note}] if note else [])
 
 
-def too_big(history: list, chat: str, note: str, specs: list, limit: int, goal: int, current: list[dict]) -> bool:
+def too_big(history: list, chat: str, note: str, specs: list, limit: int, goal: int, current: list[dict], short=frozenset()) -> bool:
     """The open step alone fills too much: its oldest answers are put away, newest last. True when something was."""
-    size = context_budget.estimate(build(history, chat, note), specs)
+    size = context_budget.estimate(build(history, chat, note, short), specs)
     if size <= limit:
         return False
     all_raw, numbers = raws(history), []

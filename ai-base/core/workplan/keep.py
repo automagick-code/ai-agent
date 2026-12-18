@@ -52,7 +52,8 @@ def before(step: dict, goal_id) -> list[str]:
         return []
     with db.conn() as c:
         rows = c.execute("SELECT t.title, t.completed_at, s.kind, s.answer FROM wp_steps s JOIN tasks t ON t.id=s.task_id JOIN goals g ON g.id=t.goal_id WHERE t.status='done' AND "
-                         "s.sure IN ('high','medium') AND s.kind IN ('web','find','understand','check') AND t.goal_id!=? AND g.project_id=(SELECT project_id FROM goals WHERE id=?) ORDER BY t.id DESC LIMIT 400",
+                         "s.sure IN ('high','medium') AND s.kind IN ('web','find','understand','check') AND t.goal_id!=? AND g.project_id=(SELECT project_id FROM goals WHERE id=?) "
+                         "AND EXISTS (SELECT 1 FROM tasks o WHERE o.goal_id=t.goal_id AND o.status!='done') ORDER BY t.id DESC LIMIT 400",
                          (goal_id or 0, goal_id or 0)).fetchall()
     mine, found = alike.parts(step["title"]), []
     for r in rows:
@@ -132,4 +133,26 @@ def after(base: Path, job, steps: list[dict], ask, opt, root: str) -> str:
     return "\n".join(done)
 
 
-__all__ = ["after", "aged", "before", "candidates", "events", "quoted", "save_wish", "tasks", "wishes"]
+def outcome(base: Path, job, steps: list[dict], kept: list[dict]) -> str:
+    """One short note of how a finished job ended, written by the app from what really happened (no model). Later jobs find it by search;
+    the details of the job are not handed on (12-18: round 1's "all fixed" confused the next run after the files were reset)."""
+    changed = list(dict.fromkeys(re.sub(r"^(?:changed|wrote) ", "", c["kept"].splitlines()[0]).split(" (")[0] for c in kept if c.get("found") == "edit" and c["ok"]))
+    runs = [c for c in kept if c.get("found") == "run"]
+    last = runs[-1]["kept"].splitlines() if runs else []
+    ran = next((l.strip() for l in last if re.match(r"Ran \d+", l.strip())), "")
+    status = next((l.strip() for l in reversed(last) if re.match(r"(?:OK\b|FAILED)", l.strip())), "")
+    said = " ".join(x for x in (ran.split(" in ")[0], status) if x) or (last[0] if last else "")
+    changed = ["/".join(re.split(r"[\\/]", c)[-3:]) for c in changed]
+    if not changed and not runs:
+        return ""
+    text = (f"Job of {datetime.date.today().isoformat()}: {' '.join(str(job.title).split())[:200]}. "
+            + (f"Changed: {', '.join(changed[:6])}. " if changed else "Nothing was changed. ")
+            + (f"Last run: {said.strip()[:120]}." if said else ""))
+    try:
+        return items.apply(base, {"op": "add", "type": "fact", "text": text[:600], "keep": "project", "source": f"job {job.goal_id} (written by the app)",
+                                  "evidence": said[:200] or "the job's steps", "sure": "high"}, job.goal_id, items.keep_both).splitlines()[0] + " " + text
+    except Exception:
+        return ""
+
+
+__all__ = ["after", "outcome", "aged", "before", "candidates", "events", "quoted", "save_wish", "tasks", "wishes"]

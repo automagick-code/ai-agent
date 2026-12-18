@@ -14,6 +14,8 @@ _VERB = re.compile(rf"\b({_WORK})\b", re.I)
 _LISTED = re.compile(r"(?m)^\s*(?:\d+[.)]|[-*•])\s+\S")
 _TARGET = re.compile(r"\b(?:write|save|put|store|export|document)\b[^.\n]{0,60}?\b(?:to|in|into|as)\s+[`\"']?([\w./\\:\-]+\.[A-Za-z]\w{0,4})\b", re.I)
 _NO_CODE = re.compile(r"\b(?:do\s*n[o']?t|dont|never|without)\s+(?:you\s+)?(?:chang|edit|touch|modif|fix|alter)\w*\s+(?:any\s+|the\s+|my\s+)*(code|files?|anything|nothing)\b", re.I)
+_FIX = re.compile(r"\b(?:fix|repair|change|edit|update|add|remove|delete|rename|implement|build|refactor|replace|make (?:it|them|the|all|every|sure)\b[^.]{0,40}\b(?:pass|work))\b", re.I)
+_TESTS = re.compile(r"\btests?\b|\bpass(?:es|ing)?\b|\bunittest|\bpytest", re.I)
 _NOTHING = re.compile(r"\b(?:change nothing|don'?t (?:fix|change) (?:anything|it)|do not (?:fix|change) (?:anything|it)|read[- ]only)\b", re.I)
 
 SYSTEM = ("You split the job of a local agent into steps. The agent does them one at a time and forgets the raw material after each step; only the step's result stays. "
@@ -95,6 +97,11 @@ def tidy(rows, message: str, allowed: list[str], have: list[dict] = ()) -> list[
             kind = next((k for k in ("find", "check", "decide") if k in allowed), "decide")
         if not twin(kind, what, [*have, *out]):
             out.append({"kind": kind, "title": what[:400]})
+    if _FIX.search(message) and not hands_off(message) and "change" in allowed and (out or have) and not any(s["kind"] in ("change", "write") for s in [*have, *out]):
+        out.append({"kind": "change", "title": "Make the fix or change the user asked for (see JOB), resting on what the steps above found"})
+    last = max((i for i, s in enumerate(out) if s["kind"] == "change"), default=-1)
+    if last >= 0 and _TESTS.search(message) and "check" in allowed and not any(s["kind"] == "check" for s in out[last:]):
+        out.append({"kind": "check", "title": "Run the tests and confirm they all pass after the change"})
     file = target(message)
     if file and "write" in allowed and not any(s["kind"] in ("write", "change") for s in [*have, *out]) and (out or have):
         out.append({"kind": "write", "title": f"Write the result to {file}"})

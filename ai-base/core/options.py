@@ -122,6 +122,9 @@ GROUPS = [
         _b("plan.on", "Plan mode", "The app splits a job into steps, wants a goal for every tool call, copies the proof itself, ticks off what is done and sends only what the current step needs. "
            "Off = the older way, with the task list and the settings of the next group. Best in a new chat.", True),
         _b("plan.force", "Make it use the right tool", "When a step needs a tool that was not used, or the model says a tool is down without trying it, its next answer must be that tool call.", True),
+        _b("show.workings", "Show workings", "Before each model call, a line in the chat: prompt size, steps closed or added, memories put in, tool answers that left the prompt. "
+           "The full prompt of each call is kept in config/prompts.", True),
+        _b("plan.numbers", "Check numbers", "Numbers in a step's answer or in a file it writes must stand in a tool answer. Others are pointed out once.", True),
         _n("plan.no", "How often it may be sent back", "A step without proof is sent back this often. After that it is closed as \"not verified\", so nothing can get stuck.", 2, 0, 10, "times"),
         _n("plan.raw", "Room for the current step", "When one step fills more than this much of the context, its oldest tool answers are put away. The model can look at them again.", 45, 10, 80, "%"),
         _n("plan.answer", "Length of a step's result", "What is kept of a finished step, besides the copied proof.", 3000, 300, 20000, "characters"),

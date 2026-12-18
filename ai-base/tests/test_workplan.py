@@ -58,7 +58,7 @@ class World(unittest.TestCase):
                     calls[i] = {"id": f"c{len(self.sent)}_{i}", "name": name, "arguments": json.dumps(args)}
 
         self.chat.append({"role": "user", "content": message})
-        with mock.patch.object(agent_loop, "_turn", turn), mock.patch.object(usage, "context_size", lambda p: 100000), \
+        with mock.patch.object(agent_loop, "_turn", turn), mock.patch.object(usage, "context_size", lambda p: getattr(self, "ctx", 100000)), \
                 mock.patch.object(closing, "asker", lambda port: self.ask), mock.patch.object(agent_web, "search", lambda q, opt=None: web), mock.patch.object(agent_web, "fetch", lambda u, browser=False: web):
             events = list(api_agent.run(self.app, 1, list(self.chat), None, "chat1"))
         self.left = list(turns)
@@ -153,7 +153,7 @@ class NoShortcuts(World):
         self.assertIn("NOT RUN", tool)
         self.assertIn("web_search", tool)
         self.assertEqual(self.sent[1]["tool_choice"]["function"]["name"], "web_search")
-        self.assertNotIn("tool_choice", self.sent[2])
+        self.assertEqual(self.sent[2]["tool_choice"]["function"]["name"], "report")      # what it looked at must be reported first
         self.assertNotIn("275", self.plan()[0]["answer"])
 
     def test_it_never_gets_stuck(self):
@@ -168,46 +168,54 @@ class NoShortcuts(World):
         path = str(self.root / "docs" / "MEANING.md")
         self.say(JOB, [("write_file", {"goal": "doc", "path": path, "content": "I could not reach the web in this environment, so these are from memory."})],
                  [("web_search", {"goal": "sizes", "query": "x"})],
+                 [("report", {"results": [{"call": 2, "found": "yes", "lines": "3", "note": "BGE small Q8 is 36.7 MB"}]})],
                  [("write_file", {"goal": "doc", "path": path, "content": "BGE small is 36.7 MB."})], "Done.")
         self.assertIn("was never called", [m for m in self.sent[1]["messages"] if m["role"] == "tool"][-1]["content"])
         self.assertEqual((self.root / "docs" / "MEANING.md").read_text(encoding="utf-8"), "BGE small is 36.7 MB.")
 
     def test_a_made_up_web_failure_is_caught_in_the_last_words(self):
         self.steps = [STEPS[0]]
-        self.say(LOOK, [("read_file", {"goal": "g", "path": str(self.root / "search.py")})], "The web tools were unavailable, so this is from memory.",
-                 [("web_search", {"goal": "sizes", "query": "x"})], "BGE small is 36.7 MB.")
+        self.say(LOOK, [("read_file", {"goal": "g", "path": str(self.root / "search.py")})], [('report', {'results': [{'call': 1, 'found': 'yes', 'lines': '2-3', 'note': 'search() ranks with BM25'}], 'answered': True})], "The web tools were unavailable, so this is from memory.",
+                 [("web_search", {"goal": "sizes", "query": "x"})], [('report', {'results': [{'call': 3, 'found': 'yes', 'lines': '3', 'note': 'BGE small Q8 is 36.7 MB'}], 'answered': True})], "BGE small is 36.7 MB.")
         self.assertEqual(self.left, [])
 
     def test_stopping_early_is_pointed_out_then_the_user_is_told(self):
         self.steps = STEPS[:2]
-        said = self.say(LOOK, [("read_file", {"goal": "g", "path": str(self.root / "search.py")})], "search.py ranks with BM25 in search().", "All done.", "All done, really.")
+        said = self.say(LOOK, [("read_file", {"goal": "g", "path": str(self.root / "search.py")})], [('report', {'results': [{'call': 1, 'found': 'yes', 'lines': '2-3', 'note': 'search() ranks with BM25'}], 'answered': True})], "search.py ranks with BM25 in search().", "All done.", "All done, really.")
         self.assertIn("Not finished: step 2", said)
         self.assertIn("continue", said)
-        self.assertEqual(self.sent[2]["tool_choice"]["function"]["name"], "web_search")
+        self.assertEqual(self.sent[3]["tool_choice"]["function"]["name"], "web_search")
         self.assertTrue(self.plan()[0]["done"])
-        self.say("continue", [("web_search", {"goal": "sizes", "query": "x"})], "BGE small Q8 is 36.7 MB.")
+        self.say("continue", [("web_search", {"goal": "sizes", "query": "x"})], [('report', {'results': [{'call': 3, 'found': 'yes', 'lines': '3', 'note': 'BGE small Q8 is 36.7 MB'}], 'answered': True})], "BGE small Q8 is 36.7 MB.")
         self.assertTrue(all(s["done"] for s in self.plan()))
 
     def test_code_stays_untouched_when_the_user_said_so(self):
         self.steps = [STEPS[0]]
         before = (self.root / "search.py").read_text(encoding="utf-8")
         self.say(LOOK, [("edit_file", {"goal": "g", "path": str(self.root / "search.py"), "old_text": "BM25", "new_text": "x"})],
-                 [("read_file", {"goal": "g", "path": str(self.root / "search.py")})], "It ranks with BM25 in search.")
+                 [("read_file", {"goal": "g", "path": str(self.root / "search.py")})], [('report', {'results': [{'call': 2, 'found': 'yes', 'lines': '2-3', 'note': 'search() ranks with BM25'}], 'answered': True})], "It ranks with BM25 in search.")
         self.assertEqual((self.root / "search.py").read_text(encoding="utf-8"), before)
 
     def test_a_change_needs_a_place_in_the_plan(self):
         self.steps = [("understand", "Find out why the ranking in search.py is wrong")]
         edit = ("edit_file", {"goal": "fix it", "path": str(self.root / "search.py"), "old_text": "sorted(words)", "new_text": "sorted(set(words))"})
         self.say("Look into search.py and find out why the ranking is wrong, then tell me.", [("read_file", {"goal": "see it", "path": str(self.root / "search.py")}), edit],
-                 [("change_plan", {"add": ["change: remove doubles in rank() of search.py"], "why": "asked for"})], [edit], "rank() in search.py sorted doubles; changed.")
-        self.assertIn("no step that changes files", self.text(1))
+                 [("report", {"results": [{"call": 1, "found": "yes", "lines": "6-7", "note": "rank() returns sorted(words), doubles stay"}]})],
+                 [("change_plan", {"add": ["change: remove doubles in rank() of search.py"], "why": "asked for"})],
+                 [("step_done", {"answer": "rank() keeps doubles: return sorted(words)."})], [edit],
+                 [("step_done", {"answer": "rank() now returns sorted(set(words))."})], "rank() in search.py sorted doubles; changed.")
+        self.assertIn("Files are changed only in a change step", self.text(1))
         self.assertEqual([s["kind"] for s in self.plan()], ["understand", "change"])
+        self.assertIn("sorted(set(words))", (self.root / "search.py").read_text(encoding="utf-8"))
 
 
     def test_asking_may_i_go_on_is_not_a_question(self):
         self.steps = STEPS[:2]
-        self.say(LOOK, [("read_file", {"goal": "g", "path": str(self.root / "search.py")})], "search.py ranks with BM25 in search(). Shall I continue with the next step?",
-                 [("web_search", {"goal": "sizes", "query": "x"})], "BGE small Q8 is 36.7 MB.")
+        self.say(LOOK, [("read_file", {"goal": "g", "path": str(self.root / "search.py")})],
+                 [("report", {"results": [{"call": 1, "found": "yes", "lines": "2-3", "note": "search() ranks with BM25"}], "answered": True})],
+                 "search.py ranks with BM25 in search(). Shall I continue with the next step?",
+                 [("web_search", {"goal": "sizes", "query": "x"})],
+                 [("report", {"results": [{"call": 3, "found": "yes", "lines": "3", "note": "BGE small Q8 is 36.7 MB"}], "answered": True})], "BGE small Q8 is 36.7 MB.")
         self.assertTrue(all(s["done"] for s in self.plan()))
 
 
@@ -240,19 +248,20 @@ class SmallThings(World):
 
     def test_the_same_look_twice_is_not_run(self):
         read = ("read_file", {"goal": "a", "path": str(self.root / "search.py")})
-        self.say("what does search.py do?", [read], [("read_file", {"goal": "again", "path": str(self.root / "search.py")})], "Ranks with BM25.")
+        self.say("what does search.py do?", [read], [("report", {"results": [{"call": 1, "found": "yes", "lines": "1-3", "note": "search() ranks with BM25"}]})],
+                 [("read_file", {"goal": "again", "path": str(self.root / "search.py")})], "Ranks with BM25.")
         self.assertIn("You already did exactly this: call 1", self.text())
 
     def test_an_old_answer_can_be_looked_at_again(self):
         self.steps = STEPS[:2]
         self.say(LOOK, [("read_file", {"goal": "g", "path": str(self.root / "search.py")})], [("step_done", {"answer": "BM25 in search()", "proof": "call 1: 2"})],
-                 [("look_again", {"call": 1, "lines": "6-7"})], [("web_search", {"goal": "x", "query": "x"})], "BGE small is 36.7 MB.")
+                 [("look_again", {"call": 1, "lines": "6-7"})], [("web_search", {"goal": "x", "query": "x"})], [('report', {'results': [{'call': 4, 'found': 'yes', 'lines': '3', 'note': 'BGE small Q8 is 36.7 MB'}], 'answered': True})], "BGE small is 36.7 MB.")
         self.assertIn("return sorted(words)", self.text(3))
 
     def test_a_question_to_the_user_waits_for_the_answer(self):
         self.steps = [("ask", "Which folder is meant"), ("find", "Where rank is defined")]
         self.say("Find rank in the right folder and report where it is defined, then list the callers.", "Which folder do you mean?")
-        self.say("the main one", [("search_files", {"goal": "rank", "text": "def rank", "path": str(self.root)})], "rank is defined in search.py line 6.")
+        self.say("the main one", [("search_files", {"goal": "rank", "text": "def rank", "path": str(self.root)})], [('report', {'results': [{'call': 1, 'found': 'yes', 'lines': '6', 'note': 'rank is defined in search.py line 6'}], 'answered': True})], "rank is defined in search.py line 6.")
         steps = self.plan()
         self.assertIn("the main one", steps[0]["answer"])
         self.assertTrue(steps[1]["done"])
@@ -292,7 +301,7 @@ class LongTerm(World):
     def test_one_good_result_is_kept_after_the_job(self):
         self.steps, self.keep = STEPS[:2], [{"step": 1, "text": "search() in search.py ranks with BM25 through rank()."}]
         self.say(LOOK, [("read_file", {"goal": "g", "path": str(self.root / "search.py")})], [("step_done", {"answer": "search() in search.py ranks with BM25 through rank().", "proof": "call 1: 2-3"})],
-                 [("web_search", {"goal": "x", "query": "x"})], "BGE small is 36.7 MB.")
+                 [("web_search", {"goal": "x", "query": "x"})], [('report', {'results': [{'call': 3, 'found': 'yes', 'lines': '3', 'note': 'BGE small Q8 is 36.7 MB'}], 'answered': True})], "BGE small is 36.7 MB.")
         with db.conn() as c:
             row = dict(c.execute("SELECT * FROM memories WHERE kind='project_fact'").fetchone())
         self.assertEqual(row["confidence"], 0.95)
@@ -304,16 +313,16 @@ class LongTerm(World):
         self.steps = STEPS[:2]
         self.keep = [{"step": 1, "text": "The web tools are not available in this environment, use memory."}]
         self.say(LOOK, [("read_file", {"goal": "g", "path": str(self.root / "search.py")})], [("step_done", {"answer": "search() ranks with BM25 via rank().", "proof": "call 1: 2-3"})],
-                 [("web_search", {"goal": "x", "query": "x"})], "BGE small is 36.7 MB.")
+                 [("web_search", {"goal": "x", "query": "x"})], [('report', {'results': [{'call': 3, 'found': 'yes', 'lines': '3', 'note': 'BGE small Q8 is 36.7 MB'}], 'answered': True})], "BGE small is 36.7 MB.")
         with db.conn() as c:
             self.assertIsNone(c.execute("SELECT * FROM memories WHERE kind='project_fact'").fetchone())
 
-    def test_a_later_job_is_told_what_was_found_before(self):
+    def test_a_finished_job_hands_on_no_details(self):
         self.steps = STEPS[:1]
         self.say(LOOK, [("read_file", {"goal": "g", "path": str(self.root / "search.py")})], [("step_done", {"answer": "BM25 through rank().", "proof": "call 1: 2"})], "Done.")
         self.chat = []
         self.say(LOOK, [("read_file", {"goal": "g", "path": str(self.root / "search.py")})], [("step_done", {"answer": "BM25 through rank().", "proof": "call 1: 2"})], "Done.")
-        self.assertIn("Looked up in an earlier job", self.text(-3))
+        self.assertNotIn("Looked up in an earlier job", self.text(-3))      # 12-18: a finished job's details confused the next one
 
 
 class ByMeaning(World):

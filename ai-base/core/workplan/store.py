@@ -19,6 +19,10 @@ def open_db() -> None:
         c.execute("CREATE TABLE IF NOT EXISTS wp_calls (id INTEGER PRIMARY KEY, goal_id INTEGER, task_id INTEGER, chat TEXT, number INTEGER, tool TEXT, what TEXT, sig TEXT, "
                   "goal TEXT, ok INTEGER, changed INTEGER DEFAULT 0, gist TEXT, folded INTEGER DEFAULT 0, created_at TEXT)")
         c.execute("CREATE INDEX IF NOT EXISTS wp_calls_chat ON wp_calls (chat, number)")
+        have = {r[1] for r in c.execute("PRAGMA table_info(wp_calls)")}
+        for column in ("found", "kept"):              # the rails (12-17): what was reported, and what is kept of the answer
+            if column not in have:
+                c.execute(f"ALTER TABLE wp_calls ADD COLUMN {column} TEXT")
 
 
 # ---------- jobs ----------
@@ -88,6 +92,11 @@ def call(goal_id, task_id, chat: str, number: int, tool: str, what: str, sig: st
                   (goal_id, task_id, chat, number, tool, what[:300], sig, goal[:300], int(ok), int(changed), gist[:600], db.now()))
 
 
+def job_calls(goal_id) -> list[dict]:
+    with db.conn() as c:
+        return [dict(r) for r in c.execute("SELECT * FROM wp_calls WHERE goal_id=? ORDER BY number", (goal_id,))]
+
+
 def calls(task_id) -> list[dict]:
     with db.conn() as c:
         return [dict(r) for r in c.execute("SELECT * FROM wp_calls WHERE task_id=? ORDER BY number", (task_id,))]
@@ -96,6 +105,18 @@ def calls(task_id) -> list[dict]:
 def of_chat(chat: str) -> dict[int, dict]:
     with db.conn() as c:
         return {r["number"]: dict(r) for r in c.execute("SELECT * FROM wp_calls WHERE chat=? ORDER BY id", (chat,))}
+
+
+def keep(chat: str, number: int, found: str, text: str) -> None:
+    """What stays of a tool answer once it was reported (or kept by the app). The full answer is not sent again."""
+    with db.conn() as c:
+        c.execute("UPDATE wp_calls SET found=?, kept=? WHERE chat=? AND number=?", (found, text[:4000], chat, number))
+
+
+def kept(goal_id) -> list[dict]:
+    """Every call of a job with what was kept of it, in order."""
+    with db.conn() as c:
+        return [dict(r) for r in c.execute("SELECT * FROM wp_calls WHERE goal_id=? AND kept IS NOT NULL ORDER BY number", (goal_id,))]
 
 
 def fold(chat: str, numbers) -> None:

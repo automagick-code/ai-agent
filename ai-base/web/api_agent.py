@@ -224,6 +224,9 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
                 elif ev.get("type") == "content":
                     said += ev.get("text", "")
                 yield ev
+                card = plan.workings() if plan else None
+                if card:
+                    yield card
                 if ev.get("type") == "tool" and ev.get("name") in agent_loop.CHANGES | {"run_command", "tool", "undo"} and changes.event():
                     yield changes.event()
             ageing.used(app.base, said) if plan else None

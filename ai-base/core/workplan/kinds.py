@@ -18,11 +18,11 @@ KINDS = {
     "understand": ("find out how code or a text works", ("code", "read_file", "search_files"),
                    "code (op map, trace, show, callers) shows how it hangs together; then read_file what you rely on."),
     "change": ("change code, files or settings", ("edit_file", "write_file", "run_command"),
-               "Read the part first, change it with edit_file, look at its answer."),
+               "Change it with edit_file, using the exact lines kept above. Then run the check: the app keeps what changed (before and after)."),
     "write": ("write a document or a new file", ("write_file", "edit_file"),
               "Write only what the results of the steps above say. Give the source for facts. What was not found, say so."),
     "check": ("run or test something and see what happens", ("run_command", "tool", "code"),
-              "Run it and report what it really printed."),
+              "Run it. The app keeps what it printed and ticks the step."),
     "ask": ("only the user can answer it", (), "Ask the user in one or two short sentences, then stop."),
     "decide": ("weigh the results and decide or recommend", (), "No tool needed. Rest every point on a result above."),
 }
