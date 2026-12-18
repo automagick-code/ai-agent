@@ -10,7 +10,7 @@ from . import figures, proof
 
 REPORT = {"list_folder", "read_file", "search_files", "find_files", "query_database", "code", "read_clipboard", "web_search", "web_fetch"}
 FOUND = ("yes", "partly", "no")
-LABEL = {"yes": "found, kept", "partly": "partly found, kept", "no": "nothing valid found", "run": "kept by the app", "edit": "kept by the app",
+LABEL = {"whole": "kept whole by the app", "yes": "found, kept", "partly": "partly found, kept", "no": "nothing valid found", "run": "kept by the app", "edit": "kept by the app",
          "fail": "failed", "step": "kept in the step result"}
 _RUN = re.compile(r"^(?:FAIL|ERROR):|\b\w*(?:Error|Exception)\b|^Ran \d+ tests?|^OK\b|^FAILED\b|exit code|\b\d+ (?:passed|failed)\b|^Traceback", re.I)
 _EMPTY = re.compile(r"\bno matches\b|\bnot found\b|\bno such\b|\bdoes not exist\b|\(empty\)", re.I)
@@ -36,6 +36,19 @@ def edit_note(name: str, args: dict, ok: bool, raw: str) -> str:
         text = str(args.get("content") or "")
         return f"wrote {path} ({len(text)} characters, {text.count(chr(10)) + 1} lines); starts: {' '.join(text.split())[:200]}"
     return f"{name} {path}: done"
+
+
+def short(raw: str) -> str:
+    """The answer itself when it is short enough to keep whole (a listing, a small file): the app keeps it, no report needed.
+    What the app added under it (a code map, a lesson) does not count, and is not kept."""
+    body = re.split(r"\n\s*\[app note\]", proof.body(raw), 1)[0].strip()
+    return body if len(body) <= 1500 and body.count("\n") <= 40 else ""
+
+
+def empty(body: str) -> bool:
+    """A short answer that only says nothing was found."""
+    rest = re.sub(r"\[[^\]]*\]", "", str(body or "")).strip()
+    return bool(rest) and len(rest) <= 300 and bool(re.match(r"(?:no matches|nothing found|not found|\(empty\)|no such|no files?|0 found)", rest, re.I))
 
 
 def testlike(kept: str) -> bool:
@@ -81,12 +94,19 @@ def check(number: int, entry: dict, raw: str, goal: str, what: str, others: list
                 return found, "", f"call {number}: you said nothing was found, but its answer has \"{line}\", which looks like the {name} you were looking for. Look at it again."
         return found, f"looked for: {goal or what}. Ran {what}: nothing valid found." + (f" {note}" if note else ""), ""
     rows, spec = proof.table(raw), str(entry.get("lines") or "").strip()
+    if spec and not re.fullmatch(r"[\d\s,;\-–and]*", spec) and re.search(r"\blines?\s*\d", spec, re.I) and not re.search(r"[`\"']", spec):
+        spec = ", ".join(re.findall(r"\d+\s*[-–]\s*\d+|\d+", spec.split("line", 1)[1]))      # "test_books.py lines 1-19" -> "1-19"
     wanted = [x for _c, lines, _q in proof.refs("lines " + spec, set()) for x in lines] if re.fullmatch(r"[\d\s,;\-–and]*", spec) else []
-    if spec and not wanted and not re.fullmatch(r"[\d\s,;\-–and]*", spec):          # a piece of the text: the lines that hold it
-        piece = spec.strip("\"'`“” ").lower()
-        wanted = [n for n, line in rows.items() if piece and piece in line.lower()][:6]
-        if not wanted:
+    body = proof.body(raw).strip()
+    short = len(body) <= 1500 and body.count("\n") <= 40           # a listing or a short answer: kept whole, no pointing needed
+    if spec and not wanted and not re.fullmatch(r"[\d\s,;\-–and]*", spec):          # pieces of the text: the lines that hold them
+        pieces = [p.strip("\"'`“” ").lower() for p in re.split(r"\n|\s\|\s|,\s*", spec) if len(p.strip("\"'`“” ")) >= 3]
+        pieces = [p for p in pieces if not re.fullmatch(r"\[\d+ found\.?\]", p)]
+        wanted = sorted({n for p in pieces for n, line in rows.items() if p in line.lower()})[:40]
+        if not wanted and not short:
             return found, "", f"call {number}: \"{spec[:80]}\" is not in its answer. Give line numbers (such as 12-14) or a piece copied exactly."
+    if short and found in ("yes", "partly"):
+        wanted = sorted(rows)[:40]
     copied = [f"  {x}| {rows[x].split('| ', 1)[-1] if re.match(r'\s*\d+\|', rows[x]) else rows[x]}".rstrip() for x in wanted if x in rows][:40]
     if wanted and not copied:
         have = sorted(rows)

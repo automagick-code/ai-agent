@@ -113,6 +113,7 @@ def run(command: str, cwd: Path, timeout: float | None = None, opt=None, env: di
     out, shell = folder / "out.txt", choose(command, opt("run.shell"))
     start, plain = _build(command, shell, folder) if WINDOWS else (command, True)
     with out.open("wb") as screen:
+        before = procs.pids()
         process = subprocess.Popen(start, shell=plain, cwd=cwd, env=environment(opt, env, path), stdin=subprocess.DEVNULL, stdout=screen,
                                    stderr=subprocess.STDOUT, start_new_session=not WINDOWS, creationflags=procs.QUIET)
     jobkill.attach(process)                       # nothing stays behind when the app ends
@@ -124,7 +125,7 @@ def run(command: str, cwd: Path, timeout: float | None = None, opt=None, env: di
             return _keep(process, command, out, opt, f"It runs in the background{ran}.")
         if spent >= look:
             look += 2
-            shown = procs.windows(procs.family(process.pid))
+            shown = procs.windows(procs.family(process.pid, before))
             if shown:
                 return _keep(process, command, out, opt, f"It opened a window and is still running{ran}. Nobody is there to click. The window says: " + "; ".join(shown))
         if spent >= timeout:
@@ -133,7 +134,7 @@ def run(command: str, cwd: Path, timeout: float | None = None, opt=None, env: di
                              f"{opt('run.most')}). If it should go on while you work: background true.\n{_read(out, opt)}")
         time.sleep(0.05 if spent < 2 else 0.25)
     text, code = _read(out, opt), process.returncode
-    left = procs.family(process.pid)
+    left = procs.family(process.pid, before)
     left.pop(process.pid, None)
     if left:
         shown = procs.windows(left)

@@ -98,7 +98,6 @@ class Workings(World):
         every = "\n".join(c["result"] for c in cards)
         self.assertIn("step 1 planned: understand", every)
         self.assertIn("step 1 closed (high)", every)
-        self.assertIn("answers of calls 1 left the prompt", every)
         self.assertIn("Note sent at the end:", every)
         self.assertTrue(all(c["detail"].startswith("prompt ") for c in cards))
 

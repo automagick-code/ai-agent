@@ -245,7 +245,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
             if ok and c["name"] in CHANGES:     # something was fixed: earlier failures no longer count
                 failures.clear()
                 watch.clear()
-            give_up = watch.result(c["name"], args, not fault)
+            give_up = watch.result(c["name"], args, not fault, result)
             if fault:
                 keys = [c["name"] + bare]                     # the same call again
                 if c["name"] != "run_command":      # "exit code 1" alone says nothing about two different commands

@@ -8,15 +8,16 @@ APP = "[app note]"
 ABOUT = """How work goes here (the app runs the job; the note at the very end of the messages says where you are and what comes next)
 1. The app keeps the plan: the steps, which one is NOW, and the next move. Work only on the NOW step.
 2. Every tool call has goal: what you expect to find or do with that one call, in one sentence.
-3. After you look at something (read, search, list, web), your next answer must be report: for each call, found yes, partly or no, the lines that show it, and the exact fact (names, paths, numbers). The app checks your report against the tool's answer and keeps only that. You see a tool's full answer once: after the report only what you kept stays, so keep everything you will need later (the exact lines of a bug, a path, a command).
+3. Short tool answers (a folder list, a small file, "no matches") are kept whole by the app. After a LONG answer your next answer must be report: for that call, found yes, partly or no, the lines that show it, and the exact fact (names, paths, numbers). The app checks it against the answer and keeps only that, so keep everything you will need later (the exact lines of a bug, a path, a command). The note says when a report is due.
 4. Commands and file changes are kept by the app itself: what ran and what it printed, what a file was before and what it is now.
 5. found no or partly: what there is is kept, then you must change_plan (how you will get the rest) before any other tool.
 6. Files are changed only in a change step, and only after something was found that the change rests on.
-7. The app ticks check and change steps itself when a real run after your last change works. If that run fails: undo the change (undo op back) or find out why, with change_plan.
+7. The app ticks check and change steps itself when a real run after your last change works. If that run fails: fix it, undo the change (undo op back), or find out why, then run again.
 8. When what is kept answers the NOW step: report with answered true, or step_done. Then the next step is NOW.
-9. A refused call says why and what to do instead. Do that; do not try it another way.
-10. Messages starting [app note] or [check] are from the app, not from the user."""
-MARK = {"NOW": "NOW ", "done": "done", "open": "    "}
+9. Asking for the same thing twice with nothing changed in between gives the earlier answer again: you never need to repeat a call.
+10. A refused call says why and what to do instead. Do that; do not try it another way.
+11. Messages starting [app note] or [check] are from the app, not from the user."""
+MARK = {"NOW": "NOW ", "done": "done", "open": "    ", "dropped": "drop"}
 
 
 def _short(text: str, most: int = 200) -> str:
@@ -27,10 +28,8 @@ def _short(text: str, most: int = 200) -> str:
 def plan(steps: list[dict], now: dict | None) -> str:
     out = []
     for s in steps:
-        mark = "done" if s["done"] else "NOW" if now and s["id"] == now["id"] else "open"
-        tail = ""
-        if s["done"]:
-            tail = " (dropped)" if s["sure"] == "dropped" else " (NOT VERIFIED)" if s["sure"] == "unverified" else ""
+        mark = ("dropped" if s["sure"] == "dropped" else "done") if s["done"] else "NOW" if now and s["id"] == now["id"] else "open"
+        tail = " (NOT VERIFIED)" if s["done"] and s["sure"] == "unverified" else ""
         out.append(f"{s['n']}. [{MARK[mark]}] {s['kind']}: {_short(s['title'], 260)}{tail}")
     return "\n".join(out)
 
@@ -76,8 +75,10 @@ FINISH = {
 }
 
 
-def finish(step: dict) -> str:
+def finish(step: dict, changed: bool = True) -> str:
     """What closes this step: the same words in the note, in every refusal and when a step is reworded."""
+    if step["kind"] == "check" and not changed:
+        return "a test run (run_command). Nothing was changed yet, so failing tests are a fine result here: the app keeps what failed and ticks the step."
     return FINISH.get(step["kind"], "step_done.")
 
 
@@ -106,14 +107,15 @@ def next_move(now: dict, calls: list[dict], tools: set[str]) -> str:
     return "If what is kept answers the NOW step: step_done. If one exact thing is missing, look for that."
 
 
-def note(job: str, steps: list[dict], now: dict | None, calls: list[dict], tools: set[str], extra: list[str], mine: bool = True, nxt: str = "", allowed: str = "") -> str:
+def note(job: str, steps: list[dict], now: dict | None, calls: list[dict], tools: set[str], extra: list[str], mine: bool = True, nxt: str = "", allowed: str = "",
+         changed: bool = True) -> str:
     parts = [f"{APP} (From the app. The user did not type this.) {today.say()}"]
     if steps and mine:
         parts.append(f"JOB: {_short(job, 600)}" + _limits(job))
         parts.append("PLAN\n" + plan(steps, now))
         if now:
             lines = [f"WHERE YOU ARE: step {now['n']} of {len(steps)} ({now['kind']}): {_short(now['title'], 260)}",
-                     "TO FINISH IT: " + finish(now), "HOW: " + kinds.KINDS[now["kind"]][2]]
+                     "TO FINISH IT: " + finish(now, changed), "HOW: " + kinds.KINDS[now["kind"]][2]]
             if any(s["done"] for s in steps):
                 lines.append("The results of the finished steps stand above, in order: that is what was found, tried and changed so far.")
             shown = [c for c in calls if c["tool"] not in ("report", "change_plan", "look_again", "step_done")]

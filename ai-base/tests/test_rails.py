@@ -25,6 +25,7 @@ class Round1(World):
         super().setUp()
         self.play = self.root / "playground"
         shelf_source.make(self.play)
+        (self.play / "shelf" / "long.py").write_text("".join(f"def f{i}(x):\n    return x + {i}\n\n\n" for i in range(1, 60)), encoding="utf-8")
         self.originals = {p.name: p.read_text(encoding="utf-8") for p in (self.play / "shelf").glob("*.py")}
 
     def fake_run(self, command, cwd, *a, **k):
@@ -55,44 +56,40 @@ class Round1(World):
                                "new_text": "        if title not in self.books:\n            return False\n        del self.books[title]\n        return True"})]
 
     def test_a_wrong_no_is_sent_back_by_the_app_check(self):
-        self.steps = STEPS
-        self.say(JOB, [("list_folder", {"goal": "find the playground folder", "path": str(self.root)})],
-                 [("report", {"results": [{"call": 1, "found": "no", "note": "not there"}]})],
-                 [("report", {"results": [{"call": 1, "found": "yes", "lines": "1", "note": "playground/ is the folder"}]})], "stop here")
-        said = self.tool_answers(2)[-1]
-        self.assertIn("looks like the playground you were looking for", said)
-        self.assertIn("NOT RUN", said)
+        raw = "[list_folder, call 1: WORKED]\n" + "\n".join(f"folder{i}/" for i in range(60)) + "\nplayground/\n"
+        found, kept, problem = rails.check(1, {"found": "no", "note": "not there"}, raw, "Find the playground folder", "list_folder x", [])
+        self.assertIn("looks like the playground you were looking for", problem)
 
     def test_lines_that_are_not_there_are_refused(self):
         self.steps = STEPS
-        self.say(JOB, [("read_file", {"goal": "read books.py", "path": self.p("shelf", "books.py")})],
-                 [("report", {"results": [{"call": 1, "found": "yes", "lines": "300-310", "note": "isbn_ok"}]})],
-                 [("report", {"results": [{"call": 1, "found": "yes", "lines": "12-14", "note": "isbn_ok refuses a final X"}]})], "stop here")
+        self.say(JOB, [("read_file", {"goal": "read long.py", "path": self.p("shelf", "long.py")})],
+                 [("report", {"results": [{"call": 1, "found": "yes", "lines": "300-310", "note": "f3"}]})],
+                 [("report", {"results": [{"call": 1, "found": "yes", "lines": "9-10", "note": "f3 adds 3"}]})], "stop here")
         self.assertIn("lines 300-310 are not in its answer", self.tool_answers(2)[-1])
-        self.assertIn("12|             return False", self.text(3))         # copied by the app, exactly
+        self.assertIn("10|     return x + 3", self.text(3))                  # copied by the app, exactly
 
     def test_nothing_runs_before_the_report(self):
         self.steps = STEPS
-        self.say(JOB, [("read_file", {"goal": "read books.py", "path": self.p("shelf", "books.py")}), ("read_file", {"goal": "read store.py", "path": self.p("shelf", "store.py")})],
+        self.say(JOB, [("read_file", {"goal": "read long.py", "path": self.p("shelf", "long.py")}), ("read_file", {"goal": "read store.py", "path": self.p("shelf", "store.py")})],
                  [("read_file", {"goal": "read report.py", "path": self.p("shelf", "report.py")})],
-                 [("report", {"results": [{"call": 1, "found": "yes", "lines": "12-14", "note": "no X allowed"}, {"call": 2, "found": "yes", "lines": "15-17", "note": "del raises"}]})],
+                 [("report", {"results": [{"call": 1, "found": "yes", "lines": "9-10", "note": "f3 adds 3"}]})],
                  "stop here")
-        self.assertIn("first report what call 1-2 showed", self.tool_answers(2)[-1])
+        self.assertIn("first report what call 1 showed", self.tool_answers(2)[-1])
         self.assertEqual(self.sent[1]["tool_choice"]["function"]["name"], "report")
         last = self.text(3)
-        self.assertNotIn("One book, and checking ISBN numbers", last)                  # the full answers are gone
-        self.assertIn("no X allowed", last)
+        self.assertNotIn("return x + 40", last)                                       # the full long answer is gone
+        self.assertIn("f3 adds 3", last)
+        self.assertIn("kept whole by the app", last)                                  # the short one was kept by the app
 
     def test_not_found_means_replan_first(self):
         self.steps = STEPS
         self.say(JOB, [("search_files", {"goal": "find where loans are", "text": "lend", "path": self.p()})],
-                 [("report", {"results": [{"call": 1, "found": "no"}]})],
                  [("read_file", {"goal": "read store.py", "path": self.p("shelf", "store.py")})],
                  [("change_plan", {"why": "no lending code; look at store.py instead"})],
                  [("read_file", {"goal": "read store.py", "path": self.p("shelf", "store.py")})], "stop here")
-        self.assertIn("Before any other tool: change_plan", self.tool_answers(3)[-1])
-        self.assertIn("[read_file, call", self.tool_answers(5)[-1])
-        self.assertIn("nothing valid found", self.text(4))
+        self.assertIn("Before any other tool: change_plan", self.tool_answers(2)[-1])
+        self.assertIn("store.py: lines 1-25", self.tool_answers(4)[-1])
+        self.assertIn("nothing found", self.text(3))
 
     def test_round_1_on_rails(self):
         self.steps = STEPS
@@ -124,7 +121,7 @@ class Round1(World):
         self.assertIn("worked", steps[4]["answer"])
         self.assertEqual(steps[1]["sure"], "high")
         for name, text in self.originals.items():                                           # nothing was put back and forth
-            if name != "__init__.py":
+            if name not in ("__init__.py", "long.py"):
                 self.assertNotEqual(text, (self.play / "shelf" / name).read_text(encoding="utf-8"), name)
         done = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", "."], cwd=self.play, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr[-800:])
@@ -137,7 +134,7 @@ class Round1(World):
                  [self.fixes()[1]], [run],
                  [("read_file", {"goal": "look again", "path": self.p("shelf", "store.py")})],
                  [("change_plan", {"why": "three more bugs; fix them too", "add": ["find: why the store tests fail"]})], "stop here")
-        self.assertIn("The run after your change failed", self.tool_answers(5)[-1])
+        self.assertIn("The test run after your change failed", self.note(4))
         self.assertFalse(self.plan()[2]["done"])
 
 

@@ -50,12 +50,23 @@ def _table() -> dict[int, tuple[int, str]]:
     return out
 
 
-def family(pid: int) -> dict[int, str]:
-    """The program and everything it started that is still running."""
+def pids() -> set[int]:
+    """Every program running now (to tell later which ones are new)."""
+    try:
+        return set(_table())
+    except Exception:
+        return set()
+
+
+def family(pid: int, before: set[int] | None = None) -> dict[int, str]:
+    """The program and everything it started that is still running. before: programs that ran before it started. Windows reuses
+    numbers, so a long-gone program's number can be ours, and Windows' own programs (csrss, winlogon) then look like our children (12-18)."""
     try:
         table = _table()
     except Exception:
         return {}
+    if before:
+        table = {p: v for p, v in table.items() if p == pid or p not in before}
     found, more = ({pid: table[pid][1]} if pid in table else {}), {pid}
     while more:
         more = {p for p, (parent, _n) in table.items() if parent in more and p not in found and p != parent}

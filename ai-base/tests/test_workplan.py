@@ -153,7 +153,7 @@ class NoShortcuts(World):
         self.assertIn("NOT RUN", tool)
         self.assertIn("web_search", tool)
         self.assertEqual(self.sent[1]["tool_choice"]["function"]["name"], "web_search")
-        self.assertEqual(self.sent[2]["tool_choice"]["function"]["name"], "report")      # what it looked at must be reported first
+        self.assertNotIn("tool_choice", self.sent[2])            # a short answer is kept by the app: nothing to report
         self.assertNotIn("275", self.plan()[0]["answer"])
 
     def test_it_never_gets_stuck(self):

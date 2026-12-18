@@ -62,14 +62,15 @@ def question(message: str, allowed: list[str], project: str = "", open_steps: li
            "- If the user gave a list, keep it: one step per point, in that order.",
            "- No steps for planning, for reading this message, or for telling the user the result. That happens by itself.",
            "- what: say exactly what to find out or do, with the user's own names. One sentence.",
-           "- If no tool is needed to answer, give an empty list."])
+           "- This job needs tools: give at least one step."])
 
 
 def shape(allowed: list[str]) -> dict:
-    return {"type": "object", "required": ["steps"], "properties": {"steps": {"type": "array", "maxItems": MOST, "items": {
+    return {"type": "object", "required": ["steps"], "properties": {"steps": {"type": "array", "minItems": 1, "maxItems": MOST, "items": {
         "type": "object", "required": ["kind", "what"], "properties": {"kind": {"type": "string", "enum": allowed}, "what": {"type": "string"}}}}}}
 
 
+_FILE = re.compile(r"\b[\w.-]+\.(?:md|txt|csv|json|py|html|docx?)\b", re.I)
 _TELL = re.compile(r"^(?:tell|report|inform|present|give|answer|show|summari[sz]e)\b.{0,60}\b(?:the user|to user|back)\b", re.I)
 
 
@@ -93,6 +94,8 @@ def tidy(rows, message: str, allowed: list[str], have: list[dict] = ()) -> list[
         kind, what = kinds.split(row)
         if len(what) < 4 or _TELL.search(what):
             continue
+        if kind == "write" and not target(message) and not _FILE.search(what):
+            continue                                  # "tell me" is the answer at the end, not a file (12-18 run E wrote BUGS_FIXED.md)
         if kind not in allowed:
             kind = next((k for k in ("find", "check", "decide") if k in allowed), "decide")
         if not twin(kind, what, [*have, *out]):
@@ -108,6 +111,25 @@ def tidy(rows, message: str, allowed: list[str], have: list[dict] = ()) -> list[
     return [(s["kind"], s["title"]) for s in out[:MOST]]
 
 
+def default(message: str, allowed: list[str]) -> list[dict]:
+    """When the model gives no plan (12-18 run A: {"steps": []}): plain steps from the message itself."""
+    rows = []
+    if "web" in allowed and kinds.guess(message) == "web":
+        rows.append({"kind": "web", "what": "Look up online what the user asked about"})
+    rows.append({"kind": "find", "what": "Find the files and places the job is about"})
+    if _TESTS.search(message) and "check" in allowed and _FIX.search(message):
+        rows.append({"kind": "check", "what": "Run the tests to see which fail and why"})
+    rows.append({"kind": "understand", "what": "Work out the cause or the answer (file, line, what it does)"})
+    return rows
+
+
 def make(ask, message: str, allowed: list[str], project: str = "", open_steps: list[dict] = ()) -> list[tuple[str, str]]:
-    answer = ask(question(message, allowed, project, open_steps), shape(allowed), SYSTEM)
-    return tidy((answer or {}).get("steps"), message, allowed, list(open_steps))
+    rows = []
+    for _try in range(2):                         # an empty plan is asked once more, then the app makes one
+        answer = ask(question(message, allowed, project, open_steps), shape(allowed), SYSTEM)
+        rows = (answer or {}).get("steps") or []
+        if rows or open_steps:
+            break
+    if not rows and not open_steps:
+        rows = default(message, allowed)
+    return tidy(rows, message, allowed, list(open_steps))

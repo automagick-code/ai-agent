@@ -92,8 +92,11 @@ class Watch:
         self.open_fix, self.count, self.due = open_fix, {}, []
         self.streak = 0
 
-    def result(self, name: str, args: dict, ok: bool) -> bool:
-        """Note one tool result. True = it keeps failing and it is time to stop."""
+    def result(self, name: str, args: dict, ok: bool, text: str = "") -> bool:
+        """Note one tool result. True = it keeps failing and it is time to stop.
+        A test run that ran and reported failing tests is an answer, not a broken command (12-18: "failed twice, stop patching" after test runs)."""
+        if not ok and name == "run_command" and re.search(r"(?m)^Ran \d+ tests?|^FAILED \(|^(?:FAIL|ERROR): test|\b\d+ (?:passed|failed)\b", str(text or "")):
+            ok = True
         if ok:
             if name == "run_command":
                 self.streak = 0

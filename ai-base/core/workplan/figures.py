@@ -49,7 +49,7 @@ def found(text: str) -> list[dict]:
                 continue                                  # an id, a phone or ISBN number, not an amount
             if not kind and whole and (value < 100 or 1900 <= value <= 2100):
                 continue
-            if kind in ("line", "file", "test", "row", "call", "dim", "dimension") and value < 100:
+            if kind in ("line", "file", "test", "row", "call", "dim", "dimension") and value < 100 or unit.strip() == "×" and whole and value <= 20:
                 continue
             out.append({"text": (m[0].lstrip("~")).strip(), "value": value, "kind": kind, "base": value * factor, "line": line.strip()[:200]})
     return out
