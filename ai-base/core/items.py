@@ -7,7 +7,7 @@ from pathlib import Path
 
 from agent_memory import db, memory, tasks
 
-from . import alike, grounded, keeping, memo, projects, recall, today
+from . import alike, grounded, keeping, meaning, memo, projects, recall, today
 
 KIND = {"note": "file_reference", "fact": "project_fact", "tool": "tool_fact", "lesson": "lesson",
         "preference": "preference", "rule": "constraint", "command": "command", "error": "error",
@@ -100,13 +100,14 @@ def _close(text: str, project: int, goal_id, skip=()) -> tuple[dict | None, list
     with db.conn() as c:
         rows = [dict(r) for r in c.execute("SELECT * FROM memories WHERE status='active' ORDER BY id DESC")]
     near = []
+    rows = [r for r in rows if r["id"] not in skip and recall._seen(r, bucket, project, goal_id, above, False)]
+    alike_in_meaning = meaning.closeness(text, rows, question=False)
     for r in rows:
-        if r["id"] in skip or not recall._seen(r, bucket, project, goal_id, above, False):
-            continue
         old = alike.parts(r["value"])
         if " ".join(r["value"].split()).lower() == " ".join(text.split()).lower() or alike.covers(old, new):
             return r, []
-        near.append((alike.close(old, new), r["id"], r))
+        deep = alike_in_meaning.get(r["id"], 0)
+        near.append((max(alike.close(old, new), deep if deep >= meaning.NEAR else 0), r["id"], r))
     return None, [r for score, _i, r in sorted(near, key=lambda x: x[:2], reverse=True) if score][:3]
 
 

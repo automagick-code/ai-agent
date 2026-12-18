@@ -1,4 +1,5 @@
-"""Finding saved memories: full-text search (SQLite FTS5), then ranked and cut to a size limit.
+"""Finding saved memories: full-text search (SQLite FTS5) and, when there is a small model for it, by meaning (see meaning.py);
+then ranked and cut to a size limit.
 
 The index is built in memory for each search from the rows that may be seen, so it is never out of date."""
 from __future__ import annotations
@@ -9,7 +10,7 @@ import sqlite3
 
 from agent_memory import db
 
-from . import alike, memo
+from . import alike, meaning, memo
 
 _SKIP = {"the", "and", "for", "that", "this", "with", "then", "from", "have", "make", "your", "what", "create",
          "please", "into", "will", "when", "you", "can", "are", "was", "how", "now", "all", "not", "but", "use",
@@ -70,6 +71,8 @@ def search(bucket: int, query: str, project_id=None, goal_id=None, task_ids=(), 
         r["scope"] == "project" and not memo.visible(r, bucket, project_id) if others
         else _seen(r, bucket, project_id, goal_id, task_ids, wide))]
     match = _relevance(rows, words)
+    for number, close in meaning.matches(query, rows).items():        # other words, same thing
+        match[number] = max(match.get(number, 0), close) + (0.2 if number in match else 0)
 
     def score(r: dict) -> float:
         here = 1.0 if project_id not in (None, bucket) and r["project_id"] == project_id else 0.0

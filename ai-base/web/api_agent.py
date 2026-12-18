@@ -8,6 +8,8 @@ from core import (agent_loop, agent_tools, approvals, cards, chat, checks, closi
                   runlog, runner, sheet, shell, steer, summarize, tasktree, toolkit, today, transcript, undo, unsloth, usage)
 from core.code import tool as code_tool
 from core.longmode import wrap as longmode_wrap
+from core import ageing, meaning
+from core.workplan import keep as wp_keep, manager as workplan
 
 
 def _trim(app, port, ctx, tools: bool, max_tokens: int | None = None):
@@ -50,7 +52,8 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     open_fix = None
     job_goal = lambda: None
 
-    lt = None
+    lt, plan = None, None
+    planned = app.settings.load().get("long_task") is True and access.opt("plan.on") and bool(specs) and bool(chat_id)
     for tidy in (lambda: undo.tidy(app.base, access.opt), lambda: shell.tidy(access.opt)):
         try:
             tidy()
@@ -94,12 +97,22 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         open_fix = lambda name: errors.open_fix(lt, name)
         job_goal = lambda: lt.goal_id
         projects.adopt(app.base, *access.roots, access.project)
-        if last_user and not projects.of_goal(lt.goal_id) and (lt.goal_id is None or not lt.carry_on()):
+        if access.opt("memory.meaning") is True:
+            meaning.setup(app)
+        if planned:
+            ageing.run(app.base, int(access.opt("memory.age")))
+            if lt.project_id is None:         # small talk needs no project: only work is asked about
+                lt.project_id = projects.named_in(last_user)
+                if workplan.planner.needed(last_user) or projects.GO_ON.search(last_user[:200]):
+                    projects.choose(lt, last_user)
+        elif last_user and not projects.of_goal(lt.goal_id) and (lt.goal_id is None or not lt.carry_on()):
             projects.choose(lt, last_user)
         # a follow-up reopens this chat's goal; only a big new job after the old one is done starts a new one
         fresh = lt.goal_id is None or ((lt.needs_goal() or not lt.state()["tasks"]) and lt.wants_list()
                                        and not lt.carry_on())
-        if last_user and fresh:
+        if planned:
+            pass                              # the plan starts the job itself (see core/workplan)
+        elif last_user and fresh:
             lt.start(last_user)
             goals.remember(app.base, chat_id, lt.goal_id)
         elif lt.project_id:
@@ -107,12 +120,18 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         lt.kit = kit = toolkit.Coding(app.base, app.settings.load(), projects.folder(lt))
         must_finish = not lt.hint and (lt.carry_on() or lt.wants_list())
     specs = lessons.with_tool_facts(app.base, cards.describe(specs, lt.project_id if lt else None, access.opt))
-    if lt:
+    if lt and not planned:
         specs, execute, fit = longmode_wrap(lt, specs, execute, fit)
         lt.fresh_specs = list(specs)
+    always = int(access.opt("plan.always")) if planned else None
 
     known = sheet.note(app.base, lt.project_id, access.opt) if lt else ""
-    system = (roles.render(app) + "\n" + lessons.note(app.base, job, (lt.project_id or 0) if lt else None) + known).strip()
+    system = (roles.render(app) + "\n" + lessons.note(app.base, job, (lt.project_id or 0) if lt else None, always) + known).strip()
+    if planned:                               # the tools as the model sees them: with a goal, and the plan's own
+        plan = workplan.Plan(lt, app.base, [], specs, access.opt, lt.ask, chat_id, ctx)
+        plan.changes = changes
+        specs, execute, fit = plan.specs(specs), plan.execute(execute), plan.fit(fit)
+        unfinished, must_finish, open_fix = None, False, None
     saved = transcript.load(app.base, chat_id, messages) if specs and chat_id and messages \
         and messages[-1].get("role") == "user" else None
     if saved:           # the full history from earlier replies, and the same start, so the cache is reused
@@ -125,10 +144,16 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         if first and names(first) == names(specs) and ("make_tasks" in json.dumps(first) or "make_tasks" not in json.dumps(specs)):
             specs = first           # same tools, older wording: the start of the prompt stays as it was until a cut
     if lt:
-        lt.fresh_system = (roles.render(app) + "\n" + lessons.note(app.base, None, lt.project_id or 0) + known).strip()
+        lt.fresh_system = (roles.render(app) + "\n" + lessons.note(app.base, None, lt.project_id or 0, always) + known).strip()
     messages = ([{"role": "system", "content": system}] if system else []) + messages
     if not lt and specs and messages[-1].get("role") == "user":     # with a task list the note under the message says it
         messages[-1] = dict(messages[-1], content=f"{messages[-1].get('content', '')}\n{promptbuild.MARK} {promptbuild.APP} {today.say()}")
+
+    if plan:
+        plan.attach(messages)
+        if not lt.no_save:
+            for wish in wp_keep.wishes(job):  # "please remember ...": saved by the app, in the user's words
+                plan.extra += f"The user asked to remember: \"{wish}\". The app did it: {wp_keep.save_wish(app.base, wish, lt.goal_id if lt.project_id else None, job)} Say so in a few words.\n"
 
     if not specs:
         return runlog.record(app.base, messages,
@@ -168,8 +193,28 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
             messages[0] = dict(messages[0], content=messages[0]["content"].replace(known, "").rstrip() + "\n" + fresh)
         lt.fresh_system = lt.fresh_system.replace(known, "").rstrip() + "\n" + fresh
 
+    def planning():
+        """Plan mode: the steps, before anything else happens."""
+        try:
+            text = yield from live.call("Making a plan", plan.begin, job)
+        except Exception as exc:              # then the tool calls make their own steps
+            yield {"type": "tool", "name": "plan", "detail": "", "ok": False, "result": f"No plan: {exc}"}
+            return
+        if text:
+            yield {"type": "tool", "name": "plan", "detail": f"{len(plan.steps())} steps", "ok": True, "result": text}
+
+    def keeping_some():
+        try:
+            kept = yield from live.call("Looking for something worth remembering", plan.keepers)
+        except Exception as exc:
+            kept = f"(Could not save: {str(exc)[:200]})"
+        if kept:
+            yield {"type": "tool", "name": "memory", "detail": "kept from this job", "ok": not kept.startswith("("), "result": kept}
+
     def listening():
         yield from meet()
+        if plan:
+            yield from planning()
         inbox = steer.open_for(chat_id)
         said = ""                       # the reply's text after its last tool step
         try:
@@ -181,9 +226,12 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
                 yield ev
                 if ev.get("type") == "tool" and ev.get("name") in agent_loop.CHANGES | {"run_command", "tool", "undo"} and changes.event():
                     yield changes.event()
+            ageing.used(app.base, said) if plan else None
         finally:
             steer.close(chat_id, inbox)
             keep(said)
+        if plan and plan.finished():
+            yield from keeping_some()
 
     def keep(said: str) -> None:
         """Save the whole history for the next message (a failed save must not break the reply)."""
@@ -201,7 +249,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
             pass
 
     def gate(name: str, args: dict):
-        if name in ("make_tasks", "split_task", "finish_task", "use_project"):
+        if name in {"make_tasks", "split_task", "finish_task", "use_project"} | workplan.OWN:
             return None
         if name == "code" and args.get("op") == "live":
             args = code_tool.live_args(access, args, projects.folder(lt))

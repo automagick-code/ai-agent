@@ -115,12 +115,6 @@ class AgentTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 agent_web.check_url(url)
 
-    def test_search_falls_back(self):
-        html = ('<a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fa.com">T</a>'
-                '<a class="result__snippet" href="#">S</a>')
-        with mock.patch.object(agent_web, "_tavily", side_effect=ValueError("limit")), \
-                mock.patch.object(agent_web, "_get", return_value=(html, "text/html")):
-            self.assertEqual(agent_web.search("q"), "T\nhttps://a.com\nS")
 
     def test_loop_runs_tool_then_answers(self):
         srv = ThreadingHTTPServer(("127.0.0.1", 0), Model)

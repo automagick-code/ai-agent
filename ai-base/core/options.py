@@ -57,6 +57,15 @@ def _t(id_, label, help_, default, lines=False, pick=()):
 
 CHANGE = (("yes", "Yes"), ("later", "Put on my list"), ("no", "No"))
 GROUPS = [
+    ("web", "Web search", [
+        _n("web.gap", "Wait between searches", "On one search engine's result pages, at least this long between two searches (a bit more, at random), like a person. "
+           "The free services wait 3 seconds. One search at a time; a source that says 'too many requests' rests 10 minutes, then longer each time.", 8, 2, 120, "seconds"),
+        _b("web.browser", "Hidden browser as search backup", "Separate from letting the model use a browser itself. When everything else is blocked, search (and read pages that need JavaScript) in a hidden Brave, or Edge or Chrome. "
+           "It has its own profile in the app's folder: your logins and your own cookies are not used.", True),
+        dict(_t("web.tavily", "Your Tavily key (optional)", "Free at tavily.com. With your own key the limits are yours instead of shared with everyone on your internet address. Tried first. "
+                "Kept in config/settings.json on this PC; the model never sees it.", ""), secret=True),
+        dict(_t("web.brave", "Your Brave Search key (optional)", "From api-dashboard.search.brave.com. Tried right after Tavily.", ""), secret=True),
+    ]),
     ("run", "Running commands", [
         _c("run.shell", "Shell", "Auto: PowerShell, but a command written for cmd (&&, %NAME%, dir /b) runs in cmd.", "auto",
            ("auto", "Auto"), ("powershell", "PowerShell"), ("cmd", "cmd")),
@@ -109,12 +118,26 @@ GROUPS = [
         _c("learn.recipe", "It may make recipes", "A saved command with blanks. It follows the same permissions as any command.", "yes", *CHANGE),
         _c("learn.script", "It may make script tools", "A small Python program of its own.", "yes", *CHANGE),
     ]),
+    ("plan", "The app keeps the plan", [
+        _b("plan.on", "Plan mode", "The app splits a job into steps, wants a goal for every tool call, copies the proof itself, ticks off what is done and sends only what the current step needs. "
+           "Off = the older way, with the task list and the settings of the next group. Best in a new chat.", True),
+        _b("plan.force", "Make it use the right tool", "When a step needs a tool that was not used, or the model says a tool is down without trying it, its next answer must be that tool call.", True),
+        _n("plan.no", "How often it may be sent back", "A step without proof is sent back this often. After that it is closed as \"not verified\", so nothing can get stuck.", 2, 0, 10, "times"),
+        _n("plan.raw", "Room for the current step", "When one step fills more than this much of the context, its oldest tool answers are put away. The model can look at them again.", 45, 10, 80, "%"),
+        _n("plan.answer", "Length of a step's result", "What is kept of a finished step, besides the copied proof.", 3000, 300, 20000, "characters"),
+        _n("plan.memories", "Memories sent per step", "The best matches for the step at hand.", 5, 0, 20, "memories"),
+        _n("plan.always", "Memories that are always sent", "Your wishes and rules, newest first, up to this size. Everything else is looked up when it fits.", 1800, 200, 20000, "characters"),
+    ]),
     ("memory", "Memory and tasks by themselves", [
-        _n("memory.stock", "Take stock every", "During long work the app stops the model for a moment: what did you find, and does this need steps of its own? 0 = never.", 8, 0, 100, "steps"),
-        _b("memory.split", "Make subtasks from that", "When a task turns out to hold several pieces of work.", True),
+        _n("memory.age", "Put away memories that never helped", "After this many days of use without being used or confirmed. Never yours, pinned ones, or those of an unfinished job. "
+           "They can be put back. 0 = never.", 30, 0, 3650, "days"),
+        _b("memory.meaning", "Also find memories by meaning", "Needs a small extra model. Download bge-small-en-v1.5 (Q8, 37 MB) on the download page, as any model; the app finds it and runs it on the processor. "
+           "Without it only words are compared.", True),
+        _n("memory.stock", "Take stock every", "Only without plan mode. During long work the app stops the model for a moment: what did you find, and does this need steps of its own? 0 = never.", 8, 0, 100, "steps"),
+        _b("memory.split", "Make subtasks from that", "Only without plan mode. When a task turns out to hold several pieces of work.", True),
         _n("memory.deep", "Deepest level of subtasks", "", 4, 1, 10, "levels"),
-        _n("memory.after", "Ask what to keep after", "A finished task with fewer steps, and without notes, is not asked about.", 5, 0, 100, "steps"),
-        _n("memory.new", "New memories per finished task", "At most. Each is checked: was it seen, does the file exist, is it more than a result of this job?", 1, 0, 5, "memories"),
+        _n("memory.after", "Ask what to keep after", "Only without plan mode. A finished task with fewer steps, and without notes, is not asked about.", 5, 0, 100, "steps"),
+        _n("memory.new", "New memories per finished task or job", "At most. Each is checked: was it seen, does the file exist, is it more than a result of this job?", 1, 0, 5, "memories"),
     ]),
     ("sheet", "Project sheet", [
         _c("sheet.make", "Get to know a project", "Auto: at the first job in a project that has a folder.", "auto", ("auto", "Auto"), ("hand", "Only when I press the button"), ("off", "Off")),

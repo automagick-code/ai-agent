@@ -53,7 +53,8 @@ def unseen(text: str, seen: str) -> list[str]:
     """The exact things in text (paths, file names, code names, longer numbers) that stand nowhere in what was really seen."""
     have = str(seen).lower().replace("\\\\", "/").replace("\\", "/")
     out = []
-    for x in alike.parts(text)[1]:
+    low = str(text).lower().replace("\\", "/")
+    for x in sorted(alike.parts(text)[1], key=lambda x: (low.find(x), x)):          # in the order of the text
         if x == "not" or re.fullmatch(r"\d{1,2}|\d+(?:st|nd|rd|th|%|k|mb|gb|s)", x):
             continue
         parts = [p for p in x.split("/") if p]

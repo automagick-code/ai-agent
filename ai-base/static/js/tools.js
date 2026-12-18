@@ -126,7 +126,7 @@ function control(s) {
   if (s.type === "switch") return pills([[true, "On"], [false, "Off"]], s.value, (v) => save({ [s.id]: v }));
   if (s.type === "choice") return pills(s.choices, s.value, (v) => save({ [s.id]: v }));
   const box = s.type === "lines" ? h("textarea", { rows: Math.min(Math.max(String(s.value).split("\n").length, 2), 10), "aria-label": s.label })
-    : h("input", { type: s.type === "number" ? "number" : "text", min: s.min, max: s.max, step: "any", "aria-label": s.label });
+    : h("input", { type: s.type === "number" ? "number" : s.secret ? "password" : "text", autocomplete: "off", min: s.min, max: s.max, step: "any", "aria-label": s.label });
   box.value = s.value;
   box.onchange = () => save({ [s.id]: box.value });
   const pick = (what) => h("button", { type: "button", class: "btn small", onclick: async () => {

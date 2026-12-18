@@ -151,7 +151,7 @@ class InAReply(test_learn.InAReply):
     def test_the_page_hears_about_a_cut(self):
         big = [("run_command", {"command": f"seq {n} 2500"}) for n in range(1, 60)]
         with mock.patch.object(closing, "asker_here", lambda port: lambda m, s, q: NOTES), mock.patch.object(test_learn.usage, "context_size", lambda p: 100000):
-            self.app.settings.update(agent={"run.output": 60000, "sheet.make": "off"})
+            self.app.settings.update(agent={"plan.on": False, "run.output": 60000, "sheet.make": "off"})
             _sent, events, _asked = self.reply(big, "run the numbers")
         cuts = [e for e in events if e["type"] == "cut"]
         self.assertEqual([c["state"] for c in cuts[:2]], ["start", "done"])

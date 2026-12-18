@@ -83,7 +83,7 @@ class TwoReplies(unittest.TestCase):
         base = Path(tempfile.mkdtemp())
         app = App(base)
         (base / "a.txt").write_text("SECRET-CONTENT " * 20, encoding="utf-8")
-        app.settings.update(folders=[str(base)], long_task=advanced)
+        app.settings.update(folders=[str(base)], long_task=advanced, agent={"plan.on": False})
         sent = []
 
         def turn(port, body, calls):

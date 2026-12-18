@@ -65,9 +65,21 @@ def _turn(port: int, body: dict, calls: dict) -> Iterator[dict[str, Any]]:
                 if choice.get("finish_reason"):
                     yield {"type": "finish", "reason": choice["finish_reason"]}
     except urllib.error.HTTPError as exc:
+        if body.pop("tool_choice", None) and not calls:      # this server cannot force a tool: ask without
+            yield from _turn(port, body, calls)
+            return
         raise ValueError(f"llama-server returned HTTP {exc.code}: {exc.read().decode('utf-8', 'replace')[-600:]}") from exc
     except OSError as exc:
         raise ValueError(f"Could not reach the model server: {exc}") from exc
+
+
+def _bare(arguments: str) -> str:
+    """The same call with another goal is still the same call."""
+    try:
+        args = json.loads(arguments or "{}")
+        return json.dumps({k: v for k, v in args.items() if k != "goal"}, sort_keys=True) if isinstance(args, dict) and "goal" in args else arguments
+    except ValueError:
+        return arguments
 
 
 def stuck(messages: list, call: dict, error: str) -> str:
@@ -115,6 +127,9 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 "id_slot": 0}              # always the same server slot, so its saved prompt is reused
         if max_tokens:
             body["max_tokens"] = max_tokens
+        forced = fit.force() if fit and getattr(fit, "force", None) else None
+        if forced:
+            body["tool_choice"] = forced
         calls: dict = {}
         lastsent.save(body)
         gap, text = bool(text), ""          # gap: it wrote something before the last tool step
@@ -141,6 +156,16 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 yield {"type": "content", "text": "\n\n"}
                 continue
         if not calls:
+            if fit and getattr(fit, "ending", None):       # plan mode: the plan decides whether this was the end
+                stopped = inbox and getattr(inbox, "stopped", False)
+                reminder, last = ("", "") if stopped else (yield from live.call("Checking the plan", fit.ending, text))
+                if last:
+                    yield {"type": "content", "text": last}
+                if not reminder:
+                    return
+                messages += [{"role": "assistant", "content": text}, {"role": "user", "content": reminder}]
+                yield {"type": "content", "text": "\n\n"}
+                continue
             reminder = unfinished() if unfinished and (worked or must_finish) and not (inbox and getattr(inbox, "stopped", False)) else ""
             if not reminder:
                 return
@@ -192,11 +217,12 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 result, ok = f"ERROR: {exc}", False
                 move = errors.advise(c["name"], args, result)
                 result += f"\n{move}" if move else ""
-            if ok and c["name"] + c["arguments"] not in seen:     # something new was done
-                seen.add(c["name"] + c["arguments"])
+            bare = _bare(c["arguments"])
+            if ok and c["name"] + bare not in seen:     # something new was done
+                seen.add(c["name"] + bare)
                 nudges = 0
             args = args if isinstance(args, dict) else {}
-            detail = " ".join(str(args[k]) for k in ("op", "name", "path") if args.get(k)) if c["name"] == "code" else str(args.get("plan") or args.get("command") or args.get("path") or args.get("query") or args.get("url") or args.get("text") or args.get("sql") or args.get("name") or "")
+            detail = " ".join(str(args[k]) for k in ("op", "name", "path") if args.get(k)) if c["name"] == "code" else str(args.get("plan") or args.get("command") or args.get("path") or args.get("query") or args.get("url") or args.get("text") or args.get("sql") or args.get("name") or args.get("answer") or args.get("why") or "")
             yield {"type": "tool", "name": c["name"], "detail": detail[:200], "ok": ok, "result": result[:600]}
             fault = not ok and not errors.harmless(c["name"], args, result)
             shown = result
@@ -207,7 +233,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                     shown += f"\n[{learned}]"
                     yield {"type": "tool", "name": "learning", "detail": learned.splitlines()[0][:200], "ok": not learned.startswith("("), "result": learned[:1500]}
             messages.append({"role": "tool", "tool_call_id": c["id"], "content": shown})
-            again = (c["name"], c["arguments"], result)
+            again = (c["name"], bare, result)
             same[again] = same.get(again, 0) + 1
             if not fault and same[again] >= MAX_SAME:
                 yield {"type": "content", "text": f"\n\nI stopped: I was repeating {c['name']} and getting the same answer. "
@@ -221,7 +247,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 watch.clear()
             give_up = watch.result(c["name"], args, not fault)
             if fault:
-                keys = [c["name"] + c["arguments"]]                     # the same call again
+                keys = [c["name"] + bare]                     # the same call again
                 if c["name"] != "run_command":      # "exit code 1" alone says nothing about two different commands
                     keys.append(c["name"] + " " + result[:200])
                 for key in keys:

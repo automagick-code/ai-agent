@@ -15,7 +15,7 @@ class StepTests(unittest.TestCase):
     def setUp(self):
         self.base = Path(tempfile.mkdtemp())
         self.app = App(self.base)
-        self.app.settings.update(long_task=True)
+        self.app.settings.update(long_task=True, agent={"plan.on": False})
 
     def run_app(self, script, request="read then report", answers=None):
         """The real app path with a scripted model. Returns (prompts sent, forced questions)."""
@@ -65,7 +65,7 @@ class StepTests(unittest.TestCase):
             raise ValueError("boom")
 
         script = [("make_tasks", {"tasks": ["read", "report"]}), ("finish_task", {"finding": "read it"})]
-        self.app.settings.update(agent={"memory.after": 0})
+        self.app.settings.update(agent={"plan.on": False, "memory.after": 0})
         sent, _asked = self.run_app(script, answers=answers)
         self.assertIn("Memory question failed: boom", json.dumps(sent[2]))
 

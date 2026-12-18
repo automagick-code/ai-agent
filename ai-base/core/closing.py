@@ -43,8 +43,8 @@ ASK_SECONDS = 120
 
 def asker(port: int):
     """A function (question, shape) -> answer, using the loaded model."""
-    def ask(question: str, shape: dict) -> dict:
-        body = {"messages": [{"role": "system", "content": f"{SYSTEM}\n{today.say()}"}, {"role": "user", "content": question}],
+    def ask(question: str, shape: dict, system: str = "") -> dict:
+        body = {"messages": [{"role": "system", "content": f"{system or SYSTEM}\n{today.say()}"}, {"role": "user", "content": question}],
                 "max_tokens": 1500, "stream": False, "chat_template_kwargs": {"enable_thinking": False},
                 "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "schema": shape}}}
         request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",

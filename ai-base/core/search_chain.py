@@ -1,0 +1,152 @@
+"""Web search from many sources, one at a time and spaced out, the way a person searches.
+
+- Your own keys first (Tools page), then the free services taking turns, then the result pages of search engines (Brave Search first),
+  then Brave itself, hidden, as the last resort.
+- A source that fails rests, longer each time it fails again (10 minutes, 20, 40 ... up to 6 hours), so the app goes straight to
+  the ones that work instead of walking the same list. Remembered in config/web_search.json, also after a restart.
+- The same search within a day is answered from config/web_cache.json and sends nothing.
+- The model is told it waited, so it does not think a slow search failed."""
+from __future__ import annotations
+
+import json
+import random
+import threading
+import time
+from pathlib import Path
+
+from . import agent_web, search_sources as src
+
+FREE = ("Exa", "Parallel", "Keenable", "Tavily", "Firecrawl")
+PAGES = ("Bing", "DuckDuckGo", "Mojeek", "Brave Search")      # plain result pages; Brave Search itself comes first, in the hidden Brave
+REST_BLOCKED, REST_BROKEN, REST_MOST = 600, 120, 6 * 3600
+WAIT_MOST = 25                         # longer than this for one source: try the next one instead
+DAY = 86400
+_lock = threading.Lock()
+_turn = random.randrange(len(FREE))    # which free service starts; moves on with every search
+_memory: dict = {"rest": {}, "last": {}, "cache": {}}
+
+
+def _file(name: str) -> Path | None:
+    return agent_web.home / "config" / name if agent_web.home else None
+
+
+def _load() -> dict:
+    state = {"rest": {}, "last": {}, "cache": {}}
+    for key, name in (("rest", "web_search.json"), ("cache", "web_cache.json")):
+        path = _file(name)
+        if path is None:
+            state[key] = _memory[key]
+            continue
+        try:
+            state[key] = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+    state["last"] = _memory["last"]
+    return state
+
+
+def _save(state: dict) -> None:
+    now = time.time()
+    state["cache"] = dict(sorted(((q, v) for q, v in state["cache"].items() if now - v["at"] < DAY), key=lambda x: x[1]["at"])[-300:])
+    _memory.update(state)
+    for key, name in (("rest", "web_search.json"), ("cache", "web_cache.json")):
+        path = _file(name)
+        if path is not None:
+            try:
+                path.write_text(json.dumps(state[key], indent=1), encoding="utf-8")
+            except OSError:
+                pass
+
+
+def _sources(opt) -> list[tuple[str, object, str, float]]:
+    """(name, search, key, seconds between two searches there) in the order they are tried."""
+    global _turn
+    get = opt or (lambda key: None)
+    gap = float(get("web.gap") or 8)
+    out = []
+    if str(get("web.tavily") or "").strip():
+        out.append(("Tavily (your key)", src.tavily, str(get("web.tavily")).strip(), 1))
+    if str(get("web.brave") or "").strip():
+        out.append(("Brave Search (your key)", src.brave_api, str(get("web.brave")).strip(), 1.2))
+    free = {"Exa": src.exa, "Parallel": src.parallel, "Keenable": src.keenable, "Tavily": src.tavily, "Firecrawl": src.firecrawl}
+    _turn = (_turn + 1) % len(FREE)
+    out += [(n, free[n], "", 3) for n in FREE[_turn:] + FREE[:_turn]]
+    if get("web.browser") is not False:              # Brave Search shows its results only to a real browser; it blocks ads too
+        from . import headless
+        if headless.find():
+            out.append((f"Brave Search in a hidden {headless.name()}", src.hidden_browser(agent_web.home), "", gap))
+    out += [(n, src.engine(n), "", gap) for n in PAGES]
+    return out
+
+
+def _format(items: list[dict], said: str) -> str:
+    rows = [f"{i}. {x['title'] or x['url']}\n   {x['url']}" + (f"\n   {x['text'][:300]}" if x["text"] else "") for i, x in enumerate(items[:8], 1)]
+    return said + "\n\n" + "\n\n".join(rows)
+
+
+def resting(opt=None) -> float:
+    """0, or the time when the first source may be asked again (when every one of them rests)."""
+    state = _load()
+    times = [state["rest"].get(name, {}).get("until", 0) for name, *_ in _sources(opt)]
+    return 0 if any(t <= time.time() for t in times) else min(times)
+
+
+def search(query: str, opt=None) -> str:
+    """The results as text, with a first line saying where they came from. ValueError when none came."""
+    query = " ".join(str(query).split())
+    if not query:
+        raise ValueError("The search is empty: give query.")
+    with _lock:                                   # one search at a time, also when the model asks for several at once
+        state = _load()
+        key = query.lower()
+        hit = state["cache"].get(key)
+        if hit and time.time() - hit["at"] < DAY:
+            return _format(hit["items"], f"[from {hit['source']}, found {int((time.time() - hit['at']) / 60)} minutes ago; the same search is not sent twice a day]")
+        problems, waited, started = [], 0.0, time.monotonic()
+        for name, look, secret, gap in _sources(opt):
+            rest = state["rest"].get(name, {})
+            if rest.get("until", 0) > time.time():
+                continue
+            pause = state["last"].get(name, 0) + gap * random.uniform(1, 1.5) - time.time()
+            if pause > WAIT_MOST:
+                continue
+            if pause > 0:
+                time.sleep(pause)
+                waited += pause
+            state["last"][name] = time.time()
+            try:
+                items = look(query, secret)
+            except src.Blocked as exc:
+                _rest(state, name, REST_BLOCKED, rest)
+                problems.append(f"{name}: too many requests ({str(exc)[:80]})")
+                continue
+            except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                blocked = src._BLOCK_WORDS.search(str(exc)[:200])
+                _rest(state, name, REST_BLOCKED if blocked else REST_BROKEN, rest)
+                problems.append(f"{name}: {'too many requests' if blocked else str(exc)[:120]}")
+                continue
+            state["rest"].pop(name, None)             # it works again: forget its failures
+            items = [x for x in items if x.get("url")]
+            if not items:
+                problems.append(f"{name}: no results")
+                if sum(p.endswith("no results") for p in problems) >= 3:      # three places found nothing: it is the words, not the places
+                    break
+                continue
+            state["cache"][key] = {"at": time.time(), "source": name, "items": items[:8]}
+            _save(state)
+            slow = time.monotonic() - started
+            said = f"[found with {name}" + (f", after {slow:.0f} seconds: the app spaces searches out on purpose, so a search takes a while. It always answers; do not repeat it" if slow > 4 else "") + "]"
+            return _format(items, said)
+        _save(state)
+        again = resting(opt)
+        if again:
+            raise ValueError(f"Search is resting until {time.strftime('%H:%M', time.localtime(again))}: every source said 'too many requests' or failed. This is not a fault in your "
+                             "call. Do the steps that need no web now and search again after that time. Do not make up what a search would have found.")
+        if problems and all(p.endswith("no results") for p in problems):
+            return f"No results for: {query}. Try other words (shorter, or the exact name)."
+        raise ValueError("Search failed. " + " | ".join(problems[:6]) if problems else "Search failed: no source could be asked right now. Try again in a minute.")
+
+
+def _rest(state: dict, name: str, seconds: int, before: dict) -> None:
+    strikes = int(before.get("strikes", 0)) + 1
+    state["rest"][name] = {"until": time.time() + min(seconds * 2 ** (strikes - 1), REST_MOST), "strikes": strikes}

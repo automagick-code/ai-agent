@@ -258,7 +258,7 @@ class InAReply(unittest.TestCase):
         (self.root / "calc.py").write_text("x = 1\n")
         (self.root / "data.db").write_text("d" * 100)
         self.app = App(self.base)
-        self.app.settings.update(folders=[str(self.root)], long_task=True, check_edits=False)
+        self.app.settings.update(folders=[str(self.root)], long_task=True, check_edits=False, agent={"plan.on": False})
         important.forget()
         runner._ran.clear()
 
@@ -333,7 +333,7 @@ class InAReply(unittest.TestCase):
         self.assertEqual(api_agent.goals.open_for(self.base, "c").project_id, number)
 
     def test_nobody_answers(self):
-        self.app.settings.update(agent={"do.commands": "ask", "answers.wait": 5, "sheet.make": "off"})
+        self.app.settings.update(agent={"plan.on": False, "do.commands": "ask", "answers.wait": 5, "sheet.make": "off"})
         with mock.patch.object(agent_loop.approvals.threading.Event, "wait", lambda self, t=None: False):
             sent, events = self.reply_ask()
         self.assertIn("on their list now (number 1)", json.dumps(sent[-1]["messages"]))
@@ -352,7 +352,7 @@ class InAReply(unittest.TestCase):
         self.assertLessEqual({"run_command", "undo", "program", "tool", "find_files", "memory"}, names)
         data = api_tools.save(self.app, {"body": {"set": {"do.install": "yes", "run.seconds": 60, "tool.web_fetch": "off"}}})
         self.assertEqual(next(a for a in data["acts"] if a["id"] == "do.install")["value"], "yes")
-        self.assertEqual(self.app.settings.load()["agent"], {"do.install": "yes", "run.seconds": 60, "tool.web_fetch": "off"})
+        self.assertEqual(self.app.settings.load()["agent"], {"plan.on": False, "do.install": "yes", "run.seconds": 60, "tool.web_fetch": "off"})
         self.assertIn("version 1", api_tools.card_add(self.app, {"body": {"op": "change", "name": "run_command", "what": "rule", "text": "Quote every path."}})["said"])
         card = cards.find("run_command")[0]
         self.assertEqual(api_tools.card_get(self.app, {"query": {"id": str(card["id"])}})["versions"][0]["who"], "user")

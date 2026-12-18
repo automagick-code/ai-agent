@@ -55,7 +55,7 @@ class ItemTests(unittest.TestCase):
 
     def test_real_app_path_saves_and_shows_the_note_with_its_number(self):
         app = App(self.base)
-        app.settings.update(long_task=True)
+        app.settings.update(long_task=True, agent={"plan.on": False})
         sent = []
         script = [("make_tasks", {"tasks": ["read", "report"]}),
                   ("memory", {"op": "add", "type": "note", "text": "START says one step at a time"})]

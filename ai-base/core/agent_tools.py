@@ -54,7 +54,8 @@ SPECS = [
           "(seconds), stop. number: which one.", "op", op="string", number="integer", seconds="integer"),
     _spec("run", "copy_to_clipboard", "Put text on the user's Windows clipboard.", "text", text="string"),
     _spec("run", "read_clipboard", "Read the text on the user's Windows clipboard.", ""),
-    _spec("web", "web_search", "Search the web.", "query", query="string"),
+    _spec("web", "web_search", "Search the web. One search at a time: the app spaces searches out, so one can take up to a minute. "
+          "The answer always comes; never repeat a search to hurry it.", "query", query="string"),
     _spec("web", "web_fetch", "Read a web page.", "url", url="string"),
     _spec("plan", "memory", "Saved memory. op: search (text = words, or a number such as #32), add, update or drop (need id, the #number; "
           "update replaces the whole text, so look at it first; with keep it moves, e.g. to project or always). "
@@ -154,9 +155,11 @@ def run(access: Access, name: str, args: dict) -> str:
         if name == "read_clipboard":
             return clipboard.paste()[:LIMIT] or "(clipboard is empty)"
         if name == "web_search":
-            return agent_web.search(str(args["query"]))[:LIMIT]
+            agent_web.setup(access.base)
+            return agent_web.search(str(args["query"]), access.opt)[:LIMIT]
         if name == "web_fetch":
-            return agent_web.fetch(str(args["url"]))[:LIMIT]
+            agent_web.setup(access.base)
+            return agent_web.fetch(str(args["url"]), access.opt("web.browser") is not False)[:LIMIT]
         if name == "run_command":
             return shell.run(str(args["command"]), access.resolve(args.get("cwd") or "."), args.get("seconds"), access.opt, args.get("env"), args.get("path"))
         if name == "search_files":

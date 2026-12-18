@@ -264,7 +264,7 @@ class InTheApp(Base):
         from core.app import App as RealApp
         from web import api_agent
         app, sent = RealApp(self.base), []
-        app.settings.update(folders=[str(self.root)], long_task=True, **settings)
+        app.settings.update(folders=[str(self.root)], long_task=True, **dict({"agent": {"plan.on": False}}, **settings))
 
         def turn(port, body, calls):
             sent.append(json.loads(json.dumps(body)))

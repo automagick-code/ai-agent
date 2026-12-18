@@ -1,18 +1,48 @@
-"""Web search (DuckDuckGo, no key needed) and page reading. Public addresses only."""
+"""Reading web pages, and the plain HTTP that web search uses (see search_chain.py). Public addresses only.
+
+Sites see a normal browser that comes back: same address details, and the cookies they set are kept (config/web_cookies.txt)."""
 from __future__ import annotations
 
 import http.client
+import http.cookiejar
+import threading
 import ipaddress
 import json
+import re
 import socket
 import urllib.error
 import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
+from pathlib import Path
 
-TAVILY_URL = "https://api.tavily.com/search"       # works without a key, rate limited
-SEARCH_URL = "https://html.duckduckgo.com/html/?q="
 AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) LocalAgent"
+BROWSER = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+           "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.9", "Upgrade-Insecure-Requests": "1"}
+_jar = http.cookiejar.MozillaCookieJar()
+_jar_lock = threading.Lock()
+home: Path | None = None          # the app's folder, set by setup()
+
+
+def setup(base) -> None:
+    """Keeps the cookies in the app's folder from now on."""
+    global home
+    if base and Path(base) != home:
+        home = Path(base)
+        _jar.filename = str(home / "config" / "web_cookies.txt")
+        try:
+            _jar.load(ignore_discard=True)
+        except (OSError, http.cookiejar.LoadError):
+            pass
+
+
+def _save_cookies() -> None:
+    if _jar.filename:
+        with _jar_lock:
+            try:
+                _jar.save(ignore_discard=True)
+            except OSError:
+                pass
 
 
 def check_url(url: str) -> None:
@@ -34,11 +64,45 @@ class _Redirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def _open(request: urllib.request.Request, timeout: int = 30):
+    return urllib.request.build_opener(_Redirect, urllib.request.HTTPCookieProcessor(_jar)).open(request, timeout=timeout)
+
+
+def _send(url: str, data: bytes | None, headers: dict, timeout: int = 30) -> tuple[str, int]:
+    """(text, status). HTTP errors are ValueError with the status and the start of the answer."""
+    check_url(url)
+    request = urllib.request.Request(url, data=data, headers=headers, method="POST" if data is not None else "GET")
+    try:
+        with _open(request, timeout) as response:
+            text = response.read(3_000_000).decode(response.headers.get_content_charset() or "utf-8", "replace")
+            status = response.status
+    except urllib.error.HTTPError as exc:
+        raise ValueError(f"HTTP {exc.code}: {exc.read(400).decode('utf-8', 'replace')}") from exc
+    except (OSError, http.client.HTTPException) as exc:
+        raise ValueError(f"could not connect: {exc}") from exc
+    finally:
+        _save_cookies()
+    return text, status
+
+
+def post(url: str, body: dict, headers: dict) -> tuple[str, int]:
+    return _send(url, json.dumps(body).encode(), {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": AGENT, **headers})
+
+
+def get_json(url: str, headers: dict) -> tuple[str, int]:
+    return _send(url, None, {"Accept": "application/json", "User-Agent": AGENT, **headers})
+
+
+def browse(url: str) -> str:
+    """A page as a browser would ask for it."""
+    return _send(url, None, dict(BROWSER))[0]
+
+
 def _get(url: str) -> tuple[str, str]:
     check_url(url)
-    request = urllib.request.Request(url, headers={"User-Agent": AGENT})
+    request = urllib.request.Request(url, headers=dict(BROWSER))
     try:
-        with urllib.request.build_opener(_Redirect).open(request, timeout=30) as response:
+        with _open(request) as response:
             kind = response.headers.get_content_type()
             if not (kind.startswith("text/") or kind.endswith(("json", "xml"))):
                 raise ValueError(f"That link is a {kind} file, not a page of text.")
@@ -48,6 +112,8 @@ def _get(url: str) -> tuple[str, str]:
         raise ValueError(f"The site returned HTTP {exc.code}") from exc
     except (OSError, http.client.HTTPException) as exc:
         raise ValueError(f"Could not read the page: {exc}") from exc
+    finally:
+        _save_cookies()
     try:
         return data.decode(charset, "replace"), kind
     except LookupError:
@@ -84,71 +150,26 @@ def to_text(html: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
-def fetch(url: str) -> str:
-    body, kind = _get(url)
-    return (to_text(body) if kind == "text/html" else body) or "(the page has no text)"
-
-
-class _Results(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__()
-        self.items: list[dict] = []
-        self.field = ""
-
-    def handle_starttag(self, tag, attrs):
-        a = dict(attrs)
-        classes = (a.get("class") or "").split()
-        if tag == "a" and "result__a" in classes:
-            link = a.get("href") or ""
-            query = urllib.parse.parse_qs(urllib.parse.urlsplit(link).query)
-            self.items.append({"url": query.get("uddg", [link])[0], "title": "", "text": ""})
-            self.field = "title"
-        elif tag == "a" and "result__snippet" in classes and self.items:
-            self.field = "text"
-
-    def handle_endtag(self, tag):
-        if tag == "a":
-            self.field = ""
-
-    def handle_data(self, data):
-        if self.field:
-            self.items[-1][self.field] += data
-
-
-def parse_results(html: str) -> str:
-    parser = _Results()
-    parser.feed(html)
-    return "\n\n".join(f"{i['title'].strip()}\n{i['url']}\n{i['text'].strip()}" for i in parser.items[:8])
-
-
-def _tavily(query: str) -> str:
-    request = urllib.request.Request(
-        TAVILY_URL, data=json.dumps({"query": query, "max_results": 5}).encode(), method="POST",
-        headers={"Content-Type": "application/json", "X-Tavily-Access-Mode": "keyless", "User-Agent": AGENT})
+def fetch(url: str, browser: bool = False) -> str:
+    """browser: a page that refuses plain reading, or is built by JavaScript, is opened in the hidden browser instead."""
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            items = json.loads(response.read(2_000_000)).get("results") or []
-    except urllib.error.HTTPError as exc:
-        raise ValueError(f"HTTP {exc.code}: {exc.read(300).decode('utf-8', 'replace')}") from exc
-    except (OSError, http.client.HTTPException, ValueError, AttributeError) as exc:
-        raise ValueError(str(exc)) from exc
-    return "\n\n".join(f"{i.get('title', '')}\n{i.get('url', '')}\n{str(i.get('content', ''))[:400]}" for i in items[:5])
-
-
-def _duckduckgo(query: str) -> str:
-    return parse_results(_get(SEARCH_URL + urllib.parse.quote_plus(query))[0])
-
-
-def search(query: str) -> str:
-    """Tavily first, DuckDuckGo if it fails."""
-    problems = []
-    for name, source in (("Tavily", _tavily), ("DuckDuckGo", _duckduckgo)):
+        body, kind = _get(url)
+    except ValueError as exc:
+        if not (browser and re.search(r"HTTP (?:403|429|503)", str(exc))):
+            raise
+        body, kind = "", "text/html"
+    text = to_text(body) if kind == "text/html" else body
+    if browser and kind == "text/html" and len(text) < 300:
+        from . import headless
         try:
-            found = source(query)
-        except ValueError as exc:
-            problems.append(f"{name}: {exc}")
-            continue
-        if found:
-            return found
-        problems.append(f"{name}: no results")
-    raise ValueError("Search failed. " + " | ".join(problems))
+            text = to_text(headless.page(url, home)) or text
+        except ValueError:
+            if not body:
+                raise
+    return text or "(the page has no text)"
+
+
+def search(query: str, opt=None) -> str:
+    """See search_chain.py."""
+    from . import search_chain
+    return search_chain.search(query, opt)

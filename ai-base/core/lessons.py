@@ -205,9 +205,10 @@ def cleanup(base: Path, apply: bool) -> list[str]:
     return [d["value"] for d in doomed]
 
 
-def note(base: Path, job: str | None = None, project_id: int | None = None) -> str:
+def note(base: Path, job: str | None = None, project_id: int | None = None, most: int | None = None) -> str:
     """Standing notes are always sent. With a job, only the lessons that match it.
-    With a project (0 = none), what belongs to other projects is left out."""
+    With a project (0 = none), what belongs to other projects is left out.
+    most: plan mode. Only wishes, rules and pinned ones, newest first, up to this many characters; the rest is found when it fits."""
     data = get(base)
     off = set(data["off"])
     if project_id is not None:
@@ -219,6 +220,14 @@ def note(base: Path, job: str | None = None, project_id: int | None = None) -> s
     pinned = [x for x in data["lessons"] + data["findings"] if x in data["pins"] and x not in off]
     lessons = lessons[-SHOW:] if job is None else memo.related(lessons, job, SHOW)
     lessons = [x for x in lessons if x not in pinned]
+    if most is not None:
+        lessons, room = [], most
+        for group in (pinned, data["preferences"], notes):
+            for x in [x for x in reversed(group) if x not in off]:
+                room -= len(x) + 8
+                if room < 0 and x not in pinned:
+                    off.add(x)
+        notes = [x for x in notes if x not in off]
     text = ""
     number = {m["value"]: f"#{m['id']} " for kind in ("notes", "preferences") for m in memo.items(base, KIND[kind])}
     liked = [x for x in data["preferences"] if x not in off]
