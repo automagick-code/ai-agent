@@ -31,7 +31,7 @@ export function init() {
   $("msCustom").onchange = () => {
     const qkey = current || "_all", value = $("msCustom").value.trim();
     track(api("/api/config/value", { scope: "custom", id: "custom_args", value, quant: qkey }))
-      .then(preview).catch((e) => note(e.message));
+      .then(preview).then(offerReload).catch((e) => note(e.message));
   };
 }
 
@@ -144,6 +144,26 @@ async function save(entry, key, value) {
   await track(value === "" ? api("/api/config/clear", body) : api("/api/config/value", { ...body, value }));
   await draw();
   await preview();
+  offerReload();
+}
+
+// Settings only reach a loaded model when it starts. When the loaded one is affected, offer one click to reload it.
+function offerReload() {
+  const affected = server.state === "ready" && server.key && (current === server.key || current === "");
+  const chosen = choices.find((c) => c.key === server.key);
+  let bar = $("msReload");
+  if (!affected || !chosen) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = h("div", { id: "msReload", class: "warn row" },
+      h("span", {}, "Saved. The loaded model still runs with the old settings. Reload it now to use them? "),
+      h("button", { class: "btn small", type: "button", onclick: async () => {
+        $("msReload")?.remove();
+        note("Reloading the model with the new settings…");
+        try { await loadQuant(chosen.model, chosen.quant); note(""); } catch (e) { note(e.message); }
+      } }, "Reload model"),
+      h("button", { class: "link", type: "button", title: "Not now", onclick: () => $("msReload")?.remove() }, "Not now"));
+    $("msNote").after(bar);
+  }
 }
 
 function track(promise) {

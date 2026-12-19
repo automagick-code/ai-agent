@@ -11,7 +11,7 @@ ABOUT = """How work goes here (the app runs the job; the note at the very end of
 3. Short tool answers (a folder list, a small file, "no matches") are kept whole by the app. After a LONG answer your next answer must be report: for that call, found yes, partly or no, the lines that show it, and the exact fact (names, paths, numbers). The app checks it against the answer and keeps only that, so keep everything you will need later (the exact lines of a bug, a path, a command). The note says when a report is due.
 4. Commands and file changes are kept by the app itself: what ran and what it printed, what a file was before and what it is now.
 5. found no or partly: what there is is kept, then you must change_plan (how you will get the rest) before any other tool.
-6. Files are changed only in a change step, and only after something was found that the change rests on.
+6. Files are changed only in a change step, and only after something was found that the change rests on. Once the problem is found and reported, you may send the fix right away: the app closes the open find / understand steps with what was kept.
 7. The app ticks check and change steps itself when a real run after your last change works. If that run fails: fix it, undo the change (undo op back), or find out why, then run again.
 8. When what is kept answers the NOW step: report with answered true, or step_done. Then the next step is NOW.
 9. Asking for the same thing twice with nothing changed in between gives the earlier answer again: you never need to repeat a call.

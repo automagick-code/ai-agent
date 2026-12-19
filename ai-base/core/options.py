@@ -121,6 +121,9 @@ GROUPS = [
     ("plan", "The app keeps the plan", [
         _b("plan.on", "Plan mode", "The app splits a job into steps, wants a goal for every tool call, copies the proof itself, ticks off what is done and sends only what the current step needs. "
            "Off = the older way, with the task list and the settings of the next group. Best in a new chat.", True),
+        _b("plan.driver", "The app drives (new, test it)", "For known kinds of jobs (fix failing tests, add a feature) the app uses a ready-made plan, runs the tests and the "
+           "project's commands itself, offers only the tools for the step at hand and the model closes each step with done. Off = the plan mode above, as before.", False),
+        _n("drive.whole", "Show small files whole", "In the app-driven mode, files with up to this many lines are shown whole (current text) next to what was found in them.", 120, 0, 2000, "lines"),
         _b("plan.force", "Make it use the right tool", "When a step needs a tool that was not used, or the model says a tool is down without trying it, its next answer must be that tool call.", True),
         _b("show.workings", "Show workings", "Before each model call, a line in the chat: prompt size, steps closed or added, memories put in, tool answers that left the prompt. "
            "The full prompt of each call is kept in config/prompts.", True),

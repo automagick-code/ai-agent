@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from core import (agent_loop, agent_tools, approvals, cards, chat, checks, closing, context_budget, errors, goals, gpu, items, lastsent, lessons, live, permissions, projects, promptbuild, roles,
                   runlog, runner, sheet, shell, steer, summarize, tasktree, toolkit, today, transcript, undo, unsloth, usage)
 from core.code import tool as code_tool
 from core.longmode import wrap as longmode_wrap
-from core import ageing, meaning
+from core import ageing, meaning, memo
 from core.workplan import keep as wp_keep, manager as workplan
 
 
@@ -252,7 +253,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
             pass
 
     def gate(name: str, args: dict):
-        if name in {"make_tasks", "split_task", "finish_task", "use_project"} | workplan.OWN:
+        if name in {"make_tasks", "split_task", "finish_task", "use_project", "done", "stuck", "project_command"} | workplan.OWN:
             return None
         if name == "code" and args.get("op") == "live":
             args = code_tool.live_args(access, args, projects.folder(lt))
@@ -370,9 +371,41 @@ def options_post(app, req):
     return options_get(app, req)
 
 
+def project_commands_get(app, req):
+    """Each project's commands that the app runs itself (tests, reset, ... ): found ones and the user's own."""
+    from core import projcmds
+    memo.open_db(app.base)
+    settings = app.settings.load()
+    out = []
+    for p in projects.listing():
+        if p["root_path"] and Path(p["root_path"]).is_dir():
+            cmds = projcmds.listing(p["root_path"], settings)
+            out.append({"project": p["name"], "folder": p["root_path"],
+                        "commands": [{"name": n, "command": projcmds.shown(e), "from": e["from"]} for n, e in cmds.items()]})
+    return {"projects": out}
+
+
+def project_commands_post(app, req):
+    """Add, change or remove one of the user's own: {folder, name, command} ("" command = remove)."""
+    body = req["body"]
+    folder, name, command = str(body.get("folder") or "").strip(), str(body.get("name") or "").strip().lower(), str(body.get("command") or "").strip()
+    if not folder or not Path(folder).is_dir() or not re.fullmatch(r"[a-z][a-z0-9_ -]{1,30}", name):
+        raise ValueError("Give the project folder, and a short name (letters, numbers).")
+    mine = dict(app.settings.load().get("project_commands") or {})
+    names = dict(mine.get(folder) or {})
+    if command:
+        names[name] = command
+    else:
+        names.pop(name, None)
+    mine[folder] = names
+    app.settings.update(project_commands=mine)
+    return project_commands_get(app, req)
+
+
 ROUTES = {
     ("GET", "/api/goal"): goal_get, ("POST", "/api/goal/new"): goal_new,
     ("POST", "/api/goal/project"): goal_project,
     ("GET", "/api/goals"): goal_list, ("POST", "/api/goal/resume"): goal_resume, ("GET", "/api/lastsent"): last_sent,("GET", "/api/agent/options"): options_get, ("POST", "/api/agent/options"): options_post,
           ("POST", "/api/agent/approve"): approve, ("POST", "/api/undo"): undo_post,
-          ("POST", "/api/unsloth-import"): unsloth_import}
+          ("POST", "/api/unsloth-import"): unsloth_import,
+          ("GET", "/api/project-commands"): project_commands_get, ("POST", "/api/project-commands"): project_commands_post}

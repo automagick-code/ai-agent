@@ -80,11 +80,29 @@ class Run2(Round1):
         fix = self.fixes()[1]
         self.say(JOB, [("read_file", {"goal": "read report.py", "path": self.p("shelf", "report.py")})],
                  [("report", {"answered": True, "results": [{"call": 1, "found": "yes", "lines": "14", "note": "by_year sorts by kv[1]"}]})],
-                 [fix],                                                                   # NOW is understand: refused
-                 [("step_done", {"answer": "by_year sorts by the count (kv[1]) instead of the year."})],
-                 [fix], [self.run_cmd()], "stop")
-        self.assertIn("files are changed only in a change step", self.tool_answers(3)[-1])
+                 [fix],                                                                   # NOW is understand, findings kept: the app closes it, the fix goes through
+                 [self.run_cmd()], "stop")
+        self.assertNotIn("files are changed only in a change step", self.tool_answers(3)[-1])
         self.assertIn("kv[0]", (self.play / "shelf" / "report.py").read_text(encoding="utf-8"))
+        steps = self.plan()
+        self.assertTrue(steps[1]["done"])
+        self.assertIn("report.py", steps[1]["answer"])                      # the breadcrumb: what was kept and which file the fix went to
+        self.assertIn("The fix sent then: edit_file", steps[1]["answer"])
+
+    def test_without_findings_an_early_edit_is_still_refused(self):
+        self.steps = SHORT_PLAN
+        self.say(JOB, [self.fixes()[1]], "stop")
+        self.assertIn("files are changed only in a change step", self.tool_answers(1)[-1])
+
+    def test_step_done_and_the_fix_in_one_batch_are_both_taken(self):
+        self.steps = SHORT_PLAN
+        fix = self.fixes()[1]
+        self.say(JOB, [("read_file", {"goal": "read report.py", "path": self.p("shelf", "report.py")})],
+                 [fix, ("step_done", {"answer": "report.py by_year sorts by count kv[1], should be the year kv[0]."})], "stop")
+        self.assertIn("kv[0]", (self.play / "shelf" / "report.py").read_text(encoding="utf-8"))
+        steps = self.plan()
+        self.assertIn("should be the year kv[0]", steps[0]["answer"])        # the model's own words are the step result
+        self.assertTrue(steps[1]["done"])
 
     def test_a_step_can_be_reworded_but_what_closes_it_stays(self):
         self.steps = SHORT_PLAN
@@ -161,12 +179,18 @@ class Run2(Round1):
                  [("change_plan", {"why": "reset", "drop": [1]})], "stop")
         self.assertIn("Step 1 is already closed (done): nothing to drop.", self.tool_answers(3)[-1])
 
-    def test_an_early_edit_is_told_exactly_what_to_do(self):
+    def test_an_early_edit_with_findings_goes_through(self):
         self.steps = SHORT_PLAN
         self.say(JOB, [("read_file", {"goal": "read report.py", "path": self.p("shelf", "report.py")})], [self.fixes()[1]], "stop")
-        said = self.tool_answers(2)[-1]
-        self.assertIn("Do this now: step_done for this step with what you found", said)
-        self.assertIn("Do not drop steps", said)
+        self.assertIn("kv[0]", (self.play / "shelf" / "report.py").read_text(encoding="utf-8"))
+        self.assertEqual([s["done"] for s in self.plan()][:2], [True, True])
+
+    def test_a_reset_after_the_job_gets_no_check_step_after_it(self):
+        from core.workplan import kinds, planner
+        rows = [{"kind": "find", "what": "Run the tests"}, {"kind": "change", "what": "Fix the code"}, {"kind": "check", "what": "Run the tests again"},
+                {"kind": "change", "what": "Reset the playground project to its original state"}]
+        made = planner.tidy(rows, JOB + " Afterward, reset this project.", list(kinds.KINDS))
+        self.assertEqual([k for k, _ in made], ["find", "change", "check", "change"])
 
     def test_tell_me_makes_no_file_step(self):
         self.steps = SHORT_PLAN + [("write", "Write a short report listing each bug and its fix")]

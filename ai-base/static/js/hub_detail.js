@@ -87,7 +87,22 @@ function actions() {
     count ? `Quants · ${count} installed ▾` : "Download ▾");
   const page = isRepo() && h("button", { class: "btn", type: "button",
     onclick: () => window.open("https://huggingface.co/" + current, "_blank", "noopener") }, "Open page ↗");
-  $("hubActions").replaceChildren(button, page || "", list);
+  const m = local();
+  const del = m && h("button", { class: "btn", type: "button", title: "Delete this model from disk", onclick: () => remove(m) }, "🗑 Delete");
+  $("hubActions").replaceChildren(button, page || "", del || "", list);
+}
+
+async function remove(m) {
+  message("");
+  try {
+    const plan = await api("/api/models/delete", { model: m.id, dry: true });
+    if (!confirm(`Delete ${m.name}?\n\nThis removes ${plan.what}, ${plan.gb} GB, from disk. It can't be undone.`)) return;
+    await api("/api/models/delete", { model: m.id });
+    current = "";
+    $("hubDetail").replaceChildren(h("p", { class: "muted" }, `${m.name} was deleted.`));
+    $("hubActions").replaceChildren();
+    await reload();
+  } catch (e) { message(e.message); }
 }
 
 async function download(quant) {

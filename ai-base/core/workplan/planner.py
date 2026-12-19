@@ -15,6 +15,7 @@ _LISTED = re.compile(r"(?m)^\s*(?:\d+[.)]|[-*•])\s+\S")
 _TARGET = re.compile(r"\b(?:write|save|put|store|export|document)\b[^.\n]{0,60}?\b(?:to|in|into|as)\s+[`\"']?([\w./\\:\-]+\.[A-Za-z]\w{0,4})\b", re.I)
 _NO_CODE = re.compile(r"\b(?:do\s*n[o']?t|dont|never|without)\s+(?:you\s+)?(?:chang|edit|touch|modif|fix|alter)\w*\s+(?:any\s+|the\s+|my\s+)*(code|files?|anything|nothing)\b", re.I)
 _FIX = re.compile(r"\b(?:fix|repair|change|edit|update|add|remove|delete|rename|implement|build|refactor|replace|make (?:it|them|the|all|every|sure)\b[^.]{0,40}\b(?:pass|work))\b", re.I)
+_RESET = re.compile(r"\b(?:reset|restore|put (?:it|them|the \w+) back|clean(?:ing)? up|undo)\b", re.I)   # tidying after the job, not the fix itself
 _TESTS = re.compile(r"\btests?\b|\bpass(?:es|ing)?\b|\bunittest|\bpytest", re.I)
 _NOTHING = re.compile(r"\b(?:change nothing|don'?t (?:fix|change) (?:anything|it)|do not (?:fix|change) (?:anything|it)|read[- ]only)\b", re.I)
 
@@ -102,7 +103,7 @@ def tidy(rows, message: str, allowed: list[str], have: list[dict] = ()) -> list[
             out.append({"kind": kind, "title": what[:400]})
     if _FIX.search(message) and not hands_off(message) and "change" in allowed and (out or have) and not any(s["kind"] in ("change", "write") for s in [*have, *out]):
         out.append({"kind": "change", "title": "Make the fix or change the user asked for (see JOB), resting on what the steps above found"})
-    last = max((i for i, s in enumerate(out) if s["kind"] == "change"), default=-1)
+    last = max((i for i, s in enumerate(out) if s["kind"] == "change" and not _RESET.search(s["title"])), default=-1)   # 12-18: no "confirm all pass" after a reset
     if last >= 0 and _TESTS.search(message) and "check" in allowed and not any(s["kind"] == "check" for s in out[last:]):
         out.append({"kind": "check", "title": "Run the tests and confirm they all pass after the change"})
     file = target(message)
