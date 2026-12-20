@@ -92,6 +92,8 @@ def main() -> None:
     if not (again and usual):             # after a restart the old window reloads itself
         threading.Timer(0.4, open_window, [url]).start()
     threading.Thread(target=autoload, args=[app], daemon=True).start()
+    from web import bench_inbox
+    threading.Thread(target=bench_inbox.loop, args=[app], daemon=True).start()
 
     def watch() -> None:
         last = time.monotonic()

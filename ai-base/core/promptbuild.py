@@ -24,8 +24,21 @@ def _short(title: str) -> str:
     return line if len(line) <= 200 else line[:200].rstrip() + "..."
 
 
+def bench_running(job) -> bool:
+    """A bench run is going (tasks/bench.py lock_in puts "bench_lock" in settings.json): no saved memories go in, so one run
+    cannot learn the answer from an earlier one (12-19: "memory #138" told the model where the planted bug was)."""
+    try:
+        import json
+        from pathlib import Path
+        return "bench_lock" in json.loads((Path(job.file).parent / "settings.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError, AttributeError):
+        return False
+
+
 def _relevant(job, query: str, skip: str, limit: int = 10) -> list[str]:
     """The saved items that fit the request or the current task (see recall.py)."""
+    if bench_running(job):
+        return []
     rows = recall.search(memo.open_db(job.file), query, job.project_id, skip=skip, limit=limit, chars=4000,
                          prefer=getattr(job, "prefer", ()))
     items.sent(r["id"] for r in rows)

@@ -309,6 +309,9 @@ def set_driver(on: bool):
 
 
 OUTSIDE = ("file.outside.read", "file.outside.change", "file.outside.delete")
+# a bench run must not learn from or remember earlier runs (12-19: rails runs read "memory #138" = the answer of an earlier run)
+CLEAN = {"plan.memories": 0, "memory.new": 0, "learn.on": False, "sheet.make": "off"}
+LOCKED = OUTSIDE + tuple(CLEAN)
 
 
 def _edit_settings(change) -> None:
@@ -329,9 +332,10 @@ def lock_in() -> None:
     def change(d):
         agent = dict(d.get("agent") or {})
         d["bench_lock"] = {"top": {k: d[k] for k in ("folders", "any_folder") if k in d},
-                           "agent": {k: agent[k] for k in OUTSIDE if k in agent}}
+                           "agent": {k: agent[k] for k in LOCKED if k in agent}}
         d["folders"], d["any_folder"] = [str(PLAY)], False
         agent.update({k: "no" for k in OUTSIDE})
+        agent.update(CLEAN)
         d["agent"] = agent
     _edit_settings(change)
 
@@ -345,7 +349,7 @@ def unlock() -> None:
             d.pop(k, None)
         d.update(lock.get("top") or {})
         agent = dict(d.get("agent") or {})
-        for k in OUTSIDE:
+        for k in LOCKED:
             agent.pop(k, None)
         agent.update(lock.get("agent") or {})
         d["agent"] = agent

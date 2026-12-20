@@ -46,7 +46,7 @@ def start(app, req):
     if why:
         raise ValueError(why)
     tests = b.pick(body.get("tests") or ["all"])
-    modes = {"both": ["rails", "driver"], "rails": ["rails"], "driver": ["driver"]}.get(str(body.get("mode") or "both"), ["rails", "driver"])
+    modes = {"both": ["rails", "driver"], "rails": ["rails"], "driver": ["driver"]}.get(str(body.get("mode") or "driver"), ["driver"])
     runs = max(1, min(int(body.get("runs") or 3), 50))
     minutes = max(5.0, min(float(body.get("minutes") or 40), 240.0))
     if not tests:

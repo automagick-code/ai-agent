@@ -4,7 +4,7 @@ import { render } from "./md.js";
 import { probeCard } from "./tools_probe.js";
 
 let st = null, timer = null, pick = null;
-const form = { runs: 3, mode: "both", minutes: 40 };
+const form = { runs: 1, mode: "driver", minutes: 40 };
 
 export function benchTab(redraw, tell) {
   if (!st) { refresh(redraw, tell); return [h("p", { class: "muted small" }, "Loading…")]; }

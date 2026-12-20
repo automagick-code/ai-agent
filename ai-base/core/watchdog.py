@@ -1,8 +1,8 @@
 """Decides when the app window is gone, so the app can stop the model and exit.
 
 A reload sends 'closed' then immediately pings again, so a short grace period tells a reload
-from a real close. The silence limit is very long on purpose: browsers put idle windows to sleep,
-and only covers a browser that crashed without saying goodbye.
+from a real close. There is no silence limit by default (user 12-19: the app may sit idle forever, and browsers put
+idle windows to sleep); a closed window still ends the app after the grace period.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from typing import Callable
 
 class Presence:
     def __init__(self, clock: Callable[[], float] = time.monotonic, first_wait: float = 120,
-                 silent_limit: float = 8 * 3600, close_grace: float = 6) -> None:
+                 silent_limit: float = float("inf"), close_grace: float = 6) -> None:
         self.clock, self.first_wait = clock, first_wait
         self.silent_limit, self.close_grace = silent_limit, close_grace
         self.born = clock()
