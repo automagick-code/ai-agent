@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from core import projcmds
-from core.workplan import flows
+from core.workplan import driver, flows
 from tests.test_rails import Round1
 
 RESET = ("import sys, pathlib\nhere = pathlib.Path(__file__).parent\n(here / 'was_reset.txt').write_text(' '.join(sys.argv[1:]) or 'round1')\n"
@@ -151,6 +151,32 @@ class Drive(Round1):
         self.assertEqual(flows.missing_named("fix tests/test_export.py and shelf/store.py", str(self.play)), ["tests/test_export.py"])
         self.assertEqual(flows.missing_named("Write docs/NEW.md and fix store.py", str(self.play)), [])
 
+    def test_scratch_files_are_refused_and_the_note_says_what_comes_next(self):
+        """12-19 rename: one check script in a change step snowballed into 15 cleanup scripts. Probe: an AFTER DONE line fixed it."""
+        self.say(self.job(""),
+                 [self.found()],
+                 [("write_file", {"path": self.p("_check_fix.py"), "content": "print(1)\n"}),
+                  ("write_file", {"path": self.p("cleanup.ps1"), "content": "Remove-Item x\n"})],
+                 "stop")
+        answers = " ".join(self.tool_answers(2))
+        self.assertIn("looks like a scratch file", answers)
+        self.assertIn("is a script", answers)
+        self.assertFalse((self.play / "_check_fix.py").exists())
+        note = self.note(1)
+        self.assertIn("AFTER DONE: the app runs all the tests itself", note)
+        self.assertIn("NEXT STEP: 4. check: Run the tests again (the app does this)", note)
+        system = self.sent[1]["messages"][0]["content"]
+        self.assertNotIn("Test your work before you say it is done", system)
+        self.assertIn("The app runs the job step by step", system)
+
+    def test_off_path_rules(self):
+        root = str(self.play)
+        self.assertEqual(driver.off_path("change", self.p("shelf", "store.py"), root), "")           # exists: fine
+        self.assertEqual(driver.off_path("change", self.p("shelf", "reserve.py"), root), "")         # a real new module: fine
+        self.assertEqual(driver.off_path("write", self.p("tests", "test_check.py"), root), "")       # a test file may say check
+        self.assertIn("outside the project", driver.off_path("change", "C:/elsewhere/x.py" if not root.startswith("/") else "/elsewhere/x.py", root))
+        self.assertEqual(driver.off_path("find", self.p("_x.py"), root), "")
+
     def test_wrong_line_is_sent_back(self):
         self.say(self.job(""),
                  [("done", {"answer": "x", "items": [{"file": self.p("shelf", "store.py"), "line": 400, "what": "x"}]})], "stop")
@@ -165,6 +191,13 @@ class Drive(Round1):
         titles = [s["title"] for s in self.plan()]
         self.assertIn("Fix what still fails (the failing lines are in the result above)", titles)
         self.assertEqual(titles.count("Run the tests again"), 2)
+
+    def test_not_stuck_is_sent_back(self):
+        """Bench 12-19 reserve r2: past the look limit only done/stuck were offered; the model called stuck "Not stuck, I have enough
+        to proceed" and the app asked the user, which ended the run."""
+        self.say(self.job(""), [("stuck", {"why": "Not stuck — I have enough to proceed. Let me do two quick checks."})], "stop")
+        self.assertNotIn("ask", [s["kind"] for s in self.plan()])
+        self.assertIn("You say you are not stuck", " ".join(self.tool_answers(1)))
 
     def test_stuck_asks_the_user(self):
         self.say(self.job(""), [("stuck", {"why": "the tests folder is empty"})], "Where are the tests?")

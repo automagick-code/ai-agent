@@ -60,7 +60,73 @@ def helper() -> str:
 
 MODES = {"round1": "4 planted bugs, 4 tests fail.", "round2": "bugs fixed, no lending, all tests pass.",
          "round3": "lending in, 4 harder bugs, 4 tests fail.", "round4": "lending in and working, all tests pass.",
-         "round5": "lending in, one bug no test catches."}
+         "round5": "lending in, one bug no test catches.",
+         "round6": "lending in and working, plus a pretend PC in ops/ (status / install / remove / set; nothing real is installed).",
+         "round7": "lending in and working, plus a year of loans in data/loans.csv (for questions about numbers)."}
+
+
+def loans_csv() -> str:
+    """A fixed, made-up year of loans (same every reset, so the bench knows the answers)."""
+    import random
+    rnd = random.Random(2026)
+    people, titles = ["Ann", "Bob", "Cy", "Dee", "Eli"], ["Dune", "Emma", "Ulysses", "Beloved", "Kindred", "Neuromancer"]
+    rows = ["title,person,month,days_out"]
+    for month in range(1, 13):
+        for _ in range(rnd.randint(4, 9)):
+            rows.append(f"{rnd.choice(titles)},{rnd.choice(people)},{month},{rnd.randint(2, 30)}")
+    return "\n".join(rows) + "\n"
+
+OPS = '''"""A pretend PC for the bench. Nothing real is installed: everything goes into env.json next to this file.
+Usage: python ops/ops.py status | install NAME [VERSION] | remove NAME | set KEY VALUE"""
+import json
+import sys
+from pathlib import Path
+
+ENV = Path(__file__).with_name("env.json")
+KNOWN = {"requests": "2.32.3", "rich": "13.9.4", "pytest": "8.3.4"}
+
+
+def main(argv):
+    env = json.loads(ENV.read_text(encoding="utf-8"))
+    cmd = argv[0] if argv else "status"
+    if cmd == "status":
+        print(json.dumps(env, indent=1, sort_keys=True))
+        return 0
+    if cmd in ("install", "remove") and len(argv) < 2:
+        print(f"ERROR: {cmd} needs a package name")
+        return 2
+    if cmd == "install":
+        name = argv[1]
+        if name not in KNOWN:
+            print(f"ERROR: no package called {name} (known: {', '.join(sorted(KNOWN))})")
+            return 1
+        env["installed"][name] = argv[2] if len(argv) > 2 else KNOWN[name]
+        print(f"OK: {name} {env['installed'][name]} installed")
+    elif cmd == "remove":
+        if env["installed"].pop(argv[1], None) is None:
+            print(f"ERROR: {argv[1]} is not installed")
+            return 1
+        print(f"OK: {argv[1]} removed")
+    elif cmd == "set":
+        if len(argv) < 3:
+            print("ERROR: set needs KEY VALUE")
+            return 2
+        if argv[1] not in env["settings"]:
+            print(f"ERROR: no setting called {argv[1]} (settings: {', '.join(sorted(env['settings']))})")
+            return 1
+        env["settings"][argv[1]] = argv[2]
+        print(f"OK: {argv[1]} = {argv[2]}")
+    else:
+        print(f"ERROR: unknown command {cmd} (status, install, remove, set)")
+        return 2
+    ENV.write_text(json.dumps(env, indent=1, sort_keys=True) + "\\n", encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+'''
+ENV = '{\n "installed": {"pytest": "7.0.0"},\n "settings": {"log_level": "info", "port": "8000"}\n}\n'
 
 
 def files(mode: str, folder: Path) -> dict[str, str]:
@@ -71,9 +137,13 @@ def files(mode: str, folder: Path) -> dict[str, str]:
                 if old not in out[name]:
                     raise SystemExit(f"Cannot make round 2: {name} no longer has the text to fix. tests/shelf_source.py changed?")
                 out[name] = out[name].replace(old, new)
-    if mode in ("round3", "round4", "round5"):
+    if mode in ("round3", "round4", "round5", "round6", "round7"):
         from tasks import bench_hard
-        out = bench_hard.build(mode, out)
+        out = bench_hard.build("round4" if mode in ("round6", "round7") else mode, out)
+    if mode == "round7":
+        out["data/loans.csv"] = loans_csv()
+    if mode == "round6":
+        out["ops/ops.py"], out["ops/env.json"] = OPS, ENV
     out["README.md"] = readme(folder)
     out["reset_project.py"] = helper()
     out[MARK] = f"Made by {HERE.name} ({mode}). This folder is wiped and rewritten on every reset.\n"

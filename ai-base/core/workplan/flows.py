@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import planner
+from . import jobs, planner
 
 FIX_ROUNDS = 3
 _RESET = re.compile(r"\breset (?:this|the) project\b|\breset (?:it|the playground)\b", re.I)
@@ -22,21 +22,7 @@ _ADD = re.compile(r"\b(?:add|implement|build|create|make|support|write)\b", re.I
 _DOC = re.compile(r"\b(?:write|create|add|make|update)\b[^.\n]{0,40}?\b([\w./\\-]+\.(?:md|txt|rst|html?|docx?))\b", re.I)
 _CODEY = re.compile(r"\b(?:function|class|module|feature|code|project|tests?|api|save|load|json|csv|file format)\b", re.I)
 
-FLOWS: dict[str, list[tuple[str, str, str]]] = {
-    "fix": [
-        ("check", "Run the tests to see which fail", "tests"),
-        ("find", "Find the cause of each failing test in the code: file, line, what is wrong and why", ""),
-        ("change", "Fix the code for each problem found (leave the tests alone unless the user asked otherwise)", ""),
-        ("check", "Run the tests again", "tests"),
-    ],
-    "feature": [
-        ("find", "Look at the project: the files and functions the new feature touches, and what exists already", ""),
-        ("decide", "Design it: which files and functions to add or change, and which tests to write", ""),
-        ("change", "Build the feature in the code, following the design", ""),
-        ("write", "Write tests for the new feature", ""),
-        ("check", "Run all the tests", "tests"),
-    ],
-}
+FLOWS = {name: [(k, t, a) for k, t, a, _ in job["steps"]] for name, job in jobs.JOBS.items()}   # the jobs as plain step lists
 
 # what each kind of step must say when it is done (the done tool's fields; the note shows them)
 FIELDS = {
@@ -51,10 +37,10 @@ FIELDS = {
 
 # the tools offered per kind of step (only the ones that exist are given)
 TOOLS = {
-    "find": ("list_folder", "read_file", "search_files", "find_files", "code"),
-    "understand": ("read_file", "search_files", "code", "list_folder"),
+    "find": ("look", "read_file"),            # look = the app searches and reads (moves.py); read_file for a whole big file
+    "understand": ("look", "read_file"),
     "decide": ("read_file",),
-    "change": ("read_file", "search_files", "edit_file", "write_file", "undo"),
+    "change": ("look", "read_file", "edit_file", "write_file", "undo"),   # operate jobs get project_command here too (driver._offer)
     "write": ("read_file", "write_file", "edit_file"),
     "web": ("web_search", "web_fetch"),
     "check": ("run_command", "read_file"),
@@ -63,26 +49,12 @@ TOOLS = {
 
 
 def classify(message: str) -> str:
-    """"fix", "feature" or "" (not a known type yet: the model plans as before)."""
-    text = str(message or "")
-    if planner.hands_off(text):
-        return ""
-    if _TESTS_FAIL.search(text) or (_FIX.search(text) and re.search(r"\b(?:bug|error|crash|broken|tests?)\b", text, re.I)):
-        return "fix"
-    if _ADD.search(text) and _CODEY.search(text):
-        return "feature"
-    return ""
+    """The job for a message (jobs.py), or "" (not a known job yet: the model plans as before)."""
+    return jobs.classify(message)
 
 
 def steps(flow: str, message: str) -> list[tuple[str, str, str]]:
-    out = list(FLOWS.get(flow, []))
-    hit = _DOC.search(str(message or ""))
-    wanted = planner.target(message) or (hit.group(1) if hit else "")
-    if flow == "feature" and wanted:
-        out.append(("write", f"Write {wanted} as the user asked", ""))
-    if wants_reset(message):
-        out.append(("check", "Reset the project, as the user asked (afterwards)", "reset"))
-    return out
+    return [(k, t, a) for k, t, a, _ in jobs.steps(flow, message)]
 
 
 _WANTS_TEST = re.compile(r"\b(?:add|write|make)\b[^.]{0,20}\btests?\b[^.]{0,30}\b(?:shows?|proves?|catch(?:es)?|reproduces?)\b|\breproduce\b", re.I)

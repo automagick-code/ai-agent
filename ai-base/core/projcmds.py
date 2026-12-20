@@ -32,6 +32,11 @@ def found(root) -> dict[str, dict]:
     if tests:
         first = tests[0]
         out["tests"] = {"command": first["all"], "cwd": first["folder"], "from": "found by the app (test folder)"}
+    ops = root / "ops" / "ops.py"                  # a project's own operations script: status / install / remove / set (bench: a pretend PC)
+    if ops.is_file():
+        for name in ("status", "install", "remove", "set"):
+            out[name] = {"command": [python_for(root), str(Path("ops") / "ops.py"), name], "cwd": str(root),
+                         "from": "found by the app (ops/ops.py)", "args": True}
     for name in RESETS:
         if (root / name).is_file():
             out["reset"] = {"command": [python_for(root), name], "cwd": str(root), "from": f"found by the app ({name})"}
@@ -65,16 +70,20 @@ def shown(entry: dict, more: list[str] = ()) -> str:
     return (text + " " + " ".join(more)).strip()
 
 
+_QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # no terminal window flashing up on Windows
+
+
 def run(entry: dict, more: list[str] = (), seconds: int = 600) -> tuple[bool, str]:
     """Runs it the same way every time: no shell rules to get wrong. (ok, what it printed)."""
     cmd = entry["command"]
     try:
         if isinstance(cmd, list):
             done = subprocess.run([*cmd, *more], cwd=entry["cwd"], capture_output=True, text=True, timeout=seconds,
-                                  encoding="utf-8", errors="replace")
+                                  encoding="utf-8", errors="replace", creationflags=_QUIET)
         else:
             done = subprocess.run(f"{cmd} {' '.join(more)}".strip(), cwd=entry["cwd"], capture_output=True, text=True,
-                                  timeout=seconds, shell=True, encoding="utf-8", errors="replace")
+                                  timeout=seconds, shell=True, encoding="utf-8", errors="replace",
+                                  creationflags=_QUIET)
     except subprocess.TimeoutExpired:
         return False, f"Stopped after {seconds} seconds."
     except OSError as exc:

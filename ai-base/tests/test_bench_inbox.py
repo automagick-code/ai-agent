@@ -37,6 +37,17 @@ class Inbox(unittest.TestCase):
             self.addCleanup(lambda s=state, w=was: (s.clear(), s.update(w)))
             state["running"] = False
 
+    def test_busy_keeps_the_app_up(self):
+        """12-19 22:21: after an inbox restart no window came back, and the app quit two minutes into the bench."""
+        self.assertFalse(bench_inbox.busy(self.app))
+        (self.box / "status.json").write_text("{}", encoding="utf-8")
+        self.assertFalse(bench_inbox.busy(self.app))
+        (self.box / "009-bench.json").write_text("{}", encoding="utf-8")
+        self.assertTrue(bench_inbox.busy(self.app))
+        (self.box / "009-bench.json").unlink()
+        api_bench._state["running"] = True
+        self.assertTrue(bench_inbox.busy(self.app))
+
     def put(self, name, req):
         (self.box / name).write_text(json.dumps(req), encoding="utf-8")
 

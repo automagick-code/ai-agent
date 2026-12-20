@@ -17,7 +17,7 @@ export function benchTab(redraw, tell) {
     [["both", "both (compare)"], ["rails", "plan mode as before"], ["driver", "the app drives"]].map(([v, t]) => h("option", { value: v, selected: v === form.mode }, t)));
   const only = (g) => h("button", { class: "btn small", type: "button", style: "margin-right:.5em",
     onclick: () => { pick = new Set(st.tests.filter((t) => !g || groups[t] === g)); redraw(); } }, g || "all");
-  const tests = [h("span", { class: "small" }, "Pick: "), only("basic"), only("hard"), only(""), h("br")].concat(st.tests.map((t) => h("label", { class: "small", style: "margin-right:1em" },
+  const tests = [h("span", { class: "small" }, "Pick: "), only("basic"), only("hard"), only("jobs"), only("odd"), only(""), h("br")].concat(st.tests.map((t) => h("label", { class: "small", style: "margin-right:1em" },
     h("input", { type: "checkbox", checked: pick.has(t), onchange: (e) => { e.target.checked ? pick.add(t) : pick.delete(t); } }), " " + t + (groups[t] ? ` (${groups[t]})` : ""))));
   const go = async () => {
     try { st = await api("/api/bench/start", { tests: [...pick], ...form }); tell(""); watch(redraw, tell); } catch (e) { tell(e.message, true); }

@@ -256,7 +256,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
             pass
 
     def gate(name: str, args: dict):
-        if name in {"make_tasks", "split_task", "finish_task", "use_project", "done", "stuck", "project_command"} | workplan.OWN:
+        if name in {"make_tasks", "split_task", "finish_task", "use_project", "done", "stuck", "project_command", "look", "table"} | workplan.OWN:   # look reads only inside the project
             return None
         if name == "code" and args.get("op") == "live":
             args = code_tool.live_args(access, args, projects.folder(lt))

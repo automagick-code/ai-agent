@@ -8,7 +8,7 @@ from agent_memory import db, events, tasks
 
 from .. import ageing, alike, context_budget, errors, items, keeping, memo, projects, recall, steer, tasktree, toolkit
 from ..policy import NotRun
-from . import board, claims, driver, figures, keep, kinds, planner, proof, rails, store, view, workings
+from . import board, claims, driver, jobs, figures, keep, kinds, planner, proof, rails, store, view, workings
 
 NUDGES = 2              # reminders in a row with nothing new done
 KEEP_ON = re.compile(r"\b(?:shall|should|can|may) i\b[^?]{0,30}\b(?:continue|proceed|go on|go ahead|start|carry on|keep going)\b|\b(?:want|like) me to\b[^?]{0,15}\b(?:continue|proceed|go on|go ahead|start|carry on|keep going)\b", re.I)
@@ -121,7 +121,7 @@ class Plan(driver.Driver):
             if word not in GO_ON and planner.needed(message):
                 self._plan(message, self.steps())
             return board.plan(self.steps(), self.now())
-        if planner.needed(message):
+        if planner.needed(message) or (self.driver and (jobs.classify(message) or (self.ask and jobs.about_files(message)))):   # a known job is worth its flow, however short the message
             self._open()
             self._plan(message, [])
             return board.plan(self.steps(), self.now()) if self.steps() else ""
@@ -176,7 +176,13 @@ class Plan(driver.Driver):
         def call(name: str, args: dict) -> str:
             goal = " ".join(str(args.pop("goal", "") or "").split())
             if self.driver and name in driver.OWN:
-                return {"done": self._done, "stuck": self._stuck, "project_command": self._project_command}[name](args)
+                return {"done": self._done, "stuck": self._stuck, "project_command": self._project_command, "look": self._look, "table": self._table}[name](args)
+            if self.driver and name == "read_file" and self._full_path(str(args.get("path") or ""), folder=True):
+                return self._look({"names": [str(args.get("path"))]})   # a folder: its files (the error named list_folder, not offered here)
+            if self.driver and name in ("write_file", "edit_file") and self.now():
+                why = driver.off_path(self.now()["kind"], str(args.get("path") or ""), self._proot())
+                if why:
+                    raise NotRun(f"Not run: {why} If the changes for this step are made, call done now.")
             block = self._gate(name)
             if block:
                 raise NotRun(block)
@@ -300,7 +306,9 @@ class Plan(driver.Driver):
                 return self._change_gate(name, args)      # judged again from the new NOW step (no loop: no find / understand step is open now)
             raise NotRun(f"Not run: files are changed only in a change step, and NOW is {board.step_line(now)}. {first} "
                          "If the plan has no step for this change: change_plan with add [\"change: what and where\"].\n" + self._where())
-        if now and now["kind"] == "change" and not self._found_any():
+        if self.driver and now and now["kind"] not in ("change", "write"):     # driver: no plan tools to point at; the step decides
+            raise NotRun(f"Not run: files are changed only in a change step, and NOW is {board.step_line(now)}. Finish this step with done first.")
+        if now and now["kind"] == "change" and not self.driver and not self._found_any():   # driver: the flow sets the order (12-20 rename: 16 refusals)
             raise NotRun("Not run: nothing is kept yet that this change rests on. First find the problem and report it (found yes, with the lines that show it).\n" + self._where())
 
     def _batch_answers(self) -> dict:
@@ -931,7 +939,8 @@ class Plan(driver.Driver):
         sent = view.build(messages, self.chat, note, self._short())
         about = driver.ABOUT if self.driver else board.ABOUT
         if sent and sent[0].get("role") == "system" and about not in str(sent[0]["content"]):
-            sent[0] = dict(sent[0], content=f"{sent[0]['content']}\n\n{about}")
+            head = driver.driver_system(str(sent[0]["content"])) if self.driver else str(sent[0]["content"])
+            sent[0] = dict(sent[0], content=f"{head}\n\n{about}")
         return sent
 
     def _shorten(self, messages: list, note: str, specs: list, sent: list) -> list:

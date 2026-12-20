@@ -50,12 +50,20 @@ async function poll() {
     misses = 0;
     $("offline").classList.add("hidden");
   } catch {
-    if (++misses >= 5) $("offline").classList.remove("hidden");
+    if (++misses >= 5) {
+      $("offline").classList.remove("hidden");
+      // 12-20: after a restart from the bench inbox the app is back with a new token; this window kept the old one and said "stopped".
+      // If the page answers again, reload it (new token), so the window follows the app.
+      try { if (!quitting && (await fetch("/", { cache: "no-store" })).ok) return location.reload(); } catch { /* still down */ }
+    }
   }
 }
 
+let quitting = false; // the user stopped it: do not follow a new copy
+
 async function quit() {
   if (!confirm("Stop the model and close the app?")) return;
+  quitting = true;
   await api("/api/quit", {}).catch(() => {});
   $("offline").classList.remove("hidden");
 }

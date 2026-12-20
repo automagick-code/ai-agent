@@ -94,6 +94,8 @@ def main() -> None:
     threading.Thread(target=autoload, args=[app], daemon=True).start()
     from web import bench_inbox
     threading.Thread(target=bench_inbox.loop, args=[app], daemon=True).start()
+    if again:                             # 12-19 22:21: after a restart from the bench inbox no window came back and the app quit
+        app.presence.first_wait = float("inf")   # mid-bench; a window that does come back and is closed still ends the app
 
     def watch() -> None:
         last = time.monotonic()
@@ -103,7 +105,7 @@ def main() -> None:
             if gap > 30:                  # the PC was asleep: give the window time to check in
                 logging.info("woke after %.0f seconds", gap)
                 app.presence.ping()
-            if app.presence.expired():
+            if app.presence.expired() and not bench_inbox.busy(app):   # never in the middle of a bench / probe or with requests waiting
                 how = "window said goodbye" if app.presence.closed_at else "nothing heard from the window"
                 logging.info("shutting down: %s", how)
                 srv.shutdown()

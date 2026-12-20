@@ -132,7 +132,7 @@ class Hard(unittest.TestCase):
         self.assertEqual(bench.pick(["basic"])[0], "fix_reset")
         self.assertEqual(bench.pick(["all"]), list(bench.TESTS))
         self.assertEqual(bench.pick(["explain", "reserve"]), ["explain", "reserve"])
-        self.assertTrue(all(spec["group"] in ("basic", "hard") for spec in bench.TESTS.values()))
+        self.assertTrue(all(spec["group"] in ("basic", "hard", "jobs", "odd") for spec in bench.TESTS.values()))
 
 
 if __name__ == "__main__":

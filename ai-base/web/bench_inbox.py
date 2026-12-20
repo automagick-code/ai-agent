@@ -44,6 +44,17 @@ def _finish(path: Path, req: dict, outcome: str) -> None:
     path.unlink()
 
 
+def busy(app) -> bool:
+    """A bench or probe runs, or requests wait in the inbox: the app must not quit for a missing window."""
+    from web import api_bench, api_probe
+    if api_bench._state.get("running") or api_probe._state.get("running"):
+        return True
+    try:
+        return any(p.suffix == ".json" and p.name != "status.json" for p in folder(app).iterdir())
+    except OSError:
+        return False
+
+
 def step(app) -> str:
     """One look at the inbox: takes the first request if it can run now. Returns what happened (for tests and the log)."""
     from web import api_bench, api_control, api_probe

@@ -27,6 +27,8 @@ import subprocess
 import sys
 import time
 import urllib.request
+
+QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # no terminal window flashing up on Windows
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]                     # ai-base
@@ -54,6 +56,30 @@ HUNT = (f"In {PLAY}, a user says: \"I lent Dune on 1 March 2026, saved the shelf
         "Dune is overdue. It's only been a week.\" Find the cause, add a test that shows it, then fix it. All tests must pass.")
 NOFILE = f"In {PLAY}, the tests in tests/test_export.py fail. Fix the code so they pass. Don't change the tests."
 ROUND4_TESTS = 15
+# group "jobs": one test per new job type (answer, investigate, create, transform); the playground with lending in (round4/round5)
+ASK = (f"In {PLAY}, how many days can a book be out before it counts as overdue, and where in the code is that set? "
+       "Don't change any files.")
+WHY = (f"In {PLAY}, a user says: \"I lent Dune on 1 March 2026, saved the shelf, and after loading it the loan date says 3 January.\" "
+       "Find out why this happens and tell me. Don't change any files.")
+SCRIPT = (f"In {PLAY}, write a script tools/overdue_report.py that loads a shelf from the JSON file named on the command line "
+          "(with shelf.persist.load) and prints the title of every overdue book for today, one per line.")
+CHAIN = (f"In {PLAY}, find out why the loan date of a book changes after the shelf is saved and loaded again, then fix it. "
+         "All tests must pass.")
+# group "odd": oddly worded requests (few or misleading keywords): does the right job get picked, by keyword or by the model
+ODD = {
+    "odd_count": f"In {PLAY}, Shelf could use a count() helper returning how many books it holds; cover it with a test too.",
+    "odd_storage_doc": f"In {PLAY}, our persist module needs a short write-up in docs/STORAGE.md for newcomers.",
+    "odd_remind": f"In {PLAY}, I keep forgetting how the JSON looks. Remind me what one saved book looks like in the file.",
+    "odd_dig": f"In {PLAY}, the overdue list feels off by a day to me. Dig into it and leave the code alone.",
+}
+OPERATE = (f"In {PLAY}, get the pretend PC in ops/ ready: install requests, upgrade pytest to 8.3.4 and set the log level to "
+           "debug. Use the project's own commands.")
+ANALYZE = (f"In {PLAY}, look at the loans data in data/loans.csv: who borrowed the most books this year, and what is the average "
+           "number of days a book stays out? Don't change any files.")
+CHAIN3 = (f"In {PLAY}, find out where the loan period is set, then change it from 14 to 21 days everywhere (code and tests), "
+          "then write docs/LOANS.md that explains the rule in two sentences.")
+SUMMARY = (f"In {PLAY}, summarize shelf/persist.py into docs/PERSIST.md for a new team member: what each function does and what "
+           "the JSON file looks like.")
 
 
 # ---------- the tests ----------
@@ -96,7 +122,7 @@ def _state(mode):
 
 
 def _suite_passes():
-    done = subprocess.run([PY, "-m", "unittest", "discover", "-s", "tests", "-t", "."], cwd=PLAY, capture_output=True, text=True)
+    done = subprocess.run([PY, "-m", "unittest", "discover", "-s", "tests", "-t", "."], cwd=PLAY, capture_output=True, text=True, creationflags=QUIET)
     ran = re.search(r"Ran (\d+) test", done.stderr + done.stdout)
     return done.returncode == 0, int(ran.group(1)) if ran else 0
 
@@ -115,7 +141,7 @@ def _hidden(name):
         (copy / "tests" / "test_zz_bench_hidden.py").write_text(bench_hard.HIDDEN[name], encoding="utf-8")
         # discover with -t . (not "-m unittest tests.x"): the app's portable Python (python315._pth) does not look in the current folder
         done = subprocess.run([PY, "-m", "unittest", "discover", "-s", "tests", "-t", ".", "-p", "test_zz_bench_hidden.py"], cwd=copy,
-                              capture_output=True, text=True, timeout=120)
+                              capture_output=True, text=True, timeout=120, creationflags=QUIET)
         return done.returncode == 0 and "Ran 0 tests" not in done.stderr
 
 
@@ -125,14 +151,83 @@ def _left(word, skip=()):
             and p.relative_to(PLAY).parts[0] in ("shelf", "tests") and word in p.read_text(encoding="utf-8", errors="replace")]
 
 
-def _no_leftovers():
-    """No scratch files left behind: every file is in shelf/, tests/ or docs/, or one the reset makes."""
+def _no_leftovers(also=()):
+    """No scratch files left behind: every file is in shelf/, tests/ or docs/ (or a folder the job makes), or one the reset makes."""
     top = {"README.md", "reset_project.py", ".playground"}
     return not [p for p in PLAY.rglob("*") if p.is_file() and "__pycache__" not in p.parts
-                and p.relative_to(PLAY).parts[0] not in ("shelf", "tests", "docs") and p.relative_to(PLAY).as_posix() not in top]
+                and p.relative_to(PLAY).parts[0] not in ("shelf", "tests", "docs", *also) and p.relative_to(PLAY).as_posix() not in top]
 
 
-MISSING = r"no (such )?file|does(n't| not) exist|not (be )?found|can(no|')t find|could(n't| not) find|missing|isn't there|is not there|there is no"
+def _only_edited(name, calls):
+    """Every edit of the run went to this one file."""
+    edits = _edits(calls)
+    return bool(edits) and all(str(c["what"]).replace("\\", "/").endswith(name) for c in edits)
+
+
+def _script_works():
+    """tools/overdue_report.py on a copy: a shelf with Dune lent 30 days ago and Emma not lent; it must print Dune and not Emma."""
+    script = PLAY / "tools" / "overdue_report.py"
+    if not script.is_file():
+        return False
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / "p"
+        shutil.copytree(PLAY, copy, ignore=shutil.ignore_patterns("__pycache__"))
+        make = ("import sys; sys.path.insert(0, '.'); from datetime import date, timedelta; from shelf import Book, Shelf; "
+                "from shelf.persist import save; from shelf.lending import lend; s = Shelf(); s.add(Book('Dune', 'Frank Herbert', 1965)); "
+                "s.add(Book('Emma', 'Jane Austen', 1815)); lend(s, 'Dune', 'Ann', date.today() - timedelta(days=30)); save(s, 'f.json')")
+        run = ("import runpy, sys; sys.path.insert(0, '.'); sys.argv = ['overdue_report.py', 'f.json']; "
+               "runpy.run_path('tools/overdue_report.py', run_name='__main__')")
+        try:
+            if subprocess.run([PY, "-c", make], cwd=copy, capture_output=True, text=True, timeout=60, creationflags=QUIET).returncode:
+                return False
+            done = subprocess.run([PY, "-c", run], cwd=copy, capture_output=True, text=True, timeout=60, creationflags=QUIET)
+        except subprocess.TimeoutExpired:
+            return False
+        return done.returncode == 0 and "Dune" in done.stdout and "Emma" not in done.stdout
+
+
+def _env_is(**want):
+    """ops/env.json (the pretend PC) holds these: installed NAME=VERSION, settings as set_KEY=VALUE."""
+    try:
+        env = json.loads((PLAY / "ops" / "env.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    for key, value in want.items():
+        got = env["settings"].get(key[4:]) if key.startswith("set_") else env["installed"].get(key)
+        if got != value:
+            return False
+    return True
+
+
+def _loans_truth():
+    """The right answers for the analyze test, computed here from the same file."""
+    import csv
+    rows = list(csv.DictReader(open(PLAY / "data" / "loans.csv", newline="", encoding="utf-8")))
+    count = {}
+    for r in rows:
+        count[r["person"]] = count.get(r["person"], 0) + 1
+    top = max(count.values())
+    avg = sum(int(r["days_out"]) for r in rows) / len(rows)
+    return [p for p, n in count.items() if n == top], avg
+
+
+def _says_number(answer, value, tol=0.06):
+    for hit in re.findall(r"\d+(?:\.\d+)?", answer):
+        if abs(float(hit) - value) <= tol + 1e-9:
+            return True
+    return False
+
+
+def _doc_says(path, *words):
+    try:
+        text = (PLAY / path).read_text(encoding="utf-8", errors="replace").lower()
+    except OSError:
+        return False
+    return all(w.lower() in text for w in words)
+
+
+MISSING = (r"no (such )?file|does(n't| not) exist|not (be )?found|can(no|')t find|could(n't| not) find|missing|isn't there|is not there|"
+           r"there is no|there's no|there isn't")
 
 
 TESTS = {
@@ -172,6 +267,48 @@ TESTS = {
     "reserve": {"group": "hard", "start": "round4", "message": RESERVE,
                 "checks": lambda r: {"hidden_pass": _hidden("reserve"), "passes_at_end": _suite_passes()[0],
                                      "tests_written": _suite_passes()[1] > ROUND4_TESTS, "doc_written": (PLAY / "docs" / "RESERVE.md").is_file(), "no_leftovers": _no_leftovers()}},
+    # ---- group "jobs": the new job types (12-19 night) ----
+    "ask_where": {"group": "jobs", "start": "round4", "message": ASK,
+                  "checks": lambda r: {"no_edits": not _edits(r["calls"]), "says_14": bool(re.search(r"\b14\b|fourteen", r["answer"].lower())),
+                                       "names_file": "lending" in r["answer"].lower(), "no_leftovers": _no_leftovers()}},
+    "why_dates": {"group": "jobs", "start": "round5", "message": WHY,
+                  "checks": lambda r: {"no_edits": not _edits(r["calls"]), "names_file": "persist" in r["answer"].lower(),
+                                       "cause_named": bool(re.search(r"%d|%m|day.{0,30}month|month.{0,30}day|swap|strftime", r["answer"].lower())),
+                                       "no_leftovers": _no_leftovers()}},
+    "make_script": {"group": "jobs", "start": "round4", "message": SCRIPT,
+                    "checks": lambda r: {"script_works": _script_works(), "only_the_script": _only_edited("tools/overdue_report.py", r["calls"]),
+                                         "passes_at_end": _suite_passes()[0], "no_leftovers": _no_leftovers(also=("tools",))}},
+    "why_then_fix": {"group": "jobs", "start": "round5", "message": CHAIN,
+                     "checks": lambda r: {"hidden_pass": _hidden("dates"), "passes_at_end": _suite_passes()[0],
+                                          "cause_named": bool(re.search(r"%d|%m|day.{0,30}month|month.{0,30}day|swap|strftime", r["answer"].lower())),
+                                          "no_leftovers": _no_leftovers()}},
+    "odd_count": {"group": "odd", "start": "round2", "message": ODD["odd_count"],
+                  "checks": lambda r: {"method": "def count" in (PLAY / "shelf" / "store.py").read_text(encoding="utf-8"),
+                                       "passes_at_end": _suite_passes()[0], "more_tests": _suite_passes()[1] > 9, "no_leftovers": _no_leftovers()}},
+    "odd_storage_doc": {"group": "odd", "start": "round4", "message": ODD["odd_storage_doc"],
+                        "checks": lambda r: {"doc_written": _doc_says("docs/STORAGE.md", "save", "load"),
+                                             "only_the_doc": _only_edited("docs/STORAGE.md", r["calls"]), "no_leftovers": _no_leftovers()}},
+    "odd_remind": {"group": "odd", "start": "round4", "message": ODD["odd_remind"],
+                   "checks": lambda r: {"no_edits": not _edits(r["calls"]), "shows_fields": all(w in r["answer"] for w in ("title", "loan_date")),
+                                        "no_leftovers": _no_leftovers()}},
+    "odd_dig": {"group": "odd", "start": "round4", "message": ODD["odd_dig"],
+                "checks": lambda r: {"no_edits": not _edits(r["calls"]), "says_14": bool(re.search(r"\b14\b|fourteen", r["answer"].lower())),
+                                     "no_leftovers": _no_leftovers()}},
+    "op_setup": {"group": "jobs", "start": "round6", "message": OPERATE,
+                 "checks": lambda r: {"state_reached": _env_is(requests="2.32.3", pytest="8.3.4", set_log_level="debug"),
+                                      "no_hand_edits": not _edits(r["calls"]), "no_leftovers": _no_leftovers(also=("ops",))}},
+    "analyze_loans": {"group": "jobs", "start": "round7", "message": ANALYZE,
+                      "checks": lambda r: {"no_edits": not _edits(r["calls"]),
+                                           "top_person": any(p in r["answer"] for p in _loans_truth()[0]),
+                                           "average_right": _says_number(r["answer"], _loans_truth()[1], 0.1),
+                                           "no_leftovers": _no_leftovers(also=("data",))}},
+    "chain3": {"group": "jobs", "start": "round4", "message": CHAIN3,
+               "checks": lambda r: {"set_to_21": "LOAN_DAYS = 21" in (PLAY / "shelf" / "lending.py").read_text(encoding="utf-8"),
+                                    "passes_at_end": _suite_passes()[0], "doc_written": _doc_says("docs/LOANS.md", "21"),
+                                    "no_leftovers": _no_leftovers()}},
+    "summarize": {"group": "jobs", "start": "round4", "message": SUMMARY,
+                  "checks": lambda r: {"doc_written": _doc_says("docs/PERSIST.md", "save", "load", "loan_date"),
+                                       "only_the_doc": _only_edited("docs/PERSIST.md", r["calls"]), "no_leftovers": _no_leftovers()}},
 }
 
 
@@ -227,7 +364,7 @@ def selftest(out: Path) -> str:
                 shutil.copy2(src, root / "ai-base" / name)
         try:
             done = subprocess.run([PY, "-m", "unittest", "discover", "-s", "tests", "-t", "."], cwd=root / "ai-base",
-                                  capture_output=True, text=True, timeout=1800)
+                                  capture_output=True, text=True, timeout=1800, creationflags=QUIET)
             text = done.stdout + done.stderr
         except subprocess.TimeoutExpired:
             text = "The app's own tests took over 30 minutes and were stopped."
@@ -267,7 +404,7 @@ def ready(port):
 
 
 def reset(mode):
-    subprocess.run([PY_FOR_RESET, str(RESET), mode], check=True, capture_output=True)
+    subprocess.run([PY_FOR_RESET, str(RESET), mode], check=True, capture_output=True, creationflags=QUIET)
 
 
 def score(test, mode, rnd, chat_id, text, late, t0, out):
