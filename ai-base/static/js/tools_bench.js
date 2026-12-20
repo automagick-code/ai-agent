@@ -1,20 +1,24 @@
 // Tools page, tab "Bench": run the test bench from here (tasks/bench.py does the tests and the scoring, web/api_bench.py runs them).
 import { api, h } from "./api.js";
 import { render } from "./md.js";
+import { probeCard } from "./tools_probe.js";
 
 let st = null, timer = null, pick = null;
 const form = { runs: 3, mode: "both", minutes: 40 };
 
 export function benchTab(redraw, tell) {
   if (!st) { refresh(redraw, tell); return [h("p", { class: "muted small" }, "Loading…")]; }
-  if (!pick) pick = new Set(st.tests);
+  const groups = st.groups || {};
+  if (!pick) pick = new Set(st.tests.filter((t) => groups[t] === "hard"));
   if (st.running) watch(redraw, tell);
   const num = (key, lo, hi) => h("input", { type: "number", min: lo, max: hi, value: form[key], class: "small", style: "width:5em",
     onchange: (e) => { form[key] = Number(e.target.value); } });
   const modes = h("select", { onchange: (e) => { form.mode = e.target.value; } },
     [["both", "both (compare)"], ["rails", "plan mode as before"], ["driver", "the app drives"]].map(([v, t]) => h("option", { value: v, selected: v === form.mode }, t)));
-  const tests = st.tests.map((t) => h("label", { class: "small", style: "margin-right:1em" },
-    h("input", { type: "checkbox", checked: pick.has(t), onchange: (e) => { e.target.checked ? pick.add(t) : pick.delete(t); } }), " " + t));
+  const only = (g) => h("button", { class: "btn small", type: "button", style: "margin-right:.5em",
+    onclick: () => { pick = new Set(st.tests.filter((t) => !g || groups[t] === g)); redraw(); } }, g || "all");
+  const tests = [h("span", { class: "small" }, "Pick: "), only("basic"), only("hard"), only(""), h("br")].concat(st.tests.map((t) => h("label", { class: "small", style: "margin-right:1em" },
+    h("input", { type: "checkbox", checked: pick.has(t), onchange: (e) => { e.target.checked ? pick.add(t) : pick.delete(t); } }), " " + t + (groups[t] ? ` (${groups[t]})` : ""))));
   const go = async () => {
     try { st = await api("/api/bench/start", { tests: [...pick], ...form }); tell(""); watch(redraw, tell); } catch (e) { tell(e.message, true); }
   };
@@ -30,7 +34,7 @@ export function benchTab(redraw, tell) {
           h("span", { class: "small" }, " Minutes per run "), num("minutes", 5, 240)),
         h("div", { class: "row" }, tests)),
       h("button", { class: "btn", type: "button", onclick: go }, "Start"));
-  return [h("div", { class: "perm-card" }, top, st.error ? h("p", { class: "warn" }, st.error) : ""),
+  return [probeCard(redraw, tell), h("div", { class: "perm-card" }, top, st.error ? h("p", { class: "warn" }, st.error) : ""),
     st.summary ? h("div", { class: "perm-card readme" }, h("div", { class: "muted small" }, st.folder), ...render(st.summary)) : h("p", { class: "muted small" }, "No results yet.")];
 }
 

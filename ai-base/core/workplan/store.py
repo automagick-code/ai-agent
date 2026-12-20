@@ -72,6 +72,11 @@ def add(goal_id: int, kind: str, title: str, after: dict | None = None, offset: 
     return task_id
 
 
+def retitle(task_id: int, title: str) -> None:
+    with db.conn() as c:
+        c.execute("UPDATE tasks SET title=? WHERE id=?", (" ".join(title.split())[:400], task_id))
+
+
 def close(step: dict, answer: str, proof: str, sure: str) -> None:
     with db.conn() as c:
         c.execute("UPDATE wp_steps SET answer=?, proof=?, sure=? WHERE task_id=?", (answer, proof, sure, step["id"]))

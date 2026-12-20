@@ -73,3 +73,5 @@ def forget(base: Path, chat_id: str) -> None:
     path = _file(base, chat_id)
     if path and path.is_file():
         path.write_text("{}", encoding="utf-8")
+    from . import thinking
+    thinking.forget(base, chat_id)

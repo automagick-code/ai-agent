@@ -4,6 +4,7 @@
     C:\\Users\\Ghost\\ai-agent\\python3152\\python.exe C:\\Users\\Ghost\\ai-agent\\ai-base\\tasks\\reset_playground.py round2
 
 round1 = the 4 planted bugs (4 tests fail).  round2 = those bugs fixed, no lending yet (all tests pass).
+round3 / round4 / round5: lending already in (the bench's "hard" tests; see tasks/bench_hard.py).
 Everything else in the folder (lending files, docs, leftovers) is removed. The folder is made if missing
 (default C:\\Users\\Ghost\\playground; another folder can be given after the mode), and the app gets a project
 called "playground" for it, so its chats and code map stay there.
@@ -57,14 +58,22 @@ def helper() -> str:
             "sys.exit(subprocess.call([sys.executable, SCRIPT, mode, os.path.dirname(os.path.abspath(__file__))]))\n")
 
 
+MODES = {"round1": "4 planted bugs, 4 tests fail.", "round2": "bugs fixed, no lending, all tests pass.",
+         "round3": "lending in, 4 harder bugs, 4 tests fail.", "round4": "lending in and working, all tests pass.",
+         "round5": "lending in, one bug no test catches."}
+
+
 def files(mode: str, folder: Path) -> dict[str, str]:
     out = dict(ROUND1)
-    if mode == "round2":
+    if mode != "round1":
         for name, swaps in FIXES.items():
             for old, new in swaps:
                 if old not in out[name]:
                     raise SystemExit(f"Cannot make round 2: {name} no longer has the text to fix. tests/shelf_source.py changed?")
                 out[name] = out[name].replace(old, new)
+    if mode in ("round3", "round4", "round5"):
+        from tasks import bench_hard
+        out = bench_hard.build(mode, out)
     out["README.md"] = readme(folder)
     out["reset_project.py"] = helper()
     out[MARK] = f"Made by {HERE.name} ({mode}). This folder is wiped and rewritten on every reset.\n"
@@ -97,7 +106,7 @@ def project(folder: Path) -> str:
 
 def main(argv: list[str]) -> int:
     mode = (argv[1] if len(argv) > 1 else "").lower().replace(" ", "")
-    if mode not in ("round1", "round2"):
+    if mode not in MODES:
         print(__doc__)
         return 2
     folder = Path(argv[2]).expanduser().resolve() if len(argv) > 2 else Path.home() / "playground"
@@ -106,7 +115,7 @@ def main(argv: list[str]) -> int:
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-    print(f"Reset {folder} to {mode}: " + ("4 planted bugs, 4 tests fail." if mode == "round1" else "bugs fixed, no lending, all tests pass."))
+    print(f"Reset {folder} to {mode}: {MODES[mode]}")
     print(project(folder))
     return 0
 

@@ -12,6 +12,9 @@ _state = {"running": False, "stop": False, "now": "", "done": 0, "total": 0, "fo
 _lock = threading.Lock()
 
 
+LOADED = time.time()                # this module loads when the app starts: code newer than this is not running
+
+
 def _bench():
     from tasks import bench
     return bench
@@ -22,6 +25,7 @@ def status(app, req):
         out = dict(_state)
     b = _bench()
     out["tests"] = list(b.TESTS)
+    out["groups"] = {t: spec.get("group", "") for t, spec in b.TESTS.items()}
     if not out["summary"]:
         last = sorted((app.base / "logs" / "bench").glob("*/summary.md")) if (app.base / "logs" / "bench").is_dir() else []
         if last:
@@ -38,7 +42,10 @@ def start(app, req):
             raise ValueError("The bench is already running.")
     if app.server.status().get("state") != "ready":
         raise ValueError("No model is ready. Load one first.")
-    tests = [t for t in (body.get("tests") or list(b.TESTS)) if t in b.TESTS]
+    why = b.stale(LOADED)
+    if why:
+        raise ValueError(why)
+    tests = b.pick(body.get("tests") or ["all"])
     modes = {"both": ["rails", "driver"], "rails": ["rails"], "driver": ["driver"]}.get(str(body.get("mode") or "both"), ["rails", "driver"])
     runs = max(1, min(int(body.get("runs") or 3), 50))
     minutes = max(5.0, min(float(body.get("minutes") or 40), 240.0))
@@ -81,6 +88,10 @@ def _one(app, chat_id: str, message: str, minutes: float) -> tuple[str, bool]:
 
 def _loop(app, b, tests, modes, runs, minutes, out):
     was, rows = b.driver_now(), []
+    with _lock:
+        _state["now"] = "the app's own tests on this PC (a few minutes)"
+    _state["selftest"] = b.selftest(out)
+    b.lock_in()
     try:
         for rnd in range(1, runs + 1):
             for test in tests:
@@ -101,12 +112,13 @@ def _loop(app, b, tests, modes, runs, minutes, out):
                     rows.append(b.score(test, mode, rnd, chat_id, text, late, t0, out))
                     with _lock:
                         _state["done"] += 1
-                        _state["summary"] = b.summary(rows)
+                        _state["summary"] = b.summary(rows, out)
     except Exception as exc:
         with _lock:
             _state["error"] = str(exc)
     finally:
         b.set_driver(was)
+        b.unlock()
         with _lock:
             _state.update(running=False, now="", chat="")
 

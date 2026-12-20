@@ -368,3 +368,5 @@ from . import api_configure  # noqa: E402
 ROUTES.update(api_configure.ROUTES)
 from . import api_bench  # noqa: E402
 ROUTES.update(api_bench.ROUTES)
+from . import api_probe  # noqa: E402
+ROUTES.update(api_probe.ROUTES)

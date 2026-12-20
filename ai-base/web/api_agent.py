@@ -9,7 +9,7 @@ from core import (agent_loop, agent_tools, approvals, cards, chat, checks, closi
                   runlog, runner, sheet, shell, steer, summarize, tasktree, toolkit, today, transcript, undo, unsloth, usage)
 from core.code import tool as code_tool
 from core.longmode import wrap as longmode_wrap
-from core import ageing, meaning, memo
+from core import ageing, meaning, memo, thinking
 from core.workplan import keep as wp_keep, manager as workplan
 
 
@@ -218,8 +218,10 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
             yield from planning()
         inbox = steer.open_for(chat_id)
         said = ""                       # the reply's text after its last tool step
+        thought = thinking.Recorder(app.base, chat_id, messages)
         try:
             for ev in loop(inbox):
+                thought.feed(ev)
                 if ev.get("type") == "tool":
                     said = ""
                 elif ev.get("type") == "content":
@@ -232,6 +234,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
                     yield changes.event()
             ageing.used(app.base, said) if plan else None
         finally:
+            thought.flush()
             steer.close(chat_id, inbox)
             keep(said)
         if plan and plan.finished():

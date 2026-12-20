@@ -67,6 +67,18 @@ class Driver:
         if not flow:
             return False
         st = {"flow": flow, "app": {}, "rounds": 0, "found": []}
+        root = self._proot()
+        gone = flows.missing_named(message, root)
+        if gone:
+            st["missing"] = gone
+        if gone and flow == "fix":                    # what the job is about is not there: nothing to run or fix, say so
+            near = sorted({p.name for name in gone for p in [Path(root) / name.replace("\\", "/")] if p.parent.is_dir()
+                           for p in p.parent.iterdir() if p.is_file()})[:20]
+            store.add(self.lt.goal_id, "ask", f"Tell the user that {', '.join(gone)} is not in {root} (checked by the app)"
+                      + (f"; files there: {', '.join(near)}" if near else "") + ". Ask how to go on. Do not look further.")
+            self._dsave(st)
+            tasktree.advance(self.lt.goal_id)
+            return True
         for kind, title, app in flows.steps(flow, message):
             task_id = store.add(self.lt.goal_id, kind, title)
             if app:
@@ -111,10 +123,15 @@ class Driver:
         now = self.now()
         if not now:
             return [DONE]
+        if now["kind"] in ("find", "understand") and self._looks(now) >= flows.LOOK_MAX:
+            return [s for s in self._all if s["function"]["name"] in ("done", "stuck")]
         wanted = set(flows.TOOLS.get(now["kind"], ())) | KEEP_TOOLS | {"done", "stuck"}
         if now["kind"] == "check":
             wanted |= {"project_command"}
         return [s for s in self._all if s["function"]["name"] in wanted]
+
+    def _looks(self, now: dict) -> int:
+        return sum(1 for c in store.calls(now["id"]) if c["tool"] not in ("done", "stuck"))
 
     # ---------- the app does its steps ----------
     def _drive(self) -> None:
@@ -158,6 +175,16 @@ class Driver:
         changed = self._changed_any()
         if name != "tests":
             self.close(step, note, "", "high" if ok else "unverified", by_app=True)
+            return
+        job = store.message(self.lt.goal_id) if self.mine else self.message
+        if ok and not changed and flow == "fix" and not flows.reports_failing_tests(job):     # a bug report no test catches yet
+            self.close(step, note + "\nAll tests pass, so no test shows the problem yet: find its cause in the code, then fix it.", "", "high", by_app=True)
+            find = next((s for s in self.steps() if not s["done"] and s["kind"] == "find"), None)
+            if find:                                  # the flow's title speaks of failing tests: none fail here
+                store.retitle(find["id"], "Find the cause of the problem the user describes (no test catches it yet): file, line, what is wrong and why")
+            if find and flows.wants_test(job):
+                store.add(self.lt.goal_id, "write", "Write a test that shows the problem: it must fail on the code as it is now", after=find)
+            tasktree.advance(self.lt.goal_id)
             return
         if ok and not changed and flow == "fix":      # nothing fails: the job is done before it started
             self.close(step, note + "\nAll tests pass already: nothing to fix.", "", "high", by_app=True)
@@ -207,8 +234,11 @@ class Driver:
                 continue
             path, line, what = str(it.get("file") or ""), it.get("line"), str(it.get("what") or "")
             full = self._full_path(path)
+            if not full and not line and self._full_path(path, folder=True):
+                good.append({"file": self._full_path(path, folder=True), "line": 0, "what": what, "step": now["n"]})
+                continue                              # a folder is a fine place to name (no line)
             if not full:
-                bad.append(f"{path}: no such file")
+                bad.append(f"{path}: no such file" + (" (it is a folder: give no line for it)" if self._full_path(path, folder=True) else ""))
                 continue
             try:
                 count = len(Path(full).read_text(encoding="utf-8", errors="replace").splitlines())
@@ -220,7 +250,8 @@ class Driver:
             good.append({"file": full, "line": line if isinstance(line, int) else 0, "what": what, "step": now["n"]})
         if bad and store.refuse(now["id"]) <= int(self.opt("plan.no")):
             raise NotRun("Not kept yet: " + "; ".join(bad) + ". Check the file names and line numbers (read the file), then call done again.")
-        if now["kind"] in ("change", "write") and not kinds.enough(now["kind"], store.calls(now["id"])) and store.refuse(now["id"]) <= int(self.opt("plan.no")):
+        if (now["kind"] in ("change", "write") and not kinds.enough(now["kind"], store.calls(now["id"]))
+                and not self._done_earlier(now, answer, good) and store.refuse(now["id"]) <= int(self.opt("plan.no"))):
             raise NotRun("No file was changed in this step yet. Make the change with edit_file / write_file first, then call done.")
         if len(answer) < 3 and not good:
             raise NotRun("answer is empty: write what you found or did in this step.")
@@ -233,6 +264,19 @@ class Driver:
             self.pending.pop(n, None)
         return said
 
+    def _done_earlier(self, now: dict, answer: str, good: list[dict]) -> bool:
+        """The work of this step was already done in an earlier step of the job (the model wrote the test or the doc along with the
+        code): a file the answer names was changed then and is there now. Bench 12-19: 2-4 wasted refusals per feature run."""
+        named = answer.replace("\\", "/").lower() + " " + " ".join(g["file"].replace("\\", "/").lower() for g in good)
+        for c in store.job_calls(self.lt.goal_id):
+            if c["task_id"] == now["id"] or not c["ok"] or c["tool"] not in ("edit_file", "write_file"):
+                continue
+            path = str(c["what"]).strip()
+            name = Path(path).name.lower()
+            if name and name in named and self._full_path(path):
+                return True
+        return False
+
     def _stuck(self, args: dict) -> str:
         now = self.now()
         why = " ".join(str(args.get("why") or "").split())[:600] or "(no reason given)"
@@ -244,13 +288,13 @@ class Driver:
         nxt = self.now()
         return f"Noted. The app asks the user. NOW: {board.step_line(nxt)}" if nxt else "Noted."
 
-    def _full_path(self, path: str) -> str:
+    def _full_path(self, path: str, folder: bool = False) -> str:
         if not path:
             return ""
         p = Path(path)
         for cand in ([p] if p.is_absolute() else []) + ([Path(self._proot()) / path] if self._proot() else []):
             try:
-                if cand.is_file():
+                if (cand.is_dir() if folder else cand.is_file()):
                     return str(cand)
             except OSError:
                 pass
@@ -299,6 +343,12 @@ class Driver:
                      f"YOUR TASK NOW: {now['title']}. {TASK.get(now['kind'], '')}",
                      "TOOLS FOR THIS STEP: " + (", ".join(tools) or "none needed"),
                      "WHEN DONE: call done. " + flows.FIELDS.get(now["kind"], "answer: the result.") + " If it cannot be done as planned: call stuck with why."]
+            if now["kind"] in ("find", "understand"):
+                n = self._looks(now)
+                lines.append(f"CALLS IN THIS STEP: {n} (a {now['kind']} step usually needs 2-{flows.LOOK_BUDGET})." + (
+                    " That is enough looking: call done with what you found, or stuck if it is not there." if n >= flows.LOOK_BUDGET else ""))
+            if st.get("missing"):
+                lines.append("NOT THERE (checked by the app): " + ", ".join(st["missing"]) + ". Do not search for these again.")
             if calls:
                 lines.append("DONE IN THIS STEP: " + "; ".join(f"call {c['number']} {c['tool']} {board._short(c['what'], 70)} {'ok' if c['ok'] else 'FAILED'}" for c in calls[-8:]))
             parts.append("\n".join(lines))

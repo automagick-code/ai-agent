@@ -452,7 +452,8 @@ class Plan(driver.Driver):
             elif not n:
                 loose.append(e)
         if not waiting and args.get("answered") not in (True, "true", "yes"):
-            return "\n".join(info + ["Nothing is waiting for a report: every tool answer that ran is reported or kept by the app. Do not send this report again."]) + "\n" + self._where()
+            return "\n".join(info + ["Nothing is waiting for a report: every tool answer that ran is reported or kept by the app. Do not send this report again. "
+                                     "NEXT: if this step's task is done, or cannot be done, call step_done now and say what you found (say plainly if it cannot be done)."]) + "\n" + self._where()
         for n in waiting:
             if n not in given and loose:
                 given[n] = loose.pop(0)

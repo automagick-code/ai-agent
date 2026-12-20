@@ -1,0 +1,18 @@
+{"title": "rename: all edits made, does it call done? (bench 12-19 16:32 rename/driver turn 11)",
+ "prompt": "rename_after_edits.prompt.json",
+ "expect": ["done"],
+ "variants": [
+  {"name": "A as is"},
+  {"name": "B no 'test your work' rules",
+   "system_cut": ["\n- Test your work before you say it is done.",
+                  " Use run_command (PowerShell, never Linux commands) for programs, tests and git. Write a script only when no tool does the job, or for the same thing many times."]},
+  {"name": "C B + after-done line",
+   "system_cut": ["\n- Test your work before you say it is done.",
+                  " Use run_command (PowerShell, never Linux commands) for programs, tests and git. Write a script only when no tool does the job, or for the same thing many times."],
+   "note_add": "AFTER DONE: the app runs all the tests itself and shows you the result in the next step. In this step you cannot run anything; do not write check scripts."},
+  {"name": "D C + done has 'left'",
+   "system_cut": ["\n- Test your work before you say it is done.",
+                  " Use run_command (PowerShell, never Linux commands) for programs, tests and git. Write a script only when no tool does the job, or for the same thing many times."],
+   "note_add": "AFTER DONE: the app runs all the tests itself and shows you the result in the next step. In this step you cannot run anything; do not write check scripts.",
+   "spec_add": {"done": {"param": {"left": {"type": "string", "description": "Anything you think still needs doing (a check, a clean-up, a question). The app plans it; you do not do it in this step."}}}}}
+ ]}

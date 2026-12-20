@@ -90,6 +90,67 @@ class Drive(Round1):
         self.assertNotIn("edit_file", self.offered(1))                       # decide: nothing to change yet
         self.assertIn("Last test run:", said)
 
+    def test_work_done_in_an_earlier_step_is_accepted(self):
+        """Bench 12-19: the model wrote the test along with the code, then the write step's done was refused twice."""
+        for _, fix in self.fixes():
+            path = Path(fix["path"])
+            path.write_text(path.read_text(encoding="utf-8").replace(fix["old_text"], fix["new_text"]), encoding="utf-8")
+        job = f"In {self.play}, add a count() method to Shelf that gives the number of books, with a test. Write docs/COUNT.md."
+        self.say(job,
+                 [("read_file", {"path": self.p("shelf", "store.py")})],
+                 [("done", {"answer": "Shelf in store.py keeps books in a dict.", "items": [{"file": self.p("shelf", "store.py"), "line": 7, "what": "class Shelf"}]})],
+                 [("done", {"answer": "Add Shelf.count() in store.py; test in tests/test_count.py."})],
+                 [("edit_file", {"path": self.p("shelf", "store.py"), "old_text": "    def tagged(", "new_text": "    def count(self) -> int:\n        return len(self.books)\n\n    def tagged("}),
+                  ("write_file", {"path": self.p("tests", "test_count.py"), "content": "import unittest\nfrom shelf import Shelf\n\n\nclass C(unittest.TestCase):\n    def test_empty(self):\n        self.assertEqual(Shelf().count(), 0)\n"})],
+                 [("done", {"answer": "Added count() and its test."})],
+                 [("done", {"answer": "Already written in the step before: tests/test_count.py."})],
+                 "stop")
+        self.assertNotIn("No file was changed", " ".join(self.tool_answers(5)))
+        write = [s for s in self.plan() if s["kind"] == "write"][0]
+        self.assertTrue(write["done"])
+
+    def test_bug_report_with_passing_tests_is_not_dropped(self):
+        """Bench 12-19 bug_hunt: the tests passed, so the driver dropped every step and fixed nothing."""
+        for _, fix in self.fixes():
+            path = Path(fix["path"])
+            path.write_text(path.read_text(encoding="utf-8").replace(fix["old_text"], fix["new_text"]), encoding="utf-8")
+        store = self.p("shelf", "store.py")
+        Path(store).write_text(Path(store).read_text(encoding="utf-8").replace("return [b for b in self.books.values() if tag in b.tags]",
+                                                                               "return [b for b in self.books.values() if tag in b.tags][:1]"), encoding="utf-8")
+        job = (f"In {self.play}, a user says: \"tagged() only ever gives me one book.\" Find the cause, add a test that shows it, then fix it. "
+               "All tests must pass.")
+        self.say(job,
+                 [("done", {"answer": "tagged() cuts the list to one.", "items": [{"file": store, "line": 26, "what": "[:1] keeps one book"}]})],
+                 [("write_file", {"path": self.p("tests", "test_tagged.py"), "content": "import unittest\nfrom shelf import Book, Shelf\n\n\n"
+                   "class T(unittest.TestCase):\n    def test_two(self):\n        s = Shelf()\n        s.add(Book('a', 'x', 1, tags=['t']))\n"
+                   "        s.add(Book('b', 'x', 2, tags=['t']))\n        self.assertEqual(len(s.tagged('t')), 2)\n"})],
+                 [("done", {"answer": "tests/test_tagged.py"})],
+                 [("edit_file", {"path": store, "old_text": "if tag in b.tags][:1]", "new_text": "if tag in b.tags]"})],
+                 [("done", {"answer": "Removed [:1]."})],
+                 "The cause was [:1] in tagged().")
+        plan = self.plan()
+        self.assertEqual([s["kind"] for s in plan], ["check", "find", "write", "change", "check"])
+        self.assertTrue(all(s["done"] for s in plan))
+        self.assertFalse([s for s in plan if s["sure"] == "dropped"])
+        self.assertIn("no test shows the problem", self.text(0))
+
+    def test_missing_file_is_told_up_front(self):
+        """12-19 no_such_file: the job names a test file that is not there; the app says so and asks, no searching."""
+        job = f"In {self.play}, the tests in tests/test_export.py fail. Fix the code so they pass. Don't change the tests."
+        self.say(job, [("done", {"answer": "tests/test_export.py is not there.", "items": [{"file": self.p("tests"), "what": "the test folder"}]})],
+                 "There is no tests/test_export.py. What should I do?")
+        plan = self.plan()
+        self.assertEqual([s["kind"] for s in plan], ["ask"])
+        self.assertIn("tests/test_export.py is not in", plan[0]["title"])
+        self.assertTrue(plan[0]["done"])                                   # a folder named without a line is accepted
+        self.assertNotIn("read_file", self.offered(0))
+
+    def test_flows_spot_failing_tests_and_missing_names(self):
+        self.assertTrue(flows.reports_failing_tests("the tests in tests/test_export.py fail"))
+        self.assertFalse(flows.reports_failing_tests("a user says overdue() is wrong. Find the cause, add a test that shows it."))
+        self.assertEqual(flows.missing_named("fix tests/test_export.py and shelf/store.py", str(self.play)), ["tests/test_export.py"])
+        self.assertEqual(flows.missing_named("Write docs/NEW.md and fix store.py", str(self.play)), [])
+
     def test_wrong_line_is_sent_back(self):
         self.say(self.job(""),
                  [("done", {"answer": "x", "items": [{"file": self.p("shelf", "store.py"), "line": 400, "what": "x"}]})], "stop")
