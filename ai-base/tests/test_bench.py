@@ -44,3 +44,18 @@ for _name in [n for n in dir(Drive) if n.startswith("test_") and n not in Bench.
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Confusion(unittest.TestCase):
+    """12-20: the user can't watch runs; the summary counts confused moments from the thinking."""
+    def test_kinds(self):
+        from tasks import bench
+        got = bench.confusion({1: "Wait, the message says Not kept yet. This is confusing.",
+                               2: "Likely day/month confusion in the date. I already have the cause, but let me verify once more.",
+                               3: "Fine."})
+        self.assertEqual(got["confused"]["n"], 1)
+        self.assertIn("app_conflict", got)
+        self.assertEqual(got["second_guess"]["n"], 1)
+        lines = bench.confusion_report([{"test": "t", "report": "runs/t.md", "confusion": got, "flags": {"refusals": 1}}])
+        self.assertTrue(any("| t | 1 |" in l for l in lines))
+        self.assertTrue(any("This is confusing" in l for l in lines))

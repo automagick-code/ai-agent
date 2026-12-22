@@ -38,6 +38,8 @@ def harmless(name: str, args: dict, result: str) -> bool:
         return True             # it was told what is there instead
     if str(result).startswith(("NOT RUN", "ERROR: NOT RUN")):
         return True             # held back by the user's own switches
+    if name == "web_fetch":
+        return True             # 12-20: a page that is gone, blocked or unreadable is an answer about that page, not a stuck step
     command, said = str(args.get("command") or ""), str(result).lower()
     said, ended = re.subn(r"^(error: )?exit code 1\b( \[\w+\])?", "", said)
     said = re.sub(r"\n\[[^\n]*\]", "", said)          # the app's own remarks
@@ -49,6 +51,9 @@ def harmless(name: str, args: dict, result: str) -> bool:
 
 def advise(name: str, args: dict, result: str) -> str:
     """The next move, put right under the error, where the model reads it."""
+    if name == "web_fetch":
+        return ("Next: that page can't be read. Don't guess addresses: open another page from your search results, "
+                "or search again with other words. Keep going; this is not a reason to stop or ask the user.")
     if name != "run_command":
         return ""
     command, low = str(args.get("command") or ""), result.lower()

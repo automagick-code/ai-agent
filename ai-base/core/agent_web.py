@@ -13,6 +13,7 @@ import socket
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -107,7 +108,7 @@ def _get(url: str) -> tuple[str, str]:
             if not (kind.startswith("text/") or kind.endswith(("json", "xml"))):
                 raise ValueError(f"That link is a {kind} file, not a page of text.")
             charset = response.headers.get_content_charset() or "utf-8"
-            data = response.read(2_000_000)
+            data = unpack(response.read(2_000_000), response.headers.get("Content-Encoding", ""))
     except urllib.error.HTTPError as exc:
         raise ValueError(f"The site returned HTTP {exc.code}") from exc
     except (OSError, http.client.HTTPException) as exc:
@@ -118,6 +119,26 @@ def _get(url: str) -> tuple[str, str]:
         return data.decode(charset, "replace"), kind
     except LookupError:
         return data.decode("utf-8", "replace"), kind
+
+
+def unpack(data: bytes, encoding: str = "") -> bytes:
+    """Some sites send the page compressed even when not asked to (gzip / deflate). Unpacks it; a kind Python
+    cannot read (br, zstd) is an error the model can understand, never scrambled bytes."""
+    enc = encoding.lower().strip()
+    if data[:2] == b"\x1f\x8b" or enc in ("gzip", "x-gzip"):
+        try:
+            return zlib.decompress(data, 47)          # 32 + 15: gzip or zlib header, found by itself
+        except zlib.error:
+            pass
+    if enc == "deflate":
+        for wbits in (15, -15):
+            try:
+                return zlib.decompress(data, wbits)
+            except zlib.error:
+                continue
+    if enc and enc not in ("identity", "gzip", "x-gzip", "deflate"):
+        raise ValueError(f"The site sent the page packed as {enc}, which this app can't unpack. Try another page.")
+    return data
 
 
 class _Text(HTMLParser):

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -87,7 +88,8 @@ def stuck(messages: list, call: dict, error: str) -> str:
     goal = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"
                  and not str(m.get("content", "")).startswith(("[check]", "[app note]"))), "")
     text = help_request.build(goal.split("__NOTE__")[0].strip()[:300], "that step works", error[:600],
-                              f"{call['name']} {call['arguments'][:300]} (kept failing)", "none")
+                              f"{call['name']} {call['arguments'][:300]} (kept failing)", "none",
+                              about_app=bool(re.search(r"ai-agent|ai-base|this app", goal, re.I)))
     return ("I am stuck: the same step kept failing. Press Copy and paste this to a helper AI.\n\n"
             "```text\n" + text + "\n```")
 
@@ -183,6 +185,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
             continue
         worked = True
         asked = [dict(calls[i], id=calls[i]["id"] or f"call_{len(messages)}_{i}") for i in sorted(calls)]
+        asked.sort(key=lambda c: c["name"] in ("done", "stuck"))   # 12-20 reserve: done batched before write_file was judged first
         messages.append({"role": "assistant", "content": text, "tool_calls": [
             {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["arguments"] or "{}"}}
             for c in asked]})

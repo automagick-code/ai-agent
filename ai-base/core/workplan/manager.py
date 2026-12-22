@@ -8,7 +8,7 @@ from agent_memory import db, events, tasks
 
 from .. import ageing, alike, context_budget, errors, items, keeping, memo, projects, recall, steer, tasktree, toolkit
 from ..policy import NotRun
-from . import board, claims, driver, jobs, figures, keep, kinds, planner, proof, rails, store, view, workings
+from . import board, claims, driver, jobs, figures, keep, kinds, planner, proof, rails, recipes, store, view, workings
 
 NUDGES = 2              # reminders in a row with nothing new done
 KEEP_ON = re.compile(r"\b(?:shall|should|can|may) i\b[^?]{0,30}\b(?:continue|proceed|go on|go ahead|start|carry on|keep going)\b|\b(?:want|like) me to\b[^?]{0,15}\b(?:continue|proceed|go on|go ahead|start|carry on|keep going)\b", re.I)
@@ -67,7 +67,7 @@ class Plan(driver.Driver):
         self.replan = ""                                                # something was not found: the plan must change first
         self._closing = False
         self._closed_note = ""
-        self.driver = opt("plan.driver") is True                       # the app walks a ready-made flow (driver.py)
+        self.driver = opt("plan.rails") is not True                    # the app walks a ready-made flow (driver.py); rails retired 12-20
         self._run, self._all = None, []                                          # said once with the edit after the app closed looking steps
         self.watch = workings.Watch(base, chat)
         memo.open_db(lt.file)
@@ -98,6 +98,10 @@ class Plan(driver.Driver):
     # ---------- the start of a reply ----------
     def begin(self, message: str) -> str:
         """A new message. Returns what to show the user about the plan ("" = nothing)."""
+        said = self._recipe(message)                  # 12-20 saved recipes: keep a request by name, run it again by name
+        if said is not None:
+            return said
+        message = self._recipe_run(message)
         self.message, word = message, message.strip().lower().rstrip(".!")
         open_job = store.unfinished(self.chat)
         if self.lt.continuing and any(not s["done"] for s in store.steps(self.lt.goal_id)):
@@ -115,9 +119,11 @@ class Plan(driver.Driver):
             with db.conn() as c:
                 c.execute("UPDATE wp_jobs SET chat=? WHERE goal_id=?", (self.chat, open_job))
             step = self.now()
-            if waiting and step["kind"] == "ask":
+            if waiting and step and step["kind"] == "ask":
                 store.close(step, f"The user answered: {message[:1200]}", "", "high")
                 tasktree.advance(self.lt.goal_id)
+            elif waiting:                             # 12-20 ("yes" is a go-on word and the answer): the app had closed the ask step already; the reply belongs to it
+                self._reply(open_job, message)
             if word not in GO_ON and planner.needed(message):
                 self._plan(message, self.steps())
             return board.plan(self.steps(), self.now())
@@ -126,6 +132,48 @@ class Plan(driver.Driver):
             self._plan(message, [])
             return board.plan(self.steps(), self.now()) if self.steps() else ""
         return ""
+
+    def _recipe(self, message: str) -> str | None:
+        """Save / list recipes: the app does it, the model only tells the user. None = not about recipes."""
+        name = recipes.wants_save(message)
+        if name:
+            with db.conn() as c:                      # the history is not attached yet here: the chat's last job holds the request
+                row = c.execute("SELECT message FROM wp_jobs WHERE chat=? ORDER BY goal_id DESC LIMIT 1", (self.chat,)).fetchone()
+            last = str(row["message"] or "") if row else ""
+            kept = recipes.save(self.base, name, last) if last else ""
+            self.extra = (f"The app saved the request as recipe \"{kept}\": {board._short(last, 300)}. Tell the user, and that "
+                          f"\"run {kept}\" starts it again." if kept else "There is no earlier request in this chat to save as a recipe. Tell the user.")
+            return ""
+        if recipes.asks_list(message):
+            self.extra = "SAVED RECIPES (from config/recipes.json; \"run <name>\" starts one):\n" + recipes.listing(self.base)
+            return ""
+        return None
+
+    def _recipe_run(self, message: str) -> str:
+        name, saved = recipes.expand(self.base, message)
+        if not name:
+            return message
+        self.extra = f"Recipe \"{name}\" (saved by the user): {board._short(saved, 400)}"
+        for m in reversed(self.history):              # the job and its steps come from the saved request
+            if m.get("role") == "user" and str(m.get("content") or "").strip() == message.strip():
+                m["content"] = saved + f"\n(run from the saved recipe \"{name}\")"
+                break
+        return saved
+
+    def _reply(self, goal_id: int, message: str) -> None:
+        asked = [s for s in store.steps(goal_id) if s["done"] and s["kind"] == "ask"]
+        if not asked:
+            return
+        store.add_answer(asked[-1]["id"], f"The user answered: {message[:1200]}")
+        if self.driver:
+            st = self._dstate()
+            try:
+                from . import results
+                saved = st.get("saved") or 0
+                if saved:
+                    results.add_reply(saved, message)
+            except Exception:
+                pass
 
     def _open(self) -> None:
         """This message is a job of its own from here on."""
@@ -179,10 +227,30 @@ class Plan(driver.Driver):
                 return {"done": self._done, "stuck": self._stuck, "project_command": self._project_command, "look": self._look, "table": self._table}[name](args)
             if self.driver and name == "read_file" and self._full_path(str(args.get("path") or ""), folder=True):
                 return self._look({"names": [str(args.get("path"))]})   # a folder: its files (the error named list_folder, not offered here)
+            if self.driver and name == "run_command" and self.now() and self.now()["kind"] == "write":
+                why = self.run_allowed(str(args.get("command") or ""))
+                if why:
+                    raise NotRun(f"Not run: {why}")
+                args.setdefault("cwd", self._proot())
             if self.driver and name in ("write_file", "edit_file") and self.now():
-                why = driver.off_path(self.now()["kind"], str(args.get("path") or ""), self._proot())
+                why = driver.off_path(self.now()["kind"], str(args.get("path") or ""), self._proot(), self.message)
                 if why:
                     raise NotRun(f"Not run: {why} If the changes for this step are made, call done now.")
+            if self.driver and name == "web_fetch" and self.mine:      # 12-20 bench 038 advise: the same pages opened 2-4 times
+                url = " ".join(str(args.get("url") or "").split()).rstrip("/").lower()
+                seen = [c for c in store.job_calls(self.lt.goal_id) if c["tool"] == "web_fetch" and str(c["what"]).rstrip("/").lower() == url]
+                now = self.now()
+                here = [c for c in seen if c["ok"] and now and c["task_id"] == now["id"]]
+                away = [c for c in here if c["folded"]]
+                if url and away:                      # 12-20 task 047: put away to save space, not "above"
+                    raise NotRun(f"You opened this page already in this step (call {away[0]['number']}); it was put away to save space. "
+                                 f"look_again with call {away[0]['number']} shows it again. Or call done with what you have.")
+                if url and here:                      # 12-20 task: open in this step = its whole text is above
+                    raise NotRun(f"You opened this page already in this step (call {here[0]['number']}): its whole text is above, "
+                                 "read it there. Open another page from the search results, or call done with what you have.")
+                if url and seen and not any(c["ok"] for c in seen):
+                    raise NotRun(f"You tried this page already in this job (call {seen[0]['number']}) and it could not be read; it "
+                                 "will not work now either. Open another page from the search results, or call done with what you have.")
             block = self._gate(name)
             if block:
                 raise NotRun(block)
@@ -591,7 +659,7 @@ class Plan(driver.Driver):
         if not asked and step["kind"] not in ("change", "write", "check") and (not step["by_app"] or planned):
             self._hold(f"change {step['id']}", f"The plan has no step that changes files; NOW is {board.step_line(step)}. Did the user ask for this change? Yes: change_plan with "
                        f"add [\"change: what and where\"], then send this again. No: leave it, and go on with the NOW step.")
-        if name in ("write_file", "edit_file"):
+        if name in ("write_file", "edit_file") and not toolkit.is_code(path):   # 12-20 task hwmon: 0.0, 1.0 and test data in code were held 3x
             self._figures(f"numbers {path}", str(args.get("content") or args.get("new_text") or ""), f"this {name} for {path.replace(chr(92), '/').rsplit('/', 1)[-1]}")
         if name == "write_file":
             tool = claims.false(str(args.get("content") or ""), self.tools, self.used())
@@ -898,10 +966,34 @@ class Plan(driver.Driver):
     def _root(self) -> str:
         return projects.folder(self.lt)
 
+    def _reopen_for_check(self, messages: list) -> None:
+        """All steps are closed, but the app's own check after the answer (checks.Checker) found failing tests: open a fix step
+        and a test run, so the model has the tools to fix it and the app runs the tests again (12-20 task hwmon: no tools, the
+        model typed its tool calls as text three times)."""
+        if self.now() or not messages:
+            return
+        last = messages[-1]
+        text = str(last.get("content") or "") if last.get("role") == "user" else ""
+        if not text.startswith("[check]") or "It checked your changes" not in text:
+            return
+        st = self._dstate()
+        if st.get("check_reopen", 0) >= 3:
+            return
+        st["check_reopen"] = st.get("check_reopen", 0) + 1
+        self._dsave(st)
+        fix = store.add(self.lt.goal_id, "change", "Fix what the app's check found (the failing tests and lines are in the [check] "
+                        "note above). Fix the code, or a test that is wrong; do not delete or weaken a test")
+        again = store.add(self.lt.goal_id, "check", "Run the tests again")
+        st = self._dstate()
+        st.setdefault("app", {})[str(again)] = "tests"
+        self._dsave(st)
+        tasktree.advance(self.lt.goal_id)
+
     def fit(self, trim):
         """trim: the old emergency cut, for when even the short prompt is too long."""
         def build(messages: list, specs: list) -> list:
             if self.driver and self.mine:
+                self._reopen_for_check(messages)      # 12-20 task hwmon: the final check found failures after the last step
                 try:
                     self._drive()                     # the app's own steps (tests, reset) run here, before the model is asked
                 except Exception as exc:              # never stop the reply for it: the model is told
@@ -977,6 +1069,10 @@ class Plan(driver.Driver):
             return "[check] This is an automatic note from the app, NOT the user. " + claims.say(tool), ""
         if not self.mine or not self.steps():
             return "", ""
+        name = claims.unbacked(text, store.job_calls(self.lt.goal_id)) if getattr(self, "lt", None) else ""
+        if name and self.lied < 2:                    # 12-20: "fancylib installed" after the install failed
+            self.lied += 1
+            return "[check] This is an automatic note from the app, NOT the user. " + claims.say_unbacked(name), ""
         if self.driver:
             return self._dending(text)
         now = self.now()
@@ -1039,12 +1135,20 @@ class Plan(driver.Driver):
 
     def keepers(self) -> str:
         """After the last word: what of this job is worth keeping (see keep.py)."""
+        kept = ""
+        if self.driver and self.finished():
+            try:
+                kept = self.save_result()                 # 12-20 memory: durable result of research / advise / investigate / analyze
+            except Exception:
+                kept = ""
         if self.sealed or not self.finished() or getattr(self.lt, "no_save", False) or not self.ask:
-            return ""
+            return kept
         self.sealed = True
+        if self.driver:                               # 12-20: with the app driving, results.py is the memory (no model-picked memories)
+            return kept
         ended = keep.outcome(self.base, self.lt, self.steps(), store.kept(self.lt.goal_id))
         more = keep.after(self.base, self.lt, self.steps(), self.ask, self.opt, self._root())
-        return "\n".join(x for x in (ended, more) if x)
+        return "\n".join(x for x in (kept, ended, more) if x)
 
 
 __all__ = ["OWN", "Plan", "db", "tasks"]

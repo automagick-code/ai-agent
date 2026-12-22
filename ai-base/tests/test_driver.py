@@ -16,7 +16,7 @@ class Drive(Round1):
         super().setUp()
         (self.play / "shelf" / "long.py").unlink()
         (self.play / "reset_project.py").write_text(RESET, encoding="utf-8")
-        self.option(plan_driver=True)
+        self.option(plan_rails=False)
 
     def say(self, *a, **k):                               # the app's own test runs are real here (no fake shell)
         return super(Round1, self).say(*a, "stop.", "stop.", "stop.", **k)
@@ -103,11 +103,10 @@ class Drive(Round1):
                  [("edit_file", {"path": self.p("shelf", "store.py"), "old_text": "    def tagged(", "new_text": "    def count(self) -> int:\n        return len(self.books)\n\n    def tagged("}),
                   ("write_file", {"path": self.p("tests", "test_count.py"), "content": "import unittest\nfrom shelf import Shelf\n\n\nclass C(unittest.TestCase):\n    def test_empty(self):\n        self.assertEqual(Shelf().count(), 0)\n"})],
                  [("done", {"answer": "Added count() and its test."})],
-                 [("done", {"answer": "Already written in the step before: tests/test_count.py."})],
                  "stop")
-        self.assertNotIn("No file was changed", " ".join(self.tool_answers(5)))
         write = [s for s in self.plan() if s["kind"] == "write"][0]
-        self.assertTrue(write["done"])
+        self.assertTrue(write["done"])                    # 12-20: the app closes "write tests" itself when the tests came with the code
+        self.assertIn("already written", str(write.get("answer") or write.get("result") or self.plan()))
 
     def test_bug_report_with_passing_tests_is_not_dropped(self):
         """Bench 12-19 bug_hunt: the tests passed, so the driver dropped every step and fixed nothing."""
@@ -210,3 +209,11 @@ for _name in [n for n in dir(Round1) if n.startswith("test_") and n not in Drive
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RailsRetired(unittest.TestCase):
+    """12-20: the user retired rails. An old saved "plan.driver": false must not bring the old plan mode back."""
+    def test_old_switch_is_ignored(self):
+        from core import options
+        self.assertIsNot(options.Options({"agent": {"plan.driver": False}})("plan.rails"), True)
+        self.assertNotIn("plan.driver", [s["id"] for _g, _t, items in options.GROUPS for s in items])

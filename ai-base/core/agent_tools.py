@@ -1,6 +1,8 @@
 """The agent's tools: files, delete, terminal, web. Descriptions are short to save context."""
 from __future__ import annotations
 
+import re
+
 from pathlib import Path
 
 from . import agent_web, checks, clipboard, dbview, policy, recycle, shell, textfile, trash
@@ -158,6 +160,9 @@ def run(access: Access, name: str, args: dict) -> str:
             agent_web.setup(access.base)
             return agent_web.search(str(args["query"]), access.opt)[:LIMIT]
         if name == "web_fetch":
+            if not re.match(r"\s*(?:https?://|www\.)", str(args.get("url") or ""), re.I):   # 12-20 task: file:///C:/... into web_fetch
+                raise ValueError(f"{args.get('url')} is not a web address. Files on this PC open with read_file, in a step that offers it "
+                                 "(NEXT STEP in the note says which step comes next).")
             agent_web.setup(access.base)
             return agent_web.fetch(str(args["url"]), access.opt("web.browser") is not False)[:LIMIT]
         if name == "run_command":
@@ -177,6 +182,9 @@ def run(access: Access, name: str, args: dict) -> str:
                 return f"{path} {recycle.recycle(path)}."
             access.last_trash = trash.put(access.base, path)
             return f"Deleted {path}. It can be put back with undo, for {access.opt('keep.days')} days."
+        if re.match(r"\s*(?:https?://|www\.)", str(args.get("path") or ""), re.I):   # 12-20 task llama_settings: 10 URLs into read_file
+            raise ValueError(f"{args['path']} is a web address, not a file. {name} works on files on this PC only; web pages "
+                             "open with web_fetch, in a step that offers it.")
         path = access.writable(args["path"]) if ACTION.get(name) == "change" else access.resolve(args["path"])
         if name == "write_file":
             return _save(path, str(args["content"]))

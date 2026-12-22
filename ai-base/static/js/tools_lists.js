@@ -53,3 +53,20 @@ export function projectTab(tell) {
   api("/api/sheets").then(draw).catch((e) => tell(e.message, true));
   return [box];
 }
+
+
+// Tab "Results": what the app kept from finished research / advise / investigate / analyze jobs (core/workplan/results.py).
+export function resultsTab(tell) {
+  const box = h("div", {}, h("p", { class: "muted small" }, "Loading…"));
+  const draw = (data) => box.replaceChildren(
+    h("p", { class: "muted small" }, "Kept by the app at the end of jobs that found something out. Later jobs get the best few matches. " + data.rules),
+    ...(data.results.length ? data.results.map((r) => h("div", { class: "perm-row" },
+      h("div", { class: "perm-text" }, h("b", {}, r.question.slice(0, 160)),
+        h("div", { class: "muted small" }, `${r.created_at} · ${r.job} · ${r.project || "no project"}` + (r.replaced_by ? " · replaced by a newer one" : "") + (r.asleep ? " · asleep" : "")),
+        h("div", { class: "small" }, r.answer.slice(0, 500))),
+      h("button", { class: "btn small", type: "button", onclick: async () => {
+        try { draw(await api("/api/results/delete", { id: r.id })); } catch (e) { tell(e.message, true); } } }, "Delete")))
+      : [h("p", { class: "muted small" }, "Nothing kept yet.")]));
+  api("/api/results").then(draw).catch((e) => tell(e.message, true));
+  return box;
+}

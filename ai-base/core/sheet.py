@@ -93,7 +93,11 @@ def suites(root: Path) -> list[dict]:
         if checks._how(home, start) == "pytest":
             all_, one = f"{python} -m pytest -q {where}", f"{python} -m pytest -q {where}/{{file}}"
         else:
-            base = f"{python} -m unittest discover -s {where}" + (" -t ." if (start / "__init__.py").is_file() else "")
+            if (start / "__init__.py").is_file():
+                base = f"{python} -m unittest discover -s {where} -t ."
+            else:                                 # 12-21: no package: the runner puts the folder on the path (portable Python)
+                runner = str(Path(__file__).resolve().parent.parent / "tasks" / "unittest_here.py")
+                base = f"{python} " + (f'"{runner}"' if " " in runner else runner) + f" discover -s {where}"
             all_, one = base, base + " -p {file}"
         out.append({"name": home.name if home != root else root.name, "folder": str(top), "all": all_, "one": one, "try": real.name})
     return out[:6]

@@ -9,15 +9,15 @@ const form = { runs: 1, mode: "driver", minutes: 40 };
 export function benchTab(redraw, tell) {
   if (!st) { refresh(redraw, tell); return [h("p", { class: "muted small" }, "Loading…")]; }
   const groups = st.groups || {};
-  if (!pick) pick = new Set(st.tests.filter((t) => groups[t] === "hard"));
+  if (!pick) pick = new Set(st.tests.filter((t) => groups[t] !== "regression" && groups[t] !== "basic"));
   if (st.running) watch(redraw, tell);
   const num = (key, lo, hi) => h("input", { type: "number", min: lo, max: hi, value: form[key], class: "small", style: "width:5em",
     onchange: (e) => { form[key] = Number(e.target.value); } });
   const modes = h("select", { onchange: (e) => { form.mode = e.target.value; } },
-    [["both", "both (compare)"], ["rails", "plan mode as before"], ["driver", "the app drives"]].map(([v, t]) => h("option", { value: v, selected: v === form.mode }, t)));
+    [["driver", "the app drives"]].map(([v, t]) => h("option", { value: v, selected: v === form.mode }, t)));
   const only = (g) => h("button", { class: "btn small", type: "button", style: "margin-right:.5em",
     onclick: () => { pick = new Set(st.tests.filter((t) => !g || groups[t] === g)); redraw(); } }, g || "all");
-  const tests = [h("span", { class: "small" }, "Pick: "), only("basic"), only("hard"), only("jobs"), only("odd"), only(""), h("br")].concat(st.tests.map((t) => h("label", { class: "small", style: "margin-right:1em" },
+  const tests = [h("span", { class: "small" }, "Pick: "), only("basic"), only("hard"), only("jobs"), only("odd"), only("fail"), only("web"), only("chain"), only("memory"), only("regression"), only(""), h("br")].concat(st.tests.map((t) => h("label", { class: "small", style: "margin-right:1em" },
     h("input", { type: "checkbox", checked: pick.has(t), onchange: (e) => { e.target.checked ? pick.add(t) : pick.delete(t); } }), " " + t + (groups[t] ? ` (${groups[t]})` : ""))));
   const go = async () => {
     try { st = await api("/api/bench/start", { tests: [...pick], ...form }); tell(""); watch(redraw, tell); } catch (e) { tell(e.message, true); }

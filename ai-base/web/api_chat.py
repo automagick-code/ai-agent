@@ -39,7 +39,8 @@ def ensure_proxy(app):
 
 def requests_get(app, req):
     port = ensure_proxy(app)
-    return {"url": f"http://127.0.0.1:{port}/", "items": reqlog.log.items()}
+    from core import specstats
+    return {"url": f"http://127.0.0.1:{port}/", "items": reqlog.log.items(), "spec": specstats.read(app.server.log_path)}
 
 
 def request_one(app, req):

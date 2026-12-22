@@ -128,11 +128,11 @@ class Hard(unittest.TestCase):
         self.assertTrue(flags["no_thinking_saved"])
 
     def test_groups(self):
-        self.assertEqual(bench.pick(["hard"]), ["no_such_file", "hard_fix", "bug_hunt", "rename_field", "reserve"])
+        self.assertEqual(bench.pick(["hard"]), ["bug_hunt", "rename_field"])          # the rest retired to "regression" 12-20
         self.assertEqual(bench.pick(["basic"])[0], "fix_reset")
         self.assertEqual(bench.pick(["all"]), list(bench.TESTS))
         self.assertEqual(bench.pick(["explain", "reserve"]), ["explain", "reserve"])
-        self.assertTrue(all(spec["group"] in ("basic", "hard", "jobs", "odd") for spec in bench.TESTS.values()))
+        self.assertTrue(all(spec["group"] in ("basic", "hard", "jobs", "odd", "fail", "web", "chain", "memory", "app", "regression") for spec in bench.TESTS.values()))
 
 
 if __name__ == "__main__":

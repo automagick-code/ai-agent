@@ -219,7 +219,7 @@ class Sheet(Base):
         made = self.make(run)
         for part in ("# Calc", "calc.py", "Tests were found"):
             self.assertIn(part, self.question)
-        self.assertRegex(made["text"], r"Tests of work: in .*work run .* -m unittest discover -s tests \(works\)")
+        self.assertIn("discover -s tests (works)", made["text"])   # 12-21: plain unittest or the unittest_here runner
         self.assertNotIn("gone.py", made["text"])
         self.assertEqual(cards.find("tests_work", self.project["id"])[0]["kind"], "recipe")
         self.assertIn("A small calculator", sheet.note(self.base, self.project["id"], Options({})))

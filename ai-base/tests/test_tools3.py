@@ -320,3 +320,21 @@ class Finding(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WebAddressAsFile(Base):
+    def test_read_file_with_a_web_address_says_so(self):
+        """12-20 task llama_settings: 10 URLs went into read_file and came back "There is no file or folder C:\\...\\https:\\..."."""
+        try:
+            said = str(self.desk.execute("read_file", {"path": "https://huggingface.co/foo/bar"}))
+        except Exception as exc:
+            said = str(exc)
+        self.assertIn("is a web address, not a file", said)
+        self.assertIn("web_fetch", said)
+
+    def test_web_fetch_with_a_file_address_says_so(self):
+        try:
+            said = str(self.desk.execute("web_fetch", {"url": "file:///C:/x/help.txt"}))
+        except Exception as exc:
+            said = str(exc)
+        self.assertIn("is not a web address", said)

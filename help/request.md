@@ -4,10 +4,10 @@ PROJECT: local AI agent app for Windows. Python 3.15, standard library only. Roo
 C:\Users\Ghost\ai-agent; app in ai-base\; Python at python3152\python.exe.
 Files stay under 175 lines.
 OVERALL GOAL: memory system for long tasks.
-CURRENT STEP: In C:\Users\Ghost\playground, rename the Book field loaned_to to borrower everywhere: the code, the tests and the JSON file. JSON files saved before this change must still load. All tests must pass.
+CURRENT STEP: What is the latest stable version of Python, and what are the main new things in it?
 DONE WHEN: that step works
-WHAT HAPPENED: ERROR: C:\Users\Ghost\playground is a folder. Use list_folder.
-ALREADY TRIED: read_file {"path":"C:\\Users\\Ghost\\playground"} (kept failing)
+WHAT HAPPENED: ERROR: The site returned HTTP 404
+ALREADY TRIED: web_fetch {"url":"https://docs.python.org/3/changelog.html"} (kept failing)
 RELEVANT CODE: none
 REPLY RULES: Give ONE short PowerShell command at a time (never a list of several), run from
 C:\Users\Ghost\ai-agent, that prints a short result. Wait for that result before the next. If you need to see more first, the block

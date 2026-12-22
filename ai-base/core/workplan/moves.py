@@ -10,8 +10,9 @@ from pathlib import Path
 
 SKIP_DIRS = {"__pycache__", ".git", "node_modules", ".venv", "venv", ".mypy_cache", ".pytest_cache", "dist", "build"}
 TEXT = {".py", ".md", ".txt", ".json", ".js", ".ts", ".toml", ".cfg", ".ini", ".csv", ".html", ".htm", ".yaml", ".yml", ".rst", ".css",
-        ".sh", ".bat", ".ps1", ".xml", ".sql", ".c", ".h", ".cpp", ".java", ".go", ".rs", ""}
-MAX_FILE = 400_000          # bytes; bigger files are listed, not searched
+        ".sh", ".bat", ".ps1", ".xml", ".sql", ".c", ".h", ".cpp", ".java", ".go", ".rs", ".log", ".jsonl", ".tsv", ".conf",
+        ".jinja", ""}   # 12-21 task logtimes: sample.log was "NOT THERE" for look
+MAX_FILE = 2_000_000        # bytes; bigger files are listed, not searched (12-21: a 490 KB log was skipped)
 MAX_FILES = 3000
 HITS = 40                   # matching lines listed
 SHOW_FILES = 4              # files shown with text around their hits

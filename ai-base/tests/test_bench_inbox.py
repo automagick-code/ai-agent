@@ -109,3 +109,132 @@ class Inbox(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ForgetMemories(unittest.TestCase):
+    """12-20 user: delete the old memories (bench notes, stale rules), keep a few, through the app itself."""
+    def test_keeps_only_the_listed_and_rewrites(self):
+        from agent_memory import db
+        from core import memo
+        base = Path(tempfile.mkdtemp())
+        memo.open_db(base)
+        with db.conn() as c:
+            for i in range(1, 6):
+                c.execute("INSERT INTO memories (id, kind, key, value, status, supersedes) VALUES (?, 'lesson', ?, ?, 'archived', ?)",
+                          (i, f"k{i}", f"v{i}", i - 1 if i > 1 else None))
+        said = bench_inbox.forget_memories(SimpleNamespace(base=base), {"keep": [2, 4], "update": {"2": "new text"}})
+        self.assertIn("5 -> 2", said)
+        with db.conn() as c:
+            rows = {r["id"]: dict(r) for r in c.execute("SELECT id, value, status FROM memories")}
+        self.assertEqual(set(rows), {2, 4})
+        self.assertEqual(rows[2]["value"], "new text")
+        self.assertEqual(rows[4]["status"], "active")
+
+
+class Task(Inbox):
+    """12-20: {"do": "task"} = a REAL task for the model, one chat, reported in logs/tasks/<time>_<name>/."""
+
+    def test_task_request_is_started_and_refusals_are_kept(self):
+        seen = []
+        old = api_bench.start_task
+        self.addCleanup(setattr, api_bench, "start_task", old)
+        api_bench.start_task = lambda app, req: seen.append(req) or {"started": "logs/tasks/x"}
+        self.put("1-task.json", {"do": "task", "name": "hwmon", "message": "build it"})
+        self.app.server.state = "loading"
+        self.assertEqual(bench_inbox.step(self.app), "waiting for the model")
+        self.app.server.state = "ready"
+        self.assertEqual(bench_inbox.step(self.app), "task")
+        self.assertEqual(seen[-1]["name"], "hwmon")
+        self.assertIn("started: logs/tasks/x", (self.box / "done" / "1-task.json").read_text())
+
+        def no(app, req):
+            raise ValueError("A task needs a message.")
+        api_bench.start_task = no
+        self.put("2-task.json", {"do": "task"})
+        self.assertEqual(bench_inbox.step(self.app), "refused")
+        self.assertIn("needs a message", (self.box / "done" / "2-task.json").read_text())
+
+    def test_start_task_runs_one_chat_locked_and_reports(self):
+        import time as _t
+        from tasks import bench as b
+        calls = []
+        patches = {(api_bench, "_one"): lambda app, chat, msg, minutes, then: calls.append(("one", msg, list(then), minutes)) or ("done text", False),
+                   (b, "stale"): lambda loaded: "",
+                   (b, "lock_in"): lambda: calls.append("lock"),
+                   (b, "unlock"): lambda: calls.append("unlock"),
+                   (b, "score"): lambda test, mode, rnd, chat, text, late, t0, out: calls.append(("score", test, test in b.TESTS))}
+        for (mod, name), fn in patches.items():
+            self.addCleanup(setattr, mod, name, getattr(mod, name))
+            setattr(mod, name, fn)
+        with self.assertRaises(ValueError):
+            api_bench.start_task(self.app, {"name": "x", "message": "  "})
+        got = api_bench.start_task(self.app, {"name": "hw mon!", "message": "build it", "then": ["yes"], "minutes": 1})
+        for _ in range(100):
+            if not api_bench._state["running"]:
+                break
+            _t.sleep(0.05)
+        out = Path(got["started"])
+        self.assertTrue(out.name.endswith("_hw_mon_"))
+        self.assertEqual(calls[0], "lock")
+        self.assertEqual(calls[1], ("one", "build it", ["yes"], 5.0))          # at least 5 minutes
+        self.assertEqual(calls[2], ("score", "task_hw_mon_", True))
+        self.assertEqual(calls[3], "unlock")
+        self.assertEqual((out / "answer.md").read_text(encoding="utf-8"), "done text")
+        self.assertNotIn("task_hw_mon_", b.TESTS)
+        self.assertFalse(api_bench._state["running"])
+
+
+class TaskFilesKept(unittest.TestCase):
+    def test_the_tasks_folder_is_copied_into_its_log(self):
+        """12-21: the bench wipes the playground, so a real task's folder is copied to logs/tasks/<run>/files at its end."""
+        from tasks import bench as b
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            play = t / "play"
+            (play / "real" / "x" / "__pycache__").mkdir(parents=True)
+            (play / "real" / "x" / "a.py").write_text("x")
+            old = b.PLAY
+            self.addCleanup(setattr, b, "PLAY", old)
+            b.PLAY = play
+            out = t / "out"
+            out.mkdir()
+            api_bench._keep_files(f"In {play / 'real' / 'x'}, build it.", out)
+            self.assertTrue((out / "files" / "a.py").is_file())
+            self.assertFalse((out / "files" / "__pycache__").exists())
+
+
+class HardStop(unittest.TestCase):
+    def test_a_run_past_its_time_and_grace_is_closed(self):
+        """12-21 task logtimes2: the time limit only sent the message "stop"; the job went on 30 min past its 60."""
+        from web import api_agent, api_chat
+        closed, said = [], []
+
+        def forever(app, port, messages, x, chat):
+            try:
+                while True:
+                    yield {"type": "content", "text": "."}
+            finally:
+                closed.append(True)
+        patches = {(api_agent, "run"): forever, (api_chat, "ensure_proxy"): lambda app: 1,
+                   (api_bench.steer, "add"): lambda chat, text: said.append(text) or True, (api_bench, "GRACE"): 0}
+        for (mod, name), fn in patches.items():
+            self.addCleanup(setattr, mod, name, getattr(mod, name))
+            setattr(mod, name, fn)
+        text, late = api_bench._turn(SimpleNamespace(server=Server()), "c1", [{"role": "user", "content": "x"}], 0)
+        self.assertTrue(late)
+        self.assertEqual(said, ["stop"])
+        self.assertEqual(closed, [True])
+        self.assertIn("stopped by the app", text)
+
+
+class StopWhileBusy(Inbox):
+    def test_a_stop_request_is_taken_while_a_run_goes_on(self):
+        api_bench._state["running"] = True
+        self.addCleanup(api_bench._state.update, {"running": False, "stop": False})
+        self.put("1-bench.json", {"do": "bench", "tests": ["hard"]})
+        self.put("2-stop.json", {"do": "stop"})
+        self.assertEqual(bench_inbox.step(self.app), "stop")
+        self.assertTrue(api_bench._state["stop"])
+        self.assertIn("stopping the run", (self.box / "done" / "2-stop.json").read_text())
+        self.assertTrue((self.box / "1-bench.json").is_file())          # the rest waits as before
+        self.assertEqual(bench_inbox.step(self.app), "busy")

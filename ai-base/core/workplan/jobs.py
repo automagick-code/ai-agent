@@ -15,9 +15,11 @@ from __future__ import annotations
 
 import re
 
+from .. import toolkit
 from . import planner
 
-LIMITS = {"fix": 3, "feature": 3, "change": 3, "create": 2, "transform": 2}
+MAKERS = ("feature", "create", "transform", "research")   # jobs that write files: a named file not there yet is one to make
+LIMITS = {"fix": 3, "feature": 3, "change": 3, "create": 2, "transform": 2, "research": 2}
 
 JOBS: dict[str, dict] = {
     # a change to make the failing tests pass (or a bug report that no test catches yet)
@@ -72,6 +74,53 @@ JOBS: dict[str, dict] = {
         ("write", "Write {target} as the user asked", "", {}),
         ("check", "Check the new file (there, and it compiles if it is Python)", "made", {"fail": "repair"}),
     ]},
+    # a topic across many files (later the web), with a source for every point; written into a doc when one is named
+    "research": {"about": "Research a question or topic: on the web (the default: how-to, tools, facts that change) or across files the user names; checked sources for every point.", "steps": [
+        ("decide", "List the questions this research must answer (2 to 5), from the request. Put them in done's answer, one per line", "", {}),
+        ("find", "For each question, find the places {where} that answer it: file, line, what. Look at every file that could matter, "
+                 "not just the first hit", "", {"empty": "not_found"}),
+        ("understand", "Answer each question from those places. Where places disagree, the newest one wins: say which replaced "
+                       "which. Name the file for every point. Say which questions stay open", "", {}),
+        ("write", "Write {target} from those answers, with the source file for each point", "", {}),
+        ("check", "Check the doc (there, and every source file it names is in the project)", "sources", {"fail": "repair"}),
+    ]},
+    # research on the web (the default for questions about the world): checked facts, candidates with trade-offs, a decision point
+    "research_web": {"about": "", "steps": [
+        ("decide", "List the questions this research must answer (2 to 5), and for each what you already believe. Mark those beliefs "
+                   "\"from memory, not checked yet\". Put them in done's answer, one per line", "", {}),
+        ("web", "For each question, search the web (several searches, worded differently) and open the best pages with web_fetch "
+                "(official sites and docs, maintainers, recent comparisons). Note each fact with its address", "", {}),
+        ("web", "List the candidates (programs, tools, options) that the pages name, not from memory. For each: what it does, "
+                "strengths, weaknesses, with addresses. Open a page for any candidate you know too little about", "", {"_options": "1"}),
+        ("understand", "Check the facts: mark each one checked (2 or more independent sources), one source, or from memory only. Name "
+                       "claims that disagree and which is better supported, and what is different from what you believed at the start", "", {}),
+        ("decide", "Is one option clearly best for what the user wants? If yes: call done with choice \"clear\", the pick and why. If "
+                   "it depends on the user (cost, platform, skill, taste): call done with choice \"user\" and the options with their "
+                   "trade-offs; the app then asks the user", "", {"_options": "1"}),
+        ("write", "Write {target} from those answers, with the source address for each point", "", {"_target": "1"}),
+    ]},
+    # help decide: compare options for this project and recommend one; nothing is changed
+    "advise": {"about": "Compare options for a decision (from the web, and the project if one is named) and recommend one or let the user choose. Nothing is changed.", "steps": [
+        ("find", "Find what the decision rests on in the project: how it works today, what depends on it, sizes: file, line, what", "", {}),
+        ("decide", "Compare the options against what this project needs, each point resting on a found place. Then recommend one, "
+                   "and say what you give up with it and when the other would be better", "", {}),
+    ]},
+    # a message for someone: facts gathered, a draft, the user approves; nothing is sent by the app
+    "communicate": {"about": "Draft a message, email or announcement for someone; the user approves it. Nothing is sent.", "steps": [
+        ("find", "Find the facts the message needs in the project: file, line, what", "", {}),
+        ("decide", "Draft the message: who it is for, the facts from the places found, short and plain. Put the WHOLE draft in "
+                   "done's answer", "", {}),
+        ("ask", "Show the user the whole draft, then ask: may it go out as it is, or what should change? Say that nothing was sent", "", {}),
+    ]},
+    # the app itself: remember / forget a memory, change one of its settings (12-20). The app shows the change and waits for yes
+    "app": {"about": "Remember something, forget a memory, or change one of this app's settings. The app makes the change after the user's yes.", "steps": [
+        ("decide", "Which setting or memory does the user mean? The note lists the settings (APP SETTINGS). In done's answer, one "
+                   "line each: `set <key> = <value>` for a setting, `remember: <the user's own words>` to remember, `forget #<id>` to "
+                   "forget a memory. Permissions (what it may run, which files) are not on the list: say only the user changes those, "
+                   "on the Tools page", "", {}),
+        ("ask", "Show the user exactly what will change (the app's list below) and ask: OK to do it?", "", {}),
+        ("check", "The app makes the change and reads it back", "apply", {}),
+    ]},
     # same content, new form: convert, export, summarize a given file into another
     "transform": {"about": "Turn existing content into a new form.", "steps": [
         ("find", "Read the input {source}: what is in it that the output needs", "", {}),
@@ -85,10 +134,36 @@ _TESTS_FAIL = re.compile(r"\btests?\b" + _GAP % 60 + r"\b(?:fail|failing|broken|
 _FIX = re.compile(r"\b(?:fix|repair|debug)\b", re.I)
 _BUGGY = re.compile(r"\b(?:bug|error|crash|broken|tests?|wrong|fails?)\b", re.I)
 _ADD = re.compile(r"\b(?:add|implement|build|create|make|support|write)\b", re.I)
-_CODEY = re.compile(r"\b(?:function|class|module|feature|code|project|tests?|api|save|load|json|csv|file format)\b", re.I)
+_CODEY = re.compile(r"\b(?:function|class|module|feature|code|project|tests?|api|save|load|json|csv|file format|tool|program|script)\b", re.I)
 _FEATURE = re.compile(r"\b(?:feature|function|method|class|support|tests?|lending|module)\b", re.I)
 _CODE_WORK = re.compile(r"\b(?:implement|build|support)\b|\badd\b[^.]{0,40}\b(?:function|method|class|feature|field|option|support)\b", re.I)
+_RESEARCH = re.compile(r"(?<!the )(?<!my )(?<!your )(?<!this )(?<!that )\bresearch(?!\s+(?:found|says|shows|showed|gave|notes|results?)\b)\b|\blook into\b|\bgather (?:everything|all)\b|\bfind (?:out )?everything\b|\bsurvey\b|"
+                       r"\bacross (?:the|all|my|our) (?:notes|docs|files|documents)\b", re.I)
+_ADVISE = re.compile(r"\bshould (?:we|i)\b|\bwhich (?:one )?(?:is|would be) better\b|\bpros and cons\b|(?<!they )(?<!it )(?<!page )(?<!card )(?<!docs )\brecommend\b|"
+                     r"\bcompare\b|\bversus\b|\bvs\.?\s|\bworth (?:it|switching|changing)\b|\bor (?:should|would) (?:we|i)\b", re.I)
+_COMMUNICATE = re.compile(r"^\W*draft\b|\bdraft\s+(?:(?:a|an|the|my|me|some|this|that|our)\s+)?(?:\w+\s+){0,2}(?:message|e-?mail|reply|letter|note|post|announcement|memo|response|text|update)s?\b|\b(?:e-?mail|message|announcement|note|post|reply|letter|memo)\s+(?:to|for)\b|"
+                          r"\bannounc\w*|\bwrite (?:to|back to)\b|\blet (?:the )?(?:team|everyone|them)\s+know\b", re.I)
+_WORLD = re.compile(r"\bhow (?:do|can|should|would) (?:i|we|you)\b|\bhow to\b|\bwhat(?:'s| is| are) the (?:best|easiest|fastest|"
+                    r"recommended|current|latest)\b|\bwhich (?:tool|program|app|software|library|model|editor|service|one)s?\b|"
+                    r"\balternatives? (?:to|for)\b|\bbest (?:way|tool|program|app|software|library) (?:to|for)\b|\blatest\b|"
+                    r"\bis (?:it|there) (?:still|a way)\b|\bcompare\b|\bvs\.?\s|\bversus\b|\bpros and cons\b|\bresearch\b", re.I)
+_WORLD_THING = re.compile(r"\b(?:find|pick|choose|look up|search for) (?:the |a )?(?:best|right|good|recommended)\b|"
+                          r"\bbest (?:\w+ )?(?:package|library|tool|program|app|software|model)\b|"
+                          r"\b(?:find|pick|choose) (?:a|an|the) (?:\w+ ){0,3}(?:framework|package|library|tool|program|app|database)s?\b", re.I)
+_OPTIONS = re.compile(r"\b(?:tool|program|app|software|library|libraries|package|service|model|editor|framework|option|alternative|"
+                      r"best|which|compare|vs|versus|choose|pick|decompil\w*|install)s?\b", re.I)
+_CHOOSE = re.compile(r"\b(?:best|which|compare|vs|versus|choose|pick|decompil\w*|install|alternatives?|options?)\b", re.I)
+_LOCAL = re.compile(r"\b(?:in|from|across|using) (?:the |my |our )?(?:notes|docs|files|documents|project|code|repo|folder)\b|[\w-]+[\\/]\s", re.I)
+_WEB = re.compile(r"\b(?:on the web|online|internet|web search|search the web)\b", re.I)
+_WEB_PLACE = re.compile(r"https?://|\bwww\.|\bhugging ?face\b|\bgithub\b|\bmodel (?:page|card)\b|\bweb ?(?:page|site)s?\b|"
+                        r"\bwebsites?\b|\bofficial (?:page|site|docs|documentation)s?\b", re.I)   # 12-20 task llama_settings
+_LOOKUP = re.compile(r"\b(?:find|look up|read|open|pull out|check|get)\b", re.I)
 _DOCFILE = re.compile(r"\.(?:md|txt|rst|html?)$", re.I)
+_APP = re.compile(r"\b(?:remember|don'?t forget|keep in mind|note down) (?:that|this|my|i\b)|\bfrom now on\b|\bforget (?:that|memory|#\d+)", re.I)
+_APP_ACT = re.compile(r"\b(?:turn|switch) (?:on|off)\b|\b(?:enable|disable|change|set|let|allow)\b", re.I)
+_APP_SELF = re.compile(r"\bsettings?\b|\byour (?:own )?(?:memory|search|thinking|answers|web)\b|\b(?:the|this) app\b|\byourself\b|"
+                       r"\bsearch by meaning\b", re.I)
+_A_PATH = re.compile(r"\b[A-Za-z]:[\\/]|(?:^|\s)(?:~|\.{1,2})?/[\w.-]+/")   # a folder path = about that project
 _CONVERT = re.compile(r"\b(?:convert|turn|export|summari[sz]e|translate|transform)\b", re.I)
 _CHANGE = re.compile(r"\b(?:rename|refactor|replace|change|update|remove|delete|move|clean up|tidy up|split|merge)\b", re.I)
 _OPERATE = re.compile(r"\b(?:install|uninstall|upgrade|downgrade|configure|reconfigure)\b|\bset up\b", re.I)
@@ -130,10 +205,29 @@ def classify(message: str) -> str:
     """The job for a message, or "" (not a known job yet: the model plans as before)."""
     text = str(message or "")
     hands_off = planner.hands_off(text)
+    if ((_APP.search(text) or (_APP_ACT.search(text) and _APP_SELF.search(text) and not _WORLD.search(text)
+                                and (re.search(r"\byour|\byourself\b|\b(?:the|this) app\b", text, re.I)
+                                     or not re.search(r"\b(?:windows|my (?:pc|computer|phone)|browser|chrome|router|vs ?code)\b", text, re.I))))
+            and not (_ABOUT_FILES.search(text) and _CODEY.search(text))
+            and not (_A_PATH.search(text) and not re.search(r"\byour\b|\b(?:the|this) app\b", text, re.I))):   # 12-20 task: "In C:\\..., llama.cpp setting"
+        return "app"                               # 12-20: about the app itself (its memory, its settings), not about a project
     if not hands_off and (_TESTS_FAIL.search(text) or (_FIX.search(text) and _BUGGY.search(text))):
         return "fix"
-    if _ANALYZE.search(text) and _DATA.search(text) and not _ADD.search(text):
+    if _ANALYZE.search(text) and _DATA.search(text) and not _ADD.search(text) and _ABOUT_FILES.search(text):
         return "analyze"                           # before "answer": numbers come from the app, not from reading
+    if (_COMMUNICATE.search(text) and not _DOCFILE.search(target(text) or "x.py") and not _FIX.search(text)
+            and not toolkit.is_code(target(text) or "")):
+        return "communicate"                       # a message for someone (a draft into a named doc file is "create")
+    if _RESEARCH.search(text) and (_ABOUT_FILES.search(text) or _WEB.search(text)):
+        return "research"
+    if _WEB_PLACE.search(text) and _LOOKUP.search(text) and not _FIX.search(text):
+        return "research"                          # names a page on the web to read: the web job, even when a file is written after
+    if _ADVISE.search(text) and not (_FIX.search(text) and _BUGGY.search(text)):
+        return "advise"                            # with a project: project + web; without: web only
+    if _WORLD.search(text) and not _ABOUT_FILES.search(text) and not hands_off:
+        return "research"                          # 12-20 user: questions about the world are searched, not answered from memory
+    if _WORLD_THING.search(_core(text)) and not _ABOUT_FILES.search(_core(text)):
+        return "research"                          # "In C:\p, find the best package for X": the folder is where it goes, not the topic
     if hands_off:                                  # the user said not to change anything: a question or a cause to find
         return "investigate" if _WHY.search(text) else "answer" if _ABOUT_FILES.search(text) else ""
     if _OPERATE.search(text) and not (_FIX.search(text) and _BUGGY.search(text)) and not _TESTS_FAIL.search(text):
@@ -154,9 +248,9 @@ def classify(message: str) -> str:
     return ""
 
 
-_THEN = re.compile(r"(?:,\s*|\.\s+|;\s*|\s+)(?:and\s+)?(?:then|after that|once that is done|when that is done)\b,?\s*", re.I)
+_THEN = re.compile(r"(?:(?:,\s*|\.\s+|;\s*)(?:and\s+)?|(?<!\band)\s+)(?:then|after that|once that is done|when that is done)\b,?\s*", re.I)   # 12-20 task: "waits 3 s and then sends" is one sentence
 _WHERE = re.compile(r"^\s*(In\s+[^,]+,)\s*", re.I)
-_LOOKS_ONLY = ("answer", "investigate")
+_LOOKS_ONLY = ("answer", "investigate", "research", "advise")   # 12-20: research -> operate / change recipes
 
 
 def recipe(message: str) -> list[tuple[str, str]]:
@@ -190,23 +284,38 @@ PICK_SYSTEM = "You sort a request for a local agent into one job type. Answer on
 def pick(ask, message: str) -> str:
     """When the keywords find no job: the model picks one from the list (one line each), or "none" (talk, or nothing here fits).
     The app checks the answer: only a listed job counts. Routing by the model, step 2 of "How a request is sorted" (DESIGN-JOBS)."""
-    rows = [f"- {name}: {job['about']}" for name, job in JOBS.items()] + ["- none: just talk, or none of these fits"]
+    rows = [f"- {name}: {job['about']}" for name, job in JOBS.items() if job["about"]] + ["- none: just talk, or none of these fits"]
     question = "\n".join(["The request:", "<<<", str(message)[:4000], ">>>", "", "Job types:", *rows, "",
                           "Which one job type is this request? If it is several in a row, the first one."])
-    shape = {"type": "object", "required": ["job"], "properties": {"job": {"type": "string", "enum": [*JOBS, "none"]}}}
+    shape = {"type": "object", "required": ["job"], "properties": {"job": {"type": "string", "enum": [*(j for j in JOBS if JOBS[j]["about"]), "none"]}}}
     try:
         answer = ask(question, shape, PICK_SYSTEM) or {}
     except Exception:
         return ""
     job = str(answer.get("job") or "").strip().lower()
-    return job if job in JOBS else ""
+    return job if job in JOBS and JOBS[job]["about"] else ""
 
 
 def steps(job: str, message: str) -> list[tuple[str, str, str, dict]]:
     made, src = target(message), source(message)
+    where = _where(message)
     out = []
+    text = str(message or "")
+    if job == "research" and (_WEB_PLACE.search(text) or not _LOCAL.search(_core(text)) and (not _ABOUT_FILES.search(_core(text)) or _WEB.search(text))):
+        return _web_steps(text, made)
+    if job == "advise" and not _ABOUT_FILES.search(text):
+        return _web_steps(text, made, advise=True)
+    if job == "advise":                            # the project first, then the options on the web, then the decision point
+        rows = [("find", "Find what the decision rests on in the project: how it works today, what depends on it, sizes: file, "
+                         "line, what", "", {})]
+        return rows + _web_steps(text, made, advise=True)
     for kind, title, app, rules in JOBS.get(job, {}).get("steps", []):
-        out.append((kind, title.replace("{target}", made or "the file").replace("{source}", src or "(the file the user names)"), app, dict(rules)))
+        if job == "research" and not made and kind in ("write", "check"):
+            continue                              # no doc named: the answer goes to the user
+        if job == "research" and kind == "find" and _WEB.search(str(message or "")):
+            kind = "web"
+        out.append((kind, title.replace("{target}", made or "the file").replace("{source}", src or "(the file the user names)")
+                    .replace("{where}", where), app, dict(rules)))
     if job == "feature":
         hit = _DOC.search(str(message or ""))
         wanted = planner.target(message) or (hit.group(1) if hit else "")
@@ -215,6 +324,36 @@ def steps(job: str, message: str) -> list[tuple[str, str, str, dict]]:
     if re.search(r"\breset (?:this|the) project\b|\breset (?:it|the playground)\b", str(message or ""), re.I):
         out.append(("check", "Reset the project, as the user asked (afterwards)", "reset", {}))
     return out
+
+
+def _core(text: str) -> str:
+    """The request without its leading "In C:\\folder," (where the work happens is not what it is about)."""
+    return _WHERE.sub("", str(text or ""), count=1)
+
+
+def _web_steps(message: str, made: str, advise: bool = False) -> list[tuple[str, str, str, dict]]:
+    """research_web's steps for this message: the candidate list and the decision point only when it is about options."""
+    options = advise or bool(_CHOOSE.search(message))   # 12-20 task: "model page" is no choice; asking for one is
+    out = []
+    for kind, title, app, rules in JOBS["research_web"]["steps"]:
+        rules = dict(rules)
+        if rules.pop("_options", None) and not options:
+            continue
+        if rules.pop("_target", None) and not made:
+            continue
+        out.append((kind, title.replace("{target}", made or "the file"), app, rules))
+    return out
+
+
+def web_job(message: str, job: str) -> bool:
+    """The job searches the web (its steps have a web step)."""
+    return any(k == "web" for k, *_ in steps(job, message))
+
+
+def _where(message: str) -> str:
+    """Where research looks: "in notes/" when the request names a folder, else "in the project"."""
+    hit = re.search(r"\b(?:in|from|across|using)\s+(?:the\s+)?(?:\w+\s+){0,2}?(?:in\s+)?([\w.-]+[\\/])(?=[\s,.]|$)", str(message or ""))
+    return f"in {hit.group(1)}" if hit else ("on the web" if _WEB.search(str(message or "")) else "in the project")
 
 
 def outcome(ok: bool, changed: bool) -> str:

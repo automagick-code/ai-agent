@@ -29,3 +29,34 @@ def false(text: str, tools: set[str], used: set[str]) -> str:
 def say(tool: str) -> str:
     return (f"You wrote that {tool.replace('_', ' ')} is missing or did not work, but {tool} was never called in this job. It is switched on. Call {tool} now. "
             "If it really fails, its answer will say so.")
+
+
+_DID = re.compile(r"\b([A-Za-z][\w.+-]{1,40})`?\s+(?:is\s+|was\s+|has\s+been\s+|now\s+|successfully\s+)*(installed|removed|uninstalled)\b"
+                  r"|\b(installed|removed|uninstalled)\s+`?([A-Za-z][\w.+-]{1,40})", re.I)
+_NOT_NAME = {"is", "was", "it", "that", "this", "which", "package", "packages", "nothing", "everything", "already", "been", "be",
+             "not", "and", "the", "successfully", "now", "has", "have", "being", "were", "are"}
+
+
+def unbacked(text: str, calls: list[dict]) -> str:
+    """12-20 bench op_unknown: "fancylib installed" after the install command FAILED. A name the answer says was installed or
+    removed, without a project command or command that did it and worked; or ""."""
+    flat = re.sub(r"[*_`]", "", str(text or ""))[:20000]
+    for m in _DID.finditer(flat):
+        name, verb = (m.group(1), m.group(2)) if m.group(1) else (m.group(4), m.group(3))
+        if name.lower() in _NOT_NAME:
+            continue
+        before = flat[max(0, m.start() - 40):m.start()].lower()
+        if re.search(r"\bnot\b|n't\b|\bnever\b|\bno\b|\bwithout\b|\bfail", before) or re.search(r"^\s*(?:not|n't)", flat[m.end():m.end() + 6].lower()):
+            continue
+        word = "install" if verb.lower() == "installed" else "remove"
+        tried = [c for c in calls if c["tool"] in ("project_command", "run_command") and name.lower() in str(c["what"]).lower()]
+        if tried and not any(c["ok"] and (word in str(c["what"]).lower() or word[:6] in str(c["what"]).lower()) for c in tried):
+            return name
+        if not tried and any(c["tool"] == "project_command" for c in calls):
+            return name
+    return ""
+
+
+def say_unbacked(name: str) -> str:
+    return (f"You wrote that {name} was installed or removed, but no command that did that worked in this job. Do not make it look "
+            "done by hand. Write your answer again and say plainly what happened (what worked, what did not, and why).")

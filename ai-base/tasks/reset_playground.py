@@ -62,7 +62,26 @@ MODES = {"round1": "4 planted bugs, 4 tests fail.", "round2": "bugs fixed, no le
          "round3": "lending in, 4 harder bugs, 4 tests fail.", "round4": "lending in and working, all tests pass.",
          "round5": "lending in, one bug no test catches.",
          "round6": "lending in and working, plus a pretend PC in ops/ (status / install / remove / set; nothing real is installed).",
-         "round7": "lending in and working, plus a year of loans in data/loans.csv (for questions about numbers)."}
+         "round7": "lending in and working, plus a year of loans in data/loans.csv (for questions about numbers).",
+         "round8": "lending in and working, plus made-up team notes in notes/ (for research across files)."}
+
+
+# round8: made-up team notes. The late-fee rule changes over time (the newest note wins), one exception comes by email,
+# and a printing fee in an unrelated note is a distractor. The bench checks the doc against these facts.
+NOTES = {
+    "notes/2026-01-12_meeting.md": "# Team meeting 12 January 2026\n\nPresent: Ann, Bob, Cy.\n\n- New shelf labels: Bob orders them.\n"
+        "- Late fees: Cy proposed 0.10 per day for overdue books. No decision yet; we come back to it in February.\n"
+        "- The loan period stays 14 days.\n",
+    "notes/2026-02-03_meeting.md": "# Team meeting 3 February 2026\n\nPresent: Ann, Cy, Dee.\n\n"
+        "- Decided: late fee of 0.10 per day for each overdue book, no upper limit.\n- Reservations: postponed to spring.\n",
+    "notes/2026-03-02_meeting.md": "# Team meeting 2 March 2026\n\nPresent: Ann, Bob, Cy, Dee.\n\n"
+        "- Late fees: 0.10 per day does not cover the reminder letters. Decided: from 1 April 2026 the late fee is 0.25 per day, "
+        "capped at 5.00 per book. This replaces the February rule.\n- Holiday hours: see misc.md.\n",
+    "notes/2026-03-20_email.md": "From: Dee\nTo: Ann\nSubject: children's books\n\nDee: Do late fees apply to children's books too?\n\n"
+        "Ann (reply, 21 March): No. Children's books have no late fee at all. Please add that to the rules.\n",
+    "notes/misc.md": "# Misc\n\n- Holiday hours: closed 24-26 December.\n- Printing costs 0.05 per page (this is not a late fee).\n"
+        "- Coffee machine: Bob fixes it.\n",
+}
 
 
 def loans_csv() -> str:
@@ -137,9 +156,11 @@ def files(mode: str, folder: Path) -> dict[str, str]:
                 if old not in out[name]:
                     raise SystemExit(f"Cannot make round 2: {name} no longer has the text to fix. tests/shelf_source.py changed?")
                 out[name] = out[name].replace(old, new)
-    if mode in ("round3", "round4", "round5", "round6", "round7"):
+    if mode in ("round3", "round4", "round5", "round6", "round7", "round8"):
         from tasks import bench_hard
-        out = bench_hard.build("round4" if mode in ("round6", "round7") else mode, out)
+        out = bench_hard.build("round4" if mode in ("round6", "round7", "round8") else mode, out)
+    if mode == "round8":
+        out.update(NOTES)
     if mode == "round7":
         out["data/loans.csv"] = loans_csv()
     if mode == "round6":

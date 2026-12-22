@@ -32,8 +32,9 @@ function setOpen(value) {
 
 async function poll() {
   if ($("view-chat").classList.contains("hidden")) return;
+  let data;
   try {
-    const data = await api("/api/requests");
+    data = await api("/api/requests");
     $("apiServerAddr").value = data.url.replace(/\/$/, "") + "/v1";
     items = data.items;
   } catch (e) { $("apiMini").replaceChildren(h("div", { class: "muted small" }, e.message)); return; }
@@ -46,12 +47,15 @@ async function poll() {
   const tokens = sum("prompt_tokens") + sum("output_tokens");
   const compact = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n));
   const avg = times.length ? (times.reduce((a, b) => a + b) / times.length).toFixed(1) + " s" : "–";
-  $("apiMini").replaceChildren(tile("tok/s", num(last)), tile("In flight", String(flying)), tile("Errors", String(errors)),
+  const sp = data.spec || {};
+  const specTile = () => !sp.on ? tile("Spec", "off") : tile("Spec pass", sp.rate == null ? "–" : Math.round(sp.rate * 100) + "%",
+    sp.drafted ? `${compact(sp.accepted)} of ${compact(sp.drafted)} drafted · ${(sp.types || []).join(", ")}` : (sp.types || []).join(", ") + " · nothing drafted yet");
+  $("apiMini").replaceChildren(tile("tok/s", num(last)), specTile(), tile("In flight", String(flying)), tile("Errors", String(errors)),
     tile("Requests", String(items.length)), tile("Tokens", compact(tokens), `${compact(sum("prompt_tokens"))} in · ${compact(sum("output_tokens"))} out`),
     tile("Avg time", avg));
   $("apiCounters").replaceChildren(tile("In flight", String(flying)), tile("Requests", String(items.length)), tile("Errors", String(errors)),
     tile("Avg time", times.length ? (times.reduce((a, b) => a + b) / times.length).toFixed(1) + " s" : "–"),
-    tile("Speed", num(last, " tok/s")), tile("Tokens", num(sum("prompt_tokens") + sum("output_tokens")), `${num(sum("prompt_tokens"))} in · ${num(sum("output_tokens"))} out`));
+    tile("Speed", num(last, " tok/s")), specTile(), tile("Tokens", num(sum("prompt_tokens") + sum("output_tokens")), `${num(sum("prompt_tokens"))} in · ${num(sum("output_tokens"))} out`));
   await load();
   list();
 }

@@ -35,14 +35,37 @@ def bench_running(job) -> bool:
         return False
 
 
+def _driven(job) -> bool:
+    """A job the app drives (it has workplan steps): it gets only EARLIER RESULTS (results.py), not the old memories (user 12-20)."""
+    try:
+        with db.conn() as c:
+            return bool(c.execute("SELECT 1 FROM tasks t JOIN wp_steps s ON s.task_id=t.id WHERE t.goal_id=? LIMIT 1",
+                                  (job.goal_id,)).fetchone())
+    except Exception:
+        return False
+
+
 def _relevant(job, query: str, skip: str, limit: int = 10) -> list[str]:
     """The saved items that fit the request or the current task (see recall.py)."""
-    if bench_running(job):
+    if _driven(job):
         return []
+    found = _results(job, query, "bench" if bench_running(job) else "")
+    if bench_running(job):
+        return found
     rows = recall.search(memo.open_db(job.file), query, job.project_id, skip=skip, limit=limit, chars=4000,
                          prefer=getattr(job, "prefer", ()))
     items.sent(r["id"] for r in rows)
-    return [items.line(r) for r in rows]
+    return found + [items.line(r) for r in rows]
+
+
+def _results(job, query: str, scope: str) -> list[str]:
+    """12-20 item 4: a plain chat (no job) sees the results of earlier jobs too, as the jobs do."""
+    try:
+        from .workplan import results
+        cards = results.match(query, getattr(job, "project_id", None), scope)
+        return ["EARLIER RESULT " + line.lstrip("- ") for line in results.shown(cards).split("\n- ") if line.strip()] if cards else []
+    except Exception:
+        return []
 
 
 def _events(job, only_errors: bool, limit: int) -> list[str]:

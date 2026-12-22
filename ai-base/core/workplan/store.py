@@ -83,6 +83,12 @@ def close(step: dict, answer: str, proof: str, sure: str) -> None:
     tasktree.close(step["id"], " ".join(answer.split())[:400])
 
 
+def add_answer(task_id: int, more: str) -> None:
+    """12-20: the user's reply at a decision point, added to the ask step that asked (the app had closed it already)."""
+    with db.conn() as c:
+        c.execute("UPDATE wp_steps SET answer=COALESCE(answer, '') || ? WHERE task_id=?", ("\n" + more, task_id))
+
+
 def refuse(task_id: int) -> int:
     with db.conn() as c:
         c.execute("UPDATE wp_steps SET refused=refused+1 WHERE task_id=?", (task_id,))

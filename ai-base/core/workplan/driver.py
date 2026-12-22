@@ -10,9 +10,9 @@ from pathlib import Path
 
 from agent_memory import db
 
-from .. import projcmds, projects, tasktree
+from .. import options, projcmds, projects, recycle, tasktree
 from ..policy import NotRun
-from . import board, flows, jobs, kinds, moves, planner, rails, store
+from . import appjob, board, flows, jobs, kinds, moves, planner, rails, results, store
 
 _TEXT = {"type": "string"}
 DONE = {"type": "function", "function": {"name": "done", "description":
@@ -20,7 +20,9 @@ DONE = {"type": "function", "function": {"name": "done", "description":
         "one entry per problem or place: file, line, what. The app checks them against the files and keeps them.",
         "parameters": {"type": "object", "required": ["answer"], "properties": {
             "answer": _TEXT, "items": {"type": "array", "items": {"type": "object", "required": ["file", "what"], "properties": {
-                "file": _TEXT, "line": {"type": "integer"}, "what": _TEXT}}}}}}}
+                "file": _TEXT, "line": {"type": "integer"}, "what": _TEXT}}},
+            "choice": {"type": "string", "enum": ["clear", "user"], "description": "only in a decide step that weighs options: "
+                       "clear = one option is clearly best; user = it depends on the user, the app asks them"}}}}}
 STUCK = {"type": "function", "function": {"name": "stuck", "description":
          "YOUR TASK NOW cannot be done as planned. why: what is in the way, and what you would need. The app then changes the plan or asks the user.",
          "parameters": {"type": "object", "required": ["why"], "properties": {"why": _TEXT}}}}
@@ -61,7 +63,7 @@ AFTER = {
               "anything: do not write check scripts or extra files.",
     "write": "AFTER DONE: the app checks that the file is there and moves on; the tests run in a later step.",
     "check": "AFTER DONE: the app moves on, or adds a step to fix what failed.",
-    "ask": "AFTER DONE: the app shows your answer to the user and waits for them.",
+    "ask": "AFTER THAT: the user reads your message; their answer opens the next step.",
     "web": "AFTER DONE: the app keeps your findings with their sources and opens the next step.",
 }
 
@@ -79,13 +81,26 @@ ROLE_SWAP = [
 ]
 
 
+_REAL_CHOICE = re.compile(r"\b(?:pay|paid|price|cost|licen[cs]e|install|buy|account|sign.?up|log.?in|password|which (?:one|option)|"
+                          r"prefer|budget|your (?:choice|call|decision)|nothing (?:at all )?(?:was )?found|no results?)\b", re.I)
+_DELEGATED = re.compile(r"\b(?:find|pick|choose|get|use|install) (?:me )?(?:the|whatever is|whichever is) best\b|\byou (?:choose|pick|decide)\b|"
+                        r"\bwhichever (?:you think|is best)\b|\bup to you\b|\byour (?:pick|call)\b", re.I)   # 12-20 bench 038 research_install r2
+_WANTS_OUTPUT = re.compile(r"\b(?:run it|then run|output of|result of running|the --?\w+ (?:of|for)|(?:put|write|include|add) "
+                          r"(?:the|its) (?:result|output|summary)|actual (?:run )?output)\b|--summary\b", re.I)
+_INSTALLS = re.compile(r"\binstall", re.I)   # a job that installs: the user picks first unless plan.pick = install
+ASK_PICK = ("Ask the user which one to go with. Nothing is installed or changed before they answer. In the question: RECOMMEND one "
+            "and say why; list the others you considered and why you did not pick them; mark each fact as verified (a page the app "
+            "opened says it) or unverified, and as official (the maker's own site or docs) or community (forums, blogs). End with "
+            "the question.")
 _NOT_STUCK = re.compile(r"\bnot (?:really )?stuck\b|\benough to (?:proceed|go on|continue|start|build)\b|\bI have enough\b|"
-                        r"\bcan (?:proceed|go on|continue)\b|\bready to (?:proceed|implement|build)\b", re.I)
+                        r"\bcan (?:proceed|go on|continue)\b|\bready to (?:proceed|implement|build)\b|"
+                        r"\bnot (?:yet )?(?:reached|at) a point where I (?:can(?:no|')?t|cannot)\b|"     # 12-20 bench 038 web_decompile
+                        r"\bwant(?:ed)? to (?:gather|get|nail down|check|verify|confirm|look up|find) (?:a few|a couple|more|some|one more)\b", re.I)
 _SCRATCH = re.compile(r"(^_)|check|verify|scratch|tmp|temp|debug|cleanup|probe|try_?it", re.I)
 _SCRIPT = {".ps1", ".bat", ".cmd", ".sh", ".vbs"}
 
 
-def off_path(kind: str, path: str, root: str) -> str:
+def off_path(kind: str, path: str, root: str, asked: str = "") -> str:
     """Why a write is off the job's path ("" = fine). The first off-path move must be caught: 12-19 rename, one check script in
     the change step turned into 15 cleanup scripts. Scratch files and scripts are refused; real new modules are not."""
     from pathlib import Path
@@ -96,6 +111,8 @@ def off_path(kind: str, path: str, root: str) -> str:
         return ""
     if root and not str(p).lower().startswith(str(Path(root)).lower()):
         return f"{p} is outside the project ({root}). This job only changes files in the project."
+    if asked and re.search(r"(?<![\w.-])" + re.escape(p.name) + r"(?![\w-])", asked, re.I):
+        return ""                                 # 12-20 task linecheck: the user asked for check_lines.py by name; it is no scratch file
     if p.suffix.lower() in _SCRIPT:
         return f"{p.name} is a script, and nothing can be run in this step. The app runs the tests itself after done."
     if _SCRATCH.search(p.stem) and "tests" not in [x.lower() for x in p.parts[:-1]]:
@@ -131,7 +148,79 @@ def _check_made(plan, step: dict) -> tuple[bool, str]:
     return ok, "\n".join(lines)
 
 
-APP_CHECKS = {"made": _check_made}
+_ABSENT = re.compile(r"\b(?:not there|not (?:in|on) (?:the )?(?:project|disk)|no such|does(?:n'?t| not) exist|missing|"
+                     r"not found|none (?:exists?|on disk)|no \S+ (?:file )?(?:exists|on disk)|no longer|any ?more|(?:was |been |is )?(?:gone|removed|deleted))\b", re.I)
+WEB_BUDGET, WEB_MAX = 10, 18         # web steps: searches are slow (spaced out), pages are long
+_URL = re.compile(r"https?://[^\s)\]>\"'`,]+")
+_QUOTED = re.compile(r"`([^`\n]{8,200})`")   # code the model quotes in an item: checked against the file (not "..." prose)
+_CITED = re.compile(r"[\w./\\-]+\.(?:md|txt|py|json|csv|rst|html?|ya?ml|toml|ini|cfg)\b", re.I)
+
+
+def _check_sources(plan, step: dict) -> tuple[bool, str]:
+    """research: the files written are there (as "made"), and every file the doc names as a source exists in the project."""
+    ok, out = _check_made(plan, step)
+    root = Path(plan._proot() or ".")
+    made = [str(c["what"]).strip() for c in store.job_calls(plan.lt.goal_id) if c["ok"] and c["tool"] in ("write_file", "edit_file")]
+    names = {Path(m.replace("\\", "/")).name.lower() for m in made}
+    have = {p.name.lower() for p in root.rglob("*") if p.is_file()} if root.is_dir() else set()
+    cited, missing = set(), set()
+    for m in made:
+        full = plan._full_path(m)
+        if not full:
+            continue
+        for hit in _CITED.findall(Path(full).read_text(encoding="utf-8", errors="replace")):
+            name = Path(hit.replace("\\", "/")).name.lower()
+            if name in names:
+                continue
+            cited.add(name)
+            if name not in have:
+                missing.add(hit)
+    if not cited:
+        return False, out + "\nNo source file is named in the doc: name the file each point comes from."
+    if missing:
+        return False, out + "\nNamed as sources but NOT in the project: " + ", ".join(sorted(missing)) + ". Use only files that exist."
+    return ok, out + f"\nSources named: {len(cited)}, all in the project."
+
+
+def _app_answers(plan) -> tuple[str, str]:
+    """App job: (what the decide step said should change, the user's reply at the ask step or "")."""
+    steps = plan.steps()
+    decide = next((str(x["answer"] or "") for x in reversed(steps) if x["kind"] == "decide" and x["done"]), "")
+    asked = next((str(x["answer"] or "") for x in reversed(steps) if x["kind"] == "ask" and x["done"]), "")
+    return decide, asked.split("The user answered:", 1)[1].strip() if "The user answered:" in asked else ""
+
+
+def _check_apply(plan, step: dict) -> tuple[bool, str]:
+    """App job: makes the change the user said yes to, then reads it back (12-20)."""
+    decide, reply = _app_answers(plan)
+    want = appjob.wanted(decide)
+    lines, bad = appjob.plan_of(want, appjob.read_settings(plan.base))
+    if not reply or not appjob.said_yes(reply):
+        return True, ("NOTHING WAS CHANGED: the user did not say yes" + (f" (they said: {reply[:200]})" if reply else "")
+                      + ". Tell the user plainly that nothing was changed.")   # 12-20 bench 038: "WORKED" read as "changed"
+    out, changes = [], {}
+    for key, raw in want["set"]:
+        try:
+            changes[key] = appjob.value_for(key, raw)
+        except ValueError:
+            pass
+    if changes:
+        appjob.write_settings(plan.base, changes)
+        now = options.Options(appjob.read_settings(plan.base))
+        for key, value in changes.items():
+            out.append(f"{key} is now {appjob._shown(now(key))}" + ("" if now(key) == value else " (NOT what was asked)"))
+    for words in want["remember"]:
+        out.append(str(plan._memory({"op": "remember", "text": words}, plan._run))[:300])
+    for n in want["forget"]:
+        out.append(str(plan._run("memory", {"op": "drop", "id": n}) if plan._run else f"#{n}: memory tool not ready")[:300])
+    if bad:
+        out += [f"Not changed: {b}" for b in bad]
+    if not out:
+        return False, "Nothing to change: the decide step named no setting or memory the app knows."
+    return not any("NOT" in o for o in out), "Done by the app:\n" + "\n".join(out)
+
+
+APP_CHECKS = {"made": _check_made, "sources": _check_sources, "apply": _check_apply}
 
 
 def driver_system(text: str) -> str:
@@ -141,15 +230,18 @@ def driver_system(text: str) -> str:
 
 
 TASK = {
-    "find": "Use look with the words and names you are after (one call can take several); it shows the places with line numbers. Then call done.",
-    "understand": "Use look (or read_file) for the code it rests on until you can say how it works or why it goes wrong; then call done.",
+    "find": "Use look with the words and names you are after (one call can take several); it shows the places with line numbers. "
+            "As soon as you have the places, call done (the app checks them; no need to read them again to be sure).",
+    "understand": "If WHAT IS KNOWN already lets you say how it works or why it goes wrong, call done now (no more looking). "
+                  "Else use look (or read_file) for the missing part only, then call done.",
     "decide": "No looking needed unless something is missing: decide from what is known, then call done.",
     "change": "Make the changes with edit_file (use the exact current text shown in WHAT IS KNOWN or read the file first). When all changes "
               "for this step are made, call done. The app runs the tests after you.",
     "write": "Write the file(s) with write_file or edit_file, then call done.",
-    "web": "Search, then open the best pages. Facts come from those pages. Then call done.",
+    "web": "Search several times with different words; open the 2-4 best pages with web_fetch (official sites and docs, maintainers, "
+           "recent comparisons). Facts come only from pages and results you saw, each with its address. Then call done.",
     "check": "Run it, then call done with what it showed.",
-    "ask": "Ask the user in one or two sentences, then stop.",
+    "ask": "Write to the user what this step says, in plain words (no tool), then stop.",
 }
 
 
@@ -176,9 +268,19 @@ class Driver:
         st = {"flow": flow, "app": {}, "rules": {}, "rounds": 0, "found": []}
         root = self._proot()
         made = {jobs.target(a).replace("\\", "/").lower() for _, a in (jobs.recipe(message) or [(flow, message)])} - {""}
+        if flow in jobs.MAKERS:                       # 12-20 reserve: a feature's doc (docs/RESERVE.md) is made too, not missing
+            made |= {g.replace("\\", "/").lower() for g in flows.missing_named(message, root)}
         gone = [g for g in flows.missing_named(message, root) if g.replace("\\", "/").lower() not in made]   # the file the job makes is not missing
+        if made:
+            st["made"] = sorted(made)                     # files the job makes: naming one in done before it exists is fine
         if gone:
             st["missing"] = gone
+        kinds_named = {k.lower() for k in re.findall(r"\b(json|csv|xml|ya?ml|ini|toml|sqlite|db)\s+files?\b", message, re.I)}
+        for ext in sorted(kinds_named):              # 12-19..12-20 rename: "the JSON file" = the format, hunted on disk 10+ times
+            if root and Path(root).is_dir() and not any(Path(root).rglob(f"*.{ext}")):
+                st.setdefault("facts", []).append(
+                    f"There is no .{ext} file in the project (checked by the app). \"{ext.upper()} file\" in the request means the "
+                    f"format the code writes and reads (look for the code that saves and loads it), not a file on disk.")
         if gone and flow in ("fix", "answer", "investigate", "transform"):   # what the job is about is not there: say so
             near = sorted({p.name for name in gone for p in [Path(root) / name.replace("\\", "/")] if p.parent.is_dir()
                            for p in p.parent.iterdir() if p.is_file()})[:20]
@@ -203,19 +305,34 @@ class Driver:
                     st["rules"][str(task_id)] = rules
                 if len(parts) > 1:
                     st["of"][str(task_id)] = i
+        st["web"] = any(s["kind"] == "web" for s in store.steps(self.lt.goal_id))
+        try:                                          # 12-20 memory: results of earlier jobs that match, found by the app
+            cards = results.match(message, self._project_id(), self._scope())
+            if cards:
+                st["earlier"] = results.shown(cards)
+        except Exception:
+            pass
         self._dsave(st)
         tasktree.advance(self.lt.goal_id)
         return True
 
     def _proot(self) -> str:
+        """The job's folder: the project's, or the folder the message names when it lies inside the project (12-20 task hwmon:
+        "In ...\\playground\\real\\hwmon" ran the playground's 15 tests, not hwmon's, and called the job green)."""
         folder = projects.folder(self.lt)
-        if folder:
-            return folder
+        named = ""
         for hit in re.findall(r"(?:[A-Za-z]:\\|/)[^\s\"',]+", self.message or ""):
             hit = hit.rstrip(".,")
             if Path(hit).is_dir():
-                return hit
-        return ""
+                named = hit
+                break
+        if folder and named:
+            try:
+                inside = Path(named).resolve() != Path(folder).resolve() and Path(named).resolve().is_relative_to(Path(folder).resolve())
+            except (OSError, ValueError):
+                inside = False
+            return named if inside else folder
+        return folder or named
 
     def _settings(self) -> dict:
         try:
@@ -241,16 +358,50 @@ class Driver:
     def _offer(self) -> list:
         """Only the tools for the step in front of it (guard rails by leaving tools out, not by refusing them)."""
         now = self.now()
-        if not now:
-            return [DONE]
-        if now["kind"] in ("find", "understand") and self._looks(now) >= flows.LOOK_MAX:
+        if not now:                                   # 12-20 task 047: done offered after the last step -> 6 dones, "repeating done"
+            return []
+        if now["kind"] == "ask":                      # 12-20: no tool at all; the note said "no tool" but done was offered
+            return []
+        if now["kind"] in ("find", "understand", "decide") and self._looks(now) >= flows.LOOK_MAX:   # 12-20 task: decide ran 41 calls
             return [s for s in self._all if s["function"]["name"] in ("done", "stuck")]
         wanted = set(flows.TOOLS.get(now["kind"], ())) | KEEP_TOOLS | {"done", "stuck"}
-        if now["kind"] == "check" or (now["kind"] == "change" and self._dstate().get("flow") == "operate"):
+        job = self._job_of(now)
+        if now["kind"] == "check" or (now["kind"] == "change" and job == "operate"):
             wanted |= {"project_command"}
-        if now["kind"] in ("find", "understand") and self._dstate().get("flow") == "analyze":
+        if now["kind"] == "change" and job == "operate":    # 12-20 op_unknown: it typed fancylib into env.json by hand
+            wanted -= {"edit_file", "write_file", "undo"}
+        if now["kind"] in ("find", "understand") and job == "analyze":
             wanted |= {"table"}
+        if now["kind"] == "write" and _WANTS_OUTPUT.search(self.message or "") and self._own_scripts():
+            wanted |= {"run_command"}                 # 12-21 task logtimes2: README wanted --summary; it read 490 KB by hand for 1 h+
+        if self._dstate().get("web") and now["kind"] in ("understand", "decide"):
+            wanted |= {"web_search", "web_fetch"}       # checking a claim may need one more page
+        if now["kind"] == "web" and self._looks(now) >= WEB_MAX:
+            return [s for s in self._all if s["function"]["name"] in ("done", "stuck")]
         return [s for s in self._all if s["function"]["name"] in wanted]
+
+    def _own_scripts(self) -> list[str]:
+        """The .py files this job wrote outside tests/ (the only scripts a write step may run)."""
+        out = []
+        for c in store.job_calls(self.lt.goal_id):
+            path = str(c["what"]).strip()
+            if c["ok"] and c["tool"] in ("write_file", "edit_file") and path.lower().endswith(".py") \
+                    and "tests" not in [x.lower() for x in Path(path).parts[:-1]]:
+                out.append(path)
+        return list(dict.fromkeys(out))
+
+    def run_allowed(self, command: str) -> str:
+        """"" when a write step may run this command: python + one of this job's own scripts, nothing chained (12-21)."""
+        if re.search(r"[;&|><`$]", command or ""):
+            return "Only one plain command: no ; & | > < or $ here."
+        words = re.findall(r'"[^"]+"|\S+', command or "")
+        if len(words) < 2 or not re.match(r'^(?:python(?:3)?(?:\.exe)?|py)$', re.split(r"[\\/]", words[0].strip('"'))[-1], re.I):
+            return "Here run_command only runs python with a script this job wrote, e.g. python logtimes.py sample.log --summary."
+        script = words[1].strip('"').replace("\\", "/").lower()
+        mine = [p.replace("\\", "/").lower() for p in self._own_scripts()]
+        if not any(m.endswith("/" + script.lstrip("./")) or m == script for m in mine):
+            return f"{words[1]} is not a script this job wrote. Here only these run: " + ", ".join(re.split(r"[\\/]", p)[-1] for p in self._own_scripts())
+        return ""
 
     def _looks(self, now: dict) -> int:
         return sum(1 for c in store.calls(now["id"]) if c["tool"] not in ("done", "stuck"))
@@ -262,9 +413,17 @@ class Driver:
             return
         for _ in range(12):
             now, st = self.now(), self._dstate()
+            done_tests = self._tests_written(now) if now else []
+            if done_tests:                            # 12-20 reserve: tests came with the code; "write tests" next confused it
+                self.close(now, "The app closed this step: the tests were already written in an earlier step ("
+                           + ", ".join(done_tests) + "). The tests run in the check step.", "", "high", by_app=True)
+                continue
             name = st.get("app", {}).get(str(now["id"])) if now else None
             if not name:
                 return
+            before = [x for x in self.steps() if x["done"] and x["n"] < now["n"]]
+            if before and before[-1]["kind"] == "ask" and "The user answered:" not in str(before[-1]["answer"] or ""):
+                return                                # 12-20 App job: the app's step after a question waits for the user's reply
             if name in APP_CHECKS:                    # checked by the app itself, no command
                 ok, out = self._pc(name, {"cwd": self._proot(), "check": APP_CHECKS[name]}, now)
                 self._judge(now, name, ok, out)
@@ -294,8 +453,22 @@ class Driver:
             shown = f"the app checks the files ({name})"
         else:
             more = projcmds.extra_args(name, self.message)
+            before = self._files() if name == "tests" else set()
             ok, out = projcmds.run(entry, more)
             shown = projcmds.shown(entry, more)
+            left = sorted(self._files() - before) if name == "tests" else []
+            if left:                                  # 12-20 bug_hunt: a new test saved shelf.json into the project and left it
+                gone = []
+                for rel in left:
+                    try:
+                        recycle.recycle(Path(self._proot()) / rel)
+                        gone.append(rel)
+                    except OSError:
+                        pass
+                ok = False
+                out += ("\nLEFT BEHIND by the test run: " + ", ".join(left) + (" (the app removed " + ", ".join(gone) + ")" if gone else "")
+                        + ". Tests must not leave files in the project: write them in a temp folder (tempfile.TemporaryDirectory). "
+                          "Counted as a failed check.")
         call_id = f"app_{len(self.history)}"
         self.history.append({"role": "assistant", "content": "", "tool_calls": [
             {"id": call_id, "type": "function", "function": {"name": "project_command", "arguments": json.dumps({"name": name})}}]})
@@ -311,10 +484,13 @@ class Driver:
         """A step the app ran: its outcome, then what the job's flowchart says for that outcome (jobs.py rules)."""
         st = self._dstate()
         note = rails.run_note(name, ok, out)
-        if name not in ("tests", "made"):
+        left = next((l for l in str(out).splitlines() if l.startswith("LEFT BEHIND")), "")
+        if left:                                      # the tests themselves passed: say what failed the check
+            note += "\n" + left
+        if name not in ("tests", "made", "sources"):
             self.close(step, note, "", "high" if ok else "unverified", by_app=True)
             return
-        result = jobs.outcome(ok, self._changed_any() or name == "made")
+        result = jobs.outcome(ok, self._changed_any() or name in ("made", "sources"))
         action = jobs.rule(st.get("rules", {}).get(str(step["id"]), {}), result)
         getattr(self, f"_act_{action}", self._act_next)(step, name, note, st)
 
@@ -399,7 +575,10 @@ class Driver:
             store.call(self.lt.goal_id, now["id"], self.chat, number, "project_command", " ".join([name, *args]), f"pc:{name}:{number}", f"run {name}",
                        ok, name in ("reset", "install", "remove", "set"), out[:600])
             store.keep(self.chat, number, "run", rails.run_note(name, ok, out))
-        return f"ran {projcmds.shown(known[name], args)}: {'worked' if ok else 'FAILED'}\n{out}"
+        tail = ("" if ok else "\nNEXT (from the app): this action cannot be done this way; the answer above says why. Do not look for a "
+                "way around it (no reading or changing the project's code to force it). Do the OTHER actions of this step, then call "
+                "done and say which action could not be done and why.")   # 12-20 bench 041 op_unknown r2: looked at KNOWN 5x
+        return f"ran {projcmds.shown(known[name], args)}: {'worked' if ok else 'FAILED'}\n{out}{tail}"
 
     # ---------- moves ----------
     def _look(self, args: dict) -> str:
@@ -447,25 +626,65 @@ class Driver:
                 return True
         return False
 
+    def _to_make(self, path: str) -> bool:
+        """The path is a file this job makes (named in the request as its output)."""
+        name = str(path or "").replace("\\", "/").lower().strip()
+        if not name:
+            return False
+        made = self._dstate().get("made") or []
+        folders = {m.rsplit("/", 1)[0] for m in made if "/" in m}  # 12-20 chain3: "docs" (the folder docs/LOANS.md goes in)
+        name = name.rstrip("/")
+        return any(name == m or name.endswith("/" + m) or m.endswith("/" + name) for m in made) or any(
+            name == f or name.endswith("/" + f) for f in folders)
+
     # ---------- the model closes a step ----------
     def _done(self, args: dict) -> str:
         now = self.now()
         if not now:
             return "All steps are done. Write the answer to the user now."
         answer = str(args.get("answer") or "").strip()
+        said_now = next((str(m.get("content") or "") for m in reversed(self.history) if m.get("role") == "assistant"), "")
+        if now["kind"] == "ask" and len(said_now.strip()) > 40:   # 12-20 draft_message: it wrote to the user AND called done, 11x
+            return "Your message is shown to the user. Stop now: no more text and no tool. The user's answer opens the next step."
         if now["kind"] == "ask":                      # 12-20 rename r1: the model "answered" its own question with done and went on
             raise NotRun("This step asks the USER. Write the question to the user in plain words now and stop (no tool). "
                          "The user's answer opens the next step.")
         items = args.get("items") if isinstance(args.get("items"), list) else []
-        bad, good = [], []
-        for it in items:
+        bad, good, notes = [], [], []
+        st_web = bool(self._dstate().get("web"))
+        split = []
+        for it in items:                              # 12-20 advise: "file": "tests/a.py, tests/b.py" = one item per file
+            if isinstance(it, dict) and "," in str(it.get("file") or ""):
+                split += [dict(it, file=f.strip()) for f in str(it["file"]).split(",") if f.strip()]
+            else:
+                split.append(it)
+        for it in split:
             if not isinstance(it, dict):
                 continue
             path, line, what = str(it.get("file") or ""), it.get("line"), str(it.get("what") or "")
+            if (path.strip().lower() in ("", "(none)", "none", "n/a", "-", "null")   # 12-20 rename: a finding with no file
+                    or (path.strip().startswith("(") and path.strip().endswith(")"))       # 12-20 advise: "(no CLI/main)"
+                    or (" " in path.strip() and not re.search(r"[\\/.]", path))):     # words, not a path
+                if what or path.strip():
+                    notes.append(" ".join(x for x in (path.strip(" ()") if path.strip().lower() not in ("none", "(none)", "n/a", "-", "null") else "", what) if x))
+                continue
             full = self._full_path(path)
             if not full and self._full_path(path, folder=True):     # a folder is a fine place to name; any line number is dropped
                 good.append({"file": self._full_path(path, folder=True), "line": 0, "what": what, "step": now["n"]})
                 continue                              # a folder is a fine place to name (no line)
+            if not full and self._to_make(path):       # 12-20: find named the file a later step makes -> "no such file" confused it
+                good.append({"file": path, "line": 0, "what": (what + " (not there yet: a later step makes it)").strip(), "step": now["n"]})
+                continue
+            if not full and st_web and (_URL.match(path) or re.match(r"^(?:www\.)?[\w-]+(?:\.[\w-]+)+/", path + "/")
+                                       and not Path(path).suffix.lower() in (".py", ".md", ".txt", ".json", ".csv")):
+                notes.append(f"{path}: {what}".strip(": "))          # 12-20 web_latest: page addresses refused as "no such file"
+                continue
+            if not full and path.strip() and path.strip().replace("\\", "/").lower() in str(self._dstate().get("earlier") or "").replace("\\", "/").lower():
+                notes.append(f"{path}: named by an earlier result, not there any more (checked by the app)")   # 12-20 item 2
+                continue
+            if not full and _ABSENT.search(what):    # 12-20 advise: "shelf.json: not there" is a finding, and it is right
+                notes.append(f"{path}: not in the project (checked by the app)")
+                continue
             if not full:
                 bad.append(f"{path}: no such file" + (" (it is a folder: give no line for it)" if self._full_path(path, folder=True) else ""))
                 continue
@@ -476,7 +695,17 @@ class Driver:
             if line and not (isinstance(line, int) and 1 <= line <= count):
                 bad.append(f"{path} has {count} lines, not line {line}")
                 continue
+            text_now = Path(full).read_text(encoding="utf-8", errors="replace") if count else ""
+            wrong = [q for q in _QUOTED.findall(what) if len(q.strip()) >= 8 and " ".join(q.split()) not in " ".join(text_now.split())]
+            if wrong:                                 # EXTRACT check: quoted text must be in the file; kept, but marked
+                what += f" (UNVERIFIED: the quoted text is not in the file word for word: {wrong[0][:60]})"
             good.append({"file": full, "line": line if isinstance(line, int) else 0, "what": what, "step": now["n"]})
+        st0 = self._dstate()
+        if st0.get("web") and now["kind"] in ("web", "understand", "decide", "write"):
+            unseen = self._unseen_urls(answer)
+            if unseen and store.refuse(now["id"]) <= int(self.opt("plan.no")):   # 12-20 user: verify; no addresses from memory
+                raise NotRun("These addresses were not in any search result or page in this job: " + ", ".join(unseen[:5])
+                             + ". Cite only pages you saw: open them with web_fetch, or leave them out. Then call done again.")
         if bad and store.refuse(now["id"]) <= int(self.opt("plan.no")):
             raise NotRun("Not kept yet: " + "; ".join(bad) + ". Check the file names and line numbers (read the file), then call done again.")
         acted = any(c["tool"] == "project_command" and c["ok"] and c["changed"] for c in store.calls(now["id"]))
@@ -488,8 +717,21 @@ class Driver:
         st = self._dstate()
         st.setdefault("found", []).extend(good)
         self._dsave(st)
+        if notes:
+            answer += "\n" + "\n".join(f"- {n}" for n in notes)
         text = answer + ("\n" + "\n".join(f"- {g['file']}" + (f" line {g['line']}" if g["line"] else "") + f": {g['what']}" for g in good) if good else "")
         said = self.close(now, text, "", "high")
+        job_text = store.message(self.lt.goal_id) if self.mine else self.message
+        installs = bool(_INSTALLS.search(job_text or "")) and str(self.opt("plan.pick")) != "install"   # 12-20 user 19:52: ask before installing
+        if (self._decision(now) and str(args.get("choice") or "") == "user" and _DELEGATED.search(job_text or "")
+                and not installs and store.refuse(now["id"]) <= 1):
+            raise NotRun("The user asked YOU to pick the best one (\"" + _DELEGATED.search(job_text)[0] + "\"). Pick the one that fits "
+                         "best for what they asked, say why and what the others are better at, and call done with choice clear. "
+                         "Use choice user only if picking needs something only the user knows (money, an account, their taste).")
+        if self._decision(now) and (str(args.get("choice") or "") == "user" or installs):   # a decision point: the user picks
+            store.add(self.lt.goal_id, "ask", ASK_PICK, after=now)
+            tasktree.advance(self.lt.goal_id)
+            said += "\nThe app asks the user to choose."
         for n in list(self.pending):
             self.pending.pop(n, None)
         if not good and jobs.rule(st.get("rules", {}).get(str(now["id"]), {}), "empty") != "next":
@@ -498,6 +740,107 @@ class Driver:
             said += ("\nNothing was found, so the app drops the steps that would build on it. " +
                      (f"NOW: {board.step_line(nxt)}" if nxt else "All steps are done. Write the answer to the user now: say what was not found and where you looked."))
         return said
+
+    def _job_of(self, step: dict) -> str:
+        """The job this step belongs to (in a recipe each part has its own: research -> operate)."""
+        st = self._dstate()
+        i = (st.get("of") or {}).get(str(step["id"]))
+        if st.get("parts") and i is not None and i < len(st["parts"]):
+            return st["parts"][i]["job"]
+        return st.get("flow") or ""
+
+    def _decision(self, step: dict) -> bool:
+        """The decide step that weighs options (the only one where choice counts)."""
+        return step["kind"] == "decide" and "clearly best" in str(step.get("title") or "")
+
+    def _project_id(self):
+        try:
+            got = projects.of_goal(self.lt.goal_id)
+            return got["id"] if got else None
+        except Exception:
+            return None
+
+    def _scope(self) -> str:
+        from .. import promptbuild
+        return "bench" if promptbuild.bench_running(self.lt) else ""
+
+    def save_result(self) -> str:
+        """At the end of a job that found something out: one card (results.py). Its outcome = what the closing steps said."""
+        st = self._dstate()
+        if st.get("saved"):
+            return ""
+        kinds_here = [p["job"] for p in st.get("parts") or []] or [st.get("flow") or ""]
+        job = next((k for k in kinds_here if k in results.KINDS), "")
+        if not job:
+            return ""
+        steps = [x for x in self.steps() if x["done"] and x["sure"] != "dropped"]
+        # 12-20: the card is the outcome only (the decide answer, else the last understand), never the step chatter; a choice the
+        # user already made at an ask step comes along
+        decided = [x for x in steps if x["kind"] in ("understand", "decide")][1:] or [x for x in steps if x["kind"] in ("understand", "decide")]
+        chose = [x for x in steps if x["kind"] == "ask" and "The user answered:" in str(x["answer"] or "")]
+        answer = str(decided[-1]["answer"] if decided else "").strip()
+        if chose:
+            answer += "\nuser chose: " + str(chose[-1]["answer"]).split("The user answered:", 1)[1].strip()[:600]
+        sources = [u.rstrip(".") for x in steps for u in _URL.findall(str(x.get("answer") or ""))]
+        sources += sorted({str(f["file"]) for f in st.get("found") or [] if f.get("file")})
+        new = results.save(job, store.message(self.lt.goal_id) or self.message, answer, sources, self._project_id(), self._scope())
+        st["saved"] = new
+        self._dsave(st)
+        return f"Result kept for later jobs (#{new})." if new else ""
+
+    def _fields(self, now: dict) -> str:
+        """What done must hold, worded for this kind of job (12-20: a research decision is not "files, functions, tests")."""
+        if self._dstate().get("web") and self._decision(now):
+            return ("answer: the pick and why, or the options with their trade-offs, with the address for each fact. "
+                    "choice: clear (one is clearly best) or user (the user must choose).")
+        if self._dstate().get("web") and now["kind"] == "decide":
+            return "answer: the questions, one per line, each with what you believe now (marked from memory, not checked yet)."
+        if self._dstate().get("web") and now["kind"] == "understand":
+            return "answer: each fact marked checked / one source / from memory only, with addresses; disagreements named."
+        return flows.FIELDS.get(now["kind"], "answer: the result.")
+
+    def _after(self, now: dict) -> str:
+        if self._dstate().get("web") and self._decision(now):
+            later = [s for s in store.steps(self.lt.goal_id) if not s["done"] and s["id"] != now["id"]]
+            return ("AFTER DONE: the app keeps it and opens the next step." if later else
+                    "AFTER DONE: with choice user the app asks the user; else you write the answer to the user.")
+        return AFTER.get(now["kind"], "AFTER DONE: the app opens the next step.")
+
+    def _unseen_urls(self, text: str) -> list[str]:
+        """Addresses in the text that no web tool answer (or call) of this chat showed: made up or from memory."""
+        cited = [u.rstrip(".") for u in _URL.findall(str(text or ""))]
+        if not cited:
+            return []
+        seen = " ".join(str(m.get("content") or "") for m in self.history if m.get("role") == "tool")
+        seen += " ".join(tc["function"].get("arguments") or "" for m in self.history if m.get("role") == "assistant"
+                         for tc in m.get("tool_calls") or [] if tc["function"]["name"] in ("web_fetch", "web_search"))
+        norm = lambda u: re.sub(r"^https?://(www\.)?", "", u).rstrip("/").lower()
+        have = {norm(u) for u in _URL.findall(seen)}
+        return [u for u in dict.fromkeys(cited) if norm(u) not in have and not any(h.startswith(norm(u)) for h in have)]
+
+    def _files(self) -> set[str]:
+        """The project's files (relative), without caches; to see what a test run leaves behind."""
+        root = Path(self._proot() or "")
+        if not self._proot() or not root.is_dir():
+            return set()
+        skip = {"__pycache__", ".trash", ".git", ".pytest_cache"}
+        return {p.relative_to(root).as_posix() for p in root.rglob("*")
+                if p.is_file() and not skip & set(p.relative_to(root).parts) and p.suffix != ".pyc"}
+
+    def _tests_written(self, now: dict) -> list[str]:
+        """A "write tests" step whose tests an earlier step of the job already wrote (edits under tests/ that worked)."""
+        if now.get("kind") != "write" or not str(now.get("title") or "").lower().startswith("write tests"):
+            return []
+        if store.calls(now["id"]):
+            return []
+        found = []
+        for c in store.job_calls(self.lt.goal_id):
+            path = str(c["what"]).strip().replace("\\", "/")
+            if (c["task_id"] != now["id"] and c["ok"] and c["tool"] in ("edit_file", "write_file")
+                    and ("/tests/" in "/" + path.lower() or Path(path).name.lower().startswith("test_")) and self._full_path(path)):
+                if Path(path).name not in found:
+                    found.append(Path(path).name)
+        return found
 
     def _done_earlier(self, now: dict, answer: str, good: list[dict]) -> bool:
         """The work of this step was already done in an earlier step of the job (the model wrote the test or the doc along with the
@@ -517,8 +860,27 @@ class Driver:
         why = " ".join(str(args.get("why") or "").split())[:600] or "(no reason given)"
         if not now:
             return "All steps are done. Write the answer to the user now."
+        if (len(why) < 12 or re.fullmatch(r"\W*(?:n/?a|none|nothing|placeholder|n/a placeholder|-|\?|\.)\W*", why, re.I)) \
+                and store.refuse(now["id"]) <= int(self.opt("plan.no")) + 2:   # 12-20 bench 038: stuck "n/a" = it wanted a tool it no longer has
+            raise NotRun("stuck needs a real reason, and there is none here. If you wanted to open more pages: this step has had "
+                         "its pages. Call done now with what you found; say what stays unchecked.")
         if _NOT_STUCK.search(why):                    # 12-19 reserve r2: "Not stuck, I have enough": stuck as a way to keep looking
             raise NotRun("You say you are not stuck. Call done now with what you found (answer + items); the next step comes after that.")
+        if (now["kind"] in ("web", "understand", "decide", "write") and self._dstate().get("web") and not _REAL_CHOICE.search(why)
+                and any(c["tool"] in ("web_search", "web_fetch") and c["ok"] for c in store.job_calls(self.lt.goal_id))
+                and store.refuse(now["id"]) <= int(self.opt("plan.no"))):
+            raise NotRun("Not a reason to stop (bench 12-20: research ended waiting for a user who had nothing to decide). Pages that "
+                         "fail or come back cut short are normal: use what you already have (a fact from a search result counts, as "
+                         "one source), or open another page from the results. Don't ask whether to keep going: keep going, then call "
+                         "done with what you found and say what you could not check. Call stuck only when the USER must choose "
+                         "something (cost, installing, between options) or nothing at all was found.")
+        if now["kind"] in ("web", "understand") and self._dstate().get("web") and not _REAL_CHOICE.search(why):
+            # 12-20 bench 038: refused twice, it called stuck a third time to get more time. Not a question for the user: the step
+            # closes with what it has, the open points go along, and the next steps (check facts, decide) say what stays unchecked
+            self.close(now, f"Closed by the app with what was found so far. Still open (say so in the answer): {why}", "", "unverified", by_app=True)
+            tasktree.advance(self.lt.goal_id)
+            nxt = self.now()
+            return f"Noted: the open points go into the answer as not checked. NOW: {board.step_line(nxt)}" if nxt else "Noted."
         self.close(now, f"STUCK: {why}", "", "unverified")
         store.add(self.lt.goal_id, "ask", f"Ask the user how to go on: {why}", after=now)
         tasktree.advance(self.lt.goal_id)
@@ -574,6 +936,17 @@ class Driver:
             mark = ("drop" if s["sure"] == "dropped" else "done") if s["done"] else "HERE" if now and s["id"] == now["id"] else "    "
             rows.append(f"{s['n']}. [{mark}] {s['kind']}: {board._short(s['title'], 200)}" + (" (the app does this)" if app.get(str(s["id"])) else ""))
         parts.append("PLAN\n" + "\n".join(rows))
+        if st.get("flow") == "app" or any(p.get("job") == "app" for p in st.get("parts") or []):   # 12-20 App job
+            decide, _reply = _app_answers(self)
+            if not decide:
+                parts.append("APP SETTINGS (key: group / name = value now (values it takes))\n" + appjob.listing(appjob.read_settings(self.base)))
+            else:
+                lines, bad = appjob.plan_of(appjob.wanted(decide), appjob.read_settings(self.base))
+                parts.append("THE CHANGE (the app makes it after the user's yes; show it to the user as it is)\n"
+                             + "\n".join(lines or ["(nothing the app knows)"]) + "".join(f"\ncannot: {b}" for b in bad))
+        if st.get("earlier"):
+            parts.append("EARLIER RESULTS (saved by the app from finished jobs, with their dates; use them, and check again on the web "
+                         "what may have changed since: versions, prices, tools)\n" + st["earlier"])
         known = self._known()
         if known:
             parts.append("WHAT IS KNOWN (current text of the places found so far)\n" + known)
@@ -590,24 +963,35 @@ class Driver:
             lines = inside + [f"YOU ARE HERE: step {now['n']} of {len(steps)} ({now['kind']})",
                      f"YOUR TASK NOW: {now['title']}. {TASK.get(now['kind'], '')}",
                      "TOOLS FOR THIS STEP: " + (", ".join(tools) or "none needed"),
-                     "WHEN DONE: call done. " + flows.FIELDS.get(now["kind"], "answer: the result.") + " If it cannot be done as planned: call stuck with why.",
-                     AFTER.get(now["kind"], "AFTER DONE: the app opens the next step.")]
+                     ("WHEN DONE: nothing to call. Write it to the user and stop; the app waits for their answer." if now["kind"] == "ask" else
+                      "WHEN DONE: call done. " + self._fields(now) + " If it cannot be done as planned: call stuck with why."),
+                     self._after(now)]
             later = [s for s in steps if not s["done"] and s["id"] != now["id"]]
             if later:
                 lines.append(f"NEXT STEP: {later[0]['n']}. {later[0]['kind']}: {board._short(later[0]['title'], 160)}"
                              + (" (the app does this)" if app.get(str(later[0]["id"])) else ""))
-            if now["kind"] in ("find", "understand"):
+            if now["kind"] == "web":
                 n = self._looks(now)
-                lines.append(f"CALLS IN THIS STEP: {n} (a {now['kind']} step usually needs 2-{flows.LOOK_BUDGET})." + (
+                lines.append(f"CALLS IN THIS STEP: {n} (a web step usually needs 4-{WEB_BUDGET}: searches plus pages opened)." + (
+                    (" web_search and web_fetch are CLOSED for this step now (the app took them away): call done with what you "
+                     "found and name in the answer what stays unchecked; the next steps check facts and may open a page."
+                     if n >= WEB_MAX else " That is enough: call done with what you found." if n >= WEB_BUDGET else "")))
+            if now["kind"] in ("find", "understand", "decide"):
+                n = self._looks(now)
+                lines.append(f"CALLS IN THIS STEP: {n} (a {now['kind']} step usually needs " + ("0" if now["kind"] in ("understand", "decide") else "2")
+                             + f"-{flows.LOOK_BUDGET})." + (
                     " That is enough looking: call done with what you found, or stuck if it is not there." if n >= flows.LOOK_BUDGET else ""))
             if st.get("missing"):
                 lines.append("NOT THERE (checked by the app): " + ", ".join(st["missing"]) + ". Do not search for these again.")
+            for fact in st.get("facts") or []:
+                lines.append("FACT (checked by the app): " + fact)
             if calls:
                 lines.append("DONE IN THIS STEP: " + "; ".join(f"call {c['number']} {c['tool']} {board._short(c['what'], 70)} {'ok' if c['ok'] else 'FAILED'}" for c in calls[-8:]))
             parts.append("\n".join(lines))
         else:
             parts.append("All steps are done. NEXT: write the answer to the user: what they asked to be told, in plain words, from the step results above. "
-                         "Do not list commands, test output or changed files: the app adds those facts under your answer. No more tools.")
+                         "Do not list commands, test output or changed files: the app adds those facts under your answer. No more tools."
+                         + (" Give the source address for each fact (from the step results)." if st.get("web") else ""))
             if any(s["sure"] == "dropped" and "nothing was found" in str(s.get("answer") or "") for s in steps):
                 parts.append("NOTHING WAS FOUND (the app dropped the steps that would build on it): say so plainly, say where you looked, do not guess.")
         if self.extra:
@@ -656,6 +1040,16 @@ class Driver:
             lines.append(f"Last test run: {'passed' if last['ok'] else 'FAILED'}" + (f" ({'; '.join(got[-2:])})" if got else ""))
         if reset:
             lines.append(f"Reset: {'done' if reset[-1]['ok'] else 'FAILED'}: " + board._short(str(reset[-1]["kept"]).splitlines()[-1] if reset[-1]["kept"] else "", 200))
+        pages = list(dict.fromkeys(str(c["what"]).strip() for c in store.job_calls(self.lt.goal_id)
+                                   if c["tool"] == "web_fetch" and c["ok"] and _URL.match(str(c["what"]).strip())))
+        if pages:                                     # 12-20 user: a source list under every research answer; bench: sources_cited
+            lines.append("Sources (pages the app opened in this job):\n" + "\n".join(f"- {u}" for u in pages[:15]))
+        applied = [s for s in self.steps() if s["kind"] == "check" and s["done"] and ("Done by the app:" in str(s["answer"] or "")
+                                                                                   or "NOTHING WAS CHANGED" in str(s["answer"] or ""))]
+        if applied:                                   # App job: what really changed, written by the app (the model once said "done" after a no)
+            got = str(applied[-1]["answer"])
+            lines.append("Changes: none (you did not say yes)" if "NOTHING WAS CHANGED" in got
+                         else "Changes: " + "; ".join(l.strip() for l in got.split("Done by the app:", 1)[1].splitlines() if l.strip())[:400])
         weak = [str(s["n"]) for s in self.steps() if s["sure"] == "unverified"]
         if weak:
             lines.append("Not verified: step " + ", ".join(weak))

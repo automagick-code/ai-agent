@@ -12,6 +12,10 @@ from . import board, proof, rails, store
 PUT_AWAY = "[put away to save space: {what}.{gist} look_again with call {n} shows it.]"
 
 
+def _short_gist(text: str) -> str:
+    return " ".join(str(text or "").split())[:200] + "..."
+
+
 def numbered(history: list) -> list[tuple[int | None, dict]]:
     """Every message, tool answers with their call number (the n-th tool answer is call n)."""
     n, out = 0, []
@@ -87,7 +91,12 @@ def build(history: list, chat: str, note: str, short=frozenset()) -> list:
         messages = []
         for m, n in zip(g["messages"], [None, *g["calls"]]):
             row = noted.get(n) if n else None
-            if row and row.get("kept") is not None:     # reported: only what was kept stays
+            if row and row.get("found") == "seen" and row["task_id"] not in done and not row["folded"]:
+                pass                                  # 12-20 task: driver, step still open: the whole answer stays (it saw 300 chars of each page)
+            elif row and row.get("found") == "seen" and row["task_id"] not in done:     # put away in the open step: say so (12-20 task 047)
+                m = dict(m, content=PUT_AWAY.format(what=f"{row['tool']} {row['what']}".strip(), n=n,
+                                                     gist=f" Its start: {_short_gist(row['kept'])}" if row.get("kept") else ""))
+            elif row and row.get("kept") is not None:     # reported: only what was kept stays
                 m = dict(m, content=f"[call {n} {row['tool']} {row['what']}: {rails.LABEL.get(row.get('found') or '', 'kept')}]\n{row['kept']}")
             elif row and row["folded"] and len(str(m.get("content") or "")) > 700:
                 m = dict(m, content=PUT_AWAY.format(what=f"{row['tool']} {row['what']}".strip(), n=n, gist=f" It showed: {row['gist']}." if row["gist"] else ""))

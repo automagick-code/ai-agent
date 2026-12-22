@@ -22,7 +22,7 @@ class World(unittest.TestCase):
         self.base.mkdir()
         (self.root / "search.py").write_text("def search(words):\n    # ranks with BM25\n    return rank(words)\n\n\ndef rank(words):\n    return sorted(words)\n", encoding="utf-8")
         self.app = App(self.base)
-        self.app.settings.update(folders=[str(self.root)], long_task=True, agent={"sheet.make": "off", "keep.watch": False})
+        self.app.settings.update(folders=[str(self.root)], long_task=True, agent={"sheet.make": "off", "keep.watch": False, "plan.rails": True})   # old plan-mode tests; Drive turns it off
         self.sent, self.asked, self.events, self.told = [], [], [], []
         self.steps, self.keep = [], []
         self.chat = []
@@ -54,8 +54,13 @@ class World(unittest.TestCase):
             if isinstance(step, str):
                 yield {"type": "content", "text": step}
             else:
-                for i, (name, args) in enumerate(step):
+                i = 0
+                for name, args in step:
+                    if name == "__text__":            # words said in the same answer as the calls
+                        yield {"type": "content", "text": args}
+                        continue
                     calls[i] = {"id": f"c{len(self.sent)}_{i}", "name": name, "arguments": json.dumps(args)}
+                    i += 1
 
         self.chat.append({"role": "user", "content": message})
         with mock.patch.object(agent_loop, "_turn", turn), mock.patch.object(usage, "context_size", lambda p: getattr(self, "ctx", 100000)), \

@@ -34,3 +34,9 @@ _old/
 ai-base/config/
 _ready/
 
+
+# hidden browser profile (private browsing data) and page caches
+ai-base/cache/
+
+# backups made before each deploy (this PC only)
+ai-base/_night_backup/

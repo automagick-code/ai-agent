@@ -25,7 +25,7 @@ class InTheApp(unittest.TestCase):
         (self.root / "calc.py").write_text(GOOD, encoding="utf-8")
         (self.root / "tests" / "test_calc.py").write_text(TEST, encoding="utf-8")
         self.app = App(self.base)
-        self.app.settings.update(folders=[str(self.root)])
+        self.app.settings.update(folders=[str(self.root)], agent={"plan.rails": True})   # tests the edit checker, not the driver
 
     def reply(self, steps, message="change it", before=(), **settings):
         self.app.settings.update(**settings)
