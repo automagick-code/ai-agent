@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 
 from .. import toolkit
-from . import planner
+from . import clauses, planner
 
 MAKERS = ("feature", "create", "transform", "research")   # jobs that write files: a named file not there yet is one to make
 LIMITS = {"fix": 3, "feature": 3, "change": 3, "create": 2, "transform": 2, "research": 2}
@@ -24,7 +24,7 @@ LIMITS = {"fix": 3, "feature": 3, "change": 3, "create": 2, "transform": 2, "res
 JOBS: dict[str, dict] = {
     # a change to make the failing tests pass (or a bug report that no test catches yet)
     "fix": {"about": "Find why the tests fail (or the bug the user reports) and fix the code.", "steps": [
-        ("check", "Run the tests to see which fail", "tests", {"pass_clean": "bug_report"}),
+        ("check", "Run the tests to see which fail", "tests", {"pass_clean": "bug_report", "fail_clean": "failing"}),
         ("find", "Find the cause of each failing test in the code: file, line, what is wrong and why", "", {}),
         ("change", "Fix the code for each problem found (leave the tests alone unless the user asked otherwise)", "", {}),
         ("check", "Run the tests again", "tests", {"fail": "repair"}),
@@ -121,6 +121,11 @@ JOBS: dict[str, dict] = {
         ("ask", "Show the user exactly what will change (the app's list below) and ask: OK to do it?", "", {}),
         ("check", "The app makes the change and reads it back", "apply", {}),
     ]},
+    # "put it back": the app takes back what the last job of this chat changed (followup.py)
+    "putback": {"about": "", "steps": [
+        ("check", "The app puts the files back as they were before the last job", "putback", {}),
+        ("check", "Run the tests", "tests?", {}),
+    ]},
     # same content, new form: convert, export, summarize a given file into another
     "transform": {"about": "Turn existing content into a new form.", "steps": [
         ("find", "Read the input {source}: what is in it that the output needs", "", {}),
@@ -129,10 +134,12 @@ JOBS: dict[str, dict] = {
     ]},
 }
 
+_PROBLEM = re.compile(r"\b(?:why|cause[sd]?|causing|wrong(?:ly)?|bugs?|fail\w*|problems?|errors?|crash\w*|broken|breaks?|los(?:e|es|t|ing)|missing|incorrect\w*|off|odd|weird|strange|"
+                      r"instead|slow\w*|hangs?|not work\w*|does(?:n'?t| not)|is(?:n'?t| not)|never|investigate|goes|happens?|swap\w*|duplicat\w*|empty)\b", re.I)
 _GAP = r"(?:[^.\n]|\.(?=\w)){0,%d}"
 _TESTS_FAIL = re.compile(r"\btests?\b" + _GAP % 60 + r"\b(?:fail|failing|broken|red|error)|\b(?:fail|failing|broken)\b" + _GAP % 40 + r"\btests?\b", re.I)
 _FIX = re.compile(r"\b(?:fix|repair|debug)\b", re.I)
-_BUGGY = re.compile(r"\b(?:bug|error|crash|broken|tests?|wrong|fails?)\b", re.I)
+_BUGGY = re.compile(r"\b(?:bug|crash(?:es|ed|ing)?|broken|tests?|wrong|fails?|traceback|\w*(?:error|exception))\b", re.I)
 _ADD = re.compile(r"\b(?:add|implement|build|create|make|support|write)\b", re.I)
 _CODEY = re.compile(r"\b(?:function|class|module|feature|code|project|tests?|api|save|load|json|csv|file format|tool|program|script)\b", re.I)
 _FEATURE = re.compile(r"\b(?:feature|function|method|class|support|tests?|lending|module)\b", re.I)
@@ -159,7 +166,7 @@ _WEB_PLACE = re.compile(r"https?://|\bwww\.|\bhugging ?face\b|\bgithub\b|\bmodel
                         r"\bwebsites?\b|\bofficial (?:page|site|docs|documentation)s?\b", re.I)   # 12-20 task llama_settings
 _LOOKUP = re.compile(r"\b(?:find|look up|read|open|pull out|check|get)\b", re.I)
 _DOCFILE = re.compile(r"\.(?:md|txt|rst|html?)$", re.I)
-_APP = re.compile(r"\b(?:remember|don'?t forget|keep in mind|note down) (?:that|this|my|i\b)|\bfrom now on\b|\bforget (?:that|memory|#\d+)", re.I)
+_APP = re.compile(r"\b(?:remember|don'?t forget|keep in mind|note down) (?:that|this|my|i\b)|\bfrom now on\b|\bforget (?:that (?=\w)(?!and\b|for\b|please\b|now\b|then\b)|(?:the |that |my |this )?memory|#\d+)", re.I)
 _APP_ACT = re.compile(r"\b(?:turn|switch) (?:on|off)\b|\b(?:enable|disable|change|set|let|allow)\b", re.I)
 _APP_SELF = re.compile(r"\bsettings?\b|\byour (?:own )?(?:memory|search|thinking|answers|web)\b|\b(?:the|this) app\b|\byourself\b|"
                        r"\bsearch by meaning\b", re.I)
@@ -203,7 +210,7 @@ def source(message: str) -> str:
 
 def classify(message: str) -> str:
     """The job for a message, or "" (not a known job yet: the model plans as before)."""
-    text = str(message or "")
+    text = re.sub(r"\bmake sure\b", "ensure", str(message or ""), flags=re.I)   # "make sure all tests pass" makes nothing new
     hands_off = planner.hands_off(text)
     if ((_APP.search(text) or (_APP_ACT.search(text) and _APP_SELF.search(text) and not _WORLD.search(text)
                                 and (re.search(r"\byour|\byourself\b|\b(?:the|this) app\b", text, re.I)
@@ -236,6 +243,8 @@ def classify(message: str) -> str:
     if made and _CONVERT.search(text) and source(text):
         return "transform"
     if _ADD.search(text) and made and (not _FEATURE.search(text) or (_DOCFILE.search(made) and not _CODE_WORK.search(text) and not re.search(r"\btests?\b|\bfeature\b", text, re.I))):
+        if _DOCFILE.search(made) and clauses.code_parts(text):
+            return "fix" if _FIX.search(text) and _BUGGY.search(text) else "feature"   # 12-21: code first, the document has its own step
         return "create"                            # a new file; a doc about code is still a doc (12-20: "a write-up in docs/X.md")
     if _CHANGE.search(text) and _ABOUT_FILES.search(text) and not (_ADD.search(text) and _FEATURE.search(text)):
         return "change"
@@ -243,7 +252,7 @@ def classify(message: str) -> str:
         return "feature"
     if _WHY.search(text) and _ABOUT_FILES.search(text) and not _FIX.search(text):
         return "investigate"
-    if _ASKS.search(text) and _ABOUT_FILES.search(text) and not _ADD.search(text):
+    if _ASKS.search(text) and _ABOUT_FILES.search(text) and not _ADD.search(text) and not _FIX.search(text):
         return "answer"
     return ""
 
@@ -253,12 +262,30 @@ _WHERE = re.compile(r"^\s*(In\s+[^,]+,)\s*", re.I)
 _LOOKS_ONLY = ("answer", "investigate", "research", "advise")   # 12-20: research -> operate / change recipes
 
 
+def _then_a_message(text: str, prefix: str) -> list[tuple[str, str]]:
+    """"make overdue() ignore today, then draft a message about it" is a change and a message (12-21: only the message was written)."""
+    if classify(text) != "communicate":
+        return []
+    for part in clauses.split(text):
+        if not part["changes"] and part["verb"] not in ("draft", "write") or not _COMMUNICATE.search(part["text"]):
+            continue
+        before = text[:text.find(part["text"][:30])]
+        before = re.sub(r"[\s,;.]*(?:\b(?:and|then|also|after that|please)\b[\s,]*)*$", "", before)
+        if any(clauses._own(p) for p in clauses.split(before)):
+            job = classify(before) or "change"
+            return [(job, before), ("communicate", prefix + text[text.find(part["text"][:30]):])] if job != "communicate" else []
+    return []
+
+
 def recipe(message: str) -> list[tuple[str, str]]:
     """A request that is really several jobs in a row ("find out why X, then fix it"): [(job, part)], else [] (one job).
     Only when the first part only looks (answer / investigate) and a later part is a job of its own: a fix or feature message
     that says "then" between its own steps stays one job (bench HUNT: "find the cause, add a test, then fix it")."""
     text = str(message or "")
     where = _WHERE.match(text)
+    first = _then_a_message(text, where.group(1) + " " if where else "")
+    if first:
+        return first
     prefix = where.group(1) + " " if where else ""
     parts = [p.strip(" ,.") for p in _THEN.split(text) if p and p.strip(" ,.")]
     if len(parts) < 2:
@@ -281,22 +308,29 @@ def recipe(message: str) -> list[tuple[str, str]]:
 PICK_SYSTEM = "You sort a request for a local agent into one job type. Answer only in the asked form."
 
 
-def pick(ask, message: str) -> str:
+def pick(ask, message: str, without=(), earlier: str = "") -> str:
     """When the keywords find no job: the model picks one from the list (one line each), or "none" (talk, or nothing here fits).
     The app checks the answer: only a listed job counts. Routing by the model, step 2 of "How a request is sorted" (DESIGN-JOBS)."""
-    rows = [f"- {name}: {job['about']}" for name, job in JOBS.items() if job["about"]] + ["- none: just talk, or none of these fits"]
-    question = "\n".join(["The request:", "<<<", str(message)[:4000], ">>>", "", "Job types:", *rows, "",
+    names = [name for name, job in JOBS.items() if job["about"] and name not in without]
+    rows = [f"- {name}: {JOBS[name]['about']}" for name in names] + ["- none: just talk, or none of these fits"]
+    question = "\n".join([*(["Earlier in this chat the user asked (done or under way):", "<<<", earlier[:1500], ">>>", ""] if earlier else []), "The request:", "<<<", str(message)[:4000], ">>>", "", "Job types:", *rows, "",
                           "Which one job type is this request? If it is several in a row, the first one."])
-    shape = {"type": "object", "required": ["job"], "properties": {"job": {"type": "string", "enum": [*(j for j in JOBS if JOBS[j]["about"]), "none"]}}}
+    shape = {"type": "object", "required": ["job"], "properties": {"job": {"type": "string", "enum": [*names, "none"]}}}
     try:
         answer = ask(question, shape, PICK_SYSTEM) or {}
     except Exception:
         return ""
     job = str(answer.get("job") or "").strip().lower()
-    return job if job in JOBS and JOBS[job]["about"] else ""
+    return job if job in names else ""
 
 
 def steps(job: str, message: str) -> list[tuple[str, str, str, dict]]:
+    """The job's steps for this message; everything else the user asked for (more files, a test) gets a step too (asks.py)."""
+    from . import asks, flows, samples
+    return samples.put(asks.cover(job, message, _steps(job, message), bug_test=job == "fix" and flows.wants_test(message)), message)
+
+
+def _steps(job: str, message: str) -> list[tuple[str, str, str, dict]]:
     made, src = target(message), source(message)
     where = _where(message)
     out = []
@@ -309,7 +343,17 @@ def steps(job: str, message: str) -> list[tuple[str, str, str, dict]]:
         rows = [("find", "Find what the decision rests on in the project: how it works today, what depends on it, sizes: file, "
                          "line, what", "", {})]
         return rows + _web_steps(text, made, advise=True)
+    only_where = job == "investigate" and not _PROBLEM.search(_core(text))   # 12-21: "find out where X is set" is no problem to explain
+    tests_only = job == "feature" and clauses.only_tests(text)   # "add a test for remove()": nothing to design or build
     for kind, title, app, rules in JOBS.get(job, {}).get("steps", []):
+        if tests_only and kind in ("decide", "change"):
+            continue
+        if tests_only and kind == "write":
+            title = "Write the test(s) the user asked for (their words in JOB say what they must cover)"
+        if only_where and kind == "understand":
+            continue
+        if only_where and kind == "find":
+            title = "Find what the user wants to know: file, line, what is there"
         if job == "research" and not made and kind in ("write", "check"):
             continue                              # no doc named: the answer goes to the user
         if job == "research" and kind == "find" and _WEB.search(str(message or "")):
@@ -319,7 +363,7 @@ def steps(job: str, message: str) -> list[tuple[str, str, str, dict]]:
     if job == "feature":
         hit = _DOC.search(str(message or ""))
         wanted = planner.target(message) or (hit.group(1) if hit else "")
-        if wanted:
+        if wanted and not toolkit.is_code(wanted):   # 12-21: "save and load it in persist.py" is the change step's work
             out.append(("write", f"Write {wanted} as the user asked", "", {}))
     if re.search(r"\breset (?:this|the) project\b|\breset (?:it|the playground)\b", str(message or ""), re.I):
         out.append(("check", "Reset the project, as the user asked (afterwards)", "reset", {}))

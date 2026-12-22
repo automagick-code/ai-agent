@@ -41,11 +41,20 @@ NOTES = _shape(notes={"type": "array", "maxItems": 6, "items": _shape(text=TEXT,
 ASK_SECONDS = 120
 
 
-def asker(port: int):
-    """A function (question, shape) -> answer, using the loaded model."""
+_WIN_PATH = re.compile(r"\b[A-Za-z]:\\[^\s\"'<>|*?]+")
+
+
+def slashes(text: str) -> str:
+    """C:\\rec\\monday.m4a -> C:/rec/monday.m4a in a question whose answer must be JSON. 12-21: held to valid JSON, the model cannot write a lone
+    backslash; "\\m" is no JSON escape, so it was forced to another letter ("C:\\rec\\monday" came back as "C:<return>ec<tab>hursday"). Windows takes both."""
+    return _WIN_PATH.sub(lambda m: m[0].replace("\\", "/"), str(text or ""))
+
+
+def asker(port: int, think: bool = False, tokens: int = 1500):
+    """A function (question, shape) -> answer, using the loaded model. think: it may reason first (slower, tokens must leave room for it)."""
     def ask(question: str, shape: dict, system: str = "") -> dict:
-        body = {"messages": [{"role": "system", "content": f"{system or SYSTEM}\n{today.say()}"}, {"role": "user", "content": question}],
-                "max_tokens": 1500, "stream": False, "chat_template_kwargs": {"enable_thinking": False},
+        body = {"messages": [{"role": "system", "content": f"{system or SYSTEM}\n{today.say()}"}, {"role": "user", "content": slashes(question)}],
+                "max_tokens": tokens, "stream": False, "chat_template_kwargs": {"enable_thinking": think},
                 "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "schema": shape}}}
         request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",
                                          data=json.dumps(body).encode(),
@@ -53,6 +62,14 @@ def asker(port: int):
         with urllib.request.urlopen(request, timeout=ASK_SECONDS) as response:
             return json.loads(json.loads(response.read())["choices"][0]["message"]["content"])
     return ask
+
+
+def deep_asker(port: int):
+    """For the few questions worth thinking about (which pieces, in what order): 12-21 with the real model 16/20 right without, 19/20 with."""
+    try:
+        return asker(port, True, 6000)
+    except TypeError:                                 # a stand-in that knows only asker(port)
+        return asker(port)
 
 
 def _candidates(job, closing: list, about: str) -> tuple[dict, dict]:

@@ -4,8 +4,12 @@ Where they come from, strongest first: the user's own list (settings "project_co
 then what the app finds in the folder (the test command of sheet.suites, a reset_project.py)."""
 from __future__ import annotations
 
+import json
+import os
 import re
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 from .code.live import python_for
@@ -32,6 +36,10 @@ def found(root) -> dict[str, dict]:
     if tests:
         first = tests[0]
         out["tests"] = {"command": first["all"], "cwd": first["folder"], "from": "found by the app (test folder)"}
+    else:
+        other = _other_tests(root)
+        if other:
+            out["tests"] = {"command": other[0], "cwd": str(root), "from": f"found by the app ({other[1]})"}
     ops = root / "ops" / "ops.py"                  # a project's own operations script: status / install / remove / set (bench: a pretend PC)
     if ops.is_file():
         for name in ("status", "install", "remove", "set"):
@@ -42,6 +50,27 @@ def found(root) -> dict[str, dict]:
             out["reset"] = {"command": [python_for(root), name], "cwd": str(root), "from": f"found by the app ({name})"}
             break
     return out
+
+
+def _other_tests(root: Path) -> tuple | None:
+    """(command, where it was seen): test files next to the code, or the test command of a JavaScript, Rust or Go project (12-21: only a tests/
+    folder with Python in it was known, so the model had to find out and run everything else by hand)."""
+    from . import checks
+    if checks._has_tests(root):
+        if checks._how(root, root) == "pytest":
+            return [python_for(root), "-m", "pytest", "-q", "."], "test files"
+        return [python_for(root), str(Path(__file__).resolve().parent.parent / "tasks" / "unittest_here.py"), "discover", "-s", "."], "test files"
+    try:
+        script = str((json.loads((root / "package.json").read_text(encoding="utf-8-sig")).get("scripts") or {}).get("test") or "")
+    except (OSError, ValueError, AttributeError):
+        script = ""
+    if script and "no test specified" not in script and shutil.which("npm"):
+        return "npm test --silent", "package.json"        # a text, so Windows finds npm.cmd
+    if (root / "Cargo.toml").is_file() and shutil.which("cargo"):
+        return ["cargo", "test", "--quiet"], "Cargo.toml"
+    if (root / "go.mod").is_file() and shutil.which("go") and any(root.rglob("*_test.go")):
+        return ["go", "test", "./..."], "go.mod"
+    return None
 
 
 def listing(root, settings: dict | None = None) -> dict[str, dict]:
@@ -76,17 +105,21 @@ _QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # no terminal window flashi
 def run(entry: dict, more: list[str] = (), seconds: int = 600) -> tuple[bool, str]:
     """Runs it the same way every time: no shell rules to get wrong. (ok, what it printed)."""
     cmd = entry["command"]
+    fresh = tempfile.mkdtemp(prefix="pyc-")              # its own pyc folder: a saved one is stale when a file changed twice within a second
+    env = dict(os.environ, PYTHONPYCACHEPREFIX=fresh)    # (12-21: a fixed file was tested as it was before the fix; as in checks.run_tests)
     try:
         if isinstance(cmd, list):
-            done = subprocess.run([*cmd, *more], cwd=entry["cwd"], capture_output=True, text=True, timeout=seconds,
+            done = subprocess.run([*cmd, *more], cwd=entry["cwd"], env=env, capture_output=True, text=True, timeout=seconds,
                                   encoding="utf-8", errors="replace", creationflags=_QUIET)
         else:
-            done = subprocess.run(f"{cmd} {' '.join(more)}".strip(), cwd=entry["cwd"], capture_output=True, text=True,
+            done = subprocess.run(f"{cmd} {' '.join(more)}".strip(), cwd=entry["cwd"], env=env, capture_output=True, text=True,
                                   timeout=seconds, shell=True, encoding="utf-8", errors="replace",
                                   creationflags=_QUIET)
     except subprocess.TimeoutExpired:
         return False, f"Stopped after {seconds} seconds."
     except OSError as exc:
         return False, f"Could not start it: {exc}"
+    finally:
+        shutil.rmtree(fresh, ignore_errors=True)
     text = ((done.stdout or "") + ("\n" if done.stdout and done.stderr else "") + (done.stderr or "")).strip()
     return done.returncode == 0, (text or "(it printed nothing)") + f"\nexit code {done.returncode}"

@@ -41,3 +41,7 @@ that only the app's own page can read. Add tool/command features behind this, no
 ## Not done yet
 Model downloads, the full settings catalog, markdown rendering in chat, vision input in chat,
 per-model profiles beyond "last used values".
+
+## MCP servers
+Tools page, tab MCP. Paste the block a project's page gives (`{"mcpServers": ...}`), its command line, or its web address, then press Start. Every tool becomes a card and starts at Ask.
+Code: `core/mcp/` (wire, stdio, httpwire, client = the protocol; config = config/mcp.json; deck = the cards; servers = start, stop, crash; result, schema = what the model sees). Tests: `tests/test_mcp.py`.

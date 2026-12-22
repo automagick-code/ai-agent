@@ -1,0 +1,140 @@
+"""Make a tool, make a workflow (12-21, user: without Claude). The model describes it in fixed lines; the app builds the card, tries the tool with
+a real example, shows it, and saves it after the user's yes. The pieces make_tool, make_tool_from_script and make_workflow use this."""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+from . import cards, chain, compose, ways
+
+LINES = ("name: short_name_with_underscores\nabout: one line, what it does\ncommand: the whole command line, with {blanks} for what differs each time\n"
+         "input <blank>: what goes in it (one line per blank)\nexample <blank>: a real value to try it with now (one line per blank)\n"
+         "works when: words its output shows when it worked, or: file <blank> (a file it must have made)\ngives: output, file, text or changed\nseconds: how long it may take")
+_LINE = re.compile(r"^\W*(name|about|command|script|works when|gives|seconds|fails when|input\s+\{?\w+\}?|example\s+\{?\w+\}?)[*_`\s]*:[*_`\s]*(.+?)\s*$", re.I | re.M)
+
+
+def parse(text: str) -> dict:
+    out = {"inputs": {}, "examples": {}}
+    for key, value in _LINE.findall(str(text or "")):
+        key, value = " ".join(key.lower().split()), value.strip().strip("`")
+        if key.startswith("input "):
+            out["inputs"][key[6:].strip("{} ")] = value
+        elif key.startswith("example "):
+            out["examples"][key[8:].strip("{} ")] = value.strip("\"'")
+        else:
+            out[key] = value
+    return out
+
+
+def tool_card(said: dict, base=None) -> tuple[dict, list[str]]:
+    """(the card, what is wrong with the description)."""
+    bad = [f"the line \"{k}:\" is missing" for k in ("name", "about", "command", "works when") if not said.get(k)]
+    if bad:
+        return {}, bad
+    name = re.sub(r"[^a-z0-9_]+", "_", said["name"].lower()).strip("_")
+    command = said["command"]
+    if len(command) > 1 and command[0] == command[-1] == '"' and command.count('"') == 2:
+        command = command[1:-1]
+    slots = {}
+    for blank in dict.fromkeys(ways.BLANK.findall(command)):
+        about = said["inputs"].get(blank, "")
+        if not about:
+            bad.append(f"the line \"input {blank}:\" is missing (what goes in {{{blank}}})")
+        if not said["examples"].get(blank):
+            bad.append(f"the line \"example {blank}:\" is missing (a real value to try it with)")
+        kind = "folder" if re.search(r"\bfolder|directory\b", about, re.I) else "file" if re.search(r"\bfile|path\b", about + " " + blank, re.I) and not re.search(r"\b(?:new|output|result)\b", about, re.I) else "text"
+        slots[blank] = {"type": kind, "about": about or blank}
+    when, ok = said["works when"], {}
+    made = re.match(r"^\W*file\s+\{?(\w+)\}?\W*$", when, re.I)
+    if made and made[1] in slots:
+        ok["file"] = "{" + made[1] + "}"
+    else:
+        ok["has"] = re.escape(when.strip("\"'` "))
+    if said.get("fails when"):
+        ok["not"] = re.escape(said["fails when"].strip("\"'` "))
+    try:
+        seconds = max(5, min(int(re.search(r"\d+", said.get("seconds", "60"))[0]), 7200))
+    except (TypeError, ValueError):
+        seconds = 60
+    gives = said.get("gives", "output").lower().split()[0].strip(".,")
+    card = {"name": name, "about": said["about"], "in": {"what": dict(cards.WHAT, optional=True), **slots}, "out": gives if gives in ("output", "file", "text", "changed", "folder", "table") else "output",
+            "do": {"tool": [{"tool": "run_command", "args": {"command": command, "seconds": seconds}, "ok": ok,
+                             "fixes": [{"when": r"timed? ?out|time limit|stopped after", "set": {"seconds": min(seconds * 6, 7200)}, "say": "give it more time"}]}]}}
+    if not bad:
+        bad = cards.problems(card, cards.all_cards(base))
+    return card, bad
+
+
+def own_script(card: dict, base, root: str = "") -> dict:
+    """The script a tool runs is copied next to the pieces, so the tool still works when the project moves or is cleaned up."""
+    args = card["do"]["tool"][0]["args"]
+    hit = re.search(r"\"([^\"]+\.py)\"|(\S+\.py)\b", args["command"])
+    path = Path(hit[1] or hit[2]) if hit else None
+    path = path if not path or path.is_absolute() else Path(root or ".") / path
+    if not path or not path.is_file() or "{" in str(path):
+        return card
+    folder = Path(base) / "config" / "pieces" / "scripts"
+    folder.mkdir(parents=True, exist_ok=True)
+    n = 1
+    while (folder / f"{card['name']}_{n}.py").exists():
+        n += 1
+    shutil.copyfile(path, folder / f"{card['name']}_{n}.py")
+    args["command"] = args["command"].replace(hit[0], subprocess.list2cmdline([str(folder / f"{card['name']}_{n}.py")]) if " " not in str(folder) else f"\"{folder / (card['name'] + '_' + str(n) + '.py')}\"", 1)
+    return card
+
+
+def shown(card: dict) -> str:
+    """The card in plain words, for the user."""
+    rows = [f"{card['name'].replace('_', ' ')}: {card['about']}"]
+    slots = [f"{k} ({v.get('about') or v['type']})" for k, v in card["in"].items() if k != "what"]
+    rows.append("Needs: " + (", ".join(slots) or "nothing") + f". Gives: {card['out']}.")
+    if "chain" in card["do"]:
+        rows += [f"{i}. {_row(r)}" for i, r in enumerate(card["do"]["chain"], 1)]
+    for way in card["do"].get("tool") or []:
+        rows += [f"Runs: {way['args'].get('command') or way['tool']}", "It worked when: " + "; ".join(f"{k} {v}" for k, v in way["ok"].items()).replace("\\", "")]
+    return "\n".join(rows)
+
+
+def _row(row: dict) -> str:
+    if chain.body(row):
+        return ("again until it passes: " if "loop" in row else "for each: ") + ", then ".join(_row(r) for r in chain.body(row)) + (
+            "; if that fails: " + ", then ".join(_row(r) for r in row["detour"]) if row.get("detour") else "")
+    return f"{row['use'].replace('_', ' ')}: {row.get('what') or ''}".rstrip(": ")
+
+
+def workflow(ask, wish: str, base, old: dict | None = None, reply: str = "", usable=None) -> tuple[dict, list[str]]:
+    """The model lays the pieces for a new workflow (or changes *old* the way the user said). (card, what is wrong)."""
+    every = {n: c for n, c in cards.all_cards(base).items() if (usable is None or usable(c)) and not (old and n == old.get("name")) and n not in ("make_workflow", "make_tool", "make_tool_from_script")}
+    every = compose.near(wish, every)
+    shape = {"type": "object", "required": ["name", "about", "pieces"], "properties": {"name": {"type": "string"}, "about": {"type": "string"},
+             "words": {"type": "array", "items": {"type": "string"}, "maxItems": 4}, "pieces": compose.shape(every)["properties"]["pieces"]}}
+    wrong: list[str] = []
+    card: dict = {}
+    for _ in range(3):
+        rows = ["The user wants a WORKFLOW saved, to use again and again with a different subject each time. What they said:", "<<<", wish[:4000], ">>>", "",
+                "The pieces (? = not required):", compose.listing(every), ""]
+        if old:
+            rows += ["The workflow as it is now:", json.dumps({k: old[k] for k in ("name", "about", "do")}, ensure_ascii=False), ""]
+        if reply:
+            rows += ["The user looked at it and said:", reply[:1500], "Change only what they asked.", ""]
+        rows += ["Give: name (short, like price_watch), about (one line: what it does), words (other names the user may call it by), pieces in order (use = the piece, what = what it does here).",
+                 "- Write {what} where the subject goes that differs each time (\"search the web for {what}\"). Keep the user's fixed names and files as they are.",
+                 "- Use the user's order and leave out nothing they named. Bigger pieces (build_and_test, research_and_decide) already repeat until it works."]
+        if wrong:
+            rows += ["", "Your last answer was not right:", *(f"- {w}" for w in wrong), "Give it again, put right."]
+        try:
+            said = ask("\n".join(rows), shape, compose.SYSTEM) or {}
+        except Exception as exc:
+            return {}, [f"the model gave no answer: {exc}"]
+        mended, _added = chain.mend([r for r in said.get("pieces") or [] if isinstance(r, dict)], every)
+        name = re.sub(r"[^a-z0-9_]+", "_", str(said.get("name") or "").lower()).strip("_")
+        last = chain.out_card(mended[-1], every).get("out", "text") if mended else "text"
+        card = {"name": old["name"] if old else name, "about": str(said.get("about") or "").strip(), "in": {"what": cards.WHAT}, "out": last,
+                "do": {"chain": mended}, "words": [str(w) for w in said.get("words") or [] if len(str(w)) > 3][:4]}
+        wrong = cards.problems(card, every) or ([] if old or name not in cards.all_cards(base) else [f"the name {name} is taken"])
+        if not wrong:
+            return card, []
+    return card, wrong

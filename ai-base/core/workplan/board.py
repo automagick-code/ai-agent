@@ -17,7 +17,7 @@ ABOUT = """How work goes here (the app runs the job; the note at the very end of
 9. Asking for the same thing twice with nothing changed in between gives the earlier answer again: you never need to repeat a call.
 10. A refused call says why and what to do instead. Do that; do not try it another way.
 11. Messages starting [app note] or [check] are from the app, not from the user."""
-MARK = {"NOW": "NOW ", "done": "done", "open": "    ", "dropped": "drop"}
+MARK = {"NOW": "NOW ", "done": "done", "open": "    ", "dropped": "drop", "stuck": "stuck"}
 
 
 def _short(text: str, most: int = 200) -> str:
@@ -25,10 +25,15 @@ def _short(text: str, most: int = 200) -> str:
     return line if len(line) <= most else line[:most].rstrip() + "..."
 
 
+def ended(s: dict) -> str:
+    """How a closed step ended: done, drop, or stuck (12-21: a step the model could not do stood there as done)."""
+    return "drop" if s["sure"] == "dropped" else "stuck" if str(s.get("answer") or "").startswith("STUCK:") else "done"
+
+
 def plan(steps: list[dict], now: dict | None) -> str:
     out = []
     for s in steps:
-        mark = ("dropped" if s["sure"] == "dropped" else "done") if s["done"] else "NOW" if now and s["id"] == now["id"] else "open"
+        mark = {"drop": "dropped"}.get(ended(s), ended(s)) if s["done"] else "NOW" if now and s["id"] == now["id"] else "open"
         tail = " (NOT VERIFIED)" if s["done"] and s["sure"] == "unverified" else ""
         out.append(f"{s['n']}. [{MARK[mark]}] {s['kind']}: {_short(s['title'], 260)}{tail}")
     return "\n".join(out)

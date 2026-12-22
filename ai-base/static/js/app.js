@@ -7,9 +7,10 @@ import * as settings from "./settings.js";
 import * as modelSettings from "./model_settings.js";
 import * as chatSettings from "./chat_settings.js";
 import * as tools from "./tools.js";
+import * as pieces from "./pieces.js";
 import * as apiPage from "./api_page.js";
 
-const views = { chat, models, settings, "model-settings": modelSettings, "chat-settings": chatSettings, tools, memory };
+const views = { chat, models, settings, "model-settings": modelSettings, "chat-settings": chatSettings, tools, pieces, memory };
 let state = null;
 let lastSettingsView = "model-settings"; // where the gear goes back to
 let currentViewName = null;

@@ -288,7 +288,7 @@ class Walked(Drive):
             "return [b for b in self.books.values() if tag in b.tags]", "return [b for b in self.books.values() if tag in b.tags][:1]"), encoding="utf-8")
         job = (f"In {self.play}, a user says: \"tagged() only ever gives me one book.\" Find the cause, add a test that shows it, then fix it. "
                "All tests must pass.")
-        junk = "import unittest\n\n\nclass J(unittest.TestCase):\n    def test_j(self):\n        open('junk.json', 'w').write('{}')\n"
+        junk = "import unittest\n\n\nclass J(unittest.TestCase):\n    def test_j(self):\n        open('junk.json', 'w').write('{}')\n        from shelf import Book, Shelf\n        s = Shelf()\n        s.books = {i: Book(str(i), 'x', 1, tags=['t']) for i in (1, 2)}\n        self.assertEqual(len(s.tagged('t')), 2)\n"
         self.say(job,
                  [("done", {"answer": "tagged() cuts the list.", "items": [{"file": store, "line": 26, "what": "[:1]"}]})],
                  [("write_file", {"path": self.p("tests", "test_junk.py"), "content": junk}), ("done", {"answer": "tests/test_junk.py"})],
@@ -465,7 +465,7 @@ class Walked(Drive):
         job = f"In {self.play}, write a script tools/count_books.py that prints how many books a new Shelf has."
         self.say(job,
                  [("done", {"answer": "Shelf is in shelf/store.py.", "items": [{"file": self.p("shelf", "store.py"), "line": 7, "what": "class Shelf"}]})],
-                 [("write_file", {"path": self.p("tools", "count_books.py"), "content": "from shelf import Shelf\nprint(len(Shelf().books)\n"})],
+                 [("write_file", {"path": self.p("tools", "count_books.py"), "content": "import sys\nfrom pathlib import Path\nsys.path.insert(0, str(Path(__file__).resolve().parents[1]))\nfrom shelf import Shelf\nprint(len(Shelf().books)\n"})],
                  [("done", {"answer": "tools/count_books.py"})],
                  [("edit_file", {"path": self.p("tools", "count_books.py"), "old_text": "books)\n", "new_text": "books))\n"})],
                  [("done", {"answer": "Closed the bracket."})],

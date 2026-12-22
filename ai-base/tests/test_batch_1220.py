@@ -327,6 +327,6 @@ class WriteStepRunsOwnScript(unittest.TestCase):
         self.assertIn("not a script this job wrote", ok("python other.py"))
         self.assertIn("plain command", ok("python logtimes.py sample.log > out.txt"))
         self.assertIn("plain command", ok("python logtimes.py x; del *"))
-        self.assertIn("only runs python", ok("del sample.log"))
+        self.assertIn("runs python", ok("del sample.log"))
         self.assertTrue(driver._WANTS_OUTPUT.search("Write README.md with how to use it and the --summary of sample.log."))
         self.assertFalse(driver._WANTS_OUTPUT.search("Write a short README.md."))

@@ -65,6 +65,7 @@ def star(app, req):
 
 
 def load(app, req):
+    api_speed.refuse_while_busy(app)
     b = req["body"]
     # model_key can be full quant key (with ::) or just model id.
     mk = str(b.get("model_key", ""))
@@ -100,6 +101,7 @@ def stop(app, req):
 
 
 def chat(app, req):
+    api_speed.refuse_while_busy(app)
     st = app.server.status()
     if st["state"] != "ready":
         raise ApiError(409, "No model is ready. Load one on the Models page.")
@@ -372,3 +374,11 @@ from . import api_probe  # noqa: E402
 ROUTES.update(api_probe.ROUTES)
 from . import api_results  # noqa: E402
 ROUTES.update(api_results.ROUTES)
+from . import api_mcp  # noqa: E402
+ROUTES.update(api_mcp.ROUTES)
+from . import api_speed  # noqa: E402
+ROUTES.update(api_speed.ROUTES)
+from . import api_modelpage  # noqa: E402
+ROUTES.update(api_modelpage.ROUTES)
+from . import api_pieces  # noqa: E402
+ROUTES.update(api_pieces.ROUTES)

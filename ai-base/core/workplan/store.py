@@ -37,6 +37,12 @@ def message(goal_id) -> str:
     return row["message"] if row else ""
 
 
+def amend(goal_id: int, more: str) -> None:
+    """The user asked for more in the middle of a job (in the answer to a question): it belongs to the request from here on."""
+    with db.conn() as c:
+        c.execute("UPDATE wp_jobs SET message=message || ? WHERE goal_id=?", (f"\n(The user added: {more[:1500]})", goal_id))
+
+
 def unfinished(chat: str) -> int | None:
     """This chat's newest job that still has open steps."""
     with db.conn() as c:
@@ -70,6 +76,12 @@ def add(goal_id: int, kind: str, title: str, after: dict | None = None, offset: 
         c.execute("DELETE FROM wp_calls WHERE task_id=?", (task_id,))       # numbers of deleted tasks are used again
         c.execute("INSERT OR REPLACE INTO wp_steps (task_id, kind, sure, answer, proof, refused, by_app) VALUES (?,?,'','','',0,?)", (task_id, kind, int(by_app)))
     return task_id
+
+
+def reorder(goal_id: int, ids: list[int]) -> None:
+    """The steps stand in this order from now on (a loop puts its next round in front of its own step)."""
+    with db.conn() as c:
+        c.executemany("UPDATE tasks SET priority=? WHERE id=? AND goal_id=?", [(100_000 + 100 * (len(ids) - i), n, goal_id) for i, n in enumerate(ids)])
 
 
 def retitle(task_id: int, title: str) -> None:

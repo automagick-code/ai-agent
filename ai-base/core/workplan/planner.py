@@ -17,6 +17,8 @@ _NO_CODE = re.compile(r"\b(?:do\s*n[o']?t|dont|never|without)\s+(?:you\s+)?(?:ch
 _FIX = re.compile(r"\b(?:fix|repair|change|edit|update|add|remove|delete|rename|implement|build|refactor|replace|make (?:it|them|the|all|every|sure)\b[^.]{0,40}\b(?:pass|work))\b", re.I)
 _RESET = re.compile(r"\b(?:reset|restore|put (?:it|them|the \w+) back|clean(?:ing)? up|undo)\b", re.I)   # tidying after the job, not the fix itself
 _TESTS = re.compile(r"\btests?\b|\bpass(?:es|ing)?\b|\bunittest|\bpytest", re.I)
+_ALONE = re.compile(r"\bleave\s+(?:the\s+|my\s+|our\s+|all\s+(?:the\s+)?)?(code|files?|everything|project|it all)\s+(?:completely\s+|exactly\s+)?(?:alone|untouched|unchanged|as (?:it|they) (?:is|are))\b"
+                    r"|\b(?:look,? but |just look,? )(?:do\s*n'?t|dont|do not) touch\b", re.I)   # 12-21: "tell me why but leave the code alone" changed the code
 _NOTHING = re.compile(r"\b(?:change nothing|don'?t (?:fix|change) (?:anything|it)|do not (?:fix|change) (?:anything|it)|read[- ]only)\b", re.I)
 
 SYSTEM = ("You split the job of a local agent into steps. The agent does them one at a time and forgets the raw material after each step; only the step's result stays. "
@@ -39,8 +41,8 @@ def hands_off(message: str) -> str:
     text = str(message or "")
     if _NOTHING.search(text):
         return "all"
-    found = _NO_CODE.search(text)
-    return "" if not found else "code" if found[1].lower() == "code" else "all"
+    found = _NO_CODE.search(text) or _ALONE.search(text)
+    return "" if not found else "code" if (found[1] or "").lower() == "code" else "all"
 
 
 def target(message: str) -> str:

@@ -186,6 +186,11 @@ def fix(command: str, fixes: list[dict]) -> tuple[str, list[dict], dict]:
     return command, used, keep
 
 
+def texts(name: str, args: dict) -> list[str]:
+    """What an automatic fix works on: the command, or every text a tool of an MCP server gets."""
+    return [v for v in args.values() if isinstance(v, str)] if "__" in name else [str(args.get("command") or "")]
+
+
 def cut(text: str, keep: dict) -> str:
     lines = text.split("\n")
     if keep.get("first") and len(lines) > keep["first"]:
@@ -266,15 +271,18 @@ def add(name: str, kind: str, value, why: str, project_id=None, who: str = "agen
             raise ValueError("find is too short: it would change commands it should leave alone.")
         if any(x.get("find") == one["find"] and x.get("put") == one["put"] for x in merged(name, project_id)["fixes"]):
             return "That automatic fix is there already."
-        touched = [a for a in worked(name) if fix(str(a.get("command") or ""), [one])[1]]
+        touched = [t for a in worked(name) for t in texts(name, a) if fix(t, [one])[1]]
         if touched:
-            raise ValueError(f"Not added: it would also change a command that worked: {str(touched[0].get('command'))[:200]}")
+            raise ValueError(f"Not added: it would also change a command that worked: {touched[0][:200]}")
         if failed and not any(fix(str(f), [one])[1] for f in failed):
             raise ValueError("Not added: it does not match the command that failed. find must be a piece of that command ({n} = a number, {x} = anything).")
         card.setdefault("fixes", []).append(one)
         what = f"automatic fix: {one['find']} -> {one['put'] or '(left out)'}" + "".join(f", keep the {w} {one['keep_' + w]} lines" for w in ("first", "last") if one["keep_" + w])
     elif kind == "setting":
         part, text = str(value.get("name") or "").strip(), str(value.get("value") or "").strip()
+        if "__" in name and not (part == "seconds" and re.fullmatch(r"\d{1,5}(\.\d+)?", text)):
+            raise ValueError("For a tool of an MCP server only seconds (its time limit, a number) can be set here. PATH, variables and the folder belong to its server: "
+                             "the user sets them on the Tools page, MCP.")
         use = card.setdefault("with", {})
         if part in ("seconds", "cwd"):
             use[part] = text

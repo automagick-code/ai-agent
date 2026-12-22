@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import agent_tools, cards, closing, held, options, permissions, projects, recipes, sheet, toolbox, trash, undo
+from core import agent_tools, cards, closing, held, mcp, options, permissions, projects, recipes, sheet, toolbox, trash, undo
 from core.runner import Runner
 
 
@@ -109,7 +109,7 @@ def held_post(app, req):
         if item["name"] == "tool":
             if item["args"].get("op") in ("change", "make"):
                 return toolbox.change(app.base, access.opt, item["args"], job.project_id, projects.folder(job), allowed=True)
-        if item["name"] in agent_tools.ACTION:
+        if item["name"] in agent_tools.ACTION or mcp.owns(app.base, item["name"]):
             return desk.execute(item["name"], item["args"])
         raise ValueError("This cannot be run from here.")
     item = held.settle(app.base, int(req["body"].get("id") or 0), req["body"].get("ok") is True, go)

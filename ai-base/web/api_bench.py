@@ -171,6 +171,15 @@ def _keep_files(message: str, out) -> None:
         pass
 
 
+def _asked_files(message: str) -> dict:
+    """12-21: a task whose asked file was never written counted as "all checks passed". {check name: there?} per asked file."""
+    from pathlib import Path
+    from core.workplan import asks
+    roots = [Path(h.rstrip(".,")) for h in re.findall(r"(?:[A-Za-z]:\\|/)[^\s\"',]+", message or "")]
+    root = next((r for r in roots if r.is_dir()), None)
+    return {f"wrote {name}": (root / name.replace("\\", "/")).is_file() for name in asks.files(message)} if root else {}
+
+
 def start_task(app, body: dict) -> dict:
     """12-20 user: a REAL task for the model (not a scored test): one chat through the normal path, with the same per-turn
     report as the bench (thinking, calls, app notes) in logs/tasks/<time>_<name>/. body: name, message, then (more messages),
@@ -193,7 +202,7 @@ def start_task(app, body: dict) -> dict:
     out = app.base / "logs" / "tasks" / f"{time.strftime('%Y-%m-%d_%H%M')}_{name}"
     out.mkdir(parents=True, exist_ok=True)
     test = f"task_{name}"
-    b.TESTS[test] = {"group": "task", "start": "", "message": message, "then": then, "checks": lambda r: {}}
+    b.TESTS[test] = {"group": "task", "start": "", "message": message, "then": then, "checks": lambda r: _asked_files(message)}
 
     def run():
         locked = body.get("lock", True) is not False

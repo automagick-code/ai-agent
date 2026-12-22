@@ -12,7 +12,7 @@ REPORT = {"list_folder", "read_file", "search_files", "find_files", "query_datab
 FOUND = ("yes", "partly", "no")
 LABEL = {"whole": "kept whole by the app", "yes": "found, kept", "partly": "partly found, kept", "no": "nothing valid found", "run": "kept by the app", "edit": "kept by the app",
          "fail": "failed", "step": "kept in the step result"}
-_RUN = re.compile(r"^(?:FAIL|ERROR):|\b\w*(?:Error|Exception)\b|^Ran \d+ tests?|^OK\b|^FAILED\b|exit code|\b\d+ (?:passed|failed)\b|^Traceback", re.I)
+_RUN = re.compile(r"^(?:FAIL|ERROR):|\b\w*(?:Error|Exception)\b|^Ran \d+ tests?|^OK\b|^FAILED\b|^\s*not ok \d|^# (?:pass|fail|tests) \d|^\s*--- FAIL|^test result|^\s*[✕✖×] |exit code|\b\d+ (?:passed|failed)\b|^Traceback", re.I)
 _EMPTY = re.compile(r"\bno matches\b|\bnot found\b|\bno such\b|\bdoes not exist\b|\(empty\)", re.I)
 
 

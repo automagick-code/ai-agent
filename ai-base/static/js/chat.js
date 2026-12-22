@@ -89,6 +89,18 @@ export function newChat() {
   $("input").focus();
 }
 
+/** From another page: a new chat with this message. false = it is only typed in (no model is ready, or one is working). */
+export function start(text) {
+  nav?.("chat");
+  if (busy) { $("input").value = text; fitInput(); return false; }
+  newChat();
+  $("input").value = text;
+  fitInput();
+  if (!ready) return false;
+  send();
+  return true;
+}
+
 function paintControls(s) {
   if (busy && !$("input").value.trim()) {
     $("sendBtn").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 5h14v14H5z"/></svg>';

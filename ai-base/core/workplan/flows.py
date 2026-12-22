@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import jobs, planner
+from . import clauses, jobs, planner
 
 FIX_ROUNDS = 3
 _RESET = re.compile(r"\breset (?:this|the) project\b|\breset (?:it|the playground)\b", re.I)
@@ -41,7 +41,7 @@ TOOLS = {
     "understand": ("look", "read_file"),
     "decide": ("read_file",),
     "change": ("look", "read_file", "edit_file", "write_file", "undo"),   # operate jobs get project_command here too (driver._offer)
-    "write": ("read_file", "write_file", "edit_file"),
+    "write": ("look", "read_file", "write_file", "edit_file"),
     "web": ("web_search", "web_fetch"),
     "check": ("run_command", "read_file"),
     "ask": (),
@@ -66,13 +66,17 @@ _NAMED = re.compile(r"(?<![\w/\\.:-])((?:[\w.-]+[\\/])*[\w-]+\.(?:py|md|txt|json
 _MAKES = r"\b(?:add|write|create|make|new|save|start)\b" + _GAP % 40
 
 
+def named(message: str) -> list[str]:
+    return list(dict.fromkeys(_NAMED.findall(str(message or ""))))
+
+
 def missing_named(message: str, root: str) -> list[str]:
     """Files the job names (relative to the project, or bare names found nowhere in it) that are not there, leaving out the ones
     the job asks to make. The app checks this before the model starts: 12-19 no_such_file, the model knew at turn 3 and still
     "verified" for 20 turns."""
     if not root or not Path(root).is_dir():
         return []
-    text, out = str(message or ""), []
+    text, out = clauses.words(message), []
     for name in dict.fromkeys(_NAMED.findall(text)):
         if re.search(_MAKES + re.escape(name), text, re.I):
             continue

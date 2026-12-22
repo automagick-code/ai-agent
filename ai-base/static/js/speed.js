@@ -1,0 +1,112 @@
+// App page, part "Speed": measures which llama-server settings are fastest for one model on this PC (core/speed, web/api_speed.py).
+import { api, h } from "./api.js";
+import { readPage } from "./modelpage.js";
+
+let box = null, st = null, seen = null, flags = null, models = null, timer = null, open = 0, tell = "";
+const form = { quant: "", ctx: "", kv: "" };
+
+export function showSpeed(where) { box = where; tell = ""; refresh(true); }
+export function hideSpeed() { clearTimeout(timer); box = null; }
+
+async function refresh(first) {
+  clearTimeout(timer);
+  if (!box) return;
+  try {
+    if (!models) {
+      const scan = await api("/api/models"), state = await api("/api/state");
+      models = scan.models.flatMap((m) => m.quants.map((q) => ({ key: q.key, label: `${m.name} · ${q.quant}` })));
+      form.quant = [state.server.key, scan.starred, models[0]?.key].find((k) => k && models.some((m) => m.key === k)) || "";
+    }
+    st = await api("/api/speed?quant=" + encodeURIComponent(form.quant));
+    const id = st.running ? st.sid : open || st.sessions[0]?.id;
+    seen = id ? await api("/api/speed/view?id=" + id) : null;
+    draw();
+    if (first) api("/api/speed/flags").then((f) => { flags = f; draw(); }).catch(() => {});
+  } catch (e) { tell = e.message; draw(); }
+  if (box && st?.running) timer = setTimeout(refresh, 3000);
+}
+
+const act = (path, body, done) => async () => {
+  tell = "";
+  try { const r = await api(path, body()); if (done) tell = done(r) || ""; } catch (e) { tell = e.message; }
+  open = 0;
+  await refresh();
+};
+
+function draw() {
+  if (!box) return;
+  const word = (d) => d.textContent.split(" ")[0], unfolded = [...box.querySelectorAll("details[open]")].map(word);
+  box.replaceChildren(h("div", { class: "card-box" }, st?.running ? progress() : starter(), tell ? h("p", { class: "warn" }, tell) : ""),
+    seen ? result(seen) : "", older(), flagBox());
+  box.querySelectorAll("details").forEach((d) => { if (unfolded.includes(word(d))) d.open = true; });     // a redraw must not fold a list shut
+}
+
+function starter() {
+  const pick = h("select", { onchange: (e) => { form.quant = e.target.value; open = 0; refresh(); } },
+    (models || []).map((m) => h("option", { value: m.key, selected: m.key === form.quant }, m.label)));
+  const ctx = h("input", { type: "number", min: 2048, step: 1024, value: form.ctx, placeholder: "as set now", style: "width:8em", oninput: (e) => { form.ctx = e.target.value; } });
+  const kv = h("select", { onchange: (e) => { form.kv = e.target.value; } },
+    [["", "as set now"], ...(st?.kv || []).map((k) => [k, k])].map(([v, t]) => h("option", { value: v, selected: v === form.kv }, t)));
+  const go = (quick) => act("/api/speed/start", () => ({ ...form, quick }));
+  return h("div", {}, h("b", {}, "Find the fastest settings"),
+    h("div", { class: "muted small" }, "Measures plain default auto first and keeps only settings that clearly beat it. The model cannot chat meanwhile. "
+      + "Nothing changes until you press Use this. The result counts for this model, context and chat memory type."),
+    h("div", { class: "row" }, h("span", { class: "small" }, "Model "), pick),
+    h("div", { class: "row" }, h("span", { class: "small" }, "Context "), ctx, h("span", { class: "small" }, " Chat memory "), kv),
+    h("div", { class: "row" },
+      h("button", { class: "btn primary", type: "button", disabled: !form.quant, onclick: go(true) }, "Quick test (about 10 minutes)"),
+      h("button", { class: "btn", type: "button", disabled: !form.quant, onclick: go(false) }, "Full test (an hour or more)"),
+      h("button", { class: "btn", type: "button", disabled: !form.quant, onclick: (e) => readPage(form.quant, (t) => { tell = t; draw(); }, e.target) }, "Read the model's page"),
+      st?.applied ? h("button", { class: "btn", type: "button", onclick: act("/api/speed/back", () => ({ quant: form.quant }), () => "Your settings from before are back. Load the model again to use them.") },
+        "Back to before") : ""),
+    st?.error ? h("p", { class: "warn" }, "The last test stopped: " + st.error) : "");
+}
+
+function progress() {
+  const minutes = Math.max(0, Math.round((Date.now() / 1000 - st.since) / 60));
+  const done = (seen?.trials || []).filter((t) => t.state !== "running").length;
+  return h("div", {}, h("b", {}, `Speed test running: ${done} trials done, ${minutes} min`),
+    h("div", { class: "muted small" }, st.stopping ? "Stopping…" : "Now: " + st.now),
+    h("div", { class: "row" }, h("button", { class: "btn", type: "button", disabled: st.stopping, onclick: act("/api/speed/cancel", () => ({})) }, "Cancel (keeps the results)")));
+}
+
+const num = (x) => x == null ? "–" : x;
+
+function result(v) {
+  const rep = v.report, parts = [];
+  if (rep) {
+    const row = (name, r) => h("tr", {}, h("td", {}, name), h("td", {}, num(r.write)), h("td", {}, num(r.read)), h("td", {}, r.vram || ""));
+    parts.push(h("b", {}, v.headline), h("table", { class: "small" }, h("tr", {}, ["", "writes tokens/s", "reads tokens/s", "video memory"].map((t) => h("th", {}, t))),
+      row("plain auto", rep.base_result), rep.best && Object.keys(rep.best).length ? row("best", rep.best_result) : ""));
+    if (rep.kept.length) parts.push(h("div", { class: "small" }, "Kept, each compared with the best before it:"), h("ul", { class: "small" },
+      rep.kept.map((k) => h("li", {}, k.label + (k.gain == null ? "" : `: +${Math.round(k.gain * 100)}%`)))));
+    parts.push(...rep.advice.map((t) => h("p", { class: "small" }, t)), ...rep.notes.map((t) => h("p", { class: "muted small" }, t)));
+  }
+  const bad = v.trials.filter((t) => t.why && t.kind !== "probe");
+  if (bad.length) parts.push(h("details", {}, h("summary", { class: "muted small" }, `Failed (${bad.length})`),
+    bad.map((t) => h("div", { class: "muted small" }, `${t.label}: ${t.why}`))));
+  parts.push(h("details", {}, h("summary", { class: "muted small" }, `All trials (${v.trials.length})`),
+    v.trials.map((t) => h("div", { class: "muted small" }, `${t.label}: ` + (t.write ? `writes ${t.write}, reads ${t.read}`
+      + (t.pass_rate == null ? "" : `, ${Math.round(t.pass_rate * 100)}% of guesses right`) : t.why || (t.state === "running" ? "running" : "fits"))))));
+  const idle = !st?.running;
+  parts.push(h("div", { class: "row" },
+    idle && v.state === "done" && rep?.works ? h("button", { class: "btn primary", type: "button", disabled: v.applied === v.id, onclick: act("/api/speed/use", () => ({ id: v.id }),
+      (r) => ["Saved. Load the model again to use it.", ...r.warnings].join(" ")) }, v.applied === v.id ? "In use" : Object.keys(rep.best).length ? "Use this" : "Use plain auto") : "",
+    idle && v.state === "paused" ? h("button", { class: "btn primary", type: "button", onclick: act("/api/speed/resume", () => ({ id: v.id })) }, "Resume") : ""));
+  return h("div", { class: "card-box" }, h("div", { class: "muted small" }, `Test ${v.id} · ${v.quant} · context ${v.ctx || "chosen by auto"} · chat memory ${v.kv} · ${v.mode} · ${v.state} · ${v.created}`),
+    v.mode === "quick" && rep ? h("div", { class: "muted small" }, "A quick test is rough: short prompts, few settings.") : "", parts);
+}
+
+function older() {
+  if (!st || st.running || st.sessions.length < 2) return "";
+  return h("details", {}, h("summary", { class: "muted small" }, "Earlier tests of this model"), st.sessions.map((s) => h("button", { class: "link", type: "button", style: "display:block",
+    onclick: () => { open = s.id; refresh(); } }, `${s.created} · ${s.mode} · context ${s.ctx || "auto"} · ${s.kv} · ${s.headline || s.state}`)));
+}
+
+function flagBox() {
+  if (!flags) return "";
+  const list = [...flags.saved, ...flags.catalog];
+  return h("div", { class: "card-box" }, h("div", { class: flags.saved.length ? "warn" : "small" }, (flags.new ? "llama-server was changed. " : "") + flags.text),
+    list.length ? h("details", { open: flags.saved.length > 0 }, h("summary", { class: "muted small" }, `Settings this llama-server does not take (${list.length})`),
+      list.map((x) => h("div", { class: "muted small" }, x))) : "");
+}

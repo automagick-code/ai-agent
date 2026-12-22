@@ -5,7 +5,7 @@ import json
 import re
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, approvals, cards, chat, checks, closing, context_budget, errors, goals, gpu, items, lastsent, lessons, live, permissions, projects, promptbuild, roles,
+from core import (agent_loop, agent_tools, approvals, cards, chat, checks, closing, context_budget, errors, goals, gpu, items, lastsent, lessons, live, mcp, permissions, projects, promptbuild, roles,
                   runlog, runner, sheet, shell, steer, summarize, tasktree, toolkit, today, transcript, undo, unsloth, usage)
 from core.code import tool as code_tool
 from core.longmode import wrap as longmode_wrap
@@ -43,6 +43,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     access = permissions.Access(app, chat_id)
     kit = toolkit.Coding(app.base, app.settings.load())
     specs = kit.tools(agent_tools.specs(access.modes, access.opt))
+    specs += mcp.for_chat(access)             # the tools of the MCP servers that are on
     ctx = usage.context_size(port) or app.server.status().get("ctx")
     if access.roots[0] == (Path.home() / "AgentWork").resolve():
         access.roots[0].mkdir(parents=True, exist_ok=True)
@@ -131,6 +132,8 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     if planned:                               # the tools as the model sees them: with a goal, and the plan's own
         plan = workplan.Plan(lt, app.base, [], specs, access.opt, lt.ask, chat_id, ctx)
         plan.changes = changes
+        plan.gate_of_tools = desk.gate
+        plan.ask_deep = closing.deep_asker(port)
         specs, execute, fit = plan.specs(specs), plan.execute(execute), plan.fit(fit)
         unfinished, must_finish, open_fix = None, False, None
     saved = transcript.load(app.base, chat_id, messages) if specs and chat_id and messages \
@@ -143,7 +146,8 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         first = transcript.tools(app.base, chat_id)
         names = lambda rows: {x["function"]["name"] for x in rows} - {"make_tasks"}
         if first and names(first) == names(specs) and ("make_tasks" in json.dumps(first) or "make_tasks" not in json.dumps(specs)):
-            specs = first           # same tools, older wording: the start of the prompt stays as it was until a cut
+            shape = lambda rows: {x["function"]["name"]: x["function"]["parameters"] for x in rows if mcp.looks_mcp(x["function"]["name"])}
+            specs = first if shape(first) == shape(specs) else specs           # same tools, older wording: the start of the prompt stays as it was until a cut
     if lt:
         lt.fresh_system = (roles.render(app) + "\n" + lessons.note(app.base, None, lt.project_id or 0, always) + known).strip()
     messages = ([{"role": "system", "content": system}] if system else []) + messages

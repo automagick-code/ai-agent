@@ -77,6 +77,13 @@ GROUPS = [
         _t("run.env", "Environment variables", "One per line: NAME=value. Every command gets them. Only you change these; the model can set its own for one command, one tool or one recipe.", "", True),
         _t("run.path", "Added to PATH", "One folder per line.", "", True, ("folder",)),
     ]),
+    ("mcp", "MCP servers", [
+        _n("mcp.seconds", "Time limit of a call", "How long a tool of an MCP server may be silent. A server and a single tool can have their own limit (tab MCP). "
+           "A tool that reports progress may go on, up to the longest call.", 120, 1, 86400, "seconds"),
+        _n("mcp.most", "Longest call", "Even with progress, a call ends after this.", 1800, 10, 86400, "seconds"),
+        _n("mcp.start", "Time to start", "The first start can take long: npx and uvx download the program first.", 90, 5, 3600, "seconds"),
+        _n("mcp.words", "Description sent to the model", "Longer ones are cut; the whole text stays on the tool's card.", 400, 80, 4000, "characters"),
+    ]),
     ("keep", "Copies and undo", [
         _b("keep.watch", "Check files before and after commands", "Only around the agent's own commands: what they change can be undone. What you change yourself is not recorded.", True),
         _c("keep.delete", "Deleted files go to", "The app's trash keeps the folder structure and puts date and time in the name.", "trash",
@@ -168,6 +175,8 @@ def default(id_: str):
         return next((d for a, _l, _h, d in ACTS if a == part[1]), "yes")
     if part[0] == "file" and len(part) == 3:
         return next((d[WAYS.index(part[2])] for a, _l, _h, d in PLACES if a == part[1] and part[2] in WAYS), "yes")
+    if part[0] == "tool" and "__" in id_:       # a tool of an MCP server (see core/mcp): somebody else's program, so it asks until the user says otherwise
+        return "ask"
     return "on" if part[0] == "tool" else None
 
 

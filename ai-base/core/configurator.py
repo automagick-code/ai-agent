@@ -15,8 +15,8 @@ SAFE_IDS = {"batch_size", "ubatch_size", "kv_cache_type", "cache_prompt", "fit",
             "moe_cache_mib", "cpu_moe", "moe_cache_cpu_share", "load_mode", "lazy_mode", "override_tensor",
             "spec_default", "spec_type", "spec_draft_model", "spec_draft_ngl", "spec_draft_n_max",
             "spec_draft_n_min", "spec_ngram_mod_n_min", "spec_ngram_mod_n_max",
-            "temp", "top_k", "top_p", "min_p", "presence_penalty"}
-SAFE_EXTRA = {"--flash-attn", "--ple", "--n-cpu-moe", "--mlock", "--threads", "--swa-full", "--cache-ram",
+            "temp", "top_k", "top_p", "min_p", "presence_penalty", "repeat_penalty"}
+SAFE_EXTRA = {"--flash-attn", "--ple", "--n-cpu-moe", "--n-cpu-ffn", "--mlock", "--threads", "--swa-full", "--cache-ram",
               "--ctx-checkpoints", "--spec-draft-p-min", "--image-min-tokens", "--image-max-tokens",
               "--no-mmproj-offload", "--no-warmup", "--context-shift", "--no-context-shift"}
 FILE_FLAGS = {"--spec-draft-model", "-md", "--model-draft", "--ple"}     # value must be a file on this PC
@@ -44,6 +44,13 @@ def facts(model: dict, quant: dict) -> dict:
     info = model.get("info") or {}
     return {"vram_gb": round(gpu.total_mib() / 1024, 1), "ram_gb": round(ram_gb()), "model_gb": quant.get("size_gb"),
             "arch": info.get("architecture"), "moe": bool(info.get("moe")), "max_ctx": info.get("context_length")}
+
+
+def _number(text: str) -> float | None:
+    try:
+        return float(text)
+    except ValueError:
+        return None
 
 
 def known_flags() -> set[str]:
@@ -153,7 +160,8 @@ def check(ideas: list[dict], entries: list[dict], files: list[str], saved: dict,
             text = ("on" if value else "off") if isinstance(value, bool) else str(value)
             default = str(entry.get("default_text", "")).split(" ")[0].lower()
             current = saved.get(entry["id"])
-            if current == value or (current is None and text.lower() == default):
+            same = text.lower() == default or (entry["type"] in ("int", "float") and _number(text) == _number(default) is not None)
+            if current == value or (current is None and same):
                 continue
             item.update(key=entry["id"], label=entry["label"], value=value, shown=text, kind="setting")
         else:

@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Iterator
 
-from . import approvals, errors, help_request, lastsent, live, usage
+from . import approvals, errors, help_request, lastsent, live, textcalls, usage
 from .policy import NotRun
 
 MAX_REPEATS = 3     # the same failing call or error this many times = stuck
@@ -17,6 +17,7 @@ MAX_SAME = 5        # the same call giving the same answer this many times = goi
 MAX_NUDGES = 3      # reminders in a row with nothing new done
 MAX_TOTAL_NUDGES = 12
 CHANGES = {"write_file", "edit_file", "delete"}
+MAX_TEXT_CALLS = 3  # tool calls written as text: told so at most this many times in a row
 MAX_SAME_REMINDER = 2   # the same list of open tasks is pointed out at most twice
 
 
@@ -94,6 +95,14 @@ def stuck(messages: list, call: dict, error: str) -> str:
             "```text\n" + text + "\n```")
 
 
+def _facts(fit) -> str:
+    """Plan mode: what is open and what the app knows, when the loop ends the reply itself."""
+    try:
+        return fit.stopped() if getattr(fit, "stopped", None) else ""
+    except Exception:
+        return ""
+
+
 def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], str],
         max_tokens: int | None = None, gate: Callable | None = None, ctx: int | None = None,
         fit: Callable | None = None, unfinished: Callable[[], str] | None = None,
@@ -112,7 +121,8 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
     told, told_times = "", 0
     same: dict[tuple, int] = {}
     watch = errors.Watch(open_fix, quiet=quiet)
-    text = ""
+    text, written = "", 0
+    known = {s["function"]["name"] for s in specs}
     while True:     # no round limit: long jobs run until done, stopped by the user, or stuck
         if inbox:
             messages += inbox.take()        # what the user sent while we were working
@@ -135,13 +145,19 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
         calls: dict = {}
         lastsent.save(body)
         gap, text = bool(text), ""          # gap: it wrote something before the last tool step
+        offered = [s["function"]["name"] for s in specs]
+        known |= set(offered)
+        screen = textcalls.Screen(known)    # tool calls written as text are not shown (12-21)
         reply = _turn(port, body, calls)
         for event in reply:
             if event["type"] == "content":
+                text += event["text"]
+                event = dict(event, text=screen.feed(event["text"]))
+                if not event["text"]:
+                    continue
                 if gap and event["text"].strip():
                     gap = False
                     yield {"type": "content", "text": "\n\n"}   # keep "done.Next" from running together
-                text += event["text"]
             yield dict(event, ctx=ctx) if event["type"] == "usage" else event
             if inbox and inbox.waiting() and not calls:   # start again with the note (never mid tool request)
                 break
@@ -151,7 +167,23 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 messages.append({"role": "assistant", "content": text})
             yield {"type": "content", "text": "\n\n"}
             continue                        # any half-asked tool is dropped, not run
-        if not calls and checks:
+        shown = screen.rest()
+        attempts, shown = textcalls.find(shown, known) if shown else ([], "")
+        if shown.strip():
+            if gap:
+                gap = False
+                yield {"type": "content", "text": "\n\n"}
+            yield {"type": "content", "text": shown}
+        if calls:
+            written = 0
+        elif attempts:
+            whole, text = text, textcalls.find(text, known)[1]
+            if written < MAX_TEXT_CALLS and not (inbox and getattr(inbox, "stopped", False)):
+                written += 1
+                messages += [{"role": "assistant", "content": whole}, {"role": "user", "content": textcalls.say(attempts, offered)}]
+                text = ""
+                continue
+        if not calls and checks and not (getattr(fit, "busy", None) and fit.busy()):   # open steps: the plan runs the tests itself
             wrong = yield from checks.finish()
             if wrong:
                 messages += [{"role": "assistant", "content": text}, {"role": "user", "content": wrong}]
@@ -230,6 +262,8 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
             fault = not ok and not errors.harmless(c["name"], args, result)
             shown = result
             if desk:
+                if rebuild:                    # the app's own runs are calls too: the same number in the answer and in the note (12-21)
+                    desk.number = sum(1 for m in messages if m.get("role") == "tool")
                 shown = desk.label(c["name"], args, ok, result)
                 learned = yield from live.call("Thinking about what went wrong before", desk.after, c["name"], args, ok, result, fault)
                 if learned:
@@ -240,7 +274,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
             same[again] = same.get(again, 0) + 1
             if not fault and same[again] >= MAX_SAME:
                 yield {"type": "content", "text": f"\n\nI stopped: I was repeating {c['name']} and getting the same answer. "
-                       "Tell me what to change."}
+                       "Tell me what to change." + _facts(fit)}
                 return
             if c["name"] == "ask_for_help" and ok:
                 yield {"type": "content", "text": result}
@@ -256,7 +290,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 for key in keys:
                     failures[key] = failures.get(key, 0) + 1
                 if give_up or max(failures[key] for key in keys) >= MAX_REPEATS:
-                    yield {"type": "content", "text": "\n\n" + stuck(messages, c, result)}
+                    yield {"type": "content", "text": "\n\n" + stuck(messages, c, result) + _facts(fit)}
                     return
         messages += watch.messages()
         stock = getattr(fit, "stock", None)

@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/model_settings.css">
 <link rel="stylesheet" href="/static/panel.css">
+<link rel="stylesheet" href="/static/pieces.css">
 </head>
 <body>
 <div id="offline" class="offline hidden">The app has stopped. You can close this window.</div>
@@ -34,6 +35,7 @@
         <button class="nav-item" data-view="chat-settings">Roles &amp; prompts</button>
         <button class="nav-item" data-view="memory">Memory</button>
         <button class="nav-item" data-view="tools">Tools</button>
+        <button class="nav-item" data-view="pieces">Pieces</button>
         <button class="nav-item" data-view="settings">App</button>
       </nav>
     </div>
@@ -136,6 +138,8 @@
             <small id="setServerHint"></small></label>
           <div class="row"><button class="btn primary" type="submit">Save</button><span id="settingsMsg" class="muted"></span></div>
         </form>
+        <h1>Speed</h1>
+        <div id="speedBox"></div>
       </div>
     </section>
 
@@ -188,6 +192,14 @@
 
     <section id="view-tools" class="view hidden scroll">
       <div class="page">
+      </div>
+    </section>
+
+    <section id="view-pieces" class="view hidden">
+      <div class="pz">
+        <aside id="pzList" class="pz-list" aria-label="The pieces"></aside>
+        <div id="pzMain" class="pz-main"></div>
+        <div id="pzLive" class="pz-live" aria-live="polite"></div>
       </div>
     </section>
 

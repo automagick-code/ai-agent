@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 _SECRET_NAME = re.compile(r"^(\.env(\..+)?|.*\.(pem|pfx|p12|ppk|kdbx|key)|id_(rsa|dsa|ecdsa|ed25519)|\.git-credentials|\.netrc|_netrc|\.pgpass"
-                          r"|credentials(\.json|\.xml|\.ini)?|secrets?\.(json|ya?ml|toml|ini|txt)|login data|cookies|key[34]\.db|logins\.json"
+                          r"|mcp\.json|credentials(\.json|\.xml|\.ini)?|secrets?\.(json|ya?ml|toml|ini|txt)|login data|cookies|key[34]\.db|logins\.json"
                           r"|web data|local state)$", re.I)
 _NOT_SECRET = re.compile(r"\.(example|sample|template|dist)$", re.I)
 _SECRET_FOLDER = re.compile(r"/(\.ssh|\.gnupg|\.aws|\.azure|\.kube|microsoft/(credentials|protect|vault))(/|$)", re.I)

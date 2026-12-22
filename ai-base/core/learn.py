@@ -121,7 +121,7 @@ class Learner:
                 return ""
         from . import toolbox
         try:
-            return "Learned: " + toolbox.change(self.base, self.opt, call, self.project_id, self.folder, args, failed=[a.get("command") for _n, a, _e in rows if a.get("command")])
+            return "Learned: " + toolbox.change(self.base, self.opt, call, self.project_id, self.folder, args, failed=[t for _n, a, _e in rows for t in cards.texts(tool, a) if t])
         except cards.Later:
             number = held.add(self.base, self.chat, "tool", call, f"Wants to keep what it learned about {tool}: {why}", json.dumps(call, ensure_ascii=False)[:800])
             return f"What you learned is on the user's list (number {number})."

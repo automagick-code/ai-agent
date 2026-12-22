@@ -6,9 +6,10 @@ import re
 
 from agent_memory import db, events, tasks
 
-from .. import ageing, alike, context_budget, errors, items, keeping, memo, projects, recall, steer, tasktree, toolkit
+from ..pieces import compose
+from .. import ageing, alike, context_budget, errors, items, keeping, memo, projects, recall, steer, tasktree, toolkit, mcp
 from ..policy import NotRun
-from . import board, claims, driver, jobs, figures, keep, kinds, planner, proof, rails, recipes, store, view, workings
+from . import before, board, claims, driver, followup, jobs, figures, keep, kinds, planner, proof, rails, recipes, store, view, workings
 
 NUDGES = 2              # reminders in a row with nothing new done
 KEEP_ON = re.compile(r"\b(?:shall|should|can|may) i\b[^?]{0,30}\b(?:continue|proceed|go on|go ahead|start|carry on|keep going)\b|\b(?:want|like) me to\b[^?]{0,15}\b(?:continue|proceed|go on|go ahead|start|carry on|keep going)\b", re.I)
@@ -57,6 +58,7 @@ class Plan(driver.Driver):
     def __init__(self, lt, base, history: list, specs: list, opt, ask=None, chat: str = "", ctx: int | None = None) -> None:
         self.lt, self.base, self.history, self.opt, self.ask, self.chat, self.ctx = lt, base, history, opt, ask, chat, ctx
         self.tools = {s["function"]["name"] for s in specs}
+        self._follows: dict | None = None                               # the job before this message in the same chat, when the message speaks of it
         self.message, self.mine, self.extra = "", False, ""            # extra: one line for the note, such as "Saved as #91"
         self.nudged, self.lied, self.tail, self._force = 0, 0, "", ""
         self.start = 0
@@ -110,12 +112,19 @@ class Plan(driver.Driver):
         if open_job is not None:
             step = next((s for s in store.steps(open_job) if not s["done"]), None)
             waiting = bool(step and step["kind"] == "ask") or db.get_setting(f"asked:{self.chat}") == str(open_job)
+        earlier = followup.last(self.chat) if self.driver and word not in GO_ON else None
+        if earlier and followup.wants_back(message) and before.rows(earlier["goal"]):
+            followup.drop_open(earlier["goal"], "the user took it back")
+            return self._follow(message, earlier, "putback")
+        if waiting and self.driver and followup.own_question(message, jobs.classify):
+            waiting = False                           # 12-21: a question of its own while the app waited: answered first, "continue" goes on
         db.set_setting(f"asked:{self.chat}", "")
         if open_job is not None and (word in GO_ON or self.lt.carry_on() or projects.GO_ON.search(message[:200]) or waiting):
             if self.lt.goal_id != open_job:
                 self.lt.resume(open_job)
                 self.lt.on_new_goal(open_job)
             self.mine = True
+            self._follows = self._dstate().get("follows") if self.driver else None
             with db.conn() as c:
                 c.execute("UPDATE wp_jobs SET chat=? WHERE goal_id=?", (self.chat, open_job))
             step = self.now()
@@ -124,14 +133,34 @@ class Plan(driver.Driver):
                 tasktree.advance(self.lt.goal_id)
             elif waiting:                             # 12-20 ("yes" is a go-on word and the answer): the app had closed the ask step already; the reply belongs to it
                 self._reply(open_job, message)
-            if word not in GO_ON and planner.needed(message):
+            if self.driver and word not in GO_ON and self._dstate().get("flow") not in ("app", "communicate", "") and not self._dstate().get("draft"):
+                self._more_asks(message)
+            elif word not in GO_ON and planner.needed(message):
                 self._plan(message, self.steps())
             return board.plan(self.steps(), self.now())
-        if planner.needed(message) or (self.driver and (jobs.classify(message) or (self.ask and jobs.about_files(message)))):   # a known job is worth its flow, however short the message
+        if earlier and not compose.maker(message) and not compose.named(message, self.base) and not re.match(r"^\s*in\s+\S*[\\/]", message, re.I) and followup.refers(message):
+            flow = jobs.classify(message) or (jobs.pick(self.ask, message, earlier=earlier["message"]) if self.ask else "")
+            if not flow and followup.corrects(message) and earlier["files"]:
+                flow = "change"
+            if flow and flow != "app":
+                if followup.corrects(message):
+                    followup.drop_open(earlier["goal"], "the user changed the request")
+                return self._follow(message, earlier, flow)
+        if earlier and open_job is not None and followup.corrects(message) and jobs.classify(message):
+            followup.drop_open(open_job, "the user asked for something else instead")
+        if planner.needed(message) or (self.driver and (compose.maker(message) or compose.named(message, self.base) or jobs.classify(message) or (self.ask and jobs.about_files(message)))):   # a known job is worth its flow, however short the message
             self._open()
             self._plan(message, [])
             return board.plan(self.steps(), self.now()) if self.steps() else ""
         return ""
+
+    def _follow(self, message: str, earlier: dict, flow: str) -> str:
+        """A follow-up is a job of its own, in the same place, and the note says what it speaks of."""
+        self._follows = {k: earlier[k] for k in ("goal", "message", "files")}
+        self._open()
+        if not self._flow_plan(message, flow):
+            self._plan(message, [])
+        return board.plan(self.steps(), self.now())
 
     def _recipe(self, message: str) -> str | None:
         """Save / list recipes: the app does it, the model only tells the user. None = not about recipes."""
@@ -193,6 +222,9 @@ class Plan(driver.Driver):
                 rows = planner.make(self.ask, message, self.allowed(), self._project(), [s for s in have if not s["done"]])
             except Exception:                  # no plan from the model: the first tool call makes a step
                 rows = []
+        if self.driver and not have and rows:
+            self._own_plan(message, rows)             # 12-21: the no-match path is driven like the jobs
+            rows = []
         for kind, what in rows:
             store.add(self.lt.goal_id, kind, what)
         tasktree.advance(self.lt.goal_id)
@@ -225,6 +257,8 @@ class Plan(driver.Driver):
             goal = " ".join(str(args.pop("goal", "") or "").split())
             if self.driver and name in driver.OWN:
                 return {"done": self._done, "stuck": self._stuck, "project_command": self._project_command, "look": self._look, "table": self._table}[name](args)
+            if self.driver:
+                self._before_file(name, args)
             if self.driver and name == "read_file" and self._full_path(str(args.get("path") or ""), folder=True):
                 return self._look({"names": [str(args.get("path"))]})   # a folder: its files (the error named list_folder, not offered here)
             if self.driver and name == "run_command" and self.now() and self.now()["kind"] == "write":
@@ -258,7 +292,7 @@ class Plan(driver.Driver):
                 return getattr(self, "_" + name)(args)
             if name == "memory":
                 return self._memory(args, run)
-            if name not in kinds.WORK or (name == "tool" and str(args.get("op") or "find") in ("find", "look", "undo", "change")):
+            if (name not in kinds.WORK and not mcp.looks_mcp(name)) or (name == "tool" and str(args.get("op") or "find") in ("find", "look", "undo", "change")):
                 return run(name, args)
             return self._work(name, args, goal, run)
         return call
@@ -1015,7 +1049,8 @@ class Plan(driver.Driver):
             except Exception:                         # looking on must never stop the work
                 pass
             return sent
-        build.force, build.ending, build.rule = self.force, self.ending, "plan"
+        build.force, build.ending, build.rule, build.stopped = self.force, self.ending, "plan", self.stopped
+        build.busy = lambda: bool(self.driver and self.mine and self.now())
         return build
 
     def _short(self) -> frozenset:

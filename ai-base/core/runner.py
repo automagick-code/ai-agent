@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from . import agent_tools, cards, errors, important, learn, policy, recipes, shell, textfile, toolbox, undo, watch
+from . import agent_tools, cards, errors, important, learn, mcp, policy, recipes, shell, textfile, toolbox, undo, watch
 from .policy import NotRun
 
 _ran: dict[str, dict] = {}           # chat -> command -> what happened then
@@ -58,6 +58,8 @@ class Runner:
                 verdict.add("ask", f"use its own tool {args.get('name') or ''}", str((call or args).get("command") or args)[:800])
                 return policy.settle(self.access, name, args, verdict)
             return question
+        if mcp.owns(self.base, name):
+            return mcp.gate(self.access, name, args)
         return agent_tools.gate(self.access, name, self.prepare(name, args)[0])
 
     # ---------- the call ----------
@@ -74,6 +76,8 @@ class Runner:
             return said
         if name == "undo":
             return self._undo(args)
+        if mcp.owns(self.base, name):
+            return mcp.call(self.base, name, args, self.opt, self.project())
         if name == "delete":
             path = self.access.writable(args["path"])
             self.changes.step(f"delete {textfile.short(self.access, path)}")

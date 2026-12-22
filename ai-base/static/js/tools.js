@@ -4,8 +4,9 @@ import { api, h } from "./api.js";
 import { openCard, addForm } from "./tools_card.js";
 import { listTab, trashTab, projectTab, resultsTab } from "./tools_lists.js";
 import { benchTab } from "./tools_bench.js";
+import { mcpTab, forgetMcp } from "./tools_mcp.js";
 
-const TABS = [["rules", "Permissions"], ["tools", "Tools"], ["settings", "Settings"], ["list", "My list"], ["trash", "Trash"], ["projects", "Project sheets"], ["results", "Results"], ["bench", "Bench"]];
+const TABS = [["rules", "Permissions"], ["tools", "Tools"], ["mcp", "MCP"], ["settings", "Settings"], ["list", "My list"], ["trash", "Trash"], ["projects", "Project sheets"], ["results", "Results"], ["bench", "Bench"]];
 const GROUPS = [["read", "Reading and searching"], ["change", "Changing files"], ["delete", "Deleting"], ["run", "Commands and programs"], ["web", "Web"]];
 const MODES = [["allow", "On"], ["ask", "Ask"], ["off", "Off"]];
 let tab = "rules", data = null, old = null, said = "", bad = false, cmds = null;
@@ -13,6 +14,7 @@ let tab = "rules", data = null, old = null, said = "", bad = false, cmds = null;
 export function init() {}
 
 export async function onShow() {
+  forgetMcp();
   try { [data, old] = await Promise.all([api("/api/tools"), api("/api/agent/options")]); said = ""; bad = false; } catch (e) { said = e.message; bad = true; }
   api("/api/project-commands").then((d) => { cmds = d.projects; draw(); }).catch(() => {});
   draw();
@@ -170,7 +172,7 @@ function draw() {
   const tabs = h("div", { class: "pill-group tools-tabs" }, TABS.map(([id, label]) => h("button", { type: "button", class: "pill" + (id === tab ? " selected" : ""),
     onclick: () => { const changed = tab !== id; tab = id; said = ""; draw(); if (changed) box.scrollTop = 0; } }, id === "list" && open ? `${label} (${open})` : label)));
   const body = { rules: rulesTab, tools: toolsTab, settings: settingsTab, list: () => listTab(data.held, (held) => { data.held = held; draw(); }, tell),
-    trash: () => trashTab(tell), projects: () => projectTab(tell), results: () => resultsTab(tell), bench: () => benchTab(draw, tell) }[tab]();
+    trash: () => trashTab(tell), projects: () => projectTab(tell), results: () => resultsTab(tell), bench: () => benchTab(draw, tell), mcp: () => mcpTab(draw, tell, pills) }[tab]();
   page().replaceChildren(tabs, note, ...[body].flat());
   box.scrollTop = top;
 }

@@ -16,7 +16,7 @@ if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 
 from core.app import App  # noqa: E402
-from core import fixups  # noqa: E402
+from core import fixups, mcp  # noqa: E402
 from web.server import make_server  # noqa: E402
 from web.api_control import autoload  # noqa: E402
 
@@ -117,6 +117,7 @@ def main() -> None:
     finally:
         port = srv.server_address[1]
         srv.server_close()                # free the port, so a restarted copy can take it
+        mcp.stop_all()
         app.server.stop()                 # unload the model before a new copy loads one
         if app.restart:
             logging.info("restarting on port %s", port)

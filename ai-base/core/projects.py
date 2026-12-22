@@ -128,6 +128,9 @@ def choose(job, message: str) -> None:
     """Asked when a chat has no project yet. Sets job.project_id, may resume an open job, may leave a hint.
     A file or folder named in the message settles the project; the model is then only asked about open jobs."""
     sure_of = named_in(message)
+    if sure_of and not (job.carry_on() or GO_ON.search(str(message)[:300])):
+        job.project_id = sure_of              # 12-21: its folder is named and it is a job of its own: nothing to ask
+        return
     if sure_of:
         _ask(job, message)
         chosen = of_goal(job.goal_id) if job.continuing else None

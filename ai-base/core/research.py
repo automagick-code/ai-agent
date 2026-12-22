@@ -51,8 +51,8 @@ def gather(repo: str, helpers: list[str], read: Callable = agent_web.fetch,
     return pages
 
 
-def ask_model(port: int, user: str) -> str:
-    body = {"messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
+def ask_model(port: int, user: str, system: str = SYSTEM) -> str:
+    body = {"messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "max_tokens": 1500, "temperature": 0.1, "stream": False,
             "chat_template_kwargs": {"enable_thinking": False}}
     request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(),

@@ -48,8 +48,8 @@ def _finish(path: Path, req: dict, outcome: str) -> None:
 
 def busy(app) -> bool:
     """A bench or probe runs, or requests wait in the inbox: the app must not quit for a missing window."""
-    from web import api_bench, api_probe
-    if api_bench._state.get("running") or api_probe._state.get("running"):
+    from web import api_bench, api_probe, api_speed
+    if api_bench._state.get("running") or api_probe._state.get("running") or api_speed.busy(app):
         return True
     try:
         return any(p.suffix == ".json" and p.name != "status.json" for p in folder(app).iterdir())
@@ -59,7 +59,7 @@ def busy(app) -> bool:
 
 def step(app) -> str:
     """One look at the inbox: takes the first request if it can run now. Returns what happened (for tests and the log)."""
-    from web import api_bench, api_control, api_probe
+    from web import api_bench, api_control, api_probe, api_speed
     box = folder(app)
     box.mkdir(parents=True, exist_ok=True)
     try:
@@ -78,9 +78,12 @@ def step(app) -> str:
             busy = bool(api_bench._state.get("running") or api_probe._state.get("running"))
             api_bench._state["stop"] = True
             api_probe._state["stop"] = True
+            if api_speed.busy(app):
+                busy = True
+                api_speed.tuner(app).cancel()
             _finish(path, req, "stopping the run (it ends within a few minutes)" if busy else "nothing was running")
             return "stop"
-    if api_bench._state.get("running") or api_probe._state.get("running"):
+    if api_bench._state.get("running") or api_probe._state.get("running") or api_speed.busy(app):
         return "busy"
     path = waiting[0]
     try:
@@ -113,6 +116,20 @@ def step(app) -> str:
         except ValueError as exc:
             _finish(path, req, f"refused: {exc}")
             return "refused"
+    if what == "speed":                               # 12-21: the quick speed test (logs/speed/speed_<n>.md)
+        try:
+            sid = api_speed.start_quick(app, str(req.get("quant") or ""), req.get("ctx") or "", str(req.get("kv") or ""))
+            _finish(path, req, f"started: speed test {sid}")
+            return "speed"
+        except ValueError as exc:
+            _finish(path, req, f"refused: {exc}")
+            return "refused"
+    if what == "compose":                             # 12-21: can the model put puzzle pieces together? Nothing is run (tasks/compose_try.py)
+        if app.server.status().get("state") != "ready":
+            return "waiting for the model"
+        from tasks import compose_try
+        _finish(path, req, "started: " + compose_try.start(app, req))
+        return "compose"
     if what == "forget_memories":                     # 12-20 user: delete the old memories, keep the listed ones (Claude's cleanup)
         try:
             _finish(path, req, forget_memories(app, req))

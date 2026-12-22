@@ -77,3 +77,12 @@ details.tree > summary { cursor: pointer; padding: 4px 0; font-weight: 600; over
 .mem-item { flex-wrap: wrap; justify-content: flex-start; align-items: baseline; }
 .mem-item > span { flex: none; }
 .mem-item > span.mem-text { flex: 1 1 40%; }
+
+/* Tools page, tab MCP */
+.mcp-add textarea, .mcp-field textarea, .mcp-field input { width: 100%; box-sizing: border-box; }
+.mcp-field { display: block; margin: 6px 0; }
+.mcp-server pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; }
+.mcp-server code { overflow-wrap: anywhere; }
+.mcp-error { white-space: pre-wrap; overflow-wrap: anywhere; }
+.mcp-state.ok { color: var(--v-set); }
+.mcp-state.bad { color: var(--warn); }
