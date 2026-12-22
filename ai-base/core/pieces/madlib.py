@@ -46,6 +46,7 @@ _WORDS = [(r"\b(delet\w*|remov(e|es|ing)|eras\w*|wip(e|es|ing)|uninstall\w*|empt
           (r"\b(buy|buys|order(s|ing)? (it|one|them|the)|pay|pays|purchase\w*|subscri\w*|checkout|check out)\b", "spends money"),
           (r"\b(send|sends|sending|post(s|ing)? (it|the|a|to)|publish\w*|repl(y|ies) to|submit\w*)\b", "sends or posts something"),
           (r"\b(install\w*)\b", "installs something"),
+          (r"\b(curl|wget|iex|invoke-\w+|bash|sh)\b|https?://\S+\.(sh|ps1|exe|bat|py)\b|\breadme\b", "runs something from outside"),
           (r"\b(router|dns settings?|firewall|registry|bios|firmware|driver)\b", "changes a setting or a device")]
 
 
@@ -174,7 +175,7 @@ def risks(row: dict) -> list[str]:
     if row["set"] == "make" and re.search(r"\b(router|wi-?fi|phone|tv|firewall|registry)\b", str(row.get("where")), re.I):
         out.add("changes a setting or a device")
     if row["set"] in ("run", "keep_watch") and row.get("job") != "stop":
-        out |= {kind for pattern, kind in _WORDS if re.search(pattern, str(row.get("what")), re.I)}
+        out |= {kind for pattern, kind in _WORDS if re.search(pattern, f"{row.get('what')} {row.get('with_what') or ''}", re.I)}
     return sorted(out)
 
 
@@ -188,7 +189,7 @@ def steps(row: dict) -> list[str]:
     name, what, out = row["set"], str(row.get("what") or ""), []
     risky = risks(row)
     show = [t for k, t in (("deletes something", "exactly what goes, how much it is, and that it can not be undone"), ("spends money", "how much, to whom, and whether the account or shop is the known one"),
-                           ("sends or posts something", "the whole text and who gets it"), ("changes a setting or a device", "what it is now and what it will be"), ("installs something", "from where, how big, what for")) if k in risky]
+                           ("sends or posts something", "the whole text and who gets it"), ("changes a setting or a device", "what it is now and what it will be"), ("installs something", "from where, how big, what for"), ("runs something from outside", "where it comes from and what it does, read before it runs")) if k in risky]
     yes = [f"ASK: may I do this? It {' and '.join(risky)}: {what}. Shown: {'; '.join(show)}"] if risky else []
     if name == "find_out":
         where = row.get("look_in") or []
