@@ -27,10 +27,14 @@ def from_schema(name: str, about: str, schema: dict, careful: bool = False) -> d
 
 def mcp_pieces(base) -> dict[str, dict]:
     from .. import mcp
-    out = {}
+    from . import knowhow
+    out, know = {}, knowhow.load(base)
     for spec in mcp.pack_specs(base):
         f = spec["function"]
         out[f["name"]] = from_schema(f["name"], f.get("description", ""), f.get("parameters") or {})
+        note = (know.get(f["name"]) or {}).get("note")
+        if note:
+            out[f["name"]]["about"] = (out[f["name"]]["about"].rstrip(". ") + ". " + note)[:400]
     return out
 
 

@@ -17,7 +17,7 @@ from pathlib import Path
 from ..workplan import jobs, kinds
 from .types import TYPES
 
-APP_STEPS = ("tests", "reset", "made", "sources", "try_tool", "save_piece", "draft_workflow")
+APP_STEPS = ("tests", "reset", "made", "sources", "try_tool", "save_piece", "draft_workflow", "propose_knowhow", "try_knowhow", "draft_project", "save_project", "deep_research")
 FAILS = ("next", "repair", "ask", "stop")
 WHAT = {"type": "text", "about": "what exactly, in words"}
 
@@ -72,6 +72,8 @@ BUILT_IN["build_and_test"] = _flow("Build or change something in code, with test
     {"use": "run_tests"}, {"loop": [{"use": "change_files", "what": "what the last test run shows is still wrong (nothing if all is well): {what}"}, {"use": "run_tests"}], "until": "passed", "max": 3, "detour": [{"use": "bug_hunt", "what": "{what}"}]}])
 BUILT_IN["research_and_decide"] = _flow("Research a question on the web properly, check the facts, and come to a decision with reasons.", "choice", [
     {"use": "search_web", "what": "{what}"}, {"use": "check_facts", "what": "{what}"}, {"use": "choose", "what": "{what}"}])
+BUILT_IN["deep_research"] = {"about": "Research one subject in depth on the web: many pages, official docs and source first, every claim checked, a report with a source list (also into a file). Takes 20 to 60 "
+                             "minutes: only when the user asks for depth (deep, thorough, everything about, a report).", "in": {"what": WHAT}, "out": "facts", "do": {"app": "deep_research"}}
 BUILT_IN["build_in_parts"] = _flow("Build something big: split it into parts, build and test each one, then test everything.", "passed", [
     {"use": "list_parts", "what": "{what}"}, {"each": [{"use": "build_and_test", "what": "{item}"}], "max": 10}, {"use": "run_tests"}])
 def _app(about, app, out, **more):
@@ -79,15 +81,18 @@ def _app(about, app, out, **more):
 
 
 BUILT_IN.update({
-    "describe_tool": _step("Describe a new tool in fixed lines, so the app can try and save it.", "decide", "Describe the tool for: {what}. In done's answer exactly these lines: name: (short_name) | about: | "
-                           "command: (whole command line, {{blanks}} for what differs) | input BLANK: (what goes in) | example BLANK: (a real value to try now) | works when: (words of a good output, or: "
-                           "file BLANK) | gives: output, file or changed | seconds:", "text", {"rests_on": _use("text", "how the program is called")}),
+    "describe_tool": _step("Describe a new tool in fixed lines, so the app can try and save it.", "decide", "Describe the new tool in the fixed lines shown below: {what}", "text",
+                           {"rests_on": _use("text", "how the program is called")}),
     "try_tool": _app("The app tries the described tool with its example.", "try_tool", "passed"),
     "save_piece": _app("The app saves the new piece after the user's yes.", "save_piece", "text"),
+    "propose_knowhow": _app("The app and the model work out what each imported command needs before it and after it.", "propose_knowhow", "text"),
+    "try_knowhow": _app("The app tries the harmless commands in that order and keeps what works.", "try_knowhow", "text"),
+    "draft_project": _app("The app and the model lay out a project: goal, folder, steps.", "draft_project", "text"),
+    "save_project": _app("The app makes the project after the user's yes.", "save_project", "text"),
     "draft_workflow": _app("The app and the model lay the pieces for a new workflow.", "draft_workflow", "text"),
 })
 _SAVE = [{"use": "ask_user", "what": "show the new piece as it stands under THE DRAFT and ask: save it?"}, {"use": "save_piece"}]
-_TRY = {"loop": [{"use": "describe_tool", "what": "{what}. Put right what the last try showed"}, {"use": "try_tool"}], "until": "passed", "max": 3,
+_TRY = {"loop": [{"use": "describe_tool", "what": "put right what the last try showed. The tool: {what}"}, {"use": "try_tool"}], "until": "passed", "max": 3,
         "detour": [{"use": "search_web", "what": "how this program is called from the command line, with examples: {what}"}]}
 BUILT_IN["make_tool"] = _flow("Make a new tool for the app itself from a program that is on this PC (its command line), tried and saved as a piece.", "text", [
     {"use": "run_script", "what": "show how the program is called (its own help, like --help or /?), to make a tool for: {what}"},
@@ -95,12 +100,18 @@ BUILT_IN["make_tool"] = _flow("Make a new tool for the app itself from a program
 BUILT_IN["make_tool_from_script"] = _flow("Make a new tool for the app itself by writing a small Python script, tried and saved as a piece.", "text", [
     {"use": "plan_work", "what": "a small Python script (standard library, values from the command line, prints what it did) for: {what}"},
     {"use": "write_file", "what": "the script for: {what}"}, {"use": "describe_tool", "what": "{what}"}, {"use": "try_tool"}, _TRY, *_SAVE])
+BUILT_IN["start_project"] = _flow("Start a project that goes on over several chats: a goal and a list of steps the app keeps and ticks.", "text", [
+    {"loop": [{"use": "draft_project"}, {"use": "ask_user", "what": "show the project as it stands under THE DRAFT and ask: start it like this, or what should change?"}], "until": "yes", "max": 4},
+    {"use": "save_project"}])
+BUILT_IN["learn_tools"] = _flow("Get to know imported tools (an MCP server) once: what each command needs before and after it, tried for real.", "text", [
+    {"use": "search_web", "what": "how the tools named here are used in practice: the order of the commands, what must be open or loaded first, common errors and time limits: {what}"},
+    {"use": "propose_knowhow"}, {"use": "ask_user", "what": "show the list under THE DRAFT and ask: may the app try exactly these calls now?"}, {"use": "try_knowhow"}])
 BUILT_IN["make_workflow"] = _flow("Make a new workflow for the app itself (or change one): pieces in a row, saved to use again.", "text", [
     {"loop": [{"use": "draft_workflow"}, {"use": "ask_user", "what": "show the workflow as it stands under THE DRAFT and ask: save it like this, or what should change?"}], "until": "yes", "max": 4},
     {"use": "save_piece"}])
 # whole jobs as pieces: what each gives
 JOB_OUT = {"fix": "changed", "feature": "changed", "change": "changed", "operate": "output", "analyze": "table", "answer": "text", "investigate": "places",
-           "create": "file", "research": "facts", "advise": "choice", "communicate": "text", "transform": "file"}
+           "create": "file", "research": "facts", "advise": "choice", "communicate": "text", "transform": "file", "app": "reply"}
 
 
 def _job_card(name: str) -> dict:

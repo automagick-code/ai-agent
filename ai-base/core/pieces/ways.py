@@ -80,7 +80,9 @@ def worked(way: dict, out: str, values: dict, root: str = "") -> str:
     if ok.get("not") and re.search(ok["not"], out, re.I):
         return f"its answer contains \"{re.search(ok['not'], out, re.I)[0][:80]}\", which means it failed"
     if ok.get("has") and not re.search(ok["has"], out, re.I):
-        return f"its answer does not contain what a good run shows ({ok['has'][:80]})"
+        wanted = re.findall(r"\(\?=\.\*(.*?)\)(?=\(|$)", ok["has"]) or [ok["has"]]
+        lost = [re.sub(r"\\(.)", r"\1", w) for w in wanted if not re.search(w, out, re.I)]
+        return "it ran, but its answer does not contain " + " and ".join(f'"{w[:80]}"' for w in lost) + " word for word, so the app cannot tell that it worked"
     if ok.get("file"):
         name = str(fill(ok["file"], values))
         path = Path(name) if Path(name).is_absolute() else Path(root or ".") / name

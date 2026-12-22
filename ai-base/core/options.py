@@ -62,6 +62,9 @@ GROUPS = [
            "The free services wait 3 seconds. One search at a time; a source that says 'too many requests' rests 10 minutes, then longer each time.", 8, 2, 120, "seconds"),
         _b("web.browser", "Hidden browser as search backup", "Separate from letting the model use a browser itself. When everything else is blocked, search (and read pages that need JavaScript) in a hidden Brave, or Edge or Chrome. "
            "It has its own profile in the app's folder: your logins and your own cookies are not used.", True),
+        _n("web.deep_pages", "Deep research: most pages", "Asked for depth (\"research X thoroughly\", \"everything about X\", a report), the app reads up to this many pages, part by part. Each page takes the model about a minute.", 30, 4, 200, "pages"),
+        _n("web.deep_minutes", "Deep research: longest time", "After this it stops reading and writes the report from what it has; the report says so.", 60, 5, 600, "minutes"),
+        _n("web.deep_rounds", "Deep research: extra rounds", "How often the model looks over what was found and names what is still missing.", 2, 0, 5, "rounds"),
         dict(_t("web.tavily", "Your Tavily key (optional)", "Free at tavily.com. With your own key the limits are yours instead of shared with everyone on your internet address. Tried first. "
                 "Kept in config/settings.json on this PC; the model never sees it.", ""), secret=True),
         dict(_t("web.brave", "Your Brave Search key (optional)", "From api-dashboard.search.brave.com. Tried right after Tavily.", ""), secret=True),
@@ -133,8 +136,11 @@ GROUPS = [
         _b("show.workings", "Show workings", "Before each model call, a line in the chat: prompt size, steps closed or added, memories put in, tool answers that left the prompt. "
            "The full prompt of each call is kept in config/prompts.", True),
         _b("plan.numbers", "Check numbers", "Numbers in a step's answer or in a file it writes must stand in a tool answer. Others are pointed out once.", True),
+        _c("plan.route", "Who picks the job", "The model looks at the request and picks a job or puts pieces together (a few seconds, up to half a minute when it is not obvious), or only the app's keywords decide (instant, but easily fooled by a word or a file name).", "model",
+           ("model", "The model"), ("rules", "Keywords only")),
         _c("plan.pick", "Before installing a program", "When a job must pick a program and install it: ask you first (it recommends one, says why, and what it left out), or pick and install by itself.", "ask",
            ("ask", "Ask me first"), ("install", "Pick and install")),
+        _n("plan.think", "Longest thought", "When the model thinks about one thing longer than this without doing anything, the app asks it to decide (its last thoughts are shown to it again). 22 is about 2 minutes. 0 = never.", 22, 0, 200, "thousand characters"),
         _n("plan.no", "How often it may be sent back", "A step without proof is sent back this often. After that it is closed as \"not verified\", so nothing can get stuck.", 2, 0, 10, "times"),
         _n("plan.raw", "Room for the current step", "When one step fills more than this much of the context, its oldest tool answers are put away. The model can look at them again.", 45, 10, 80, "%"),
         _n("plan.answer", "Length of a step's result", "What is kept of a finished step, besides the copied proof.", 3000, 300, 20000, "characters"),

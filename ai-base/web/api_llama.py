@@ -1,0 +1,79 @@
+"""App page, part "llama.cpp": the builds that are here, look for a newer one, get it, use it, go back."""
+from __future__ import annotations
+
+import threading
+
+from core import flagcheck, llama_builds
+
+_state = {"running": False, "text": "", "error": "", "done": "", "stop": False}
+_lock = threading.Lock()
+
+
+def _problems(app, exe: str) -> list[str]:
+    """Our saved settings against this build's own --help."""
+    from pathlib import Path
+    from web import api
+    try:
+        specs, _build = flagcheck.known([exe], str(Path(exe).parent), app.base / "config")
+        return flagcheck.check_saved(specs, api.ALL_CATALOG, app.model_config._data())
+    except Exception as exc:
+        return [f"(the settings could not be checked: {exc})"]
+
+
+def status(app, req):
+    with _lock:
+        now = {k: _state[k] for k in ("running", "text", "error", "done")}
+    return {**now, "builds": llama_builds.installed(app.base, app.server_path()), "sources": {k: v[1] for k, v in llama_builds.SOURCES.items()}}
+
+
+def look(app, req):
+    source = str(req["body"].get("source") or "official")
+    if source not in llama_builds.SOURCES:
+        raise ValueError("source is official or unsloth")
+    new = llama_builds.newest(source)
+    here = any(b["tag"] == new["tag"] and b["source"] == source for b in llama_builds.installed(app.base))
+    return {**new, "here": here, "mb": sum(f["size"] for f in new["files"]) // 1_000_000, "checked": all(f["sha256"] for f in new["files"])}
+
+
+def get(app, req):
+    source = str(req["body"].get("source") or "")
+    if source not in llama_builds.SOURCES:
+        raise ValueError("source is official or unsloth")
+    with _lock:
+        if _state["running"]:
+            raise ValueError("A download is running already.")
+        _state.update(running=True, text="Looking for the newest build", error="", done="", stop=False)
+
+    def work():
+        try:
+            build = llama_builds.install(app.base, llama_builds.newest(source), lambda t: _state.update(text=t), lambda: _state["stop"])
+            bad = _problems(app, build["exe"])
+            _state.update(done=f"{build['tag']} is here and starts. " + (f"{len(bad)} of your saved settings would not work with it: " + "; ".join(bad)[:600] if bad else "All your saved settings work with it.")
+                          + " It is not in use yet: press Use this.")
+        except Exception as exc:
+            _state.update(error=str(exc))
+        finally:
+            _state.update(running=False, text="")
+    threading.Thread(target=work, daemon=True).start()
+    return status(app, req)
+
+
+def stop(app, req):
+    _state["stop"] = True
+    return status(app, req)
+
+
+def use(app, req):
+    """Only a build of the list; the model is loaded again by the user (the running one goes on with the old build until then)."""
+    exe = str(req["body"].get("exe") or "")
+    build = next((b for b in llama_builds.installed(app.base) if b["exe"] == exe), None)
+    if not build:
+        raise ValueError("That build is not here.")
+    bad = _problems(app, exe)
+    if bad and req["body"].get("sure") is not True:
+        return {"ask": f"{len(bad)} of your saved settings do not work with {build['tag']}: " + "; ".join(bad)[:900]}
+    app.settings.update(server_path=exe)
+    return {"ok": True, "text": f"{build['tag']} is used from the next time a model is loaded. The old one stays here, so you can go back."}
+
+
+ROUTES = {("GET", "/api/llama"): status, ("POST", "/api/llama/look"): look, ("POST", "/api/llama/get"): get, ("POST", "/api/llama/stop"): stop, ("POST", "/api/llama/use"): use}

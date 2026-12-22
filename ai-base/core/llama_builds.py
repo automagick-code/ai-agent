@@ -1,0 +1,160 @@
+"""llama.cpp from inside the app: which builds are here, what is new, download one next to the others, check our saved settings against it, switch, go
+back. The official builds (ggml-org) and Unsloth's fork. Nothing is overwritten; nothing is switched without the user's click."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import urllib.error
+import urllib.request
+import zipfile
+from pathlib import Path
+
+SOURCES = {"official": ("ggml-org/llama.cpp", "the official build"), "unsloth": ("unslothai/llama.cpp", "Unsloth's build (their newest changes, sometimes before the official one)")}
+_QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+MAX_BYTES = 3_000_000_000
+
+
+def home(base) -> Path:
+    base = Path(base)
+    return next((p for p in (base.parent / "runtime", base / "runtime") if p.is_dir()), base.parent / "runtime")
+
+
+def exe_in(folder: Path) -> Path | None:
+    return next((p for n in ("llama-server.exe", "llama-server") for p in [*folder.glob(n), *folder.glob("*/" + n), *folder.glob("*/*/" + n)]), None)
+
+
+def installed(base, current: str = "") -> list[dict]:
+    """Every build in runtime/: its folder, name, source, whether it is the one in use."""
+    out, root = [], home(base)
+    for folder in sorted(root.glob("llama.cpp*")) if root.is_dir() else []:
+        exe = exe_in(folder) if folder.is_dir() else None
+        if not exe:
+            continue
+        info = {}
+        try:
+            info = json.loads((folder / "build.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            try:
+                hit = re.search(r"build `(b\d+)`", (folder / "RUNTIME_SOURCE.md").read_text(encoding="utf-8"))
+                info = {"tag": hit[1], "source": "official"} if hit else {}
+            except OSError:
+                pass
+        out.append({"folder": str(folder), "exe": str(exe), "tag": info.get("tag", "unknown"), "source": info.get("source", ""), "used": bool(current) and Path(current).resolve() == exe.resolve()})
+    return out
+
+
+def _get(url: str, headers=None):
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "local-agent", **(headers or {})}), timeout=60)
+
+
+def pick(assets: list[dict], cuda: str = "12") -> list[dict]:
+    """The files for Windows x64 with CUDA of one release: the program, and the CUDA runtime when it is a file of its own."""
+    def fits(a, runtime):
+        n = str(a.get("name") or "").lower()
+        return n.endswith(".zip") and "win" in n and "arm64" not in n and re.search(rf"cu(?:da)?[-_]?{cuda}(?:\.\d+)?(?!\d)", n) and n.startswith("cudart") == runtime
+    main = sorted((a for a in assets if fits(a, False)), key=lambda a: len(a["name"]))
+    extra = [a for a in assets if fits(a, True)]
+    if not main:
+        return []
+    version = re.search(r"cu(?:da)?[-_]?(\d+(?:\.\d+)?)", main[0]["name"].lower())
+    same = [a for a in extra if version and version[1] in a["name"]] or extra
+    return [main[0], *same[:1]]
+
+
+def newest(source: str, get=None) -> dict:
+    """{tag, date, files: [{name, url, size, sha256}], page}: the newest release that has the Windows CUDA files."""
+    repo = SOURCES[source][0]
+    try:
+        with (get or _get)(f"https://api.github.com/repos/{repo}/releases?per_page=15", {"Accept": "application/vnd.github+json"}) as r:
+            rows = json.loads(r.read())
+    except urllib.error.HTTPError as exc:
+        raise ValueError("GitHub does not answer right now (too many questions from this address?). Try again in an hour." if exc.code in (403, 429) else f"GitHub answered: HTTP {exc.code}") from exc
+    except OSError as exc:
+        raise ValueError(f"GitHub could not be reached: {exc}") from exc
+    for r in rows:
+        files = pick(r.get("assets") or [])
+        if files and not r.get("draft"):
+            return {"source": source, "tag": r["tag_name"], "date": str(r.get("published_at") or "")[:10], "page": r.get("html_url", ""),
+                    "files": [{"name": a["name"], "url": a["browser_download_url"], "size": int(a.get("size") or 0), "sha256": str(a.get("digest") or "").removeprefix("sha256:")} for a in files]}
+    raise ValueError(f"None of the last releases of {repo} has the Windows files for an NVIDIA card.")
+
+
+def _download(file: dict, to: Path, tell, stop, get=None) -> None:
+    if not re.match(r"https://github\.com/", file["url"]):
+        raise ValueError(f"Not from GitHub: {file['url']}")
+    seen, mark = 0, hashlib.sha256()
+    with (get or _get)(file["url"]) as r, to.open("wb") as out:
+        while True:
+            if stop():
+                raise ValueError("Stopped. Nothing was changed.")
+            part = r.read(1 << 20)
+            if not part:
+                break
+            seen += len(part)
+            if seen > MAX_BYTES:
+                raise ValueError(f"{file['name']} is far bigger than expected.")
+            mark.update(part)
+            out.write(part)
+            tell(f"Downloading {file['name']}: {seen // 1_000_000} of {file['size'] // 1_000_000} MB")
+    if file["size"] and seen != file["size"]:
+        raise ValueError(f"{file['name']} came only in part ({seen} of {file['size']} bytes). Try again.")
+    if file["sha256"] and mark.hexdigest() != file["sha256"]:
+        raise ValueError(f"{file['name']} is not the file GitHub lists (its fingerprint differs). It was thrown away.")
+
+
+def _unpack(zip_path: Path, to: Path) -> None:
+    with zipfile.ZipFile(zip_path) as z:
+        for name in z.namelist():                     # nothing may land outside the folder
+            if (to / name).resolve() != to.resolve() and to.resolve() not in (to / name).resolve().parents:
+                raise ValueError(f"{zip_path.name} holds a path that leads outside: {name}")
+        z.extractall(to)
+
+
+def starts(exe: Path) -> str:
+    """What the program says about its version; raises when it does not run."""
+    try:
+        done = subprocess.run([str(exe), "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, cwd=str(exe.parent), creationflags=_QUIET)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError(f"The new llama-server does not start: {exc}") from exc
+    said = (done.stdout + done.stderr).strip()
+    if done.returncode or not re.search(r"version|build", said, re.I):
+        raise ValueError(f"The new llama-server does not start (exit code {done.returncode}): {said[-300:]}")
+    return next((l.strip() for l in said.splitlines() if re.search(r"version", l, re.I)), said.splitlines()[0])[:200]
+
+
+def install(base, release: dict, tell=lambda t: None, stop=lambda: False, get=None, check=starts) -> dict:
+    """Downloads into a folder of its own and tries it. A failed one leaves nothing behind."""
+    root = home(base)
+    root.mkdir(parents=True, exist_ok=True)
+    tag = re.sub(r"[^\w.-]", "_", release["tag"])
+    folder = root / f"llama.cpp-{release['source']}-{tag}"
+    if exe_in(folder) if folder.is_dir() else None:
+        raise ValueError(f"{release['tag']} is here already.")
+    need = sum(f["size"] for f in release["files"]) * 4
+    if need and shutil.disk_usage(root).free < need:
+        raise ValueError(f"Not enough room on the disk: about {need // 1_000_000_000 + 1} GB are needed.")
+    work = root / f".new-{tag}"
+    shutil.rmtree(work, ignore_errors=True)
+    (work / "files").mkdir(parents=True)
+    try:
+        for file in release["files"]:
+            _download(file, work / file["name"], tell, stop, get)
+            tell(f"Unpacking {file['name']}")
+            _unpack(work / file["name"], work / "files")
+        exe = exe_in(work / "files")
+        if not exe:
+            raise ValueError("There is no llama-server in the download.")
+        for dll in [p for p in (work / "files").rglob("*.dll") if p.parent != exe.parent and not (exe.parent / p.name).exists()]:
+            shutil.copy2(dll, exe.parent / dll.name)  # the CUDA files must stand next to the program
+        tell("Trying it")
+        said = check(exe)
+        (work / "files" / "build.json").write_text(json.dumps({"tag": release["tag"], "source": release["source"], "page": release["page"], "date": release["date"], "says": said,
+                                                                 "files": [{k: f[k] for k in ("name", "sha256")} for f in release["files"]],
+                                                                 "checked": all(f["sha256"] for f in release["files"])}, indent=1), encoding="utf-8")
+        (work / "files").replace(folder)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return next(b for b in installed(base) if Path(b["folder"]) == folder)

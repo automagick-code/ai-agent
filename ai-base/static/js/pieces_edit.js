@@ -12,22 +12,23 @@ export function drawEditor(note) {
   const bad = (id, way) => (S.seen?.card || []).filter((p) => p.field === id && (way == null || p.way === way) && (S.showAll || e.saved || (id === "name" ? e.shown : id === "about" ? card.about : !(id === "way" && !e.dirty)))).map((p) => p.text);
   const rest = (S.seen?.card || []).filter((p) => p.field === "" || (p.field === "title" && kind !== "step")).map((p) => p.text), hidden = (S.seen?.card || []).filter((p) => p.field !== "name" && p.field !== "about");
   const text = (key, value, on, more = {}) => h("input", { "data-k": key, value, oninput: (x) => { on(x.target.value); typed(); }, ...more });
-  return [h("div", { class: "page-head" }, h("h1", {}, e.saved ? L.labelOf(e.saved) : kind === "tool" ? "New tool piece" : "New piece"), h("button", { type: "button", class: "btn small", onclick: closeEditor }, S.flow.rows.length ? "← Back to the workflow" : "← Close")),
+  return [h("div", { class: "page-head" }, h("h1", {}, e.saved ? L.labelOf(e.saved) : kind === "tool" ? "A piece that runs a program" : "A piece that the model does"), h("button", { type: "button", class: "btn small", onclick: closeEditor }, S.flow.rows.length ? "← Back to the workflow" : "← Close")),
     h("p", { class: "muted small" }, kind === "tool" ? "The app runs the tool itself, checks that it worked, and tries the next way when it did not." : kind === "step" ? "The model does this step, with only the tools that belong to it." : "The app does this one with its own code. You can change its name, its text and what happens when it fails."),
+    kind === "tool" && !e.saved ? h("p", { class: "muted small" }, "Easier: type in the chat what you need, for example \"Make a tool for yourself that turns sound files into mp3\". The model then does all of this for you.") : "",
     note, h("div", { class: "perm-card" },
       e.saved ? "" : field("Name", "For example: Convert audio", text("name", e.shown ?? L.labelOf(card.name), (v) => { e.shown = v; if (!e.replace) card.name = L.slug(v); }, { maxlength: "60", disabled: !!e.replace }), bad("name")),
       e.of && !e.saved ? h("label", { class: "small pz-check" }, h("input", { type: "checkbox", "data-k": "replace", checked: !!e.replace, onchange: (x) => { e.replace = x.target.checked; card.name = e.replace ? e.of : L.slug(e.shown ?? "my_" + e.of); changed(); } }),
         ` Use mine everywhere instead of "${L.labelOf(e.of)}", also when the app picks the pieces itself. Taking it out later brings the old one back.`) : "",
       field("What it does, in one line", "The model reads this when it picks pieces. For example: Turns a sound file into mp3.", text("about", card.about, (v) => { card.about = v; }, { maxlength: "300" }), bad("about"))),
     h("div", { class: "perm-card" },
-      slotsEditor(card.in, "What it needs", kind === "step" ? "Things from pieces before it. The words for this use always come along as {what}." : "Things from pieces before it, or that the model fills in from the request. Use them below as {name}.",
+      slotsEditor(card.in, "What it needs", kind === "step" ? "Things from pieces before it. The words for this use always come along as {what}." : "Things from pieces before it, or that the model fills in from the request. Use them below as {name}; {what} is the words for this use.",
         (slots, was, name) => { card.in = slots; if (was && name) card.do = L.renameBlank(card.do, was, name); changed(); }, bad("in")),
       field("What it gives", `The pieces after it can use this. Now: ${S.facts.types[card.out]?.about || ""}.`, typePick(card.out, (v) => { card.out = v; changed(); }, "out", "What it gives"), bad("out"))),
     kind === "tool" ? waysBox(card, bad) : kind === "step" ? stepBox(card, bad, text) : "",
     h("div", { class: "perm-card" },
       field("When it fails", kind === "tool" ? "This counts after every way below has been tried." : "For example, a check that fails: repair it and check again.", h("select", { "data-k": "fail", onchange: (x) => { card.fail = x.target.value; changed(); } }, FAIL.map(([id, t]) => h("option", { value: id, selected: id === (card.fail || "next") }, t)))),
       h("label", { class: "small pz-check" }, h("input", { type: "checkbox", "data-k": "careful", checked: !!card.careful, onchange: (x) => { if (x.target.checked) card.careful = true; else delete card.careful; changed(); } }),
-        " This can do harm or cost money: suggest a question for my yes before it")),
+        " This can do harm or cost money: ask for my yes before it")),
     rest.length ? h("div", { class: "pz-bad small" }, rest.join(" ")) : "", foot(e.dirty || e.saved || S.showAll ? hidden.length : 0)];
 }
 
@@ -58,13 +59,13 @@ const HINT = { command: "For example: ffmpeg -i \"{file}\" \"{file}.mp3\"", cwd:
 
 function waysBox(card, bad) {
   const ways = card.do.tool, list = ways.map(L.openWay);
-  const put = (i, m, wait) => { ways[i] = L.closeWay(m); if (wait) typed(); else changed(); };
+  const put = (i, m, wait) => { ways[i] = L.closeWay(m); if (JSON.stringify(ways).includes("{what}")) card.in = { what: { type: "text", about: "what exactly, in words" }, ...card.in }; if (wait) typed(); else changed(); };
   return [ways.map((_, i) => wayBox(card, list[i], i, ways, (m, wait) => put(i, m, wait), bad("way", i + 1))),
     h("div", {}, h("button", { type: "button", class: "btn small", "data-k": "way:add", onclick: () => { ways.push({ tool: "run_command", args: {}, ok: {} }); changed(); } }, "＋ Add a backup way"), h("span", { class: "muted small" }, "  Tried when the ways above it did not work."))];
 }
 
 function wayBox(card, m, i, ways, put, bad) {
-  const tool = S.tools.find((t) => t.name === m.name && t.own === m.own), names = Object.keys(card.in).filter((n) => n !== "what"), key = (x) => `way${i}:${x}`;
+  const tool = S.tools.find((t) => t.name === m.name && t.own === m.own), names = ["what", ...Object.keys(card.in).filter((n) => n !== "what")], key = (x) => `way${i}:${x}`;
   const args = tool ? [...tool.args] : [];
   for (const k of Object.keys(m.args)) if (!args.some((a) => a.name === k)) args.push({ name: k, type: "string" });
   const main = args.filter((a) => tool?.need.includes(a.name) || k2(m, a) || ["path", "text"].includes(a.name) && !tool?.need.length), extra = args.filter((a) => !main.includes(a));
@@ -83,7 +84,7 @@ function wayBox(card, m, i, ways, put, bad) {
       h("button", { type: "button", class: "pz-ico", title: "Try this one later", "aria-label": `Try way ${i + 1} later`, "data-k": key("down"), disabled: i === ways.length - 1, onclick: () => swap(i, i + 1) }, "↓"),
       h("button", { type: "button", class: "pz-ico", title: "Take this way out", "aria-label": `Take way ${i + 1} out`, onclick: () => { ways.splice(i, 1); changed(); } }, "✕")) : ""),
   field("Tool", (tool?.about || "This tool is not there any more. Pick another.").slice(0, 160), h("select", { "data-k": key("tool"), onchange: (e) => { const [where, ...n] = e.target.value.split(":"); const next = S.tools.find((t) => t.name === n.join(":") && t.own === (where === "own"));
-    m.name = next.name; m.own = next.own; m.args = Object.fromEntries(Object.entries(m.args).filter(([k]) => next.args.some((a) => a.name === k))); m.fixes = m.fixes.filter((f) => f.pairs.every(([k]) => next.args.some((a) => a.name === k))); put(m); } },
+    m.name = next.name; m.own = next.own; delete m.types; m.args = Object.fromEntries(Object.entries(m.args).filter(([k]) => next.args.some((a) => a.name === k))); m.fixes = m.fixes.filter((f) => f.pairs.every(([k]) => next.args.some((a) => a.name === k))); put(m); } },
   tool ? "" : h("option", { value: "", selected: true }, m.name || "Pick a tool"), h("optgroup", { label: "The app's tools" }, S.tools.filter((t) => !t.own).map(option)), own.length ? h("optgroup", { label: "Your own tools" }, own.map(option)) : "")),
   main.map(input), extra.length ? h("details", { class: "pz-extra", open: S["x" + i] || null, ontoggle: (e) => { S["x" + i] = e.target.open; } }, h("summary", { class: "small", "data-k": key("extra") }, `More settings of this tool (${extra.length})`), extra.map(input)) : "",
   h("h2", {}, "How the app sees that it worked"), h("span", { class: "muted small" }, "Fill in at least one. Several words: one per line, any of them counts."),

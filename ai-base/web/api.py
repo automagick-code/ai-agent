@@ -382,3 +382,5 @@ from . import api_modelpage  # noqa: E402
 ROUTES.update(api_modelpage.ROUTES)
 from . import api_pieces  # noqa: E402
 ROUTES.update(api_pieces.ROUTES)
+from . import api_llama  # noqa: E402
+ROUTES.update(api_llama.ROUTES)

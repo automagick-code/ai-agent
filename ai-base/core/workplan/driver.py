@@ -10,10 +10,11 @@ from pathlib import Path
 
 from agent_memory import db
 
-from .. import options, projcmds, projects, recycle, tasktree
+from .. import options, projcmds, projects, recycle, tasktree, toolkit
 from ..pieces import compose
 from ..policy import NotRun
-from . import asks, appjob, board, clauses, flows, jobs, kinds, moves, piecework, planner, rails, results, samples, store, trials, truth
+from ..deepweb import job as deepweb
+from . import asks, appjob, before, board, clauses, flows, hints, jobs, kinds, moves, piecework, planner, rails, results, samples, store, trials, truth
 
 _TEXT = {"type": "string"}
 DONE = {"type": "function", "function": {"name": "done", "description":
@@ -268,6 +269,10 @@ class Driver(truth.Truth, piecework.PieceWork):
         """A known job type: its steps go in, and the model is not asked to plan. False = not a known type. flow: the job, already picked."""
         if not flow and (compose.maker(message) or compose.named(message, getattr(self, "base", None))):       # the user names one of their own pieces
             return self._compose_plan(message)
+        if not flow:
+            routed = self._model_route(message)
+            if routed is not None:
+                return routed
         forced, flow = flow, flow or jobs.classify(message)
         if not flow and self.ask and (planner.needed(message) or jobs.about_files(message)) and self._compose_plan(message):
             return True                               # 12-21: no job fits as a whole: puzzle pieces
@@ -400,8 +405,10 @@ class Driver(truth.Truth, piecework.PieceWork):
         folder = projects.folder(self.lt)
         named = ""
         said = f"{self.message or ''} {(self._follows or {}).get('message', '')}"    # a follow-up works where the job before it did
+        if getattr(self, "mine", False) and self.lt.goal_id is not None:
+            said += " " + str(store.message(self.lt.goal_id) or "")          # 12-21 make_tool: after the reply "yes" the folder of the job was lost
         for hit in re.findall(r"(?:[A-Za-z]:\\|/)[^\s\"',]+", said):
-            hit = hit.rstrip(".,")
+            hit = hit.rstrip(".,:;!?)")
             if Path(hit).is_dir():
                 named = hit
                 break
@@ -411,7 +418,21 @@ class Driver(truth.Truth, piecework.PieceWork):
             except (OSError, ValueError):
                 inside = False
             return named if inside else folder
-        return folder or named or self._only_folder()
+        return self._own_folder(folder) if folder and not named else folder or named or self._only_folder()
+
+    def _own_folder(self, folder: str) -> str:
+        """No folder named, but all this job writes lies in one part of the project that has its own tests: that part is the job's folder
+        (12-21 task habits2: the project's 18 old tests ran and passed, the new program's own 17 were never run)."""
+        if not getattr(self, "mine", False) or self.lt.goal_id is None:
+            return folder
+        try:
+            top, homes = Path(folder).resolve(), set()
+            for name in {str(c["what"]).strip() for c in store.job_calls(self.lt.goal_id) if c["ok"] and c["tool"] in ("write_file", "edit_file")}:
+                path = (Path(name) if Path(name).is_absolute() else top / name).resolve()
+                homes.add(next((d for d in path.parents if d != top and top in d.parents and d.name != "tests" and (d / "tests").is_dir()), top))
+            return str(homes.pop()) if len(homes) == 1 else folder
+        except (OSError, ValueError):
+            return folder
 
     def _only_folder(self) -> str:
         """No project and no path in the message ("in the playground, ..."): the project it calls by name, else the one folder the app may use
@@ -527,7 +548,7 @@ class Driver(truth.Truth, piecework.PieceWork):
             if name in ("loop", "each"):
                 self._run_block(now)
                 continue
-            if name in ("try_tool", "save_piece", "draft_workflow"):
+            if name in ("try_tool", "save_piece", "draft_workflow", "propose_knowhow", "try_knowhow", "draft_project", "save_project", "deep_research"):
                 ok, out = self._pc(name, {"cwd": self._proot(), "check": lambda plan, step, name=name: plan._maker_step(step, name), "shown": f"the app: {name}"}, now)
                 self.close(now, ("" if ok else "FAILED: ") + board._short(out, 3000), "", "high" if ok else "unverified", by_app=True)
                 continue
@@ -600,6 +621,7 @@ class Driver(truth.Truth, piecework.PieceWork):
             shown = projcmds.shown(entry, more)
             left, gone = self._sweep(before) if name == "tests" else ([], [])
             wrong = self._started() if name == "tests" and ok else ""
+            wrong = wrong or (self._old_tests() if name == "tests" and ok else "")
             if wrong:                                 # 12-21: a new script that cannot even start is no pass
                 ok = False
                 out += "\n" + wrong
@@ -608,6 +630,10 @@ class Driver(truth.Truth, piecework.PieceWork):
                 out += ("\nLEFT BEHIND by the test run: " + ", ".join(left) + (" (the app removed " + ", ".join(gone) + ")" if gone else "")
                         + ". Tests must not leave files in the project: write them in a temp folder (tempfile.TemporaryDirectory). "
                           "Counted as a failed check.")
+        ok, out = self._doubt(name, ok, str(out))
+        hint = "" if ok else hints.known(out, self._proot())
+        if hint:
+            out = str(out) + f"\nWHAT IS WRONG (seen by the app): {hint}"
         call_id = f"app_{len(self.history)}"
         self.history.append({"role": "assistant", "content": "", "tool_calls": [
             {"id": call_id, "type": "function", "function": {"name": "project_command", "arguments": json.dumps({"name": name})}}]})
@@ -626,8 +652,11 @@ class Driver(truth.Truth, piecework.PieceWork):
         left = next((l for l in str(out).splitlines() if l.startswith("LEFT BEHIND")), "")
         if left:                                      # the tests themselves passed: say what failed the check
             note += "\n" + left
-        if truth.START in str(out):                   # with the app's hint how to repair it
-            note += "\n" + str(out)[str(out).index(truth.START):][:1200]
+        if "WHAT IS WRONG (seen by the app)" in str(out):
+            note += "\n" + str(out)[str(out).index("WHAT IS WRONG (seen by the app)"):][:700]
+        for extra in (truth.START, truth.OLD):        # with the app's hint how to repair it
+            if extra in str(out):
+                note += "\n" + str(out)[str(out).index(extra):][:1200]
         if name not in ("tests", "made", "sources"):
             self.close(step, note, "", "high" if ok else "unverified", by_app=True)
             return
@@ -946,6 +975,37 @@ class Driver(truth.Truth, piecework.PieceWork):
         from .. import promptbuild
         return "bench" if promptbuild.bench_running(self.lt) else ""
 
+    def _built(self) -> str:
+        """What this job made that did not exist before: where, which files, how it is used, do its tests pass. "" = nothing new."""
+        if not self.mine:
+            return ""
+        new = [p for p, how in before.state(self.lt.goal_id).items() if how == "new" and Path(p).is_file()]
+        code = [p for p in new if toolkit.is_code(p) and not asks.tests_written([p])]
+        if not code:
+            return ""
+        root = Path(self._proot() or Path(code[0]).parent)
+        readme = next((p for p in new if Path(p).name.lower().startswith("readme")), "")
+        use = ""
+        if readme:                                    # the commands in the README are the shortest true word on how it is used
+            lines = [x.strip() for x in Path(readme).read_text(encoding="utf-8", errors="replace").splitlines()]
+            use = "; ".join([x for x in lines if re.match(r"(?:\$ |> )?(?:python|py|npm|node|cargo|go) ", x)][:6])
+        tests = [c for c in store.job_calls(self.lt.goal_id) if c["tool"] == "project_command" and str(c["what"]).startswith("tests")]
+        return (f"Built in {root}: " + ", ".join(self._rel(p) for p in new[:12]) + "." + (f" Used with: {use[:500]}." if use else "")
+                + (f" Its tests {'pass' if tests[-1]['ok'] else 'FAILED at the end'}." if tests else ""))
+
+    def _piece_findings(self, st: dict) -> list[dict]:
+        """In a chain of pieces: the steps whose results are worth keeping; the last one is the outcome (a choice before checked facts)."""
+        rank = {"search_web": 0, "explain": 1, "check_facts": 2, "deep_research": 2, "choose": 3}
+        rows = []
+        for s in self.steps():
+            piece = (st.get("pieces") or {}).get(str(s["id"]), {}).get("piece", "")
+            job = (st.get("jobs") or {}).get(str(s["id"]), "")
+            level = rank.get(piece, 3 if job in results.KINDS and s["kind"] in ("understand", "decide") else -1)
+            if level >= 0 and s["done"] and s["sure"] not in ("dropped",) and len(str(s["answer"] or "")) > 20:
+                rows.append((level, s["n"], s))
+        rows.sort(key=lambda r: r[:2])
+        return [r[2] for r in rows] if any(r[0] for r in rows) or rows else []
+
     def save_result(self) -> str:
         """At the end of a job that found something out: one card (results.py). Its outcome = what the closing steps said."""
         st = self._dstate()
@@ -953,16 +1013,28 @@ class Driver(truth.Truth, piecework.PieceWork):
             return ""
         kinds_here = [p["job"] for p in st.get("parts") or []] or [st.get("flow") or ""]
         job = next((k for k in kinds_here if k in results.KINDS), "")
+        found = self._piece_findings(st) if st.get("flow") == "pieces" else []
+        if found:
+            job = "research"
+        built = self._built()
+        if built:
+            results.save("built", store.message(self.lt.goal_id) or self.message, built, [], self._project_id(), self._scope())
         if not job:
-            return ""
+            if built:
+                st["saved"] = -1
+                self._dsave(st)
+            return "What was built is kept for later jobs." if built else ""
         steps = [x for x in self.steps() if x["done"] and x["sure"] != "dropped"]
         # 12-20: the card is the outcome only (the decide answer, else the last understand), never the step chatter; a choice the
         # user already made at an ask step comes along
         decided = [x for x in steps if x["kind"] in ("understand", "decide")][1:] or [x for x in steps if x["kind"] in ("understand", "decide")]
+        decided = found or decided
         chose = [x for x in steps if x["kind"] == "ask" and "The user answered:" in str(x["answer"] or "")]
         answer = str(decided[-1]["answer"] if decided else "").strip()
         if chose:
             answer += "\nuser chose: " + str(chose[-1]["answer"]).split("The user answered:", 1)[1].strip()[:600]
+        if st.get("research") and st["research"]["file"] not in answer:
+            answer = f"Full report with every quote: {st['research']['file']}\n{answer}"
         sources = [u.rstrip(".") for x in steps for u in _URL.findall(str(x.get("answer") or ""))]
         sources += sorted({str(f["file"]) for f in st.get("found") or [] if f.get("file")})
         new = results.save(job, store.message(self.lt.goal_id) or self.message, answer, sources, self._project_id(), self._scope())
@@ -1089,7 +1161,8 @@ class Driver(truth.Truth, piecework.PieceWork):
         if not path:
             return ""
         p = Path(path)
-        for cand in ([p] if p.is_absolute() else []) + ([Path(self._proot()) / path] if self._proot() else []):
+        above = projects.folder(self.lt) if self._proot() else ""          # 12-21 use_tool: "real/tally/sample.txt" is right from the project's folder
+        for cand in ([p] if p.is_absolute() else []) + ([Path(self._proot()) / path] if self._proot() else []) + ([Path(above) / path] if above else []):
             try:
                 if (cand.is_dir() if folder else cand.is_file()):
                     return str(cand)
@@ -1262,6 +1335,16 @@ class Driver(truth.Truth, piecework.PieceWork):
         left = [f for f in asks.missing(asked, self._proot(), self._edited()) if not self._already_there(f) and f not in tried]
         if not left and st.get("flow") in ("fix", "change", "feature") and "a test" in self._not_done() and not st.get("already"):
             left = [""]                               # a test was asked for and none was written
+        if not left and self._edited() and st.get("flow") in ("fix", "change", "feature", "create", "pieces"):
+            loose = asks.claimed(text, self._edited(), self._proot())
+            if loose:                                 # 12-21 task money: "README.md documents the new command", and README.md was never touched
+                st["asks_reopen"] = 1
+                self._dsave(st)
+                for name in loose[:2]:
+                    store.add(self.lt.goal_id, "write", f"Bring {name} up to date with what this job changed", by_app=True)
+                tasktree.advance(self.lt.goal_id)
+                return (f"[check] From the app, not the user. Your answer speaks of {', '.join(loose[:2])} as if this job had changed it, but it did not. YOUR TASK NOW: read {loose[0]}; what is "
+                        "missing there about this job's changes, add with edit_file, then call done. If it is all there already, call done and say where. After the last step, write your answer again.")
         if not left:
             return ""
         st["asks_reopen"] = 1
@@ -1286,11 +1369,17 @@ class Driver(truth.Truth, piecework.PieceWork):
     # ---------- the end, facts ----------
     def _facts(self) -> str:
         """Written by the app from its records, under the model's answer: these cannot be wrong."""
+        if self._dstate().get("research"):            # the whole report, or where it was written; it has its own source list
+            return deepweb.shown(self._dstate()["research"]) + self._facts_lines()
+        return self._facts_lines()
+
+    def _facts_lines(self) -> str:
         kept = store.kept(self.lt.goal_id)
         runs = [c for c in kept if c.get("found") == "run"]
         tests = [c for c in runs if c["tool"] == "project_command" and str(c["what"]).startswith("tests")] or [c for c in runs if rails.testlike(c["kept"])]
         reset = [c for c in runs if c["tool"] == "project_command" and str(c["what"]).startswith("reset")]
         lines = ["", "---", "Checked by the app:"]
+        lines += self._roadmap_tick()
         lines += self._file_facts()
         left = self._not_done()
         if left:
@@ -1309,10 +1398,12 @@ class Driver(truth.Truth, piecework.PieceWork):
             lines.append(f"Reset: {'done' if reset[-1]['ok'] else 'FAILED'}: " + board._short(str(reset[-1]["kept"]).splitlines()[-1] if reset[-1]["kept"] else "", 200))
         pages = list(dict.fromkeys(str(c["what"]).strip() for c in store.job_calls(self.lt.goal_id)
                                    if c["tool"] == "web_fetch" and c["ok"] and _URL.match(str(c["what"]).strip())))
-        if pages:                                     # 12-20 user: a source list under every research answer; bench: sources_cited
+        if pages and not self._dstate().get("research"):   # 12-20 user: a source list under every research answer; bench: sources_cited
             lines.append("Sources (pages the app opened in this job):\n" + "\n".join(f"- {u}" for u in pages[:15]))
         applied = [s for s in self.steps() if s["kind"] == "check" and s["done"] and ("Done by the app:" in str(s["answer"] or "")
                                                                                    or "NOTHING WAS CHANGED" in str(s["answer"] or ""))]
+        for said in self._dstate().get("doubted") or []:
+            lines.append("Please check yourself (the tests pass, but an extra check of the app still objected): " + said)
         if applied:                                   # App job: what really changed, written by the app (the model once said "done" after a no)
             got = str(applied[-1]["answer"])
             lines.append("Changes: none (you did not say yes)" if "NOTHING WAS CHANGED" in got

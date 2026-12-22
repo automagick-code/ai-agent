@@ -121,7 +121,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
     told, told_times = "", 0
     same: dict[tuple, int] = {}
     watch = errors.Watch(open_fix, quiet=quiet)
-    text, written = "", 0
+    text, written, hurried = "", 0, False
     known = {s["function"]["name"] for s in specs}
     while True:     # no round limit: long jobs run until done, stopped by the user, or stuck
         if inbox:
@@ -149,7 +149,12 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
         known |= set(offered)
         screen = textcalls.Screen(known)    # tool calls written as text are not shown (12-21)
         reply = _turn(port, body, calls)
+        thought, limit, long = [], int(getattr(fit, "think", 0) or 0) * (2 if hurried else 1), False
         for event in reply:
+            if event["type"] == "reasoning" and limit:
+                thought.append(event["text"])
+                if not calls and not text and sum(map(len, thought)) > limit:
+                    long = True
             if event["type"] == "content":
                 text += event["text"]
                 event = dict(event, text=screen.feed(event["text"]))
@@ -159,6 +164,8 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                     gap = False
                     yield {"type": "content", "text": "\n\n"}   # keep "done.Next" from running together
             yield dict(event, ctx=ctx) if event["type"] == "usage" else event
+            if long:
+                break
             if inbox and inbox.waiting() and not calls:   # start again with the note (never mid tool request)
                 break
         if inbox and inbox.waiting() and not calls:
@@ -167,6 +174,15 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 messages.append({"role": "assistant", "content": text})
             yield {"type": "content", "text": "\n\n"}
             continue                        # any half-asked tool is dropped, not run
+        if long and not calls and not text:           # 12-21: 1 thought in 20 is longer than 2 minutes, and going round in circles is what makes them long
+            getattr(reply, "close", lambda: None)()
+            hurried = True
+            messages.append({"role": "user", "content": "[check] From the app, not the user. You have been thinking about this one thing for a long time. Stop weighing it. The end of your "
+                             "thoughts was:\n<<<\n" + "".join(thought)[-1500:] + "\n>>>\nTake the simplest way that does YOUR TASK NOW and call the tool for it. A mistake is no problem: "
+                             "the app checks the result and you can put it right."})
+            yield {"type": "status", "text": "It thought for very long: the app asked it to decide"}
+            continue
+        hurried = False
         shown = screen.rest()
         attempts, shown = textcalls.find(shown, known) if shown else ([], "")
         if shown.strip():

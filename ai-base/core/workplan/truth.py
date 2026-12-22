@@ -15,9 +15,32 @@ NEW_TESTS = "Write tests for the new feature"
 PROOF_ROUNDS = 2                                       # how often a test that shows nothing goes back
 FILE_TOOLS = ("read_file", "write_file", "edit_file", "delete", "list_folder")
 START = "START CHECK FAILED"
+OLD = "THE OLD TESTS FAIL"
 
 
 class Truth:
+    def _doubt(self, name: str, ok: bool, out: str) -> tuple[bool, str]:
+        """The app's own extra checks (does it start, was something left behind) may stop a job once. When only such a check still fails after a fix, and
+        the project's tests pass, the check may be the one that is wrong: it becomes a note for the user (12-21 task habits: a broken check of the
+        app made the model take right code apart for 20 minutes; the model had said so, and nobody listened)."""
+        extra = next((x for x in (START, "LEFT BEHIND", OLD) if x in out), "")
+        if ok or not extra or name not in ("tests", "made"):
+            return ok, out
+        own = out.split(extra, 1)[0]                  # what the real tests said, before the app's own check
+        if name == "tests" and (trials.failing(own) or "FAILED (" in own or not re.search(r"^exit code 0\b", own, re.M)):
+            return ok, out
+        st = self._dstate()
+        met = st.setdefault("doubt", {})
+        met[extra] = met.get(extra, 0) + 1
+        said = " ".join(out[out.index(extra):].splitlines()[0].split())[:300]
+        if met[extra] < 2:
+            self._dsave(st)
+            return ok, out
+        if said not in st.setdefault("doubted", []):
+            st["doubted"].append(said)
+        self._dsave(st)
+        return True, own + f"\nThe project's tests pass. An extra check of the app still objects after a fix; it may be wrong, so it does not stop the job: {said.replace(START, 'start check')}"
+
     # ---------- paths ----------
     def _abs(self, path: str) -> str:
         """A path as the job means it: relative ones start in the job's folder (what look shows), not in the app's first folder."""
@@ -229,6 +252,39 @@ class Truth:
                 names = ", ".join(f"{n} (line {line})" for n, line in fresh[:4])
                 raise NotRun(f"[check] {names} in {Path(full).name} is defined and never used. Is something you planned missing? If yes, add it now. "
                              "If not, remove the line or leave it, and call done again.")
+
+    def _old_tests(self) -> str:
+        """12-21 bench reserve: a new feature made an argument of an existing function required, and the model changed the old test to fit; all green,
+        but every old caller breaks. The test files this job changed are run as they were before, on a copy of the project. "" = fine."""
+        import shutil
+        import tempfile
+        st, root = self._dstate(), self._proot()
+        if st.get("flow") not in ("feature", "pieces") or not root or not Path(root).is_dir():
+            return ""
+        old = {p: before.text(self.lt.goal_id, p) for p, how in before.state(self.lt.goal_id).items() if how == "changed" and p.endswith(".py") and asks.tests_written([p])}
+        old = {p: t for p, t in old.items() if t}
+        entry = self._commands().get("tests")
+        if not old or not entry or not entry.get("command"):
+            return ""
+        top = Path(root).resolve()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            copy = Path(folder) / top.name
+            try:
+                shutil.copytree(top, copy, ignore=shutil.ignore_patterns("__pycache__", ".git", "node_modules", ".venv", "venv", "*.db", "*.zip", "*.gguf"))
+                for path, text in old.items():
+                    (copy / Path(path).resolve().relative_to(top)).write_text(text, encoding="utf-8")
+            except (OSError, ValueError, shutil.Error):
+                return ""
+            there = lambda x: str(x).replace(str(top), str(copy)).replace(str(root), str(copy))   # noqa: E731
+            cmd = [there(x) for x in entry["command"]] if isinstance(entry["command"], list) else there(entry["command"])
+            ok, out = projcmds.run(dict(entry, command=cmd, cwd=str(copy)), [], 120)
+        lost = trials.failing(out)
+        if ok or not lost:
+            return ""
+        why = next((l.strip() for l in out.splitlines() if re.match(r"\w*(?:Error|Exception)\b.*:", l.strip())), "")
+        return (f"{OLD}: with the tests as they were before this job, {', '.join(list(lost)[:5])} fail{'s' if len(lost) == 1 else ''} now" + (f" ({why[:200]})" if why else "")
+                + ". You changed an existing test to fit new behaviour. Code that already uses this would break the same way: keep the old way of calling it working (a default value for a new "
+                  "argument) and put the old test back as it was. Only if the user asked for this change, leave it and say so.")
 
     def _started(self) -> str:
         """The scripts this job made, started once by the app. "" = fine."""

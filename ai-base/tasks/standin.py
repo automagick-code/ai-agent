@@ -90,7 +90,7 @@ def make(name: str = "", test: str = "", message: str = "", then=(), start: str 
     elif policy and Path(policy).is_file():
         policy = str(Path(policy).resolve())
     write(s / "session.json", {"name": name, "test": test, "message": message, "then": list(then), "start": start, "approve": approve,
-                               "project": str(Path(project).resolve()) if project else "", "policy": policy or "", "agent": agent or {},
+                               "project": str(Path(project).resolve()) if project else "", "policy": policy or "", "agent": {"plan.route": "rules", **(agent or {})},
                                "max_turns": max_turns or (60 if policy else 400), "ctx": ctx})
     env = dict(os.environ, HOME=str(home), USERPROFILE=str(home), PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8", PYTHONPATH="")
     how = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}

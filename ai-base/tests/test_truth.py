@@ -228,5 +228,71 @@ class Driven(Drive):
 for _name in [n for n in dir(Drive) if n.startswith("test_") and n not in Driven.__dict__]:
     setattr(Driven, _name, None)
 
+class OldTests(Drive):
+    def test_an_old_test_changed_to_fit_is_caught(self):
+        for _, fix in self.fixes():
+            path = Path(fix["path"])
+            path.write_text(path.read_text(encoding="utf-8").replace(fix["old_text"], fix["new_text"]), encoding="utf-8")
+        (self.play / "shelf" / "lend.py").write_text("def back(title):\n    return title\n", encoding="utf-8")
+        old = "import unittest\nfrom shelf.lend import back\n\n\nclass L(unittest.TestCase):\n    def test_back(self):\n        self.assertEqual(back('a'), 'a')\n"
+        (self.play / "tests" / "test_lend.py").write_text(old, encoding="utf-8")
+        lend, test = self.p("shelf", "lend.py"), self.p("tests", "test_lend.py")
+        self.say(f"In {self.play}, add a method so that back() in shelf/lend.py takes the date a book came back, with a test.",
+                 [("done", {"answer": "back is in lend.py", "items": [{"file": lend, "line": 1, "what": "back"}]})], [("done", {"answer": "add on"})],
+                 [("write_file", {"path": lend, "content": "def back(title, on):\n    return title\n"})], [("done", {"answer": "added on"})],
+                 [("write_file", {"path": test, "content": old.replace("back('a')", "back('a', 1)")})], [("done", {"answer": "test changed"})],
+                 [("write_file", {"path": lend, "content": "def back(title, on=None):\n    return title\n"})], [("done", {"answer": "on has a default now"})], "Done.")
+        checks = [s for s in self.plan() if s["kind"] == "check"]
+        self.assertIn("THE OLD TESTS FAIL", str(checks[0]["answer"]), [(s["kind"], s["title"][:60]) for s in self.plan()])
+        self.assertNotIn("THE OLD TESTS FAIL", str(checks[1]["answer"]))
+        self.assertTrue(all(s["done"] for s in self.plan()))
+
+
+class Doubt(unittest.TestCase):
+    def test_an_extra_check_stops_a_job_only_once(self):
+        from core.workplan import truth
+
+        class Plan(truth.Truth):
+            st: dict = {}
+
+            def _dstate(self):
+                return self.st
+
+            def _dsave(self, st):
+                self.st = st
+        plan, out = Plan(), "Ran 18 tests in 0.01s\n\nOK\nexit code 0\nSTART CHECK FAILED: python a.py does not start: x"
+        self.assertFalse(plan._doubt("tests", False, out)[0])
+        ok, said = plan._doubt("tests", False, out)
+        self.assertTrue(ok)
+        self.assertIn("may be wrong", said)
+        self.assertNotIn(truth.START, said)
+        bad = "FAIL: test_a (t.T.test_a)\nFAILED (failures=1)\nexit code 1\nSTART CHECK FAILED: x"
+        self.assertFalse(plan._doubt("tests", False, bad)[0])                 # real tests that fail are never doubted
+
+
+class PortablePython(unittest.TestCase):
+    def test_the_check_never_blames_python_itself(self):
+        """12-21 task habits: "No module named 'argparse'" from the check's own mistake; the model spent 20 minutes taking imports out of right code."""
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from core.workplan import trials
+        with tempfile.TemporaryDirectory() as d:
+            script = Path(d) / "habits.py"
+            script.write_text("import argparse\nimport csv\nimport helper\n", encoding="utf-8")
+            (Path(d) / "helper.py").write_text("x = 1\n", encoding="utf-8")
+            self.assertEqual(trials.start(str(script), d), "")
+            with mock.patch.object(trials, "_run", lambda *a: "ModuleNotFoundError: No module named 'argparse'"):
+                self.assertEqual(trials.start(str(script), d), "")
+            with mock.patch.object(trials, "_run", lambda *a: "ModuleNotFoundError: No module named 'numpy'"):
+                self.assertIn("numpy", trials.start(str(script), d))
+        with mock.patch.object(trials, "_run") as ran, tempfile.TemporaryDirectory() as d:      # the library stays where it is on the path
+            seen = []
+            ran.side_effect = lambda args, root, folder: seen.append(Path(args[0]).read_text(encoding="utf-8")) or ""
+            (Path(d) / "a.py").write_text("import csv\n", encoding="utf-8")
+            trials.start(str(Path(d) / "a.py"), d)
+            self.assertNotIn("sys.path[0] =", seen[0].replace("sys.path[0] ==", ""))
+
+
 if __name__ == "__main__":
     unittest.main()

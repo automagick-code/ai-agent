@@ -1,13 +1,16 @@
 // Settings page: models folder, llama-server path, max response tokens.
 import { api, $ } from "./api.js";
 import { showSpeed, hideSpeed } from "./speed.js";
+import { showBuilds, hideBuilds } from "./llama_builds.js";
 
 export function init() { $("settingsForm").onsubmit = save; setupSlider(); }
 
-export function onHide() { hideSpeed(); }
+export function onHide() { hideSpeed();
+  hideBuilds(); }
 
 export async function onShow() {
   showSpeed($("speedBox"));
+  showBuilds($("buildsBox"));
   try { paint(await api("/api/settings")); } catch (e) { $("settingsMsg").textContent = e.message; }
 }
 

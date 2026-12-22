@@ -5,12 +5,14 @@ import re
 
 from core import cards as tool_cards
 from core.pieces import cards as store
-from core.pieces import compose, describe, ways
+from core.pieces import compose, describe, look, ways
+
+from . import api_lay
 
 
 def _name(value) -> str:
     name = str(value or "")
-    if not re.fullmatch(r"[a-z][a-z0-9_]{2,40}", name):
+    if not re.fullmatch(r"[A-Za-z][\w-]{1,80}", name):
         raise ValueError("There is no such piece.")
     return name
 
@@ -22,11 +24,19 @@ def _card(app, name) -> dict:
     return card
 
 
+def _packs(app) -> list[dict]:
+    try:
+        from core import mcp
+        return mcp.pack_specs(app.base)
+    except Exception:                                 # a broken server never takes the page away
+        return []
+
+
 def page(app, req):
     """Everything that is drawn at once."""
     cards = store.all_cards(app.base)
     tool_cards.open_db(app.base)
-    return dict(describe.facts(), pieces=[describe.view(c, cards) for c in cards.values()], tools=describe.tools(tool_cards.every()))
+    return dict(describe.facts(), pieces=[describe.view(c, cards) for c in cards.values()], tools=describe.tools(tool_cards.every(), _packs(app)))
 
 
 def one(app, req):
@@ -48,14 +58,14 @@ def _look(app, card: dict) -> dict:
     out = {"card": describe.card_problems(card, cards), "wired": [], "problems": [], "extras": None}
     if "chain" in card["do"]:
         if describe.loops(card, cards):
-            out["problems"] = [{"at": None, "text": "A workflow cannot contain itself.", "fix": None}]
+            out["problems"] = [{"at": None, "path": "", "text": "A workflow cannot contain itself.", "fix": None}]
         else:
-            out.update(describe.look(card["do"]["chain"], cards, card["in"]))
+            out.update(look.look(card["do"]["chain"], cards, card["in"]))
     return out
 
 
 def check(app, req):
-    """Nothing is saved: {card: [{field, way, text}], problems: [{at, text, fix}], wired, extras}."""
+    """Nothing is saved: {card: [{field, way, text}], problems: [{path, at, text, fix}] (look.py), wired, extras}."""
     return _look(app, _draft(req["body"]))
 
 
@@ -64,7 +74,7 @@ def save(app, req):
     body = req["body"]
     card = _draft(body)
     seen = _look(app, card)
-    wrong = [p["text"] for p in seen["card"]] + [(f"Piece {p['at']}: " if p["at"] else "") + p["text"] for p in seen["problems"]]
+    wrong = [p["text"] for p in seen["card"]] + [(f"Piece {look.number(p['path'], card['do']['chain'])}: " if p["path"] else "") + p["text"] for p in seen["problems"]]
     if wrong:
         raise ValueError("Not saved yet:\n- " + "\n- ".join(wrong))
     name, mine = card["name"], store.own(app.base)
@@ -85,6 +95,9 @@ def back(app, req):
 def remove(app, req):
     name = _name(req["body"].get("name"))
     card = _card(app, name)
+    users = [] if describe.built_in(name) else describe.used_by(name, store.own(app.base))      # also inside boxes
+    if users:
+        raise ValueError(f"\"{describe.label(name)}\" is used by: {', '.join(map(describe.label, users))}. Change those first.")
     store.remove(app.base, name)
     return {"said": f"\"{describe.label(name)}\" is taken out." + (" The one that came with the app counts again." if describe.built_in(name) else ""), "version": card["version"]}
 
@@ -95,18 +108,18 @@ def copy(app, req):
     card = _card(app, req["body"].get("name"))
     if "job" in card["do"]:
         raise ValueError("A whole job is fixed. Use it inside a workflow of your own instead, with pieces before or after it.")
-    name = ("my_" + re.sub(r"^my_", "", card["name"]))[:36]
+    name = ("my_" + re.sub(r"[^a-z0-9]+", "_", re.sub(r"^my_", "", card["name"].lower())))[:36]
     free = next(n for n in [name, *(f"{name}_{i}" for i in range(2, 999))] if n not in cards)
-    return {"card": dict({k: v for k, v in card.items() if k in ("about", "in", "out", "do", "fail", "careful")}, name=free), "from": card["name"]}
+    return {"card": dict({k: v for k, v in card.items() if k in ("about", "in", "out", "do", "fail", "careful", "out_ext")}, name=free), "from": card["name"]}
 
 
 def dry(app, req):
     """What the driver would do for this message; nothing is run. body: card (a draft) or name, and message."""
     body = req["body"]
     message = " ".join(str(body.get("message") or "").split())
-    if not message:
-        raise ValueError("Type an example of what you would ask for.")
     card = _draft(body) if body.get("card") else _card(app, body.get("name"))
+    if not message and ("chain" not in card["do"] or "what" in card["in"]):
+        raise ValueError("Type an example of what you would ask for.")
     if body.get("card"):
         card["name"] = card.get("name") or "this_piece"
         seen = _look(app, card)
@@ -121,7 +134,7 @@ def run(app, req):
     answered). task true: it runs in the background instead, through the bench's start_task, with a log in logs/tasks."""
     body = req["body"]
     card = _card(app, body.get("name"))
-    if card.get("by") == "app":
+    if card.get("by") in ("app", "tool"):
         raise ValueError("Put it in a workflow of your own first, and save that.")
     text = describe.trigger(card, body.get("message"))
     hit = compose.named(text, app.base)
@@ -136,4 +149,4 @@ def run(app, req):
 
 ROUTES = {("GET", "/api/pieces"): page, ("GET", "/api/pieces/card"): one, ("POST", "/api/pieces/check"): check, ("POST", "/api/pieces/save"): save,
           ("POST", "/api/pieces/back"): back, ("POST", "/api/pieces/remove"): remove, ("POST", "/api/pieces/copy"): copy, ("POST", "/api/pieces/dry"): dry,
-          ("POST", "/api/pieces/run"): run}
+          ("POST", "/api/pieces/run"): run, **api_lay.ROUTES}

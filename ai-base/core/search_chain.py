@@ -147,6 +147,12 @@ def search(query: str, opt=None) -> str:
         raise ValueError("Search failed. " + " | ".join(problems[:6]) if problems else "Search failed: no source could be asked right now. Try again in a minute.")
 
 
+def hits(query: str, opt=None) -> list[dict]:
+    """The same search, as rows {"url", "title", "text"} for the app itself (deep research)."""
+    search(query, opt)
+    return list((_load()["cache"].get(" ".join(str(query).split()).lower()) or {}).get("items") or [])
+
+
 def _rest(state: dict, name: str, seconds: int, before: dict) -> None:
     strikes = int(before.get("strikes", 0)) + 1
     state["rest"][name] = {"until": time.time() + min(seconds * 2 ** (strikes - 1), REST_MOST), "strikes": strikes}

@@ -5,6 +5,9 @@ import sys
 import threading
 import time
 
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # the portable Python on the PC (._pth) does not look next to the script
 from mcp_logic import Logic
 
 how = sys.argv[1:]

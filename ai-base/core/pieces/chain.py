@@ -30,7 +30,7 @@ def out_card(row: dict, cards: dict) -> dict:
     return out_card(held[-1], cards) if held else cards.get(row.get("use"), {}) if isinstance(row, dict) else {}
 
 
-def _check_block(i: int, row: dict, cards: dict, before: list[dict]) -> tuple[dict, list[str]]:
+def _check_block(i: int, row: dict, cards: dict, before: list[dict], skip: int = 0) -> tuple[dict, list[str]]:
     kind, bad = "loop" if "loop" in row else "each", []
     held, wrong = check(row[kind], cards, before)
     bad += [f"in the {kind} at {i}: {w}" for w in wrong]
@@ -54,7 +54,7 @@ def _check_block(i: int, row: dict, cards: dict, before: list[dict]) -> tuple[di
         if not lists:
             bad.append(f"the each at {i} needs a list before it. Pieces that give one: " + ", ".join(n for n, c in cards.items() if c["out"] == "list"))
         else:
-            new["from"] = {"list": lists[-1]}
+            new["from"] = {"list": lists[-1] - skip if lists[-1] > skip else -lists[-1]}    # skip: the rows of before that stand outside
     return new, bad
 
 
@@ -82,7 +82,7 @@ def check(rows: list, cards: dict, outer: list = ()) -> tuple[list[dict], list[s
         return [], [f"too long: {len(rows)} pieces, at most {MAX}. Put some of them into a workflow of their own"]
     for i, row in enumerate(rows, 1):
         if body(row):
-            new, wrong = _check_block(i, row, cards, [*wired] if not outer else [*outer, *wired])
+            new, wrong = _check_block(i, row, cards, [*outer, *wired], len(outer))
             wired.append(new)
             bad += wrong
             continue
@@ -106,7 +106,7 @@ def check(rows: list, cards: dict, outer: list = ()) -> tuple[list[dict], list[s
                 n = given[slot]
                 if n == 0 and spec.get("optional"):
                     continue                          # 0 = nothing, on purpose
-                giver = out_card(wired[n - 1], cards) if isinstance(n, int) and 1 <= n < i else {}
+                giver = out_card(wired[n - 1], cards) if isinstance(n, int) and 1 <= n < i else out_card(outer[-n - 1], cards) if isinstance(n, int) and -len(outer) <= n < 0 else {}
                 gives = giver.get("out")
                 if gives and joins(giver, spec):
                     source[slot] = n
@@ -252,7 +252,7 @@ def steps(rows: list[dict], cards: dict, first: int = 1) -> list[dict]:
             title = (f"Repeat until {'the user says yes' if row['until'] == 'yes' else 'the check passes'}, at most {row['max']} times: " if kind == "loop"
                      else f"For each line of the list, at most {row['max']}: ") + words(body(row))
             out.append({"kind": "check", "title": title[:390], "app": kind, "rules": {}, "piece": kind, "out": out_card(row, cards).get("out", "text"), "fill": {}, "within": row.get("within", []),
-                        "uses": {k: ends[v] for k, v in row["from"].items() if v in ends}, "block": {k: row[k] for k in ("loop", "each", "detour", "until", "max") if k in row},
+                        "uses": {k: ends[v] if v > 0 else v for k, v in row["from"].items() if v in ends or v < 0}, "block": {k: row[k] for k in ("loop", "each", "detour", "until", "max") if k in row},
                         "seen": {k: ends[v] for k, v in row["seen"].items() if v in ends}})
             ends[n] = first + len(out) - 1
             continue
@@ -264,7 +264,9 @@ def steps(rows: list[dict], cards: dict, first: int = 1) -> list[dict]:
             for kind, title, app, rules in jobs.steps(do["job"], what):
                 out.append(dict(meta, kind=kind, title=title if kind in ("check",) else f"{title} -- for: {what}"[:390], app=app, rules=dict(rules), job=do["job"]))
         elif "app" in do:
-            out.append(dict(meta, kind="check", title=card["about"], app=do["app"], rules={"fail": "repair"} if card.get("fail") == "repair" else {}))
+            if "what" in card["in"] and what:             # the app's step needs the words too (deep research: what about)
+                meta["fill"] = {"what": what, **meta["fill"]}
+            out.append(dict(meta, kind="check", title=(f"{card['name'].replace('_', ' ').capitalize()}: {what}" if "what" in card["in"] and what else card["about"])[:390], app=do["app"], rules={"fail": "repair"} if card.get("fail") == "repair" else {}))
         elif "tool" in do:
             if row.get("blanks"):
                 need = "; ".join(f"{b} = {card['in'][b].get('about') or b}" for b in row["blanks"])

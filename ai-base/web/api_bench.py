@@ -163,7 +163,7 @@ def _keep_files(message: str, out) -> None:
     try:
         play = Path(b.PLAY).resolve()
         for hit in re.findall(r"(?:[A-Za-z]:\\|/)[^\s\"',]+", message or ""):
-            folder = Path(hit.rstrip(".,"))
+            folder = Path(hit.rstrip(".,:;!?)"))
             if folder.is_dir() and folder.resolve() != play and folder.resolve().is_relative_to(play):
                 shutil.copytree(folder, Path(out) / "files", dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
                 return
@@ -175,7 +175,7 @@ def _asked_files(message: str) -> dict:
     """12-21: a task whose asked file was never written counted as "all checks passed". {check name: there?} per asked file."""
     from pathlib import Path
     from core.workplan import asks
-    roots = [Path(h.rstrip(".,")) for h in re.findall(r"(?:[A-Za-z]:\\|/)[^\s\"',]+", message or "")]
+    roots = [Path(h.rstrip(".,:;!?)")) for h in re.findall(r"(?:[A-Za-z]:\\|/)[^\s\"',]+", message or "")]
     root = next((r for r in roots if r.is_dir()), None)
     return {f"wrote {name}": (root / name.replace("\\", "/")).is_file() for name in asks.files(message)} if root else {}
 

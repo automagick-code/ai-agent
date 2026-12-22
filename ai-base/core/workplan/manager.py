@@ -104,6 +104,10 @@ class Plan(driver.Driver):
         if said is not None:
             return said
         message = self._recipe_run(message)
+        if self.driver:
+            message = self._roadmap_message(message)  # 12-21: "next step" = the next step of the project's roadmap
+            if message is None:
+                return ""
         self.message, word = message, message.strip().lower().rstrip(".!")
         open_job = store.unfinished(self.chat)
         if self.lt.continuing and any(not s["done"] for s in store.steps(self.lt.goal_id)):
@@ -148,7 +152,7 @@ class Plan(driver.Driver):
                 return self._follow(message, earlier, flow)
         if earlier and open_job is not None and followup.corrects(message) and jobs.classify(message):
             followup.drop_open(open_job, "the user asked for something else instead")
-        if planner.needed(message) or (self.driver and (compose.maker(message) or compose.named(message, self.base) or jobs.classify(message) or (self.ask and jobs.about_files(message)))):   # a known job is worth its flow, however short the message
+        if planner.needed(message) or (self.driver and (compose.maker(message) or compose.named(message, self.base) or jobs.classify(message) or (self.ask and jobs.about_files(message)) or self._wants_work(message))):   # a known job is worth its flow, however short the message
             self._open()
             self._plan(message, [])
             return board.plan(self.steps(), self.now()) if self.steps() else ""
@@ -212,6 +216,10 @@ class Plan(driver.Driver):
         self.lt.on_new_goal(self.lt.goal_id)
         store.job(self.lt.goal_id, self.chat, self.message)
         self.mine = True
+        if getattr(self, "_roadmap", None):
+            from .. import roadmap
+            roadmap.mark(self._roadmap["step"], roadmap.DOING, self.lt.goal_id)
+            db.set_setting(f"roadmap:{self.lt.goal_id}", json.dumps(self._roadmap))
 
     def _plan(self, message: str, have: list[dict]) -> None:
         if self.driver and not have and self._flow_plan(message):

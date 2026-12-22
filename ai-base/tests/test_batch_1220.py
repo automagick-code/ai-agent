@@ -284,6 +284,26 @@ class SubFolderJob(Drive):
         self.assertIn("test_m.T.test_f", first)                 # hw's own test, not the playground's
         self.assertIn("Ran 1 test", first)
 
+    def test_a_folder_before_a_colon_is_the_folder(self):
+        """12-21 task habits2: "In ...\\habits2: add habits, ..." ran the playground's 18 tests and called the new program right."""
+        hw = self.make()
+        self.say(f"The tests fail in {hw}: find out why and fix the code so all tests pass.", "stop")
+        self.assertIn("Ran 1 test", " ".join(str(m.get("content")) for m in self.sent[0]["messages"]))
+
+    def test_no_folder_named_the_jobs_own_part_counts(self):
+        from unittest import mock
+        from core.workplan import driver, store
+        hw = self.make()
+
+        class Me(driver.Driver):
+            mine, lt = True, mock.Mock(goal_id=1)
+        calls = [{"ok": 1, "tool": "write_file", "what": str(hw / "m.py")}, {"ok": 1, "tool": "write_file", "what": str(hw / "tests" / "test_m.py")}]
+        with mock.patch.object(store, "job_calls", lambda g: calls):
+            self.assertEqual(Path(Me._own_folder(Me.__new__(Me), str(self.play))), hw.resolve())
+        calls.append({"ok": 1, "tool": "edit_file", "what": str(self.play / "shelf" / "store.py")})
+        with mock.patch.object(store, "job_calls", lambda g: calls):
+            self.assertEqual(Me._own_folder(Me.__new__(Me), str(self.play)), str(self.play))
+
     def test_numbers_in_code_are_not_held(self):
         """The number check (facts must stand in a tool answer) held 0.0, 1.0 and test data in .py files three times."""
         hw = self.make()

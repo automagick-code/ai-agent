@@ -43,6 +43,27 @@ class Files(unittest.TestCase):
         self.assertEqual(asks.unwritten("Fixed the bug.", ["README.md"]), "")
 
 
+class Claimed(unittest.TestCase):
+    def test_a_file_spoken_of_as_changed(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            for n in ("README.md", "cli.py", "tracker.py"):
+                (Path(d) / n).write_text("x", encoding="utf-8")
+            said = "- `cli.py` got the new `budget` command.\n- `README.md` documents the new command and the warning output.\nI looked at tracker.py for the totals."
+            self.assertEqual(asks.claimed(said, [str(Path(d) / "cli.py")], d), ["README.md"])
+            self.assertEqual(asks.claimed("README.md was not updated.", [], d), [])
+            self.assertEqual(asks.claimed("notes.md documents it", [], d), [])
+
+
+class Details(unittest.TestCase):
+    def test_what_stands_after_a_colon_is_one_job(self):
+        from core.workplan import clauses
+        said = "Build me a small habit tracker in C:\\p\\habits: add habits, tick them off per day, show streaks, export to CSV. With tests."
+        self.assertEqual(clauses.extras(said, "feature", jobs.classify), [])
+        two = "In C:\\p, add a method Shelf.titles() and rename the field loaned_to to borrower."
+        self.assertEqual(len(clauses.extras(two, "feature", jobs.classify)), 1)
+
+
 class TaskScore(unittest.TestCase):
     def test_a_missing_asked_file_fails_the_task(self):
         import tempfile

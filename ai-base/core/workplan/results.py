@@ -18,7 +18,7 @@ import re
 
 from agent_memory import db
 
-KINDS = ("research", "advise", "investigate", "analyze")
+KINDS = ("research", "advise", "investigate", "analyze", "built")   # built (12-21): what a job made, where, how to use it
 LOOSE_DAYS, ASLEEP_DAYS = 30, 90
 MATCH_MIN, MATCH_MAX = 0.3, 3
 _STOP = set("""a an the and or but if of to in on at for with from by as is are was were be been being it its this that these those

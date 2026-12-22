@@ -10,7 +10,7 @@ from tests.test_mcp import Base
 
 
 class Pieces(Base):
-    def go(self, turns):
+    def go(self, turns, words="", chat=None, answers=None):
         from core.app import App
         from web import api_agent
         app = App(self.base)
@@ -26,11 +26,14 @@ class Pieces(Base):
                 calls[0] = {"id": f"c{len(bodies)}", "name": step[0], "arguments": json.dumps(step[1])}
 
         def ask(question, shape, system=""):
+            if answers and "commands" in shape.get("properties", {}):
+                self.asked_words = question
+                return answers
             return {"pieces": [{"use": "t__echo", "what": "say hello twice"}]} if "pieces" in shape.get("properties", {}) else {}
         asked = []
         with mock.patch.object(agent_loop, "_turn", turn), mock.patch.object(usage, "context_size", lambda p: 100000), \
                 mock.patch.object(closing, "asker", lambda port: ask), mock.patch.object(jobs, "classify", lambda m: ""):
-            for event in api_agent.run(app, 1, [{"role": "user", "content": f"In {self.root}, make the echo thing say hello two times."}], None, "chatP"):
+            for event in api_agent.run(app, 1, chat or [{"role": "user", "content": words or f"In {self.root}, make the echo thing say hello two times."}], None, "chatP"):
                 if event.get("type") == "approve":
                     asked.append(event)
                     approvals.answer(event["id"], True)
@@ -63,6 +66,22 @@ class Pieces(Base):
         self.assertEqual(len(asked), 1)
         self.assertIn("t__echo", [t["function"]["name"] for t in bodies[1]["tools"]])
         self.assertTrue(all(s["done"] for s in steps))
+
+    def test_getting_to_know_a_server(self):
+        from core.pieces import knowhow
+        self.stdio("new").start(self.opt)                             # every tool still on "ask"
+        row = lambda tool, needs, makes, example: {"tool": tool, "needs": needs, "makes": makes, "ends": [], "example": example, "note": ""}   # noqa: E731
+        answers = {"commands": [row("t__echo", ["warm"], [], {"text": "hi"}), row("t__where", [], ["warm"], {"name": "PATH"}), row("t__change", [], [], {"to": "x"})]}
+        words = "Get to know the t mcp server."
+        found = [("web_search", {"query": "t server"}), ("done", {"answer": "nothing much"})]
+        _b, asked, steps = self.go([found[1], found[1], found[1], "May I try these?"], words, None, answers)
+        self.assertEqual([s["kind"] for s in steps], ["web", "check", "ask", "check"], [(s["title"][:50], str(s["answer"])[:200]) for s in steps])
+        self.assertIn("t__echo", self.asked_words)
+        _b, asked, steps = self.go(["Learned."], chat=[{"role": "user", "content": words}, {"role": "assistant", "content": "May I try these?"}, {"role": "user", "content": "yes"}], answers=answers)
+        self.assertTrue(all(s["done"] for s in steps))
+        kept = knowhow.load(self.base)
+        self.assertEqual((kept["t__echo"]["needs"], kept["t__echo"]["tried"], kept["t__where"]["tried"]), (["warm"], "worked", "worked"), steps[-1]["answer"])
+        self.assertEqual(asked, [])
 
     def test_a_saved_command_is_a_piece(self):
         from core import cards as tool_cards, recipes

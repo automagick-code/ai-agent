@@ -1,8 +1,7 @@
-"""What the Pieces page shows: names and groups for people, which row a problem belongs to, the one-click fix (mend), and a dry run.
-Nothing here decides whether a chain is right: chain.check and cards.problems do."""
+"""What the Pieces page shows: names and groups for people, what is wrong with one card, and a dry run. What is wrong with a row of pieces: look.py.
+Nothing here decides whether something is right: chain.check and cards.problems do."""
 from __future__ import annotations
 
-import json
 import re
 
 from .. import agent_tools
@@ -12,23 +11,34 @@ from . import chain, ways
 from .types import TYPES, fits
 
 # type -> the few words on a socket or plug
-SHORT = {"text": "words", "places": "places in files", "facts": "facts with source", "choice": "a choice", "file": "a file", "folder": "a folder",
-         "changed": "changed files", "output": "program output", "table": "a table of figures", "passed": "a passed check", "reply": "your answer"}
-SHORT.setdefault("list", "list")
-
-GROUPS = [["find", "Find out"], ["decide", "Decide"], ["make", "Make and change"], ["check", "Check"], ["ask", "Ask"], ["tool", "Run a tool"],
+SHORT = {"text": "words", "places": "places in files", "facts": "facts", "choice": "a choice", "file": "a file", "folder": "a folder",
+         "changed": "changed files", "output": "what a program prints", "table": "numbers", "passed": "a check", "reply": "your answer", "list": "a list"}
+GROUPS = [["find", "Find out"], ["decide", "Decide"], ["make", "Make and change"], ["check", "Check"], ["ask", "Ask me"], ["tool", "Use a tool"],
           ["job", "Whole jobs"], ["flow", "My workflows"]]
 STEP_GROUP = {"find": "find", "web": "find", "understand": "find", "decide": "decide", "change": "make", "write": "make", "check": "check", "ask": "ask"}
 APP_GROUP = {"tests": "check", "made": "check", "sources": "check", "reset": "make"}
 SPECIAL = {"draft": "make", "run_script": "tool"}
 KIND = {"find": "Look in the files", "understand": "Work out how or why", "web": "Search the web", "decide": "Weigh and decide", "change": "Change files",
         "write": "Write a file", "check": "Run something and look", "ask": "Ask you"}
+BOXES = ("loop", "each", "detour")                    # the keys of a row that hold rows (chain.py)
 RESERVED = ("learned",)                               # config/pieces/learned.json: the fixes the app remembered (ways.py)
 
 
+# names for people, where the piece's own name does not say it (the same list is in static/js/pieces_logic.js; a test compares them)
+NAMES = {"research_and_decide": "Research it", "choose": "Decide", "ask_user": "Ask me", "build_and_test": "Build and test it", "fix_job": "Fix it", "write_file": "Write a document",
+         "tell_user": "Tell me", "search_web": "Search the web", "check_facts": "Check the facts", "find_in_files": "Find in my files", "explain": "Find out why", "plan_work": "Make a plan",
+         "draft": "Write a text", "run_script": "Run a program", "run_tests": "Run the tests", "check_file": "Check the file", "list_parts": "Split it into parts", "bug_hunt": "Hunt the bug",
+         "build_in_parts": "Build something big", "feature_job": "Add something new", "change_job": "Change something", "operate_job": "Install or set up", "analyze_job": "Work out numbers",
+         "answer_job": "Answer from my files", "investigate_job": "Find the cause", "create_job": "Make one file", "research_job": "Research in depth", "advise_job": "Compare and recommend",
+         "communicate_job": "Write a message", "transform_job": "Turn it into another form", "app_job": "Remember or set something"}
+INNER = ("describe_tool", "try_tool", "save_piece", "draft_workflow", "propose_knowhow", "try_knowhow", "check_file")     # only the app uses these: never offered
+
+
 def label(name: str) -> str:
-    """find_in_files -> Find in files"""
-    words = re.sub(r"_job$", "", str(name or "")).replace("_", " ").strip()
+    """find_in_files -> Find in my files, price_watch -> Price watch"""
+    if name in NAMES:
+        return NAMES[name]
+    words = re.sub(r"_+", " ", re.sub(r"_job$", "", str(name or ""))).strip()
     return words[:1].upper() + words[1:]
 
 
@@ -45,8 +55,17 @@ def group(card: dict) -> str:
     return STEP_GROUP.get(do.get("step"), "make") if "step" in do else APP_GROUP.get(do.get("app"), "check")
 
 
+def uses(rows) -> list[str]:
+    """The pieces named in these rows, also in the boxes (loop, each, detour); not what those pieces are made of."""
+    out = []
+    for row in rows if isinstance(rows, list) else []:
+        if isinstance(row, dict):
+            out += [n for k in BOXES if k in row for n in uses(row[k])] if any(k in row for k in BOXES) else [str(row.get("use"))]
+    return out
+
+
 def used_by(name: str, cards: dict) -> list[str]:
-    return [n for n, c in cards.items() if any(r.get("use") == name for r in c["do"].get("chain") or [] if isinstance(r, dict))]
+    return [n for n, c in cards.items() if name in uses(c["do"].get("chain"))]
 
 
 def built_in(name: str) -> bool:
@@ -55,19 +74,19 @@ def built_in(name: str) -> bool:
 
 def view(card: dict, cards: dict) -> dict:
     """A card as the page needs it. replaces: it stands in for a built-in piece of the same name."""
-    mine = card.get("by") != "app"
+    mine = card.get("by") not in ("app", "tool")      # "tool": made by the app from a tool that is on (auto.py)
     return dict(card, label=label(card["name"]), group=group(card), own=mine, replaces=mine and built_in(card["name"]), used_by=used_by(card["name"], cards))
 
 
-def tools(own: list[dict]) -> list[dict]:
-    """The app's tools and the user's own (rows of core.cards), with their arguments, for the editor."""
+def tools(own: list[dict], packs: list[dict] = ()) -> list[dict]:
+    """The app's tools, those of MCP packs that are on (their specs) and the user's own (rows of core.cards), with their arguments, for the editor."""
     out = []
-    for _action, spec in agent_tools.SPECS:
-        f = spec["function"]
+    for f in [s["function"] for s in [*(s for _a, s in agent_tools.SPECS), *packs]]:
         if f["name"] in ("memory", "tool", "ask_for_help"):
             continue
-        out.append({"name": f["name"], "about": f["description"], "own": False, "need": list(f["parameters"].get("required") or []),
-                    "args": [{"name": k, "type": v.get("type", "string")} for k, v in f["parameters"]["properties"].items() if k != "why"]})
+        out.append({"name": f["name"], "about": str(f.get("description") or ""), "own": False, "need": list((f.get("parameters") or {}).get("required") or []),
+                    "args": [{"name": k, "type": v["type"] if isinstance(v.get("type"), str) else "string"} for k, v in ((f.get("parameters") or {}).get("properties") or {}).items()
+                             if k != "why" and isinstance(v, dict)]})
     for row in own:
         if row["kind"] in ("recipe", "script") and not any(t["own"] and t["name"] == row["name"] for t in out):
             inputs = row["card"].get("inputs")
@@ -76,124 +95,7 @@ def tools(own: list[dict]) -> list[dict]:
     return out
 
 
-# ---------- problems, at the piece they belong to ----------
-def _names(text: str, cards: dict) -> str:
-    """Names of pieces and types in a message, as the page shows them."""
-    text = re.sub(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b", lambda m: f"\"{label(m[0])}\"" if m[0] in cards else m[0], text)
-    return re.sub(r"\b(needs|gives|and) (" + "|".join(TYPES) + r")\b(?= \(|,| is needed)", lambda m: f"{m[1]} {SHORT[m[2]]}", text)
-
-
-def _plain(rest: str, cards: dict) -> str:
-    if rest.startswith("say what exactly"):
-        return "Say what exactly it should do."
-    gone = re.match(r"there is no piece called (.*)", rest)
-    if gone:
-        return f"There is no piece called \"{label(gone[1].strip(chr(39)))}\" any more. Take it out, or put another one here."
-    makers = re.match(r"needs (\w+) \((.*)\), and no piece before it gives that(?:\. Pieces that do: (.*))?$", rest)
-    if makers:
-        names = ", ".join(f"\"{label(n)}\"" for n in (makers[3] or "").split(", ") if n)
-        return f"It needs {SHORT.get(makers[1], makers[1])} ({makers[2]}), and no piece above it gives that." + (f" These do: {names}." if names else "")
-    other = re.match(r"\w+ cannot come from piece (\w+)(?:: it gives (\w+), and (\w+) is needed)?$", rest)
-    if other:
-        return (f"This cannot come from piece {other[1]}: that one gives {SHORT.get(other[2], other[2])}, and {SHORT.get(other[3], other[3])} is needed here." if other[2]
-                else f"This cannot come from piece {other[1]}: only a piece above it can hand something over.")
-    text = _names(rest, cards)
-    return text[:1].upper() + text[1:] + ("" if text.endswith((".", "?", ")")) else ".")
-
-
-def _place(problem: str) -> tuple[int | None, str]:
-    """"piece 3 (change_files) needs ..." -> (3, "needs ...")"""
-    m = re.match(r"piece (\d+)(?: \(\w+\))?:?\s*(.*)$", problem, re.S)
-    return (int(m[1]), m[2]) if m else (None, problem)
-
-
-def look(rows: list, cards: dict, slots: dict | None = None) -> dict:
-    """{wired, problems: [{at (from 1, None = the whole row), text, fix}], extras}. slots: what the workflow itself is given."""
-    wired, bad = chain.check(rows, cards)
-    problems = []
-    for text in bad:
-        at, rest = _place(text)
-        problems.append({"at": at, "text": "Add at least one piece." if "no pieces" in text else _plain(rest, cards),
-                         "fix": fix(rows, at, cards, rest) if at else None})
-    for n, row in enumerate(rows if isinstance(rows, list) else [], 1):
-        words = " ".join(map(str, [row.get("what") or "", *(row.get("fill") or {}).values()])) if isinstance(row, dict) else ""
-        for blank in sorted(set(ways.BLANK.findall(words)) - set(slots or {})):
-            problems.append({"at": n, "text": f"{{{blank}}} is not something this workflow is given. Take it out, or add it under \"What it is given\".", "fix": None})
-    return {"wired": wired, "problems": problems, "extras": extras(rows, cards) if not problems else None}
-
-
-def _rest(rows: list, at: int, cards: dict) -> list[str]:
-    """What is still wrong with piece *at*, its missing words left aside."""
-    return [b for b in chain.check(rows, cards)[1] if _place(b)[0] == at and "say what exactly" not in b]
-
-
-def fix(rows: list, at: int, cards: dict, text: str = "") -> dict | None:
-    """What one click can do about piece *at* (from 1), and only about that one: {"say": button text, "rows": the new rows}, or None."""
-    row = rows[at - 1]
-    if not isinstance(row, dict) or row.get("use") not in cards:
-        return {"say": "Take it out", "rows": _without(rows, at)}
-    if text.startswith("say what exactly"):
-        return {"say": "Use what I ask in the chat", "rows": [dict(r, what="{what}") if r is row else r for r in rows]}
-    kept = {k: n for k, n in (row.get("from") or {}).items() if _can(rows, at, k, n, cards)}
-    loose = [dict(r, **{"from": kept}) if r is row else r for r in rows]
-    if kept != (row.get("from") or {}) and not _rest(loose, at, cards):
-        return {"say": "Let the app choose where it comes from", "rows": loose}
-    if any(not isinstance(r, dict) or r.get("use") not in cards for r in rows[:at]):
-        return None
-    calm = {n: dict(c, careful=False) for n, c in cards.items()}      # only what this piece lacks; the pieces before it count as right
-    head = [dict(r, _was=i, **({"fill": {s: "-" for s in cards[r["use"]]["in"]}} if i < at else {})) for i, r in enumerate(loose[:at], 1)]
-    head, said = chain.mend(head, calm)
-    now = {r["_was"]: i for i, r in enumerate(head, 1) if "_was" in r}
-    if not said:
-        return None
-    out = []
-    for r in head:
-        was = r.pop("_was", None)
-        if was is None and not row.get("what"):
-            r["what"] = "{what}"                      # mend() only knows "the file" here: the user's own words say more
-        if was and was < at:
-            r.pop("fill")
-            r.update({"fill": loose[was - 1]["fill"]} if "fill" in loose[was - 1] else {})
-        out.append(r)
-    for r in loose[at:]:
-        out.append(dict(r, **{"from": {k: now.get(n, n + len(head) - at) if isinstance(n, int) else n for k, n in r["from"].items()}}) if isinstance(r, dict) and r.get("from") else r)
-    return None if _rest(out, now[at], cards) else {"say": "Add " + ", ".join(_added(s) for s in said), "rows": out}
-
-
-def _added(said: str) -> str:
-    """mend()'s note, for the button: "find_in_files before change_files (it needs places)" -> "\"Find in files\" before it"."""
-    made = re.match(r"(\w+) before (\w+)", said)
-    if made:
-        return f"\"{label(made[1])}\" before \"{label(made[2])}\""
-    yes = re.match(r"your yes before (\w+)", said)
-    return f"a question for your yes before \"{label(yes[1])}\"" if yes else said
-
-
-def _can(rows: list, at: int, slot: str, n, cards: dict) -> bool:
-    spec = cards[rows[at - 1]["use"]]["in"].get(slot)
-    giver = cards.get(rows[n - 1].get("use")) if isinstance(n, int) and 1 <= n < at and isinstance(rows[n - 1], dict) else None
-    return bool(spec and giver and fits(giver["out"], spec["type"]))
-
-
-def _without(rows: list, at: int) -> list:
-    out = []
-    for i, r in enumerate(rows, 1):
-        if i == at:
-            continue
-        if isinstance(r, dict) and isinstance(r.get("from"), dict):
-            r = dict(r, **{"from": {k: n - (isinstance(n, int) and n > at) for k, n in r["from"].items() if n != at}})
-        out.append(r)
-    return out
-
-
-def extras(rows: list, cards: dict) -> dict | None:
-    """The row is right; what mend() would still add (a question before a careful piece, a test run after changes)."""
-    better, said = chain.mend(rows, cards, has_tests=True)
-    if not said or chain.check(better, cards)[1]:
-        return None
-    return {"say": "Add " + ", ".join(_added(s) for s in said), "rows": better}
-
-
+# ---------- one card ----------
 def card_problems(card: dict, cards: dict) -> list[dict]:
     """What is wrong with one card, each with the field it belongs to. A workflow's rows are look()'s work."""
     out, slots = [], card.get("in") if isinstance(card, dict) and isinstance(card.get("in"), dict) else {}
@@ -209,11 +111,10 @@ def card_problems(card: dict, cards: dict) -> list[dict]:
             text = "Tell the app how it can see that it worked: words in the answer, words that mean it failed, or a file that must be there."
         text = text.replace("a fix needs when (words of the error) and set (which args change)", "a known fix needs the words of the error and what to change")
         text = text.replace("say in one line what it does", "say in one line what it does (10 letters or more)").replace("needs tool (a tool's name) and args", "pick a tool").replace("which is not an input of this piece", "which is not under \"What it needs\"")
+        text = "Give it a name of 3 letters or more." if at == "name" else text
         out.append({"field": at, "way": int(way[1]) if way else None, "text": text[:1].upper() + text[1:]})
     if card.get("name") in RESERVED:
         out.append({"field": "name", "way": None, "text": "The app keeps something else under this name. Pick another."})
-    if "tool" in card["do"] and "{what}" in json.dumps([(w or {}).get("args") for w in card["do"]["tool"] or [] if isinstance(w, dict)]):
-        out.append({"field": "way", "way": 1, "text": "{what} stays empty when a tool runs. Add an input of your own and use that."})
     for slot in slots:
         if not re.fullmatch(r"\w+", slot):
             out.append({"field": "in", "way": None, "text": f"\"{slot}\": use letters, digits and _ only"})
@@ -227,22 +128,54 @@ def loops(card: dict, cards: dict) -> bool:
 # ---------- the dry run ----------
 def dry(card: dict, message: str, cards: dict) -> list[dict]:
     """The steps the driver would make for this piece and message (the way piecework._compose_plan does it), nothing is run.
-    Raises ValueError when it does not fit together."""
+    A box is one step with its inside steps in "boxes". Raises ValueError when it does not fit together."""
     cards = dict(cards, **{card["name"]: dict(card)})
     wired, bad = chain.check([{"use": card["name"], "what": compose.what_of(card, message)}], cards)
     if bad:
-        raise ValueError("It cannot be started from the chat. " + " ".join(_plain(_place(b)[1], cards) for b in bad))
+        from . import look
+        raise ValueError("It cannot be started from the chat. " + " ".join(look.plain(b, cards) for b in bad))
+    return _shown(chain.steps(wired, cards), cards, card["name"], "", [])
+
+
+def _shown(steps: list[dict], cards: dict, top: str, prefix: str, outer: list, skip: int = 0) -> list[dict]:
+    """prefix: "3." for the steps inside step 3; skip: how many of those are named already (the ones one level down count on). outer: the numbers of the steps that stand for the rows before the box (row -1, -2, ...)."""
+    def number(n: int):
+        return (f"{prefix}{n + skip}" if prefix else n) if n > 0 else outer[-n - 1] if -n <= len(outer) else "above"
+
     out = []
-    for n, step in enumerate(chain.steps(wired, cards), 1):
-        by_app = bool(step["app"])
-        values = {**{k: f"(what step {v} gives)" for k, v in step["uses"].items()}, **step["fill"]}
+    for n, step in enumerate(steps, 1):
+        used = {k: number(v) for k, v in step["uses"].items()}
+        values = {**{k: f"(what step {v} gives)" for k, v in used.items()}, **step["fill"]}
         if step.get("filled_by"):
-            values = {**{b: f"(from step {step['filled_by']})" for b in cards[step["piece"]]["in"] if b != "what"}, **values}
-        out.append({"n": n, "who": "you" if step["kind"] == "ask" else "app" if by_app else "model", "kind": KIND.get(step["kind"], step["kind"]), "title": step["title"],
-                    "piece": label(step["piece"]), "gives": SHORT[step["out"]], "uses": sorted(set(step["uses"].values()) | ({step["filled_by"]} if step.get("filled_by") else set())),
-                    "within": [label(w) for w in step.get("within", []) if w != card["name"]], "blanks": step.get("blanks") or [],
-                    "ways": [{"tool": w["tool"], "args": ways.fill(w.get("args") or {}, values), "fixes": len(w.get("fixes") or [])} for w in step.get("ways") or []]})
+            used["blanks"] = number(step["filled_by"])
+            values = {**{b: f"(from step {used['blanks']})" for b in cards[step["piece"]]["in"] if b != "what"}, **values}
+        row = {"n": number(n), "who": "you" if step["kind"] == "ask" else "app" if step["app"] else "model", "kind": KIND.get(step["kind"], step["kind"]), "title": step["title"], "plain": _plain_title(step, cards),
+               "piece": label(step["piece"]), "gives": SHORT[step["out"]], "uses": sorted(set(used.values()), key=str),
+               "within": [label(w) for w in step.get("within", []) if w != top], "blanks": step.get("blanks") or [],
+               "ways": [{"tool": w["tool"], "args": ways.fill(w.get("args") or {}, values), "fixes": len(w.get("fixes") or [])} for w in step.get("ways") or []]}
+        if step.get("block"):
+            block, before = step["block"], [*outer, *(number(v) for _k, v in sorted((step.get("seen") or {}).items()))]
+            row.update(piece="", title=("Do this for each part of the list, at most {} parts" if "each" in block else "Repeat until you say yes, at most {} times" if block["until"] == "yes"
+                                        else "Repeat until the tests pass, at most {} times").format(block["max"]), boxes=[])
+            row["plain"] = row["title"]
+            for key, title in (("loop", ""), ("each", ""), ("detour", f"Still not right after {block['max']} rounds: these once, one level down, then the steps above again. Then you are asked.")):
+                if block.get(key):
+                    held = _shown(chain.steps(block[key], cards), cards, top, f"{row['n']}.", before, sum(len(b["steps"]) for b in row["boxes"]))
+                    row["boxes"].append({"title": title, "steps": held})
+        out.append(row)
     return out
+
+
+def _plain_title(step: dict, cards: dict) -> str:
+    """The step without the instructions that are only for the model: "Check the facts: the prices"."""
+    do = (cards.get(step["piece"]) or {}).get("do") or {}
+    if "app" in do:
+        return label(step["piece"])
+    before, blank, after = str(do.get("title") or "").partition("{what}")
+    text = step["title"]
+    if blank and "{" not in before + after and text.startswith(before) and text.endswith(after):
+        text = f"{label(step['piece'])}: {text[len(before):len(text) - len(after)]}"
+    return text.replace("{item}", "this part")
 
 
 def trigger(card: dict, message: str) -> str:
@@ -250,7 +183,14 @@ def trigger(card: dict, message: str) -> str:
     return f"Run {card['name'].replace('_', ' ')}: {' '.join(str(message or '').split())}".rstrip(": ")
 
 
+def _outside() -> bool:
+    """May a piece in a box name a row outside it ("from": {slot: -2})? Else the page only offers what the app picks by itself."""
+    cards = store.all_cards()
+    return not chain.check([{"use": "search_web", "what": "abc"}, {"loop": [{"use": "check_facts", "what": "abc", "from": {"facts": -1}}, {"use": "run_tests"}]}], cards)[1]
+
+
 def facts() -> dict:
     """What the page needs once: types, what fits what, groups, step kinds."""
-    return {"types": {t: {"short": SHORT[t], "about": about} for t, about in TYPES.items()}, "fits": {g: {n: fits(g, n) for n in TYPES} for g in TYPES}, "groups": GROUPS,
-            "kinds": [[k, KIND[k]] for k in kinds.KINDS], "max": chain.MAX}
+    return {"types": {t: {"short": SHORT[t], "about": about} for t, about in TYPES.items()}, "fits": {g: {n: fits(g, n) for n in TYPES} for g in TYPES}, "groups": GROUPS, "inner": INNER,
+            "kinds": [[k, KIND[k]] for k in kinds.KINDS], "max": chain.MAX,
+            "request": list(chain.FROM_REQUEST), "outside": _outside()}

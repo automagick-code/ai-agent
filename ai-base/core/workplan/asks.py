@@ -145,6 +145,24 @@ _WROTE = re.compile(r"\b(?:I(?:'ve| have)?\s+(?:also\s+|now\s+|just\s+)?|(?:was|
 _DENIES = re.compile(r"\b(?:not|never|no|n't|could(?:n't| not)|still (?:needs?|missing|open|to))\b|n't\b", re.I)
 
 
+_SAYS = re.compile(r"\b(?:documents?|documented|updated?|describes?|covers?|explains?|extended|expanded|mentions?|gained|got|now (?:has|shows|includes|lists|contains|says))\b", re.I)
+_ANYFILE = re.compile(r"(?<![\w/\\.-])((?:[\w.-]+[\\/])*[\w-]+\.(?:md|txt|rst|html?|py|js|ts|json|toml|cfg|ini))\b", re.I)
+
+
+def claimed(text: str, edited: list[str], root: str) -> list[str]:
+    """Files the closing answer speaks of as changed, that this job never touched (12-21 task money: "README.md documents the new command"; it did not)."""
+    done = {str(e).replace("\\", "/").rsplit("/", 1)[-1].lower() for e in edited}
+    out = []
+    for line in re.sub(r"[*`]", "", str(text or ""))[:20000].splitlines():
+        for hit in _ANYFILE.finditer(line):
+            name = hit[1].replace("\\", "/")
+            near = line[max(0, hit.start() - 60):hit.end() + 100]
+            if (name.rsplit("/", 1)[-1].lower() not in done and (_WROTE.search(near) or _SAYS.search(line[hit.end():hit.end() + 40]))
+                    and not _DENIES.search(near) and _there(name, root) and name not in out):
+                out.append(name)
+    return out
+
+
 def unwritten(text: str, asked: list[str]) -> str:
     """A file from *asked* (not written in this job) that the answer says was written, or ""."""
     flat = re.sub(r"[*_`]", "", str(text or ""))[:20000]

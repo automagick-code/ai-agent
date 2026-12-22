@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from . import cards as store
-from . import chain
+from . import chain, knowhow
 
 SYSTEM = "You plan work for a local agent by putting ready-made pieces in a row. Answer only in the asked form."
 TRIES = 3
@@ -13,7 +13,7 @@ TRIES = 3
 def listing(cards: dict) -> str:
     """One line per piece: what it does, what it needs, what it gives. Own pieces first: they were made for this user."""
     rows = []
-    cards = {n: c for n, c in cards.items() if n not in ("describe_tool", "try_tool", "save_piece", "draft_workflow")}   # only inside the makers
+    cards = {n: c for n, c in cards.items() if n not in ("describe_tool", "try_tool", "save_piece", "draft_workflow", "propose_knowhow", "try_knowhow", "draft_project", "save_project")}   # only inside the makers
     for name, card in sorted(cards.items(), key=lambda kv: (kv[1].get("by") == "app", kv[0].endswith("_job"))):
         needs = [f"{s['type']}{' (' + ' '.join(s['ext']) + ')' if s.get('ext') else ''}{'?' if s.get('optional') else ''}" for k, s in card["in"].items() if k != "what"]
         rows.append(f"- {name}: {card['about']}" + (f" Needs: {', '.join(needs)}." if needs else "") + f" Gives: {card['out']}{' (' + ' '.join(card['out_ext']) + ')' if card.get('out_ext') else ''}.")
@@ -36,6 +36,7 @@ def question(message: str, cards: dict, wrong: list[str] = (), before: list[dict
     rows = ["The request:", "<<<", str(message)[:6000], ">>>", "", "The pieces (? = not required):", listing(cards), "",
             "Put the pieces in the order they must happen. For each: use = the piece's name, what = what exactly it must do here, in one sentence, with the "
             "names, files and numbers from the request.",
+            "- The first pieces in the list, before the app's own, were made for this user: when one of them does the work, use it.",
             "- As few pieces as possible. One whole job alone is right when it covers the request.",
             "- Everything the user asked for is covered by a piece. Add nothing they did not ask for.",
             "- A file the user wants written needs a piece that writes it (write_file); an answer alone writes nothing.",
@@ -48,7 +49,7 @@ def question(message: str, cards: dict, wrong: list[str] = (), before: list[dict
 
 def shape(cards: dict) -> dict:
     return {"type": "object", "required": ["pieces"], "properties": {"pieces": {"type": "array", "maxItems": 12, "items": {
-        "type": "object", "required": ["use", "what"], "properties": {"use": {"type": "string", "enum": sorted(set(cards) - {"describe_tool", "try_tool", "save_piece", "draft_workflow"})}, "what": {"type": "string"}}}}}}
+        "type": "object", "required": ["use", "what"], "properties": {"use": {"type": "string", "enum": sorted(set(cards) - {"describe_tool", "try_tool", "save_piece", "draft_workflow", "propose_knowhow", "try_knowhow", "draft_project", "save_project"})}, "what": {"type": "string"}}}}}}
 
 
 _FILE = re.compile(r"(?<![\w-])[\w-]+\.(?:md|txt|csv|json|html?|docx?|xlsx?|pdf|py|js)\b", re.I)
@@ -83,6 +84,8 @@ def make(ask, message: str, base=None, has_tests: bool = False, usable=None, ext
             doubt, wrong = True, ["you gave no pieces, but the request seems to ask for work. If a piece can do it (also a tool piece), give it; if it is only talk, give none again"]
             continue
         mended, said = chain.mend(rows, cards, has_tests)
+        mended, steps = knowhow.with_steps(mended, knowhow.load(base), cards)
+        said = said + steps
         wired, wrong = chain.check(mended, cards)
         if not wrong and len(mended) < len([r for r in rows if r.get("use") in cards or chain.body(r)]):
             wrong = ["a piece got lost"]
@@ -116,12 +119,50 @@ def what_of(card: dict, message: str) -> str:
     return str(message)
 
 
+_LEARN = re.compile(r"\b(?:get to know|learn (?:how )?to use|find out how to use)\b[^.\n]{0,40}?\b(?:tools?|commands?|server|mcp)\b", re.I)
 _MAKER = re.compile(r"\b(?:make|create|build|add|save|design|set up|change|edit|modify)\b[^.\n]{0,60}\b(workflow|puzzle piece|tool (?:piece|for (?:you|yourself|the app|this app|your own use)))\b", re.I)
 
 
 def maker(message: str) -> str:
     """The user asks the app itself for a new workflow or tool: that maker piece, or ""."""
+    from .. import roadmap
+    if roadmap.wants(message) == "start":
+        return "start_project"
+    if _LEARN.search(str(message or "")):
+        return "learn_tools"
     hit = _MAKER.search(str(message or ""))
     if not hit or re.search(r"github|\.ya?ml\b", str(message), re.I):
         return ""
     return "make_workflow" if hit[1].lower() == "workflow" else "make_tool_from_script" if re.search(r"\bscript|python\b", message, re.I) else "make_tool"
+
+
+def lone_job(rows: list[dict], message: str) -> str:
+    """The row is really one whole job of jobs.py ("fix_job -> tell_user -> reset_project"): its name, so it runs with all its own care. A job
+    writes the files the request names and resets by itself, and the answer at the end always tells the user."""
+    from ..workplan import asks
+    left = [r for r in rows if r.get("use") not in ("tell_user", "reset_project", "run_tests")]
+    files = [f.replace("\\", "/").rsplit("/", 1)[-1].lower() for f in asks.files(message)]
+    left = [r for i, r in enumerate(left) if not (i and r.get("use") == "write_file" and any(f in str(r.get("what")).lower() for f in files))]
+    return left[0]["use"][:-4] if len(left) == 1 and str(left[0].get("use") or "").endswith("_job") else ""
+
+
+def worth_asking(message: str) -> bool:
+    """May this message be work (so the model is asked which pieces it needs)? Greetings and thanks are not."""
+    return len(str(message).split()) >= 5 and bool("?" in message or _TODO.search(message))
+
+
+def own_fits(message: str, base) -> bool:
+    """A tool or workflow of the user (or an imported one) may be just the thing: at least two of its words stand in the request."""
+    words = {w[:5] for w in re.findall(r"[a-z]{4,}", str(message).lower())}
+    return any(len(words & {w[:5] for w in re.findall(r"[a-z]{4,}", (n + " " + c["about"]).lower())} - {"file", "files", "text", "this", "that", "with", "from"}) >= 2
+               for n, c in store.all_cards(base).items() if c.get("by") != "app")
+
+
+CHOICE = re.compile(r"\b(?:better|best|versus|vs\.?|or|which|instead of|compared? (?:to|with)|worth|should i|recommend)\b", re.I)
+_WORLD = re.compile(r"\b(?:better|best|versus|vs\.?|latest|newest|current(?:ly)?|today|price|cost|worth|release|version|compare|compared|recommend|which (?:program|tool|app|library|model|database|one)|still|support(?:s|ed)?)\b", re.I)
+_ME = re.compile(r"\b(?:you|your|yourself|we just|you just|that you|above)\b", re.I)
+
+
+def may_be_dated(message: str) -> bool:
+    """A question about products, versions, prices or "what is better": the web knows, memory may be old (user 12-20: search first). Not about this chat."""
+    return "?" in str(message) and bool(_WORLD.search(message)) and not _ME.search(message)

@@ -1,7 +1,8 @@
 // Pieces page: parts both editors use: a field with its example, the inputs table, the bar with Save / Try it, the dry run and the versions.
 import { api, h } from "./api.js";
-import { labelOf, slug } from "./pieces_logic.js";
-import { S, current, draw, drop, newFlow, now, roll, runIt, save } from "./pieces.js";
+import { slug } from "./pieces_logic.js";
+import { row as inOneLine } from "./pieces_list.js";
+import { S, current, draw, drop, now, roll, runIt, save } from "./pieces.js";
 
 export const field = (label, example, control, bad = []) => h("label", { class: "pz-field" + (bad.length ? " bad" : "") }, h("b", {}, label), control,
   h("span", { class: "muted small" }, example), bad.map((t) => h("span", { class: "pz-field-bad small" }, t)));
@@ -29,16 +30,17 @@ export function slotsEditor(slots, title, help, done, bad = []) {
 // ---------- Save, Try it, versions ----------
 let ask = "";
 export function foot(count) {
-  const it = now(), empty = !S.edit && !S.flow.rows.length, card = (S.seen?.card || []).length;
+  const it = now(), empty = false, card = (S.seen?.card || []).length;
   const state = empty || (!it.dirty && !it.saved) ? "" : count ? `${count} thing${count > 1 ? "s" : ""} to put right, marked above` : card && !S.showAll ? "Fits together. Give it a name and a line about what it does, then save." : card ? "See the red lines above." : it.dirty || !it.saved ? "Ready to save." : "Saved.";
   const box = h("div", { class: "pz-foot" }, h("div", { class: "row" },
     h("button", { type: "button", class: "btn primary", "data-k": "save", disabled: empty || (!it.dirty && !!it.saved), onclick: save }, "Save"),
-    h("button", { type: "button", class: "btn", "data-k": "try", disabled: empty, "aria-expanded": String(!!S.tryOut), onclick: () => { S.tryOut = S.tryOut ? null : { steps: null, error: "" }; draw(); document.querySelector(".pz-try")?.scrollIntoView({ block: "nearest" }); } }, "Try it"),
+    h("button", { type: "button", class: "btn", "data-k": "try", disabled: empty, "aria-expanded": String(!!S.tryOut), onclick: () => { S.tryOut = S.tryOut ? null : { steps: null, error: "" }; draw(); document.querySelector(".pz-try")?.scrollIntoView({ block: "nearest" }); } }, "Show me the steps"),
     h("span", { class: "small " + (count ? "pz-warn" : "muted"), role: "status" }, state)));
   return [box, S.tryOut ? tryBox() : "", S.versions && it.saved ? versionsBox(it.saved) : ""];
 }
 
 const WHO = { app: ["The app", "app"], model: ["The model", "model"], you: ["You", "you"] };
+/** The dry run of a single piece (that of a workflow: pieces_run.js). */
 function tryBox() {
   const t = S.tryOut, words = h("input", { class: "wide", "data-k": "try:words", value: ask, placeholder: "What would you ask for? For example: the prices of 12 TB hard drives", "aria-label": "What would you ask for" });
   const go = async () => {
@@ -48,24 +50,25 @@ function tryBox() {
   };
   words.oninput = () => { ask = words.value; };
   words.onkeydown = (e) => { if (e.key === "Enter") go(); };
-  return h("div", { class: "perm-card pz-try" }, h("h2", {}, "Try it"), h("p", { class: "muted small" }, "First look at the exact steps; nothing is run. Then run it for real in a new chat."),
+  return h("div", { class: "perm-card pz-try" }, h("h2", {}, "The steps"), h("p", { class: "muted small" }, "First look at the exact steps; nothing is run. Then run it for real in a new chat."),
     h("div", { class: "row" }, words, h("button", { type: "button", class: "btn small", onclick: go }, "Show the steps")),
     t.error ? h("p", { class: "warn" }, t.error) : "",
-    t.steps ? [h("p", { class: "small muted" }, "In the chat: ", h("b", {}, t.message)),
-      h("ol", { class: "pz-steps" }, t.steps.map((s) => h("li", {}, h("div", {}, h("span", { class: "pz-who w-" + WHO[s.who][1] }, WHO[s.who][0]), " ", s.title),
-        h("div", { class: "muted small" }, [[...s.within, s.piece].join(" › "), s.uses.length ? `uses the result of step ${s.uses.join(", ")}` : "", `gives ${s.gives}`].filter(Boolean).join(" · ")),
-        s.ways.map((w, i) => h("div", { class: "small pz-way-line" }, i ? "If that fails: " : "Runs: ", h("code", {}, `${w.tool} ${Object.entries(w.args).map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(", ")}`),
-          w.fixes ? h("span", { class: "muted" }, ` (${w.fixes} known fix${w.fixes > 1 ? "es" : ""})`) : ""))))),
-      h("div", { class: "row" }, h("button", { type: "button", class: "btn primary small", onclick: () => runIt(ask) }, now().dirty || !now().saved ? "Save and run it in a new chat" : "Run it in a new chat"),
-        h("span", { class: "muted small" }, "Needs a loaded model. It asks you in the chat when it needs your yes."))] : "");
+    t.steps ? [stepList(t.steps),
+      h("div", { class: "row" }, h("button", { type: "button", class: "btn primary small", onclick: () => runIt(ask) }, now().dirty || !now().saved ? "Save and run it in a new chat" : "Run it in a new chat"))] : "");
 }
 
-function versionsBox(name) {
+/** The steps with their numbers; the steps inside a box stand under it, indented. */
+export const stepList = (steps) => h("div", { class: "pz-steps", role: "list" }, steps.map((s) => h("div", { class: "pz-step", role: "listitem" }, h("span", { class: "pz-stepno muted" }, `${s.n}`), h("div", {},
+  h("div", {}, h("span", { class: "pz-who w-" + WHO[s.who][1] }, WHO[s.who][0]), " ", s.plain),
+  s.ways.length ? h("details", { class: "small" }, h("summary", { class: "muted" }, "What it runs"), s.ways.map((w, i) => h("div", { class: "pz-way-line" }, i ? "If that fails: " : "", h("code", {}, `${w.tool} ${Object.entries(w.args).map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(", ")}`)))) : "",
+  (s.boxes || []).map((b) => h("div", { class: "pz-inside" }, b.title ? h("div", { class: "small" }, b.title) : "", stepList(b.steps)))))));
+
+export function versionsBox(name) {
   const { card, versions, learned } = S.versions;
   return h("details", { class: "perm-card pz-versions", open: S.oldOpen || null, ontoggle: (e) => { S.oldOpen = e.target.open; } }, h("summary", { "data-k": "versions" }, `Versions (${versions.filter((v) => v.version !== card.version).length + 1})`),
     h("div", { class: "mem-row small" }, h("span", {}, h("b", {}, `Version ${card.version}, now`), card.saved ? ` · ${card.saved}` : "", ` · ${card.about}`)),
     versions.filter((v) => v.version !== card.version).map((v) => h("div", { class: "mem-row small" }, h("span", {}, `Version ${v.version}`, v.saved ? ` · ${v.saved}` : "", ` · ${v.about}`,
-      v.do.chain ? h("div", { class: "muted" }, v.do.chain.map((r) => labelOf(r.use)).join(" → ")) : ""), h("button", { type: "button", class: "btn small", onclick: () => roll(name, v.version) }, "Roll back to this"))),
+      v.do.chain ? h("div", { class: "muted" }, inOneLine(v.do.chain)) : ""), h("button", { type: "button", class: "btn small", onclick: () => roll(name, v.version) }, "Go back to this one"))),
     learned.length ? h("div", { class: "small" }, h("b", {}, "Learned by the app: "), learned.map((l) => `${l.tool} is run with ${JSON.stringify(l.set)}`).join("; ")) : "",
-    h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: () => drop(name) }, "Take this piece out"), S.edit ? "" : h("button", { type: "button", class: "btn small", onclick: newFlow }, "Start another workflow")));
+    h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: () => drop(name) }, "Delete it")));
 }

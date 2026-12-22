@@ -37,6 +37,16 @@ def _note_stuck(label: str, thread: threading.Thread) -> None:
         pass
 
 
+def stopped() -> bool:
+    """Asked by long work inside call(): the user pressed Stop, nobody waits for the result any more."""
+    return bool(getattr(threading.current_thread(), "gone", False))
+
+
+def say(text: str) -> None:
+    """Long work inside call() says what it is doing now; shown in place of the label."""
+    threading.current_thread().doing = text
+
+
 def call(label: str, fn, *args):
     """Generator: yields status while fn(*args) runs, returns what fn returned."""
     done, box = threading.Event(), {}
@@ -57,7 +67,11 @@ def call(label: str, fn, *args):
         if spent >= STUCK_AFTER and not noted:
             noted = True
             _note_stuck(label, thread)
-        yield status(label, spent)
+        try:
+            yield status(getattr(thread, "doing", "") or label, spent)
+        except GeneratorExit:
+            thread.gone = True
+            raise
     if time.monotonic() - started > 10:
         log.info("%s took %.0f seconds", label, time.monotonic() - started)
     if "error" in box:

@@ -172,7 +172,11 @@ def to_text(html: str) -> str:
 
 
 def fetch(url: str, browser: bool = False) -> str:
-    """browser: a page that refuses plain reading, or is built by JavaScript, is opened in the hidden browser instead."""
+    return load(url, browser)[0] or "(the page has no text)"
+
+
+def load(url: str, browser: bool = False) -> tuple[str, str, str]:
+    """(text, the page as it came, its kind). browser: a page that refuses plain reading, or is built by JavaScript, is opened in the hidden browser instead."""
     try:
         body, kind = _get(url)
     except ValueError as exc:
@@ -183,11 +187,12 @@ def fetch(url: str, browser: bool = False) -> str:
     if browser and kind == "text/html" and len(text) < 300:
         from . import headless
         try:
-            text = to_text(headless.page(url, home)) or text
+            seen = headless.page(url, home)
+            text, body = to_text(seen) or text, seen
         except ValueError:
             if not body:
                 raise
-    return text or "(the page has no text)"
+    return text, body, kind
 
 
 def search(query: str, opt=None) -> str:

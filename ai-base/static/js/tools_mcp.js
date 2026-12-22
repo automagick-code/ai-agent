@@ -21,7 +21,7 @@ export function mcpTab(redraw, tell, pills) {
   };
   const tools = { redraw, tell, pills, send, refresh: () => get(redraw, tell) };
   return [
-    h("p", { class: "muted small" }, "An MCP server is a program (or a web address) made by somebody else that gives the model more tools. Each of its tools becomes a card here, like the built-in ones. "
+    h("p", { class: "muted small" }, "Here you add tools made by other people (they call such a pack an \"MCP server\"). Three steps: paste what its web page gives, press Add, press Start. Its tools then stand under it. "
       + "New tools start at Ask: you are asked before each use, until you set them to On."),
     h("p", { class: "muted small" }, h("b", {}, "Only add servers you trust. "), "They run with your rights, and the app cannot see or undo what they do to your files. "
       + "If a server later changes what a tool says about itself, that tool is off until you have looked at it."),
@@ -77,7 +77,7 @@ function serverCard(s, tools) {
   return h("div", { class: "perm-card mcp-server" },
     h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, s.name), h("span", { class: "small mcp-state " + (COLOR[s.state] || "") }, "  " + (s.on ? s.words : "switched off")),
       h("div", { class: "muted small" }, (s.web ? "Web address: " : "Runs: "), h("code", {}, s.shown)),
-      s.state === "running" ? h("div", { class: "muted small" }, [s.about, `${s.tools.length} tools`, s.tokens ? `about ${s.tokens} tokens in every prompt` : "nothing in the prompt", "MCP " + s.version].filter(Boolean).join(" · ")) : ""),
+      s.state === "running" ? h("div", { class: "muted small" }, [s.about, `${s.tools.length} tools`, s.tokens ? `takes about ${s.tokens} tokens of the model's memory in every chat` : "takes no memory of the model", "MCP " + s.version].filter(Boolean).join(" · ")) : ""),
     tools.pills([["on", "On"], ["off", "Off"]], s.on ? "on" : "off", act)),
     ...s.warnings.map((w) => h("p", { class: "warn small" }, w)),
     s.error ? h("p", { class: "warn small mcp-error" }, s.error) : "",
@@ -89,7 +89,7 @@ function serverCard(s, tools) {
       h("button", { type: "button", class: "btn small", onclick: () => confirm(`Remove ${s.name} and the cards of its tools?`) && act("remove") }, "Remove"),
       s.tools.length ? all : "") : h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: () => confirm(`Remove ${s.name} and the cards of its tools?`) && act("remove") }, "Remove")),
     more(s.name + "/tools", `Tools (${s.tools.length})`, () => s.tools.length ? s.tools.map((t) => toolRow(t, tools)) : h("p", { class: "muted small" }, "None known yet. Press Start.")),
-    more(s.name + "/set", "Settings: time limits, keys, folders", () => settings(s, tools)),
+    more(s.name + "/set", "Settings (time limits, keys, folders)", () => settings(s, tools)),
     s.tools.length ? more(s.name + "/add", "Add a rule, example, automatic fix or time limit to a card", () => addForm(s.tools, async (body) => {
       try { const out = await api("/api/tools/add", body); st = await api("/api/mcp"); tools.tell(out.said); } catch (e) { tools.tell(e.message, true); }
     })) : "",

@@ -39,7 +39,9 @@ def split(message: str) -> list[dict]:
         part = part[:stop.start()] if stop else part
         part = re.sub(r"(?:\s*,|\s+(?:and|then|plus|also|but))+\s*$", "", " ".join(part.split()), flags=re.I)
         if part:
-            out.append({"verb": hit.group(1).lower(), "text": part, "changes": bool(re.fullmatch(_CHANGE, hit.group(1), re.I))})
+            said = re.split(r"[.!?]\s|\n", text[:hit.start(1)])[-1]
+            detail = bool(out) and bool(re.search(r":\s", said))     # "build a tracker: add habits, tick them off" spells out one thing (12-21 habits)
+            out.append({"detail": detail, "verb": hit.group(1).lower(), "text": part, "changes": bool(re.fullmatch(_CHANGE, hit.group(1), re.I))})
     return out
 
 
@@ -67,7 +69,7 @@ def only_tests(message: str) -> bool:
 
 def extras(message: str, job: str, classify) -> list[str]:
     """The changes asked for on top of the job's own one. classify: jobs.classify, to see which part the job came from."""
-    parts = [p for p in split(message) if _own(p)]
+    parts = [p for p in split(message) if _own(p) and not p["detail"]]
     if len(parts) < 2:
         return []
     main = next((p for p in parts if classify(p["text"]) == job), parts[0])

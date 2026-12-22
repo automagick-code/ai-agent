@@ -6,6 +6,7 @@ import ast
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -84,11 +85,15 @@ def start(path: str, root: str) -> str:
     probe = ast.unparse(_imports_only(tree))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         if probe.strip():
-            head = f"import sys\nsys.path[0] = {str(full.parent)!r}\nsys.argv = [{str(full)!r}]\n__file__ = {str(full)!r}\n"
+            # 12-21 task habits: the portable Python (._pth) has its own library at sys.path[0], not the script's folder: never write over it
+            head = f"import sys\nif sys.path and sys.path[0] == {str(Path(folder))!r}: sys.path.pop(0)\nsys.path.insert(0, {str(full.parent)!r})\nsys.argv = [{str(full)!r}]\n__file__ = {str(full)!r}\n"
             future = "\n".join(l for l in probe.splitlines() if l.startswith("from __future__"))
             file = Path(folder) / "start_check.py"
             file.write_text(future + "\n" + head + "\n".join(l for l in probe.splitlines() if not l.startswith("from __future__")) + "\n", encoding="utf-8")
             said = _run([str(file)], root, folder)
+            lost = re.search(r"No module named '(\w+)", said)
+            if lost and lost[1] in sys.stdlib_module_names:
+                return ""                             # a part of Python itself: the check is wrong, not the script
             if said:
                 return said + _hint(said, full, Path(root) if root else full.parent, text)
         if _harmless_help(tree):

@@ -218,6 +218,82 @@ class Careful(Driven):
         self.assertEqual(compose.what_of({"name": "x_y", "words": ["loud notes"]}, "do my loud notes on the shelf"), "the shelf")
 
 
+class Route(Drive):
+    """The model picks the job; the keywords are the second opinion."""
+    picked, asks = [], 0
+
+    def ask(self, question, shape, system=""):
+        if "pieces" in shape.get("properties", {}):
+            self.asks += 1
+            return {"pieces": self.picked}
+        return super().ask(question, shape, system)
+
+    def kinds(self, message, *picked):
+        self.picked, self.asks = [{"use": u, "what": "the thing in the request"} for u in picked], 0
+        self.say(message, "Looking.", "Looking.", "Looking.")
+        return [s["kind"] for s in self.plan()]
+
+    def test_a_file_name_no_longer_decides(self):
+        said = f"In {self.play}, research.py has a function compare(). Rename it to compare_prices everywhere."
+        (self.play / "research.py").write_text("def compare():\n    return 1\n", encoding="utf-8")
+        self.assertEqual(jobs.classify(said), "research")
+        self.assertEqual(self.kinds(said, "change_job"), ["find", "change", "check"])
+
+    def test_one_quick_look_when_both_agree(self):
+        self.assertEqual(self.kinds(f"In {self.play}, the tests fail. Fix the code so all tests pass.", "fix_job", "tell_user"), ["check", "find", "change", "check"])
+        self.assertEqual(self.asks, 1)
+
+    def test_the_setting_brings_the_keywords_back(self):
+        self.option(plan_route="rules")
+        self.kinds(f"In {self.play}, the tests fail. Fix the code so all tests pass.", "write_file")
+        self.assertEqual(self.asks, 0)
+
+    def test_work_without_a_keyword(self):
+        self.assertEqual(self.kinds("Is SQLite or DuckDB better for 50 GB of log files on a normal PC?", "search_web", "choose"), ["web", "decide"])
+
+    def test_a_question_about_the_world_is_never_answered_from_memory_alone(self):
+        from core.pieces import compose as c
+        self.assertTrue(c.may_be_dated("Is SQLite or DuckDB better for 50 GB of log files on a normal PC?"))
+        self.assertFalse(c.may_be_dated("Which of the two did you say is better?"))
+        self.assertFalse(c.may_be_dated("What is 12 times 7?"))
+
+    def test_talk_stays_talk(self):
+        self.picked = []
+        self.say("Thanks, that was a really great job!", "You are welcome.")
+        self.assertFalse(compose.worth_asking("Thanks a lot!"))
+
+    def test_a_job_with_its_usual_tail_is_one_job(self):
+        rows = [{"use": "change_job", "what": "x"}, {"use": "write_file", "what": "docs/A.md about it"}, {"use": "tell_user", "what": "y"}]
+        self.assertEqual(compose.lone_job(rows, "Change x and write docs/A.md"), "change")
+        self.assertEqual(compose.lone_job(rows, "Change x"), "")
+
+
+class Remembered(Drive):
+    """What a chain found out, and what a job built, is there for the next chat."""
+    def ask(self, question, shape, system=""):
+        return {"pieces": self.picked} if "pieces" in shape.get("properties", {}) else super().ask(question, shape, system)
+
+    def test_findings_of_pieces_are_kept(self):
+        from core.workplan import results
+        self.picked = [{"use": "find_in_files", "what": "the late fee rule"}, {"use": "choose", "what": "which late fee rule holds"}]
+        self.say(f"In {self.play}, sort out which late fee rule we should go by from the notes.", [("done", {"answer": "two rules", "items": [{"file": self.p("shelf", "store.py"), "line": 1, "what": "x"}]})],
+                 [("done", {"answer": "The newer rule holds: 0.25 per day, capped at 5.00.", "choice": "clear"})], "The newer one.")
+        got = results.match("late fee rule: what do we go by?", self.plan() and None, "")
+        every = " ".join(r["answer"] for r in results.listing())
+        self.assertIn("0.25 per day", every, got)
+
+    def test_what_was_built_is_kept_with_its_use(self):
+        from core.workplan import results
+        self.picked = []
+        new = self.play / "spend"
+        self.say(f"In {self.play}, write a script spend/spend.py that adds expenses. Write spend/README.md.", [("done", {"answer": "nothing needed", "items": []})],
+                 [("write_file", {"path": str(new / "spend.py"), "content": "print('hi')\n"})], [("done", {"answer": "spend.py"})],
+                 [("write_file", {"path": str(new / "README.md"), "content": "# Spend\n\n```\npython spend.py add 5 food\n```\n"})], [("done", {"answer": "README"})], "Built.", "Built.", "Built.")
+        every = [r for r in results.listing() if r["job"] == "built"]
+        self.assertEqual(len(every), 1, [s["title"] for s in self.plan()])
+        self.assertIn("python spend.py add 5 food", every[0]["answer"])
+
+
 class Loops(Drive):
     """12-21 user: code > test > again if it fails > after 3 fails one level down > back up > on to the next feature."""
 
@@ -264,6 +340,20 @@ class Loops(Drive):
         self.assertIn("docs about shelves", plan[2]["title"])
         self.assertIn("1 more were left out", plan[-1]["answer"])
         self.assertIn("Not verified: step 4", said)
+
+    def test_a_list_made_inside_a_loop_is_the_one_that_counts(self):
+        write = [("write_file", {"path": self.p("docs", "books.md"), "content": "# b\n"})]
+        rows = [{"use": "plan_work", "what": "the shelf docs"}, {"loop": [{"use": "list_parts", "what": "docs"}, {"each": [{"use": "write_file", "what": "docs about {item}"}], "max": 2},
+                {"use": "check_file"}], "max": 2}]
+        wired, bad = chain.check(rows, cards.all_cards())
+        self.assertEqual((bad, wired[1]["loop"][1]["from"], wired[1]["loop"][1]["each"][0]["from"]), ([], {"list": 1}, {"from": -1}))
+        self.go(rows, [("done", {"answer": "short docs"})], [("done", {"answer": "- books"})], write, [("done", {"answer": "written"})], "Done.")
+        self.assertIn("docs about books", " ".join(s["title"] for s in self.plan()))
+
+    def test_a_piece_in_a_loop_may_name_a_row_outside(self):
+        rows = [{"use": "search_web", "what": "abc"}, {"use": "run_script", "what": "abc"}, {"loop": [{"use": "check_facts", "what": "abc", "from": {"facts": -1}}, {"use": "run_tests"}]}]
+        wired, bad = chain.check(rows, cards.all_cards())
+        self.assertEqual((bad, wired[2]["loop"][0]["from"]), ([], {"facts": -1}))
 
     def test_a_loop_needs_an_end_the_app_can_see(self):
         every = cards.all_cards()

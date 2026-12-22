@@ -11,13 +11,32 @@ from pathlib import Path
 from . import cards, chain, compose, ways
 
 LINES = ("name: short_name_with_underscores\nabout: one line, what it does\ncommand: the whole command line, with {blanks} for what differs each time\n"
-         "input <blank>: what goes in it (one line per blank)\nexample <blank>: a real value to try it with now (one line per blank)\n"
-         "works when: words its output shows when it worked, or: file <blank> (a file it must have made)\ngives: output, file, text or changed\nseconds: how long it may take")
+         "input NAME: what goes into the blank {NAME} (one such line per blank)\nexample NAME: a real value to try it with now (one such line per blank)\n"
+         "works when: a word or two its output contains, exactly as printed (like Words:), or: file <blank> (a file it must have made)\ngives: output, file, text or changed\nseconds: how long it may take")
 _LINE = re.compile(r"^\W*(name|about|command|script|works when|gives|seconds|fails when|input\s+\{?\w+\}?|example\s+\{?\w+\}?)[*_`\s]*:[*_`\s]*(.+?)\s*$", re.I | re.M)
 
 
+_KEYS = r"(?:name|about|command|script|works when|gives|seconds|fails when|input\s+[\w<{][\w<>{}-]*|example\s+[\w<{][\w<>{}-]*)"
+
+
+def _plain(text: str) -> str:
+    """One line per entry, blanks and their names written one way: 12-21 the real model put everything in one line with | between, named a blank
+    {path-to-text-file}, and wrote "input BLANK: path-to-text-file: the file"."""
+    text = re.sub(rf"\s*\|\s*(?=[*_`]*{_KEYS}[*_`]*\s*:)", "\n", str(text or ""), flags=re.I)
+    text = re.sub(r"\{([A-Za-z][\w -]*)\}", lambda m: "{" + re.sub(r"\W+", "_", m[1].strip()) + "}", text)
+
+    def one(m):
+        kind, name, rest = m[1], m[2].strip("<>{}"), m[3]
+        inner = re.match(r"^\W*([A-Za-z][\w-]*)\W*:\s*(.+)$", rest)
+        if name.lower() in ("blank", "name") and inner and not re.match(r"^[A-Za-z]:[\\/]", rest.strip()):
+            name, rest = inner[1], inner[2]
+        return f"{kind} {re.sub(r'[^A-Za-z0-9_]+', '_', name)}: {rest}"
+    return re.sub(r"(?im)^\W*(input|example)\s+([\w<{][\w<>{}-]*)[*_`]*\s*:\s*(.+)$", one, text)
+
+
 def parse(text: str) -> dict:
-    out = {"inputs": {}, "examples": {}}
+    out, text = {"inputs": {}, "examples": {}}, _plain(text)
+    blanks = list(dict.fromkeys(ways.BLANK.findall(next((v for k, v in _LINE.findall(text) if k.lower() == "command"), ""))))
     for key, value in _LINE.findall(str(text or "")):
         key, value = " ".join(key.lower().split()), value.strip().strip("`")
         if key.startswith("input "):
@@ -26,7 +45,18 @@ def parse(text: str) -> dict:
             out["examples"][key[8:].strip("{} ")] = value.strip("\"'")
         else:
             out[key] = value
+    for part in ("inputs", "examples"):               # one blank and one line that names it otherwise ("example BLANK: C:/x.txt"): meant for it
+        if len(blanks) == 1 and blanks[0] not in out[part] and len(out[part]) == 1:
+            out[part] = {blanks[0]: next(iter(out[part].values()))}
     return out
+
+
+def every_word(when: str) -> str:
+    """The pattern for "works when": the words in quotes when there are some (output contains "lines:" and "words:" = both), else the line itself."""
+    quoted = [q for q in re.findall(r"[\"'`\u201c]([^\"'`\u201c\u201d]{2,60})[\"'`\u201d]", when) if q.strip()]
+    plain = re.sub(r"^\W*(?:the |its )?(?:output|answer|it)?\s*(?:contains?|shows?|has|prints?|says?)\s+", "", when.strip("\"'` "), flags=re.I)
+    words = quoted or [plain]
+    return re.escape(words[0].strip()) if len(words) == 1 else "(?s)" + "".join(f"(?=.*{re.escape(w.strip())})" for w in words)
 
 
 def tool_card(said: dict, base=None) -> tuple[dict, list[str]]:
@@ -52,7 +82,7 @@ def tool_card(said: dict, base=None) -> tuple[dict, list[str]]:
     if made and made[1] in slots:
         ok["file"] = "{" + made[1] + "}"
     else:
-        ok["has"] = re.escape(when.strip("\"'` "))
+        ok["has"] = every_word(when)
     if said.get("fails when"):
         ok["not"] = re.escape(said["fails when"].strip("\"'` "))
     try:
@@ -66,6 +96,35 @@ def tool_card(said: dict, base=None) -> tuple[dict, list[str]]:
     if not bad:
         bad = cards.problems(card, cards.all_cards(base))
     return card, bad
+
+
+def whole_paths(card: dict, folder: str) -> dict:
+    """A script named without its folder gets its whole path: the tool must work from anywhere."""
+    args = card["do"]["tool"][0]["args"]
+    hit = re.search(r"\"([^\"{}]+\.py)\"|(?<![\w\"{}])([^\s\"{}]+\.py)\b", args["command"])
+    if hit and folder and not Path(hit[1] or hit[2]).is_absolute() and (Path(folder) / (hit[1] or hit[2])).is_file():
+        args["command"] = args["command"].replace(hit[0], f"\"{Path(folder) / (hit[1] or hit[2])}\"", 1)
+    return card
+
+
+def samples(card: dict, examples: dict, base, folder: str) -> tuple[dict, list[str]]:
+    """(the examples to try with, what is wrong). An example text file that is not there is made by the app; other files must exist."""
+    out, bad = dict(examples), []
+    for slot, spec in card["in"].items():
+        if spec["type"] != "file" or slot not in out:
+            continue
+        path = Path(out[slot]) if Path(out[slot]).is_absolute() else Path(folder or ".") / out[slot]
+        if path.is_file():
+            out[slot] = str(path)
+        elif path.suffix.lower() in (".txt", ".md", ".csv", ".log", ".json"):
+            made = Path(base) / "config" / "pieces" / "samples" / ("sample" + path.suffix.lower())
+            made.parent.mkdir(parents=True, exist_ok=True)
+            made.write_text({".csv": "name,number\none,1\ntwo,2\n", ".json": "{\"one\": 1, \"two\": 2}\n"}.get(made.suffix, "The first line has six words.\nThe second line.\n"), encoding="utf-8")
+            out[slot] = str(made)
+        else:
+            near = [p.name for p in sorted(path.parent.glob("*" + path.suffix))[:5]] if path.parent.is_dir() else []
+            bad.append(f"example {slot}: {path} is not there. Give a file that exists" + (f", like {', '.join(near)}" if near else ""))
+    return out, bad
 
 
 def own_script(card: dict, base, root: str = "") -> dict:
