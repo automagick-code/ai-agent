@@ -1,22 +1,21 @@
 // Pieces page: the shared state, talking to the app, saving. pieces_list.js draws the left side, pieces_ask.js the box on top, pieces_flow.js the
-// workflow, pieces_run.js Run / Save under it, pieces_edit.js one piece; pieces_logic.js holds the thinking, pieces_big.js the big pieces.
+// workflow, pieces_run.js Run / Save under it, pieces_edit.js the technical editor of one tool; pieces_logic.js holds the thinking.
 import { api, h, $ } from "./api.js";
 import * as chat from "./chat.js";
 import * as L from "./pieces_logic.js";
 import { drawList } from "./pieces_list.js";
 import { drawFlow } from "./pieces_flow.js";
 import { drawEditor } from "./pieces_edit.js";
-import { TEMPLATES } from "./pieces_templates.js";
-import { firstWords } from "./pieces_big.js";
 import { resume } from "./pieces_ask.js";
 
-const KEY = "pieces-draft-v1";
-const blankFlow = () => ({ mode: "flow", name: "", about: "", words: "", wish: "", given: {}, rows: [], saved: "", dirty: false });
+const KEY = "pieces-draft-v2";
+const blankFlow = () => ({ name: "", about: "", words: "", wish: "", rows: [], saved: "", dirty: false });
 
-/** cards by name; facts from the app; flow = the workflow being built; edit = a single piece being changed, or null; spot = the gap the next piece goes into
- *  ({list: the box it is in, [] = none; at: 0 = before the first}). */
-export const S = { cards: {}, facts: null, tools: [], flow: blankFlow(), edit: null, spot: { list: [], at: 0 }, seen: null, said: "", bad: false, tryOut: null, versions: null, showAll: false, allPieces: false, undo: null, howTo: "", asking: false, fresh: "" };
-/** The gap after the last piece. */
+/** facts: what the app sent (big: the short list, mine: own and imported ones); byName: those by name; cards: the full cards of own pieces (editor).
+ *  flow = the workflow being made; edit = a tool in the technical editor, or null; spot = where the next added step goes ({list: the box it is in, at}). */
+export const S = { cards: {}, byName: {}, facts: null, tools: [], flow: blankFlow(), edit: null, spot: { list: [], at: 0 }, seen: null, said: "", bad: false, tryOut: null, versions: null, showAll: false, undo: null, howTo: "",
+  asking: false, fresh: "", openCard: "", openStep: "", packs: new Set(), titleOf: (name) => S.byName[name]?.title || L.labelOf(name) };
+/** The place after the last step. */
 export const end = () => ({ list: [], at: S.flow.rows.length });
 let checking = 0, timer = null, loaded = false, late = false;     // late: something changed that is not drawn yet
 
@@ -32,9 +31,11 @@ export async function load() {
   const d = await api("/api/pieces");
   S.facts = d; S.tools = d.tools;
   S.cards = Object.fromEntries(d.pieces.map((c) => [c.name, c]));
+  S.byName = Object.fromEntries([...d.big.flatMap((g) => g.cards), ...d.mine].map((c) => [c.name, c]));
 }
 function restore() {                                  // a draft survives a restart of the app
   try {
+    localStorage.removeItem("pieces-draft-v1");       // the page before 12-22 kept other rows
     const d = JSON.parse(localStorage.getItem(KEY) || "null");
     if (d && Array.isArray(d.rows)) { S.flow = { ...blankFlow(), ...d }; S.spot = end(); }
   } catch { /* no draft */ }
@@ -42,16 +43,11 @@ function restore() {                                  // a draft survives a rest
 function keepDraft() {
   try { if (S.flow.dirty) localStorage.setItem(KEY, JSON.stringify(S.flow)); else localStorage.removeItem(KEY); } catch { /* no room */ }
 }
-/** What is open now: a single piece, or else the workflow (it stays as it is while a piece is open). */
+/** What is open now: a tool in the editor, or else the workflow (it stays as it is meanwhile). */
 export const now = () => S.edit || S.flow;
-
-/** The card as it would be saved now. */
-export function current() {
-  if (S.edit) return L.prune(S.edit.card);
-  const card = L.flowCard(S.flow, S.cards);
-  return { ...card, about: card.about || L.aboutOf(S.flow.rows) };       // nobody has to write it
-}
-export const editing = () => (S.edit ? "" : S.flow.saved);
+/** The tool in the editor as it would be saved now. */
+export const current = () => L.prune(S.edit.card);
+const ask = () => (S.edit ? api("/api/pieces/check", { card: current() }) : api("/api/pieces/plan", { plan: S.flow.rows, name: S.flow.saved }));
 
 /** Asks the app what fits; draws. Typing waits a moment and draws only when the answer is another one. */
 export async function check() {
@@ -59,7 +55,7 @@ export async function check() {
   late = true;
   clearTimeout(timer);
   try {
-    const got = await api("/api/pieces/check", { card: current() });
+    const got = await ask();
     if (mine !== checking) return;
     S.seen = got;
   } catch (e) { S.said = e.message; S.bad = true; }
@@ -72,51 +68,30 @@ export function typed() {
   clearTimeout(timer);
   timer = setTimeout(async () => {
     const mine = ++checking, before = JSON.stringify(S.seen);
-    try { const got = await api("/api/pieces/check", { card: current() }); if (mine !== checking) return; S.seen = got; } catch (e) { S.said = e.message; S.bad = true; }
+    try { const got = await ask(); if (mine !== checking) return; S.seen = got; } catch (e) { S.said = e.message; S.bad = true; }
     if (late || JSON.stringify(S.seen) !== before || S.bad) draw(true);
   }, 350);
 }
 export function changed(say = "") { now().dirty = true; S.tryOut = null; S.said = ""; S.howTo = ""; S.asking = false; S.bad = false; keepDraft(); if (say) $("pzLive").textContent = say; return check(); }
 export function tell(text, bad = false) { S.said = text; S.bad = bad; draw(); }
 
-/** New rows; what lost its source is said once. */
-export function setRows({ rows, lost }, say = "") {
-  S.flow.rows = rows;
-  const list = L.listAt(rows, S.spot.list);
-  S.spot = Array.isArray(list) ? { list: S.spot.list, at: Math.min(S.spot.at, list.length) } : end();
-  const at = [...new Set((lost || []).map((x) => L.numberOf(rows, x.path)))];
-  return changed(say).then(() => { if (at.length) tell(`Step ${at.join(", ")} now uses the result of another step above it.`); });
-}
-/** name: a piece, or a box ("box:passed", "box:yes", "box:each"). */
-export function add(name, { list, at } = S.spot) {
-  if (S.edit) return tell("Close this piece first, then add it to the workflow.", true);
-  const box = L.BOXES[name], card = S.cards[name], rows = S.flow.rows, fit = box ? L.fitBox(name, rows, list, at, S.cards, S.facts) : L.fitAt(card, rows, list, at, S.cards, S.facts, S.flow.given, editing());
-  if (fit.never) return tell(fit.why, true);
+/** A card from the left goes in at the marked place. */
+export function add(name) {
+  const card = S.byName[name], { list, at } = S.spot, row = L.newRow(card);
+  if (L.boxKind(row) && list.length > 3) return tell("That is deep enough. Put it below instead.", true);
   S.undo = null;
-  const inEach = list.includes("each"), part = inEach ? "{item}" : "{what}";
-  if (name === "box:each" && !fit.ok) {               // it goes through a list: the piece that makes one comes along
-    S.flow.rows = L.insert(rows, list, at, L.newRow("list_parts", part), S.facts.outside).rows;
-    return add(name, { list, at: at + 1 });
-  }
-  const row = box ? box.make() : L.rowFor(card, rows, list, at, S.cards, S.facts, S.flow.given);
-  if (!box) row.what = firstWords(card, inEach);
-  const got = L.insert(rows, list, at, row, S.facts.outside);
-  // the next click after a new box goes into it, the one after that below it: else "Tell me" lands in the box unnoticed
-  const out = !box && list.length && S.fresh === list.join(".") ? list.slice(0, -1) : null;
-  S.spot = box ? { list: [...got.at, L.boxKind(L.listAt(got.rows, got.at))], at: 0 } : out ? { list: out.slice(0, -1), at: out.at(-1) + 1 } : { list, at: at + 1 };
-  S.fresh = box ? S.spot.list.join(".") : "";
-  setRows(got, `${box ? box.label : card.label} added at place ${L.numberOf(got.rows, got.at)}`).then(() => document.querySelector(`[data-row="${got.at.join(".")}"]`)?.scrollIntoView({ block: "nearest" }));
-}
-export function useTemplate(i) {
-  const t = TEMPLATES[i];
-  S.flow = { ...blankFlow(), name: S.cards[t.name] ? "" : t.name, about: t.about, rows: t.rows.map(L.toRow) };
-  S.spot = end();
-  S.undo = null;
-  changed("The example is on the page. Change what you like.");
+  S.flow.rows = L.insert(S.flow.rows, list, at, row);
+  // the next step after a new box goes into it, the one after that below it: else it lands in the box unnoticed
+  const path = [...list, at], out = !L.boxKind(row) && list.length && S.fresh === list.join(".") ? list.slice(0, -1) : null;
+  S.spot = L.boxKind(row) ? { list: [...path, L.boxKind(row)], at: 0 } : out ? { list: out.slice(0, -1), at: out.at(-1) + 1 } : { list, at: at + 1 };
+  S.fresh = L.boxKind(row) ? S.spot.list.join(".") : "";
+  S.openStep = "";
+  S.openCard = "";
+  changed(`${card.title} added as step ${L.numberOf(path)}`).then(() => document.querySelector(`[data-row="${path.join(".")}"]`)?.scrollIntoView({ block: "nearest" }));
 }
 
 const sure = (...open) => !open.some((x) => x?.dirty) || confirm("What is open now is not saved. Go on without it?");
-function fresh() { S.tryOut = null; S.versions = null; S.showAll = false; S.said = ""; S.howTo = ""; S.asking = false; S.undo = null; S.bad = false; }
+function fresh() { S.tryOut = null; S.versions = null; S.showAll = false; S.said = ""; S.howTo = ""; S.asking = false; S.undo = null; S.bad = false; S.openStep = ""; S.fresh = ""; }
 export async function newFlow() {
   if (!sure(S.flow, S.edit)) return;
   fresh(); S.edit = null; S.flow = blankFlow(); S.spot = end(); keepDraft();
@@ -124,34 +99,33 @@ export async function newFlow() {
   document.querySelector('[data-k="wish"]')?.focus();
 }
 export async function open(name) {
-  const card = structuredClone(S.cards[name]), flow = "chain" in card.do;
-  if (!sure(S.edit, flow ? S.flow : null)) return;
+  if (!sure(S.edit, S.flow)) return;
+  let d;
+  try { d = await api("/api/pieces/card?name=" + encodeURIComponent(name)); } catch (e) { return tell(e.message, true); }
+  fresh(); S.edit = null; S.versions = d;
+  S.flow = { ...blankFlow(), name, about: d.card.about, words: (d.card.words || []).join(", "), rows: d.plan, saved: name };
+  S.spot = end();
+  keepDraft();
+  await check();
+}
+/** The technical editor, for a tool of one's own. */
+export async function openTool(name) {
+  if (!sure(S.edit)) return;
+  const card = structuredClone(S.cards[name]);
   fresh();
-  if (flow) {
-    S.edit = null;
-    S.flow = { ...blankFlow(), name, about: card.about, words: (card.words || []).join(", "), given: card.in, saved: name,
-      rows: card.do.chain.map(L.toRow) };
-    S.spot = end();
-    keepDraft();
-  } else S.edit = { card: strip(card), saved: name, replace: card.replaces, dirty: false };
+  S.edit = { card: strip(card), saved: name, replace: card.replaces, dirty: false };
   await versions(name);
   await check();
 }
 const strip = (card) => Object.fromEntries(Object.entries(card).filter(([k]) => ["name", "about", "in", "out", "do", "fail", "careful", "words", "out_ext"].includes(k)));
 export async function versions(name) { try { S.versions = await api("/api/pieces/card?name=" + encodeURIComponent(name)); } catch { S.versions = null; } }
 
-export async function newPiece(kind) {
+export async function newTool() {
   if (!sure(S.edit)) return;
   fresh();
-  const base = { name: "", about: "", in: {}, fail: "ask" };
-  S.edit = { saved: "", dirty: false, card: kind === "tool" ? { ...base, out: "output", do: { tool: [{ tool: "run_command", args: {}, ok: {} }] } }
-    : { ...base, in: { what: { type: "text", about: "what exactly, in words" } }, fail: "next", out: "text", do: { step: "understand", title: "Work out: {what}" } } };
+  S.edit = { saved: "", dirty: false, card: { name: "", about: "", in: {}, fail: "ask", out: "output", do: { tool: [{ tool: "run_command", args: {}, ok: {} }] } } };
   await check();
   document.querySelector('[data-k="name"]')?.focus();
-}
-export async function copy(name) {
-  if (!sure(S.edit)) return;
-  try { const d = await api("/api/pieces/copy", { name }); fresh(); S.edit = { card: d.card, saved: "", of: d.from, dirty: true }; check(); } catch (e) { tell(e.message, true); }
 }
 /** Back to the workflow, which is as it was left. */
 export async function closeEditor() {
@@ -162,14 +136,15 @@ export async function closeEditor() {
 }
 
 export async function save() {
-  const it = now(), card = current();
+  const it = now(), name = S.edit ? S.edit.card.name : it.name;
   S.showAll = true;
-  if (!card.name) { tell("Give it a name first, for example: Weekly report.", true); document.querySelector('[data-k="name"]')?.focus(); return false; }
+  if (!name) { tell("Give it a name first, for example: Weekly report.", true); document.querySelector('[data-k="name"]')?.focus(); return false; }
   try {
-    const d = await api("/api/pieces/save", { card, new: card.name !== it.saved, replace: !!it.replace });
+    const d = await api("/api/pieces/save", { ...(S.edit ? { card: current() } : { plan: it.rows, name, about: it.about, words: L.wordList(it.words), old: it.saved }), new: name !== it.saved, replace: !!it.replace });
     it.dirty = false; it.saved = d.card.name; S.showAll = false;
     keepDraft();
     await load(); await versions(d.card.name);
+    if (!S.edit) it.about = d.card.about;
     S.said = S.edit ? d.said : ""; S.bad = false; S.undo = null;
     if (!S.edit) S.howTo = "Saved.";
     await check();
@@ -178,10 +153,10 @@ export async function save() {
 }
 export async function roll(name, version) {
   if (!sure(now())) return;
-  try { const d = await api("/api/pieces/back", { name, version }); now().dirty = false; await load(); await open(name); tell(d.said); } catch (e) { tell(e.message, true); }
+  try { const d = await api("/api/pieces/back", { name, version }); now().dirty = false; await load(); await (S.edit ? openTool(name) : open(name)); tell(d.said); } catch (e) { tell(e.message, true); }
 }
 export async function drop(name) {
-  if (!confirm(`Take "${L.labelOf(name)}" out of your pieces?`)) return;
+  if (!confirm(`Delete "${S.titleOf(name)}"?`)) return;
   try {
     const d = await api("/api/pieces/remove", { name });
     await load();
@@ -195,7 +170,7 @@ export async function drop(name) {
 export function nameIt() {
   if (now().name || S.edit) return;
   let name = "my_workflow";
-  for (let n = 2; S.cards[name]; n++) name = `my_workflow_${n}`;
+  for (let n = 2; S.byName[name]; n++) name = `my_workflow_${n}`;
   S.flow.name = name; S.flow.shown = undefined; S.flow.dirty = true;
 }
 /** For real: saved first when it changed, then a new chat with the message that starts it. */

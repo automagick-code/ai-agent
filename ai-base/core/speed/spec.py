@@ -39,14 +39,17 @@ def choices(mtp_inside: bool, helpers: list[str], moe: bool, quick: bool) -> lis
     own = [("MTP helper layers, 2 tokens ahead", flags("draft-mtp", mtp_inside, helpers, spec_draft_n_max=2)),
            ("DFlash draft file", flags("draft-dflash", mtp_inside, helpers))]
     own = [(name, cfg) for name, cfg in own if cfg]
+    mtp = any(cfg.get("--spec-type") == "draft-mtp" for _n, cfg in own)
+    out = [("guess repeated text (ngram-mod)", {"--spec-default": None}),
+           # his log 12-21 (280 guesses of 64): token 1 right 100%, 4: 69%, 8: 38%, 16: 16%, 32: 6%. So only the first few are worth checking
+           ("guess repeated text, 8 tokens at most", {"--spec-type": "ngram-mod", "--spec-ngram-mod-n-min": "4", "--spec-ngram-mod-n-max": "8"})] + own
+    if mtp:
+        out.append(("MTP helper layers, 1 token ahead", flags("draft-mtp", mtp_inside, helpers, spec_draft_n_max=1)))
     if quick:
-        return own[:1] or [("guess repeated text (ngram-mod)", {"--spec-default": None})]
-    out = [("guess repeated text (ngram-mod)", {"--spec-default": None})] + own
-    if any(cfg.get("--spec-type") == "draft-mtp" for _n, cfg in own):
-        out += [("MTP helper layers, 1 token ahead", flags("draft-mtp", mtp_inside, helpers, spec_draft_n_max=1)),
-                ("MTP helper layers, 3 tokens ahead", flags("draft-mtp", mtp_inside, helpers, spec_draft_n_max=3)),
+        return out if mtp else out[:1] + own
+    out.append(("guess repeated text, 16 tokens at most", {"--spec-type": "ngram-mod", "--spec-ngram-mod-n-min": "8", "--spec-ngram-mod-n-max": "16"}))
+    if mtp:
+        out += [("MTP helper layers, 3 tokens ahead", flags("draft-mtp", mtp_inside, helpers, spec_draft_n_max=3)),
+                ("MTP helper layers, up to 3 tokens, only when it is sure", flags("draft-mtp", mtp_inside, helpers, spec_draft_n_max=3, spec_draft_p_min=0.7)),
                 ("MTP and repeated text together", flags("ngram-mod,draft-mtp", mtp_inside, helpers, spec_draft_n_max=2))]
-    if not moe:                                     # the llama.cpp docs: dense models may use shorter drafts than 48-64
-        out.append(("guess repeated text, shorter guesses", {"--spec-type": "ngram-mod", "--spec-ngram-mod-n-min": "16",
-                                                             "--spec-ngram-mod-n-max": "32"}))
     return out

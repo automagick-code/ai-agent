@@ -85,9 +85,13 @@ def _blocks(lines: list[str]):
 
 
 def _setting(specs: dict, flag: str, value, line: str, number: int) -> dict:
+    said, new = {}, flagcheck.renamed(specs, flag)
+    if new:                                          # another build's word for it: this build's word, and what the page really says is kept
+        said = {"was": flag, "said": value if new[1] is None else flag.lstrip("-")}
+        flag, value = new[0], value if new[1] is None else new[1]
     names = (specs.get(flagcheck._norm(flag)) or {}).get("names") or [flag]
     name = next((n for n in names if group(n) != "other"), max(names, key=len))
-    return {"flag": name, "value": value, "line": line.strip(), "number": number + 1, "group": group(name), "problem": flagcheck.check(specs, flag, value)}
+    return {"flag": name, "value": value, "line": line.strip(), "number": number + 1, "group": group(name), "problem": flagcheck.check(specs, flag, value), **said}
 
 
 def _command(specs: dict, lines: list[str], i: int) -> tuple[list[dict], int]:
@@ -117,7 +121,8 @@ def _command(specs: dict, lines: list[str], i: int) -> tuple[list[dict], int]:
         if not re.match(r"-{1,2}[A-Za-z]", flag):
             continue
         spec = specs.get(flagcheck._norm(flag))
-        takes = spec["takes"] if spec else int(k < len(parts) and not re.match(r"-{1,2}[A-Za-z]", parts[k][0]))
+        new = flagcheck.renamed(specs, flag)
+        takes = int(new[1] is None) if new else spec["takes"] if spec else int(k < len(parts) and not re.match(r"-{1,2}[A-Za-z]", parts[k][0]))
         value = " ".join(t for t, _n in parts[k:k + takes]).rstrip("`") if takes and k < len(parts) else None
         k += takes
         if flag not in OWN and not (spec and OWN & set(spec["names"])):
@@ -213,5 +218,5 @@ def read(repo: str, specs: dict, readme: Callable = hf.readme) -> dict:
 
 def ideas(config: dict) -> list[dict]:
     """One config as ideas for configurator.check(): only settings this llama-server takes, each with its line."""
-    return [{"flag": s["flag"], "value": "on" if s["value"] is None else s["value"], "source": f"{config['page']} ({config['label']}), line {s['number']}",
-             "why": f"\u201c{s['line'][:200]}\u201d", "tick": False} for s in config["settings"] if not s["problem"]]
+    return [{"flag": s["flag"], "value": "on" if s["value"] is None else s["value"], "source": config.get("source") or f"{config['page']} ({config['label']}), line {s['number']}",
+             "why": f"\u201c{s['line'][:200]}\u201d" + (f" The page says {s['was']}; your llama-server calls it {s['flag']}." if s.get("was") else ""), "tick": False} for s in config["settings"] if not s["problem"]]

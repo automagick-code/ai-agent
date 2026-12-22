@@ -8,7 +8,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import cards, chain, compose, ways
+from . import cards, chain, compose, twelve, ways
 
 LINES = ("name: short_name_with_underscores\nabout: one line, what it does\ncommand: the whole command line, with {blanks} for what differs each time\n"
          "input NAME: what goes into the blank {NAME} (one such line per blank)\nexample NAME: a real value to try it with now (one such line per blank)\n"
@@ -164,31 +164,34 @@ def _row(row: dict) -> str:
     return f"{row['use'].replace('_', ' ')}: {row.get('what') or ''}".rstrip(": ")
 
 
-def workflow(ask, wish: str, base, old: dict | None = None, reply: str = "", usable=None) -> tuple[dict, list[str]]:
+def workflow(ask, wish: str, base, old: dict | None = None, reply: str = "", usable=None, short: bool = False, extra: dict | None = None) -> tuple[dict, list[str]]:
     """The model lays the pieces for a new workflow (or changes *old* the way the user said). (card, what is wrong)."""
-    every = {n: c for n, c in cards.all_cards(base).items() if (usable is None or usable(c)) and not (old and n == old.get("name")) and n not in ("make_workflow", "make_tool", "make_tool_from_script")}
+    every = {n: c for n, c in {**cards.all_cards(base), **(extra or {})}.items() if (usable is None or usable(c)) and not (old and n == old.get("name")) and n not in ("make_workflow", "make_tool", "make_tool_from_script")}
     every = compose.near(wish, every)
+    offered = twelve.shortlist(every) if short else every
     shape = {"type": "object", "required": ["name", "about", "pieces"], "properties": {"name": {"type": "string"}, "about": {"type": "string"},
-             "words": {"type": "array", "items": {"type": "string"}, "maxItems": 4}, "pieces": compose.shape(every)["properties"]["pieces"]}}
+             "words": {"type": "array", "items": {"type": "string"}, "maxItems": 4}, "pieces": compose.shape(offered)["properties"]["pieces"]}}
     wrong: list[str] = []
     card: dict = {}
     for _ in range(3):
         rows = ["The user wants a WORKFLOW saved, to use again and again with a different subject each time. What they said:", "<<<", wish[:4000], ">>>", "",
-                "The pieces (? = not required):", compose.listing(every), ""]
+                "The pieces (? = not required):", compose.listing(offered), ""]
         if old:
-            rows += ["The workflow as it is now:", json.dumps({k: old[k] for k in ("name", "about", "do")}, ensure_ascii=False), ""]
+            rows += ["The workflow as it is now:", json.dumps({k: old[k] for k in ("name", "about", "pieces" if short and "pieces" in old else "do")}, ensure_ascii=False), ""]
         if reply:
             rows += ["The user looked at it and said:", reply[:1500], "Change only what they asked.", ""]
         rows += ["Give: name (short, like price_watch), about (one line: what it does), words (other names the user may call it by), pieces in order (use = the piece, what = what it does here).",
                  "- Write {what} where the subject goes that differs each time (\"search the web for {what}\"). Keep the user's fixed names and files as they are.",
-                 "- Use the user's order and leave out nothing they named. Bigger pieces (build_and_test, research_and_decide) already repeat until it works."]
+                 "- Use the user's order and leave out nothing they named. Bigger pieces ("
+                 + ("build_code, fix_broken" if short else "build_and_test, research_and_decide") + ") already repeat until it works."]
         if wrong:
             rows += ["", "Your last answer was not right:", *(f"- {w}" for w in wrong), "Give it again, put right."]
         try:
             said = ask("\n".join(rows), shape, compose.SYSTEM) or {}
         except Exception as exc:
             return {}, [f"the model gave no answer: {exc}"]
-        mended, _added = chain.mend([r for r in said.get("pieces") or [] if isinstance(r, dict)], every)
+        laid = [r for r in said.get("pieces") or [] if isinstance(r, dict)]
+        mended, _added = chain.mend(twelve.resolve(laid) if short else laid, every)
         name = re.sub(r"[^a-z0-9_]+", "_", str(said.get("name") or "").lower()).strip("_")
         last = chain.out_card(mended[-1], every).get("out", "text") if mended else "text"
         card = {"name": old["name"] if old else name, "about": str(said.get("about") or "").strip(), "in": {"what": cards.WHAT}, "out": last,

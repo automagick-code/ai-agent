@@ -5,7 +5,7 @@ import re
 
 from core import cards as tool_cards
 from core.pieces import cards as store
-from core.pieces import compose, describe, look, ways
+from core.pieces import compose, describe, insides, look, piece_words, plan, twelve, ways
 
 from . import api_lay
 
@@ -36,14 +36,73 @@ def page(app, req):
     """Everything that is drawn at once."""
     cards = store.all_cards(app.base)
     tool_cards.open_db(app.base)
-    return dict(describe.facts(), pieces=[describe.view(c, cards) for c in cards.values()], tools=describe.tools(tool_cards.every(), _packs(app)))
+    return dict(describe.facts(), **_shown(cards), pieces=[describe.view(c, cards) for c in cards.values()], tools=describe.tools(tool_cards.every(), _packs(app)))
+
+
+def _shown(cards: dict) -> dict:
+    """The left side: the short list by group, the two "repeat" boxes, and the user's own tools and workflows; each with what it really does."""
+    def big(name):
+        title, short, when, example, start, icon = piece_words.WORDS[name]
+        rows = plan.unfold([{"use": name, "what": start}], cards)
+        return {"name": name, "title": title, "short": short, "when": when, "example": example, "start": start, "icon": icon, "lines": insides.of_rows(rows, cards), "gives": insides.gives(rows, cards)}
+
+    def loop(name):
+        title, short, when, icon = piece_words.LOOPS[name]
+        yes = name.endswith("yes")
+        return {"name": name, "title": title, "short": short, "when": when, "icon": icon, "gives": "what the steps in it made" + (", with your yes" if yes else ", tested"), "lines": [
+            {"who": "", "text": "Does the steps that you put into it."}, {"who": "you", "text": "You look at it: is it right?"} if yes else {"who": "app", "text": insides.RUNS},
+            {"who": "", "again": True, "text": f"{'Not yes' if yes else 'Not right'} yet? It does the steps again, up to 3 times. Then it asks you how to go on."}]}
+    groups = [{"title": title, "cards": [big(n) for n in names] + ([loop(n) for n in piece_words.LOOPS] if title == "Repeat" else [])} for title, names in twelve.GROUPS]
+    return {"big": groups, "mine": [_mine(c, cards) for c in cards.values() if c.get("by") != "app"]}
+
+
+def _mine(card: dict, cards: dict) -> dict:
+    do, name = card["do"], card["name"]
+    kind = "workflow" if "chain" in do else "tool" if "tool" in do else "step"
+    way = (do.get("tool") or [{}])[0]
+    pack = name.split("__")[0] if card.get("by") == "tool" and "__" in name else ""
+    lines = insides.of_rows([{"use": name, "what": "{what}"}], cards)
+    return {"name": name, "title": piece_words.title_of(name), "short": card["about"] if kind != "tool" else "", "when": card["about"], "kind": kind, "own": card.get("by") != "tool", "pack": pack, "start": "{what}" if "what" in card["in"] else "", "example": "",
+            "icon": {"workflow": "flow", "tool": "tool"}.get(kind, "make"), "lines": lines, "gives": insides.gives([{"use": name}], cards),
+            "runs": insides.blanks((way.get("args") or {}).get("command") or (f"{pack}: {name.split('__')[-1]}" if pack else way.get("tool") or "")) if kind == "tool" else ""}
+
+
+def look_plan(app, req):
+    """Nothing is saved. body: plan, name (when it is a saved one) -> what every step does and uses, and what is not right yet (plan.py: look)."""
+    return plan.look(_plan(req["body"]), store.all_cards(app.base), str(req["body"].get("name") or ""))
+
+
+def _plan(body: dict) -> list[dict]:
+    """The page's rows, checked for their shape (they come from outside)."""
+    def go(rows, depth=0):
+        if not isinstance(rows, list) or depth > 4 or not all(isinstance(r, dict) for r in rows):
+            raise ValueError("Nothing to check.")
+        out = []
+        for r in rows:
+            key = next((k for k in ("loop", "each") if k in r), "")
+            if key:
+                most = r.get("max") if isinstance(r.get("max"), int) else 3
+                out.append(dict({k: r[k] for k in ("until", "ask", "detour") if k in r}, **{key: go(r[key], depth + 1), "max": max(1, min(most, 10 if key == "loop" else 30))}))
+            else:
+                keep = r.get("keep")
+                out.append({"use": str(r.get("use") or ""), "what": str(r.get("what") or ""), **({"keep": keep} if isinstance(keep, list) and keep and all(isinstance(k, dict) for k in keep) else {})})
+        return out
+    return go(body.get("plan"))
+
+
+def _from_plan(app, body: dict) -> dict:
+    cards = store.all_cards(app.base)
+    said = {"name": body.get("name"), "about": body.get("about"), "words": body.get("words") if isinstance(body.get("words"), list) else []}
+    return plan.card(_plan(body), said, cards, store.own(app.base).get(str(body.get("old") or "")))
 
 
 def one(app, req):
     """One card, its old versions (newest first) and the fixes the app learned for it."""
     card = _card(app, req["query"].get("name"))
     learned = [{"way": key.split(":")[1], "tool": key.split(":", 2)[2], **value} for key, value in ways.learned(app.base).items() if key.split(":")[0] == card["name"]]
-    return {"card": describe.view(card, store.all_cards(app.base)), "versions": store.versions(app.base, card["name"]), "learned": learned}
+    cards = store.all_cards(app.base)
+    old = [dict(v, steps=[plan.sentence(r, cards) for r in plan.fold(v["do"]["chain"], cards)] if "chain" in v["do"] else []) for v in store.versions(app.base, card["name"])]
+    return {"card": describe.view(card, cards), "versions": old, "learned": learned, "plan": plan.fold(card["do"].get("chain") or [], cards)}
 
 
 def _draft(body: dict) -> dict:
@@ -70,8 +129,14 @@ def check(app, req):
 
 
 def save(app, req):
-    """body: card, new (true = a piece of this name must not be there yet), replace (true = it may stand in for a built-in one)."""
+    """body: card (or plan, name, about, words, old: the workflow it was opened from), new (true = a piece of this name must not be there yet), replace (true = it may stand in for a built-in one)."""
     body = req["body"]
+    if "plan" in body:
+        rows, was = _plan(body), str(body.get("old") or "")
+        bad = plan.look(rows, store.all_cards(app.base), str(body.get("name") or ""))["problems"] if rows else [{"path": "", "text": "Add at least one step."}]
+        if bad:
+            raise ValueError("Not saved yet:\n- " + "\n- ".join((f"Step {plan.number(p['path'])}: " if p["path"] else "") + p["text"] for p in bad))
+        body = dict(body, card=_from_plan(app, body), old=was)
     card = _draft(body)
     seen = _look(app, card)
     wrong = [p["text"] for p in seen["card"]] + [(f"Piece {look.number(p['path'], card['do']['chain'])}: " if p["path"] else "") + p["text"] for p in seen["problems"]]
@@ -147,6 +212,6 @@ def run(app, req):
     return {"message": text}
 
 
-ROUTES = {("GET", "/api/pieces"): page, ("GET", "/api/pieces/card"): one, ("POST", "/api/pieces/check"): check, ("POST", "/api/pieces/save"): save,
+ROUTES = {("GET", "/api/pieces"): page, ("GET", "/api/pieces/card"): one, ("POST", "/api/pieces/check"): check, ("POST", "/api/pieces/plan"): look_plan, ("POST", "/api/pieces/save"): save,
           ("POST", "/api/pieces/back"): back, ("POST", "/api/pieces/remove"): remove, ("POST", "/api/pieces/copy"): copy, ("POST", "/api/pieces/dry"): dry,
           ("POST", "/api/pieces/run"): run, **api_lay.ROUTES}

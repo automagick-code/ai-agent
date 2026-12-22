@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import math
 
+from core.speed import breakeven
+
 HEADROOM_MIB = 512          # video memory that must stay free: the desktop and the browser need some, and Windows swaps silently
 CLEARLY = 0.05              # a gain below 5% is not a gain
 MAX_PROBES = 8
@@ -31,6 +33,15 @@ def better(new: dict, old: dict | None) -> bool:
     if not new.get("ok") or new.get("overfull") or not new.get("quality_ok", True):
         return False
     return old is None or not old.get("ok") or gain(new, old) >= needed(new, old)
+
+
+def effect(new: dict, old: dict) -> dict | None:
+    """What one change did, next to what was best before it: {"does", "turn", "write", "read"} as shares, 0.25 = 25% faster."""
+    if not new.get("ok") or not old.get("ok"):
+        return None
+    turn, line = gain(new, old), needed(new, old)
+    return {"does": "helps" if turn >= line else "hurts" if turn <= -line else "nothing", "turn": round(turn, 3),
+            **{k: round(new[k] / old[k] - 1, 3) if new.get(k) and old.get(k) else 0.0 for k in ("write", "read")}}
 
 
 def fits(got: dict) -> bool:
@@ -81,6 +92,9 @@ class Plan:
         self.kept: list[dict] = []
         self.notes: list[str] = []
         self.fit: dict = {}
+        self.effects: list[dict] = []
+        self.guessing: list[dict] = []
+        self.last: dict = {}
 
     def try_(self, config: dict, label: str, change: str, retry_room: bool = False) -> bool:
         """Measures one config against the best so far; keeps it when clearly better."""
@@ -98,6 +112,10 @@ class Plan:
             room = str(min(self.f["layers"], int(config["--n-cpu-moe"]) + more))
             config, label = {**config, "--n-cpu-moe": room}, label.split(" (with ")[0] + f" (with {room} expert layers in main memory)"
             got = self._run(config, label)
+        self.last = got
+        did = effect(got, self.best_result)
+        if did:
+            self.effects.append({"label": label, **did})
         if not better(got, self.best_result):
             return False
         self.kept.append({"change": change, "label": label, "gain": gain(got, self.best_result) if self.best_result.get("ok") else None,
@@ -200,8 +218,16 @@ class Plan:
         self.try_({**self.best, "--load-mode": "none"}, "model copied into main memory instead of mapped from disk", "model held in main memory")
 
     def speculate(self) -> None:
+        """Every type against the same settings without guessing; what that tells about the break-even goes into the result."""
+        bare = strip(self.best, "--spec-")
+        plain = self.best_result if bare == self.best else self._run(bare, "the best so far without guessing tokens ahead")
         for name, cfg in self.f.get("spec_choices") or []:
-            self.try_({**strip(self.best, "--spec-"), **cfg}, name, "guessing tokens ahead: " + name, retry_room=True)
+            self.last = {}
+            self.try_({**bare, **cfg}, name, "guessing tokens ahead: " + name, retry_room=True)
+            if self.last.get("ok") and plain.get("ok"):
+                kinds = breakeven.compare(plain, self.last)
+                if kinds:
+                    self.guessing.append({"label": name, "kinds": kinds, "turn": round(gain(self.last, plain), 3), "says": breakeven.words(kinds)})
 
     def threads(self) -> None:
         cores = self.f.get("logical") or 0
@@ -226,4 +252,4 @@ class Plan:
             self.notes.append("Nothing clearly beat plain default auto in the end.")
         return {"best": self.best if ok else {}, "gain": gain(self.best_result, self.base) if ok and self.base.get("ok") else 0.0,
                 "base_result": self.base, "best_result": self.best_result if ok else self.base, "kept": self.kept if ok else [],
-                "notes": self.notes, "fit": self.fit, "works": bool(self.best_result.get("ok"))}
+                "notes": self.notes, "fit": self.fit, "effects": self.effects, "guessing": self.guessing, "works": bool(self.best_result.get("ok"))}

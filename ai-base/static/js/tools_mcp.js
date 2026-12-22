@@ -10,7 +10,7 @@ export function mcpTab(redraw, tell, pills) {
   if (!st) { get(redraw, tell); return [h("p", { class: "muted small" }, "Loading…")]; }
   if (st.servers.some((s) => s.state === "starting")) watch(redraw, tell);
   const send = async (path, body) => {
-    if (busy) return;
+    if (busy) return void redraw();                  // the switch goes back to what it really is
     busy = true;
     try {
       let out = await api(path, body);

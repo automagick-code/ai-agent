@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from core.app import App
-from core.pieces import cards, chain, describe, look
+from core.pieces import cards, chain, describe, insides, piece_words, plan, twelve
 from tests.helpers import FAKE_PREFIX
 from tests import test_pieces
 from web.server import make_server
@@ -234,21 +234,24 @@ class Lay(Api):
                 got = self.call("/lay")
         return got, asked
 
-    ROWS = [{"use": "search_web", "what": "prices of {what}"}, {"use": "write_file", "what": "PRICES.md about {what}"}]
+    ROWS = [{"use": "research_web", "what": "prices of {what}"}, {"use": "write_or_convert", "what": "PRICES.md about {what}"}]
 
     def test_the_wish_becomes_a_workflow_that_is_not_saved(self):
         got, asked = self.lay({"wish": "look up prices and write them down"}, {"name": "Price Watch", "about": "Looks up prices and writes them down.", "words": [], "pieces": self.ROWS})
         self.assertIn("look up prices and write them down", asked[0])
-        self.assertEqual((got["error"], got["card"]["name"], [r["use"] for r in got["card"]["do"]["chain"]]), ("", "price_watch", ["search_web", "write_file"]))
-        self.assertEqual(self.call("/check", {"card": got["card"]})["problems"], [])
+        self.assertIn("research_web", asked[0])
+        self.assertNotIn("feature_job", asked[0])                     # the model gets the short list
+        self.assertEqual((got["error"], got["made"]["name"], got["made"]["plan"]), ("", "price_watch", self.ROWS))
+        self.assertEqual(self.call("/plan", {"plan": got["made"]["plan"]})["problems"], [])
         self.assertEqual(cards.own(self.app.base), {})
 
-    def test_a_change_goes_to_the_model_with_the_old_workflow(self):
-        rows = [self.ROWS[0], {"use": "ask_user", "what": "Is this right?"}, self.ROWS[1]]
-        got, asked = self.lay({"card": flow(*GOOD, name=""), "reply": "ask me before it writes"}, {"name": "other", "about": "Looks up prices, asks, writes.", "pieces": rows})
-        self.assertIn("ask me before it writes", asked[0])
-        self.assertIn("PRICES.md", asked[0])
-        self.assertEqual((got["change"], got["card"].get("name"), len(got["card"]["do"]["chain"])), (True, "", 3))
+    def test_a_change_goes_to_the_model_and_a_box_stays_whole(self):
+        box = {"loop": [{"use": "write_or_convert", "what": "a plan"}], "until": "yes", "max": 2, "ask": "Good?"}
+        got, asked = self.lay({"plan": [self.ROWS[0], box], "reply": "write it in a file at the end"},
+                              {"name": "other", "about": "Looks up prices and writes them.", "pieces": [self.ROWS[0], {"use": "keep_step_2", "what": "as it is"}, self.ROWS[1]]})
+        self.assertIn("write it in a file at the end", asked[0])
+        self.assertIn("Repeat until you say yes: Write or convert a file: a plan", asked[0])
+        self.assertEqual((got["change"], got["made"]["plan"]), (True, [self.ROWS[0], box, self.ROWS[1]]))
 
     def test_plain_words_when_it_cannot(self):
         self.assertIn("No model is loaded", self.lay({"wish": "look up prices"}, {}, ready=False)[0]["error"])
@@ -264,11 +267,116 @@ class Lay(Api):
             return {"name": "late", "about": "Comes too late to count.", "pieces": self.ROWS}
         with mock.patch("core.closing.deep_asker", return_value=ask), mock.patch.object(self.app.server, "status", return_value={"state": "ready", "port": 5}):
             self.assertTrue(self.call("/lay", {"wish": "look up prices"})["running"])
-            self.assertIn("still laying", self.call("/lay", {"wish": "look up prices"})["error"])
+            self.assertIn("still working", self.call("/lay", {"wish": "look up prices"})["error"])
             self.assertFalse(self.call("/lay", {"stop": True})["running"])
             go.set()
             time.sleep(0.2)
-            self.assertIsNone(self.call("/lay")["card"])
+            self.assertIsNone(self.call("/lay")["made"])
+
+
+class Plan(Api):
+    """The page's own rows (core/pieces/plan.py): there and back, what a step uses, what is not right yet."""
+    for _name in [n for n in dir(Api) if n.startswith("test_")]:
+        locals()[_name] = None
+
+    LONG = [{"use": "research_web", "what": "{what}"}, {"loop": [{"use": "write_or_convert", "what": "a plan for {what}"}, {"use": "build_code", "what": "{what}"}], "until": "yes", "max": 2, "ask": "Good?"},
+            {"loop": [{"use": "fix_broken", "what": "{what}"}], "until": "passed", "max": 4}, {"use": "do_for_each", "what": "write about each part of {what}"}, {"use": "ask_me", "what": "Done?"}]
+
+    def test_a_saved_workflow_opens_the_way_it_was_made(self):
+        got = self.call("/save", {"plan": self.LONG, "name": "long_one", "about": "", "words": ["the long one"], "new": True})
+        self.assertIn("version 1", got["said"])
+        self.assertEqual(self.call("/card?name=long_one")["plan"], self.LONG)
+        saved = cards.own(self.app.base)["long_one"]
+        self.assertEqual(saved["do"]["chain"][0]["use"], "search_web")                         # real pieces underneath
+        self.assertEqual([r["use"] for r in saved["do"]["chain"][1]["loop"]][-1], "ask_user")
+        self.assertEqual(saved["do"]["chain"][2]["loop"][-1]["use"], "run_tests")
+        self.assertIn("research the web, then repeat", saved["about"])
+        self.assertEqual(self.call("/run", {"name": "long_one", "message": "x"})["message"], "Run long one: x")
+        self.assertEqual(self.call("/save", {"plan": [], "name": "nothing_in_it", "new": True})["status"], 400)
+
+    def test_what_each_step_uses_and_does(self):
+        steps = self.call("/plan", {"plan": self.LONG})["steps"]
+        self.assertEqual(steps["1.loop.0"]["uses"], "Uses the facts from step 1.")
+        self.assertEqual(steps["1.loop.1"]["uses"], "Uses the file from step 2.1.")
+        self.assertIn("said yes to in step 2", steps["2.loop.0"]["uses"])
+        self.assertIn("Back to step 2.1, up to 2 times", steps["1"]["again"])
+        self.assertEqual([(x["who"], x["text"]) for x in steps["1"]["lines"]], [("you", 'You are asked: "Good?"')])
+        self.assertEqual(steps["3"]["lines"][1]["sub"][0]["text"], "Writes the file.")
+        wide = self.call("/plan", {"plan": [self.LONG[0], self.LONG[4], {"use": "write_or_convert", "what": "A.md"}]})["steps"]["2"]["uses"]
+        self.assertEqual(wide, "Uses the facts from step 1 and your answer in step 2.")
+
+    def test_problems_in_one_sentence_at_their_step(self):
+        got = self.call("/plan", {"plan": [{"use": "research_web", "what": ""}, {"loop": [], "until": "yes", "max": 3}, {"use": "gone_tool", "what": "x"}]})
+        self.assertEqual([p["path"] for p in got["problems"]], ["0", "1", "2"])
+        self.assertIn("Say here", got["problems"][0]["text"])
+        self.assertIn("not there any more", got["problems"][2]["text"])
+        self.assertIn("Step 1: Say here", self.call("/save", {"plan": [{"use": "research_web", "what": ""}], "name": "bad_one", "new": True})["error"])
+        self.call("/save", {"plan": self.LONG, "name": "long_one", "new": True})
+        self.assertIn("cannot use itself", self.call("/plan", {"plan": [{"use": "long_one", "what": "x"}], "name": "long_one"})["problems"][0]["text"])
+        for wrong in ("x", [3], [{"loop": [{"loop": 5}]}]):
+            self.assertEqual(self.call("/plan", {"plan": wrong})["status"], 400)
+
+    def test_an_older_workflow_opens_in_the_new_words_and_stays_as_it_is(self):
+        rows = [{"use": "search_web", "what": "{what}"}, {"use": "check_facts", "what": "{what}"}, {"use": "write_file", "what": "PRICES.md", "from": {"from": 1}}, {"use": "list_parts", "what": "{what}"},
+                {"each": [{"use": "build_and_test", "what": "{item}"}], "max": 5}, {"loop": [{"use": "change_files", "what": "the page"}, {"use": "run_tests"}], "until": "passed", "max": 3, "detour": [{"use": "bug_hunt", "what": "{what}"}]}, {"use": "tell_user", "what": "the result"}]
+        self.assertIn("version 1", str(self.call("/save", {"card": flow(*rows, out="text"), "new": True})))
+        opened = self.call("/card?name=price_watch")["plan"]
+        self.assertEqual([r.get("use") or "box" for r in opened], ["research_web", "write_or_convert", "do_for_each", "box", "tell_user"])
+        self.assertEqual(self.call("/plan", {"plan": opened, "name": "price_watch"})["problems"], [])
+        self.call("/save", {"plan": opened, "name": "price_watch", "about": "Another line about it.", "old": "price_watch"})
+        self.assertEqual(cards.own(self.app.base)["price_watch"]["do"]["chain"], rows)          # not a letter of it changed
+        opened[0]["what"] = "cheap {what}"
+        self.call("/save", {"plan": opened, "name": "price_watch", "about": "Another line about it.", "old": "price_watch"})
+        now = cards.own(self.app.base)["price_watch"]["do"]["chain"]
+        self.assertEqual([r.get("use") or "box" for r in now], [r.get("use") or "box" for r in rows])
+        self.assertEqual((now[0]["what"], now[1]["what"], now[5]["detour"]), ("cheap {what}", "cheap {what}", rows[5]["detour"]))
+
+    def test_the_left_side(self):
+        self.call("/save", {"card": SHOUT, "new": True})
+        page = self.call("")
+        names = [c["name"] for g in page["big"] for c in g["cards"]]
+        self.assertEqual(names, [n for _g, held in twelve.GROUPS for n in held] + list(piece_words.LOOPS))
+        for c in (c for g in page["big"] for c in g["cards"]):
+            self.assertTrue(1 <= len([x for x in c["lines"] if not x.get("again")]) <= 7 and c["when"] and c["gives"], c["name"])
+        mine = {c["name"]: c for c in page["mine"]}["shout_file"]
+        self.assertEqual((mine["kind"], mine["runs"]), ("tool", "shout <file>"))
+        self.assertIn("Runs shout <file>", [x["text"] for x in mine["lines"]])
+
+
+class Insides(unittest.TestCase):
+    def test_every_step_of_the_short_list_has_plain_words(self):
+        """The titles come from jobs.py and cards.py; a new or reworded step there must get its line in insides.PLAIN."""
+        every = cards.all_cards()
+        for name in twelve.CARDS:
+            for what in ("the thing", "why it fails", "rename x everywhere", "convert a.csv to b.json", "a message to Bo", "install rich", "write a page about it", "everything about tea", "explain how it works"):
+                for first, alone in ((True, True), (True, False), (False, False)):
+                    rows = [r for row in twelve.under(name, what, first, alone) for r in (chain.body(row) or [row])]
+                    for step in chain.steps([dict(r, **{"from": {}, "fill": {}}) for r in rows], every):
+                        if not step.get("block") and not step["title"].startswith("Ask the user"):
+                            self.assertIsNotNone(insides._known(step["title"]), (name, what, step["title"]))
+
+    def test_fix_reads_like_a_story(self):
+        lines = insides.of_rows([{"use": "fix_job", "what": "x"}], cards.all_cards())
+        self.assertEqual([x["who"] for x in lines], ["app", "model", "model", "app", ""])
+        self.assertIn("up to 3 times. Then it asks you", lines[-1]["text"])
+
+
+class Clicks(unittest.TestCase):
+    def test_two_clicks_at_once_both_count(self):
+        app = App(Path(tempfile.mkdtemp()) / "base", launcher=lambda: (FAKE_PREFIX, None))
+        load = type(app.settings).load
+
+        def slow(store):
+            got = load(store)
+            time.sleep(0.01)
+            return got
+        from web import api_tools
+        ids = ["tool.web_search", "tool.read_file", "tool.write_file", "tool.edit_file", "tool.run_command"]
+        with mock.patch.object(type(app.settings), "load", slow):
+            jobs = [threading.Thread(target=api_tools.save, args=(app, {"body": {"set": {i: "off"}}, "query": {}})) for i in ids]
+            [j.start() for j in jobs]
+            [j.join() for j in jobs]
+        self.assertEqual({k: v for k, v in app.settings.load()["agent"].items() if k in ids}, dict.fromkeys(ids, "off"))
 
 
 class SameAsTheDriver(test_pieces.Driven):
@@ -309,89 +417,23 @@ class Logic(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         return json.loads(done.stdout)
 
-    def test_from_follows_its_piece_when_the_order_changes(self):
-        rows = "const rows = [R('find_in_files'), R('search_web'), R('change_files', { found: 1 }), R('write_file', { from: 3 })];"
-        got = self.js(rows + "const s = (x) => [x.rows.map((r) => [r.use, r.from]), x.lost, x.at]; return [s(L.insert(rows, [], 1, R('ask_user'))), s(L.move(rows, [0], [], 2)), s(L.move(rows, [2], [], 0)), s(L.remove(rows, [0])), s(L.move(rows, [1], [], 2)), rows[2].from];")
-        insert, down, up, gone, same, before = got
-        self.assertEqual([r[1] for r in insert[0]], [{}, {}, {}, {"found": 1}, {"from": 4}])
-        self.assertEqual([r[0] for r in down[0]], ["search_web", "find_in_files", "change_files", "write_file"])
-        self.assertEqual((down[0][2][1], down[2]), ({"found": 2}, [1]))
-        self.assertEqual((up[0][0], up[0][3][1], up[1]), (["change_files", {}], {"from": 1}, [{"path": [0], "slot": "found"}]))
-        self.assertEqual((gone[0][1][1], gone[0][2][1], len(gone[1])), ({}, {"from": 2}, 1))
-        self.assertEqual([r[0] for r in same[0]], ["find_in_files", "search_web", "change_files", "write_file"])
-        self.assertEqual(before, {"found": 1})                       # the old rows are not touched
+    def test_steps_move_in_and_out_of_boxes(self):
+        got = self.js("""const r = (use) => ({ use, what: '' }), rows = [r('a'), { loop: [r('b'), r('c')], until: 'yes', max: 3 }, r('d')];
+          const names2 = (x) => x.map((q) => (q.loop ? names2(q.loop) : q.use)), all = [];
+          let s = { rows, path: [0] };
+          while ((s = L.step(s.rows, s.path, 1))) all.push([names2(s.rows), L.numberOf(s.path)]);
+          s = { rows, path: [2] };
+          while ((s = L.step(s.rows, s.path, -1))) all.push([names2(s.rows), L.numberOf(s.path)]);
+          return [all, names2(rows), L.step(rows, [1], 1).path, names2(L.insert(rows, [1, 'loop'], 1, r('x'))), names2(L.remove(rows, [1, 'loop', 0])), L.change(rows, [1, 'loop', 0], { what: 'q' })[1].loop[0].what, rows[1].loop[0].what];""")
+        self.assertEqual(got[0], [[[["a", "b", "c"], "d"], "1.1"], [[["b", "a", "c"], "d"], "1.2"], [[["b", "c", "a"], "d"], "1.3"], [[["b", "c"], "a", "d"], "2"], [[["b", "c"], "d", "a"], "3"],
+                                  [["a", ["b", "c", "d"]], "2.3"], [["a", ["b", "d", "c"]], "2.2"], [["a", ["d", "b", "c"]], "2.1"], [["a", "d", ["b", "c"]], "2"], [["d", "a", ["b", "c"]], "1"]])
+        self.assertEqual(got[1:], [["a", ["b", "c"], "d"], [2], ["a", ["b", "x", "c"], "d"], ["a", ["c"], "d"], "q", ""])
 
-    def test_in_and_out_of_boxes(self):
-        got = self.js("""const rows = [R('search_web'), { loop: [R('check_facts', { facts: -1 }), R('run_tests')], until: 'passed', max: 3, detour: [R('explain', { found: -1 })] }, R('write_file', { from: 1 })];
-          const s = (x) => [names(x.rows), x.at, x.lost.length];
-          const into = L.move(rows, [0], [1, 'loop'], 0, true), more = L.insert(rows, [], 0, R('ask_user'), true);
-          return [s(into), into.rows[0].loop[1].from, s(L.move(rows, [1, 'loop', 0], [], 3, true)), L.move(rows, [1, 'loop', 0], [], 3, true).rows.at(-1).from, more.rows[2].loop[0].from, more.rows[2].detour[0].from, more.rows[3].from,
-            s(L.move(rows, [1], [1, 'loop'], 1, true)), s(L.unwrap(rows, [1], true)), L.unwrap(rows, [1], true).rows[1].from, L.move(rows, [2], [], 0, false).rows[2].loop[0].from];""")
-        self.assertEqual(got[0], [[["loop", ["search_web", "check_facts", "run_tests"], ["explain"]], "write_file"], [0, "loop", 0], 2])   # detour and write_file lost theirs
-        self.assertEqual(got[1], {"facts": 1})
-        self.assertEqual(got[2], [["search_web", ["loop", ["run_tests"], ["explain"]], "write_file", "check_facts"], [3], 0])
-        self.assertEqual(got[3:7], [{"facts": 1}, {"facts": -2}, {"found": -2}, {"from": 2}])
-        self.assertEqual(got[7], [["search_web", ["loop", ["check_facts", "run_tests"], ["explain"]], "write_file"], [1], 0])               # never into itself
-        self.assertEqual(got[8][0], ["search_web", "check_facts", "run_tests", "explain", "write_file"])
-        self.assertEqual(got[9:], [{"facts": 1}, {}])                # far false: the app of now cannot name a piece outside the box
-
-    def test_one_step_up_or_down_walks_through_every_place(self):
-        got = self.js("""let rows = [R('ask_user'), { loop: [R('run_tests')], until: 'passed', max: 3, detour: [R('explain')] }, { each: [], max: 3 }], at = [0]; const seen = [];
-          for (const by of [1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1]) { const to = L.nextPlace(rows, at, by); if (!to) { seen.push('end'); continue; } const x = L.move(rows, at, to.list, to.at); rows = x.rows; at = x.at; seen.push(L.numberOf(rows, at)); }
-          return [seen, names(rows)];""")
-        self.assertEqual(got[0], ["1.1", "1.2", "1.2", "1.3", "2", "2.1", "3", "end", "2.1", "2", "1.3", "1.2", "1.2", "1.1", "1"])
-        self.assertEqual(got[1], ["ask_user", ["loop", ["run_tests"], ["explain"]], ["each", []]])
-
-    def test_what_fits_agrees_with_the_app(self):
-        """fitAt says the same as chain.check for every piece after every other one, and in a box behind it."""
-        got = self.js("""const all = Object.keys(cards), at = (rows, list, i) => all.map((n) => L.fitAt(cards[n], rows, list, i, cards, facts).ok);
-          return [all, at([], [], 0), all.map((p) => at([R(p)], [], 1)), all.map((p) => at([R(p), { loop: [], until: 'passed', max: 3 }], [1, 'loop'], 0)), all.map((p) => L.fitBox('box:each', [R(p)], [], 1, cards, facts).ok)];""")
-        every = cards.all_cards()
-        for own in (SHOUT, flow(*GOOD), dict(cards.BUILT_IN["find_in_files"], name="my_find")):
-            every[own["name"]] = dict(own, by="user")
-        names, first, after, boxed, each = got
-
-        def wrong(rows, path):
-            return [b for b in chain.check(rows, every)[1] if look.place(b)[0] == path]
-        row = lambda n: {"use": n, "what": "abc"}   # noqa: E731
-        for i, name in enumerate(names):
-            self.assertEqual(first[i], not wrong([row(name)], "0"), name)
-            for j, before in enumerate(names):
-                self.assertEqual(after[j][i], not wrong([row(before), row(name)], "1"), (before, name))
-                self.assertEqual(boxed[j][i], not wrong([row(before), {"loop": [row(name)]}], "1.loop.0"), (before, name))
-            self.assertEqual(each[i], not wrong([row(name), {"each": [row("ask_user")]}], "1"), name)
-
-    def test_loops_length_and_given_inputs(self):
-        got = self.js("""cards.outer = { ...cards.price_watch, name: 'outer', do: { chain: [{ each: [{ use: 'price_watch' }], max: 3 }] } };
-          const given = { report: { type: 'file' } }, row = L.rowFor(cards.check_file, [], [], 0, cards, facts, given);
-          return [L.fitAt(cards.price_watch, [], [], 0, cards, facts, {}, 'price_watch').never, L.fitAt(cards.outer, [], [], 0, cards, facts, {}, 'price_watch').never,
-            L.fitAt(cards.run_tests, Array(25).fill(R('run_tests')), [], 3, cards, facts).never, L.fitAt(cards.check_file, [], [], 0, cards, facts, given).ok, row.fill, L.fitAt(cards.check_file, [], [], 0, cards, facts).why];""")
-        self.assertEqual(got[:5], [True, True, True, True, {"file": "{report}"}])
-        self.assertIn("Needs a file", got[5])
-
-    def test_swap_offers_only_the_same_shape_and_keeps_words_and_wires(self):
-        got = self.js("""const rows = [R('write_file'), { use: 'write_tests', what: 'tests', fill: {}, from: {} }];
-          return [L.swaps('find_in_files', cards).map((c) => c.name), L.swaps('check_file', cards).map((c) => c.name), L.swaps('search_web', cards).map((c) => c.name), L.swap([R('search_web'), { ...R('explain', { found: 1 }), what: 'why' }], [1], 'draft', cards)[1]];""")
-        self.assertIn("my_find", got[0])
-        self.assertNotIn("search_web", got[0])
-        self.assertEqual(got[1], [])
-        self.assertNotIn("check_facts", got[2])                       # needs facts: search_web needed nothing
-        self.assertEqual(got[3], {"use": "draft", "what": "why", "fill": {}, "from": {"facts": 1}})
-
-    def test_the_card_that_is_saved(self):
-        got = self.js("""return [L.flowCard({ name: 'x_y', about: ' a ', words: 'one, two words', given: { file: { type: 'file' } }, rows: [{ ...R('write_file', {}, ' {what} '), fill: { from: ' ' } }] }, cards),
-          L.flowCard({ name: 'x', about: '', words: '', given: {}, rows: [R('run_tests', {}, '')] }, cards), L.slug('  Prüf das! 2x '), L.slug('2 cats'), L.shortWords('go, price check')];""")
-        self.assertEqual(got[0], {"name": "x_y", "about": "a", "in": {"what": {"type": "text", "about": "what exactly, in words"}, "file": {"type": "file"}}, "out": "file",
-                                  "do": {"chain": [{"use": "write_file", "what": "{what}"}]}, "words": ["one", "two words"]})
-        self.assertEqual((got[1]["in"], got[1]["do"]), ({}, {"chain": [{"use": "run_tests"}]}))
-        self.assertEqual(got[2:], ["pruf_das_2x", "cats", ["go"]])
-
-    def test_a_box_goes_through_the_page_and_back_unchanged(self):
-        rows = cards.BUILT_IN["build_and_test"]["do"]["chain"] + cards.BUILT_IN["build_in_parts"]["do"]["chain"]
-        self.assertEqual(self.js(f"return L.clean({json.dumps(rows)}.map(L.toRow));"), rows)
-        got = self.js("return [L.flowCard({ name: 'x', given: {}, rows: [{ each: [R('write_file', {}, '{item} {what}')], max: 2 }] }, cards), L.clean([{ loop: [R('run_tests')], until: 'yes', max: 1, detour: [] }])];")
-        self.assertEqual((got[0]["out"], list(got[0]["in"])), ("file", ["what"]))
-        self.assertNotIn("detour", got[1][0])
+    def test_words_of_the_page(self):
+        got = self.js("""return [L.parts('a {what} b{item}'), L.usesSubject([{ loop: [{ use: 'x', what: '{what}' }] }]), L.usesSubject([{ use: 'x', what: 'y' }]), L.startWords('price_watch', 'x'), L.slug('Pr\u00fcf das!'), L.shortWords('abc, price check'),
+          L.newRow({ name: 'loop:yes' }), L.newRow({ name: 'research_web', start: '{what}' })];""")
+        self.assertEqual(got, [["a ", {"blank": "what"}, " b", {"blank": "item"}], True, False, describe.trigger({"name": "price_watch"}, "x"), "pruf_das", ["abc"],
+                               {"loop": [], "until": "yes", "max": 3}, {"use": "research_web", "what": "{what}"}])
 
     def test_every_page_file_can_be_read_and_finds_what_it_imports(self):
         import re
@@ -403,37 +445,6 @@ class Logic(unittest.TestCase):
                 for one in wanted.split(","):
                     one = one.strip().split(" as ")[0]
                     self.assertRegex(texts[source], rf"export (?:async )?(?:function|const|let) {re.escape(one)}(?![\w$])", f"{name} wants {one} from {source}")
-
-    def test_names_subject_and_the_big_pieces(self):
-        big = (STATIC / "pieces_big.js").read_text(encoding="utf-8").replace("export const", "const")
-        got = self.js(big + """\nreturn [L.NAMES, BIG.map((b) => b.name), BIG.filter((b) => cards[b.name]).map((b) => [b.name, firstWords(cards[b.name], false), firstWords(cards[b.name], true)]),
-          L.parts('a {what} b{item}'), L.usesSubject([{ each: [R('x', {}, '{what}')] }]), L.usesSubject([R('x')]), L.aboutOf([R('research_and_decide'), { each: [] }, R('tell_user')]), L.startWords('price_watch', 'x')];""")
-        self.assertEqual(got[0], describe.NAMES)
-        every = cards.all_cards()
-        self.assertEqual([n for n in got[1] if n not in every and n != "box:each"], [])
-        self.assertFalse(set(got[1]) & set(describe.INNER))
-        self.assertEqual(set(describe.INNER) - set(every), set())
-        for name, words, inside in got[2]:                            # a new piece is right at once
-            self.assertEqual(look.look([{"use": name, "what": words}], every, WHAT)["problems"], [], name)
-            self.assertNotIn("{what}", inside)
-        self.assertEqual(got[3:], [["a ", {"blank": "what"}, " b", {"blank": "item"}], True, False, "Does this: research it, then do each part, then tell me.", describe.trigger({"name": "price_watch"}, "x")])
-
-    def test_the_examples_fit_as_they_are(self):
-        text = (STATIC / "pieces_templates.js").read_text(encoding="utf-8").replace("export const", "const")
-        got = self.js(text + "\nreturn TEMPLATES.map((t) => [t, L.flowCard({ ...t, given: {}, rows: t.rows.map(L.toRow) }, cards)]);")
-        self.assertEqual(len(got), 4)
-        for template, card in got:
-            self.assertEqual(look.look(card["do"]["chain"], cards.all_cards(), card["in"])["problems"], [], template["title"])
-            self.assertEqual(cards.problems(card, cards.all_cards()), [], template["title"])
-            describe.dry(card, "a shop page", cards.all_cards())
-
-    def test_problems_by_row_and_where_an_input_comes_from(self):
-        got = self.js("""const s = { type: 'file' };
-          return [L.byRow([{ path: '1.each.0', text: 'a' }, { path: '', text: 'b' }, { path: '9', text: 'c' }], [R('x'), { each: [R('x')] }]), L.sourceOf(R('x'), { from: { f: 1 } }, 'f', s), L.sourceOf(R('x', { f: 1 }), { from: { f: 1 } }, 'f', s), L.sourceOf(R('x', { f: 1 }), { from: {} }, 'f', s),
-            L.sourceOf({ ...R('x'), fill: { f: '{in}' } }, {}, 'f', s), L.sourceOf({ ...R('x'), fill: { f: '' } }, {}, 'f', s), L.sourceOf(R('x'), { from: {}, blanks: ['f'] }, 'f', s), L.sources([R('write_file'), R('run_tests'), R('change_files'), R('x')], [3], s, cards, facts).map((x) => x.n), L.sourceOf(R('x', { f: 0 }), {}, 'f', { optional: true }), L.sourceOf({ ...R('x'), fill: { f: '{item}' } }, {}, 'f', s).how];""")
-        self.assertEqual({k: [p["text"] for p in v] for k, v in got[0].items()}, {"all": ["b", "c"], "1.each.0": ["a"]})
-        self.assertEqual([(g["how"], g["auto"]) for g in got[1:7]], [("from", True), ("from", False), ("wrong", False), ("start", False), ("words", False), ("blank", True)])
-        self.assertEqual(got[7:], [[3, 1], {"how": "none", "n": 0, "auto": False}, "words"])
 
     def test_patterns_and_arguments_there_and_back(self):
         got = self.js(r"""const p = L.toPattern('1 file(s)\n C:\\x|y \n'), way = { tool: 'tool', args: { op: 'use', name: 'conv', inputs: { a: '{file}', b: '1' } }, ok: { has: 'x' }, types: { b: 'integer' }, fixes: [{ when: 'slow', set: { inputs: { a: '{file}', b: '9' } } }] };

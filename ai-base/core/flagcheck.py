@@ -80,6 +80,13 @@ def _norm(flag: str) -> str:
     return flag.replace("_", "-") if flag.startswith("--") else flag       # the server does the same
 
 
+def renamed(specs: dict, flag: str) -> tuple[str, str | None] | None:
+    """(this build's flag, its fixed value or None) for a word only older builds had."""
+    flag = _norm(flag)
+    spec, new = specs.get(flag), RENAMED.get(flag)
+    return new if new and new[0] in specs and (spec is None or spec["removed"]) else None
+
+
 def check(specs: dict, flag: str, value=None) -> str:
     """'' when this build takes flag + value, else the reason in plain words. value None = no value given."""
     flag = _norm(flag)

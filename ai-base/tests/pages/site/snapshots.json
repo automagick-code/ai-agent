@@ -1,0 +1,39 @@
+{
+ "https://huggingface.co/unsloth/Qwen3.5-35B-A3B-GGUF": {
+  "url": "https://huggingface.co/unsloth/Qwen3.5-35B-A3B-GGUF",
+  "title": "unsloth/Qwen3.5-35B-A3B-GGUF \u00b7 Hugging Face",
+  "text": "# Qwen3.5-35B-A3B GGUF\n\nSee our guide: how to run Qwen3.5 for everything about running it. Learn how to install Unsloth.\n\n## Best practices\n\n| Mode | temperature | top_p | top_k | presence_penalty |\n|---|---|---|---|---|\n| Thinking, coding | 0.6 | 0.95 | 20 | 0.0 |\n| Non-thinking | 0.7 | 0.8 | 20 | 1.5 |\n\n## Speculative decoding (MTP)\n\nThe MTP head is included in these files, so no separate draft model is needed. Recommended values for each card:\n\n[picture 1: MTP settings by GPU]\n\n```\n./llama-server -hf unsloth/Qwen3.5-35B-A3B-GGUF:UD-Q4_K_XL \\\n    --spec-type draft-mtp --draft-max 3 \\\n    --cache-type-k q8_0 --cache-type-v q8_0\n```\n\nLong context\n\nFor long documents use `--ctx-size 131072` together with `--n-cpu-moe 30`.\n\n## Files for other programs\n\nDownload model.gguf \u00b7 a link to this computer\n\n## More about the model\n\nQwen3.5 is a mixture of experts model. This part only makes the page long, as real ones are.\n\n## More about the model\n\nQwen3.5 is a mixture of experts model. This part only makes the page long, as real ones are.\n\n## More about the model\n\nQwen3.5 is a mixture of experts model. This part only makes the page long, as real ones are.\n\n## More about the model\n\nQwen3.5 is a mixture of experts model. This part only makes the page long, as real ones are.\n\n## More about the model\n\nQwen3.5 is a mixture of experts model. This part only makes the page long, as real ones are.\n\n## More about the model\n\nQwen3.5 is a mixture of experts model. This part only makes the page long, as real ones are.\n\n## More about the model\n\nQwen3.5 is a mixture of experts model. This part only makes the page long, as real ones are.\n\n## More about the model\n\nQwen3.5 is a mixture of experts model. This part only makes the page long, as real ones are.\n\n## More about the model\n\nQwen3.5 is a mixture of experts model. This part only makes the page long, as real ones are.\n\n## More about the model\n\nQwen3.5 is a mixture of experts model. This part only makes the page long, as real ones are.\n\n## More about the model\n\nQwen3.5 is a mixture of experts model. This part only makes the page long, as real ones are.\n\n## More about the model\n\nQwen3.5 is a mixture of experts model. This part only makes the page long, as real ones are.",
+  "base": "Qwen/Qwen3.5-35B-A3B",
+  "pictures": [
+   {
+    "file": "mtp_table.png",
+    "name": "578257c4678b/1.png",
+    "page": "https://huggingface.co/unsloth/Qwen3.5-35B-A3B-GGUF",
+    "number": 1,
+    "alt": "MTP settings by GPU",
+    "heading": "Speculative decoding (MTP)",
+    "lead": "The MTP head is included in these files, so no separate draft model is needed. Recommended values for each card:",
+    "worth": 14
+   }
+  ],
+  "guides": [
+   "https://docs.unsloth.ai/models/qwen3.5-how-to-run"
+  ]
+ },
+ "https://docs.unsloth.ai/models/qwen3.5-how-to-run": {
+  "url": "https://docs.unsloth.ai/models/qwen3.5-how-to-run",
+  "title": "Qwen3.5 - How to Run | Unsloth Documentation",
+  "text": "# Qwen3.5: How to Run\n\n## MTP in llama.cpp\n\n12 GB cards:\n\n```\nllama-server --spec-type draft-mtp --spec-draft-n-max 2 --spec-draft-n-min 1 --n-cpu-moe 34\n```\n\n24 GB cards:\n\n```\nllama-server --spec-type draft-mtp --spec-draft-n-max 4 --n-cpu-moe 0\n```\n\n## Which setting does what\n\n| Setting | Value |\n|---|---|\n| Context length | 262,144 |\n| Min_P | 0.01 |\n| Temperature | 0.6 |",
+  "base": "",
+  "pictures": [],
+  "guides": []
+ },
+ "https://huggingface.co/Qwen/Qwen3.5-35B-A3B": {
+  "url": "https://huggingface.co/Qwen/Qwen3.5-35B-A3B",
+  "title": "Qwen/Qwen3.5-35B-A3B",
+  "text": "# Qwen3.5-35B-A3B\n\n## Best practices\n\nWe suggest `temperature=1.0, top_p=0.95, top_k=20` for general thinking tasks. The model was trained by the makers for a long time and this sentence only fills the page a little more.",
+  "base": "",
+  "pictures": [],
+  "guides": []
+ }
+}

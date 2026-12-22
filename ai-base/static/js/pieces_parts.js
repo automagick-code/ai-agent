@@ -1,7 +1,6 @@
 // Pieces page: parts both editors use: a field with its example, the inputs table, the bar with Save / Try it, the dry run and the versions.
 import { api, h } from "./api.js";
 import { slug } from "./pieces_logic.js";
-import { row as inOneLine } from "./pieces_list.js";
 import { S, current, draw, drop, now, roll, runIt, save } from "./pieces.js";
 
 export const field = (label, example, control, bad = []) => h("label", { class: "pz-field" + (bad.length ? " bad" : "") }, h("b", {}, label), control,
@@ -68,7 +67,7 @@ export function versionsBox(name) {
   return h("details", { class: "perm-card pz-versions", open: S.oldOpen || null, ontoggle: (e) => { S.oldOpen = e.target.open; } }, h("summary", { "data-k": "versions" }, `Versions (${versions.filter((v) => v.version !== card.version).length + 1})`),
     h("div", { class: "mem-row small" }, h("span", {}, h("b", {}, `Version ${card.version}, now`), card.saved ? ` · ${card.saved}` : "", ` · ${card.about}`)),
     versions.filter((v) => v.version !== card.version).map((v) => h("div", { class: "mem-row small" }, h("span", {}, `Version ${v.version}`, v.saved ? ` · ${v.saved}` : "", ` · ${v.about}`,
-      v.do.chain ? h("div", { class: "muted" }, inOneLine(v.do.chain)) : ""), h("button", { type: "button", class: "btn small", onclick: () => roll(name, v.version) }, "Go back to this one"))),
+      v.steps?.length ? h("div", { class: "muted" }, v.steps.join(" → ")) : ""), h("button", { type: "button", class: "btn small", onclick: () => roll(name, v.version) }, "Go back to this one"))),
     learned.length ? h("div", { class: "small" }, h("b", {}, "Learned by the app: "), learned.map((l) => `${l.tool} is run with ${JSON.stringify(l.set)}`).join("; ")) : "",
     h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: () => drop(name) }, "Delete it")));
 }

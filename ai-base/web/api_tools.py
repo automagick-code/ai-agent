@@ -47,7 +47,7 @@ def save(app, req):
     changes = req["body"].get("set")
     if not isinstance(changes, dict):
         raise ValueError("Nothing to save.")
-    app.settings.update(agent=options.change(app.settings.load(), changes))
+    app.settings.change(lambda now: {"agent": options.change(now, changes)})
     from core import important
     important.forget()
     return page(app, req)

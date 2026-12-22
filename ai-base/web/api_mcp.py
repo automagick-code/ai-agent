@@ -125,7 +125,7 @@ def server_post(app, req):
         config.save(app.base, rows)
         cards.open_db(app.base)
         gone = deck.forget(app.base, name)       # and its switches: another server of this name starts at "ask" again
-        app.settings.update(agent=options.change(app.settings.load(), {f"tool.{n}": None for n in gone}))
+        app.settings.change(lambda now: {"agent": options.change(now, {f"tool.{n}": None for n in gone})})
         said = f"{name} was removed."
     elif op == "set":
         made = _changed(rows[name], body.get("set") or {})
@@ -160,7 +160,7 @@ def tool_post(app, req):
     elif body.get("op") == "seconds":
         deck.set_limit(name, body.get("value"))
     elif body.get("op") == "all":
-        app.settings.update(agent=options.change(app.settings.load(), {f"tool.{r['name']}": body.get("value") for r in deck.rows(name)}))
+        app.settings.change(lambda now: {"agent": options.change(now, {f"tool.{r['name']}": body.get("value") for r in deck.rows(name)})})
     else:
         raise ValueError("Unknown request.")
     return dict(page(app), said=said)

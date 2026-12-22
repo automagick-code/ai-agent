@@ -373,8 +373,7 @@ def options_post(app, req):
     if "long_task" in body:
         app.settings.update(long_task=body["long_task"] is True)
     if isinstance(body.get("permissions"), dict):
-        merged = dict(permissions.modes(app.settings.load()), **body["permissions"])
-        app.settings.update(permissions=permissions.modes({"permissions": merged}))
+        app.settings.change(lambda now: {"permissions": permissions.modes({"permissions": dict(permissions.modes(now), **body["permissions"])})})
     return options_get(app, req)
 
 

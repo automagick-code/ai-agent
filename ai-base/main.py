@@ -118,6 +118,8 @@ def main() -> None:
         port = srv.server_address[1]
         srv.server_close()                # free the port, so a restarted copy can take it
         mcp.stop_all()
+        if getattr(app, "hub_browser", None):
+            app.hub_browser.stop()
         app.server.stop()                 # unload the model before a new copy loads one
         if app.restart:
             logging.info("restarting on port %s", port)

@@ -1,80 +1,41 @@
-// Pieces page, left: a few big pieces, then the user's own; "All pieces" shows the rest in groups, searchable. What a piece needs and gives is behind ▾.
+// Pieces page, left: the short list of big pieces by group, then the user's own tools and workflows. A click opens a card: what it really does.
 import { h } from "./api.js";
-import { S, add, copy, drop, editing, newPiece, open, draw } from "./pieces.js";
-import { BIG, ICONS, iconOf } from "./pieces_big.js";
-import { BOXES, needsOf, fitAt, labelOf } from "./pieces_logic.js";
+import { S, add, draw, open, openTool, drop, newTool } from "./pieces.js";
+import { tab } from "./pieces_icons.js";
 
-let find = "", more = "";
-export const drag = { what: null };                   // {add: name} or {row: path} while something is dragged
-
-/** kind: needs (a ring) or gives (a filled dot); the color is the type, the words say it too. */
-export const plug = (kind, type, extra = "") => h("span", { class: `pz-plug ${kind} t-${type}`, title: S.facts.types[type]?.about || type }, h("i", { "aria-hidden": "true" }), h("span", {}, h("span", { class: "muted" }, kind + " "), (S.facts.types[type]?.short || type) + extra));
-
-const inner = (c) => S.facts.inner.includes(c.name);
-/** The user's own: saved pieces and workflows, and the commands and scripts the agent saved. */
-const yours = (c) => c.own || (c.by === "tool" && c.do.tool?.[0]?.tool === "tool");
+const WHO = { app: "App", model: "Model", you: "You", both: "App + Model" };
+/** What really happens, numbered: who does it and what. A line with "again" is not a step but what happens when it does not work. */
+export function insides(lines, before = "", from = 0) {
+  let n = from;
+  return h("ol", { class: "pz-ins" }, lines.map((l) => {
+    if (!l.again) n++;
+    return h("li", { class: l.again ? "again" : "" }, h("span", { class: "pz-n" }, l.again ? "↻" : `${before}${n}`), l.who ? h("span", { class: `pz-who w-${l.who}` }, WHO[l.who]) : "",
+      h("span", {}, l.text), l.sub ? insides(l.sub, `${before}${n}.`) : "");
+  }));
+}
+const legend = () => h("div", { class: "small pz-legend" }, [["app", "App", "this program"], ["model", "Model", "the AI"], ["you", "You", "it waits for you"]].map(([id, who, what]) =>
+  h("div", {}, h("span", { class: `pz-who w-${id}` }, who), h("span", { class: "muted" }, " " + what))));
 
 export function drawList(box) {
-  const top = box.querySelector(".pz-cards")?.scrollTop || 0;
-  const mine = Object.values(S.cards).filter((c) => yours(c) && !inner(c)).sort((a, b) => ("chain" in b.do) - ("chain" in a.do));
-  const kids = S.allPieces ? every(mine) : [h("h2", {}, S.flow.rows.length ? "Click what comes next" : "Or click what it should do"), BIG.map(big),
-    mine.length ? [h("h2", {}, "Yours"), mine.map(one)] : "",
-    h("button", { type: "button", class: "btn pz-all", "data-k": "all", onclick: () => { S.allPieces = true; draw(); document.querySelector(".pz-cards").scrollTop = 0; } }, "All pieces…")];
-  box.replaceChildren(h("div", { class: "pz-cards", tabindex: "-1" }, ...kids.flat(Infinity).filter(Boolean)));
-  box.querySelector(".pz-cards").scrollTop = top;
+  const old = box.querySelector(".pz-cards")?.scrollTop || 0;
+  const own = S.facts.mine.filter((c) => c.own || !c.pack), packs = Map.groupBy ? [...Map.groupBy(S.facts.mine.filter((c) => !c.own && c.pack), (c) => c.pack)] : [];
+  box.replaceChildren(h("div", { class: "pz-cards", tabindex: "-1" }, h("p", { class: "muted small pz-hint" }, "Click a card to see what really happens in it."), legend(),
+    ...S.facts.big.flatMap((g) => [h("h2", {}, g.title), ...g.cards.map(card)]),
+    h("h2", {}, "Your tools and workflows"), ...own.sort((a, b) => (b.kind === "workflow") - (a.kind === "workflow")).map(card),
+    ...packs.map(([name, cards]) => h("details", { class: "pz-pack", open: S.packs.has(name) || null, ontoggle: (e) => { if (e.target.open) S.packs.add(name); else S.packs.delete(name); } }, h("summary", {}, `${name} `, h("span", { class: "muted small" }, `${cards.length} tools, imported`)), cards.map(card))),
+    h("p", { class: "muted small" }, own.length || packs.length ? "" : "None yet. A workflow you save shows up here. ", "For a new tool, type in the chat: ", h("i", {}, "Make a tool for yourself that turns sound files into mp3"), "."),
+    h("button", { type: "button", class: "pz-link small", "data-k": "newtool", onclick: newTool }, "Make a tool by hand (technical)")));
+  box.querySelector(".pz-cards").scrollTop = old;
 }
 
-function every(mine) {
-  const search = h("input", { class: "pz-find", type: "search", placeholder: "Search…", "aria-label": "Search the pieces", "data-k": "find" });
-  search.value = find;
-  search.oninput = () => { find = search.value; draw(); };
-  const words = find.toLowerCase().split(/\s+/).filter(Boolean), hit = (text) => words.every((w) => text.toLowerCase().includes(w));
-  const all = Object.values(S.cards).filter((c) => !inner(c) && !mine.includes(c) && hit(`${c.label} ${c.name} ${c.about}`)), own = mine.filter((c) => hit(`${c.label} ${c.name} ${c.about}`));
-  const boxes = Object.entries(BOXES).filter(([, b]) => hit(`${b.label} ${b.about} box loop`));
-  const groups = S.facts.groups.map(([id, title]) => { const rows = all.filter((c) => c.group === id); return rows.length ? [h("h2", {}, id === "flow" ? "Ready-made" : title), rows.map(one)] : ""; });
-  return [h("button", { type: "button", class: "btn pz-all", "data-k": "few", onclick: () => { S.allPieces = false; find = ""; draw(); document.querySelector(".pz-cards").scrollTop = 0; } }, "← Only the big ones"), search,
-    own.length ? [h("h2", {}, "Yours"), own.map(one)] : "", boxes.length ? [h("h2", {}, "Again and again"), boxes.map(([name, b]) => boxCard(name, b))] : "", groups,
-    all.length || own.length || boxes.length ? "" : h("p", { class: "muted small" }, `Nothing has "${find}" in it.`),
-    h("h2", {}, "Make a piece of your own"), h("div", { class: "pz-make" }, h("button", { type: "button", class: "btn small", title: "A piece that runs a program on this PC", onclick: () => newPiece("tool") }, "One that runs a program"),
-      h("button", { type: "button", class: "btn small", title: "One step that the model does", onclick: () => newPiece("step") }, "One that the model does"))];
-}
-
-const dragged = (name, label, off) => ({ draggable: S.edit || off ? null : "true",
-  ondragstart: (e) => { drag.what = { add: name }; e.dataTransfer.setData("text/plain", label); e.dataTransfer.effectAllowed = "copy"; document.body.classList.add("pz-dragging"); },
-  ondragend: () => { drag.what = null; document.body.classList.remove("pz-dragging"); } });
-const button = (name, label, about, off = false, why = "") => h("button", { type: "button", class: "pz-add", "data-k": "add:" + name, "aria-label": `Add ${label}`, "aria-disabled": off ? "true" : null, title: S.edit ? "Close the open piece first" : off ? why : "Click to add it",
-  onclick: () => add(name) }, h("b", {}, label), h("span", { class: "muted small" }, about));
-
-/** One of the few big ones. */
-const big = (b) => (b.name.startsWith("box:") || S.cards[b.name] ? h("div", { class: `pz-card big i-${b.icon}`, ...dragged(b.name, labelOf(b.name)) }, tab(b.icon), button(b.name, BOXES[b.name]?.label || S.cards[b.name].label, b.say)) : "");
-/** The coloured square with a picture. */
-export function tab(name) { const el = h("span", { class: `pz-tab i-${name}` }); el.innerHTML = ICONS[name]; return el; }
-
-function one(c) {
-  const fit = S.edit ? { ok: true, why: "" } : fitAt(c, S.flow.rows, S.spot.list, S.spot.at, S.cards, S.facts, S.flow.given, editing());
-  const seen = more === c.name, needs = needsOf(c), flow = c.own && "chain" in c.do;
-  return h("div", { class: `pz-card i-${iconOf(c)}` + (fit.never ? " dim" : ""), ...dragged(c.name, c.label, fit.never) },
-    tab(iconOf(c)), button(c.name, c.label, c.about.replace(/^Whole job: /, ""), fit.never, fit.why),
-    flow ? h("button", { type: "button", class: "btn small", "data-k": "open:" + c.name, title: "Look at it, change it or run it", onclick: () => open(c.name) }, "Open") : "",
-    h("button", { type: "button", class: "pz-more", "data-k": "more:" + c.name, "aria-expanded": String(seen), title: "More", "aria-label": `More about ${c.label}`, onclick: () => { more = seen ? "" : c.name; draw(); } }, seen ? "▴" : "▾"), seen ? details(c, needs) : "");
-}
-
-/** " (.mp3 .wav)" */
-export const kindOf = (ext) => (ext?.length ? ` (${ext.slice(0, 3).join(" ")}${ext.length > 3 ? " …" : ""})` : "");
-/** The pieces of a workflow in one line, boxes in brackets. */
-export const row = (rows) => rows.map((r) => (r.loop ? `repeat (${row(r.loop)})` : r.each ? `for each (${row(r.each)})` : labelOf(r.use))).join(" → ");
-
-const boxCard = (name, b) => { const id = name === "box:each" ? "each" : "loop"; return h("div", { class: `pz-card i-${id}`, ...dragged(name, b.label) }, tab(id), button(name, b.label, b.about)); };
-
-function details(c, needs) {
-  const flow = "chain" in c.do, job = "job" in c.do, btn = (text, run, title = "") => h("button", { type: "button", class: "btn small", title, onclick: run }, text);
-  return h("div", { class: "pz-details small" }, h("p", {}, c.about),
-    needs.length ? h("div", {}, h("b", {}, "Needs: "), needs.map(([, s]) => `${S.facts.types[s.type].short}, ${s.about || ""}${s.optional ? " (only if there)" : ""}`).join("; ")) : "",
-    h("div", {}, h("b", {}, "Gives: "), S.facts.types[c.out].about),
-    flow ? h("div", {}, h("b", {}, "Steps: "), row(c.do.chain)) : "",
-    c.used_by.length ? h("div", {}, h("b", {}, "Used by: "), c.used_by.map(labelOf).join(", ")) : "",
-    h("div", { class: "muted" }, c.own ? `Yours, version ${c.version}` + (c.saved ? `, saved ${c.saved}` : "") + (c.replaces ? ". It takes the place of the one that came with the app." : "") : c.by === "tool" ? "Made by the app from a tool that is switched on" : "Came with the app"),
-    h("div", { class: "row" }, c.own ? btn(flow ? "Open" : "Change", () => open(c.name)) : "",
-      job ? "" : flow || !c.own ? (flow ? "" : btn("Make my own copy", () => copy(c.name), "Your own copy; this one stays as it is")) : btn("Copy", () => copy(c.name)),
-      c.own ? btn("Take out", () => drop(c.name)) : ""));
+function card(c) {
+  const seen = S.openCard === c.name, id = "card:" + c.name;
+  return h("div", { class: `pz-card${seen ? " open" : ""}`, "data-card": c.name },
+    h("button", { type: "button", class: "pz-head", "data-k": id, "aria-expanded": String(seen), onclick: () => { S.openCard = seen ? "" : c.name; draw(); document.querySelector(`[data-card="${CSS.escape(c.name)}"]`)?.scrollIntoView({ block: "nearest" }); } },
+      tab(c.icon), h("span", { class: "pz-title" }, h("b", {}, c.title), c.kind ? h("span", { class: "pz-mark" }, c.kind) : "", c.kind === "tool" && c.runs ? h("code", { class: "pz-runs" }, c.runs) : c.short ? h("span", { class: "pz-short" }, c.short) : ""), h("span", { class: "pz-arrow", "aria-hidden": "true" }, seen ? "▴" : "▾")),
+    h("button", { type: "button", class: "btn small pz-plus", "data-k": "add:" + c.name, title: "Add it to the workflow", "aria-label": `Add ${c.title}`, disabled: !!S.edit, onclick: () => add(c.name) }, "Add"),
+    seen ? h("div", { class: "pz-body" }, c.when === c.short ? "" : h("p", {}, c.when), h("b", { class: "small" }, "What happens"), insides(c.lines), h("p", { class: "small" }, h("b", {}, "You get: "), c.gives + "."),
+      c.kind || c.name.startsWith("loop:") || ["ask_me", "change_the_app"].includes(c.name) ? "" : h("p", { class: "muted small" }, "The exact steps follow your words. In the workflow you see them for yours."),
+      c.own ? h("div", { class: "row" }, c.kind === "workflow" ? h("button", { type: "button", class: "btn small", "data-k": "open:" + c.name, onclick: () => open(c.name) }, "Open it") : h("button", { type: "button", class: "pz-link small", "data-k": "edit:" + c.name, onclick: () => openTool(c.name) }, "Edit the details (technical)"),
+        h("button", { type: "button", class: "link small", onclick: () => drop(c.name) }, "Delete")) : "") : "");
 }

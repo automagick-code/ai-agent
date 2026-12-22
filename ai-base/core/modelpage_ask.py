@@ -27,8 +27,9 @@ def question(configs: list[dict], facts: dict, use: str = "an assistant that wri
 def stands_in_line(setting: dict) -> bool:
     """The value, as a whole word or number, in the very line it is said to come from. Backslashes differ by shell quoting."""
     line = setting["line"].replace("\\", "")
-    return setting["value"] is None or all(re.search(rf"(?<![\w.]){re.escape(part)}(?![\w]|\.\d)", line)
-                                           for part in str(setting["value"]).replace("\\", "").split())
+    value = setting.get("said", setting["value"])     # what the page itself says, when it was put into this build's words
+    return value is None or all(re.search(rf"(?<![\w.]){re.escape(part)}(?![\w]|\.\d)", line)
+                                           for part in str(value).replace("\\", "").split())
 
 
 def check_answer(reply: str, configs: list[dict]) -> dict:

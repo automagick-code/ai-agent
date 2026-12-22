@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from . import cards as store
-from . import chain, knowhow
+from . import chain, knowhow, twelve
 
 SYSTEM = "You plan work for a local agent by putting ready-made pieces in a row. Answer only in the asked form."
 TRIES = 3
@@ -67,17 +67,20 @@ def left_out(message: str, rows: list[dict]) -> list[str]:
     return bad
 
 
-def make(ask, message: str, base=None, has_tests: bool = False, usable=None, extra: dict | None = None) -> tuple[list[dict], list[str]]:
+def make(ask, message: str, base=None, has_tests: bool = False, usable=None, extra: dict | None = None, short: bool = False) -> tuple[list[dict], list[str]]:
     """(wired rows, what the app added), or ([], []) when no chain came out. usable(card) = may it be used now (its tools are on)."""
     cards = {n: c for n, c in {**store.all_cards(base), **(extra or {})}.items() if usable is None or usable(c)}
     cards = near(message, cards)
+    offered = twelve.shortlist(cards) if short else cards
     wrong, rows, best, doubt = [], [], ([], []), False
+    said_rows: list[dict] = []                        # in the model's own words (the short list)
     for _ in range(TRIES):
         try:
-            answer = ask(question(message, cards, wrong, rows), shape(cards), SYSTEM) or {}
+            answer = ask(question(message, offered, wrong, said_rows), shape(offered), SYSTEM) or {}
         except Exception:
             return best
         rows = [r for r in answer.get("pieces") or [] if isinstance(r, dict)]
+        said_rows, rows = rows, twelve.resolve(rows) if short else rows
         if not rows:
             if doubt or best[0] or not _TODO.search(message) or len(message.split()) < 5:
                 return best

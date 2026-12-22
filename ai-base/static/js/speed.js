@@ -54,7 +54,7 @@ function starter() {
     h("div", { class: "row" }, h("span", { class: "small" }, "Model "), pick),
     h("div", { class: "row" }, h("span", { class: "small" }, "Context "), ctx, h("span", { class: "small" }, " Chat memory "), kv),
     h("div", { class: "row" },
-      h("button", { class: "btn primary", type: "button", disabled: !form.quant, onclick: go(true) }, "Quick test (about 10 minutes)"),
+      h("button", { class: "btn primary", type: "button", disabled: !form.quant, onclick: go(true) }, "Quick test (about 12 minutes)"),
       h("button", { class: "btn", type: "button", disabled: !form.quant, onclick: go(false) }, "Full test (an hour or more)"),
       h("button", { class: "btn", type: "button", disabled: !form.quant, onclick: (e) => readPage(form.quant, (t) => { tell = t; draw(); }, e.target) }, "Read the model's page"),
       st?.applied ? h("button", { class: "btn", type: "button", onclick: act("/api/speed/back", () => ({ quant: form.quant }), () => "Your settings from before are back. Load the model again to use them.") },
@@ -72,6 +72,26 @@ function progress() {
 
 const num = (x) => x == null ? "–" : x;
 
+const pct = (x) => x == null ? "–" : (x > 0 ? "+" : "") + Math.round(x * 100) + "%";
+const DOES = { helps: "helps", nothing: "no real difference", hurts: "makes it slower" };
+const KINDS = { think: "thinking", code: "code", chat: "plain text", tool: "tool calls" };
+
+function effects(list) {
+  const order = { helps: 0, nothing: 1, hurts: 2 };
+  return h("div", {}, h("b", { class: "small" }, "What each setting did"), h("table", { class: "small" },
+    h("tr", {}, ["", "", "typical step", "writing", "reading"].map((t) => h("th", {}, t))),
+    [...list].sort((a, b) => order[a.does] - order[b.does] || b.turn - a.turn).map((e) => h("tr", {}, h("td", {}, e.label),
+      h("td", { style: e.does === "helps" ? "color:var(--accent)" : e.does === "hurts" ? "color:var(--warn)" : "" }, DOES[e.does]), h("td", {}, pct(e.turn)), h("td", {}, pct(e.write)), h("td", {}, pct(e.read))))));
+}
+
+function guessing(list) {
+  const cell = (g) => h("td", {}, !g ? "–" : g.rate == null ? "no guesses" : `${pct(g.faster)} (${Math.round(g.rate * 100)}% right, needs ${Math.round(g.needs * 100)}%)`);
+  return h("div", {}, h("b", { class: "small" }, "Guessing tokens ahead: is it worth it?"),
+    h("div", { class: "muted small" }, "It pays only when more guesses are right than needed. The needed share is measured for each type and kind of text; it is not a fixed number."),
+    h("table", { class: "small" }, h("tr", {}, ["", ...Object.values(KINDS), "in all"].map((t) => h("th", {}, t))),
+      list.map((g) => h("tr", {}, h("td", {}, g.label), Object.keys(KINDS).map((k) => cell(g.kinds[k])), h("td", {}, pct(g.turn))))));
+}
+
 function result(v) {
   const rep = v.report, parts = [];
   if (rep) {
@@ -80,6 +100,8 @@ function result(v) {
       row("plain auto", rep.base_result), rep.best && Object.keys(rep.best).length ? row("best", rep.best_result) : ""));
     if (rep.kept.length) parts.push(h("div", { class: "small" }, "Kept, each compared with the best before it:"), h("ul", { class: "small" },
       rep.kept.map((k) => h("li", {}, k.label + (k.gain == null ? "" : `: +${Math.round(k.gain * 100)}%`)))));
+    if (rep.effects?.length) parts.push(effects(rep.effects));
+    if (rep.guessing?.length) parts.push(guessing(rep.guessing));
     parts.push(...rep.advice.map((t) => h("p", { class: "small" }, t)), ...rep.notes.map((t) => h("p", { class: "muted small" }, t)));
   }
   const bad = v.trials.filter((t) => t.why && t.kind !== "probe");

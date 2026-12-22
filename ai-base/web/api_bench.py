@@ -41,6 +41,8 @@ def start(app, req):
     with _lock:
         if _state["running"]:
             raise ValueError("The bench is already running.")
+        from web import api_modelpics
+        api_modelpics.refuse_while_busy(app)
     if app.server.status().get("state") != "ready":
         raise ValueError("No model is ready. Load one first.")
     why = b.stale(LOADED)
@@ -188,6 +190,8 @@ def start_task(app, body: dict) -> dict:
     with _lock:
         if _state["running"]:
             raise ValueError("The bench is already running.")
+        from web import api_modelpics
+        api_modelpics.refuse_while_busy(app)
     if app.server.status().get("state") != "ready":
         raise ValueError("No model is ready. Load one first.")
     why = b.stale(LOADED)

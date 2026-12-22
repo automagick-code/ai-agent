@@ -17,7 +17,7 @@ _PLACES = (r"BraveSoftware\Brave-Browser\Application\brave.exe", r"Microsoft\Edg
 def find() -> str:
     """The first browser found, or ""."""
     if os.name != "nt":
-        return ""
+        return os.environ.get("LOCAL_AGENT_BROWSER", "")          # the app is for Windows; this is for trying it elsewhere
     roots = [os.environ.get(k, "") for k in ("LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)")]
     for place in _PLACES:
         for root in roots:

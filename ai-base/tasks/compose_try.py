@@ -51,6 +51,81 @@ R = {
 }
 
 
+_FIND = "search_web|research_job|research_and_decide|deep_research|check_facts|advise_job"
+_WRITE = "write_file|create_job|transform_job"
+_PICK = "choose|advise_job|research_and_decide|check_facts"
+# wishes for a workflow: what must be in it, in this order; words that must stand somewhere in it; at most this many pieces
+WISHES = {
+    "price": ("Make me a workflow that looks up prices of something and tells me the cheapest.", [_FIND], [], 4),
+    "price_file": ("i want a workflow for checking prices of stuff online then put them in a file PRICES.md", [_FIND, _WRITE], ["PRICES.md"], 4),
+    "ask_before": ("A workflow: research a product, show me what you found, and only when I say yes write the report REPORT.md.", [_FIND, "ask_user", _WRITE], ["REPORT.md"], 5),
+    "bugs": ("Make a workflow for bugs: find out why it happens, ask me if that is right, then fix it.", ["investigate_job|find_in_files|explain|bug_hunt|answer_job", "ask_user", "fix_job|change_files|change_job|build_and_test"], [], 5),
+    "meeting": ("Workflow for my meeting recordings: turn it into text, pull out the decisions, save them in decisions.md", ["transcribe_audio", _WRITE], ["decisions.md"], 4),
+    "mail": ("workflow: transcribe a recording, make a short summary, mail it to Dana", ["transcribe_audio", "draft|write_file|explain|communicate_job", "send_email"], ["Dana"], 5),
+    "exe": ("I need a workflow to look into a program file: decompile it, work out what it does, write it up.", ["decompile_program", "explain|find_in_files|answer_job|investigate_job", _WRITE], [], 5),
+    "photos": ("make a workflow that shrinks all pictures in a folder", ["resize_pictures"], [], 2),
+    "compare": ("A workflow that compares two products and tells me which one to buy and why", [_PICK + "|" + _FIND], [], 4),
+    "app": ("workflow to build a small program from a description, test it, and write a readme", ["build_and_test|feature_job|build_in_parts|create_job|change_files", _WRITE], [], 5),
+    "big": ("Make a workflow for big jobs: split it into parts, build and test each part, then tell me.", ["list_parts|build_in_parts"], [], 5),
+    "news": ("every morning thing: find whats new about a topic and write 5 lines about it", [_FIND, _WRITE + "|draft|explain"], [], 4),
+    "docs": ("Make a workflow that explains how a project works and writes that into docs/HOW.md", ["answer_job|find_in_files|explain", _WRITE], ["HOW.md"], 4),
+    "csv": ("Workflow: take a csv, find the totals per month, put them in totals.md", ["analyze_job", _WRITE], ["totals.md"], 3),
+    "voice": ("workflow: find the best tool for something, ask me, then install it", [_PICK + "|" + _FIND, "ask_user", "operate_job|run_script"], [], 5),
+    "screen": ("make a workflow that takes a screenshot and tells me what the error means", ["take_screenshot"], [], 4),
+    "clumsy": ("workflow pls, look up thing, chekc if its true, tell me", [_FIND], [], 4),
+    "human": ("A workflow that writes a reply to something, asks me if it is ok, and then types it like a person.", ["draft|write_file|communicate_job", "ask_user", "type_like_a_person"], [], 4),
+    "convert": ("workflow for converting audio to mp3 and then transcribing it", ["convert_audio", "transcribe_audio"], ["mp3"], 3),
+    "refactor": ("Make a workflow that renames something everywhere in a project and runs the tests.", ["change_job|change_files"], [], 4),
+}
+
+
+def flat_names(rows) -> list[str]:
+    out = []
+    for r in rows:
+        out += flat_names(r.get("loop") or r.get("each") or []) if r.get("loop") or r.get("each") else [r.get("use")]
+    return out
+
+
+def score_wish(name: str, card: dict) -> str:
+    _w, must, words, most = WISHES[name]
+    rows = (card.get("do") or {}).get("chain") or []
+    used, at = flat_names(rows), 0
+    if not used:
+        return "nothing came out"
+    for want in must:
+        hit = next((i for i in range(at, len(used)) if used[i] in want.split("|")), None)
+        if hit is None:
+            return f"no {want}" + (" after that" if at else "")
+        at = hit + 1
+    text = json.dumps(rows)
+    lost = [w for w in words if w not in text]
+    if lost:
+        return "lost: " + ", ".join(lost)
+    if "{what}" not in text:
+        return "no place for the subject"
+    return f"{len(used)} pieces, {most} are enough" if len(used) > most + 2 else ""
+
+
+def wishes(ask, out, short: bool, only=()) -> list[dict]:
+    from core.pieces import maker
+    rows = []
+    for name in [n for n in WISHES if not only or n in only]:
+        t0 = time.time()
+        try:
+            card, bad = maker.workflow(ask, WISHES[name][0], None, short=short, extra=TOOLS)
+            wrong = "; ".join(bad) or score_wish(name, card)
+        except Exception as exc:
+            card, wrong = {}, f"error: {exc}"
+        rows.append({"name": name, "ok": not wrong, "wrong": wrong, "seconds": round(time.time() - t0, 1), "card": card})
+        text = [f"# Workflows from a sentence ({'the 12' if short else 'all pieces'}): {sum(r['ok'] for r in rows)}/{len(rows)} right", ""]
+        for r in rows:
+            text.append(f"- {'OK ' if r['ok'] else 'BAD'} {r['name']} ({r['seconds']} s){': ' + r['wrong'] if r['wrong'] else ''}  [{WISHES[r['name']][0]}]")
+            text += [f"    {i}. {json.dumps(x, ensure_ascii=False)[:230]}" for i, x in enumerate((r["card"].get("do") or {}).get("chain") or [], 1)]
+        (out / "summary.md").write_text("\n".join(text), encoding="utf-8")
+        (out / "results.json").write_text(json.dumps(rows, indent=1, ensure_ascii=False), encoding="utf-8")
+    return rows
+
+
 def score(name: str, rows: list[dict]) -> str:
     """"" = right, else what is wrong."""
     _q, must, never, most = R[name]
@@ -67,7 +142,7 @@ def score(name: str, rows: list[dict]) -> str:
     return f"{len(used)} pieces, {most} are enough" if len(used) > most + (2 if most else 0) else ""
 
 
-def run(ask, base, out, only=(), runs: int = 1, state: dict | None = None) -> list[dict]:
+def run(ask, base, out, only=(), runs: int = 1, state: dict | None = None, short: bool = False) -> list[dict]:
     from core.pieces import compose
     rows = []
     for rnd in range(runs):
@@ -79,14 +154,14 @@ def run(ask, base, out, only=(), runs: int = 1, state: dict | None = None) -> li
                 asked.append(said)
                 return said
             try:
-                chain, added = compose.make(heard, R[name][0], None, True, extra=TOOLS)
+                chain, added = compose.make(heard, R[name][0], None, True, extra=TOOLS, short=short)
                 wrong = score(name, chain)
             except Exception as exc:
                 chain, added, wrong = [], [], f"error: {exc}"
             rows.append({"name": name, "round": rnd + 1, "ok": not wrong, "wrong": wrong, "seconds": round(time.time() - t0, 1), "tries": len(asked), "added": added,
                          "chain": [f"{r['use']}: {r['what']}" for r in chain], "raw": asked})
             good = sum(r["ok"] for r in rows)
-            text = [f"# Putting pieces together: {good}/{len(rows)} right", ""] + [
+            text = [f"# Putting pieces together: {good}/{len(rows)} right{" (the 12)" if short else ""}", ""] + [
                 f"- {'OK ' if r['ok'] else 'BAD'} {r['name']} ({r['seconds']} s, {r['tries']} tries){': ' + r['wrong'] if r['wrong'] else ''}\n  " + (" -> ".join(r["chain"]) or "(no pieces)")
                 + (f"\n  app added: {', '.join(r['added'])}" if r["added"] else "") for r in rows]
             (out / "summary.md").write_text("\n".join(text), encoding="utf-8")
@@ -111,7 +186,7 @@ def bench_words() -> dict[str, str]:
     return {**{n: t["message"] for n, t in bench.TESTS.items() if t.get("message")}, **more}
 
 
-def compare(ask, out) -> None:
+def compare(ask, out, short: bool = False) -> None:
     """The model's pieces next to what the keyword rules would do, for every bench message and some traps. Read by a person: no score."""
     from core.pieces import compose
     from core.workplan import jobs
@@ -119,7 +194,7 @@ def compare(ask, out) -> None:
     for name, words in bench_words().items():
         t0 = time.time()
         try:
-            chain, _added = compose.make(ask, words, None, True)
+            chain, _added = compose.make(ask, words, None, True, short=short)
             got = " -> ".join(f"{r['use'] or 'loop'}: {r['what'][:110]}" for r in chain) or "(no pieces)"
         except Exception as exc:
             got = f"error: {exc}"
@@ -136,9 +211,22 @@ def start(app, req: dict) -> str:
     out.mkdir(parents=True, exist_ok=True)
     ask = closing.asker(app.server.status()["port"], think, 6000 if think else 1500)
 
+    def stopped():                                    # 12-21: {"do": "stop"} did nothing here
+        return bool(api_bench._state.get("stop"))
+
+    def asked(*a, **k):
+        if stopped():
+            raise RuntimeError("stopped")
+        return ask(*a, **k)
+
     def work():
         try:
-            compare(ask, out) if req.get("set") == "bench" else run(ask, app.base, out, tuple(req.get("only") or ()), max(1, min(int(req.get("runs") or 1), 5)))
+            if req.get("set") == "sets":
+                from tasks import sets_try
+                sets_try.run(asked, out, tuple(req.get("only") or ()), stopped, " (thinking)" if think else "")
+                return
+            short = req.get("short") is True
+            compare(asked, out, short) if req.get("set") == "bench" else wishes(asked, out, short, tuple(req.get("only") or ())) if req.get("set") == "workflows" else run(asked, app.base, out, tuple(req.get("only") or ()), max(1, min(int(req.get("runs") or 1), 5)), short=short)
         except Exception as exc:
             api_bench._state["error"] = str(exc)
         finally:

@@ -22,18 +22,24 @@ export async function onShow() {
 
 const page = () => document.querySelector("#view-tools .page");
 export const tell = (text, wrong = false) => { said = text; bad = wrong; draw(); };
-const save = async (set) => {
+/** One save after the other: the answers then come back in the order of the clicks, and the page never shows an older one. */
+let line = Promise.resolve();
+const inTurn = (work) => (line = line.then(work, work));
+const save = (set) => inTurn(async () => {
   try { data = await api("/api/tools", { set }); said = ""; bad = false; } catch (e) { said = e.message; bad = true; }
   draw();
-};
-const saveOld = async (body) => {
+});
+const saveOld = (body) => inTurn(async () => {
   try { old = await api("/api/agent/options", body); data = await api("/api/tools"); said = ""; bad = false; } catch (e) { said = e.message; bad = true; }
   draw();
-};
+});
 
 export function pills(options, value, pick) {
   return h("div", { class: "pill-group" }, options.map(([id, label]) => h("button", {
-    type: "button", class: "pill" + (id === value ? " selected" : ""), onclick: () => pick(id) }, label)));
+    type: "button", class: "pill" + (id === value ? " selected" : ""), "aria-pressed": String(id === value), onclick: (e) => {
+      for (const b of e.currentTarget.parentElement.children) { b.classList.toggle("selected", b === e.currentTarget); b.setAttribute("aria-pressed", String(b === e.currentTarget)); }     // lights up at once; the answer draws the real state
+      pick(id);
+    } }, label)));
 }
 
 const row = (title, help, control) => h("div", { class: "perm-row" },

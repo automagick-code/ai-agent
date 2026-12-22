@@ -46,3 +46,8 @@ class JsonStore:
             data.update(changes)
             self.save(data)
             return data
+
+    def change(self, work) -> dict[str, Any]:
+        """work(the values now) -> {name: new value}, in one go: two clicks at the same moment must not undo each other."""
+        with self._lock:
+            return self.update(**work(self.load()))

@@ -13,6 +13,8 @@ import urllib.request
 
 TOLERANCE = 0.05            # two runs further apart than this get a third
 TURN_PROMPT, TURN_REPLY = 3000, 500      # a typical step of this app: tokens newly read, tokens written
+# what the model writes in this app, counted over 1157 real replies (12-21): 74% thinking, 10% words to the user, 16% tool calls (code is in those)
+MIX = {"think": 0.74, "chat": 0.10, "code": 0.08, "tool": 0.08}
 
 _FILE = '''import json
 from pathlib import Path
@@ -65,6 +67,12 @@ def chat_prompt(run: int) -> str:
     return f"Explain to a curious twelve-year-old {what}. Use four short paragraphs and plain words, and end with one sentence that says {end}."
 
 
+def think_prompt(run: int) -> str:
+    return ("A test fails: total([]) should be 0 but raises an error, and total([2, 3]) gives 6. Here is the code:\n```python\n"
+            f"def total(items{run}):\n    result = items{run}[0] + 1\n    for x in items{run}[1:]:\n        result += x\n    return result\n```\n"
+            "Find the cause of both and say how to repair it.")
+
+
 def tool_prompt(run: int) -> str:
     name, what = _LISTS[run - 1]
     return (f"Use the write_file tool to create the file notes/{name}.txt. Its content is {what}: a title line, then ten lines that each "
@@ -114,9 +122,9 @@ class Client:
         got = self.post("/completion", {"prompt": prompt, "n_predict": 1, "temperature": 0, "seed": 1, "cache_prompt": False}, timeout)
         return got.get("timings") or {}
 
-    def reply(self, text: str, limit: int, timeout: float, tools=None) -> tuple[dict, dict]:
+    def reply(self, text: str, limit: int, timeout: float, tools=None, think: bool = False) -> tuple[dict, dict]:
         body = {"messages": [{"role": "user", "content": text}], "max_tokens": limit, "temperature": 0, "seed": 1, "stream": False,
-                "cache_prompt": False, "chat_template_kwargs": {"enable_thinking": False}}
+                "cache_prompt": False, "chat_template_kwargs": {"enable_thinking": think}}
         if tools:
             body["tools"] = tools
         got = self.post("/v1/chat/completions", body, timeout)
@@ -147,6 +155,9 @@ def _babble(text: str) -> bool:
 def looks_right(name: str, message: dict, cut: bool, run: int = 1) -> str:
     """'' or what is wrong. cut = the reply reached the length limit, so its end is missing."""
     text = message.get("content") or ""
+    if name == "think":
+        text = (message.get("reasoning_content") or "") + text
+        return "the reply is empty" if not text.strip() else "the reply repeats itself" if _babble(text) else ""
     if name == "tool":
         try:
             call = message["tool_calls"][0]["function"]
@@ -185,7 +196,7 @@ def everything(client: Client, ctx: int, quick: bool, patience: dict | None = No
     """patience = seconds each part took with plain auto: a trial that needs 3 times as long is stopped as too slow."""
     how = sizes_ or sizes(client, ctx, quick)
     out: dict = {"ctx": ctx, "parts": {}, "wrong": {}, "seconds": {}, "sizes": how}
-    drafted = accepted = 0
+    writing = out["writing"] = {}                              # per kind of text: tokens, time, guesses made and passed
 
     def wait(part: str) -> float:
         return max(45.0, 3 * patience[part]) if patience and patience.get(part) else 1800.0
@@ -199,22 +210,24 @@ def everything(client: Client, ctx: int, quick: bool, patience: dict | None = No
             return float(t.get("prompt_per_second") or 0)
         out["parts"]["read_" + part] = twice(once)
     limit = min(160 if quick else 384, max(64, ctx // 4))
-    for part, ask, tools in (("code", code_prompt, None), ("chat", chat_prompt, None), ("tool", tool_prompt, TOOLS)):
+    for part, ask, tools in (("think", think_prompt, None), ("code", code_prompt, None), ("chat", chat_prompt, None), ("tool", tool_prompt, TOOLS)):
         def once(run: int, part=part, ask=ask, tools=tools) -> float:
-            nonlocal drafted, accepted
-            message, t = client.reply(ask(run), limit, wait(part), tools)
+            message, t = client.reply(ask(run), limit, wait(part), tools, part == "think")
             out["seconds"][part] = max(out["seconds"].get(part, 0), ((t.get("prompt_ms") or 0) + (t.get("predicted_ms") or 0)) / 1000)
-            drafted, accepted = drafted + (t.get("draft_n") or 0), accepted + (t.get("draft_n_accepted") or 0)
+            sums = writing.setdefault(part, {"n": 0, "ms": 0.0, "drafted": 0, "accepted": 0})
+            for key, name in (("n", "predicted_n"), ("ms", "predicted_ms"), ("drafted", "draft_n"), ("accepted", "draft_n_accepted")):
+                sums[key] += t.get(name) or 0
             wrong = looks_right(part, message, (t.get("predicted_n") or 0) >= limit, run)
             if wrong:
                 out["wrong"][part] = wrong
             return float(t.get("predicted_per_second") or 0)
         out["parts"]["write_" + part] = twice(once)
+    drafted, accepted = (sum(w[k] for w in writing.values()) for k in ("drafted", "accepted"))
     out["drafted"], out["accepted"] = drafted, accepted
     out["pass_rate"] = round(accepted / drafted, 3) if drafted else None
     p = {k: v["speed"] for k, v in out["parts"].items()}
     out["read"] = round(2 / (1 / p["read_short"] + 1 / p["read_long"]), 1)
-    out["write"] = round(3 / sum(1 / p["write_" + k] for k in ("code", "chat", "tool")), 2)
+    out["write"] = round(1 / sum(share / p["write_" + k] for k, share in MIX.items()), 2)       # weighted as the app really writes
     out["turn"] = round(TURN_PROMPT / out["read"] + TURN_REPLY / out["write"], 3)
     out["noise"] = round(statistics.mean(v["noise"] for v in out["parts"].values()), 4)
     return out

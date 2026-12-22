@@ -10,7 +10,7 @@ from unittest import mock
 
 from core import catalog, flagcheck, gpu
 from core.app import App
-from core.speed import apply, measure, planner, report, spec, verdict
+from core.speed import apply, breakeven, measure, planner, report, spec, verdict
 from core.speed.session import Tuner
 from tests.helpers import make_gguf
 
@@ -99,6 +99,22 @@ class Keep(unittest.TestCase):
     def test_worse_answers_never_win(self):
         self.assertFalse(planner.better({"ok": True, "turn": 1, "quality_ok": False}, {"ok": True, "turn": 10}))
         self.assertFalse(planner.better({"ok": True, "turn": 1, "overfull": True}, {"ok": True, "turn": 10}))
+
+
+class BreakEven(unittest.TestCase):
+    def test_at_the_needed_rate_nothing_is_gained(self):
+        plain = 50.0                                           # 20 ms a token; a round with 2 guesses costs 20 + 2 * 12 ms: needs 60%
+        for right, sign in ((0.6, 0), (0.8, 1), (0.4, -1)):
+            rounds, drafted = 100, 200
+            accepted = int(drafted * right)
+            got = breakeven.one({"n": rounds + accepted, "ms": rounds * 44, "drafted": drafted, "accepted": accepted}, plain)
+            self.assertAlmostEqual(got["needs"], 0.6, places=3)
+            self.assertEqual((got["faster"] > 0.001) - (got["faster"] < -0.001), sign)
+
+    def test_free_guesses_need_nothing_and_no_guesses_say_so(self):
+        self.assertEqual(breakeven.one({"n": 200, "ms": 2000, "drafted": 100, "accepted": 100}, 50)["needs"], 0)
+        self.assertIsNone(breakeven.one({"n": 200, "ms": 4000, "drafted": 0, "accepted": 0}, 50)["rate"])
+        self.assertIsNone(breakeven.one({}, 50))
 
 
 class SpecFiles(unittest.TestCase):
@@ -208,7 +224,12 @@ class Whole(unittest.TestCase):
         self.assertGreater(rep["gain"], 0.2)
         self.assertIn("--moe-cache-mib", rep["best"])
         self.assertIn("--spec-default", rep["best"])
-        self.assertLessEqual(len([t for t in v["trials"] if t["kind"] == "run"]), 7)
+        self.assertLessEqual(len([t for t in v["trials"] if t["kind"] == "run"]), 10)
+        self.assertEqual([e["does"] for e in rep["effects"] if e["label"].startswith("guess repeated text (")], ["helps"])
+        for g in rep["guessing"]:                              # the fake: 200 tokens, 100 guesses, 60 right, 1.3 times as fast
+            self.assertEqual(set(g["kinds"]), {"think", "code", "chat", "tool"})
+            self.assertAlmostEqual(g["kinds"]["think"]["faster"], 0.3, delta=0.03)
+        self.assertIn("needs", report.text(v))
         for line in self.started():
             self.assertIn("--ctx-size 32768", line)
             self.assertIn("--cache-type-v q8_0", line)

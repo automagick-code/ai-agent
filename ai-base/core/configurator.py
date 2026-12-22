@@ -118,8 +118,8 @@ def typed_values(custom: list[str], by: dict, saved: dict) -> tuple[dict, set]:
     return now, boxed
 
 
-def check(ideas: list[dict], entries: list[dict], files: list[str], saved: dict, custom: list[str]) -> tuple[list, list]:
-    """ideas = [{flag, value, why, source, tick?}]. Returns (proposals for the screen, rejected)."""
+def check(ideas: list[dict], entries: list[dict], files: list[str], saved: dict, custom: list[str], also: frozenset = frozenset()) -> tuple[list, list]:
+    """ideas = [{flag, value, why, source, tick?}]. also: ids allowed on top of SAFE_IDS. Returns (proposals for the screen, rejected)."""
     by = {}
     for e in entries:
         for flag in [e["flag"], e.get("off_flag"), *e.get("aliases", []), *e.get("also", [])]:
@@ -134,7 +134,7 @@ def check(ideas: list[dict], entries: list[dict], files: list[str], saved: dict,
         entry = by.get(flag)
         def reject(why):
             bad.append(f"{flag} {value}".strip() + f": {why}")
-        if not (entry and entry["id"] in SAFE_IDS) and flag not in SAFE_EXTRA:
+        if not (entry and entry["id"] in SAFE_IDS | also) and flag not in SAFE_EXTRA:
             if flag.startswith("-") and not entry:
                 reject("not a speed or memory setting" if flag in listed else "your llama-server does not list it")
             continue

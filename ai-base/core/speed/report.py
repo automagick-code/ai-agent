@@ -1,6 +1,10 @@
 """The result of a speed test as readable text (logs/speed/speed_<n>.md)."""
 from __future__ import annotations
 
+DOES = {"helps": "**helps**", "nothing": "no real difference", "hurts": "**hurts**"}
+BREAK_EVEN = ("Guessing tokens ahead pays only when enough guesses are right. How many are needed was measured here for each type and each "
+              "kind of text; it is not one fixed number:")
+
 
 def _row(name: str, r: dict) -> str:
     return f"| {name} | {r.get('write', '-')} | {r.get('read', '-')} | {r.get('turn', '-')} s | {r.get('vram', '')} |"
@@ -29,6 +33,11 @@ def text(v: dict) -> str:
         if rep["kept"]:
             out += ["Kept, each compared with the best before it:"] + [
                 f"- {k['label']}" + (f": +{k['gain'] * 100:.0f}%" if k["gain"] is not None else "") for k in rep["kept"]] + [""]
+        if rep.get("effects"):
+            out += ["What each change did, next to the best before it:", "", "| change | | typical step | writes | reads |", "|---|---|---|---|---|"] + [
+                f"| {e['label']} | {DOES[e['does']]} | {e['turn']:+.0%} | {e['write']:+.0%} | {e['read']:+.0%} |" for e in rep["effects"]] + [""]
+        if rep.get("guessing"):
+            out += [BREAK_EVEN, ""] + [f"- {g['label']} ({g['turn']:+.0%} in all): {g['says']}" for g in rep["guessing"]] + [""]
         out += [f"- {x}" for x in rep["advice"] + rep["notes"]] + [""]
     out += ["All trials:"]
     for t in v["trials"]:

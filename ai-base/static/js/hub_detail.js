@@ -2,12 +2,15 @@
 import { api, h, $ } from "./api.js";
 import { render } from "./md.js";
 import { playButton, loadQuant, stopModel } from "./playbtn.js";
+import * as live from "./hub_view.js";
+import { readPage } from "./modelpage.js";
 
 let models = [];
 let server = { state: "idle", key: "" };
 let current = "";
 let remote = null; // quants Hugging Face offers for the current model
 let timer = null;
+let shown = false; // the live page is on the screen, not the text
 let waiting = false; // a download we have not reloaded for yet
 let reload = async () => {};
 
@@ -41,19 +44,40 @@ export async function show(id) {
   $("hubRepo").textContent = isRepo() ? "huggingface.co/" + id : m?.folder || "";
   const i = m?.info || {};
   const facts = [i.architecture, i.context_length && `max context ${i.context_length}`, m?.vision && "vision"].filter(Boolean);
-  const text = h("div", { class: "readme muted" }, isRepo() ? "Loading the description…" : "A local model with no Hugging Face page.");
-  $("hubDetail").replaceChildren(h("h1", {}, name), h("div", { class: "badges" }, facts.map((f) => h("span", { class: "badge" }, f))), text);
+  live.close();
+  shown = false;
+  const card = $("hubDetail");
+  card.classList.remove("live");
+  card.replaceChildren();
+  const how = isRepo() ? await live.possible() : { ok: false };
+  if (current !== id) return;
+  shown = how.ok;
+  if (shown) live.show(card, id, facts.join(" · "), m?.quants.length ? findSettings : null);
+  else readme(card, id, name, facts, how.why);
   actions();
   if (!isRepo()) return;
-  api("/api/hf/readme?repo=" + encodeURIComponent(id))
-    .then((d) => { text.replaceChildren(...render(d.text || "No description.")); text.classList.remove("muted"); })
-    .catch((e) => { text.textContent = e.message; });
   try {
     const info = await api("/api/hf/repo?repo=" + encodeURIComponent(id));
     if (current !== id) return;
     remote = info.quants;
     actions();
   } catch { /* offline: only the installed quants are listed */ }
+}
+
+// Without a browser: the description as plain text, as Hugging Face stores it.
+function readme(card, id, name, facts, why) {
+  const text = h("div", { class: "readme muted" }, isRepo() ? "Loading the description…" : "A local model with no Hugging Face page.");
+  card.replaceChildren(h("h1", {}, name), h("div", { class: "badges" }, facts.map((f) => h("span", { class: "badge" }, f))), why ? h("p", { class: "muted small" }, why) : "", text);
+  if (!isRepo()) return;
+  api("/api/hf/readme?repo=" + encodeURIComponent(id))
+    .then((d) => { text.replaceChildren(...render(d.text || "No description.")); text.classList.remove("muted"); })
+    .catch((e) => { text.textContent = e.message; });
+}
+
+function findSettings(url, button) {
+  const m = local();
+  const q = m?.quants.find((x) => x.key === server.key) || m?.quants[0];      // the loaded quant, else the first
+  if (q) readPage(q.key, message, button, false, url);
 }
 
 function quantRows() {
@@ -85,7 +109,7 @@ function actions() {
   const count = local()?.quants.length || 0;
   const button = h("button", { class: "btn", type: "button", onclick: (e) => { e.stopPropagation(); list.classList.toggle("hidden"); } },
     count ? `Quants · ${count} installed ▾` : "Download ▾");
-  const page = isRepo() && h("button", { class: "btn", type: "button",
+  const page = isRepo() && !shown && h("button", { class: "btn", type: "button",
     onclick: () => window.open("https://huggingface.co/" + current, "_blank", "noopener") }, "Open page ↗");
   const m = local();
   const del = m && h("button", { class: "btn", type: "button", title: "Delete this model from disk", onclick: () => remove(m) }, "🗑 Delete");
@@ -99,6 +123,8 @@ async function remove(m) {
     if (!confirm(`Delete ${m.name}?\n\nThis removes ${plan.what}, ${plan.gb} GB, from disk. It can't be undone.`)) return;
     await api("/api/models/delete", { model: m.id });
     current = "";
+    live.close();
+    $("hubDetail").classList.remove("live");
     $("hubDetail").replaceChildren(h("p", { class: "muted" }, `${m.name} was deleted.`));
     $("hubActions").replaceChildren();
     await reload();

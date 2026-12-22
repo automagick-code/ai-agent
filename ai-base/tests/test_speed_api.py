@@ -83,7 +83,7 @@ class Routes(unittest.TestCase):
                 got = self.call("POST", "/api/modelpage", quant=KEY, ask=True)
         ticked = [p for c in got["configs"] for p in c["proposals"] if p["tick"]]
         self.assertEqual({p["key"]: p["value"] for p in ticked}, {"temp": 0.6, "top_k": 20, "min_p": 0.0})     # the rest is the default already
-        self.assertTrue(all("line 10" in p["source"] for p in ticked))
+        self.assertTrue(all("precise coding" in p["source"] and "precise coding" in p["why"] for p in ticked))
         self.call("POST", "/api/configure/apply", quant=KEY, items=ticked)
         self.assertEqual(self.app.model_config._data()["quants"][KEY]["temp"], 0.6)
 
