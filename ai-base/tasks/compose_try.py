@@ -209,7 +209,7 @@ def start(app, req: dict) -> str:
     think = req.get("think") is True
     out = app.base / "logs" / "compose" / time.strftime("%Y-%m-%d_%H%M%S")
     out.mkdir(parents=True, exist_ok=True)
-    ask = closing.asker(app.server.status()["port"], think, 6000 if think else 1500)
+    ask = closing.asker(app.server.status()["port"], think, 6000 if think else 1500, max(0, int(req.get("budget") or 0)))
 
     def stopped():                                    # 12-21: {"do": "stop"} did nothing here
         return bool(api_bench._state.get("stop"))
@@ -223,6 +223,9 @@ def start(app, req: dict) -> str:
         try:
             if req.get("set") == "sets":
                 from tasks import sets_try
+                if req.get("blanks") is True:
+                    sets_try.blanks(asked, out, tuple(req.get("only") or ()), stopped)
+                    return
                 sets_try.run(asked, out, tuple(req.get("only") or ()), stopped, " (thinking)" if think else "")
                 return
             short = req.get("short") is True

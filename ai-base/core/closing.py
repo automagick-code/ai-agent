@@ -50,12 +50,15 @@ def slashes(text: str) -> str:
     return _WIN_PATH.sub(lambda m: m[0].replace("\\", "/"), str(text or ""))
 
 
-def asker(port: int, think: bool = False, tokens: int = 1500):
-    """A function (question, shape) -> answer, using the loaded model. think: it may reason first (slower, tokens must leave room for it)."""
+def asker(port: int, think: bool = False, tokens: int = 1500, budget: int = 0):
+    """A function (question, shape) -> answer, using the loaded model. think: it may reason first (slower, tokens must leave room for it).
+    budget: thinking is cut off after so many tokens (12-22: 6 of 73 plan questions thought until the time was up)."""
     def ask(question: str, shape: dict, system: str = "") -> dict:
         body = {"messages": [{"role": "system", "content": f"{system or SYSTEM}\n{today.say()}"}, {"role": "user", "content": slashes(question)}],
                 "max_tokens": tokens, "stream": False, "chat_template_kwargs": {"enable_thinking": think},
                 "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "schema": shape}}}
+        if think and budget:
+            body["thinking_budget_tokens"] = budget
         request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",
                                          data=json.dumps(body).encode(),
                                          headers={"Content-Type": "application/json"}, method="POST")
