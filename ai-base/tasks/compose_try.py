@@ -221,6 +221,15 @@ def start(app, req: dict) -> str:
 
     def work():
         try:
+            if req.get("set") == "madlib":
+                from tasks import madlib_try
+                part, only = str(req.get("part") or "wide"), tuple(req.get("only") or ())
+                if part == "play":
+                    plain = closing.asker(app.server.status()["port"], False, 1500)
+                    madlib_try.play(asked, out, only, stopped, quick=plain, world_ask=closing.asker(app.server.status()["port"], True, 2500, 600))
+                else:
+                    getattr(madlib_try, part if part in ("talks", "new") else "wide")(asked, out, only, stopped)
+                return
             if req.get("set") == "sets":
                 from tasks import sets_try
                 if req.get("blanks") is True:
