@@ -23,6 +23,11 @@ _CMD = re.compile(r"&&|\|\||%\w+%|>\s*nul\b|(?:^|[&|\n])\s*(?:if\s+(?:not\s+)?(?
                   r"|\bcd\s+/d\b|(?:^|[&|;\n])\s*(?:dir|del|erase|rmdir|rd|copy|move|xcopy|type|ren|mklink|findstr)\b[^|;&\n]*\s/[a-z]|^\s*\"[^\"\n]+\"\s+\S|\\\"|\^\s*\n|\^[&|<>]", re.I | re.M)
 
 
+class Hung(ValueError):
+    """It was stopped by the patience of whoever ran it (core/lang/patience.py). why: silent, question, user."""
+    why = ""
+
+
 class Said(str):
     """A command's answer. state: "" = it ended well, "running" = it is still going."""
     state = ""
@@ -102,8 +107,9 @@ def environment(opt, env: dict | None = None, path: list | None = None) -> dict:
 
 
 def run(command: str, cwd: Path, timeout: float | None = None, opt=None, env: dict | None = None, path: list | None = None,
-        background: bool = False) -> Said:
-    """Returns the output. A failed command raises ValueError, so repeats get noticed."""
+        background: bool = False, patient=None) -> Said:
+    """Returns the output. A failed command raises ValueError, so repeats get noticed.
+    patient: watches it in place of the time limit: patient(programs, output file, seconds) -> "" = go on, else why it must be stopped."""
     command, opt = command.strip(), opt or Options({})
     if not command:
         raise ValueError("The command is empty.")
@@ -128,7 +134,14 @@ def run(command: str, cwd: Path, timeout: float | None = None, opt=None, env: di
             shown = procs.windows(procs.family(process.pid, before))
             if shown:
                 return _keep(process, command, out, opt, f"It opened a window and is still running{ran}. Nobody is there to click. The window says: " + "; ".join(shown))
-        if spent >= timeout:
+        if patient:
+            why = patient(lambda: procs.family(process.pid, before), out, spent)
+            if why:
+                _kill(process)
+                stop = Hung(f"{patient.said}\n{_read(out, opt)}")
+                stop.why = why
+                raise stop
+        elif spent >= timeout:
             _kill(process)
             raise ValueError(f"Stopped after {timeout:g} seconds. Do not run programs that wait forever. If it only needs longer: seconds (at most "
                              f"{opt('run.most')}). If it should go on while you work: background true.\n{_read(out, opt)}")

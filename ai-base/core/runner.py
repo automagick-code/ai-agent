@@ -34,6 +34,8 @@ class Runner:
         self.checker = None                       # set by api_agent: the project's tests
 
     # ---------- before ----------
+    patient = None                                    # core/lang: watches a command in place of the time limit
+
     def prepare(self, name: str, args: dict) -> tuple[dict, list, dict]:
         """A command as it will really run: with the card's settings and automatic fixes."""
         card = cards.merged(name, self.project())
@@ -110,7 +112,7 @@ class Runner:
             looking.start()
         failed, files, lists = None, "", {}
         try:
-            said = shell.run(command, cwd, args.get("seconds"), self.opt, args["env"], args["path"], args.get("background") is True)
+            said = shell.run(command, cwd, args.get("seconds"), self.opt, args["env"], args["path"], args.get("background") is True, patient=self.patient)
             self.state = said.state
             text = cards.cut(str(said), keep)
         except ValueError as exc:
@@ -135,7 +137,9 @@ class Runner:
         earlier[key] = {"call": self.number + 1, "time": time.time(), "how": "FAILED" if failed else "WORKED", "files": files}
         said = "\n".join(parts)
         if failed:
-            raise ValueError(said)
+            again = type(failed)(said) if isinstance(failed, shell.Hung) else ValueError(said)
+            again.why = getattr(failed, "why", "")
+            raise again
         return said
 
     def _tool(self, args: dict) -> str:

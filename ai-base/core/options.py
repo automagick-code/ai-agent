@@ -140,6 +140,8 @@ GROUPS = [
            ("model", "The model"), ("rules", "Keywords only")),
         _c("plan.review", "Show me the plan first", "Before work starts the app shows in plain sentences what it understood, and waits for your yes or for what is wrong. Takes the model about half a minute. "
            "Bigger jobs = everything except one question that is only looked up.", "big", ("big", "For bigger jobs"), ("all", "For every job"), ("off", "Never")),
+        _c("lang.way", "How it works", "New = the app walks every job through its small language: find out, or get it done, each step with a check, and a way out when something is in the way. It is being tried out. Old = the way until now.", "old",
+           ("old", "The old way"), ("new", "The new way (trying out)")),
         _c("plan.pick", "Before installing a program", "When a job must pick a program and install it: ask you first (it recommends one, says why, and what it left out), or pick and install by itself.", "ask",
            ("ask", "Ask me first"), ("install", "Pick and install")),
         _n("plan.think", "Longest thought", "When the model thinks about one thing longer than this without doing anything, the app asks it to decide (its last thoughts are shown to it again). 22 is about 2 minutes. 0 = never.", 22, 0, 200, "thousand characters"),

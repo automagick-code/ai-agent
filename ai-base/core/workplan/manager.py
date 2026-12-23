@@ -6,6 +6,7 @@ import re
 
 from agent_memory import db, events, tasks
 
+from ..lang import chat as lang_chat
 from ..pieces import compose
 from .. import ageing, alike, context_budget, errors, items, keeping, memo, projects, recall, steer, tasktree, toolkit, mcp
 from ..policy import NotRun
@@ -103,7 +104,9 @@ class Plan(reviewed.Reviewed, driver.Driver):
         if self.driver and self.chat and halt.asked(message):         # 12-22: stop is the app's own, the model is not asked
             reviewing = bool(db.get_setting(self._review_key()))
             self._keep(None)
-            self.say_now = halt.now(self.chat, reviewing)
+            self.say_now = lang_chat.drop(self) or halt.now(self.chat, reviewing)
+            return ""
+        if lang_chat.on(self) and lang_chat.begin(self, message):     # 12-23: the language (core/lang), only when the user switched it on
             return ""
         said = self._recipe(message)                  # 12-20 saved recipes: keep a request by name, run it again by name
         if said is not None:

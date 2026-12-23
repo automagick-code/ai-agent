@@ -256,6 +256,43 @@ Find out why the sound is gone | The sound card is fine and the speakers play mu
 Install the scanner driver | The maker's site only has drivers up to Windows 7. Whether these work on Windows 11 is not known | find out"""
 
 
+# ---------- draft 3 (12-23): fewer choices, the rest is logic in the app. The winner (two) lives in core/lang/top.py ----------
+from core.lang.top import DO, FIND, WHEN  # noqa: E402
+OUT = "something goes OUT to other people or websites, or costs money: send, post, submit a form, book, order, buy, cancel"
+REST = {n: PIECES[n] for n in ("undo", "talk", "ask")}
+FEWER = {
+    "two": {"find out": FIND, "get it done": DO + ". Also when it goes out to other people or costs money: send, post, book, order, buy, cancel", **REST},
+    "three": {"find out": FIND, "get it done": DO, "send": OUT, **REST},
+}
+MERGED = {"find out": "F", "get it done": "D", "send": "S", "undo": "U", "talk": "T", "ask": "Q"}
+
+
+def fewer_shape(names: str) -> dict:
+    return {"type": "object", "required": ["steps"], "additionalProperties": False, "properties": {"steps": {"type": "array", "minItems": 1, "maxItems": 6, "items": {
+        "type": "object", "required": ["thing", "piece", "about", "when"], "additionalProperties": False, "properties": {
+            "thing": {"type": "string", "maxLength": 160}, "piece": {"type": "string", "enum": list(FEWER[names])}, "about": {"type": "string", "enum": ABOUT}, "when": {"type": "string", "enum": list(WHEN)}}}}}}
+
+
+def fewer_question(message: str, names: str) -> str:
+    return ("The pieces:\n" + "\n".join(f"- {n}: {t}" for n, t in FEWER[names].items())
+            + "\n\nEach piece looks up what it needs by itself, gets the programs it needs, checks its own work and tells the user how it went. So never add a step for looking things up first, "
+              "for checking or for reporting.\nUse ONE step when the user wants one thing. Use more only when he wants several different things, in the order they must happen."
+              "\nthing: what exactly, in the user's words. about: where the work happens."
+              "\nwhen: " + "; ".join(f"{n} = {t}" for n, t in WHEN.items()) + ". What must happen then belongs into this same step."
+            + f"\n\nThe user writes:\n\"\"\"{message}\"\"\"")
+
+
+def merged(right: str, names: str) -> str:
+    """The right rows, written down for the 8 pieces, in the letters of the fewer ones."""
+    return right.translate(str.maketrans({"A": "F", "R": "F", "G": "D", "M": "D", "C": "D", "X": "D", "S": "S" if names == "three" else "D"}))
+
+
+def fewer_ok(got: str, right: str, names: str) -> bool:
+    """Two steps of the same piece in a row count as one: the app splits a job by itself."""
+    once = lambda t: re.sub(r"(.)\1+", r"\1", t)
+    return any(re.fullmatch(p, got) or re.fullmatch(p, once(got)) or once(got) == once(p) for p in merged(right, names).split("|"))
+
+
 def rows_of(text: str) -> list[list[str]]:
     return [[c.strip() for c in line.rsplit(" | ", 2 if text is STUCK else 1)] for line in text.splitlines() if line.strip()]
 
@@ -267,7 +304,7 @@ def save(out, title: str, rows: list[dict]) -> None:
     (out / "results.json").write_text(json.dumps(rows, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
-def run(ask, out, part: str = "pick", stop=lambda: False) -> list[dict]:
+def run(ask, out, part: str = "pick", stop=lambda: False, pieces: str = "") -> list[dict]:
     rows = []
     for row in rows_of({"stuck": STUCK, "fresh": FRESH}.get(part, PICK)):
         if stop():
@@ -278,6 +315,11 @@ def run(ask, out, part: str = "pick", stop=lambda: False) -> list[dict]:
                 job, now, right = row
                 full = ask(stuck_question(job, now), WAY_SHAPE, "You decide how a job goes on.")
                 message, got, ok = f"{job}: {now}", full["way"], full["way"] in right.split(";")
+            elif pieces:
+                message, right = row
+                full = ask(fewer_question(message, pieces), fewer_shape(pieces), SYSTEM)
+                got = "".join("W" if s["when"] == "later" and s["piece"] not in REST else MERGED[s["piece"]] for s in full["steps"])
+                ok = fewer_ok(got, right, pieces)
             else:
                 message, right = row
                 full = ask(question(message), SHAPE, SYSTEM)
@@ -286,5 +328,5 @@ def run(ask, out, part: str = "pick", stop=lambda: False) -> list[dict]:
         except Exception as exc:
             message, right, got, ok, full = " ".join(row[:-1]), row[-1], f"error: {exc}", False, {}
         rows.append({"message": message, "right": right, "got": got, "ok": ok, "seconds": round(time.time() - t0, 1), "full": full})
-        save(out, f"Puzzle pieces, {part}", rows)
+        save(out, f"Puzzle pieces {pieces}, {part}", rows)
     return rows

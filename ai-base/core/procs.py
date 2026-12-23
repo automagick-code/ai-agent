@@ -74,6 +74,42 @@ def family(pid: int, before: set[int] | None = None) -> dict[int, str]:
     return {p: n for p, n in found.items() if n.lower() != "conhost.exe"}
 
 
+def work(pids) -> tuple[float, int]:
+    """(seconds of processor time, bytes read and written) of these programs so far. Neither moves = they do nothing."""
+    cpu, moved = 0.0, 0
+    if not WINDOWS:
+        tick = os.sysconf("SC_CLK_TCK")
+        for pid in pids:
+            try:
+                rest = (text := Path(f"/proc/{pid}/stat").read_text())[text.rindex(")") + 2:].split()
+                cpu += sum(int(rest[i]) for i in (11, 12, 13, 14)) / tick
+                moved += sum(int(line.split()[1]) for line in Path(f"/proc/{pid}/io").read_text().splitlines()[:2])
+            except (OSError, ValueError, IndexError):
+                continue
+        return cpu, moved
+    try:
+        import ctypes
+        from ctypes import wintypes as w
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.OpenProcess.restype, k.OpenProcess.argtypes = w.HANDLE, [w.DWORD, w.BOOL, w.DWORD]
+        k.CloseHandle.argtypes = [w.HANDLE]
+        k.GetProcessTimes.argtypes = [w.HANDLE] + [ctypes.POINTER(w.FILETIME)] * 4
+        k.GetProcessIoCounters.argtypes = [w.HANDLE, ctypes.c_void_p]
+        for pid in pids:
+            handle = k.OpenProcess(0x1000, False, pid)            # PROCESS_QUERY_LIMITED_INFORMATION
+            if not handle:
+                continue
+            times, counts = [w.FILETIME() for _ in range(4)], (ctypes.c_ulonglong * 6)()
+            if k.GetProcessTimes(handle, *map(ctypes.byref, times)):
+                cpu += sum((t.dwHighDateTime << 32 | t.dwLowDateTime) / 1e7 for t in times[2:])
+            if k.GetProcessIoCounters(handle, ctypes.byref(counts)):
+                moved += counts[3] + counts[4] + counts[5]        # bytes read, written, other
+            k.CloseHandle(handle)
+    except Exception:                                 # not known is not the same as idle: whoever asks must not stop a program for it
+        return -1.0, -1
+    return cpu, moved
+
+
 def windows(pids) -> list[str]:
     """The windows these programs show: title, and the text in them when Windows gives it."""
     if not WINDOWS:
