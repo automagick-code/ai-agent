@@ -9,7 +9,7 @@ import urllib.error
 
 from ..loops.engine import Stopped
 
-SYSTEM = "You help an app to do a job for a user. The app runs the process; you judge what is shown. Answer only in the asked form, short and exact, in the language the user writes in."
+SYSTEM = "You help an app to do a job for a user. The app runs the process; you judge what is shown. Answer only in the asked form, short and exact, in the language of the user's own message, never in that of his files."
 WAIT = 180                                            # seconds the app waits for a model that is not there
 T, N, B = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
 RAW = {"type": "string", "raw": True}                 # a command, a file: every space and line break counts
@@ -18,6 +18,8 @@ RAW = {"type": "string", "raw": True}                 # a command, a file: every
 def clean(shape):
     """The form as the model's server wants it, without our own marks."""
     if isinstance(shape, dict):
+        if "anyOf" in shape:                          # one of several forms; the fields of all of them together are only for us (fit)
+            return {"anyOf": clean(shape["anyOf"])}
         return {k: clean(v) for k, v in shape.items() if k != "raw"}
     return [clean(v) for v in shape] if isinstance(shape, list) else shape
 
@@ -46,6 +48,16 @@ def fit(answer, shape: dict):
 
 def o(**props) -> dict:
     return {"type": "object", "properties": props, "required": list(props)}
+
+
+def either(*forms) -> dict:
+    """One of these forms: each has only the fields that it needs."""
+    fields: dict = {}
+    for f in forms:
+        for k, v in f["properties"].items():
+            old = fields.get(k)
+            fields[k] = {"type": "string", "enum": [*old["enum"], *(x for x in v["enum"] if x not in old["enum"])]} if old and "enum" in old and "enum" in v else old or v
+    return {"type": "object", "anyOf": list(forms), "properties": fields}
 
 
 def l(items: dict, most: int, least: int = 0) -> dict:
@@ -96,7 +108,7 @@ def _same(a, b) -> bool:
 
 def ask(s, question, shape: dict, system: str = "", think: bool = False, ok=None, tokens: int = 0) -> dict:
     """ok(answer) -> "" or what is wrong with it."""
-    job, share, extra, refused, waited, tries, asked = s.job, 1.0, "", [], 0.0, 0, 0
+    job, share, extra, refused, waited, tries, asked, guesses = s.job, 1.0, "", [], 0.0, 0, 0, 0
     while tries < 3:
         if job.stopped():
             raise Stopped()
@@ -134,7 +146,12 @@ def ask(s, question, shape: dict, system: str = "", think: bool = False, ok=None
             s.asked[-1]["refused"] = "not the asked form"
             continue
         wrong = ok(good) if ok else ""
-        if not wrong:
+        soft, wrong = wrong.startswith("~"), wrong.lstrip("~")     # ~ = a guess of the app, not a fact: said twice, and the model still means it, then the model may be right (12-23: "http://" read as drive p, six answers thrown away)
+        guesses = guesses + 1 if soft else 0
+        if not wrong or guesses >= 3:
+            job.d["silent"] = 0
+            return good
+        if soft and any(_same(good, r) for r in refused):
             job.d["silent"] = 0
             return good
         if any(_same(good, r) for r in refused):      # it says the same again: more asking brings nothing

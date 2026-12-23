@@ -230,7 +230,7 @@ def start(app, req: dict) -> str:
                 return
             if req.get("set") == "lang":
                 from tasks import lang_try
-                lang_try.run(app, out, str(req.get("part") or "tools"), tuple(req.get("only") or ()), stopped, req.get("use") or None)
+                lang_try.run(app, out, str(req.get("part") or "tools"), tuple(req.get("only") or ()), stopped, req.get("use") or None, int(req.get("times") or 1))
                 return
             if req.get("set") == "parts":
                 from tasks import parts_try

@@ -41,6 +41,9 @@ class Told:
 
 class World(unittest.TestCase):
     def setUp(self):
+        whole = mock.patch.object(e, "active", lambda: {})       # the first version of each piece, unless a test names another
+        whole.start()
+        self.addCleanup(whole.stop)
         self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         top = Path(self.tmp.name).resolve()

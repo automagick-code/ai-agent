@@ -3,3 +3,6 @@ from .v1 import NAME, WHAT, table  # noqa: F401
 
 WHY = "12-23: is the short \"why\" in the answer thinking enough? The check and the undo catch a bad move anyway"
 THINK = False
+SEVERAL = False
+EXACT = False
+LOOK_THINK = True

@@ -175,6 +175,9 @@ def fetch(url: str, browser: bool = False) -> str:
     return load(url, browser)[0] or "(the page has no text)"
 
 
+WALL = re.compile(r"security checkpoint|just a moment\.\.\.|checking (?:your|if the) (?:browser|site)|verify(?:ing)? (?:that )?you are (?:a )?human|attention required! \| cloudflare|enable javascript and cookies to continue|are you a robot|unusual traffic from your", re.I)
+
+
 def load(url: str, browser: bool = False) -> tuple[str, str, str]:
     """(text, the page as it came, its kind). browser: a page that refuses plain reading, or is built by JavaScript, is opened in the hidden browser instead."""
     try:
@@ -192,6 +195,8 @@ def load(url: str, browser: bool = False) -> tuple[str, str, str]:
         except ValueError:
             if not body:
                 raise
+    if len(text) < 1500 and WALL.search(text):         # 12-23: "Vercel Security Checkpoint" became a source of an answer
+        raise ValueError("this page only shows a check for robots, not its text. Take another page.")
     return text, body, kind
 
 

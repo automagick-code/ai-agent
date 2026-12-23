@@ -11,9 +11,9 @@ from agent_memory import db
 
 from .. import live
 from . import app as lang_app
-from . import engine, tools, top
+from . import clock, engine, tools, top
 
-_PATH = re.compile(r"[A-Za-z]:[\\/][^\s\"'<>|*?,;]*|(?<![\w:])/(?:[\w.\-]+/)*[\w.\-]+")
+_PATH = re.compile(r"(?<![A-Za-z])[A-Za-z]:[\\/][^\s\"'<>|*?,;]*|(?<![\w:])/(?:[\w.\-]+/)*[\w.\-]+")
 KEEP = 40                                             # finished jobs kept for reading
 
 
@@ -22,15 +22,32 @@ def on(plan) -> bool:
 
 
 def folder(plan, message: str) -> Path:
-    """Where the job works: the project of the chat, a folder he names, or the agent's own work folder."""
+    """Where the job works: a folder he names, the one of the job before in this chat, the project of the chat, a folder of his that holds what he names, or the first of his folders that is not the app."""
     for m in _PATH.findall(message):
         p = Path(m.rstrip(".:)"))
         for q in (p, p.parent):
             if q.is_dir() and q != Path(q.anchor):
                 return q
+    listed = [Path(r) for r in getattr(getattr(plan.desk, "access", None), "roots", None) or [] if Path(r).is_dir()]
+    mine = [r for r in listed if not Path(plan.base).resolve().is_relative_to(r.resolve())]      # the app's own folder is no place for his things
+    names = set(re.findall(r"[\w\-]+\.\w{1,5}\b", message.lower())) | {w for m in re.findall(r"\b(?:folder|in|from|of)\s+(?:the\s+|my\s+)?([\w\-]{3,})|([\w\-]{3,})\s+folder\b", message.lower()) for w in m if w}
+
+    def holds(r: Path) -> bool:
+        try:
+            return any(p.name.lower() in names for p in r.iterdir())
+        except OSError:
+            return False
+    last = next((Path(e["folder"]) for e in reversed(_get(plan, "earlier", [])) if e.get("folder")), None)
+    if last and last.is_dir() and (holds(last) or not any(holds(r) for r in mine)):
+        return last
     root = plan._proot()
     if root and Path(root).is_dir():
         return Path(root)
+    for r in mine:
+        if holds(r):
+            return r
+    if mine:
+        return mine[0]
     work = Path.home() / "AgentWork"
     work.mkdir(parents=True, exist_ok=True)
     return work
@@ -76,10 +93,29 @@ def drop(plan) -> str:
     return "Stopped. The job does not go on." + (f" Done so far: {'; '.join(done)}. Say undo that to take it back." if done else " Nothing was changed.")
 
 
+_LIST = re.compile(r"^\W*(?:what(?:'s| is| do i have)?|show(?: me)?|list)\b.{0,30}\b(?:on the clock|reminders?|scheduled|planned for later)\b", re.I)
+_FORGET = re.compile(r"^\W*(?:forget|drop|delete|remove|cancel|stop)\s+(?:the\s+)?(?:reminder|clock|alarm|number|nr\.?|no\.?)?\s*#?(\d{1,4})\W*$", re.I)
+
+
+def on_the_clock(plan, message: str) -> str:
+    """The app's own words about the clock: the list, and dropping one. "" = not about that."""
+    forget = _FORGET.match(message)
+    if forget:
+        gone = clock.drop(plan.base, int(forget[1]))
+        return f"Dropped: {clock.says(gone)}" if gone else f"There is no number {forget[1]} on the clock." if clock.rows(plan.base) or "clock" in message.lower() or "remind" in message.lower() else ""
+    if _LIST.match(message):
+        rows = clock.rows(plan.base)
+        return "On the clock:\n" + "\n".join(f"- {clock.says(e)}" for e in rows) + f"\n\nSay **forget {rows[0]['id']}** to drop one." if rows else "Nothing is on the clock."
+    return ""
+
+
 def begin(plan, message: str) -> bool:
     """True = plan.say_now holds the reply. False = not its business."""
     home = Path(plan.base) / "config" / "lang"
     waits = _get(plan, "waits", "")
+    if not waits and (said := on_the_clock(plan, message)):
+        plan.say_now = said
+        return True
     if waits and Path(waits).is_file():
         job = _job(plan, Path(waits))
         engine.answer(job, message)
@@ -88,7 +124,9 @@ def begin(plan, message: str) -> bool:
     earlier = _get(plan, "earlier", [])
     home.mkdir(parents=True, exist_ok=True)
     job = _job(plan, home / f"{re.sub(r'[^A-Za-z0-9_-]', '', plan.chat)[:40]}-{time.strftime('%m%d%H%M%S')}{time.time_ns() // 1000 % 1000000:06d}.json", folder(plan, message), message)
-    job.d["message"] = message
+    here = [e["wish"] for e in earlier if e.get("folder") and e["folder"] == job.d.get("folder") and not e.get("undone")][-3:]
+    job.d["before"] = here                            # what he said before still holds (12-23: "dont mention the money", and two messages later it stood in the shorter version)
+    job.d["message"], job.d["clock"], job.d["chat"] = message, True, plan.chat
     plan_ = top.rows(job, message, [f"- He asked: {e['wish'][:300]}\n  What came out: {e['text'][:400]}" for e in earlier[-2:]])
     kinds = [r["piece"] for r in plan_]
     if "undo" in kinds and len(kinds) == 1:
@@ -113,7 +151,7 @@ def _finish(plan, job: engine.Job, out: dict) -> None:
         return
     _set(plan, "waits", "")
     earlier = _get(plan, "earlier", [])
-    _set(plan, "earlier", [*earlier, {"wish": job.d["message"][:600], "text": out["text"][:800], "point": job.d.get("point") or "" if any(d["changes"] for d in out["done"]) else ""}][-4:])
+    _set(plan, "earlier", [*earlier, {"wish": job.d["message"][:600], "text": out["text"][:800], "folder": job.d.get("folder") or "", "point": job.d.get("point") or "" if any(d["changes"] for d in out["done"]) else ""}][-4:])
     plan.say_now = out["text"] or "It ended without a result."
 
 
@@ -127,7 +165,8 @@ def _undo(plan, job: engine.Job, earlier: list) -> str:
     except ValueError as exc:
         said = f"I could not put it back: {exc}"
     _set(plan, "earlier", [e for e in earlier if e is not last])
-    return f"{said}\n\n(This was: {last['wish'][:200]})"
+    said = " ".join(x for x in re.split(r"(?<=[.!?])\s+", str(said)) if not re.search(r"^Took back everything since|op back", x)).strip()      # the inner number and the inner command are nothing for him
+    return f"It is as it was before \"{last['wish'][:160]}\". {said}"
 
 
 def trail(job: engine.Job) -> str:

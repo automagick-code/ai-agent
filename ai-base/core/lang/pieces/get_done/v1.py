@@ -9,9 +9,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from ... import checks, places
+from ... import checks, peek, places
 from ...ask import N, RAW, B, T, l, o, one
-from ...engine import END, OUTCOMES, Loop, app, call, model
+from ...engine import END, OUTCOMES, Loop, app, call, load, model
 from ..get_right.v1 import files as shown_files
 from ..get_right.v1 import folder
 
@@ -19,6 +19,8 @@ NAME, WHAT = "get_done", "Makes something different: gets, makes, changes or rep
 WHY = "Draft 3: one piece, the branch comes from what the app sees"
 BRANCH = {"get": "get it", "make": "make it", "change": "change it", "fix": "fix it", "already": "nothing to do"}
 PARTS = 6
+LATE = False                                           # v4: no list of parts and no checks before the work; the result is looked at, and the check is made from it
+THINK = {"fault", "parts", "complete"}                 # the questions it thinks about first
 
 
 def target(s):
@@ -62,7 +64,7 @@ def see(s):
     s.d["shown"] = [*(x for x in small_folder(s) if x not in s.d["shown"]), *s.d["shown"]]
     if t["broken"]:
         way = "fix"
-    elif t["from_outside"]:
+    elif t["from_outside"] and not (gone and all(re.search(r"\.(?:txt|md|csv|json|html?|docx?|xlsx?|pdf|py|js|ics|svg|png|zip|log|ini|ya?ml)$", n, re.I) for n in gone) and not re.search(r"\b(?:download|install|fetch|get|need)\b", s.args["thing"], re.I)):      # 12-23: a shopping.txt that he wants to have written does not come from outside
         way = "already" if there and not gone else "get"
     elif there or not gone and t["is"] == "code" and folder(s):
         way = "change"
@@ -78,8 +80,8 @@ def small_folder(s, most: int = 22000) -> list[str]:
     from ....workplan import moves
     if not s.job.root or not s.job.root.is_dir():
         return []
-    files = [p for p in moves.files(s.job.root) if p.stat().st_size]
-    return [p.relative_to(s.job.root).as_posix() for p in files] if len(files) <= 30 and sum(p.stat().st_size for p in files) <= most else []
+    files, data = [p for p in moves.files(s.job.root) if p.stat().st_size], peek.data_files(s.job.root)
+    return [p.relative_to(s.job.root).as_posix() for p in [*data, *files]] if len(files) + len(data) <= 30 and sum(p.stat().st_size for p in files) + sum(len(peek.text(p)) for p in data) <= most else []
 
 
 def readme(s) -> list[str]:
@@ -155,7 +157,7 @@ def fault(s):
                  "How can the app see this fault, exactly as the user met it? One check that fails now because of just that, and passes when it works again. He speaks of a program: start that very program as he does. "
                  "He describes what goes wrong: do that in a few lines of Python with the project's code and assert how it should be.", checks.HOW,
                  "- goal: what works again when it is repaired, in one sentence, as the user sees it.",
-                 "- also: what else he asked for besides the repair (a test for it, a note about it), each with goal and check; [] when he only wants it to work."], o(goal=T, check=checks.SHAPE, also=l(ROW, 3)), think=True, ok=ok, tokens=6000)
+                 "- also: what else he asked for besides the repair (a test for it, a note about it), each with goal and check; [] when he only wants it to work."], o(goal=T, check=checks.SHAPE, also=l(ROW, 3)), think="fault" in load(NAME, s.job.use).THINK, ok=ok, tokens=6000)
     got = got or (passing[-1] if passing else {})     # it can not be made to fail: then that is what he is told
     s.d["parts"] = [{"goal": f"{s.args['thing']}\n(That is: {got['goal']})" if got.get("goal") else s.args["thing"], "check": got.get("check")}]
     s.d["parts"] += [{"goal": r["goal"], "check": r.get("check") if not checks.wrong_with(r.get("check") or {}) else None} for r in got.get("also") or [] if r.get("goal")]
@@ -170,6 +172,9 @@ def parts(s):
         names = [s.args["missing"]] if s.args.get("missing") else s.d["getting"]
         s.d.update(parts=[{"goal": f"{n} is on this computer and can be used" + (f" (in the folder {s.job.root}, or for the whole computer)" if "package" in n else ""), "check": checks.of_program(n)} for n in names], stays=[], n=-1)
         return "ok", "; ".join(r["goal"] for r in s.d["parts"])
+    if load(NAME, s.job.use).LATE:
+        s.d.update(parts=[{"goal": s.args["thing"], "check": None}], stays=[], n=-1)
+        return "ok", "all of it, and then a look at what came out"
     intro = {"make": "It is not there yet and must be made.",
              "change": f"It is there ({', '.join(s.d['there']) or 'the project in the folder'}) and works. It must become different."}[way]
     most = 1 if way == "make" and len(t["names"]) == 1 and not s.d["there"] else PARTS       # one new file is one part
@@ -190,7 +195,7 @@ def parts(s):
                  "- goal: what is so when this part is done, complete with names, figures and conditions from the user's words: whoever does it sees only this line. - check: how the app sees that exactly this part is right.", checks.HOW,
                  "- The check looks at the real result (the user's real files, all of them), not at an example made up for it, and uses only names that stand above or in the goal.",
                  "- The check must fail now and pass only when the part is done.",
-                 "- stays: up to 2 checks for what works now and must still work afterwards (the tests that pass now, the program still starts); [] when there is nothing like that."], o(parts=l(ROW, most, 1), stays=l(checks.SHAPE, 2)), think=True, ok=ok, tokens=7000)
+                 "- stays: up to 2 checks for what works now and must still work afterwards (the tests that pass now, the program still starts); [] when there is nothing like that."], o(parts=l(ROW, most, 1), stays=l(checks.SHAPE, 2)), think="parts" in load(NAME, s.job.use).THINK, ok=ok, tokens=7000)
     rows = [{"goal": r["goal"], "check": r.get("check") if r.get("check") and not checks.wrong_with(r["check"]) else None} for r in got.get("parts") or [] if r.get("goal")]
     if len(rows) == 1:                                # one part is the whole job: his own words go along
         rows[0]["goal"] = f"{s.args['thing']}\n(That is: {rows[0]['goal']})"
@@ -231,12 +236,15 @@ def next_part(s):
 
 def give(s) -> dict:
     row = s.d["parts"][s.d["n"]]
-    return {"goal": row["goal"], "check": row["check"], "keep": s.d["keep"], "failed": bool(row.get("failed")), "before": (s.d.get("changes") or [])[-8:], "broken": s.d["branch"] == "fix" and s.d["n"] == 0 and not s.d.get("again"), "shown": s.d.get("shown", []), "no_taste": s.d["branch"] in ("fix", "get"), "seen": s.args.get("line") or "", "gone": s.args.get("gone") if s.args.get("check") and row["check"] == s.args["check"] else ""}
+    return {"goal": row["goal"], "check": row["check"], "keep": s.d["keep"], "failed": bool(row.get("failed")), "late": load(NAME, s.job.use).LATE and not row["check"] and s.d["branch"] in ("make", "change"), "before": (s.d.get("changes") or [])[-8:], "broken": s.d["branch"] == "fix" and s.d["n"] == 0 and not s.d.get("again"), "shown": s.d.get("shown", []), "no_taste": s.d["branch"] in ("fix", "get"), "seen": s.args.get("line") or "", "gone": s.args.get("gone") if s.args.get("check") and row["check"] == s.args["check"] else ""}
 
 
 def took(s, out) -> None:
     row = s.d["parts"][s.d["n"]]
     c = out.get("check")
+    if out.get("tell") and out["tell"] not in s.d.setdefault("tells", []):
+        s.d["tells"].append(out["tell"])
+    s.d["looked"] = bool(out.get("looked")) and s.d.get("looked", True)
     s.tray["did"].append({"what": row["goal"], "ok": out["is"] == "done", "proof": out.get("proof") or "", "why": out.get("why") or out.get("so") or out.get("what") or "", "part": s.path, "how": [] if out.get("already") else (out.get("changes") or [])[-8:]})
     s.d["changes"] = [*s.d.get("changes", []), *(out.get("changes") or [])]
     s.d["shown"] = list(dict.fromkeys([*s.d.get("shown", []), *(out.get("files") or [])]))
@@ -285,20 +293,24 @@ def whole(s):
 def complete(s):
     """The last look, at every job: is everything there that he asked for? The checks were made before the work and can have been too easy (12-23: "all pages of the site": one page, the folder was there, "done")."""
     done = [x for x in s.tray["did"] if x.get("part") == s.path]
-    if s.d.get("said_no") or s.args.get("missing") or s.args.get("check") or not done or not all(x["ok"] for x in done):
+    if s.d.get("said_no") or s.args.get("missing") or s.args.get("check") or s.d.get("looked") or not done or not all(x["ok"] for x in done):
         return "all there", ""                        # a detour is looked at by whoever sent it; what failed is told anyway
-    got = s.ask([f"The user asked: {s.args['thing']}", *(f"His rule: {r}" for r in s.job.d["rules"]), "", "This was done:", *(f"- {x['what'].splitlines()[0][:300]}" + "".join(f"\n  - {h}" for h in x.get("how") or []) for x in done), "", "How it is now:", *folder(s), *shown_files(s, 20000), "",
+    if s.d["branch"] == "fix" and len(done) == 1 and load(NAME, s.job.use).LATE and not re.search(r"\b(?:and|also|both|then|with an?|plus)\b|[.;!?]\s+\w", s.args["thing"], re.I):
+        return "all there", "one fault, seen failing before and working now"
+    got = s.ask([f"The user asked: {s.args['thing']}", *(f"His rule: {r}" for r in s.job.d["rules"]), "", "This was done:", *(f"- {x['what'].splitlines()[0][:300]}" + "".join(f"\n  - {h}" for h in x.get("how") or []) for x in done), "",
+                 *(["Just run by the app, all of it right (count these as there):", *(f"- {checks.plain(c)}" for c in s.d.get("keep") or [] if c["how"] != "user"), ""] if s.d.get("keep") else []), "How it is now:", *folder(s), *shown_files(s, 20000), "",
                  "Go through what he asked for, one thing after the other, with every number and condition (all of them, not longer than, with a test, do not touch).",
                  "- things: each thing he asked for; there = is it really so, as far as the names and texts above show; seen = the file, the line or the count that shows it; for what can not be seen above: there = true, seen = \"not visible\".",
-                 "- missing: what still has to be done, as one complete sentence with the names and figures, or \"\" when nothing is missing."], o(things=l(o(what=T, there=B, seen=T), 8, 1), missing=T), think=True)
-    lost = [x["what"] for x in got.get("things") or [] if x.get("there") is False and x.get("what")]
-    if not lost:
+                 "- missing: what still has to be done, as one complete sentence with the names and figures, or \"\" when nothing is missing."], o(things=l(o(what=T, there=B, seen=T), 8, 1), missing=T), think="complete" in load(NAME, s.job.use).THINK)
+    tested = any("test" in (c.get("command") or "") for c in s.d.get("keep") or [])
+    lost = [x["what"] for x in got.get("things") or [] if x.get("there") is False and x.get("what") and not (tested and re.search(r"\btests?\b.{0,20}\bpass", x["what"], re.I))]      # the app ran them a moment ago
+    if not lost or not (got.get("missing") or "").strip():      # "there: false" for the trouble itself, which is gone (12-23)
         return "all there", f"{len(got.get('things') or [])} things looked at"
     if s.d.get("completed"):
         s.d["left"] = [*s.d.get("left", []), *lost]
         return "leave it", "; ".join(lost)
     s.d["completed"] = True
-    s.d["parts"].append({"goal": f"{got.get('missing') or '; '.join(lost)}\n(It belongs to this wish: {s.args['thing'][:600]})", "check": None})
+    s.d["parts"].append({"goal": f"{'; '.join(lost)}\n(It belongs to this wish: {s.args['thing'][:600]})", "check": None})
     s.d["n"] = len(s.d["parts"]) - 2
     return "something is missing", "; ".join(lost)
 
@@ -314,7 +326,7 @@ def tell(s) -> dict:
         head = f"Stopped: {s.d['said_no']}."
     else:
         head = ""
-    return {"kind": "report", "part": s.path, "head": head, "files": s.d.get("files") or [], "open": s.d.get("left") or ([s.d["cut"]] if s.d.get("cut") else [])}
+    return {"kind": "report", "tells": s.d.get("tells") or [], "plain": bool(s.d.get("looked")) and b in ("make", "change"), "part": s.path, "head": head, "files": s.d.get("files") or [], "open": s.d.get("left") or ([s.d["cut"]] if s.d.get("cut") else [])}
 
 
 def close(s):

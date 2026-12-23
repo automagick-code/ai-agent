@@ -31,7 +31,8 @@ def own_programs() -> set[int]:
 
 def house() -> list[str]:
     """What everybody who runs a command here must know about this PC."""
-    out = ["Commands run in Windows PowerShell 5: no bash (no &&, no for f in, no printf, no diff FILE FILE); python is on the PATH."] if WINDOWS else []
+    out = ["Commands run in Windows PowerShell 5: no bash (no &&, no for f in, no printf, no diff FILE FILE); python is on the PATH. A Python file starts another program with subprocess.run([shutil.which(NAME), ...]): by the bare name Windows does not find a .cmd. "
+           "Out-File, Set-Content and > put a mark at the start of a text file or write it as UTF-16: text files are made with \"write a file\" or with Python."] if WINDOWS else []
     if any(Path(sys.executable).parent.glob("python*._pth")):       # the portable Python that comes with the app
         out.append("The python here does not look in the current folder nor in the script's own folder for imports. Tests: python -m unittest discover -s FOLDER_OF_THE_TESTS -t . (with -t FOLDER_OF_THE_TESTS when they import files beside them). "
                    "python -c and scripts that import files of the project begin with: import sys; sys.path.insert(0, '.')")
@@ -125,7 +126,7 @@ def inline(command: str) -> tuple[str, str] | None:
         return None
     code = m[3]
     ways = [code, code.replace('\\"', '"'), code.replace('`"', '"').replace('""', '"')]
-    ways += [w.replace("\\n", "\n") for w in ways if "\n" not in w]
+    ways += [x for w in ways if "\n" not in w for x in (unline(w), w.replace("\\n", "\n"))]
     for way in ways:
         try:
             compile(way, "x", "exec")
@@ -133,6 +134,32 @@ def inline(command: str) -> tuple[str, str] | None:
             continue
         return (m[1], way) if "\n" in way.strip() or way != code else None      # one plain line: as it is
     return None
+
+
+def is_python(code: str) -> bool:
+    try:
+        compile(code, "x", "exec")
+        return True
+    except (SyntaxError, ValueError):
+        return False
+
+
+def unline(code: str) -> str:
+    """Python on one line with its line breaks as signs (backslash n): those outside of quotes become real ones, those inside belong to the text."""
+    return re.sub(r"\\n(?=[^'\"]*(?:['\"][^'\"]*['\"][^'\"]*)*$)", "\n", code[:20000])
+
+
+def compiles(command: str) -> str:
+    """The Python in python -c "...", in the first way it can be meant; "" when it is none."""
+    m = INLINE.match(re.sub(r"([\"'])\s*(?:;|&&)\s*(?:echo|Write-Output|Write-Host)\b[^\n\"']*$", r"\1", str(command or "")))
+    code = m[3] if m else ""
+    for way in (code, code.replace('\\"', '"'), unline(code), unline(code.replace('\\"', '"')), code.replace("\\n", "\n"), code.replace('\\"', '"').replace("\\n", "\n"), code.replace('`"', '"').replace('""', '"')) if code.strip() else ():
+        try:
+            compile(way, "x", "exec")
+            return way
+        except (SyntaxError, ValueError):
+            continue
+    return ""
 
 
 def no_script(command: str, folder) -> str:

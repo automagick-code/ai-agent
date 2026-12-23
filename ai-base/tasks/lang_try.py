@@ -160,7 +160,11 @@ def report(out: Path, title: str, rows: list[dict]) -> None:
         f"## {'OK ' if r['ok'] else 'BAD'} {r['name']} ({r['seconds']} s, {r['asked']} questions){': ' + r['wrong'] if r['wrong'] else ''}\n{r['trail']}\n=> {r['got']}\n" for r in rows), encoding="utf-8")
 
 
-def run(app, out: Path, part: str = "tools", only=(), stop=lambda: False, use=None) -> None:
+def run(app, out: Path, part: str = "tools", only=(), stop=lambda: False, use=None, times: int = 1) -> None:
     ask = lang_app.asker(app.server.status()["port"], stop)
-    from tasks import lang_gate
-    {"tools": try_tools, "find": try_find, "gate": lang_gate.play}[part](app, ask, out, only, stop, use)
+    from tasks import lang_fresh, lang_fresh2, lang_gate
+    if part in ("fresh", "fresh2", "gate"):
+        lang_gate.play(app, ask, out, only, stop, use, {"fresh": lang_fresh.JOBS, "fresh2": lang_fresh2.JOBS}.get(part), "The gate, real model" if part == "gate" else f"Jobs it was never tuned on ({part})", times)
+        return
+    from tasks import lang_chat
+    {"tools": try_tools, "find": try_find, "chat": lang_chat.play}[part](app, ask, out, only, stop, use)

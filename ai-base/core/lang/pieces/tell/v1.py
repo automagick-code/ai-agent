@@ -76,10 +76,12 @@ def report(s):
     mine = [x for x in t["did"] if x not in side]
     done, left = [x for x in mine if x.get("ok")], [x for x in mine if not x.get("ok")]
     head = s.args.get("head") or ("Done." if done and not left and not s.args.get("open") else "Partly done." if done else "Not done.")
-    lines.append(head)
+    lines += [head, *(s.args.get("tells") or [])]
+    if s.args.get("tells"):
+        lines.append("")
     for x in done:
         lines.append(f"- {first_line(x['what'])}" + (f"\n  Checked: {first_line(x['proof'])}" if x.get("proof") else ""))
-        lines += [f"  - {how}" for how in x.get("how") or []]
+        lines += [f"  - {how}" for how in x.get("how") or [] if not s.args.get("plain")]      # how a program was mended is nothing for him
     lines += [f"- On the way: {first_line(x['what'])} - dealt with" + "".join(f"\n  - {how}" for how in x.get("how") or []) for x in side if x.get("ok")]
     if left:
         lines += ["", "**Not done:**", *(f"- {x['what']}: {x.get('why') or 'it did not work'}" for x in left)]

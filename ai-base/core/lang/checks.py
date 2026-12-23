@@ -219,7 +219,7 @@ def run(s, check: dict) -> tuple[str, str, dict | None]:
         return "broken", f"there is no {Path(lost[1].replace(chr(92) * 2, '/')).name} here: {signs.last_words(text, 300)}", None
     if check["how"] == "python":
         frames = re.findall(r'File "([^"]+)", line \d+', text)
-        slip = re.search(r"^(?:NameError|UnboundLocalError|SyntaxError|IndentationError): .+", text, re.M)
+        slip = re.search(r"^(?:NameError|UnboundLocalError|SyntaxError|IndentationError|TypeError: unsupported operand)[: ].+", text, re.M)
         if slip and frames and re.match(r"check-\w+\.py$", re.split(r"[\\/]", frames[-1])[-1]):
             return "broken", f"the check itself has a mistake: {slip[0][:300]}", None
     sign = signs.read(text)
@@ -232,30 +232,82 @@ def run(s, check: dict) -> tuple[str, str, dict | None]:
     return "wrong", signs.last_words(text, 4000 if s.d["failing"] else 1500), None
 
 
-RUNNER = '''"""Runs a check. When it fails it also shows the values at that moment, so everybody sees what was compared (12-23: it looked at line 1 in place of line 2, and nobody could tell)."""
+RUNNER = '''"""Runs a small program or a check. When it fails it also shows the values at that moment, so everybody sees what was compared (12-23: it looked at line 1 in place of line 2, and nobody could tell).
+Beside it lies a .steps file: what the first lines put into which name. Who mends a program must see what it saw (12-23: "len(digits) == 11" for a number of 12 digits, eight tries)."""
 import os, sys, traceback, types
 
 sys.path.insert(0, os.getcwd())
 sys.dont_write_bytecode = True
+if os.name == "nt":                                   # Windows finds NAME.cmd only when a shell looks for it (12-23: a program that was there was "not found" by every check)
+    import shutil, subprocess
+    begin = subprocess.Popen.__init__
+
+    def found(self, args, *more, **named):
+        if isinstance(args, (list, tuple)) and args and not named.get("shell") and shutil.which(str(args[0])):
+            args = [shutil.which(str(args[0])), *args[1:]]
+        begin(self, args, *more, **named)
+    subprocess.Popen.__init__ = found
 path = sys.argv[1]
 names = {"__name__": "__main__", "__file__": path}
+steps, last, events = [], {}, [0]
+HIDE = (types.ModuleType, types.FunctionType, types.BuiltinFunctionType, type)
+
+
+def short(value):
+    if isinstance(value, (list, dict, set, tuple)) and len(value) > 30:
+        return f"{type(value).__name__} with {len(value)} entries"
+    if isinstance(value, str) and len(value) > 300:
+        return f"text of {len(value)} characters: {value[:80]!r}..."
+    text = repr(value)[:200]
+    return f"{text} ({len(value)} characters)" if isinstance(value, str) and len(value) > 3 else text
+
+
+def look(frame, event, arg):
+    if frame.f_code.co_filename != path:
+        return None
+    events[0] += 1
+    try:
+        for name, value in list(frame.f_locals.items()):
+            if name.startswith("__") or isinstance(value, HIDE):
+                continue
+            said, key = short(value), (frame.f_code.co_name, name)
+            if last.get(key) != said:
+                last[key] = said
+                steps.append(f"before line {frame.f_lineno}: {name} = {said}")
+    except Exception:
+        pass
+    if len(steps) > 150 or events[0] > 3000:
+        sys.settrace(None)
+        frame.f_trace = None
+        return None
+    return look
+
+
+bad = True
 try:
     with open(path, encoding="utf-8") as f:
-        exec(compile(f.read(), path, "exec"), names)
+        code = compile(f.read(), path, "exec")
+    sys.settrace(look)
+    exec(code, names)
+    bad = False
 except SystemExit as exc:
-    if exc.code not in (None, 0):
+    bad = exc.code not in (None, 0)
+    if bad:
         print(exc.code)
-        bad = True
-    else:
-        sys.exit(0)
-except BaseException:
-    traceback.print_exc(limit=-3, file=sys.stdout)
-    bad = True
-else:
+except BaseException as exc:
+    traceback.print_exception(type(exc), exc, exc.__traceback__.tb_next, limit=-3, file=sys.stdout)
+finally:
+    sys.settrace(None)
+    try:
+        with open(path + ".steps", "w", encoding="utf-8") as f:
+            f.write("\\n".join(steps))
+    except OSError:
+        pass
+if not bad:
     sys.exit(0)
 print("The values then:")
 for name, value in list(names.items()):
-    if not name.startswith("__") and not isinstance(value, (types.ModuleType, types.FunctionType, types.BuiltinFunctionType, type)):
+    if not name.startswith("__") and not isinstance(value, HIDE):
         print(f"  {name} = {str(repr(value))[:400]}")
 sys.exit(1)
 '''

@@ -152,11 +152,12 @@ JOBS = {
 }
 
 
-def world(app, name: str):
-    if name in JOBS:
-        files = {n: t for n, t in JOBS[name][1].items() if isinstance(t, str)}
+def world(app, name: str, jobs=None):
+    jobs = JOBS if jobs is None else jobs
+    if name in jobs:
+        files = {n: t for n, t in jobs[name][1].items() if isinstance(t, str)}
         w = lang_try.world(app, files, programs=())
-        for n, t in JOBS[name][1].items():
+        for n, t in jobs[name][1].items():
             if isinstance(t, bytes):
                 (w.root / n).parent.mkdir(parents=True, exist_ok=True)
                 (w.root / n).write_bytes(t)
@@ -218,32 +219,38 @@ def calls_of(d: dict) -> list[dict]:
     return out
 
 
-def play(app, ask, out: Path, only=(), stop=lambda: False, use=None) -> list[dict]:
-    rows, path = [], os.environ["PATH"]
-    for name in [n for n in [*JOBS, *CODE] if n != "convert"] + ["convert"]:
+def play(app, ask, out: Path, only=(), stop=lambda: False, use=None, jobs=None, title="The gate, real model", times: int = 1) -> list[dict]:
+    """times: each job so often, one round after the other: once right says little about a model that throws dice."""
+    rows, path, own = [], os.environ["PATH"], JOBS if jobs is None else jobs
+    for name, turn in [(n, t) for t in range(1, times + 1) for n in ([n for n in [*JOBS, *CODE] if n != "convert"] + ["convert"] if jobs is None else jobs)]:
         if only and name not in only:
             continue
         if stop():
             break
-        w, t0, got, looked = world(app, name), time.time(), {}, {}
-        w.offline = name in JOBS
+        w, t0, got, looked = world(app, name, own), time.time(), {}, {}
+        w.offline = name in own
         os.environ["PATH"] = f"{w.bin}{os.pathsep}{path}"
-        if name in JOBS:
-            message, _f, begin, look, trail = JOBS[name]
+        more = {}
+        if name in own:
+            message, _f, begin, look, trail, *rest = own[name]
+            more = rest[0] if rest else {}
             if begin == "soundtext":
                 runs(w.root, str(w.bin / "store_.py"), "get", "soundtext")
                 begin = None
             for word, value in (begin(w) if begin else {}).items():
                 message = message.replace(word, value)
+            w.start = {p.relative_to(w.root).as_posix(): read(w.root, p.relative_to(w.root).as_posix()) for p in w.root.rglob("*") if p.is_file()}
         else:
             message, look, trail = bench.TESTS[name]["message"].replace(str(bench.PLAY), str(w.root)), None, ""
 
-        def answer(q, choices, w=w):
+        def answer(q, choices, w=w, more=more):
             w.said.append(q)
+            if more.get("user") and (said := more["user"](q, choices)):
+                return said
             return "yes" if "yes" in choices else choices[0] if choices else "go on"
         box = lang_app.box(app.base, w.desk, kept=w.kept, stopped=stop)
         box.asked_gate = guard(w, box.asked_gate)
-        job = engine.Job({"wish": message}, ask=ask, box=box, path=out / f"{name}.json", root=w.root, stopped=stop, use=use, user=answer, base=app.base, opt=w.access.opt, minutes=25)
+        job = engine.Job({"wish": message}, ask=ask, box=box, path=out / f"{name}{'' if turn == 1 else '-' + str(turn)}.json", root=w.root, stopped=stop, use=use, user=answer, base=app.base, opt=w.access.opt, minutes=25)
         try:
             got = top.run(job, message)
             if look:
@@ -269,7 +276,7 @@ def play(app, ask, out: Path, only=(), stop=lambda: False, use=None) -> list[dic
         told = "\n".join(lang_try.told({"root": r}) for r in job.d.get("roots") or [])
         if trail and not re.search(trail, told) and not wrong:
             wrong = f"right, but another way than expected ({trail})"
-        rows.append({"name": name, "ok": not wrong, "wrong": wrong, "seconds": round(time.time() - t0), "asked": told.count(" s) "), "trail": told,
+        rows.append({"name": name if turn == 1 else f"{name}-{turn}", "ok": not wrong, "wrong": wrong, "seconds": round(time.time() - t0), "asked": told.count(" s) "), "trail": told,
                      "got": f"{got.get('is')} {json.dumps([{k: r[k] for k in ('piece', 'about', 'when')} for r in got.get('rows') or []])}\nasked him: {w.said}\nin {w.root}\n{got.get('text', '')}"})
-        lang_try.report(out, "The gate, real model", rows)
+        lang_try.report(out, title, rows)
     return rows

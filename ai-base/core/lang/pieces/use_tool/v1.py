@@ -282,6 +282,9 @@ def repair(s):
     if sign and sign["kind"] != "know":
         c["state"], c["need"] = "need", {"kind": sign["kind"], "what": sign["what"], "line": sign["line"]}
         return "in the way", sign["what"]
+    if s.args.get("quick"):                           # whoever sent it sees the files and can write it anew: no guessing here (12-23: 5 thinks of 20 s over a one-liner)
+        c["state"], c["why"] = "impossible", "it failed: " + signs.last_words(tools.bare(text), 1500) + (" [nothing was changed]" if "created 0, changed 0, deleted 0" in text else "")
+        return "give up", signs.last_words(text, 200)
     return "unknown", signs.last_words(text, 200)
 
 

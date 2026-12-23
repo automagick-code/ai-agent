@@ -98,5 +98,6 @@ $("restartBtn").onclick = restart;
 window.addEventListener("pagehide", beaconClosed);
 setInterval(() => api("/api/ping").catch(() => {}), 4000);
 setInterval(poll, 1000);
+setInterval(() => chat.news(), 10000);
 api("/api/ping").catch(() => {});
 poll();

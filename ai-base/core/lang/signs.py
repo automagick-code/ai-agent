@@ -33,7 +33,8 @@ QUESTION = re.compile(r"(?:\?|:|\]|\)|>)\s*$|\[y/n\]|\(y/n\)|press (?:any key|en
 SIGN_IN = re.compile(r"password|passphrase|\bpin\b|sign.?in|log.?in|verification code|user ?name", re.I)
 
 
-CODE = set("def for while if elif else import from class print with try except finally return in not and or as lambda pass break continue raise yield assert do done then fi esac case function const let var del global async await".split())
+CODE = set("def for while if elif else import from class print with try except finally return in not and or as lambda pass break continue raise yield assert do done then fi esac case function const let var del global async await "
+           "write_file read_file edit_file delete_file list_folder search_files find_files run_command web_fetch web_search".split())
 
 
 def read(text: str) -> dict | None:
@@ -47,7 +48,7 @@ def read(text: str) -> dict | None:
             said = what.replace("{all}", " ".join(m[0].split())[:200])
             for i, w in enumerate(words):
                 said = said.replace("{%d}" % i, w)
-            if said.startswith("the program ") and (said[12:].lower() in CODE or len(said) == 13):      # 12-23: a line of a broken command, read as a program called def
+            if said.startswith("the program ") and (said[12:].lower() in CODE or len(said) == 13):      # 12-23: a line of a broken command, read as a program called def; the app's own tools are no programs either
                 continue
             return {"kind": kind, "what": " ".join(said.split()), "line": line_of(text, m.start())}
     return None

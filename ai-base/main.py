@@ -94,6 +94,9 @@ def main() -> None:
     threading.Thread(target=autoload, args=[app], daemon=True).start()
     from web import bench_inbox
     threading.Thread(target=bench_inbox.loop, args=[app], daemon=True).start()
+    from core.lang import clock
+    from web import api_control, api_lang
+    api_lang.start(app)                   # the clock: reminders and work for later (core/lang/clock.py)
     if again:                             # 12-19 22:21: after a restart from the bench inbox no window came back and the app quit
         app.presence.first_wait = float("inf")   # mid-bench; a window that does come back and is closed still ends the app
 
@@ -105,7 +108,14 @@ def main() -> None:
             if gap > 30:                  # the PC was asleep: give the window time to check in
                 logging.info("woke after %.0f seconds", gap)
                 app.presence.ping()
-            if app.presence.expired() and not bench_inbox.busy(app):   # never in the middle of a bench / probe or with requests waiting
+            gone = app.presence.expired() and not bench_inbox.busy(app) and not getattr(app, "ringing", False)
+            if clock.rows(app.base):      # something is on the clock: without a window only the model goes
+                if gone and not getattr(app, "resting", False):
+                    api_control.rest(app)
+                elif not app.presence.expired() and getattr(app, "resting", False):
+                    api_control.wake(app)
+                continue
+            if gone:                      # never in the middle of a bench / probe or with requests waiting
                 how = "window said goodbye" if app.presence.closed_at else "nothing heard from the window"
                 logging.info("shutting down: %s", how)
                 srv.shutdown()

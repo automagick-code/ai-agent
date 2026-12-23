@@ -17,11 +17,11 @@ class Mind:
     def __init__(self, **told):
         self.told, self.asked = told, []
 
-    KINDS = [("find_kind", "questions own"), ("questions", "questions"), ("judge", "answered"), ("words", "searches"), ("premise", "so believed"), ("counts", "points unclear"), ("options", "options"), ("cells", "cells"), ("pick", "best second"),
+    KINDS = [("fits", "fits answer"), ("direct", "way answer"), ("mend", "old text"), ("find_kind", "questions own"), ("questions", "questions"), ("judge", "answered"), ("words", "searches"), ("premise", "so believed"), ("counts", "points unclear"), ("options", "options"), ("cells", "cells"), ("pick", "best second"),
              ("rules", "broken which"), ("code", "code"), ("write", "points")]
 
     def __call__(self, question, shape, system="", think=False, tokens=0):
-        keys = set(shape["properties"])
+        keys = set(shape.get("properties") or {k for f in shape["anyOf"] for k in f["properties"]})
         kind = "pages" if keys == {"open"} else "facts" if keys == {"facts"} else next(k for k, w in self.KINDS if set(w.split()) <= keys)
         self.asked.append((kind, question))
         told = self.told.get(kind)
@@ -37,7 +37,7 @@ class Mind:
                 "pages": {"open": [1, 2]}, "facts": {"facts": [{"question": 1, "fact": "The loan period is 14 days.", **proof}]}, "judge": {"why": "", "answered": "yes", "missing": "", "searches": []}, "words": {"searches": ["loan rules"]},
                 "premise": {"so": "yes", "believed": "", "facts": [], "is": ""}, "counts": {"points": [{"name": "price", "must": False, "said": False}], "unclear": ""}, "options": {"options": [{"name": "Ann", "facts": [first]}, {"name": "Bob", "facts": [first]}]},
                 "cells": {"cells": [{"option": o, "point": 1, "says": "cheap", "fits": "yes", "facts": [first]} for o in (1, 2)]}, "pick": {"best": 1, "second": 2, "why": "it is cheap", "against": "old", "change": "more money"}, "rules": {"broken": False, "which": ""},
-                "write": {"points": [{"text": "You can keep a book for 14 days.", "facts": [first]}]}, "code": {"code": "print('3 lines')"}}[kind]
+                "fits": {"fits": True, "why": "", "answer": "It is so."}, "write": {"points": [{"text": "You can keep a book for 14 days.", "facts": [first]}]}, "code": {"code": "print('3 lines')"}}[kind]
 
 
 SITE = {"https://a.com/x": PAGE}
@@ -45,14 +45,65 @@ HITS = {"loan period": [hit("https://a.com/x")]}
 
 
 class FindOut(World):
-    def go(self, mind=None, web=None, piece="find_out", user=None, **args):
+    def go(self, mind=None, web=None, piece="find_out", user=None, use=None, **args):
         self.mind = mind or Mind()
         web = web or FakeWeb(HITS, SITE)
-        self.j = self.job(self.mind, sources={"web": lambda: web}, user=user, path=self.top / f"{random.random()}.json")
+        self.j = self.job(self.mind, sources={"web": lambda: web}, user=user, path=self.top / f"{random.random()}.json", use=use)
         return e.run(self.j, piece, {"question": "how long can i keep a book", "about": "web", **args} if piece == "find_out" else args)
 
     def kinds(self):
         return [k for k, _q in self.mind.asked]
+
+    def test_a_small_folder_is_one_question(self):
+        yes = {"way": "answer", "answer": "The pear costs 1.50.", "proof": [{"file": "shop/prices.csv", "line": "pear,1.50"}]}
+        made_up = {**yes, "proof": [{"file": "shop/prices.csv", "line": "pear,9.99"}]}
+        out = self.go(Mind(direct=[made_up, yes, yes]), question="what does a pear cost in the shop", about="this computer", use={"find_out": "v2"})
+        self.assertEqual((out["is"], self.kinds()), ("done", ["direct", "direct"]))
+        self.assertIn("shop/prices.csv:3", out["text"])
+        out = self.go(Mind(direct={"way": "count", "answer": "", "proof": [], "program": "print(3 + 'x')"}, mend={"old": "'x'", "text": "0.5"}), question="what do all things in the shop cost together", about="files", use={"find_out": "v2"})
+        self.assertEqual((out["is"], self.kinds()[:2]), ("done", ["direct", "mend"]))
+        self.assertIn("TypeError", self.mind.asked[1][1])
+        self.assertEqual(self.kinds()[2:], ["fits"])
+
+    def test_it_ran_but_it_is_wrong(self):
+        fits = [{"fits": False, "why": "pear,1.50 is there and was not counted", "answer": ""}, {"fits": True, "why": "", "answer": "All together 9.99."}, {"fits": True, "why": "", "answer": "All together 3.50."}]
+        out = self.go(Mind(direct={"way": "count", "answer": "", "proof": [], "program": "print('total', 0)"}, mend={"old": "0", "text": "3.5"}, fits=fits), question="what do all things in the shop cost together", about="files", use={"find_out": "v3"})
+        self.assertEqual((out["is"], self.kinds()), ("done", ["direct", "fits", "mend", "fits", "fits"]))
+        self.assertIn("was not counted", self.mind.asked[2][1])
+        self.assertIn("3.50", out["text"])
+
+    def test_a_look_into_data_files(self):
+        import sqlite3
+        import zipfile
+        from core.lang import peek
+        db = sqlite3.connect(self.root / "shop.db")
+        db.execute("create table customers (id integer, city text)")
+        db.execute("insert into customers values (1, 'Berlin')")
+        db.commit()
+        db.close()
+        self.assertIn("table customers (1 rows): id INTEGER, city TEXT\n  1 | Berlin", peek.text(self.root / "shop.db"))
+        with zipfile.ZipFile(self.root / "x.xlsx", "w") as z:
+            z.writestr("xl/workbook.xml", '<workbook><sheets><sheet name="Money"/></sheets></workbook>')
+            z.writestr("xl/sharedStrings.xml", "<sst><si><t>rent</t></si></sst>")
+            z.writestr("xl/worksheets/sheet1.xml", '<worksheet><sheetData><row><c t="s"><v>0</v></c><c><v>850</v></c></row></sheetData></worksheet>')
+        self.assertIn("sheet Money (1 rows):\n  rent | 850", peek.text(self.root / "x.xlsx"))
+        (self.root / "u.txt").write_bytes("groß".encode("utf-16"))
+        self.assertIn("groß", peek.text(self.root / "u.txt"))
+        (self.root / "bad.db").write_bytes(b"\0\1nothing")
+        self.assertEqual(peek.text(self.root / "bad.db"), "")
+        self.go(Mind(direct={"way": "count", "answer": "", "proof": [], "program": ""}, find_kind={"kind": "sum", "choose": "", "options": [], "questions": ["how many customers"], "own": []}), question="how many customers are in shop.db", about="web", use={"find_out": "v3"})
+        self.assertIn("table customers", next(q for k, q in self.mind.asked if k == "code"))
+
+    def test_a_big_folder(self):
+        for n in range(60):
+            (self.root / f"part{n}.py").write_text(f"def thing{n}():\n    return 'nothing much {n}'\n" * 20)
+        (self.root / "rules.py").write_text("x = 1\n" * 900 + "LOAN_DAYS = 14  # how long a book may stay\n" + "y = 2\n" * 900)
+        look = {"way": "look further", "answer": "", "proof": [], "open": [], "words": ["LOAN_DAYS"]}
+        yes = {"way": "answer", "answer": "14 days.", "proof": [{"file": "rules.py", "line": "901| LOAN_DAYS = 14  # how long a book may stay"}], "open": [], "words": []}
+        out = self.go(Mind(direct=[look, yes, yes]), question="how long can i keep it", about="files", use={"find_out": "v3"})
+        self.assertEqual((out["is"], self.kinds()), ("done", ["direct", "direct"]))
+        self.assertIn("rules.py:901", out["text"])
+        self.assertIn("901| LOAN_DAYS", self.mind.asked[1][1])
 
     def test_an_answer(self):
         out = self.go()

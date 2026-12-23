@@ -52,13 +52,25 @@ def sort(s):
     return "clear", key(need)
 
 
+def bare_name(what: str) -> str:
+    """The name in "the program ffmpeg", "the file x.dll": what can be got has a name."""
+    return re.sub(r"^(?:the |a |an )?(?:python )?(?:program|package|module|library|tool|file|command)?\s*[\"'`]?", "", str(what).strip(), flags=re.I).strip("\"'` .")
+
+
 def pick(s):
     need = s.d["need"]
+
+    def ok(g) -> str:
+        return "what is only its name when something is missing: \"the program ffmpeg\", \"the package requests\"" if g.get("kind") == "missing" and len(bare_name(g.get("what") or "").split()) > 3 else ""
     tried = [f"- {t.get('what')}" for t in s.args.get("tried") or [] if isinstance(t, dict)] or [f"- {str(t)[:200]}" for t in s.args.get("tried") or []]
     been = [d["key"] for d in s.job.d["detours"]]
     got = s.ask([f"The job: {s.job.d['wish']}", f"Now: {s.args.get('goal') or ''}", f"What happened: {need.get('what') or ''}\n{str(need.get('line') or '')[:1500]}", *(["Tried:", *tried[-6:]] if tried else []), *([f"Detours made already: {'; '.join(been)}"] if been else []), "",
-                 "The job is stuck, and trying again did not bring it further. What is in the way?", *(f"- {k}: {v}" for k, v in PICK.items()), "- what: the exact thing in the way, in a few words that make sense alone."], o(kind=one(*PICK), what=T))
+                 "The job is stuck, and trying again did not bring it further. What is in the way?", *(f"- {k}: {v}" for k, v in PICK.items()), "- what: the exact thing in the way, in a few words that make sense alone; for missing only its name."], o(kind=one(*PICK), what=T), ok=ok)
     kind = got.get("kind") or "user"
+    if kind == "missing" and (len(bare_name(got["what"]).split()) > 3 or s.job.root and re.search(r"[\w-]+\.\w{1,5}$", bare_name(got["what"])) and not re.search(r"\.(?:exe|dll|msi|jar)$|\bprogram\b|\bpackage\b", got["what"], re.I)):
+        s.tray["notes"].append(f"{got['what'][:160]}: that does not come from outside. When the job needs it, the job makes it itself.")      # 12-23: it wanted to "get" a script it had just written
+        s.d["need"] = {**need, "kind": kind, "what": got["what"]}
+        return "its own", got["what"]
     if kind == "stop" and not been and len(tried) < 2:   # "impossible" only after another way was tried
         kind = "know"
     s.d["need"] = {**need, "kind": kind, "what": got.get("what") or need.get("what") or ""}
@@ -97,7 +109,9 @@ def asks(s):
         return "leave it", s.d["why"]
     text = ("It is still there. " if n > 1 else "") + f"I am stuck with: {s.args.get('goal') or s.job.d['wish']}\nIn the way: {need['what']}" + (f"\n({s.d['why']})" if s.d.get("why") else "")
     text += "\n" + ("You can change this on the Tools page. Say \"go on\" when it is done, or \"leave it\"." if need.get("off") else "Say \"go on\" when it is done, tell me what I need to know, or \"leave it\".")
-    said = s.ask_user(text, ["go on", "leave it"], need["kind"])
+    if need["kind"] == "user" and need["what"].rstrip().endswith("?") and n == 1:      # a plain question, plainly put
+        text = need["what"]
+    said = s.ask_user(text, ["go on", "leave it"] if text != need["what"] else [], need["kind"])
     if signs.SIGN_IN.search(need["what"]) and re.search(r"password|passcode|\bpin\b", said, re.I):
         said = "(something with a password; it is not kept)"
     if re.match(r"^\W*(?:no|leave it|stop|skip|cancel|forget it)\b", said, re.I):
@@ -121,7 +135,7 @@ def came_back(s, out) -> None:
 def close(s):
     b = s.d.get("back") or {}
     last = s.d["trace"][-1] if s.d["trace"] else {}
-    if last.get("out") in ("go on", "done", "partly") or b.get("is") == "done":
+    if last.get("out") in ("go on", "done", "partly", "its own") or b.get("is") == "done":
         s.end("done", result=f"{s.d['need']['what']}: dealt with", way=(s.job.d["detours"] or [{}])[-1].get("way", "user"))
     elif last.get("out") == "other" or b.get("is") == "other":
         s.end("other", why=b.get("so") or s.d.get("why") or "", believed=b.get("believed") or s.args.get("goal") or "", so=b.get("so") or s.d.get("why") or "")
@@ -134,7 +148,7 @@ def table() -> Loop:
     back = {"done": "close", "partly": "close", "need": "next_way", "other": "close", "impossible": "next_way"}
     return Loop(NAME, "Way out", WHAT, "sort", "close", 1, {
         "sort": app("Does the app know what is in the way?", sort, {"clear": "next_way", "not clear": "pick", "too far": "close"}, 1, "close"),
-        "pick": model("What is in the way?", pick, {"clear": "next_way", "other": "close", "stop": "close"}, 1, "next_way"),
+        "pick": model("What is in the way?", pick, {"clear": "next_way", "its own": "close", "other": "close", "stop": "close"}, 1, "next_way"),
         "next_way": app("The next way that was not tried", next_way, {"look": "look", "get": "get", "repair": "repair", "choose": "choose", "user": "user", "none left": "close"}, 3, "close"),
         "look": call("Looks it up", "look_into", lambda s: {"question": s.d["need"]["what"], "places": ["files", "web"] if s.job.root else ["web"]}, back, 1, "next_way", take=came_back),
         "get": call("Gets what is missing", "get_done", lambda s: {"thing": f"get {s.d['need']['what']}", "about": "this computer", "missing": s.d["need"]["what"]}, {**back, "partly": "next_way"}, 1, "next_way", take=came_back),

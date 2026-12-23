@@ -4,7 +4,7 @@ import sys
 import unittest
 from unittest import mock
 
-from core.lang import checks, tools
+from core.lang import checks, tools, top
 from core.lang import engine as e
 from tests.test_lang import World, rubbish
 from tests.test_loops import FakeWeb
@@ -27,13 +27,13 @@ def move(do, path="", text="", old="", why="w", more=False):
 
 class Hand:
     """A model that answers by the form it is asked for: lists are used up one by one."""
-    FORMS = {"complete": "things missing", "still": "to_do", "move": "old do", "fault": "goal check", "target": "names", "parts": "stays", "check": "only_taste", "prove": "reached line", "fair": "wrong why", "weak": "reached", "belief": "go_on", "way": "kind what", "think": "cause", "counts": "unclear", "options": "options", "cells": "cells", "pick": "second"}
+    FORMS = {"look": "things python", "complete": "things missing", "still": "to_do", "move": "old do", "fault": "goal check", "target": "names", "parts": "stays", "check": "only_taste", "prove": "reached line", "fair": "wrong why", "weak": "reached", "belief": "go_on", "way": "kind what", "think": "cause", "counts": "unclear", "options": "options", "cells": "cells", "pick": "second"}
 
     def __init__(self, **told):
         self.told, self.asked = told, []
 
     def __call__(self, question, shape, system="", think=False, tokens=0):
-        keys = set(shape["properties"])
+        keys = set(shape.get("properties") or {k for f in shape["anyOf"] for k in f["properties"]})
         kind = next((k for k, w in self.FORMS.items() if set(w.split()) <= keys), "?")
         self.asked.append((kind, question))
         if kind == "fault" and "fault" not in self.told and self.told.get("parts"):
@@ -53,13 +53,13 @@ def target(is_="code", names=(), outside=False, named=False, broken=""):
 
 
 class Done(World):
-    def go(self, hand, thing="do it", user=None, piece="get_done", box=None, **args):
+    def go(self, hand, thing="do it", user=None, piece="get_done", box=None, use=None, **args):
         self.hand, self.said = hand, []
 
         def answer(q, c):
             self.said.append(q)
             return user(q, c) if callable(user) else user
-        self.j = self.job(hand, user=answer if user is not None else None, path=self.top / f"{random.random()}.json", box=box or self.box(), sources={"web": lambda: FakeWeb()})
+        self.j = self.job(hand, user=answer if user is not None else None, path=self.top / f"{random.random()}.json", box=box or self.box(), sources={"web": lambda: FakeWeb()}, use=use)
         self.j.d["wish"] = thing
         out = e.run(self.j, piece, {"thing": thing, "about": "code", **args} if piece == "get_done" else args)
         self.ran = [f"{t['piece']}.{t['step']}:{t['out']}" for t in e.trail(self.j.d["root"])]
@@ -311,6 +311,159 @@ class Done(World):
         c = {"says": "s", "how": "python", "command": fine, "path": "", "has": ""}
         self.assertEqual((checks.wrong_with(c), c["command"]), ("", fine))
 
+    def test_work_first_then_the_look(self):
+        seen = lambda there: [{"what": "one.txt says hello", "there": True, "seen": "one.txt"}, {"what": "two.txt says more", "there": there, "seen": ""}]   # noqa: E731
+        both = {"says": "both", "python": "assert open('one.txt').read() == 'hello' and open('two.txt').read() == 'more'", "command": "", "path": "", "has": "", "only_taste": False}
+        hand = Hand(target=target("files", ["one.txt", "two.txt"]), move=[{**move("write a file", "one.txt", "hello"), "then": []}, {**move("write a file", "two.txt", "more"), "then": []}], look=[{"things": seen(False), "missing": "two.txt says more", **both}, {"things": seen(True), "tell": "There is a third list you did not name.", **both}])
+        out = self.go(hand, "make one.txt that says hello and two.txt that says more", use={"get_done": "v4", "get_right": "v4"})
+        self.assertEqual(out["is"], "done")
+        self.assertEqual([k for k, _q in hand.asked], ["target", "move", "look", "move", "look"])
+        self.assertIn("two.txt says more", hand.asked[3][1])
+        self.assertIn("There is a third list", out["text"])
+        self.assertIn("new: one.txt, two.txt", hand.asked[4][1])
+
+    def test_the_look_says_yes_and_its_check_says_no(self):
+        def look(code):
+            return {"things": [{"what": "x", "there": True, "seen": "one.txt"}], "says": "s", "python": code, "command": "", "path": "", "has": "", "only_taste": False}
+        write = {**move("write a file", "one.txt", "hello"), "then": []}
+        go = lambda *looks, **more: self.go(Hand(target=target("files", ["one.txt"]), move=[write], look=list(looks), **more), "make one.txt that says hello", use={"get_done": "v4", "get_right": "v4"})   # noqa: E731
+        self.assertEqual(go(look("assert open('one.txt').read() == 'bye'"), look("assert open('one.txt').read() == 'hello'"), fair={"wrong": True, "why": "he said hello"})["is"], "done")
+        self.assertNotIn("move", [k for k, _q in self.hand.asked][3:])
+        (self.root / "one.txt").unlink()
+        out = go(*(look(f"assert open('one.txt').read() == 'bye{n}'") for n in range(3)), fair={"wrong": True, "why": "he said hello"})
+        self.assertEqual(out["is"], "done")
+        self.assertIn("no program could check it", out["text"])
+
+    def test_work_first_and_a_wrong_check_later(self):
+        look = [{"things": [{"what": "x", "there": True, "seen": ""}], "says": "s", "python": "assert open('one.txt').read() == 'bye'", "command": "", "path": "", "has": "", "only_taste": False},
+                {"things": [{"what": "x", "there": True, "seen": ""}], "says": "s", "python": "assert open('one.txt').read() == 'hello'", "command": "", "path": "", "has": "", "only_taste": False}]
+        hand = Hand(target=target("files", ["one.txt"]), move=[{**move("write a file", "one.txt", "hello"), "then": []}, {**move("the check is wrong", "", "he said hello, not bye"), "then": []}], look=look)
+        self.assertEqual(self.go(hand, "make one.txt that says hello", use={"get_done": "v4", "get_right": "v4"})["is"], "done")
+
+    def test_lines_of_python(self):
+        lines = 'import os\nfor n in ("a", "b"):\n    with open(n + ".txt", "w") as f:\n        f.write("it is \\"" + n + "\\"")'
+        out = self.right(Hand(move=[move("run Python", "", "for x in"), move("run Python", "", lines)]), check=file("b.txt", 'it is "b"'))
+        self.assertEqual((out["is"], (self.root / "a.txt").read_text()), ("done", 'it is "a"'))
+        self.assertIn("no valid Python", self.hand.asked[1][1])
+
+    def test_python_that_came_as_a_command(self):
+        one = {**move("run Python", "", ""), "command": 'python -c "import os\\nfor n in [1, 2]:\\n    open(str(n) + \'.txt\', \'w\').write(\'x\')"; echo done'}
+        self.assertEqual(self.right(Hand(move=[one]), check=file("2.txt", "x"))["is"], "done")
+
+    def test_his_words_name_a_folder_here(self):
+        from core.lang import places
+        job = self.job(None, path=self.top / "y.json")
+        self.assertEqual([places.named_here(job, q) for q in ("how much is all in the shop", "what is a black hole", "whats in notes.txt")], ["files", "", "files"])
+
+    def test_two_mistakes_in_one_file(self):
+        (self.root / "set.json").write_text('{\n "a": 1\n "b": 2,\n}\n')
+        check = {"says": "s", "how": "python", "command": "import json\nassert json.load(open('set.json')) == {'a': 1, 'b': 2}", "path": "", "has": ""}
+        hand = Hand(move=[move("change a part of a file", "set.json", '"a": 1,', '"a": 1\n'), move("change a part of a file", "set.json", '"a": 1,', '"a": 1\n'), move("change a part of a file", "set.json", '"b": 2\n', '"b": 2,\n')])
+        self.assertEqual(self.right(hand, check=check)["is"], "done")
+        self.assertIn("stands in the file already", hand.asked[2][1])
+
+    def test_a_big_list_does_not_hide_the_program(self):
+        from core.lang.pieces.get_right import v1
+        (self.root / "names.txt").write_text("\n".join(f"name {n}" for n in range(9000)))
+        s = e.State(self.job(None, path=self.top / "x.json"), {"args": {"goal": "x"}, "shown": ["shop/report.py", "names.txt"]}, "x")
+        text = "\n".join(v1.files(s))
+        self.assertIn("def total", text)
+        self.assertIn("name 1", text)
+        self.assertLess(len(text), 27000)
+
+    def test_a_program_is_mended_not_written_anew(self):
+        hand = Hand(move=[move("run Python", "", "rows = ['x']\nopen('a.txt', 'w').write(rows[1])"), move("mend the program", "", "rows[0]", "rows[9]"), move("mend the program", "", "rows[0]", "rows[1]")])
+        self.assertEqual(self.right(hand, check=file("a.txt", "x"))["is"], "done")
+        self.assertIn("IndexError", hand.asked[1][1])
+        self.assertIn("before line 2: rows = ['x']", hand.asked[1][1])
+        self.assertIn("exactly one place", hand.asked[2][1])
+
+    def test_a_command_that_fails_is_not_mended_by_the_tool(self):
+        hand = Hand(move=[move("run Python", "", "raise ValueError('semicolons')"), move("write a file", "a.txt", "x")])
+        self.assertEqual(self.right(hand, check=file("a.txt", "x"))["is"], "done")
+        self.assertEqual([k for k, _q in hand.asked], ["move", "move"])
+        self.assertIn("semicolons", hand.asked[1][1])
+
+    def test_a_list_he_wants_written_does_not_come_from_outside(self):
+        hand = Hand(target=target("files", ["shopping.txt"], outside=True), move=[{**move("write a file", "shopping.txt", "milk"), "then": []}], look=[{"things": [{"what": "x", "there": True, "seen": ""}], "missing": "", "tell": "", "says": "s", "python": "assert 'milk' in open('shopping.txt').read()", "command": "", "path": "", "has": "", "only_taste": False}])
+        self.assertEqual(self.go(hand, "write what runs out into shopping.txt", use={"get_done": "v4", "get_right": "v4"})["is"], "done")
+
+    def test_a_question_first_and_then_the_work(self):
+        look = {"things": [{"what": "x", "there": True, "seen": ""}], "missing": "", "tell": "", "says": "s", "python": "assert 'milk' in open('list.txt').read()", "command": "", "path": "", "has": "", "only_taste": False}
+        hand = Hand(target=target("files", ["list.txt"]), move=[{"why": "", "do": "ask the user", "text": "Milk or cheese?"}, {**move("write a file", "list.txt", "milk"), "then": []}], look=[look])
+        out = self.go(hand, "write a list", user="milk", use={"get_done": "v4", "get_right": "v4"})
+        self.assertEqual((out["is"], self.said[0]), ("done", "Milk or cheese?"))
+        self.assertEqual([k for k, _q in hand.asked], ["target", "move", "move", "look"])
+
+    def test_the_mended_program_starts_from_his_file(self):
+        """12-23: phone numbers, wrong after the first run, and the second run worked on the wrong ones."""
+        (self.root / "n.txt").write_text("17\n")
+        look = lambda there: {"things": [{"what": "it says 170", "there": there, "seen": ""}], "missing": "" if there else "it says 171", "tell": "", "says": "s", "python": "assert open('n.txt').read() == '170'", "command": "", "path": "", "has": "", "only_taste": False}   # noqa: E731
+        hand = Hand(target=target("files", ["n.txt"]), move=[{"why": "", "do": "run Python", "text": "t = open('n.txt').read().strip()\nopen('n.txt', 'w').write(t + '1')"}, {"why": "", "do": "mend the program", "old": "'1'", "text": "'0'"}], look=[look(False), look(True)])
+        out = self.go(hand, "put a 0 behind it", use={"get_done": "v4", "get_right": "v4"})
+        self.assertEqual((out["is"], (self.root / "n.txt").read_text()), ("done", "170"))
+        self.assertIn("BEFORE this job\n17", hand.asked[2][1])
+
+    def test_a_new_program_from_his_file(self):
+        (self.root / "n.txt").write_text("17\n")
+        twice = "t = open('n.txt').read().strip()\nopen('n.txt', 'w').write(t + '%s')"
+        good = {"says": "s", "how": "python", "command": "assert open('n.txt').read() == '170'", "path": "", "has": ""}
+        hand = Hand(move=[{"why": "", "do": "run Python", "text": twice % 1}, {"why": "", "do": "run Python", "start": "before my last program", "text": twice % 0}])
+        self.assertEqual(self.right(hand, check=good, use={"get_right": "v4"})["is"], "done")
+        self.assertIn("start = \"before my last program\"", hand.asked[1][1])
+
+    def test_moved_is_not_lost(self):
+        (self.root / "u.py").write_text("def keep():\n    return 1\n\n\ndef go():\n    return 2\n")
+        flat = move("write a file", "d.py", "def go():\\n    return 2\\n")
+        hand = Hand(move=[flat, move("write a file", "u.py", "def keep():\n    return 1\n")])
+        check = {"says": "s", "how": "python", "command": "import sys; sys.path.insert(0, '.')\nimport d, u\nassert d.go() == 2 and not hasattr(u, 'go')", "path": "", "has": ""}
+        self.assertEqual(self.right(hand, check=check, goal="go stands in d.py")["is"], "done")
+        self.assertEqual(len(hand.asked), 2)
+
+    def test_line_breaks_as_signs(self):
+        code = r"out = []\nfor x in 'a b'.split():\n    out.append(x)\nopen('a.txt', 'w').write('\n'.join(out))"
+        out = self.right(Hand(move=[move("run Python", "", code)]), check=file("a.txt", "b"))
+        self.assertEqual((out["is"], len(self.hand.asked), (self.root / "a.txt").read_text()), ("done", 1, "a\nb"))
+
+    def test_http_is_no_disk(self):
+        out = self.right(Hand(move=[move("run Python", "", "import os\nfor d, _s, f in os.walk('.'):\n    pass\nopen('a.txt', 'w').write('x'.replace('http://', 'y'))")]), check=file("a.txt", "x"))
+        self.assertEqual((out["is"], len(self.hand.asked)), ("done", 1))
+
+    def test_a_guess_of_the_app_gives_way(self):
+        sweep = move("run Python", "", "import os\nn = sum(1 for _ in os.walk('C:/')) if False else 0\nopen('a.txt', 'w').write('x')")
+        out = self.right(Hand(move=[dict(sweep) for _ in range(3)]), check=file("a.txt", "x"))
+        self.assertEqual((out["is"], len(self.hand.asked)), ("done", 2))
+
+    def test_the_text_in_the_wrong_field(self):
+        out = self.right(Hand(move=[{**move("write a file", "a.txt", ""), "command": "one\ntwo"}]), check=file("a.txt", "two"))
+        self.assertEqual(out["is"], "done")
+
+    def test_the_apps_tools_are_no_programs(self):
+        hand = Hand(move=[{**move("run a command", "", ""), "command": "write_file a.txt hello"}, move("write a file", "a.txt", "hello")])
+        self.assertEqual(self.right(hand, check=file("a.txt", "hello"))["is"], "done")
+        self.assertIn("that is no program", hand.asked[1][1])
+
+    def test_what_the_job_makes_itself_is_not_got(self):
+        hand = Hand(way={"kind": "missing", "what": "make_all.py"})
+        self.assertEqual(self.go(hand, piece="way_out", need={"kind": "", "what": "nothing helps"}, goal="all.csv is there", tried=[])["is"], "done")
+        self.assertEqual(self.j.d["detours"], [])
+
+    def test_a_move_brings_what_belongs_to_it(self):
+        together = {"why": "both", "do": "write a file", "path": "a.txt", "command": "", "old": "", "text": "one", "then": [{"do": "write a file", "path": "b.txt", "command": "", "old": "", "text": "two"}, {"do": "change a part of a file", "path": "a.txt", "command": "", "old": "one", "text": "one and two"}]}
+        both = {"says": "s", "how": "python", "command": "assert open('a.txt').read() == 'one and two' and open('b.txt').read() == 'two'", "path": "", "has": ""}
+        hand = Hand(move=[dict(together)])
+        out = self.right(hand, check=both, use={"get_right": "v4"})
+        self.assertEqual(out["is"], "done")
+        self.assertEqual(len([1 for k, _q in hand.asked if k == "move"]), 1)
+        self.assertEqual(len(out["changes"]), 3)
+
+    def test_what_came_along_and_does_not_fit_is_asked_anew(self):
+        first = {"why": "both", "do": "write a file", "path": "a.txt", "command": "", "old": "", "text": "one", "then": [{"do": "change a part of a file", "path": "a.txt", "command": "", "old": "nothing like this", "text": "x"}]}
+        hand = Hand(move=[first, {"why": "b", "do": "write a file", "path": "b.txt", "command": "", "old": "", "text": "two", "then": []}])
+        out = self.right(hand, check=file("b.txt", "two"), use={"get_right": "v4"})
+        self.assertEqual(out["is"], "done")
+        self.assertIn("did not fit", hand.asked[-1][1])
+
     def test_what_was_done_along_is_not_done_again(self):
         hand = Hand(target=target("files", ["notes.txt"]), move=[move("write a file", "one.txt", "hello and more")],
                     parts={"parts": [{"goal": "one.txt says hello", "check": file("one.txt", "hello")}, {"goal": "one.txt says more", "check": file("one.txt", "more")}], "stays": []})
@@ -500,9 +653,14 @@ class TheTop(unittest.TestCase):
     def test_neighbours_that_are_one_job(self):
         from core.lang.top import together
         r = lambda piece, thing, about="code", when="now": {"piece": piece, "thing": thing, "about": about, "when": when}   # noqa: E731
+        when = lambda m: together([{"piece": "find out", "when": "later", "about": "files", "thing": m}], m)[0]["when"]   # noqa: E731
+        self.assertEqual([when(m) for m in ("how much did i spend in the last three months, and write it down after that", "remind me at 5 to call mum", "tell me when the price drops")], ["now", "later", "later"])
+        self.assertEqual([top.vague(m, ()) for m in ("fix it", "can you please make it work again", "fix the door", "repair main.py")], [True, True, False, False])
         piece = lambda m: together([{"piece": "find out", "when": "now", "about": "code", "thing": m}], m)[0]["piece"]   # noqa: E731
-        self.assertEqual([piece(m) for m in ("find the cause, add a test, then fix it", "why does it crash? dont fix it yet", "how do i fix it")], ["get it done", "find out", "find out"])
-        size = lambda *rows: len(together(list(rows), "m"))   # noqa: E731
+        self.assertEqual([piece(m) for m in ("find the cause, add a test, then fix it", "why does it crash? dont fix it yet", "how do i fix it", "i need a program that turns .memo files into text, soundtext i think", "i need a program for pdfs, which one is best")], ["get it done", "find out", "find out", "get it done", "find out"])
+        size = lambda *rows: len(together(list(rows), "m tomorrow"))   # noqa: E731
+        self.assertEqual(when("which things run out within the next week"), "now")
+        self.assertEqual(size({"piece": "find out", "when": "now", "about": "files", "thing": "which things run out"}, {"piece": "get it done", "when": "now", "about": "files", "thing": "write them into shopping.txt"}), 1)
         self.assertEqual(size(r("find out", "why the test fails"), r("get it done", "fix it")), 1)
         self.assertEqual(size(r("get it done", "add count"), r("get it done", "all tests must pass")), 1)
         self.assertEqual(size(r("get it done", "fix it"), r("find out", "what each bug was (a report)")), 1)
@@ -529,7 +687,7 @@ class InTheChat(World):
     def say(self, message, **told):
         from core.lang import chat
         hand = Hand(**told)
-        model = lambda q, shape, system="", think=False, tokens=0: ({"steps": [self.row]} if set(shape["properties"]) == self.forms else hand(q, shape, system))   # noqa: E731
+        model = lambda q, shape, system="", think=False, tokens=0: ({"steps": [self.row]} if set(shape.get("properties") or ()) == self.forms else hand(q, shape, system))   # noqa: E731
         plan = self.plan(model)
         self.assertTrue(chat.on(plan))
         return chat.begin(plan, message), plan

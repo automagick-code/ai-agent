@@ -101,6 +101,27 @@ export function start(text) {
   return true;
 }
 
+/** What the clock brought (a reminder, work that was due): it goes into the chat it came from, or into a new one. */
+let had = [];
+export async function news() {
+  let got;
+  try { got = (await api("/api/lang/news", { had })).news || []; had = []; } catch { return; }
+  let put = 0;
+  for (const n of got) {
+    if (busy && open?.chat === n.chat) continue;          // that chat is being written in: next time
+    let c = chats.find((x) => x.id === n.chat);
+    if (!c) { c = { id: n.chat || String(Date.now()), title: (n.title || "From the clock").slice(0, 40), messages: [] }; chats.unshift(c); }
+    if (!c.messages.some((m) => m.news === n.id))
+      c.messages.push({ role: "assistant", content: n.text, parts: [{ kind: "text", text: n.text }], time: n.at * 1000, done: n.at * 1000, news: n.id });
+    had.push(n.id);
+    put++;
+  }
+  if (!put) return;
+  await saveChats();
+  renderList();
+  if (!busy) renderMessages();
+}
+
 function paintControls(s) {
   if (busy && !$("input").value.trim()) {
     $("sendBtn").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 5h14v14H5z"/></svg>';
