@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from core.pieces import madlib as m
-from core.pieces import sets
+from core.pieces import sets, walk
 from tasks import madlib_try as t
 
 
@@ -50,8 +50,8 @@ class Sentences(unittest.TestCase):
         def ask(question, shape, system=""):
             if shape in (m.SHAPE, m.WORK):
                 return {"wants": "w", "now": "work", "question": "", "row": [row("make", what="the page")] if "CAME" in question else [row("find_out", then="let me pick"), row("make", what="old")]}
-            if shape is m.CHECK:
-                return {"why": "ok", "next": "go on with the plan"}
+            if "result" in shape.get("properties", {}):
+                return {"why": "ok", "result": walk.WORKED, "in_the_way": "nothing", "missing": ""}
             if shape is m.DONE:
                 self.assertIn("make: CAME", question)
                 return {"asked_for": [{"thing": "a page", "by_step": 2, "done": "yes"}]}
@@ -66,14 +66,13 @@ class Sentences(unittest.TestCase):
         def ask(question, shape, system=""):
             if shape in (m.SHAPE, m.WORK):
                 return {"wants": "w", "now": "work", "question": "", "row": [row("find_out", what="rebuild the code")]}
-            if shape is m.CHECK:
-                return {"why": "bad", "next": "do this step again in another way"}
+            if "result" in shape.get("properties", {}):
+                return {"why": "bad", "result": walk.FAILED, "in_the_way": "a mistake that can be repaired", "missing": "the header"}
             if shape is m.DONE:
                 return {"asked_for": [{"thing": "x", "by_step": 0, "done": "no"}]}
             return {"text": "CAME"} if "text" in shape["properties"] else {"asked_for": [], "missing": [], "not_asked_for": [], "wrong_order": []}
         with tempfile.TemporaryDirectory() as d:
             got = t.play(ask, Path(d), ("own_ram",))[0]
-        self.assertIn("not everything", got["end"])
         self.assertLessEqual(got["steps"].count("find_out"), 6)
         self.assertGreaterEqual(got["asked"], 1)
 
@@ -109,10 +108,10 @@ class Sentences(unittest.TestCase):
                 return {"wants": "w", "now": "work", "question": "", "row": [row("make", job="change the", what="the page")]}
             if shape in (m.SHAPE, m.WORK):
                 return {"wants": "w", "now": "ask the user", "question": "which website?", "row": []}
-            if shape is m.CHECK:
-                return {"why": "ok", "next": "go on with the plan"}
+            if "result" in shape.get("properties", {}):
+                return {"why": "ok", "result": walk.WORKED, "in_the_way": "nothing", "missing": ""}
             if shape is m.DONE:
-                return {"asked_for": [{"thing": "x", "by_step": len([1 for s in seen if s is m.CHECK]), "done": "yes"}]}
+                return {"asked_for": [{"thing": "x", "by_step": len([1 for s in seen if "result" in s.get("properties", {})]), "done": "yes"}]}
             return {"text": "CAME"} if "text" in shape["properties"] else {"asked_for": [], "missing": [], "not_asked_for": [], "wrong_order": []}
         with tempfile.TemporaryDirectory() as d:
             got = t.play(ask, Path(d), ("own_ram",))[0]

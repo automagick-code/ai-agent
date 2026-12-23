@@ -17,7 +17,7 @@ from pathlib import Path
 from ..workplan import jobs, kinds
 from .types import TYPES
 
-APP_STEPS = ("tests", "reset", "made", "sources", "try_tool", "save_piece", "draft_workflow", "propose_knowhow", "try_knowhow", "draft_project", "save_project", "deep_research")
+APP_STEPS = ("tests", "reset", "made", "sources", "try_tool", "save_piece", "draft_workflow", "propose_knowhow", "try_knowhow", "draft_project", "save_project", "deep_research", "find_out")
 FAILS = ("next", "repair", "ask", "stop")
 WHAT = {"type": "text", "about": "what exactly, in words"}
 
@@ -74,6 +74,8 @@ BUILT_IN["research_and_decide"] = _flow("Research a question on the web properly
     {"use": "search_web", "what": "{what}"}, {"use": "check_facts", "what": "{what}"}, {"use": "choose", "what": "{what}"}])
 BUILT_IN["deep_research"] = {"about": "Research one subject in depth on the web: many pages, official docs and source first, every claim checked, a report with a source list (also into a file). Takes 20 to 60 "
                              "minutes: only when the user asks for depth (deep, thorough, everything about, a report).", "in": {"what": WHAT}, "out": "facts", "do": {"app": "deep_research"}}
+BUILT_IN["find_out"] = {"about": "The app finds something out by itself, on the web or in the files, and makes the asked output of it; every fact has its proof.", "in": {
+    "what": WHAT, "look_in": _use("text", "the places"), "depth": _use("text", "quick or thorough"), "give": _use("text", "what comes out")}, "out": "facts", "do": {"app": "find_out"}}
 BUILT_IN["build_in_parts"] = _flow("Build something big: split it into parts, build and test each one, then test everything.", "passed", [
     {"use": "list_parts", "what": "{what}"}, {"each": [{"use": "build_and_test", "what": "{item}"}], "max": 10}, {"use": "run_tests"}])
 def _app(about, app, out, **more):

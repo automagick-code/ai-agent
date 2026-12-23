@@ -49,7 +49,7 @@ function starter() {
     [["", "as set now"], ...(st?.kv || []).map((k) => [k, k])].map(([v, t]) => h("option", { value: v, selected: v === form.kv }, t)));
   const go = (quick) => act("/api/speed/start", () => ({ ...form, quick }));
   return h("div", {}, h("b", {}, "Find the fastest settings"),
-    h("div", { class: "muted small" }, "Measures plain default auto first and keeps only settings that clearly beat it. The model cannot chat meanwhile. "
+    h("div", { class: "muted small" }, "Measures plain default auto first and keeps only settings that clearly beat it. Every llama.cpp program that is here (official, Unsloth's; get them under llama.cpp) is measured too. The model cannot chat meanwhile. "
       + "Nothing changes until you press Use this. The result counts for this model, context and chat memory type."),
     h("div", { class: "row" }, h("span", { class: "small" }, "Model "), pick),
     h("div", { class: "row" }, h("span", { class: "small" }, "Context "), ctx, h("span", { class: "small" }, " Chat memory "), kv),

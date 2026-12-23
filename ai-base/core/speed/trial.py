@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import threading
 import time
+from pathlib import Path
 
 from core import usage, vram
 from core.server import ModelServer
@@ -13,9 +14,14 @@ class Cancelled(Exception):
     pass
 
 
+ENGINE = "@engine"          # in a config: the llama-server program to use instead of the one in use. Not a flag.
+
+
 def flat(config: dict) -> list[str]:
     out = []
     for flag, value in config.items():
+        if flag == ENGINE:
+            continue
         out += [flag] if value is None else [flag, str(value)]
     return out
 
@@ -25,7 +31,8 @@ class Runner:
 
     def __init__(self, launcher, model_path: str, base: list[str], log_path, stop: threading.Event, quick: bool = False,
                  card=vram.read, load_minutes: float = 8) -> None:
-        self.server = ModelServer(launcher, log_path, ready_timeout=load_minutes * 60)
+        self._engine = ""
+        self.server = ModelServer(lambda: ([self._engine], str(Path(self._engine).parent)) if self._engine else launcher(), log_path, ready_timeout=load_minutes * 60)
         self.path, self.base, self.stop, self.quick, self.card = model_path, list(base), stop, quick, card
         self.patience: dict | None = None            # seconds per part with plain auto
         self.sizes: dict | None = None
@@ -40,6 +47,7 @@ class Runner:
             raise Cancelled()
 
     def _load(self, config: dict) -> int:
+        self._engine = config.get(ENGINE) or ""
         self.server.start(self.path, args=self.base + flat(config), label="speed trial")
         while True:
             self._check()

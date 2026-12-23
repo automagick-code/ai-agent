@@ -100,6 +100,7 @@ class Plan:
         """Measures one config against the best so far; keeps it when clearly better."""
         if config == self.best and self.best_result:
             return False
+        self.last = {}
         why = self.allowed(config)
         if why:
             self.notes.append(f"Not tried: {label} ({why}).")
@@ -130,6 +131,7 @@ class Plan:
         if self.f.get("current") and not self.quick:
             self.try_(self.f["current"], "your settings of today", "your own settings")
         (self.moe if self.f.get("moe") else self.dense)()
+        self.engines()
         if not self.quick and self.best:
             self.confirm()
         return self.outcome()
@@ -228,6 +230,12 @@ class Plan:
                 kinds = breakeven.compare(plain, self.last)
                 if kinds:
                     self.guessing.append({"label": name, "kinds": kinds, "turn": round(gain(self.last, plain), 3), "says": breakeven.words(kinds)})
+
+    def engines(self) -> None:
+        """12-22: the other llama.cpp programs that are here (official, Unsloth's), each with the best settings found, and when one does not take those, with plain auto."""
+        for e in self.f.get("engines") or []:
+            if not self.try_({**self.best, "@engine": e["exe"]}, f"{e['name']} with the best settings", f"another llama.cpp program: {e['name']}") and self.last.get("ok") is not True:
+                self.try_({"@engine": e["exe"]}, f"{e['name']} with plain auto", f"another llama.cpp program: {e['name']}")
 
     def threads(self) -> None:
         cores = self.f.get("logical") or 0

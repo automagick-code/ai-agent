@@ -163,6 +163,17 @@ def claimed(text: str, edited: list[str], root: str) -> list[str]:
     return out
 
 
+def not_there(text: str, root: str) -> list[str]:
+    """Files the answer says were written and that are nowhere (12-22 review1: "Done. I wrote docs/SAVING.md", with no job open and no such file)."""
+    out = []
+    for line in re.sub(r"[*`]", "", str(text or ""))[:20000].splitlines():
+        for hit in re.finditer(r"\bI(?:'ve| have)?\s+(?:also\s+|now\s+|just\s+)?(?:wrote|written|created|saved|generated)\s+(?:it\s+(?:to|in|into)\s+|a\s+|the\s+|new\s+|file\s+|up\s+in\s+)*" + _ANYFILE.pattern[len(r"(?<![\w/\\.-])"):], line, re.I):
+            name = hit[1].replace("\\", "/")
+            if root and Path(root).is_dir() and not _there(name, root) and not any(Path(root).rglob(name.rsplit("/", 1)[-1])) and name not in out:
+                out.append(name)
+    return out
+
+
 def unwritten(text: str, asked: list[str]) -> str:
     """A file from *asked* (not written in this job) that the answer says was written, or ""."""
     flat = re.sub(r"[*_`]", "", str(text or ""))[:20000]

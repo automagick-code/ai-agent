@@ -250,6 +250,42 @@ class Whole(unittest.TestCase):
         self.tuner.back(self.key)
         self.assertEqual(json.dumps(mc._data(), sort_keys=True), before)
 
+    def other_engine(self, tag, boost):
+        """A second llama.cpp program in runtime/, as llama_builds.install leaves it."""
+        folder = Path(self.app.base).parent / "runtime" / f"llama.cpp-unsloth-{tag}"
+        folder.mkdir(parents=True)
+        exe = folder / "llama-server"
+        exe.write_text(f"#!/bin/sh\nFAKE_BOOST={boost} exec {sys.executable} {FAKE[1]} \"$@\"\n")
+        exe.chmod(0o755)
+        (folder / "build.json").write_text(json.dumps({"tag": tag, "source": "unsloth"}))
+        return str(exe)
+
+    @unittest.skipIf(os.name == "nt", "the stand-in program is a shell script")
+    def test_another_llama_program_is_measured_too(self):
+        exe = self.other_engine("b9-mix", 1.5)
+        sid = self.go(ctx="32768", kv="q8_0", quick=True)
+        self.tuner.wait(150)
+        v = self.tuner.view(sid)
+        self.assertEqual((self.tuner.now["error"], v["state"]), ("", "done"))
+        self.assertEqual(v["report"]["best"].get("@engine"), exe)
+        self.assertIn("Unsloth b9-mix", json.dumps(v["report"]["effects"]))
+        self.assertIn("With this llama.cpp program", report.text(v))
+        self.assertNotIn("@engine", json.dumps([t["flags"] for t in v["trials"]]) + self.starts.read_text())
+        old = self.app.server_path()
+        got = self.tuner.use(sid)
+        self.assertEqual(self.app.server_path(), exe)
+        self.assertIn("all models", got["warnings"][-1])
+        self.assertNotIn("@engine", json.dumps(self.app.model_config._data()))
+        self.tuner.back(self.key)
+        self.assertEqual(self.app.server_path(), old)
+
+    @unittest.skipIf(os.name == "nt", "the stand-in program is a shell script")
+    def test_a_slower_one_is_not_used(self):
+        self.other_engine("b9-mix", 0.7)
+        sid = self.go(ctx="32768", kv="q8_0", quick=True)
+        self.tuner.wait(150)
+        self.assertNotIn("@engine", self.tuner.view(sid)["report"]["best"])
+
     def test_full_test_of_a_moe_and_of_a_dense_model_too_big_for_the_card(self):
         for kind, flag in (("moe", "--n-cpu-moe"), ("dense", "--n-cpu-ffn")):
             info = next(m for m in self.app.get_scan()["models"] if "Demo" in m["id"])["info"]

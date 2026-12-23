@@ -9,7 +9,7 @@ import threading
 import time
 from pathlib import Path
 
-from core import flagcheck, gguf, gpu, launch, vram
+from core import flagcheck, gguf, gpu, launch, llama_builds, vram
 from . import apply, measure, planner, spec, trial, verdict
 from .table import Table, tag
 
@@ -35,6 +35,24 @@ class Tuner:
     def flags(self) -> tuple[dict, str]:
         prefix, cwd = self.app.server.launcher()
         return flagcheck.known(prefix, cwd, Path(self.app.base) / "config")
+
+    def engines(self) -> list[dict]:
+        """The llama.cpp programs next to the one in use."""
+        try:
+            return [{"exe": b["exe"], "name": f"{'Unsloth' if b['source'] == 'unsloth' else 'official'} {b['tag']}"}
+                    for b in llama_builds.installed(self.app.base, self.app.server_path()) if not b["used"]]
+        except OSError:
+            return []
+
+    def _flags_of(self, config: dict) -> dict:
+        exe = config.get(trial.ENGINE)
+        return flagcheck.known([exe], str(Path(exe).parent), Path(self.app.base) / "config")[0] if exe else self.flags()[0]
+
+    def _refused(self, config: dict, base=()) -> str:
+        try:
+            return next(iter(flagcheck.check_args(self._flags_of(config), [*(base if trial.ENGINE in config else ()), *trial.flat(config)])), "")
+        except (OSError, ValueError) as exc:
+            return f"that program does not start: {exc}"
 
     def start(self, quant: str, ctx="", kv: str = "", quick: bool = False) -> int:
         """ctx/kv empty = what this model uses now (llama.cpp's own choice when nothing is set)."""
@@ -89,7 +107,7 @@ class Tuner:
         base = [x for flag, value in known for x in ([flag] if value is None else [flag, value])]
         said = dict(known)
         moe, helpers = bool(info.get("moe")), quant.get("helpers") or []
-        return {"quant": key, "path": quant["path"], "moe": moe, "layers": int(info.get("block_count") or 0) or 1, "size_mib": round((quant.get("size_gb") or 0) * 1024),
+        return {"engines": self.engines(), "quant": key, "path": quant["path"], "moe": moe, "layers": int(info.get("block_count") or 0) or 1, "size_mib": round((quant.get("size_gb") or 0) * 1024),
                 "vram_total": gpu.total_mib(), "logical": os.cpu_count() or 0, "base": base, "current": current, "quick": quick,
                 "ctx": said.get("--ctx-size") or "", "kv": said.get("--cache-type-k") or "f16", "kv_asked": bool(kv),
                 "max_ctx": int(info.get("context_length") or 0),
@@ -112,13 +130,12 @@ class Tuner:
         state, runner = "paused", None
         try:
             facts = self.table.session(sid)["facts"]
-            specs, _build = self.flags()
             self.app.server.stop()
             runner = trial.Runner(self.app.server.launcher, facts["path"], facts["base"], Path(self.app.base) / "logs" / "speed" / "trial.log",
                                   self._stop, facts["quick"], self.card)
             plan = planner.Plan(facts, lambda c, label, kind="run": self._trial(sid, runner, facts, c, label, kind),
                                 lambda c, label: self._trial(sid, runner, facts, c, label, "probe"), self._say,
-                                lambda c: next(iter(flagcheck.check_args(specs, trial.flat(c))), ""), facts["quick"])
+                                lambda c: self._refused(c, facts["base"]), facts["quick"])
             outcome = plan.go()
             if facts.get("ctx_by_auto") and facts["ctx_by_auto"] < 16000:
                 outcome["notes"].append(f"No context size is set for this model, and auto chose only {facts['ctx_by_auto']}. Everything here is for that size; "
@@ -212,21 +229,34 @@ class Tuner:
         if not s["report"].get("works"):
             raise ValueError("No setting worked in that test, so there is nothing to use.")
         mc, best = self.app.model_config, s["report"]["best"]
-        specs, build = self.flags()
+        engine = best.get(trial.ENGINE)
+        if engine and not Path(engine).is_file():
+            raise ValueError("The llama.cpp program that won is not there any more. Start a new speed test.")
+        specs, build = self._flags_of(best), self.flags()[1]
         if build != s["build"]:
             bad = flagcheck.check_args(specs, trial.flat(best))
             if bad:
                 raise ValueError("llama-server was changed since then: " + bad[0] + ". Start a new speed test.")
-        self.table.remember(s["quant"], apply.snapshot(mc, s["quant"]), s["id"])
+        self.table.remember(s["quant"], {**apply.snapshot(mc, s["quant"]), "engine": self.app.server_path()}, s["id"])
+        if engine:
+            self.app.settings.update(server_path=engine)
+        best = {k: v for k, v in best.items() if k != trial.ENGINE}
         ctx = s["facts"].get("ctx") or (s["report"]["best_result"].get("ctx") if best else None)     # with --fit off an unset context means the model's largest
         warn = apply.use(mc, self.entries, specs, s["quant"], best, ctx, s["facts"]["kv"] if s["facts"].get("kv_asked") else None)
+        if engine:
+            warn.append("The llama.cpp program was switched too, and that counts for all models. Back to before switches it back.")
         return {"ok": True, "warnings": warn}
 
     def back(self, quant: str) -> dict:
         kept = self.table.before(quant)
         if not kept:
             raise ValueError("Nothing to go back to: no speed test result is in use for this model.")
-        apply.restore(self.app.model_config, quant, kept["before"])
+        before = dict(kept["before"])
+        engine = before.pop("engine", None)
+        used = ((self.table.session(kept["session"]) or {}).get("report") or {}).get("best") or {}
+        if engine is not None and used.get(trial.ENGINE) and Path(used[trial.ENGINE]) == Path(self.app.server_path()):      # only what this test switched
+            self.app.settings.update(server_path=engine)
+        apply.restore(self.app.model_config, quant, before)
         self.table.forget(quant)
         return {"ok": True}
 

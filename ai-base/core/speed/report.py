@@ -29,7 +29,7 @@ def text(v: dict) -> str:
         out += [f"**{headline(rep)}**", "", "| | writes tokens/s | reads tokens/s | typical step | video memory |", "|---|---|---|---|---|",
                 _row("plain auto", rep["base_result"])] + ([_row("best", rep["best_result"])] if rep["best"] else []) + [""]
         if rep["best"]:
-            out += ["Best settings: `" + " ".join(f if x is None else f"{f} {x}" for f, x in rep["best"].items()) + "`", ""]
+            out += ["Best settings: `" + " ".join(f if x is None else f"{f} {x}" for f, x in rep["best"].items() if f != "@engine") + "`", *([f"With this llama.cpp program: `{rep['best']['@engine']}`"] if rep["best"].get("@engine") else []), ""]
         if rep["kept"]:
             out += ["Kept, each compared with the best before it:"] + [
                 f"- {k['label']}" + (f": +{k['gain'] * 100:.0f}%" if k["gain"] is not None else "") for k in rep["kept"]] + [""]

@@ -221,6 +221,17 @@ def start(app, req: dict) -> str:
 
     def work():
         try:
+            if req.get("set") == "loops":
+                from core import permissions
+                from tasks import loops_try
+                port = app.server.status()["port"]
+                fast, slow = closing.asker(port, False, 2500), closing.asker(port, True, 5000, 900)
+                loops_try.play(lambda q, shape, system, deep=False: (slow if deep else fast)(q, shape, system), out, tuple(req.get("only") or ()), stopped, app.base, permissions.Access(app).opt)
+                return
+            if req.get("set") == "parts":
+                from tasks import parts_try
+                parts_try.run(asked, out, str(req.get("part") or "pick"), stopped)
+                return
             if req.get("set") == "madlib":
                 from tasks import madlib_try
                 part, only = str(req.get("part") or "wide"), tuple(req.get("only") or ())

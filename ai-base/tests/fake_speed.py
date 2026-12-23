@@ -63,6 +63,7 @@ if val("--load-mode", "auto") == "none":
 drafting = "--spec-default" in args or "--spec-type" in args
 if drafting:
     write *= 1.3
+write, read = write * float(os.environ.get("FAKE_BOOST", "1")), read * float(os.environ.get("FAKE_BOOST", "1"))
 FOOL = os.environ.get("FAKE_FOOL", "-") in args
 
 

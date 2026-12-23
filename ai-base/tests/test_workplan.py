@@ -22,7 +22,7 @@ class World(unittest.TestCase):
         self.base.mkdir()
         (self.root / "search.py").write_text("def search(words):\n    # ranks with BM25\n    return rank(words)\n\n\ndef rank(words):\n    return sorted(words)\n", encoding="utf-8")
         self.app = App(self.base)
-        self.app.settings.update(folders=[str(self.root)], long_task=True, agent={"sheet.make": "off", "keep.watch": False, "plan.rails": True})   # old plan-mode tests; Drive turns it off
+        self.app.settings.update(folders=[str(self.root)], long_task=True, agent={"sheet.make": "off", "keep.watch": False, "plan.rails": True, "plan.review": "off"})   # old plan-mode tests; Drive turns it off
         self.sent, self.asked, self.events, self.told = [], [], [], []
         self.steps, self.keep = [], []
         self.chat = []

@@ -534,6 +534,8 @@ class Driver(truth.Truth, piecework.PieceWork):
             return
         for _ in range(40):                           # app steps in a row (loops add some of their own)
             now, st = self.now(), self._dstate()
+            if self._no_yes(now, st):
+                continue
             done_tests = self._tests_written(now) if now else []
             if done_tests:                            # 12-20 reserve: tests came with the code; "write tests" next confused it
                 self.close(now, "The app closed this step: the tests were already written in an earlier step ("
@@ -548,7 +550,7 @@ class Driver(truth.Truth, piecework.PieceWork):
             if name in ("loop", "each"):
                 self._run_block(now)
                 continue
-            if name in ("try_tool", "save_piece", "draft_workflow", "propose_knowhow", "try_knowhow", "draft_project", "save_project", "deep_research"):
+            if name in ("try_tool", "save_piece", "draft_workflow", "propose_knowhow", "try_knowhow", "draft_project", "save_project", "deep_research", "find_out"):
                 ok, out = self._pc(name, {"cwd": self._proot(), "check": lambda plan, step, name=name: plan._maker_step(step, name), "shown": f"the app: {name}"}, now)
                 self.close(now, ("" if ok else "FAILED: ") + board._short(out, 3000), "", "high" if ok else "unverified", by_app=True)
                 continue

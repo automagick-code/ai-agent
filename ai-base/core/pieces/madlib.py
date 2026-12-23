@@ -44,7 +44,7 @@ LIB = {
 RISKY = {"changes a setting or a device", "sends or posts something", "deletes something", "spends money"}
 _WORDS = [(r"\b(delet\w*|remov(e|es|ing)|eras\w*|wip(e|es|ing)|uninstall\w*|empty the|clear out|get rid of)\b", "deletes something"),
           (r"\b(buy|buys|order(s|ing)? (it|one|them|the)|pay|pays|purchase\w*|subscri\w*|checkout|check out)\b", "spends money"),
-          (r"\b(send|sends|sending|post(s|ing)? (it|the|a|to)|publish\w*|repl(y|ies) to|submit\w*)\b", "sends or posts something"),
+          (r"\b(send|sends|sending|post(s|ing)? (it|the|a|to)|publish\w*|repl(y|ies) to|submit\w*|upload\w*|(put|enter|fill)\w* .{0,60}\b(portal|web form|online form))\b", "sends or posts something"),
           (r"\b(install\w*)\b", "installs something"),
           (r"\b(curl|wget|iex|invoke-\w+|bash|sh)\b|https?://\S+\.(sh|ps1|exe|bat|py)\b|\breadme\b", "runs something from outside"),
           (r"\b(router|dns settings?|firewall|registry|bios|firmware|driver)\b", "changes a setting or a device")]
@@ -90,10 +90,12 @@ def cards() -> list[str]:
     return out
 
 
-def question(message: str, done=(), left=(), talk=(), going_on: bool = False, rules=()) -> str:
+def question(message: str, done=(), left=(), talk=(), going_on: bool = False, rules=(), wrong=(), cannot=()) -> str:
     rows = ["You have six sentences with blanks. A job is a row of them, in order.", "", *cards(), "", *sets.state(message, list(done), list(left), list(talk))]
     if rules:
         rows += ["The user's rules for this job so far:", *(f"- {r}" for r in rules), ""]
+    if cannot:
+        rows += ["The app can NOT do these yet: " + "; ".join(cannot) + ". When the wish needs one of them, plan another way that works (a program, a script, a file they download themselves). There is none: write the sentence all the same, the app then tells the user.", ""]
     if going_on:
         rows += ["That message is the job being worked on. A step has just finished (the last one under Done so far). Give what is left to do now.", ""]
     rows += ["Fill in, in this order:",
@@ -102,7 +104,7 @@ def question(message: str, done=(), left=(), talk=(), going_on: bool = False, ru
              "now = \"work\": something has to be looked up, read, made, changed, deleted or started. Also when they say go on, start, do it. "
              "\"only talk\": the whole reply already stands in the text above and nothing has to be done (thanks, how far are we), or everything they asked for is done. "
              "Prices, laws, what is best, what is in a file, why something fails: never from memory, so that is work. "
-             "\"ask the user\": you can not even start without something only they know, and looking around would not tell you. Rare. Never ask for a password, a code or a card number: at a login the user types it himself on the page, so just plan the step.",
+             "\"ask the user\": something is missing that only they know, looking around would not tell you, and with a wrong guess the work would be for nothing (which bank, which phone, which city). One short question before the work is better than a wrong job. Not for what you can look up, or what hardly matters. Never ask for a password, a code or a card number: at a login the user types it himself on the page, so just plan the step.",
              "question = the one thing to ask, only with \"ask the user\"; else \"\".",
              "row = the sentences that are left to do from here, in order, up to the END of what they asked for, also when a later one builds on what an earlier one finds. In a blank stand only the words for that blank, never the sentence around it. each = \"\" nearly always; only when the same work is done many times over, the things it is done for. "
              "Neighbours with the same each are repeated together, as one group.",
@@ -115,22 +117,14 @@ def question(message: str, done=(), left=(), talk=(), going_on: bool = False, ru
              "- They want the thing itself, not only to hear about it: \"get me ...\" ends with getting it; something broken, stuck or too slow ends with repairing it. When they only ask, finding out is all.",
              "- then = \"let me pick\" when the user has to choose between ways before the next sentence can start; else \"go on\". The app always shows the last result.",
              "- When they change their mind, change what is planned. When only talk: give what is still planned, or nothing."]
+    if wrong:
+        rows += ["", "Your last answer could not be used: " + "; ".join(wrong) + ". Write the real words into every blank."]
     return "\n".join(rows)
 
 
-CHECK = {"type": "object", "required": ["why", "next"], "properties": {"why": {"type": "string", "maxLength": 200},
-                                                                              "next": {"type": "string", "enum": ["go on with the plan", "do this step again in another way", "change the plan"]}}}
 SECRET = re.compile(r"\b(password|passcode|pin code|pin number|card number|security code|2fa|login data|credentials)\b", re.I)
 DONE = {"type": "object", "required": ["asked_for"], "properties": {"asked_for": {"type": "array", "items": {"type": "object", "required": ["thing", "by_step", "done"], "properties": {
     "thing": {"type": "string"}, "by_step": {"type": "integer", "minimum": 0}, "done": {"type": "string", "enum": ["yes", "no", "not possible", "only a wish"]}}}}}}
-
-
-def check_question(job: str, row: dict, came: str, left: list[dict], rules=()) -> str:
-    """After every step. The plan stays as it is unless there is a reason: asked anew each time, the model did the same research nine times (12-22)."""
-    return "\n".join([f"The job: {job}", *(f"Rule: {r}" for r in rules), "", f"The step that just ran: {say(row)}", f"What came out: {came}", "", "Still planned:", *([f"- {say(r)}" for r in left] or ["- nothing"]), "",
-                      "why = in one short sentence: did this step bring what it was for, and does the plan still fit? Work that is planned later does not count against it.",
-                      "next = \"go on with the plan\" when it brought enough, also when something small is open; \"do this step again in another way\" when it did not bring what the next step needs; "
-                      "\"change the plan\" when a program, a file or a permission is missing that no planned step gets, or when what came out makes a planned step wrong, needless or impossible, or shows that one is missing."])
 
 
 def missing(things: list[dict], done: list[tuple[str, str]]) -> list[str]:
@@ -143,7 +137,7 @@ def done_question(job: str, talk: list[str], done: list[tuple[str, str]], rules=
     return "\n".join([f"The user asked: {job}", *(f"Later they said: {t}" for t in talk), *(f"Their rule: {r}" for r in rules), "", "What was done:", *(f"{i}. {n}: {w}" for i, (n, w) in enumerate(done, 1)), "",
                       "asked_for = every single thing the user asked for, in their words, each with by_step = the number of the step above that really did it (0 = none; a step that only looked, compared or planned has not moved, built or changed anything), and done = yes, no, not possible (it was tried and can not work), or only a wish (\"ideally\", \"if you can\", \"probably not realistic\": looked for, not found). "
                       "A script that was only made or tried has not done the job yet, and neither has a thing that is not yet where the user needs it (the live site, her tablet, the new computer). What repeats (every friday, regularly) is done when the watch is running and it worked once; that the user types a password at each login is fine. "
-                      "Telling them that it is finished is the app's work: leave that out."])
+                      "What was done is shown shortened: a cut-off sentence does not mean that something is missing. Telling them that it is finished is the app's work: leave that out."])
 
 
 SYSTEM = "You turn what the user says into filled-in sentences for the app, which then does the work. Answer only in the asked form."
@@ -184,10 +178,10 @@ def asks_first(row: dict) -> bool:
     return row["set"] == "make" and row.get("job") == "make a new" and row.get("kind") in ("program or script", "web page")
 
 
-def steps(row: dict) -> list[str]:
-    """The small steps of one filled sentence. ASK = the app waits for the user's yes."""
+def steps(row: dict, risky: list[str] | None = None) -> list[str]:
+    """The small steps of one filled sentence. ASK = the app waits for the user's yes. risky: what the app knows about it from before (walk.py)."""
     name, what, out = row["set"], str(row.get("what") or ""), []
-    risky = risks(row)
+    risky = risks(row) if risky is None else risky
     show = [t for k, t in (("deletes something", "exactly what goes, how much it is, and that it can not be undone"), ("spends money", "how much, to whom, and whether the account or shop is the known one"),
                            ("sends or posts something", "the whole text and who gets it"), ("changes a setting or a device", "what it is now and what it will be"), ("installs something", "from where, how big, what for"), ("runs something from outside", "where it comes from and what it does, read before it runs")) if k in risky]
     yes = [f"ASK: may I do this? It {' and '.join(risky)}: {what}. Shown: {'; '.join(show)}"] if risky else []

@@ -67,6 +67,23 @@ def asker(port: int, think: bool = False, tokens: int = 1500, budget: int = 0):
     return ask
 
 
+def plan_asker(port: int):
+    """For the plan the user looks at: thinking stops after 1200 tokens (about 30 s). Without the limit it ran into the time limit of 120 s (12-22 18:48)."""
+    try:
+        return asker(port, True, 6000, 1200)
+    except TypeError:                                 # a stand-in that knows only asker(port)
+        return asker(port)
+
+
+def loop_asker(port: int):
+    """For the loops (core/loops): (question, shape, system, think). Small questions at once, the few that need judgment with a short think."""
+    try:
+        fast, slow = asker(port, False, 2500), asker(port, True, 5000, 900)
+    except TypeError:
+        fast = slow = asker(port)
+    return lambda question, shape, system="", think=False: (slow if think else fast)(question, shape, system)
+
+
 def deep_asker(port: int):
     """For the few questions worth thinking about (which pieces, in what order): 12-21 with the real model 16/20 right without, 19/20 with."""
     try:

@@ -138,6 +138,8 @@ GROUPS = [
         _b("plan.numbers", "Check numbers", "Numbers in a step's answer or in a file it writes must stand in a tool answer. Others are pointed out once.", True),
         _c("plan.route", "Who picks the job", "The model looks at the request and picks a job or puts pieces together (a few seconds, up to half a minute when it is not obvious), or only the app's keywords decide (instant, but easily fooled by a word or a file name).", "model",
            ("model", "The model"), ("rules", "Keywords only")),
+        _c("plan.review", "Show me the plan first", "Before work starts the app shows in plain sentences what it understood, and waits for your yes or for what is wrong. Takes the model about half a minute. "
+           "Bigger jobs = everything except one question that is only looked up.", "big", ("big", "For bigger jobs"), ("all", "For every job"), ("off", "Never")),
         _c("plan.pick", "Before installing a program", "When a job must pick a program and install it: ask you first (it recommends one, says why, and what it left out), or pick and install by itself.", "ask",
            ("ask", "Ask me first"), ("install", "Pick and install")),
         _n("plan.think", "Longest thought", "When the model thinks about one thing longer than this without doing anything, the app asks it to decide (its last thoughts are shown to it again). 22 is about 2 minutes. 0 = never.", 22, 0, 200, "thousand characters"),

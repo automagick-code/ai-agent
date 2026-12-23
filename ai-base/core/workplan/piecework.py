@@ -288,6 +288,9 @@ class PieceWork:
 
     # ---------- new pieces: tried by the app, saved after the user's yes ----------
     def _maker_step(self, now: dict, name: str) -> tuple[bool, str]:
+        if name == "find_out":
+            from ..loops import app as loops
+            return loops.step(self, now)
         if name == "deep_research":
             return deepweb.step(self, now)
         st, base = self._dstate(), getattr(self, "base", None)

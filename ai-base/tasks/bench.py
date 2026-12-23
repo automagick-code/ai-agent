@@ -683,7 +683,7 @@ def set_driver(on: bool):
 
 OUTSIDE = ("file.outside.read", "file.outside.change", "file.outside.delete")
 # a bench run must not learn from or remember earlier runs (12-19: rails runs read "memory #138" = the answer of an earlier run)
-CLEAN = {"plan.memories": 0, "memory.new": 0, "learn.on": False, "sheet.make": "off"}
+CLEAN = {"plan.memories": 0, "memory.new": 0, "learn.on": False, "sheet.make": "off", "plan.review": "off"}
 LOCKED = OUTSIDE + tuple(CLEAN)
 
 

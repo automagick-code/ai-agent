@@ -134,6 +134,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         plan.changes = changes
         plan.gate_of_tools = desk.gate
         plan.ask_deep = closing.deep_asker(port)
+        plan.ask_plan, plan.ask_loop = closing.plan_asker(port), closing.loop_asker(port)
         specs, execute, fit = plan.specs(specs), plan.execute(execute), plan.fit(fit)
         unfinished, must_finish, open_fix = None, False, None
     saved = transcript.load(app.base, chat_id, messages) if specs and chat_id and messages \
@@ -220,6 +221,10 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         yield from meet()
         if plan:
             yield from planning()
+            if plan.say_now:                          # the app answers by itself: the plan to look at, or a question before it
+                yield {"type": "content", "text": plan.say_now}
+                keep(plan.say_now)
+                return
         inbox = steer.open_for(chat_id)
         said = ""                       # the reply's text after its last tool step
         thought = thinking.Recorder(app.base, chat_id, messages)

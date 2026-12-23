@@ -184,10 +184,12 @@ def numbers_missing(claim: str, *where: str) -> list[str]:
     """Figures in a claim that stand nowhere in the given texts (1,024 = 1024, 1k = 1000)."""
     def figures(text):
         out = set()
+        text = re.sub(r"(?<=\d),(?=\d\d(?!\d))", ".", str(text))       # 879,99 as it is written in Europe (12-22 loops: a right price was thrown out)
         for n, k in re.findall(r"(?<![\w.])(\d[\d,]*(?:\.\d+)?)(k\b)?", str(text), re.I):
             n = n.replace(",", "").rstrip(".")
             out |= {n, str(int(float(n) * 1000))} if k else {n}
         return out
+    claim = re.sub(r"(?<=\d),(?=\d\d(?!\d))", ".", str(claim))
     have = set().union(*(figures(w) | set(re.findall(r"\d+(?:\.\d+)?", str(w))) for w in where))
     return sorted(n for n in set(re.findall(r"(?<![\w.])\d[\d,]*(?:\.\d+)?", claim)) if n.replace(",", "").rstrip(".") not in have)
 

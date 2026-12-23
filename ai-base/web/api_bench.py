@@ -213,6 +213,8 @@ def start_task(app, body: dict) -> dict:
         try:
             if locked:
                 b.lock_in()
+            if locked and body.get("review") is True:      # try the review step itself: "then": ["yes"] answers it (unlock puts the setting back)
+                b._edit_settings(lambda d: d["agent"].update({"plan.review": "big"}))
             chat_id = str(int(time.time() * 1000))
             with _lock:
                 _state.update(now=f"task {name}", chat=chat_id)

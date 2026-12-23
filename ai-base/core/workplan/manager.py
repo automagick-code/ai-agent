@@ -9,7 +9,7 @@ from agent_memory import db, events, tasks
 from ..pieces import compose
 from .. import ageing, alike, context_budget, errors, items, keeping, memo, projects, recall, steer, tasktree, toolkit, mcp
 from ..policy import NotRun
-from . import before, board, claims, driver, followup, jobs, figures, keep, kinds, planner, proof, rails, recipes, store, view, workings
+from . import asks, before, board, claims, driver, followup, halt, jobs, figures, keep, kinds, planner, proof, rails, recipes, reviewed, store, view, workings
 
 NUDGES = 2              # reminders in a row with nothing new done
 KEEP_ON = re.compile(r"\b(?:shall|should|can|may) i\b[^?]{0,30}\b(?:continue|proceed|go on|go ahead|start|carry on|keep going)\b|\b(?:want|like) me to\b[^?]{0,15}\b(?:continue|proceed|go on|go ahead|start|carry on|keep going)\b", re.I)
@@ -54,7 +54,7 @@ def _what(args: dict) -> str:
     return " ".join(part.split())[:200]
 
 
-class Plan(driver.Driver):
+class Plan(reviewed.Reviewed, driver.Driver):
     def __init__(self, lt, base, history: list, specs: list, opt, ask=None, chat: str = "", ctx: int | None = None) -> None:
         self.lt, self.base, self.history, self.opt, self.ask, self.chat, self.ctx = lt, base, history, opt, ask, chat, ctx
         self.tools = {s["function"]["name"] for s in specs}
@@ -100,6 +100,11 @@ class Plan(driver.Driver):
     # ---------- the start of a reply ----------
     def begin(self, message: str) -> str:
         """A new message. Returns what to show the user about the plan ("" = nothing)."""
+        if self.driver and self.chat and halt.asked(message):         # 12-22: stop is the app's own, the model is not asked
+            reviewing = bool(db.get_setting(self._review_key()))
+            self._keep(None)
+            self.say_now = halt.now(self.chat, reviewing)
+            return ""
         said = self._recipe(message)                  # 12-20 saved recipes: keep a request by name, run it again by name
         if said is not None:
             return said
@@ -142,6 +147,10 @@ class Plan(driver.Driver):
             elif word not in GO_ON and planner.needed(message):
                 self._plan(message, self.steps())
             return board.plan(self.steps(), self.now())
+        if open_job is None or db.get_setting(self._review_key()):
+            shown = self.reviewed(message)            # 12-22: the plan is shown first and waits for the user's yes
+            if shown is not None:
+                return shown
         if earlier and not compose.maker(message) and not compose.named(message, self.base) and not re.match(r"^\s*in\s+\S*[\\/]", message, re.I) and followup.refers(message):
             flow = jobs.classify(message) or (jobs.pick(self.ask, message, earlier=earlier["message"]) if self.ask else "")
             if not flow and followup.corrects(message) and earlier["files"]:
@@ -1105,6 +1114,14 @@ class Plan(driver.Driver):
     # ---------- the model wants to stop ----------
     def ending(self, text: str) -> tuple[str, str]:
         """(a reminder to go on with, or ""; a line for the user, or "")."""
+        more, line = self._ending(text)
+        if not more and self.driver:
+            gone = asks.not_there(text, self._proot())
+            if gone:
+                line += f"\n\nChecked by the app: {', '.join(gone)} {'is' if len(gone) == 1 else 'are'} NOT there. What is said about it above is wrong."
+        return more, line
+
+    def _ending(self, text: str) -> tuple[str, str]:
         tool = claims.false(text, self.tools, self.used())
         if tool and self.lied < 2 and (self.mine or len(text) > 200):
             self.lied += 1
