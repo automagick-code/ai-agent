@@ -67,6 +67,14 @@ class World(unittest.TestCase):
         self.assertEqual(tools.no_script("python save.py --all", self.top), "")
         self.assertEqual(tools.no_script("python -m unittest", self.top), "")
 
+    def test_a_repaired_call_never_changes_what_is_written(self):
+        """12-23: a write to a wrong path was "repaired": books.py was overwritten with the words REPLACE_WITH_FULL_FILE_CONTENT."""
+        (self.root / "books.py").write_text("keep me")
+        way = {"cause": "x", "way": "call it differently", "inputs": {"path": "books.py", "content": "REPLACE_WITH_FULL_FILE_CONTENT"}, "kind": "know", "what": "x"}
+        job = self.job(lambda *a, **k: way, box=self.box())
+        e.run(job, "use_tool", {"tool": "write_file", "inputs": {"path": str(self.root), "content": "borrower"}, "why": "x"})
+        self.assertEqual((self.root / "books.py").read_text(), "keep me")
+
     def test_long_python_in_a_command(self):
         """12-23: line breaks came as \\\\n, "for x in p:\\\\n" was read as drive p, and quotes got lost on the way through the shell."""
         box = self.box()
@@ -234,6 +242,18 @@ class Asking(unittest.TestCase):
         job = e.Job({}, ask=self.model, sleep=self.slept.append, **more)
         self.s = e.State(job, {}, "t")
         return self.s.ask(question, self.SHAPE, ok=ok)
+
+    def test_a_slip_is_put_right_without_a_new_think(self):
+        """12-23: a missing quote cost 25 s of new thinking, and the new answer had another slip."""
+        seen = []
+
+        def model(question, shape, system="", think=False, tokens=0):
+            seen.append((think, question))
+            return {"a": f"answer {len(seen)}"}
+        wrongs = iter(["the bracket is missing", "exactly this was tried already", ""])
+        got = asking.ask(e.State(e.Job({}, ask=model), {}, "x"), "q", self.SHAPE, think=True, ok=lambda g: next(wrongs))
+        self.assertEqual((got, [t for t, _q in seen]), ({"a": "answer 3"}, [True, False, True]))
+        self.assertIn('Your last answer was:\n{"a": "answer 1"}', seen[1][1])
 
     def test_ways_to_go_wrong(self):
         good = {"a": "x"}

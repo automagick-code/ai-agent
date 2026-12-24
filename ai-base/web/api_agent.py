@@ -136,6 +136,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         plan.gate_of_tools = desk.gate
         plan.ask_deep = closing.deep_asker(port)
         plan.desk, plan.ask_lang, plan.lang_trail = desk, lang_app.asker(port, live.stopped), ""
+        plan.talk = [(str(m.get("role")), str(m.get("content") or "")) for m in messages if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)][:-1]
         plan.ask_plan, plan.ask_loop = closing.plan_asker(port), closing.loop_asker(port)
         specs, execute, fit = plan.specs(specs), plan.execute(execute), plan.fit(fit)
         unfinished, must_finish, open_fix = None, False, None

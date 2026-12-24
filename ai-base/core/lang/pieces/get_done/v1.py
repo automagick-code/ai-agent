@@ -6,6 +6,7 @@ Every branch then goes the same way: a list of parts, each with its own check, e
 args: thing, about; from a detour also missing (what to get) or broken (what to repair) and line"""
 from __future__ import annotations
 
+import difflib
 import re
 from pathlib import Path
 
@@ -39,7 +40,19 @@ def target(s):
                  "- broken: when he says that something fails, crashes, is slow, wrong or gone: what exactly goes wrong, in his words; else \"\"."],
                 o(**{"is": one("file", "folder", "code", "program", "setting", "other")}, names=l(RAW, 6), comes=one("from outside", "made here", "is here"), named=B, broken=T))
     s.d["target"] = {"is": got.get("is") or "other", "names": [m.strip() for n in got.get("names") or [] for m in (re.split(r",\s+", n) if "." in n else [n]) if m.strip()], "from_outside": got.get("comes") == "from outside", "named": bool(got.get("named")), "broken": got.get("broken") or ""}
+    if s.d["target"]["from_outside"] and not s.d["target"]["names"] and (said := called(a["thing"])):
+        s.d["target"].update(names=[said], named=True)
     return "ok", str(s.d["target"])[:200]
+
+
+def called(thing: str) -> str:
+    """The name he gives a program: "it was called soundtext", "get the soundtext program". """
+    m = re.search(r"\b(?:called|named|name is|heißt)\s+[\"']?([\w.+-]{2,40})", thing, re.I) or re.search(r"\b(?:get|install|download|need)\s+(?:me\s+)?(?:the\s+)?(?:(?:program|app|tool|package)\s+)?[\"']?([\w.+-]{2,40})[\"']?(?:\s+(?:program|app|tool|package)\b|\s*[.!]?$|\s+(?:for me|please|on this)\b)", thing, re.I)
+    name = (m[1] if m else "").strip(".")
+    return "" if not name or name.lower() in _NO_NAME else name
+
+
+_NO_NAME = set("a an the it that this one some any me my program app tool package software thing free good best new small little right same other something anything them these those image photo pdf music video text file files".split())
 
 
 def _plain(what: str) -> str:
@@ -62,6 +75,9 @@ def see(s):
     s.d["there"], s.d["gone"] = there, gone
     s.d.setdefault("shown", []).extend(readme(s))
     s.d["shown"] = [*(x for x in small_folder(s) if x not in s.d["shown"]), *s.d["shown"]]
+    if lost(s, t, there, gone):
+        s.d["branch"] = "change"
+        return "not here", f"{', '.join(gone)} is not in {s.job.root}"
     if t["broken"]:
         way = "fix"
     elif t["from_outside"] and not (gone and all(re.search(r"\.(?:txt|md|csv|json|html?|docx?|xlsx?|pdf|py|js|ics|svg|png|zip|log|ini|ya?ml)$", n, re.I) for n in gone) and not re.search(r"\b(?:download|install|fetch|get|need)\b", s.args["thing"], re.I)):      # 12-23: a shopping.txt that he wants to have written does not come from outside
@@ -73,6 +89,34 @@ def see(s):
     s.d["branch"] = way
     s.job.say(f"Get it done: {BRANCH[way]}")
     return way, f"there: {', '.join(there) or 'nothing'}; not there: {', '.join(gone) or 'nothing'}"
+
+
+_NEW = re.compile(r"\b(?:make|create|write|new|generate|build|save|into|as|called|named|put|export|convert|turn|copy|download|get)\b", re.I)
+
+
+def lost(s, t: dict, there: list, gone: list) -> bool:
+    """He speaks of a file that is not here, and not of one that is to be made. (12-23: "in report.docx change the title": it tried to make a report.docx of its own.)"""
+    said = [n for n in gone if re.search(r"\.\w{1,5}$", n) and Path(n).name.lower() in s.args["thing"].lower()]
+    return bool(said) and len(said) == len(gone) and not there and not t["from_outside"] and bool(s.job.root) and not _NEW.search(re.sub(r"[\w-]+\.\w{1,5}\b", " ", s.args["thing"]))
+
+
+def where(s):
+    """Only he knows where it is."""
+    gone, here = s.d["gone"], [p.name for p in sorted(s.job.root.iterdir()) if not p.name.startswith((".", "_"))][:15]
+    names = ", ".join(Path(n).name for n in gone)
+    near = [p for n in gone for p in s.job.root.rglob("*") if p.is_file() and (p.name.lower() == Path(n).name.lower() or difflib.SequenceMatcher(None, p.name.lower(), Path(n).name.lower()).ratio() > .8)][:4]
+    said = s.ask_user(f"I can not find {names} in {s.job.root}. " + (f"Do you mean {' or '.join(p.relative_to(s.job.root).as_posix() for p in near)}? " if near else f"There is: {', '.join(here) or 'nothing'}. ") + "Which file is it, or where is it?", [*(p.relative_to(s.job.root).as_posix() for p in near), "leave it"], "user")
+    new = said.strip().strip("\"' .")
+    if near and re.match(r"^\W*(?:yes|yeah|ok|right|ja)\b", new, re.I):
+        new = near[0].relative_to(s.job.root).as_posix()
+    spot = next((x for x in [new, *re.findall(r"[A-Za-z]:[\\/][^\"<>|?*]+?\.\w{1,5}|[\w./\\-]+\.\w{1,5}", new)] if x and len(x) < 250 and (Path(x) if Path(x).is_absolute() else s.job.root / x).exists()), "")
+    if spot and not s.d.get("found_it"):
+        s.d["found_it"] = True
+        s.d["target"]["names"] = [spot]
+        s.args["thing"] += f" (the file is {spot})"
+        return "found", spot
+    s.d["said_no"] = f"{names} is not in {s.job.root}" + (f" (there is: {', '.join(here)})" if here else "") + ", so nothing was changed"
+    return "not here", s.d["said_no"]
 
 
 def small_folder(s, most: int = 22000) -> list[str]:
@@ -144,7 +188,8 @@ def fault(s):
         c = g.get("check") or {}
         wrong = checks.wrong_with(c) or ("run something that shows the fault: that a file is there shows nothing" if c.get("how") == "file" else "a program must show the fault, not the user" if c.get("how") == "user" else "")
         if re.search(r"\b(?:raises|crashes|fails|gives an error)\b", c.get("says") or "", re.I) and not re.search(r"\b(?:no longer|not|without|never|no)\b", c["says"], re.I):
-            wrong = wrong or "this describes the fault. The check says how it is when it is repaired: it fails now and passes then"
+            c["says"] = g.get("goal") or "it works again"        # only the sentence describes the fault; a check that holds the fault itself passes now and is refused below (12-23: three thinks, 71 s, for one sentence)
+        wrong = wrong or checks.invented(s, c)
         if wrong:
             return wrong
         state, said, _n = checks.run(s, c)
@@ -277,6 +322,16 @@ def belief(s):
 
 def whole(s):
     """All checks once more, together: a later part may have broken an earlier one."""
+    made = [f for f in s.d.get("files") or [] if re.search(r"(?:^|[\\/])(?:test_\w+|\w+_test)\.py$", str(f), re.I)]
+    tests = checks.tests_of(s.job.root) if made and s.job.box else None
+    if tests and not any(checks.same(tests, c) or (c.get("command") or "").startswith("python -m unittest") for c in s.d.get("keep") or []):      # it wrote tests: they are run, whatever it says about them (12-23: "the test file runs clean", and it did not)
+        s.d.setdefault("keep", []).append(tests)
+        state, said, _n = checks.run(s, tests)
+        if state == "wrong" and not s.d.get("mended"):
+            s.d["mended"] = True
+            s.d["parts"].append({"goal": "the new tests pass, and they really test it (a test never waits for somebody to type)", "check": tests})
+            s.d["n"] = len(s.d["parts"]) - 2
+            return "one is not", said[:300]
     bad = [(c, said) for c in s.d.get("keep") or [] if c["how"] != "user" for state, said, _n in [checks.run(s, c)] if state == "wrong"] if s.d.get("changes") and len(s.d.get("keep") or []) > 1 else []
     if not bad:
         return "all right", f"{len(s.d.get('keep') or [])} checks"
@@ -351,10 +406,11 @@ def close(s):
 
 
 def table() -> Loop:
-    go = {"get": "which", "make": "parts", "change": "parts", "fix": "fault", "already": "tell"}
+    go = {"get": "which", "make": "parts", "change": "parts", "fix": "fault", "already": "tell", "not here": "where"}
     return Loop(NAME, "Get it done", WHAT, "target", "close", PARTS, {
         "target": model("Which files, folders or programs is it about?", target, {"ok": "see"}, 1, "see"),
-        "see": app("Looks how it is now, and takes the branch from that", see, go, 1, "parts"),
+        "see": app("Looks how it is now, and takes the branch from that", see, go, 2, "parts"),
+        "where": app("The file you speak of is not here: which one is it?", where, {"found": "see", "not here": "tell"}, 1, "tell", uses="A question to you"),
         "which": app("Is it clear which one?", which_known, {"named": "may", "open": "choose"}, 1, "choose"),
         "choose": call("Picks one, and you decide", "choose", lambda s: {"thing": s.args["thing"], "wish": s.job.d["wish"], "matters": True, "places": places.of("web")}, {o_: "may" for o_ in OUTCOMES}, 1, "may", take=chosen),
         "may": app("Something from outside: only with your yes", may_get, {"yes": "parts", "no": "tell", "nothing chosen": "tell"}, 1, "tell", uses="A question to you"),

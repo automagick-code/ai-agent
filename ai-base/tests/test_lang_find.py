@@ -72,6 +72,10 @@ class FindOut(World):
         self.assertIn("was not counted", self.mind.asked[2][1])
         self.assertIn("3.50", out["text"])
 
+    def test_a_sum_is_no_invention(self):
+        from core.lang.pieces.find_out.v1 import not_added_up
+        self.assertEqual(not_added_up(["54.45", "42.45", "94.45"], "23,40 + 31,05 = 54,45, less 12,00 = 42,45, not 94,45", {"23.40", "31.05", "12.00"}), ["94.45"])
+
     def test_a_look_into_data_files(self):
         import sqlite3
         import zipfile
@@ -213,6 +217,159 @@ class FindOut(World):
         for want in ("Partly done.", "wrote a.txt\n  Checked: it is there", "send it: you said no", "the date"):
             self.assertIn(want, text)
 
+    # ---- the web and this PC in one go (v4)
+    V4 = {"find_out": "v4", "look_into": "v2"}
+    QUOTE = "The loan period is 14 days for every book"
+
+    def at_once(self, answers, web=None, plan=None, pcs=None, about="web", **args):
+        """answers: what the model says to the one question, one after the other."""
+        answers = list(answers)
+
+        def model(question, shape, system="", think=False, tokens=0):
+            keys = set(shape.get("properties") or {k for f in shape["anyOf"] for k in f["properties"]})
+            self.seen.append(question)
+            if "proof" in keys:
+                return answers.pop(0) if len(answers) > 1 else answers[0]
+            if "open" in keys:
+                return {"open": [1, 2, 3, 4, 5, 6]}
+            return {"way": "look it up", **(plan or {"searches": ["loan period"], "looks": []})}
+        self.seen, web = [], web or FakeWeb(HITS, SITE)
+        self.j = self.job(model, sources={"web": lambda: web, "pc": lambda: pcs or FakeWeb({}, {})}, path=self.top / f"{random.random()}.json", use=self.V4)
+        return e.run(self.j, "find_out", {"question": "how long can i keep a book", "about": about, **args})
+
+    def test_the_web_in_three_questions(self):
+        out = self.at_once([{"way": "answer", "answer": "You can keep a book for 14 days [1].", "proof": [{"source": 1, "quote": self.QUOTE}], "searches": [], "looks": []}])
+        self.assertEqual(out["is"], "done")
+        self.assertIn("14 days [1]", str(out))
+        self.assertIn("https://a.com/x", str(out))
+        self.assertLessEqual(len(self.seen), 3)
+
+    def test_made_up_quotes_and_figures_go_back(self):
+        good = {"way": "answer", "answer": "You can keep a book for 14 days [1].", "proof": [{"source": 1, "quote": self.QUOTE}], "searches": [], "looks": []}
+        out = self.at_once([{**good, "proof": [{"source": 1, "quote": "Books may be kept for ever and a day"}]}, {**good, "answer": "You can keep a book for 77 days [1]."}, good])
+        self.assertEqual(out["is"], "done")
+        self.assertIn("14 days", str(out))
+        self.assertTrue(any("77" in q for q in self.seen))
+
+    def test_what_is_missing_is_searched_for(self):
+        web = FakeWeb({"loan period": [hit("https://a.com/x")], "book fees": [hit("https://b.com/y")]}, {**SITE, "https://b.com/y": "A book that is late costs twenty cents a day, up to three euro. " * 4})
+        more = {"way": "look further", "answer": "", "proof": [], "searches": ["book fees"], "looks": []}
+        done = {"way": "answer", "answer": "Fourteen days [1], late it costs twenty cents a day [2].", "proof": [{"source": 2, "quote": "A book that is late costs twenty cents a day"}], "searches": [], "looks": []}
+        out = self.at_once([more, done], web)
+        self.assertEqual(web.searched, ["loan period", "book fees"])
+        self.assertIn("https://b.com/y", str(out))
+
+    def test_it_ends_when_it_always_wants_more(self):
+        more = {"way": "look further", "answer": "", "proof": [], "searches": ["loan period"], "looks": []}
+        out = self.at_once([more])
+        self.assertIn(out["is"], e.OUTCOMES if hasattr(e, "OUTCOMES") else ("done", "part", "not here", "stopped", "failed", "asked", "cannot"))
+        self.assertLess(len(self.seen), 60)
+
+    def test_this_pc_and_the_web_together(self):
+        pcs = FakeWeb({}, {"memory": "Memory: 3.1 GB of 63.8 GB free"})
+        out = self.at_once([{"way": "answer", "answer": "Your PC has 63.8 GB and 3.1 GB are free [1].", "proof": [{"source": 1, "quote": "Memory: 3.1 GB of 63.8 GB free"}], "searches": [], "looks": []}],
+                           plan={"searches": ["loan period"], "looks": ["memory"]}, pcs=pcs, about="this computer")
+        self.assertEqual(out["is"], "done")
+        self.assertIn("63.8", str(out))
+
+    def test_what_needs_no_looking_up(self):
+        """12-23: "what do i pay each month for a loan of 9800" was looked for on the web and not found."""
+        out = self.at_once([{"fits": True, "why": "", "answer": "x"}], plan={"way": "say it", "answer": "Good morning is Guten Morgen."}, question="what is good morning in german")
+        self.assertEqual((out["is"], out["text"], len(self.seen)), ("done", "Good morning is Guten Morgen.", 1))
+        code = "rate = 0.042 / 12\nm = 9800 * rate / (1 - (1 + rate) ** -36)\nprint(f'monthly {m:.2f}, total {m * 36:.2f}')"
+
+        def model(question, shape, system="", think=False, tokens=0):
+            keys = set(shape.get("properties") or {k for f in shape["anyOf"] for k in f["properties"]})
+            return {"fits": True, "why": "", "answer": "You pay 290.21 each month."} if "fits" in keys else {"way": "reckon", "program": code}
+        j = self.job(model, box=self.box(), sources={"web": lambda: FakeWeb({}, {}), "pc": lambda: FakeWeb({}, {})}, path=self.top / "r.json", use=self.V4)
+        out = e.run(j, "find_out", {"question": "i pay back 9800 with 4.2 percent over 3 years, what a month", "about": "web"})
+        self.assertEqual(out["is"], "done")
+        self.assertIn("each month", out["text"])
+
+    def test_he_says_it_crashes_then_it_is_tried(self):
+        code = "import csv, tempfile, os\nfrom shop.report import total\np = os.path.join(tempfile.mkdtemp(), 'p.csv')\nwith open(p, 'w') as f:\n    f.write('name,price,tax\\npear,1.50,0.10\\n')\nprint('total with a tax column', total(p))"
+        said = {"way": "answer", "answer": "Because the tax column can not be read.", "proof": [{"file": "shop/prices.csv", "line": "pear,1.50"}], "program": ""}
+        out = self.go(Mind(direct=[said, {"way": "count", "answer": "", "proof": [], "program": code}], fits={"fits": True, "why": "", "answer": "It does not crash: with a tax column it says 1.5."}),
+                      question="why does the shop report crash when the price list has a tax column", about="files", use=self.V4)
+        self.assertEqual(out["is"], "done", out)
+        self.assertIn("does not crash", out["text"])
+        from core.lang.pieces.find_out import v1
+        self.assertIn("only read", v1.bad_code(self.j_state(), "open('x.csv', 'w').write('a')\nprint(1)\nimport tempfile"))
+
+    def j_state(self):
+        return type("S", (), {"job": self.j})()
+
+    def test_advice_is_not_a_shrug(self):
+        shrug = {"way": "answer", "answer": "The files don't say. That choice is yours.", "proof": [{"file": "shop/prices.csv", "line": "pear,1.50"}], "program": ""}
+        out = self.at_once([shrug, {"way": "elsewhere", "answer": "", "proof": [], "program": ""}, {"way": "answer", "answer": "Keep it as it is, 14 days are enough [2].", "proof": [{"source": 2, "quote": self.QUOTE}]}], about="files", question="should this shop keep prices.csv or switch to a database")
+        self.assertIn("Keep it", out["text"])
+
+    def test_it_can_not_copy_a_line(self):
+        out = self.at_once([{"way": "answer", "answer": "prices.csv holds the prices, the pear too.", "proof": [{"file": "shop/prices.csv", "line": "the pear is there"}], "program": ""}], about="files", question="where are the prices in the shop")
+        self.assertIn("could not find the exact lines", out["text"])
+        self.assertIn("shop/prices.csv", out["text"])
+
+    def test_a_long_story_is_read_not_counted(self):
+        """12-23: "sum up story.txt": a KeyError, then a program that counted the chapters, and he was told that nothing happens."""
+        (self.root / "story.txt").write_text("Chapter 1\n" + "The ship sails on. " * 1300 + "\nMara burns the map.\n")
+        answers = [{"way": "count", "answer": "", "proof": [], "program": "print(1)"}, {"way": "answer", "answer": "Nothing much, then Mara burns the map.", "proof": [{"file": "story.txt (part 3)", "line": "the notes say so"}], "program": ""}]
+
+        def model(question, shape, system="", think=False, tokens=0):
+            seen.append(question)
+            return {"notes": "Mara burns the map." if "burns the map" in question else "nothing"} if "notes" in str(shape) else answers.pop(0)
+        seen = []
+        out = e.run(self.job(model, path=self.top / "s.json", use=self.V4, box=self.box()), "find_out", {"question": "sum up story.txt for me, what really happens", "about": "files"})
+        self.assertEqual(out["is"], "done")
+        self.assertIn("burns the map", out["text"])
+        self.assertIn("**Sources:** story.txt", out["text"])
+        self.assertIn("part 3: Mara burns the map.", seen[-2])
+
+    def test_what_only_he_can_judge(self):
+        """12-23: "is there anything in the folder old that i still need" was looked up on the web."""
+        out = self.at_once([{"way": "elsewhere", "answer": "", "proof": [], "program": ""}, {"way": "answer", "answer": "Only a price list, two lines; the report uses it.", "proof": [{"file": "shop/prices.csv", "line": "pear,1.50"}], "program": ""}],
+                           about="files", question="is there anything in the folder shop that i still need?")
+        self.assertEqual((out["is"], len(self.seen)), ("done", 2))
+        self.assertIn("last changed 20", self.seen[0])
+
+    def test_the_app_finds_the_proof_itself(self):
+        """12-23: a right answer about his disks was thrown away three times because the quotes were missing."""
+        from core.lang import together
+        pcs = FakeWeb({}, {"disks": "3|  C   NTFS   2656.9 3724.8\n4|  FriendlyName MediaType"})
+        out = self.at_once([{"way": "answer", "answer": "Your disk C has 2656.9 GB free of 3724.8, that is 71 percent [1].", "proof": []}], plan={"searches": [], "looks": ["disks"]}, pcs=pcs, about="this computer")
+        self.assertEqual((out["is"], len(self.seen)), ("done", 2))
+        books = [{"text": "Projects 512.11 GB\nai-agent 140.88 GB"}]
+        self.assertEqual(together.reckoned(["512", "141", "653", "777"], "Projects 512.11 and ai-agent 140.88, together 653, not 777", books), ["777"])
+        self.assertEqual(together.reckoned(["2654", "3724", "71"], "2654 GB free of 3724 GB (about 71 percent)", [{"text": "C NTFS 2654.6 3724.8"}]), [])
+        self.assertEqual(together.reckoned(["19.69"], "together 19.69 GB: temp 3.43, Windows 0.00, Downloads 15.52, bin 0.74", [{"text": "3.43 0.00 15.52 0.74"}]), [])
+
+    def test_without_proof_he_is_told(self):
+        out = self.at_once([{"way": "answer", "answer": "Books can be borrowed quite long, ask there.", "proof": []}])
+        self.assertIn("could not find the exact lines", out["text"])
+        self.assertLess(len(self.seen), 7)
+
+    def test_his_files_and_the_web(self):
+        """What the files alone can not answer: they stay in front of it next to the pages."""
+        out = self.at_once([{"way": "elsewhere", "answer": "", "proof": [], "program": ""}, {"way": "answer", "answer": "The pear is 1.50 with you [1], the loan is 14 days [2].", "proof": [{"source": 1, "quote": "pear,1.50"}, {"source": 2, "quote": self.QUOTE}], "searches": [], "looks": []}],
+                           about="files", question="is the pear in prices.csv too dear")
+        self.assertEqual(out["is"], "done")
+        self.assertIn("his file", out["text"])
+        self.assertIn("https://a.com/x", out["text"])
+
+    def test_look_into_in_one_go(self):
+        self.at_once([{"way": "answer", "answer": "You can keep a book for 14 days [1].", "proof": [{"source": 1, "quote": self.QUOTE}], "searches": [], "looks": []}])
+        model = self.j.asker
+        self.j = self.job(model, sources={"web": lambda: FakeWeb(HITS, SITE)}, path=self.top / "li.json", use={"look_into": "v2"})
+        out = e.run(self.j, "look_into", {"question": "how long can i keep a book", "places": ["web"]})
+        self.assertEqual(out["is"], "done")
+        self.assertEqual([f["id"] for f in self.j.tray["facts"]], out["facts"])
+        self.assertIn("14 days", self.j.tray["facts"][-1]["text"])
+        self.j = self.job(model, sources={"web": lambda: FakeWeb({}, {})}, path=self.top / "l2.json", use={"look_into": "v2"})
+        self.assertEqual(e.run(self.j, "look_into", {"question": "how long can i keep a book", "places": ["web"]})["is"], "need")
+
+    def test_no_net_no_crash(self):
+        out = self.at_once([{"way": "answer", "answer": "x" * 30, "proof": [], "searches": [], "looks": []}], FakeWeb({}, {}))
+        self.assertNotEqual(out["is"], "done")
+
     # ---- the pc
     def test_the_looks_only_read(self):
         from core import kinds
@@ -235,7 +392,7 @@ class FindOut(World):
                 if r.random() < .15:
                     raise ValueError("cut")
                 return rubbish(shape, r)
-            job = self.job(model, sources={"web": lambda r=r: FakeWeb(chaos=r), "pc": lambda r=r: FakeWeb(chaos=r)}, user=lambda q, c, r=r: r.choice([*c, "hm"]), path=None if seed % 3 else self.top / f"{seed}.json", box=tools.Box(lambda n, a, r=r: r.choice(["ok", "", "x" * 9000])))
+            job = self.job(model, use=[None, self.V4][seed % 2], sources={"web": lambda r=r: FakeWeb(chaos=r), "pc": lambda r=r: FakeWeb(chaos=r)}, user=lambda q, c, r=r: r.choice([*c, "hm"]), path=None if seed % 3 else self.top / f"{seed}.json", box=tools.Box(lambda n, a, r=r: r.choice(["ok", "", "x" * 9000])))
             out = e.run(job, r.choice(["find_out", "choose"]), {"question": "which is best", "thing": "x", "about": r.choice(["web", "files", "this computer"]), "matters": r.random() < .5})
             self.assertIn(out["is"], e.OUTCOMES, seed)
             self.assertTrue(out.get("text") or out.get("decision") or out.get("why") or out.get("what"), seed)

@@ -177,7 +177,7 @@ def guard(w, gate):
     """Only for this test: nothing reaches the internet, and the only program that may be stopped is the one the test started."""
     def held(name: str, args: dict):
         text = str(args.get("command") or args.get("url") or "")
-        if name == "web_fetch" and "127.0.0.1" not in text and "localhost" not in text and w.offline or any(h not in ("127.0.0.1", "localhost") for h in re.findall(r"https?://([\w.\-]+)", text)):
+        if name == "web_fetch" and "127.0.0.1" not in text and "localhost" not in text and w.offline or w.offline and any(h not in ("127.0.0.1", "localhost") for h in re.findall(r"https?://([\w.\-]+)", text)):
             raise NotRun("the internet is switched off for this")
         if re.search(r"taskkill|Stop-Process|\bkill\b|tskill", text, re.I):
             mine = {str(w.old.pid)} if w.old else set()
@@ -228,7 +228,7 @@ def play(app, ask, out: Path, only=(), stop=lambda: False, use=None, jobs=None, 
         if stop():
             break
         w, t0, got, looked = world(app, name, own), time.time(), {}, {}
-        w.offline = name in own
+        w.offline = name in own and not (own[name][5:] or [{}])[0].get("web")
         os.environ["PATH"] = f"{w.bin}{os.pathsep}{path}"
         more = {}
         if name in own:

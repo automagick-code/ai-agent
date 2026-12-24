@@ -4,6 +4,7 @@ the model is not there -> wait for it, then the user. No usable answer in the en
 from __future__ import annotations
 
 import json
+import re
 import time
 import urllib.error
 
@@ -102,6 +103,9 @@ def _why(exc: Exception) -> tuple[str, str]:
     return "cut", text
 
 
+AGAIN = re.compile(r"tried already|looked for|looked enough|stands above|was changed since|passes now|shows nothing|do something else|that failed|could not be used|does not work")
+
+
 def _same(a, b) -> bool:
     return json.dumps(a, sort_keys=True, ensure_ascii=False).lower() == json.dumps(b, sort_keys=True, ensure_ascii=False).lower()
 
@@ -109,6 +113,7 @@ def _same(a, b) -> bool:
 def ask(s, question, shape: dict, system: str = "", think: bool = False, ok=None, tokens: int = 0) -> dict:
     """ok(answer) -> "" or what is wrong with it."""
     job, share, extra, refused, waited, tries, asked, guesses = s.job, 1.0, "", [], 0.0, 0, 0, 0
+    thinks = think
     while tries < 3:
         if job.stopped():
             raise Stopped()
@@ -146,6 +151,7 @@ def ask(s, question, shape: dict, system: str = "", think: bool = False, ok=None
             s.asked[-1]["refused"] = "not the asked form"
             continue
         wrong = ok(good) if ok else ""
+        deep, wrong = wrong.startswith("^") or bool(AGAIN.search(wrong)), wrong.lstrip("^")      # another idea is needed, not only another form
         soft, wrong = wrong.startswith("~"), wrong.lstrip("~")     # ~ = a guess of the app, not a fact: said twice, and the model still means it, then the model may be right (12-23: "http://" read as drive p, six answers thrown away)
         guesses = guesses + 1 if soft else 0
         if not wrong or guesses >= 3:
@@ -159,5 +165,9 @@ def ask(s, question, shape: dict, system: str = "", think: bool = False, ok=None
         refused.append(good)
         s.asked[-1]["refused"] = wrong[:300]
         extra = f"\n- Your last answer can not be used: {wrong}"
+        if thinks and not deep and len(refused) == 1:                 # it has thought about it: only that one thing must be put right (12-23: 20 to 30 s of new thinking for a quote or a bracket)
+            think, extra = False, f"\n\nYour last answer was:\n{json.dumps(good, ensure_ascii=False)[:9000]}\nIt can not be used: {wrong}\nGive the whole answer again with just that put right, all the rest as it was."
+        else:
+            think = thinks
     job.d["silent"] += 0 if refused else 1            # an answer that was refused is still a model that answers
     return {}

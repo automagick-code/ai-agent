@@ -4,3 +4,4 @@ from .v1 import NAME, WHAT, table  # noqa: F401
 WHY = "12-23: v2 answered a small folder in 15 s and right; the long way (4 questions, each: words, search, pick, read, judge) took minutes"
 DIRECT = True
 BIG = True
+TOGETHER = False

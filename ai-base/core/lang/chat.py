@@ -109,6 +109,26 @@ def on_the_clock(plan, message: str) -> str:
     return ""
 
 
+ABOUT_ME = ("You are the helper of the app Local Agent, running on the user's own Windows PC with a local model; nothing he writes leaves the PC, except what you look up on the web when he allows it. "
+            "What you can do for him: find things out (in his files, on this PC, on the web) and say what to do; get things done (write, change, repair, sort, convert, install after a yes), and undo them; remind him or do something later or again and again.")
+
+
+def talk(plan, message: str, unclear: bool = False) -> str:
+    """Small talk, a question about the talk itself or about the app, or a question back: one short answer, no job."""
+    before = [f"{'He' if who == 'user' else 'You'}: {' '.join(text.split())[:900]}" for who, text in (getattr(plan, "talk", None) or [])[-14:]]
+    ask = (f"{ABOUT_ME}\n\n" + ("The talk so far:\n" + "\n".join(before) + "\n\n" if before else "") + f"He writes now: \"\"\"{message[:3000]}\"\"\"\n\n"
+           + ("It is not clear what he wants. - answer: one short, friendly question that finds it out; name two or three things he could mean when the talk or his words give a hint." if unclear else
+              "- answer: answer him like a friendly person, short, in the language he writes in. What was said in the talk above you know; what you do not know, say so. You did nothing for this message: never say that you did, looked up or changed something."))
+    try:
+        got = plan.ask_lang(ask, {"type": "object", "properties": {"answer": {"type": "string"}}, "required": ["answer"]}, "", False)
+    except Exception:
+        return ""
+    return str(got.get("answer") or "").strip() if isinstance(got, dict) else ""
+
+
+_POINTS = re.compile(r"\b(?:it|its|that|this|these|those|them|they|both|same|the (?:two|three|numbers?|figures?|results?|list|answer|first|second|last|other)|das|beides?|die|sie|es)\b", re.I)
+
+
 def begin(plan, message: str) -> bool:
     """True = plan.say_now holds the reply. False = not its business."""
     home = Path(plan.base) / "config" / "lang"
@@ -126,15 +146,23 @@ def begin(plan, message: str) -> bool:
     job = _job(plan, home / f"{re.sub(r'[^A-Za-z0-9_-]', '', plan.chat)[:40]}-{time.strftime('%m%d%H%M%S')}{time.time_ns() // 1000 % 1000000:06d}.json", folder(plan, message), message)
     here = [e["wish"] for e in earlier if e.get("folder") and e["folder"] == job.d.get("folder") and not e.get("undone")][-3:]
     job.d["before"] = here                            # what he said before still holds (12-23: "dont mention the money", and two messages later it stood in the shorter version)
+    job.d["told"] = [{"wish": e["wish"], "text": e["text"].split("\n\n**Sources")[0]} for e in earlier[-3:] if e.get("text") and not e.get("undone") and _POINTS.search(message)]
     job.d["message"], job.d["clock"], job.d["chat"] = message, True, plan.chat
     plan_ = top.rows(job, message, [f"- He asked: {e['wish'][:300]}\n  What came out: {e['text'][:400]}" for e in earlier[-2:]])
     kinds = [r["piece"] for r in plan_]
     if "undo" in kinds and len(kinds) == 1:
         plan.say_now = _undo(plan, job, earlier)
+        if not plan.say_now and earlier:
+            plan.say_now = "There is nothing to undo: nothing was changed in this chat" + (" since the last undo." if any(e.get("undone") for e in earlier) or "undo" in str(earlier[-1].get("wish")).lower() else ".")
         return bool(plan.say_now)
     if not any(k in top.WORK for k in kinds):
         job.path.unlink(missing_ok=True)
-        return False
+        said = talk(plan, message, "ask" in kinds)
+        if not said:
+            return False                              # the older way
+        _set(plan, "earlier", [*earlier, {"wish": message[:600], "text": said[:800], "folder": "", "point": ""}][-6:])
+        plan.say_now = said
+        return True
     job.d["point"] = tools.checkpoint(job.box, f"job {time.strftime('%m%d%H%M%S')}")
     job.save()
     _finish(plan, job, top.run(job, message))
@@ -151,7 +179,7 @@ def _finish(plan, job: engine.Job, out: dict) -> None:
         return
     _set(plan, "waits", "")
     earlier = _get(plan, "earlier", [])
-    _set(plan, "earlier", [*earlier, {"wish": job.d["message"][:600], "text": out["text"][:800], "folder": job.d.get("folder") or "", "point": job.d.get("point") or "" if any(d["changes"] for d in out["done"]) else ""}][-4:])
+    _set(plan, "earlier", [*earlier, {"wish": job.d["message"][:600], "text": out["text"][:800], "folder": job.d.get("folder") or "", "point": job.d.get("point") or "" if any(d["changes"] for d in out["done"]) else ""}][-6:])
     plan.say_now = out["text"] or "It ended without a result."
 
 

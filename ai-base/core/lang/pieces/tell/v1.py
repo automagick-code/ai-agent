@@ -3,6 +3,7 @@ and "I did X" comes from what really ran, put together by the app, not by the mo
 args: wish, kind (answer | list | write-up | report), file, facts (ids; none = all), open, decision"""
 from __future__ import annotations
 
+import re
 from ....loops import engine as old
 from ....loops import output
 from ...ask import B, T, o
@@ -80,6 +81,10 @@ def report(s):
     if s.args.get("tells"):
         lines.append("")
     for x in done:
+        if len(mine) == 1 and not side:      # his own words back to him say nothing
+            lines += [reason(how) for how in (x.get("how") or [])[:5] if not s.args.get("plain")]         # what it was, and where: he believed something else (12-23: the commas; it was a missing folder)
+            lines += [f"Checked: {first_line(x['proof'])}"] if x.get("proof") and x["proof"] != "it was looked at" else []
+            continue
         lines.append(f"- {first_line(x['what'])}" + (f"\n  Checked: {first_line(x['proof'])}" if x.get("proof") else ""))
         lines += [f"  - {how}" for how in x.get("how") or [] if not s.args.get("plain")]      # how a program was mended is nothing for him
     lines += [f"- On the way: {first_line(x['what'])} - dealt with" + "".join(f"\n  - {how}" for how in x.get("how") or []) for x in side if x.get("ok")]
@@ -93,6 +98,12 @@ def report(s):
         lines += ["", "Files changed: " + ", ".join(s.args["files"][:15]) + ". Say **undo that** to put them back."]
     s.d["text"] = "\n".join(lines)
     return "ok", head
+
+
+def reason(how: str) -> str:
+    """The file and the why of a change, without what kind of change it was."""
+    m = re.match(r"(?:change a part of a file|write a file|delete a file) (\S+)[^(]*\((.{12,})\)\s*$", str(how), re.S)
+    return f"- {re.split(r'[\\/]', m[1])[-1]}: {' '.join(m[2].split())[:300]}" if m else f"- {first_line(how)}"
 
 
 def first_line(text: str) -> str:

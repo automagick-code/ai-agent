@@ -24,6 +24,18 @@ def decode(raw: bytes) -> tuple[str, str]:
         return raw.decode("cp1252", "replace"), "Windows-1252"
 
 
+def habits(name: str, text: str) -> str:
+    """What a program that reads it must know: ", fields separated by ; , decimal comma". (12-23: three programs in a row read such a list with the comma, 30 s each time.)"""
+    if not str(name).lower().endswith((".csv", ".tsv", ".txt")):
+        return ""
+    lines = [x for x in text.splitlines()[:12] if x.strip()][:8]
+    sign = next((c for c in (";", "\t", "|") if len(lines) > 1 and len({x.count(c) for x in lines}) == 1 and lines[0].count(c)), "")
+    if not sign:
+        return ""
+    comma = any(re.fullmatch(r"-?[\d.]*\d,\d{1,2}", cell.strip().strip('"')) for x in lines[1:] for cell in x.split(sign))
+    return f", fields separated by {'a tab' if sign == chr(9) else sign}" + (", decimal comma" if comma else "")
+
+
 def _database(path: Path) -> str:
     db = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)
     out = []

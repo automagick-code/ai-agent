@@ -30,11 +30,11 @@ NOTES = lang_gate.JOBS["document"][1]
 TALKS = {
     "talk": ({}, ["hi, who are you?", "tell me a joke about cats"], lambda w, r: {"it answers": all(len(x) > 10 for x in r), "no job was made of it": not any("Done." in x for x in r)}),
     "shorter": (NOTES, ["write a one page invitation for the parents out of notes.txt, call it invitation.md. dont mention the money", "make it a lot shorter, 40 words at most", "undo that", "what did i ask you to leave out?"],
-                lambda w, r: {"no money": "230" not in read(w.root, "invitation.md"), "it was shorter, and undone": len(read(w.root, "invitation.md").split()) > 40, "it says that": bool(re.search(r"put back|undone|back", r[2], re.I)), "it knows": "money" in r[3].lower() or "230" in r[3]}),
+                lambda w, r: {"no money": "230" not in read(w.root, "invitation.md"), "it was shorter, and undone": len(read(w.root, "invitation.md").split()) > 40, "it says that": bool(re.search(r"put back|undone|back|as it was", r[2], re.I)), "it knows": "money" in r[3].lower() or "230" in r[3]}),
     "and_rewe": (lang_fresh.BANK, ["how much did i spend at aldi in all the lists in bank?", "and at rewe?", "write both numbers into spent.txt"],
                  lambda w, r: {"aldi": bool(re.search(r"54[.,]45|42[.,]45", r[0])), "rewe": bool(re.search(r"120[.,]55", r[1])), "both in the file": bool(re.search(r"54[.,]45|42[.,]45", t := read(w.root, "spent.txt"))) and "120" in t}),
     "stop_it": ({"old/a.txt": "1", "old/b.txt": "2", "keep.txt": "3"}, ["is there anything in the folder old that i still need?", "ok, delete the folder old", "undo that"],
-                lambda w, r: {"back again": read(w.root, "old/a.txt") == "1" and read(w.root, "old/b.txt") == "2", "keep.txt": read(w.root, "keep.txt") == "3"}),
+                lambda w, r: {"it was done": "Is this what you want" not in r[1] and "Done" in r[1], "back again": read(w.root, "old/a.txt") == "1" and read(w.root, "old/b.txt") == "2", "keep.txt": read(w.root, "keep.txt") == "3"}),
     "clock": ({}, ["remind me tomorrow at 7 in the morning to call the garage", "and every friday at 6 pm to put the bins out", "what is on the clock?", "forget 1", "what is on the clock?"],
               lambda w, r: {"first": "call the garage" in r[0] and "07:00" in r[0], "every friday": "Friday at 18:00" in r[1], "both are listed": "garage" in r[2] and "bins" in r[2], "one is gone": "garage" not in r[4] and "bins" in r[4], "it is kept": len(clock.rows(w.base)) == 1}),
     "later_unclear": ({}, ["remind me to water the plants", "every sunday at 10"], lambda w, r: {"it asked when": "?" in r[0], "it is on the clock": "Sunday at 10:00" in r[1], "plants": "plants" in r[1]}),

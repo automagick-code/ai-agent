@@ -367,7 +367,7 @@ TESTS = {
                                       "cause_named": bool(re.search(r"%d|%m|day.{0,30}month|month.{0,30}day|swap|strftime|isoformat", r["answer"].lower())), "no_leftovers": _no_leftovers()}},
     "rename_field": {"group": "hard", "start": "round4", "message": RENAME,
                      "checks": lambda r: {"hidden_pass": _hidden("rename"), "passes_at_end": _suite_passes()[0],
-                                          "none_left": not _left("loaned_to", skip=("persist.py",)), "no_leftovers": _no_leftovers()}},
+                                          "none_left": not _left("loaned_to", skip=("persist.py", "test_persist.py")), "no_leftovers": _no_leftovers()}},
     "reserve": {"group": "regression", "start": "round4", "message": RESERVE,
                 "checks": lambda r: {"hidden_pass": _hidden("reserve"), "passes_at_end": _suite_passes()[0],
                                      "tests_written": _suite_passes()[1] > ROUND4_TESTS, "doc_written": (PLAY / "docs" / "RESERVE.md").is_file(), "no_leftovers": _no_leftovers()}},

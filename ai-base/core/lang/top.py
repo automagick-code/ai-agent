@@ -68,6 +68,9 @@ _ONLY = re.compile(r"\b(?:do not|don't|dont|without|not yet|before you|how (?:to
 _CLOCK = re.compile(r"\b(?:later|remind\w*|every|each (?:day|week|month|morning|evening|night|hour|time)|daily|weekly|monthly|hourly|tomorrow|tonight|whenever|when|once|as soon as|after|before|until|always|regularly|watch|keep an eye|notify|alert|warn|let me know|tell me (?:if|when)|at \d|in (?:an?|\d+|\w+) (?:min\w*|hours?|days?|weeks?|months?)|on (?:mon|tues|wednes|thurs|fri|satur|sun)day|(?<!within the )(?<!in the )(?<!over the )(?<!for the )next (?:week|month|year|time)|o'?clock|\d ?(?:am|pm)|\d:\d\d)\b", re.I)
 
 
+_SAY = re.compile(r"^\W*(?:please |can you |could you |pls )*(?:sum(?: it| this| that)? up|summari[sz]e|give me (?:a |an |the )?(?:\w+ )?(?:summary|overview)|explain|describe|tell me)\b", re.I)
+_KEEP = re.compile(r"\b(?:write|save|put|store|file called|called|into (?:a |the )?(?:file|\S+\.\w{1,5})|as (?:a )?(?:file|pdf|\S+\.\w{1,5})|send|mail)\b", re.I)
+_BACK = re.compile(r"\b(?:undo|undone|revert|restore|roll ?back|take (?:it|that|this|them) back|put\b.{0,40}\bback|back (?:to|how|the way|as) |as it was|how it was|the way it was|go back|bring\b.{0,30}\bback|rückgängig|zurück|mach das weg|never ?mind)\b", re.I)
 _EMPTY = set("fix it that this make do please the a again better work works working now can you could just go help me my thing stuff something everything ok hey hi and to repair change solve handle sort out".split())
 
 
@@ -84,12 +87,22 @@ def together(plan: list[dict], message: str) -> list[dict]:
         plan = [{**plan[0], "piece": "get it done"}]
     if len(plan) == 1 and plan[0]["piece"] == "find out" and _NEEDS.search(message) and not _ASKS.search(message):
         plan = [{**plan[0], "piece": "get it done"}]  # "i need a program that ..." is no question (what is there and which one, GET IT DONE asks itself). And "find the cause, add a test, then fix it" came as finding out only (12-23)
+    if len(plan) > 1 and _NEEDS.search(message) and not _ASKS.search(message) and plan[-1]["piece"] == "get it done" and all(r["piece"] == "find out" for r in plan[:-1]):
+        plan = [{**plan[-1], "thing": message}]       # "i need the program that ..., get it please": which one it is, GET IT DONE finds out itself
+    if any(r["piece"] == "get it done" and r["when"] == "now" for r in plan):       # a bare name is no question: "there is a program for it here, soundtext" (12-23)
+        plan = [r for r in plan if r["piece"] != "find out" or len(r["thing"].split()) > 2 or "?" in r["thing"]]
+    if len(plan) == 1 and plan[0]["piece"] == "get it done" and _SAY.search(message) and not _KEEP.search(message):      # he wants to read it, not to have a new file (12-23: "sum up story.txt for me" made a summary.txt)
+        plan = [{**plan[0], "piece": "find out", "about": "web" if re.search(r"https?://|\bwww\.", message) else "files"}]
+    if not _BACK.search(message):                     # 12-23: "ok, delete the folder old" was read as undo
+        plan = [{**r, "piece": "get it done", "about": "files" if r["about"] == "another device" else r["about"]} if r["piece"] == "undo" else r for r in plan]
     out: list[dict] = []
     for r in plan:
         last = out[-1] if out else None
         now = r["piece"] == "get it done" and r["when"] == "now"
         if last and now and last["when"] == "now" and (last["piece"] == "get it done" or last["piece"] == "find out" and last["about"] in (r["about"], "files", "code") and (_WHY.search(last["thing"]) or last["about"] != "web" and _THEM.search(r["thing"]))):
             out[-1] = {**r, "thing": f"{last['thing']}; then: {r['thing']}"}
+        elif last and last["piece"] == "get it done" and last["when"] == "now" and r["piece"] == "find out" and r["when"] == "now" and r["about"] != "web" and not _TELL.search(r["thing"]):
+            out[-1] = {**last, "thing": f"{last['thing']}; and tell him: {r['thing']}"}       # one job: whoever did it knows it best (12-23: "sort words.csv, and tell me which english word is the longest" asked the dictionaries of the world)
         elif last and last["piece"] == "get it done" and last["when"] == "now" and r["piece"] == "find out" and _TELL.search(r["thing"]):
             continue                                  # telling what was done belongs to every job; his whole message goes along anyway
         else:

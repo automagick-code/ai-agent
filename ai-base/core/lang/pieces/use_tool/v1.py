@@ -162,7 +162,7 @@ def allowed(s):
                         return "yes", got.get("why") or ""
                 except tools.NotRun:
                     pass
-        c["state"], c["need"] = "need", {"kind": "user", "what": f"your settings do not allow this: {exc}", "off": True}
+        c["state"], c["need"] = "need", {"kind": "user", "what": "your settings do not allow this: " + for_user(exc), "off": True}
         return "off", str(exc)
     except ValueError as exc:                         # the gate itself could not read the call
         c["errors"].append(str(exc))
@@ -233,7 +233,7 @@ def run_it(s):
         s.job.d["once"].pop(key, None)                # it says itself that it did not work
     c["errors"].append(got.text[-3000:])
     if got.state == "held":
-        c["state"], c["need"] = "need", {"kind": "user", "what": got.text, "off": True}
+        c["state"], c["need"] = "need", {"kind": "user", "what": for_user(got.text), "off": True}
     if got.state == "window":
         c["state"], c["need"] = "need", {"kind": "user", "what": "a window is open and waits for you: " + got.text[:500], "running": True}
     if got.state == "question":
@@ -321,6 +321,11 @@ def rest(s):
     return "again", f"waited {RESTS[c['rests'] - 1]} s"
 
 
+def for_user(text) -> str:
+    """The app's own words to the model are nothing for him ("this is not an error, say in your report ...")."""
+    return str(text).split(" This is not an error")[0].replace("The user has switched this off", "You switched this off").strip()
+
+
 def think(s):
     """An error the app does not know: one question. Another call of this same tool, or what is in the way."""
     card, c = card_of(s), cur(s)
@@ -330,6 +335,12 @@ def think(s):
             new, gone, bad = s.job.box.typed(card, got.get("inputs") or {})
             if gone or bad:
                 return "; ".join([*(f"{n} is missing" for n in gone), *bad])
+            if card["name"] in ("write_file", "edit_file", "delete"):      # what is written stays what was meant (12-23: a repaired call wrote "REPLACE_WITH_FULL_FILE_CONTENT" over his program)
+                old, name = c["inputs"], lambda x: re.split(r"[\\/]", str(x.get("path") or "").rstrip("\\/"))[-1].lower()   # noqa: E731
+                if name(old) and name(new) != name(old) or not old.get("path"):
+                    return "this call may only touch the file it was meant for. If that can not work, something else is in the way"
+                got["inputs"].update({k: old[k] for k in ("content", "new_text") if k in old})
+                new = s.job.box.typed(card, got["inputs"])[0]
             plain = lambda x: {k: re.sub(r"[\\\\/]+", "/", str(v)) for k, v in x.items() if k not in ("seconds", "background", "env", "path", "why") or card["name"] != "run_command"}   # noqa: E731
             if plain(new) == plain(c["inputs"]):
                 return "these are the same inputs that failed"

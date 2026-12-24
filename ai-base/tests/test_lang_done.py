@@ -27,7 +27,7 @@ def move(do, path="", text="", old="", why="w", more=False):
 
 class Hand:
     """A model that answers by the form it is asked for: lists are used up one by one."""
-    FORMS = {"look": "things python", "complete": "things missing", "still": "to_do", "move": "old do", "fault": "goal check", "target": "names", "parts": "stays", "check": "only_taste", "prove": "reached line", "fair": "wrong why", "weak": "reached", "belief": "go_on", "way": "kind what", "think": "cause", "counts": "unclear", "options": "options", "cells": "cells", "pick": "second"}
+    FORMS = {"look": "things python", "complete": "things missing", "still": "to_do", "move": "old do", "fault": "goal check", "target": "names", "parts": "stays", "check": "only_taste", "prove": "reached line", "fair": "wrong why", "weak": "reached", "belief": "go_on", "way": "kind what", "think": "cause", "counts": "unclear", "options": "options", "cells": "cells", "pick": "second", "talk": "answer", "short": "text"}
 
     def __init__(self, **told):
         self.told, self.asked = told, []
@@ -333,6 +333,7 @@ class Done(World):
         out = go(*(look(f"assert open('one.txt').read() == 'bye{n}'") for n in range(3)), fair={"wrong": True, "why": "he said hello"})
         self.assertEqual(out["is"], "done")
         self.assertIn("no program could check it", out["text"])
+        self.assertNotIn("get_done.whole:one is not", self.ran)              # the faulty check does not open the finished job again
 
     def test_work_first_and_a_wrong_check_later(self):
         look = [{"things": [{"what": "x", "there": True, "seen": ""}], "says": "s", "python": "assert open('one.txt').read() == 'bye'", "command": "", "path": "", "has": "", "only_taste": False},
@@ -425,6 +426,133 @@ class Done(World):
         out = self.right(Hand(move=[move("run Python", "", code)]), check=file("a.txt", "b"))
         self.assertEqual((out["is"], len(self.hand.asked), (self.root / "a.txt").read_text()), ("done", 1, "a\nb"))
 
+    def test_his_limit_is_counted_by_the_app(self):
+        hand = Hand(move=[move("write a file", "a.txt", "one two three four five")], short=[{"text": "one two three four"}, {"text": "one two three"}])
+        self.assertEqual(self.right(hand, check=file("a.txt", "one"), goal="write it into a.txt, 3 words at most")["is"], "done")
+        self.assertIn("This text has 5 words. It may have 3 at most", hand.asked[1][1])
+        self.assertIn("one two three four\n", hand.asked[2][1])                                # the next one goes on from the shorter one
+        self.assertEqual((self.root / "a.txt").read_text().strip(), "one two three")
+        from core.lang.pieces.get_right.v1 import too_long
+        self.assertEqual([bool(too_long(w, "x.md", "Hi. Ho. Hu.\nx")) for w in ("not longer than 2 sentences", "max 3 lines", "about 2 words", "5 sentences")], [True, False, False, False])
+
+    def test_a_check_does_not_hide_why_a_program_failed(self):
+        """12-23: the check read only what report.py printed; "No module named fancytable" was never seen, so nobody fetched it."""
+        from core.lang import checks
+        (self.root / "report.py").write_text("import fancytable_\nprint('apple')")
+        code = "import subprocess, sys\nout = subprocess.run([sys.executable, 'report.py'], capture_output=True, text=True).stdout\nassert 'apple' in out, 'report.py did not run'"
+        s = e.State(self.job(Hand(), box=self.box()), {}, "x")
+        state, said, need = checks.run(s, {"how": "python", "command": code, "says": "", "path": "", "has": ""})
+        self.assertIn("No module named 'fancytable_'", said)
+        self.assertEqual((state, need["kind"]), ("need", "missing"))
+
+    def test_the_word_first_then_what_belongs_to_it(self):
+        """12-23: the line that reads the old name in old files was renamed as well."""
+        (self.root / "a.py").write_text("row = {}\nx = row['loaned_to']\n")
+        (self.root / "b.py").write_text("loaned_to = 1\n")
+        first = {**move("change a part of a file", "a.py", "x = row.get('borrower', row.get('loaned_to'))", old="x = row['loaned_to']"), "then": [{"do": "replace a word in all files", "old": "loaned_to", "text": "borrower"}]}
+        out = self.right(Hand(move=[first]), check=file("b.py", "borrower"), goal="rename loaned_to to borrower, old files must still load", use={"get_right": "v4"})
+        self.assertEqual((out["is"], (self.root / "a.py").read_text(), (self.root / "b.py").read_text()), ("done", "row = {}\nx = row.get('borrower', row.get('loaned_to'))\n", "borrower = 1\n"))
+        self.assertEqual(sorted(out["files"]), ["a.py", "b.py"])
+
+    def test_a_big_group_is_one_change(self):
+        """12-23: a rename in seven places stopped half done, because "6 changes" were used up."""
+        first = {**move("write a file", "f0.py", "x = 0"), "then": [{"do": "write a file", "path": f"f{n}.py", "text": f"x = {n}"} for n in range(1, 7)]}
+        out = self.right(Hand(move=[move("write a file", "a.py", "x = 1"), first]), check=file("f6.py", "x = 6"), use={"get_right": "v4"})
+        self.assertEqual(out["is"], "done")
+        from core.lang import checks
+        self.assertEqual([checks._holds("name | price\napple | 1.20\npear | 1.50", h) for h in ("apple pear 1.20 1.50", "apple pear 1.20 1.55", "apple 1.50")], [True, False, False])
+
+    def test_a_rename_that_did_it_all_by_itself(self):
+        (self.root / "a.py").write_text("loaned_to = 1\n")
+        (self.root / "b.py").write_text("print('loaned_to')\n")
+        first = {**move("change a part of a file", "a.py", "borrower = 1", old="loaned_to = 1"), "then": [{"do": "replace a word in all files", "old": "loaned_to", "text": "borrower"}, {"do": "change a part of a file", "path": "b.py", "old": "print('loaned_to')", "text": "print('borrower')"}]}
+        out = self.right(Hand(move=[first]), check=file("b.py", "borrower"), goal="rename loaned_to to borrower", use={"get_right": "v4"})
+        self.assertEqual((out["is"], (self.root / "a.py").read_text(), len([k for k, _q in self.hand.asked if k == "move"])), ("done", "borrower = 1\n", 1))
+
+    def test_a_file_that_is_not_there_is_asked_for(self):
+        """12-23: "in report.docx change the title": it tried to make a report.docx of its own, 90 s."""
+        ask = lambda: Hand(target=target("file", ["report.txt"]), move=[{**move("write a file", "sub/reprot.txt", "Summer 2027"), "then": []}], look=[{"things": [{"what": "x", "there": True, "seen": ""}], "says": "s", "python": "assert 'Summer' in open('sub/reprot.txt').read()", "command": "", "path": "", "has": "", "only_taste": False}])   # noqa: E731
+        out = self.go(ask(), "in report.txt change the title to Summer 2027", user="leave it", use={"get_done": "v4", "get_right": "v4"})
+        self.assertEqual(out["is"], "impossible")
+        self.assertIn("report.txt is not in", out["text"])
+        self.assertEqual([k for k, _q in self.hand.asked], ["target"])
+        (self.root / "sub").mkdir()
+        (self.root / "sub" / "reprot.txt").write_text("Spring")
+        out = self.go(ask(), "in report.txt change the title to Summer 2027", user="yes", use={"get_done": "v4", "get_right": "v4"})
+        self.assertIn("Do you mean sub/reprot.txt", self.said[0])
+        self.assertEqual((out["is"], (self.root / "sub" / "reprot.txt").read_text()), ("done", "Summer 2027"))
+        from core.lang.pieces.get_done.v1 import lost
+        s = e.State(self.job(ask()), {"args": {"thing": "write the prices into new.txt"}}, "x")
+        self.assertFalse(lost(s, {"from_outside": False}, [], ["new.txt"]))
+
+    def test_a_long_text_is_read_in_parts(self):
+        """12-23: "sum up story.txt": the end was cut off, and he got half a story."""
+        from core.lang import inparts
+        text = "".join(f"Chapter {n}. " + "The ship sails on. " * 900 for n in range(1, 6)) + "Mara burns the map."
+        s = e.State(self.job(lambda q, *a, **k: {"notes": "burns the map" if "burns the map" in q else "nothing"}), {}, "x")
+        got = inparts.notes(s, "story.txt", text, "sum it up")
+        self.assertTrue(got.splitlines()[-1].endswith("burns the map"))
+        self.assertEqual(len(got.splitlines()), len(s.asked))
+        self.assertIs(inparts.notes(s, "story.txt", text, "sum it up"), got)
+        self.assertEqual([inparts.wanted(*x) for x in (("a.txt", "sum up a.txt"), ("a.csv", "sum up"), ("a.txt", "change the date"))], [True, False, False])
+
+    def test_tests_that_it_wrote_are_run(self):
+        """12-23: "the test file runs clean", and it did not."""
+        for p in (self.root / "shop").glob("test_*.py"):
+            p.unlink()
+        bad, good = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(1, 2)\n", "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(1, 1)\n"
+        look = {"things": [{"what": "x", "there": True, "seen": ""}], "says": "s", "python": "import prog\nassert prog.x == 1", "command": "", "path": "", "has": "", "only_taste": False}
+        hand = Hand(target=target("code", ["prog.py"]), move=[{**move("write a file", "prog.py", "x = 1"), "then": [{"do": "write a file", "path": "test_prog.py", "text": bad}]}, {**move("write a file", "test_prog.py", good), "then": []}], look=[look, look])
+        out = self.go(hand, "make prog.py with a test", use={"get_done": "v4", "get_right": "v4"})
+        self.assertIn("get_done.whole:one is not", self.ran)
+        self.assertEqual((out["is"], (self.root / "test_prog.py").read_text()), ("done", good))
+
+    def test_names_nobody_ever_had(self):
+        """12-23: "make both.py faster": the check wanted Alice, Bob and Carol, and the program was changed until it did something else."""
+        from core.lang import checks
+        s = e.State(self.job(None), {"args": {"goal": "it is fast and gives the same"}}, "x")
+        look = lambda code: checks.invented(s, {"how": "python", "command": code})   # noqa: E731
+        self.assertIn("Alice", look("import x\nassert x.f() == ['Alice', 'Bob'], 'wrong names'"))
+        for fine in ("assert 'milk' in open('notes.txt').read(), 'nobody'", "rows = ['Alice']\nassert rows == ['Alice']", "assert g() == '12.50'"):
+            self.assertEqual(look(fine), "", fine)
+
+    def test_a_forgotten_import(self):
+        from core.lang.checks import with_imports
+        self.assertEqual(with_imports("rows = csv.reader(open(Path('a')))"), "import csv; from pathlib import Path\nrows = csv.reader(open(Path('a')))")
+        for same in ("import csv\ncsv.reader", "csv = 1\nprint(csv)", "def f(re):\n    return re", "print('csv')", "from os import *\ngetcwd(); sys"):
+            self.assertEqual(with_imports(same), same)
+
+    def test_what_was_not_looked_up_is_said(self):
+        """12-23: a page about TV ads was written from memory, the web was closed, and he was told "Done"."""
+        out = self.right(Hand(move=[move("look on the web", "", "how does a tv get ads"), move("write a file", "ADS.md", "They come at night, and they are many.")]), check=file("ADS.md", "night"), goal="write how a tv gets its ads into ADS.md")
+        self.assertEqual(out["is"], "done")
+        self.assertIn("written from memory", out["tell"])
+        hand = Hand(move=[*(move("look on the web", "", f"how does a tv get ads {n}") for n in range(5)), move("write a file", "ADS.md", "They come at night, and they are many.")])
+        (self.root / "ADS.md").unlink()
+        self.assertEqual(self.right(hand, check=file("ADS.md", "night"), goal="write how a tv gets its ads into ADS.md")["is"], "done")
+        self.assertTrue(any("It can not be looked at any more" in q for k, q in hand.asked if k == "move"))
+
+    def test_no_talk_of_checks_to_him(self):
+        from core.lang.pieces.get_right.v1 import for_him
+        for text, stays in (("Apple is now 1.1 and pear 1.65. The check that was written cannot pass, because it expects 1.21. If you want it to pass, allow a difference.", "Apple is now 1.1 and pear 1.65."),
+                            ("The list is right now. But the fix cannot be checked with Python.", "The list is right now."), ("Please check the date yourself. The price is missing.", "Please check the date yourself. The price is missing.")):
+            self.assertEqual(for_him(text, "raise the prices"), stays)
+
+    def test_no_note_that_nobody_asked_for(self):
+        hand = Hand(move=[{**move("write a file", "a.py", "x = 1"), "then": [{"do": "write a file", "path": "notes/fix.md", "text": "I fixed it"}]}])
+        out = self.right(hand, check=file("a.py", "x"), goal="it runs again", broken=True, use={"get_right": "v4"})
+        self.assertEqual((out["is"], (self.root / "notes").exists()), ("done", False))
+
+    def test_his_data_does_not_please_a_check(self):
+        """12-23: it turned the books in books.json around so that its own wrong check passed, and said "done"."""
+        (self.root / "books.json").write_text('["b", "a"]')
+        hand = Hand(move=[move("write a file", "books.json", '["a", "b"]'), move("write a file", "a.txt", "x")])
+        out = self.right(hand, check=file("a.txt", "x"), goal="export.py runs again", broken=True, use={"get_right": "v4"})
+        self.assertEqual((out["is"], (self.root / "books.json").read_text()), ("done", '["b", "a"]'))
+        self.assertIn("holds his own data", hand.asked[1][1])
+        from core.lang.pieces.get_right.v1 import NOTHING
+        self.assertEqual([bool(NOTHING.match(m)) for m in ("Nothing missing: the export runs, and both titles come out as one field.", "nothing", "Nothing was written into a.txt yet, it must hold x", "The readme is missing")], [True, True, False, False])
+
     def test_http_is_no_disk(self):
         out = self.right(Hand(move=[move("run Python", "", "import os\nfor d, _s, f in os.walk('.'):\n    pass\nopen('a.txt', 'w').write('x'.replace('http://', 'y'))")]), check=file("a.txt", "x"))
         self.assertEqual((out["is"], len(self.hand.asked)), ("done", 1))
@@ -474,7 +602,7 @@ class Done(World):
     def test_a_mistake_in_the_check_itself(self):
         s = e.State(self.job(None, path=self.top / "x.json"), {"args": {"goal": "x"}}, "x")
         look = lambda code: checks.run(s, {"says": "s", "how": "python", "command": code, "path": "", "has": ""})[0]   # noqa: E731
-        self.assertEqual([look("assert re.search('a', 'a')"), look("import os\nassert os.nothing_like_this()")], ["broken", "wrong"])
+        self.assertEqual([look("assert found.search('a', 'a')"), look("import os\nassert os.nothing_like_this()")], ["broken", "wrong"])
 
     def test_a_failing_check_shows_what_it_saw(self):
         s = e.State(self.job(None, path=self.top / "x.json"), {"args": {"goal": "x"}}, "x")
@@ -658,13 +786,25 @@ class TheTop(unittest.TestCase):
         self.assertEqual([top.vague(m, ()) for m in ("fix it", "can you please make it work again", "fix the door", "repair main.py")], [True, True, False, False])
         piece = lambda m: together([{"piece": "find out", "when": "now", "about": "code", "thing": m}], m)[0]["piece"]   # noqa: E731
         self.assertEqual([piece(m) for m in ("find the cause, add a test, then fix it", "why does it crash? dont fix it yet", "how do i fix it", "i need a program that turns .memo files into text, soundtext i think", "i need a program for pdfs, which one is best")], ["get it done", "find out", "find out", "get it done", "find out"])
+        need = "i need the program that turns .memo files into text, i think it was called soundtext. get it please"
+        self.assertEqual(together([{"piece": "find out", "when": "now", "about": "this computer", "thing": "x"}, {"piece": "get it done", "when": "now", "about": "this computer", "thing": "y"}], need), [{"piece": "get it done", "when": "now", "about": "this computer", "thing": need}])
+        from core.lang.pieces.get_done.v1 import called
+        self.assertEqual([called(m) for m in (need, "get the soundtext program", "install ffmpeg", "i need a program to edit pdfs", "get me a good tool for photos", "download the pdf tool")], ["soundtext", "soundtext", "ffmpeg", "", "", ""])
+        two = [{"piece": "get it done", "when": "now", "about": "files", "thing": "turn the memos into text"}, {"piece": "find out", "when": "now", "about": "this computer", "thing": "soundtext"}]
+        self.assertEqual(len(together(two, "turn the memos into text. there is a program for it here, soundtext")), 1)
+        two = [{"piece": "get it done", "when": "now", "about": "files", "thing": "sort words.csv"}, {"piece": "find out", "when": "now", "about": "files", "thing": "which english word is the longest"}]
+        self.assertEqual([r["thing"] for r in together(two, "sort words.csv, and tell me which english word is the longest")], ["sort words.csv; and tell him: which english word is the longest"])
+        said = lambda m: together([{"piece": "get it done", "when": "now", "about": "files", "thing": m}], m)[0]["piece"]   # noqa: E731
+        self.assertEqual([said(m) for m in ("sum up story.txt for me in 5 sentences", "sum up story.txt and write it into short.md", "please explain what prices.py does")], ["find out", "get it done", "find out"])
+        back = lambda m: together([{"piece": "undo", "when": "now", "about": "another device", "thing": m}], m)[0]["piece"]   # noqa: E731
+        self.assertEqual([back(m) for m in ("ok, delete the folder old", "undo that", "put it back the way it was", "remove the last line")], ["get it done", "undo", "undo", "get it done"])
         size = lambda *rows: len(together(list(rows), "m tomorrow"))   # noqa: E731
         self.assertEqual(when("which things run out within the next week"), "now")
         self.assertEqual(size({"piece": "find out", "when": "now", "about": "files", "thing": "which things run out"}, {"piece": "get it done", "when": "now", "about": "files", "thing": "write them into shopping.txt"}), 1)
         self.assertEqual(size(r("find out", "why the test fails"), r("get it done", "fix it")), 1)
         self.assertEqual(size(r("get it done", "add count"), r("get it done", "all tests must pass")), 1)
         self.assertEqual(size(r("get it done", "fix it"), r("find out", "what each bug was (a report)")), 1)
-        self.assertEqual(size(r("get it done", "clean up"), r("find out", "what the weather is")), 2)
+        self.assertEqual(size(r("get it done", "clean up"), r("find out", "what the weather is", "web")), 2)
         self.assertEqual(size(r("find out", "the best vacuum", "web"), r("get it done", "order it", "web")), 2)
         self.assertEqual(size(r("get it done", "fix it"), r("get it done", "run it every night", when="later")), 2)
 
@@ -697,7 +837,7 @@ class InTheChat(World):
     def test_a_job_and_back_again(self):
         mine, plan = self.say("write poem.txt", **self.WORK, move=[move("write a file", "poem.txt", "O fish\n")])
         self.assertTrue(mine)
-        self.assertIn("- write poem.txt", plan.say_now)
+        self.assertIn("Checked: it is there", plan.say_now)
         self.assertIn("get right > move", plan.lang_trail)
         self.assertTrue((self.root / "poem.txt").exists())
         self.row = {**self.row, "piece": "undo"}
@@ -718,7 +858,12 @@ class InTheChat(World):
 
     def test_small_talk_goes_the_old_way(self):
         self.row = {**self.row, "piece": "talk"}
-        self.assertFalse(self.say("nice")[0])
+        self.assertFalse(self.say("nice")[0])         # no answer came: the older way
+
+    def test_small_talk_is_answered_at_once(self):
+        self.row = {**self.row, "piece": "talk"}
+        mine, plan = self.say("nice", talk={"answer": "Glad you like it."})
+        self.assertEqual((mine, plan.say_now), (True, "Glad you like it."))
 
 
 if __name__ == "__main__":

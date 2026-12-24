@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import os
 import re
 import tempfile
+import uuid
 from pathlib import Path
 
 from .. import kinds
-from . import signs, tools
+from . import peek, signs, tools
 from .ask import RAW, B, T, o
 
 SHAPE = o(says=T, python=RAW, command={**RAW, "maxLength": 1500}, path={**RAW, "maxLength": 300}, has={**RAW, "maxLength": 200}, only_taste=B)
-HOW = ("The check: fill in ONE of python, command, path; the others stay \"\". - says: what it shows, one short sentence. "
+HOW = ("The check: fill in ONE of python, command, path; the others stay \"\". - says: one short sentence to the user, who knows no programs: what is so now in his files. Nothing about the check itself. "
        "- python: the lines of a small Python program themselves (not a file name, not \"python x.py\"). They look at the real result: open the files, import and use the project's code, run a program with subprocess; and they end with asserts (assert WHAT MUST BE TRUE, \"what is wrong\"). "
        "The app writes them to a file and runs them in the job's folder; imports from there work. The best check for how something behaves: what it does counts, not how it is written, and nothing the user did not ask for (an order, a first line, a wording). "
        "- command: one plain call of a program that is there already (the tests, the program itself); it is right when it ends without an error. - path: a file that must be there. "
@@ -24,6 +26,8 @@ def norm(check: dict) -> dict:
     """The form the model fills in -> how it is run. In place."""
     if "how" in check or not check:
         return check
+    if len(says := " ".join(str(check.get("says") or "").split())) > 40 and says[-60:] in " ".join(HOW.split()):      # our own words back
+        check["says"] = ""
     code = check.pop("python", "") or ""
     taste = check.pop("only_taste", False)
     check["how"] = "python" if len(code.strip()) > 12 else "command" if (check.get("command") or "").strip() else "file" if (check.get("path") or "").strip() else "user" if taste else ""
@@ -153,7 +157,8 @@ def plain(check: dict) -> str:
 
 def _holds(text: str, has: str) -> bool:
     flat = lambda t: " ".join(t.split()).lower()   # noqa: E731
-    return flat(has) in flat(text)
+    words_ = flat(has).split()                        # "apple pear plum 1.20 1.50 0.80": all there, in a table (12-23)
+    return flat(has) in flat(text) or len(words_) >= 4 and any(ch.isdigit() for ch in has) and all(re.search(rf"(?<!\w){re.escape(w.strip(',;|'))}(?!\w)", flat(text)) for w in words_ if w.strip(",;|"))
 
 
 def run(s, check: dict) -> tuple[str, str, dict | None]:
@@ -234,12 +239,26 @@ def run(s, check: dict) -> tuple[str, str, dict | None]:
 
 RUNNER = '''"""Runs a small program or a check. When it fails it also shows the values at that moment, so everybody sees what was compared (12-23: it looked at line 1 in place of line 2, and nobody could tell).
 Beside it lies a .steps file: what the first lines put into which name. Who mends a program must see what it saw (12-23: "len(digits) == 11" for a number of 12 digits, eight tries)."""
-import os, sys, traceback, types
+import os, subprocess, sys, traceback, types
 
 sys.path.insert(0, os.getcwd())
+for entry in sorted(os.scandir("."), key=lambda x: x.name)[:200]:      # "import report" finds shop/report.py as well (at the end: whatever has the same name comes first)
+    if entry.is_dir() and not entry.name.startswith((".", "_")) and any(n.endswith(".py") for n in os.listdir(entry.path)):
+        sys.path.append(os.path.abspath(entry.path))
 sys.dont_write_bytecode = True
+heard, talk = [], subprocess.Popen.communicate
+
+
+def listen(self, *more, **named):                     # a check that only reads what a program prints hides why it failed (12-23: "No module named fancytable" was never seen, and the program was rewritten without it)
+    out = talk(self, *more, **named)
+    if self.returncode and out[1]:
+        heard.append(f"{self.args} ended with {self.returncode} and said:\\n" + (out[1] if isinstance(out[1], str) else out[1].decode("utf-8", "replace")).strip()[-1500:])
+    return out
+
+
+subprocess.Popen.communicate = listen
 if os.name == "nt":                                   # Windows finds NAME.cmd only when a shell looks for it (12-23: a program that was there was "not found" by every check)
-    import shutil, subprocess
+    import shutil
     begin = subprocess.Popen.__init__
 
     def found(self, args, *more, **named):
@@ -305,6 +324,8 @@ finally:
         pass
 if not bad:
     sys.exit(0)
+for text in heard[-2:]:
+    print(text)
 print("The values then:")
 for name, value in list(names.items()):
     if not name.startswith("__") and not isinstance(value, HIDE):
@@ -313,14 +334,72 @@ sys.exit(1)
 '''
 
 
+KNOWN = set("csv json os sys re io glob math shutil sqlite3 subprocess tempfile zipfile time random hashlib itertools collections string pathlib unittest textwrap traceback statistics difflib html".split())
+
+
+def invented(s, check: dict) -> str:
+    """Words the check wants to see that stand nowhere: not in his files, not in what he said, not in data the check makes itself. (12-23: "make both.py faster": the check wanted the names Alice, Bob and Carol, which nobody ever had, and the program was changed until it did something else.)"""
+    if check.get("how") != "python":
+        return ""
+    try:
+        tree = ast.parse(check.get("command") or "")
+    except (SyntaxError, ValueError):
+        return ""
+    wants, own = [], []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assert):
+            wants += [n.value for c in ast.walk(node.test) if isinstance(c, ast.Compare) for n in ast.walk(c) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+    inside = {id(n) for a in ast.walk(tree) if isinstance(a, ast.Assert) for n in ast.walk(a)}
+    own = [str(n.value) for n in ast.walk(tree) if isinstance(n, ast.Constant) and id(n) not in inside]
+    words_ = lambda t: set(re.findall(r"[^\W\d_]{4,}", str(t).lower()))   # noqa: E731
+    asked = {w: words_(w) for w in wants if words_(w)}
+    if not asked:
+        return ""
+    known = words_(f"{s.job.d['wish']} {s.args.get('goal') or ''} {s.args.get('thing') or ''} {' '.join(own)} {' '.join(s.job.d['rules'])} " + " ".join(str(f.get("text")) for f in s.tray["facts"]) + " ".join(str(o_.get("said")) for o_ in s.d.get("output") or []))
+    room = 6_000_000
+    for p in sorted(s.job.root.rglob("*")) if s.job.root and s.job.root.is_dir() else []:
+        if p.is_file() and "__pycache__" not in p.parts and room > 0 and p.stat().st_size < 3_000_000:
+            room -= p.stat().st_size
+            known |= words_(p.name) | words_(peek.text(p))
+    known |= words_(" ".join((s.d.get("texts") or {}).values()))
+    gone = [w for w, parts in asked.items() if not parts & known]
+    return f"^the check wants {', '.join(repr(w[:40]) for w in gone[:4])}: that stands in none of his files and he did not say it. What must come out is worked out from his files, or it is what the program gave before the change" if gone else ""
+
+
+def with_imports(code: str) -> str:
+    """A program that uses csv and forgot "import csv": the app puts it in (12-23: "NameError: csv", and the whole look was done anew, 25 s)."""
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError):
+        return code
+    used = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+    have = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)} | {n.arg for n in ast.walk(tree) if isinstance(n, ast.arg)} | {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef))}
+    have |= {(a.asname or a.name).split(".")[0] for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+    if any(isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names) for n in ast.walk(tree)):
+        return code
+    lines = [f"import {m}" for m in sorted((used - have) & KNOWN)] + (["from pathlib import Path"] if "Path" in used - have else [])
+    if "datetime" in used - have:
+        lines.append("import datetime" if re.search(r"\bdatetime\.(?:datetime|date|timedelta|timezone)\b", code) else "from datetime import datetime")
+    if not lines or re.search(r"^from __future__", code, re.M):
+        return code
+    return "; ".join(lines) + "\n" + code
+
+
 def script(job, code: str, place=None) -> Path:
     """Python lines as a file of the app: no quoting, and the job's folder is where it looks for imports."""
     place = Path(place) if place else (job.path.parent if job and job.path else Path(tempfile.gettempdir())) / "scripts"
     place.mkdir(parents=True, exist_ok=True)
+    code = with_imports(code)
     file = place / f"check-{hashlib.sha1(code.encode('utf-8', 'replace')).hexdigest()[:10]}.py"
-    file.write_text(code + "\n", encoding="utf-8")
-    runner = place / "run_check.py"
-    runner.write_text(RUNNER, encoding="utf-8")
+    for path, text in ((file, code + "\n"), (place / "run_check.py", RUNNER)):
+        if not path.is_file() or path.read_text(encoding="utf-8", errors="replace") != text:      # never empty for a moment: a second program that started just then ran an empty file and "worked"
+            new = path.with_name(f"{path.name}.{uuid.uuid4().hex[:8]}")
+            new.write_text(text, encoding="utf-8")
+            try:
+                os.replace(new, path)
+            except PermissionError:                   # Windows: it is running right now
+                new.unlink(missing_ok=True)
+                path.write_text(text, encoding="utf-8")
     return file
 
 

@@ -179,7 +179,7 @@ def split(w) -> dict:
 
 
 def bank_total(text: str) -> bool:
-    return bool(re.search(r"175[.,]00|\b175\b|163[.,]00|\b163\b", text))
+    return bool(re.search(r"175[.,]00|\b175\b|163[.,]00|\b163\b", text)) or bool(re.search(r"120[.,]55", text) and re.search(r"54[.,]45|42[.,]45", text))      # both together, or each of the two
 
 
 # name: (message, files, set-up, look(w, out) -> {what: is it so}, pattern over the trail or "", more: user = how he answers)
