@@ -563,7 +563,7 @@ def move(s):
         d["queue"] = []
     web = d["visits"].get("look_up", 0) < LOOKUPS and not places.source(s.job, "web").ready()
     web_said = []                                     # 12-23: with the web closed it wanted to look things up 25 times, 7 minutes
-    if d.get("unfound") or not web:
+    if d.get("unfound"):                              # only when it did look: said without that, it wrote "rate not certain" into an invoice (12-23)
         web_said = ["The web: " + (f"nothing was found for {'; '.join(d['unfound'][-2:])}. " if d.get("unfound") else "") + ("" if web else "It can not be looked at any more. Go on with what is known; what is not certain is marked as not certain in the result.")]
     shown = Many(files(s))
     known = how.EXACT and all_seen(s)

@@ -121,6 +121,8 @@ def asks(s):
     if not re.match(r"^\W*(?:go on|done|ok|yes|continue|ready|weiter)\W*$", said, re.I):
         s.tray["notes"].append(f"The user said about \"{need['what'][:120]}\": {said[:500]}")
         s.job.d["rules"].append(said[:500])
+    elif need["what"].rstrip().endswith("?"):         # a question, and he only says "go on": it is left to us, and not asked again (12-23: four times "what is the rate per hour", then "not done")
+        s.job.d["rules"].append(f"Asked \"{need['what'][:200]}\" he only said go on: decide it yourself. Take the most likely from his files (a similar case, the example), write it in as a real value, and tell him what was taken and that he can change it. Do not ask that again")
     return "go on", said
 
 

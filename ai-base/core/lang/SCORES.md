@@ -16,7 +16,7 @@ Real model (Ornith 35B Q4) on the PC. One piece changed at a time.
 | v2 | thinks only after a setback | about 5 s a move; the first gate runs |
 | v3 | one answer brings a change and all that belongs to it | fewer questions; whole programs stood in the wrong field |
 | **v4** (active) | v3 + a form of its own for each kind of move | with get_done v4: 24 of 25 and 22 of 22 fresh jobs |
-| v5 | v4, the first look without a think | not measured yet |
+| v5 | v4, the first look without a think | 24 of 25 fresh jobs, 106 s on average (v4 in the morning: 24 of 25, 118 s): no clear gain, v4 stays |
 
 ## Get it done
 | version | what | result |
