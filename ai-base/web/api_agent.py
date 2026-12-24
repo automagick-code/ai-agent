@@ -228,6 +228,8 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
                 yield {"type": "tool", "name": "workings", "detail": f"what ran: {plan.lang_trail.count(chr(10)) + 1} steps", "ok": True, "result": plan.lang_trail}
             if plan.say_now:                          # the app answers by itself: the plan to look at, or a question before it
                 yield {"type": "content", "text": plan.say_now}
+                if getattr(plan, "lang_pick", None):  # an answer that can be picked: buttons in the chat
+                    yield {"type": "pick", "choices": plan.lang_pick}
                 keep(plan.say_now)
                 return
         inbox = steer.open_for(chat_id)

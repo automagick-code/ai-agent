@@ -207,7 +207,15 @@ function askCard(m) {
   return card;
 }
 
-const extra = { ask: askCard, changed: changedLine };
+/** The app waits for an answer that can be picked: a small card with a button for each. Typing something else works too. */
+function pickCard(m) {
+  const say = (word) => () => { if (busy) return; delete m.pick; $("input").value = word; send(); };
+  const yes = m.pick.join() === "yes,no";
+  return h("div", { class: "ask-card" }, ...m.pick.map((word, i) =>
+    h("button", { type: "button", class: i ? "btn small" : "btn primary small", onclick: say(word) }, yes ? (i ? "Deny" : "Allow") : word)));
+}
+
+const extra = { ask: askCard, changed: changedLine, pick: pickCard };
 
 function renderMessages() {
   const box = $("messages");
@@ -242,6 +250,7 @@ async function send() {
   if (!text || !ready) return;
   if (!active()) newChat();
   const c = active();
+  for (const m of c.messages) delete m.pick;          // a question is answered once
   c.messages.push({ role: "user", content: text, time: Date.now() });
   if (c.title === "New chat") c.title = text.slice(0, 40);
   saveChats();
@@ -297,6 +306,7 @@ async function send() {
       if (ev.type === "status") { show(ev.text, true); continue; }
       if (ev.type === "usage") { showUsage(ev); if (ev.tps) reply.tps = ev.tps; continue; }
       if (ev.type === "approve") reply.ask = ev;
+      else if (ev.type === "pick") reply.pick = ev.choices;
       else if (ev.type === "changed") reply.changed = ev;
       else if (ev.type === "finish" && ev.reason === "length") reply.error = "Stopped: the context is full. Type continue.";
       else if (ev.type === "error") reply.error = ev.message;

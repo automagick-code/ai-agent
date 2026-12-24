@@ -8,6 +8,7 @@ and whoever calls a piece must have a line for all five: check() refuses a table
 The model never chooses the next step. Everything a job knows is plain data, saved after every step: a job that was killed goes on where it was."""
 from __future__ import annotations
 
+import copy
 import hashlib
 import importlib
 import json
@@ -67,7 +68,8 @@ def active() -> dict:
 
 def load(name: str, use: dict | None = None):
     """The module of a piece: NAME, WHAT, WHY, table()."""
-    version = (use or {}).get(name) or active().get(name) or "v1"
+    name, _, fixed = name.partition("@")              # "use_tool@v2": this table needs exactly that version
+    version = fixed or (use or {}).get(name) or active().get(name) or "v1"
     if version not in versions(name):
         raise ValueError(f"there is no version {version} of the piece {name}")
     return importlib.import_module(f"{__package__}.pieces.{name}.{version}")
@@ -84,7 +86,7 @@ def check(loop: Loop, known=None) -> list[str]:
     for name, s in loop.steps.items():
         if s.who != "piece":
             continue
-        if s.piece not in known:
+        if s.piece.partition("@")[0] not in known:
             bad.append(f"{name}: there is no piece {s.piece}")
         bad += [f"{name}: nobody says what happens when {s.piece} ends with \"{o}\"" for o in OUTCOMES if o not in s.ways]
         bad += [f"{name}: a piece can not end with \"{o}\"" for o in s.ways if o not in OUTCOMES]
@@ -188,9 +190,10 @@ class State:
         from . import ask
         return ask.ask(self, question, shape, system, think, ok, tokens)
 
-    def ask_user(self, question: str, choices=(), why: str = "") -> str:
-        """His answer. Not there yet: the job stops here (Waiting) and goes on at this step with it. The same question is never put twice."""
-        key = hashlib.sha1(question.encode("utf-8")).hexdigest()[:12]
+    def ask_user(self, question: str, choices=(), why: str = "", exact: str = "") -> str:
+        """His answer. Not there yet: the job stops here (Waiting) and goes on at this step with it. The same question is never put twice.
+        exact: what the question is about, whole, when he sees only a part of it: his yes to one long command is no yes to another that begins the same."""
+        key = self.key(question, exact)
         said = self.job.d["answers"].get(key)
         if said is None and self.job.user:
             said = self.job.user(question, list(choices))
@@ -199,6 +202,15 @@ class State:
         if said is None:
             raise Waiting(key, question, choices, why)
         return str(said)
+
+
+    @staticmethod
+    def key(question: str, exact: str = "") -> str:
+        return hashlib.sha1((question + (f"\0{exact}" if exact else "")).encode("utf-8", "replace")).hexdigest()[:12]
+
+    def forget(self, question: str, exact: str = "") -> None:
+        """His answer was meant for once: the next time he is asked again."""
+        self.job.d["answers"].pop(self.key(question, exact), None)
 
 
 def walk(job: Job, name: str, args: dict, d: dict, path: str = "") -> dict:
@@ -212,7 +224,7 @@ def walk(job: Job, name: str, args: dict, d: dict, path: str = "") -> dict:
     if not d.get("args"):
         d["args"] = args
     loop = load(name, job.use).table()
-    d["piece"], s = name, State(job, d, path)
+    d["piece"], s = name.partition("@")[0], State(job, d, path)
     at, limit = d.get("at") or loop.start, old.longest(loop) + len(loop.steps) + 5
     while at != END:
         if job.stopped():
@@ -232,6 +244,7 @@ def walk(job: Job, name: str, args: dict, d: dict, path: str = "") -> dict:
                 continue
             d["visits"][key] = d["visits"].get(key, 0) + 1
         s.asked, t0, item = [], time.monotonic(), s.item()
+        before = None if step.who == "piece" else copy.deepcopy({k: v for k, v in d.items() if k not in ("subs", "trace")})
         d["at"] = at
         job.on_step(path, step.does)
         try:
@@ -249,11 +262,11 @@ def walk(job: Job, name: str, args: dict, d: dict, path: str = "") -> dict:
             else:
                 outcome, note = step.run(s)
         except Waiting:
-            if step.who != "piece":
-                d["visits"][key] -= 1                 # it was not used up: the same step again, with the answer
+            _as_before(d, before, key)                # it was not used up: the same step again, from its start, with the answer
             job.save()
             raise
         except Stopped:
+            _as_before(d, before, key)                # 12-24: stopped in the middle of a step that may run once: going on, it was left out
             job.save()
             raise
         except Exception as exc:                      # a fault in a step is a way like any other
@@ -270,10 +283,21 @@ def walk(job: Job, name: str, args: dict, d: dict, path: str = "") -> dict:
     return d["out"]
 
 
+def _as_before(d: dict, before: dict | None, key: str) -> None:
+    """A step that was broken off begins again: what it had taken out of its notes or counted up is as before. What it wrote down new stays (way_out: "counted")."""
+    if before is not None:
+        d.update(before)
+        d["visits"][key] -= 1
+
+
 def run(job: Job, name: str, args: dict) -> dict:
     """A whole job: its outcome, or {"is": "waiting", question, choices, key} when only the user can say how it goes on (answer() and run() again)."""
     job.d["state"] = "running"
     job.d.pop("waiting", None)
+    if job.box is not None and hasattr(job.box, "cards"):
+        from . import finders
+        finders.ready(job)                            # 12-24: a job killed in the middle of a count went on without its tools, and noted "this did not work"
+    job.d["silent"] = 0                               # going on later: the model that was gone may be there again
     try:
         out = walk(job, name, args, job.d["root"])
     except Waiting as w:

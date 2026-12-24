@@ -28,8 +28,18 @@ def clean(shape):
 def fit(answer, shape: dict):
     """The answer in exactly the asked form: wrong kinds go, too long lists are cut. None = nothing usable."""
     kind = shape.get("type")
-    if "enum" in shape:
-        return answer if answer in shape["enum"] else None
+    if "enum" in shape:                               # "Answer." or "SUM": it is clear what is meant
+        plain = lambda x: str(x).strip(" .\"'`\n").lower()   # noqa: E731
+        return answer if answer in shape["enum"] else next((x for x in shape["enum"] if plain(x) == plain(answer)), None) if isinstance(answer, str) else None
+    if isinstance(answer, str) and (kind == "object" or kind == "array" and answer.lstrip()[:1] == "["):      # the form inside of a text
+        try:
+            answer = json.loads(re.sub(r"^\s*```(?:json)?|```\s*$", "", answer))
+        except ValueError:
+            return None
+    if kind == "object" and isinstance(answer, list) and len(answer) == 1:
+        answer = answer[0]
+    if kind == "array" and not isinstance(answer, list) and answer not in (None, ""):
+        answer = [answer]
     if kind == "object":
         if not isinstance(answer, dict):
             return None
@@ -39,9 +49,11 @@ def fit(answer, shape: dict):
     if kind == "array":
         return [v for x in answer if (v := fit(x, shape["items"])) is not None][:shape.get("maxItems", 100)] if isinstance(answer, list) else None
     if kind == "integer":
+        if isinstance(answer, float) and answer.is_integer() or isinstance(answer, str) and re.fullmatch(r"\s*-?\d{1,9}\s*", answer):
+            answer = int(answer)
         return answer if isinstance(answer, int) and not isinstance(answer, bool) else None
     if kind == "boolean":
-        return answer if isinstance(answer, bool) else None
+        return answer if isinstance(answer, bool) else {"true": True, "yes": True, "false": False, "no": False}.get(answer.strip().lower()) if isinstance(answer, str) else None
     if not isinstance(answer, str):
         return None
     return answer if shape.get("raw") else " ".join(answer.split())[:4000]
@@ -110,6 +122,9 @@ def _same(a, b) -> bool:
     return json.dumps(a, sort_keys=True, ensure_ascii=False).lower() == json.dumps(b, sort_keys=True, ensure_ascii=False).lower()
 
 
+GONE = "The model does not answer. Is it loaded (App page)? Say \"go on\" when it is."
+
+
 def ask(s, question, shape: dict, system: str = "", think: bool = False, ok=None, tokens: int = 0) -> dict:
     """ok(answer) -> "" or what is wrong with it."""
     job, share, extra, refused, waited, tries, asked, guesses = s.job, 1.0, "", [], 0.0, 0, 0, 0
@@ -137,13 +152,14 @@ def ask(s, question, shape: dict, system: str = "", think: bool = False, ok=None
                 asked += 1
                 if asked > 2:
                     break
-                s.ask_user("The model does not answer. Is it loaded (App page)? Say \"go on\" when it is.")
+                s.ask_user(GONE, ["go on"])
                 waited = 0.0                          # his answer is used once; still nothing after that: this question stays without an answer
                 continue
             share = share / 2 if kind == "long" else share
             extra = "" if kind == "long" else "\n- Keep it short: only the most important."
             think = False if kind == "cut" and tries == 2 else think
             continue
+        s.forget(GONE)                                # it is there again: when it is gone another time, he is asked another time
         s.asked.append({"question": text, "answer": got, "s": round(time.monotonic() - t0, 1)})
         good = fit(got, shape)
         if not good or (set(shape.get("required") or ()) - set(good) and not any(good.values())):

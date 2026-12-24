@@ -51,11 +51,46 @@ def choose(command: str, wanted: str = "auto") -> str:
     """powershell or cmd. Auto looks at how the command is written, so both ways of writing work."""
     if wanted in ("powershell", "cmd"):
         return wanted
-    return "cmd" if _CMD.search(command) and not _PS.search(command) else "powershell"
+    if _CMD.search(command) and not _PS.search(command):
+        joined = re.sub(r"\"[^\"\n]*\"|'[^'\n]*'", "", command)
+        plain = not _CMD.search(re.sub(r"&&|\|\|", " ", command))      # only && or || made it look like cmd
+        mixed = "&&" in joined and "||" in joined
+        if plain and not mixed and (";" in joined or re.match(r"\s*[^\s;&|]+\.ps1\b", joined, re.I)):      # 12-24: "python box.py add Tom 2.50; python box.py sum || exit 0": for cmd the ; belongs to 2.50. And cmd opens a .ps1 in the editor in place of running it
+            return "powershell"
+        return "cmd"
+    return "powershell"
+
+
+def _split(command: str, sign: str) -> list[str]:
+    """Divided at this sign, but not inside quotes or brackets."""
+    out, quote, deep, start, i = [], "", 0, 0, 0
+    while i < len(command):
+        c = command[i]
+        if quote:
+            quote = "" if c == quote else quote
+        elif c in "'\"":
+            quote = c
+        elif c in "({[":
+            deep += 1
+        elif c in ")}]":
+            deep -= 1
+        elif not deep and command.startswith(sign, i):
+            out.append(command[start:i])
+            i, start = i + len(sign) - 1, i + len(sign)
+        i += 1
+    return [*out, command[start:]]
 
 
 def _and(command: str) -> str:
-    """a && b, for Windows' own PowerShell 5, which does not know it."""
+    """a && b, a || b, for Windows' own PowerShell 5, which does not know them. What stands behind a ; runs in any case."""
+    rows = _split(command, ";")
+    if len(rows) > 1 and ("&&" in command or "||" in command):
+        return "; ".join(_and(r) for r in rows if r.strip())
+    if len(ors := _split(command, "||")) > 1 and "&&" not in command:
+        out = ors.pop().strip()
+        while ors:
+            out = f"{ors.pop().strip()}; if (-not $?) {{ {out} }}"
+        return out
     parts, quote, start, i = [], "", 0, 0
     while i < len(command):
         c = command[i]

@@ -257,6 +257,16 @@ def listen(self, *more, **named):                     # a check that only reads 
 
 
 subprocess.Popen.communicate = listen
+import glob
+if glob.glob(os.path.join(os.path.dirname(sys.executable), "python*._pth")):      # the portable Python does not find the files beside a program
+    start = subprocess.Popen.__init__
+    HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "run_here.py")
+
+    def beside(self, args, *more, **named):
+        if isinstance(args, (list, tuple)) and len(args) > 1 and "python" in os.path.basename(str(args[0])).lower() and str(args[1]).lower().endswith(".py"):
+            args = [args[0], HERE, *args[1:]]
+        start(self, args, *more, **named)
+    subprocess.Popen.__init__ = beside
 if os.name == "nt":                                   # Windows finds NAME.cmd only when a shell looks for it (12-23: a program that was there was "not found" by every check)
     import shutil
     begin = subprocess.Popen.__init__
@@ -266,8 +276,38 @@ if os.name == "nt":                                   # Windows finds NAME.cmd o
             args = [shutil.which(str(args[0])), *args[1:]]
         begin(self, args, *more, **named)
     subprocess.Popen.__init__ = found
+PROJECT, first = os.getcwd(), subprocess.Popen.__init__
+
+
+def at_home(self, args, *more, **named):              # a check starts "main.py" with its own folder of samples as cwd: the program stands in the project (12-24: five right changes were thrown away for that)
+    where = named.get("cwd")
+    if where and isinstance(args, (list, tuple)) and len(args) > 1:
+        args = list(args)
+        for i in (0, 1):
+            a = str(args[i])
+            if a.lower().endswith((".py", ".js", ".ps1", ".bat", ".cmd")) and not os.path.isabs(a) and not os.path.exists(os.path.join(str(where), a)) and os.path.isfile(os.path.join(PROJECT, a)):
+                args[i] = os.path.join(PROJECT, a)
+    first(self, args, *more, **named)
+
+
+subprocess.Popen.__init__ = at_home
 path = sys.argv[1]
-names = {"__name__": "__main__", "__file__": path}
+sys.argv = [path]                                     # unittest.main() reads it: the path was taken for the name of a test
+me = types.ModuleType("__main__")
+sys.modules["__main__"] = me
+names = me.__dict__
+names["__file__"] = path
+import unittest
+ran, main_ = [], unittest.main
+
+
+class Main(main_):
+    def __init__(self, *more, **named):
+        ran.append(1)
+        super().__init__(*more, **named)
+
+
+unittest.main = Main
 steps, last, events = [], {}, [0]
 HIDE = (types.ModuleType, types.FunctionType, types.BuiltinFunctionType, type)
 
@@ -308,6 +348,8 @@ try:
         code = compile(f.read(), path, "exec")
     sys.settrace(look)
     exec(code, names)
+    if not ran and any(isinstance(v, type) and issubclass(v, unittest.TestCase) and v.__module__ == "__main__" for v in list(names.values())):      # tests that nobody starts show nothing
+        unittest.main()
     bad = False
 except SystemExit as exc:
     bad = exc.code not in (None, 0)
@@ -391,7 +433,7 @@ def script(job, code: str, place=None) -> Path:
     place.mkdir(parents=True, exist_ok=True)
     code = with_imports(code)
     file = place / f"check-{hashlib.sha1(code.encode('utf-8', 'replace')).hexdigest()[:10]}.py"
-    for path, text in ((file, code + "\n"), (place / "run_check.py", RUNNER)):
+    for path, text in ((file, code + "\n"), (place / "run_check.py", RUNNER), (place / "run_here.py", Path(__file__).with_name("run_here.py").read_text(encoding="utf-8"))):
         if not path.is_file() or path.read_text(encoding="utf-8", errors="replace") != text:      # never empty for a moment: a second program that started just then ran an empty file and "worked"
             new = path.with_name(f"{path.name}.{uuid.uuid4().hex[:8]}")
             new.write_text(text, encoding="utf-8")

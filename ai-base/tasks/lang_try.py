@@ -166,5 +166,18 @@ def run(app, out: Path, part: str = "tools", only=(), stop=lambda: False, use=No
     if part in ("fresh", "fresh2", "fresh3", "gate"):
         lang_gate.play(app, ask, out, only, stop, use, {"fresh": lang_fresh.JOBS, "fresh2": lang_fresh2.JOBS, "fresh3": lang_fresh3.JOBS}.get(part), "The gate, real model" if part == "gate" else f"Jobs it was never tuned on ({part})", times)
         return
+    if part in ("sort", "plan", "code", "code_both", "saved"):           # his design, each part with its own jobs
+        import importlib
+        own = importlib.import_module(f"tasks.lang_{part.partition('_')[0]}")
+        own.run(app, ask, out, only, stop, use, times, *(["both"] if part == "code_both" else [True] if part == "code" else []))
+        return
+    if part in ("old", "new"):
+        from tasks import lang_old
+        lang_old.play(app, out, only, stop, part)
+        return
+    if part == "saved":
+        from tasks import lang_saved
+        lang_saved.play(app, ask, out, only, stop, use, times)
+        return
     from tasks import lang_chat
     {"tools": try_tools, "find": try_find, "chat": lang_chat.play}[part](app, ask, out, only, stop, use)

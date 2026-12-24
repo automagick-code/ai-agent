@@ -11,6 +11,8 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from . import workflows
+
 log = logging.getLogger(__name__)
 _lock = threading.RLock()
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -213,6 +215,39 @@ def toast(title: str, text: str) -> None:
 
 
 # ---------- running ----------
+def _set(base, number: int, **what) -> None:
+    with _lock:
+        d = _load(base)
+        for e in d["rows"]:
+            if e.get("id") == number:
+                e.update(what)
+        _save(base, d)
+
+
+def _workflow(base, e: dict, want: dict, work, late: str) -> str:
+    """A saved workflow whose time has come. Never two of the same at once; failed 3 times in a row: its timer stops, and he hears of it."""
+    name = want["name"]
+    why = workflows.busy(base, name)
+    if why:
+        run = workflows.running(base, name).get("id")
+        if e.get("told") == run:                      # he knows already
+            return ""
+        _set(base, e.get("id"), told=run)
+        text = f"I did not start it a second time: {why}."
+        tell(base, e["chat"], f"{late}**{name}** (from the clock)\n\n{text}", name[:60])
+        return text
+    before = workflows.last(base, name)
+    text = work(e["chat"], workflows.order(name, {**(want.get("blanks") or {}), **(e.get("blanks") or {})}))[0]
+    now = workflows.last(base, name)
+    if now != before and e.get("kind") != "once" and now.get("is") in ("right", "wrong"):
+        bad = 0 if now["is"] == "right" else int(e.get("bad") or 0) + 1
+        _set(base, e.get("id"), bad=bad)
+        if bad >= workflows.FAILS and drop(base, e.get("id")):
+            text += f"\n\nThis did not work {bad} times in a row, so I took it off the clock. When it is put right, say when it shall run again."
+    tell(base, e["chat"], f"{late}**{name}** (from the clock)\n\n{text}", name[:60])
+    return text
+
+
 def ring(base, e: dict, work, is_so) -> str:
     """One entry whose time has come. work(chat, message) -> (text, waits) runs it as if he had written it now; is_so(what must be so, text) -> bool. Returns what he was told, "" = nothing."""
     late = f"(This was due {e['late']} minutes ago; the app was not running.) " if e.get("late") else ""
@@ -228,6 +263,9 @@ def ring(base, e: dict, work, is_so) -> str:
             if e["do"] == "remind":
                 tell(base, e["chat"], f"It is so: {e['only_if']}\n\n{text}", "It happened")
                 return text
+        want = workflows.called(base, e["what"])      # "run the weekly report, every monday": a timer on a workflow is all there is to it
+        if want:
+            return _workflow(base, e, want, work, late)
         text = work(e["chat"], e["what"])[0]
     except Exception as exc:
         text = f"It did not work: {type(exc).__name__}: {str(exc)[:300]}"
@@ -237,6 +275,11 @@ def ring(base, e: dict, work, is_so) -> str:
 
 def loop(app, work, is_so, wake=lambda app: None, every: float = 15) -> None:
     """The app's own thread. One thing after the other: there is one model."""
+    try:
+        for r in workflows.cut_off(app.base):
+            tell(app.base, r.get("chat") or "", f"**{r['name']}** was cut off in the middle, because the app was closed. Say **run {r['name']}** to go on: what can not be done twice is not done twice.", r["name"][:60])
+    except Exception:                                 # a fault in one entry never stops the clock
+        log.exception("clock")
     while True:
         time.sleep(every)
         try:

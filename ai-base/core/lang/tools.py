@@ -39,6 +39,17 @@ def house() -> list[str]:
     return out
 
 
+PORTABLE = any(Path(sys.executable).parent.glob("python*._pth"))
+STARTS = re.compile(r"((?:^|[;&|\n(]|\bthen\b)\s*(?:&\s*)?(?:python3?|py)(?:\.exe)?\s+)(?=(?:\"[^\"\n]+\.pyw?\"|'[^'\n]+\.pyw?'|[^\s\"';|&-][^\s\"';|&]*\.pyw?)(?:\s|$|[;&|)]))", re.I)
+
+
+def beside(command: str) -> str:
+    """python main.py -> the same, started so that it finds the files beside it (run_here.py)."""
+    if "run_check.py" in command or "run_here.py" in command:
+        return command
+    return STARTS.sub(lambda m: f'{m[1]}"{Path(__file__).with_name("run_here.py")}" ', command)
+
+
 SKIP = {"__pycache__", ".git", "node_modules", ".venv", "venv", ".mypy_cache", ".pytest_cache"}
 
 
@@ -166,6 +177,20 @@ def no_script(command: str, folder) -> str:
     """The script this command starts, when it does not exist (12-23: "python save.py", three times, and nobody had written it)."""
     m = re.match(r"\s*(?:&\s*)?(?:python3?|py|node)(?:\.exe)?\s+[\"']?([^\s\"']+\.(?:py|js))\b", str(command or ""), re.I)
     return m[1] if m and folder and not (Path(folder) / m[1]).exists() else ""
+
+
+class Once:
+    """The settings, for one call he said yes to himself: what is switched off or asks first is open for exactly this call. What he locked, and what is never allowed, stays shut."""
+
+    def __init__(self, real) -> None:
+        self.real = real
+
+    def __call__(self, id_: str):
+        value = self.real(id_)
+        return "yes" if str(id_).startswith(("do.", "file.", "tool.")) and value in ("no", "ask", "think", "later", "off") else value
+
+    def __getattr__(self, name):
+        return getattr(self.real, name)
 
 
 class Answer:
@@ -301,12 +326,26 @@ class Box:
                 asks = {"summary": "May I stop this program? I did not start it" + self.who(line), "detail": line}      # somebody may be working with it: always his word
         return asks
 
+    def call_once(self, card: dict, args: dict, quiet: float = 0) -> Answer:
+        """A call his settings do not allow, after his own yes to exactly this one."""
+        access = getattr(self.desk, "access", None)
+        if access is None:
+            return self.call(card, args, quiet)
+        real = access.opt
+        access.opt = Once(real)
+        try:
+            return self.call(card, args, quiet)
+        finally:
+            access.opt = real
+
     def call(self, card: dict, args: dict, quiet: float = 0) -> Answer:
         name, real = self.as_call(card, args)
         asked = real
         if name == "run_command":                     # a file changed twice in one second would run in its old form from Python's own copy
             asked = dict(real)
             real["command"] = self.as_file(real.get("command"))
+            if PORTABLE:
+                real["command"] = beside(str(real["command"] or ""))
             real["env"] = {"PYTHONDONTWRITEBYTECODE": "1", **(real.get("env") or {})}
         t0 = time.monotonic()
         watcher = patience.Patience(quiet or self.quiet or patience.QUIET, self.asks or patience.ASKS, stopped=self.stopped, say=self.say, look=self.look)
@@ -334,6 +373,8 @@ class Box:
     @staticmethod
     def news(card: dict, name: str, args: dict, text: str) -> bool:
         """It did its work, and what it says is not nice: a failed test is a result, not a broken tool."""
+        if re.search(r"\bRan 0 tests in|NO TESTS RAN|no tests ran|collected 0 items", text):
+            return False                              # nothing was tested: that is no result (12-24: called from the wrong folder, "ended well")
         if card.get("news") and re.search(card["news"], text, re.I | re.S):
             return True
         if name == "run_command" and harmless(name, args, text):

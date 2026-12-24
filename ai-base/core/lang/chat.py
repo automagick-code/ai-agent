@@ -11,14 +11,22 @@ from agent_memory import db
 
 from .. import live
 from . import app as lang_app
-from . import clock, engine, tools, top
+from . import clock, engine, tools, top, workflows
 
 _PATH = re.compile(r"(?<![A-Za-z])[A-Za-z]:[\\/][^\s\"'<>|*?,;]*|(?<![\w:])/(?:[\w.\-]+/)*[\w.\-]+")
 KEEP = 40                                             # finished jobs kept for reading
 
 
 def on(plan) -> bool:
-    return bool(plan.opt("lang.way") == "new" and plan.chat and getattr(plan, "desk", None))
+    return bool(plan.opt("lang.way") in ("new", "mine") and plan.chat and getattr(plan, "desk", None))
+
+
+def sorter(plan):
+    """Who sorts a message to the pieces: the two of the new way, or all of his design."""
+    if plan.opt("lang.way") == "mine":
+        from . import sort
+        return sort
+    return top
 
 
 def folder(plan, message: str) -> Path:
@@ -89,6 +97,8 @@ def drop(plan) -> str:
         return ""
     _set(plan, "waits", "")
     job = engine.Job(None, path=Path(waits))
+    if job.d.get("workflow"):
+        workflows.give_up(plan.base, job.d["workflow"]["name"])
     done = [x["what"] for x in job.tray["did"] if x.get("ok")]
     return "Stopped. The job does not go on." + (f" Done so far: {'; '.join(done)}. Say undo that to take it back." if done else " Nothing was changed.")
 
@@ -133,29 +143,55 @@ def begin(plan, message: str) -> bool:
     """True = plan.say_now holds the reply. False = not its business."""
     home = Path(plan.base) / "config" / "lang"
     waits = _get(plan, "waits", "")
-    if not waits and (said := on_the_clock(plan, message)):
+    want = workflows.called(plan.base, message)
+    if waits and want and not want["there"]:          # the clock may not answer a question that was put to him
+        plan.say_now = "I did not start it: in this chat a question still waits for your answer."
+        return True
+    if not waits and (said := workflows.talk(plan.base, message) or on_the_clock(plan, message)):
         plan.say_now = said
         return True
     if waits and Path(waits).is_file():
         job = _job(plan, Path(waits))
         engine.answer(job, message)
-        _finish(plan, job, top.run(job, job.d["message"]))
+        _finish(plan, job, workflows.run(job, job.d["workflow"]) if job.d.get("workflow") else sorter(plan).run(job, job.d["message"]))
         return True
     earlier = _get(plan, "earlier", [])
     home.mkdir(parents=True, exist_ok=True)
     job = _job(plan, home / f"{re.sub(r'[^A-Za-z0-9_-]', '', plan.chat)[:40]}-{time.strftime('%m%d%H%M%S')}{time.time_ns() // 1000 % 1000000:06d}.json", folder(plan, message), message)
+    if want:
+        place = workflows.get(plan.base, want["name"]).get("folder") or ""
+        if place and Path(place).is_dir():
+            job.d["folder"], job.root = place, Path(place)
+        job.d["message"], job.d["chat"], job.d["workflow"] = message, plan.chat, want
+        job.d["point"] = tools.checkpoint(job.box, f"job {time.strftime('%m%d%H%M%S')}")
+        job.save()
+        _finish(plan, job, workflows.run(job, want))
+        return True
+    name = workflows.wants_keep(message)
+    if name is not None:
+        last = next((engine.Job(None, path=Path(e["job"])) for e in reversed(earlier) if e.get("job") and Path(e["job"]).is_file()), None)
+        try:
+            if not last:
+                raise ValueError("there is no planned job in this chat that could be kept")
+            job.root = Path(last.d["folder"]) if last.d.get("folder") else None
+            name = workflows.keep(plan.base, last.d["plans"], name, s=engine.State(job, job.d["root"], "keep"), message=last.d.get("message") or "")
+            plan.say_now = f"It is kept.\n\n{workflows.show(workflows.get(plan.base, name))}\n\nSay **run {name}** to do it again, or **run {name} every Monday at 9** to put it on the clock."
+        except ValueError as exc:
+            plan.say_now = f"I could not keep that: {exc}."
+        job.path.unlink(missing_ok=True)
+        return True
     here = [e["wish"] for e in earlier if e.get("folder") and e["folder"] == job.d.get("folder") and not e.get("undone")][-3:]
     job.d["before"] = here                            # what he said before still holds (12-23: "dont mention the money", and two messages later it stood in the shorter version)
     job.d["told"] = [{"wish": e["wish"], "text": e["text"].split("\n\n**Sources")[0]} for e in earlier[-3:] if e.get("text") and not e.get("undone") and _POINTS.search(message)]
     job.d["message"], job.d["clock"], job.d["chat"] = message, True, plan.chat
-    plan_ = top.rows(job, message, [f"- He asked: {e['wish'][:300]}\n  What came out: {e['text'][:400]}" for e in earlier[-2:]])
+    plan_ = sorter(plan).rows(job, message, [f"- He asked: {e['wish'][:300]}\n  What came out: {e['text'][:400]}" for e in earlier[-2:]])
     kinds = [r["piece"] for r in plan_]
     if "undo" in kinds and len(kinds) == 1:
         plan.say_now = _undo(plan, job, earlier)
         if not plan.say_now and earlier:
             plan.say_now = "There is nothing to undo: nothing was changed in this chat" + (" since the last undo." if any(e.get("undone") for e in earlier) or "undo" in str(earlier[-1].get("wish")).lower() else ".")
         return bool(plan.say_now)
-    if not any(k in top.WORK for k in kinds):
+    if not any(k in sorter(plan).WORK for k in kinds):
         job.path.unlink(missing_ok=True)
         said = talk(plan, message, "ask" in kinds)
         if not said:
@@ -163,10 +199,11 @@ def begin(plan, message: str) -> bool:
         _set(plan, "earlier", [*earlier, {"wish": message[:600], "text": said[:800], "folder": "", "point": ""}][-6:])
         plan.say_now = said
         return True
+    job.d["plan_before"] = _get(plan, "plan_before", None)
     job.d["point"] = tools.checkpoint(job.box, f"job {time.strftime('%m%d%H%M%S')}")
     job.save()
-    _finish(plan, job, top.run(job, message))
-    for old in sorted(home.glob("*.json"), key=lambda p: p.stat().st_mtime)[:-KEEP]:
+    _finish(plan, job, sorter(plan).run(job, message))
+    for old in [p for p in sorted(home.glob("*-*.json"), key=lambda p: p.stat().st_mtime)[:-KEEP] if '"state": "waiting"' not in p.read_text(encoding="utf-8", errors="replace")]:
         old.unlink(missing_ok=True)
     return True
 
@@ -175,11 +212,14 @@ def _finish(plan, job: engine.Job, out: dict) -> None:
     plan.lang_trail = trail(job)
     if out["is"] == "waiting":
         _set(plan, "waits", str(job.path))
+        plan.lang_pick = [str(c) for c in out.get("choices") or []][:6]
         plan.say_now = out["question"] + (f"\n\n({' / '.join(out['choices'])})" if out.get("choices") else "")
         return
     _set(plan, "waits", "")
+    if job.d.get("plans"):                            # "save that as a workflow" means this one
+        _set(plan, "plan_before", job.d["plans"])
     earlier = _get(plan, "earlier", [])
-    _set(plan, "earlier", [*earlier, {"wish": job.d["message"][:600], "text": out["text"][:800], "folder": job.d.get("folder") or "", "point": job.d.get("point") or "" if any(d["changes"] for d in out["done"]) else ""}][-6:])
+    _set(plan, "earlier", [*earlier, {"wish": job.d["message"][:600], "text": out["text"][:800], "job": str(job.path) if job.d.get("plans") else "", "folder": job.d.get("folder") or "", "point": job.d.get("point") or "" if any(d["changes"] for d in out["done"]) else ""}][-6:])
     plan.say_now = out["text"] or "It ended without a result."
 
 
