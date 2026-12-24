@@ -144,6 +144,8 @@ def same(a: dict, b: dict) -> bool:
 
 
 def words(check: dict) -> str:
+    if check.get("form"):                             # made of blanks: what is run and what must come out stands in "says"
+        return check.get("says") or ""
     if check["how"] in ("command", "python"):
         return f"{check.get('says') or ''} [{check['command'].strip()[:300 if check['how'] == 'command' else 1500]}]" + (f" must say \"{check['has']}\"" if check.get("has") else "")
     return f"{check.get('says') or ''}" + (f" [{check['path']} is there" + (f" and holds \"{check['has'][:200]}\"" if check.get("has") else "") + "]" if check["how"] == "file" else "")

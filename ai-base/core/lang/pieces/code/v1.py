@@ -10,7 +10,7 @@ import json
 import re
 from pathlib import Path
 
-from ... import checks, codeput, codetests, codeview, codework, signs
+from ... import checkform, checks, codeput, codetests, codeview, codework, signs
 from ...ask import RAW, N, T, either, l, o, one
 from ...engine import END, Loop, app, call, model
 
@@ -193,9 +193,50 @@ def tidy(s, g: dict) -> str:
     return ""
 
 
+def by_blanks(s):
+    """The check as blanks (checkform.py): the model says what is run and what must come out, the app does the rest."""
+    d = s.d
+    tests = list(d["bad"])[:12] if d["kind"] == "fix" and not d.get("no_test") else []
+
+    def look(lines: str) -> str:
+        """The app runs it as the program is now; "" = it says nothing."""
+        file, got = checks.script(s.job, "pass").with_name("says.txt"), []      # beside the scripts of this job
+        file.unlink(missing_ok=True)
+        code = checkform.LOOK_RUN.replace("{lines}", lines)
+
+        def fetch() -> None:
+            got.append(file.read_text(encoding="utf-8", errors="replace") if file.is_file() else "")
+        with codework.trial(s):
+            state, said, _need = codework.run(s, {"says": "", "how": "python", "command": code, "path": "", "has": ""}, fetch)
+        if state == "broken" and LOCKED.search(said):
+            d["locked"] = said
+        return got[0] if got and got[0] else "" if state == "right" else said
+    now = [f"Only this is still missing: {d['missing']}"] if d.get("missing") else []
+    what, got = checkform.ask(s, [*wish(s), *now], seen(s), tests, look)
+    if d.get("locked"):
+        d["check"] = {"says": "", "how": "command", "command": "python -V", "path": "", "has": ""}
+        return "ok", "not allowed"
+    if what == "test":
+        d["check"] = a_test(got)
+        return "ok", got
+    if d.get("missing") and what in ("nothing to do", "none") and d["keep"]:      # it was not missing, or nobody can show that it is: what was proved stands (12-24: "a rule for less than 100 is missing", and it stood there; the right program was called half done)
+        d["notes"] += [f"Not sure: {d['missing'][:200]}. No look showed that it is missing."] if what == "none" else []
+        d["missing"] = ""
+        d["check"] = d["keep"].pop()
+        return "ok", got
+    if what == "nothing to do":
+        return "nothing to do", got
+    if what == "none":
+        return "none", got
+    d["check"] = got
+    return "ok", got["says"]
+
+
 def show_how(s):
     """One question: which small check shows it?"""
     d = s.d
+    if s.job.use.get("check_form") == "blanks":
+        return by_blanks(s)
     fix, bad = d["kind"] == "fix", list(d["bad"])[:12]
     test = o(way=one("a test that fails already"), test=one(*bad)) if bad and not d.get("no_test") else None
     done = o(way=one("nothing is to be done"), says=T) if d.get("passes") else None
@@ -349,7 +390,7 @@ def change(s):
     items = [o(how=one("new file"), path={**RAW, "maxLength": 200}, text=RAW)]
     if files:
         items = [o(how=one("replace lines"), file=old_file, old=RAW, new=RAW), o(how=one("add a function"), file=old_file, into=T, text=RAW), *items]
-    forms = [o(cause=T, do=one("change"), changes=l(either(*items), 4, 1))]
+    forms = [o(cause=T, do=one("change"), changes=l(either(*items), 8, 1))]
     looks = d["helpers"] and d.get("looks", 0) < 4 or not d["helpers"] and d.get("looks", 0) < 2
     if not make and looks:
         forms.append(o(cause=T, do=one("show me more"), what=T))
@@ -617,7 +658,7 @@ def keep_test(s):
     if re.search(r"\b(?:no|without|don'?t (?:add|write)(?: any)?) (?:new )?tests?\b", s.args["goal"], re.I) or not d["now"]:
         return "ok", "no test wanted"
     for c in [*d["keep"], d["check"]][-3:]:
-        got = codetests.test_from_check(s, c) if c["how"] != "test" else None
+        got = codetests.test_from_check(s, c) if c["how"] != "test" and not c.get("form") else None
         if not got:
             continue
         file, text = got

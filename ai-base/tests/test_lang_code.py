@@ -9,7 +9,7 @@ from core import permissions, runner, undo
 from core.lang import checks, codeput, codetests, codeview, codework
 from core.lang import engine as e
 from core.loops.engine import Stopped
-from tasks import lang_code
+from tasks import lang_code, lang_steps
 from tests.test_lang import World
 
 PRICES = '''"""Prices of the shop."""
@@ -596,7 +596,7 @@ class Jobs(Code):
         return SimpleNamespace(root=self.root, start={n: (self.root / n).read_text(encoding="utf-8") for n in self.now()})
 
     def test_the_hidden_checks(self):
-        for name, job in lang_code.JOBS.items():
+        for name, job in {**lang_code.JOBS, **lang_steps.JOBS}.items():
             Code.setUp(self)
             w = self.world(job)
             looked = job[3](w, {"why": "it says 4.10"})
@@ -611,6 +611,25 @@ class Jobs(Code):
                 (self.root / file).write_text(text, encoding="utf-8")
             self.assertEqual([k for k, v in job[3](w, {"why": "it says 4.10"}).items() if not v], [], name)
         self.assertGreater(sum(t.count("\n") for t in lang_code.office().values()), 1400)
+
+    def test_only_the_checks(self):
+        """tasks/lang_checks.py: the change is given; a good check takes the right one and refuses the nearly right one, a weak check is found out."""
+        from tasks import lang_checks
+
+        def ask(question, shape, system="", think=False, tokens=0):
+            if "missing: his own words" in question:
+                return {"missing": []}
+            if "who is wrong now" in question:
+                return {"wrong": "the program", "why": "it is not right yet"}
+            weak = "from basket import total\nassert total([('a', 1, 1.0), ('b', 1, 1.0), ('c', 1, 1.0)]) >= 2.0 and total([('a', 5, 1.0), ('b', 0, 1.0)]) >= 5, 'x'"
+            return {"way": "python", "says": "it is as he wants", "python": weak if self.weak else "from basket import total\nassert total([('a', 1, 1.0), ('b', 1, 2.0)]) == 3.0, 'x'"}
+        for self.weak, want in ((False, [True, True]), (True, [True, False])):
+            out = self.top / f"out{self.weak}"
+            out.mkdir()
+            with mock.patch("tasks.lang_try.PLAY", self.top / "play"):
+                rows = lang_checks.run(self.app, ask, out, ("first_missing",))
+            self.assertEqual([r["ok"] for r in rows], want, [r["wrong"] for r in rows])
+        self.assertIn("let through: 1", (out / "summary.md").read_text())
 
     def test_played_with_a_model_that_knows(self):
         """The whole way of play: the world, the loop, the look, the table. With the tools and without."""
