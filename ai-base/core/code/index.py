@@ -19,7 +19,7 @@ OTHER = {".html", ".css", ".c", ".cpp", ".h", ".hpp", ".cs", ".java", ".go", ".r
          ".rb", ".kt", ".swift", ".lua", ".sh"}
 CODE = PY | JS | OTHER
 SKIP = {"__pycache__", "node_modules", "site-packages", "venv", "env", "dist", "build", "python3152", "Models",
-        "runtime", "_old", "_ready"}
+        "runtime", "_old", "_ready", "archive"}
 MAX_FILES, MAX_BYTES, MAX_SECONDS = 4000, 500_000, 20
 _NAMES = re.compile(r"^\s*(?:[\w<>\[\]]+\s+)*?(?:class|struct|interface|func|fn|function|def|sub)\s+([A-Za-z_]\w*)", re.I)
 _open: dict[str, tuple] = {}         # folder -> (what the files looked like, Graph)

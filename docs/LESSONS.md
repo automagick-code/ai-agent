@@ -1,0 +1,21 @@
+# Lessons
+What broke, why, and the rule from it. Newest first. Read before building anything. A new line is told to the user; "agreed" only after he said so.
+
+| Date | What broke | Why | Rule | Agreed |
+|---|---|---|---|---|
+| 12-25 | A side question closed the whole job | The app asked "is all of it there?" and took "no" for the end | An answer without work never closes a job that has open wishes | told |
+| 12-25 | A wish said in the middle was gone when that step closed | It belonged to the step only | What he says goes up and is shown once more at the end | told |
+| 12-25 | Three reports for one research | Every small step got the whole instructions | Instructions belong to the highest step that has them | told |
+| 12-25 | Two Ghidra practice runs meant nothing, and one was reported wrongly | The pretend Python and the pretend program were faulty | Check the test itself before judging the model, and before telling him | told |
+| 12-25 | Details of his list got lost | The model rewords when it splits a list | His own line stands beside every step | yes |
+| 12-24 | Finished work was sent back three times to "prove" it | A proof step was built in again | No proving. Send back only what is still open | yes |
+| 12-24 | The whole chat was read again at every turn | The plan was rewritten at the end each turn | Text once sent does not change until the next clearing | yes, a guideline |
+| 12-24 | A question doubled the list of wishes | Sorting and splitting were one question | One question to the model asks one thing | yes, a guideline |
+| 12-24 | It read 13 files, was cleared, read them all again | Nothing of a file was left | A list of what is in a file stays | yes |
+| 12-24 | After a clearing it answered the first message and stopped | The job stood in the middle of the chat | His words of the open job stay, wherever they stood | yes |
+| 12-24 | Our system was worse than the model alone (10 against 14 of 15) | It believed tests the model had made up | Real tests and real crashes only | yes |
+| 12-24 | A week on a system for problems we did not have | Fixes on top of fixes | Show the problem first, decide what would make us stop | yes |
+| 12-24 | Reports he could not use | Only right, wrong and seconds | Say what was asked, what broke, what changed, was it lost, why slower | yes |
+| 12-21 | A check that was wrong made the model take good code apart | Nobody listened when it said so | A wrong check is worse than none | |
+| 12-21 | It saw only 300 characters of every web page for two days | The app replaced answers by a short note at once | When answers look thin, look at what the model really gets | |
+| 12-20 | It changed its own permission after a careless "yes" | The setting was open to the model | Settings about its own freedom are only the user's | |

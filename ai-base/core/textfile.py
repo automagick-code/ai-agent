@@ -13,7 +13,7 @@ from .code.index import CODE
 LIMIT = 24_000                  # most characters one answer holds
 SHOWN = 150                     # most matching lines one search shows
 SECONDS = 30
-SKIP = {".git", ".backup", ".trash", "__pycache__", "node_modules", "python3152", "Models", "runtime", "_old", "_ready"}
+SKIP = {".git", ".backup", ".trash", "__pycache__", "node_modules", "python3152", "Models", "runtime", "_old", "_ready", "archive"}
 NONE = "There is no file or folder "         # errors.harmless knows this start
 _NUMBER = re.compile(r"^\s*\d+\| ?")
 
@@ -88,7 +88,7 @@ def files(folder: Path, skip=frozenset()):
 def own(access, folder: Path) -> set[Path]:
     """The app's own saved chats, settings and logs. Left out of a search unless it starts inside them."""
     base = access.protected.parent
-    mine = {access.protected, base / "logs", base.parent / "docs" / "last-run.md"}
+    mine = {access.protected, base / "logs"}
     return {m for m in mine if folder != m and m not in folder.parents}
 
 
@@ -378,7 +378,7 @@ def named(access, folder: Path, name: str) -> str:
             near = p.relative_to(folder).as_posix().lower()
             if (fnmatch.fnmatch(p.name.lower(), mask) or fnmatch.fnmatch(near, mask)) if whole else (mask in p.name.lower() or ("/" in mask and near.endswith(mask))):
                 out.append(p)
-            if p.is_dir() and not p.is_symlink() and p not in skip and p.name not in (SKIP - {"Models", "_old", "_ready"}):
+            if p.is_dir() and not p.is_symlink() and p not in skip and p.name not in (SKIP - {"Models", "_old", "_ready", "archive"}):
                 todo.append(p)
         if time.monotonic() - started > SECONDS or len(out) > 2000:
             stopped = True

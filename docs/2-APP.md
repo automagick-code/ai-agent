@@ -1,0 +1,49 @@
+# 2. The app
+A Windows app in Python (standard library only) with its own web page. It starts llama-server, talks to it, and runs the tools.
+
+## Start and stop
+- `ai-base\run.bat` starts it, `run_debug.bat` shows errors. The page is http://127.0.0.1:8765, only for this PC, and every call needs the page's own key.
+- Closing the window ends the app and the model, except while a timer is set.
+- After changing code: restart the app (App page, or an inbox request, see 10).
+
+## Folders
+| Folder | What |
+|---|---|
+| `ai-base/core` | The work: one file, one job. The first line of each file says what it does |
+| `ai-base/web` | The addresses the page calls (`api_*.py`) and the small server |
+| `ai-base/static` | The page (plain JavaScript, one file for each part) |
+| `ai-base/catalog` | Every llama-server setting the settings page offers |
+| `ai-base/tasks` | Tests with the real model |
+| `ai-base/tests` | Tests without a model |
+| `ai-base/config` | This PC's data: settings, chats, database, notes, timers. Not in git |
+| `ai-base/logs` | Logs and test results. Not in git |
+| `agent_memory` | The small database layer (`db.py`) |
+| `runtime` | The llama.cpp versions, side by side |
+| `python3152` | The app's own Python |
+| `Models` | The models |
+| `research` | Reports the model wrote. Not in git |
+| `docs` | This spec |
+| `archive` | The one place for old things, see ARCHIVE.md. Not in git |
+
+## The main files
+| Part | Files in `core` |
+|---|---|
+| Chat with tools | agent_loop, stack_chat, chat_desk, runner, transcript, thinking |
+| The place | stack, stack_check, stack_check_words, stack_kinds, stack_view, own_words, record |
+| Tools | agent_tools, textfile, change_where, find_text, toolbox, recipes, cards, learn |
+| Commands | desk_run, desk_build, desk_sort, desk_fix, desk_card, desk_help, desk_say, shell, procs, watch |
+| Permissions | options, policy, permissions, places, kinds, important, held, danger |
+| Undo | undo, trash, recycle, mine |
+| Code help | code/ (map, who calls whom, live trace), checks, runtests |
+| Windows programs | hands, desktop, uia |
+| Web | agent_web, search_chain, search_sources, headless, webguard |
+| Models | scanner, hf, hubview, model_config, catalog, launch, server, flagcheck, llama_builds, modelpage, pagebook, speed/ |
+| Rest | notes, timers, projects, sheet, mcp/, chatstore, app, appdb |
+
+## Data
+`config/settings.json` (switches), `model_settings.json` (settings of each model), `chats.json` and `transcripts/` (chats), `thinking/` (what the model thought, for each chat), `stack/` (the steps of each chat), `memory.db` (projects, project sheets, tool cards; the name is older than what is in it), `notes.json`, `timers.json`, `speed.sqlite`, `undo/`, `trash/`, `prompts/` (what was sent).
+
+## Rules for the code
+- Files of about 175 lines or less, one job each. Plain Python and plain JavaScript, nothing to install.
+- Files are written whole or not at all, so a crash never leaves half a file.
+- Text once sent to the model does not change until the next clearing, else the server reads everything again (about 600 tokens a second).

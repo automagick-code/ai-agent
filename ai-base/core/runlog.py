@@ -1,8 +1,8 @@
-"""Append one chat session to docs/last-run.md.
+"""Append one chat session to logs/last-run.md.
 
 record(base, messages, events) is a generator that yields every
 event unchanged.  When the stream ends it appends a summary line
-to base.parent/docs/last-run.md (max 200 lines, 300 chars/item).
+to base/logs/last-run.md (max 200 lines, 300 chars/item).
 A logging failure is swallowed so it never breaks the chat.
 """
 from __future__ import annotations
@@ -66,10 +66,10 @@ def record(base: Path, messages: list, events) -> any:
 def _write(base, messages, tools, errors, finish_reason, final_reply) -> None:
     """Write the summary. Best effort."""
     try:
-        docs = base.parent / "docs"
-        if not docs.is_dir():
+        logs = base / "logs"                          # not docs/: that goes to git, and this holds words of the chat
+        if not logs.is_dir():
             return
-        md = docs / "last-run.md"
+        md = logs / "last-run.md"
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
         lines: list[str] = []
         lines.append(f"## {now}")

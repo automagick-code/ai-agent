@@ -29,12 +29,12 @@ class RunlogTests(unittest.TestCase):
         """Without docs/ the generator yields every event and writes nothing."""
         collected = list(runlog.record(self.base, [{"role": "user", "content": "hi"}], self.events))
         self.assertEqual(collected, self.events)
-        docs = self.base.parent / "docs"
+        docs = self.base / "logs"
         self.assertFalse(docs.exists())
 
     def test_events_pass_through_with_docs_dir(self):
         """With docs/ present, file is written after iteration."""
-        docs = self.base.parent / "docs"
+        docs = self.base / "logs"
         docs.mkdir(parents=True, exist_ok=True)
         md = docs / "last-run.md"
         self.assertFalse(md.exists())
@@ -49,7 +49,7 @@ class RunlogTests(unittest.TestCase):
 
     def test_max_200_lines(self):
         """Writing many sessions keeps only the newest 200 lines."""
-        docs = self.base.parent / "docs"
+        docs = self.base / "logs"
         docs.mkdir(parents=True, exist_ok=True)
         # Fill with >200 lines
         md = docs / "last-run.md"
@@ -64,7 +64,7 @@ class RunlogTests(unittest.TestCase):
 
     def test_300_char_cut(self):
         """Each item is cut to 300 characters."""
-        docs = self.base.parent / "docs"
+        docs = self.base / "logs"
         docs.mkdir(parents=True, exist_ok=True)
         long_text = "x" * 500
         events = [{"type": "content", "text": long_text}]
