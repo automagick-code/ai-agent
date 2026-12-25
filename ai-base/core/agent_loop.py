@@ -16,7 +16,7 @@ MAX_REPEATS = 3     # the same failing call or error this many times = stuck
 MAX_SAME = 5        # the same call giving the same answer this many times = going in circles
 MAX_NUDGES = 3      # reminders in a row with nothing new done
 MAX_TOTAL_NUDGES = 12
-CHANGES = {"write_file", "edit_file", "delete"}
+CHANGES = {"write_file", "edit_file", "delete", "change_where"}
 MAX_TEXT_CALLS = 3  # tool calls written as text: told so at most this many times in a row
 MAX_SAME_REMINDER = 2   # the same list of open tasks is pointed out at most twice
 
@@ -301,7 +301,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
             if c["name"] == "ask_for_help" and ok:
                 yield {"type": "content", "text": result}
                 return
-            if ok and c["name"] in CHANGES:     # something was fixed: earlier failures no longer count
+            if ok and c["name"] in CHANGES and args.get("files") != []:     # something was fixed: earlier failures no longer count
                 failures.clear()
                 watch.clear()
             give_up = watch.result(c["name"], args, not fault, result)

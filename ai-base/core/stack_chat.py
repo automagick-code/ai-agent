@@ -6,7 +6,8 @@ import json
 import re
 import zlib
 
-from . import desk_run, live, runner, stack, stack_check, stack_kinds, stack_view, trail, trail_chat, trail_find, trail_view
+from . import approvals, change_where, desk_run, live, runner, stack, stack_check, stack_kinds, stack_view, trail, trail_chat, trail_find, trail_view
+from .agent_loop import refused
 from .policy import NotRun
 
 WANT = {"type": "string", "description": "What you look for in it: a name, a word, a|b. Only those parts come. You do not know the file: \"*\" shows what is in it."}
@@ -51,7 +52,7 @@ class Checks(stack_check.Checks):
 
     def __init__(self, root: str, runs, chat: str) -> None:
         self.runs, self.chat, self.held = runs, chat, False
-        self.desk = desk_run.Desk(root, runs.execute, runs.gate, yes=lambda question: "NOT RUN: a check asks nobody", runner=runs, strict=True, left=lambda: 0 if live.stopped() else 1e9)
+        self.desk = desk_run.Desk(root, runs.execute, runs.gate, yes=lambda question: "NOT RUN: a check asks nobody", runner=runs, strict=True, learn=False, left=lambda: 0 if live.stopped() else 1e9)
         super().__init__(root, self.command)
 
     def command(self, what: str, target: str = "", args=()):
@@ -95,6 +96,8 @@ class Fit(trail_chat.Fit):
         self.file, self.folder = self.base / "config" / "stack" / f"{name}.state.json", self.base / "config" / "stack" / name
         self.make = lambda: stack.Stack(window=window or 32000, check=self.check if desk else None, keep=self.folder, start=start, down=min(down, start / 2), how=stack_kinds.how)
         self.s, self.reading, self.loop = self.make(), Reading(), []
+        if desk:
+            self.hands = {*self.hands, change_where.NAME}      # it asks file by file, so the loop's own gate does not
         self.new_checks, self.opened = lambda: Checks(root or ".", desk, chat) if desk else None, None      # opened: the job the checks were told of last
         self.checks = self.new_checks()
         self.count = self.noted = self.off = 0        # tool answers in the loop's history; the last one written down; what is added to its number after the history was lost
@@ -150,10 +153,13 @@ class Fit(trail_chat.Fit):
         for x in rows:
             if x["function"]["name"] == "read_file":
                 x["function"]["parameters"]["properties"]["want"] = WANT
+        at = next((n for n, x in enumerate(rows) if x["function"]["name"] == "edit_file"), None)
+        if self.desk and at is not None:              # changing files is switched off: this too
+            rows.insert(at, json.loads(json.dumps(change_where.SPEC)))
         return [*stack.specs(), *rows]
 
     def system(self, text: str) -> str:
-        text = text.replace("search_files", "find").replace("run_command", "run") if self.desk else text
+        text = text.replace("search_files", "find").replace("run_command", "run").replace("to change edit_file", "to find and change in one go change_where, to change one place edit_file") if self.desk else text
         return text if stack.RULES in text else f"{text}\n\n{stack.RULES}"
 
     def number(self) -> int:
@@ -176,8 +182,45 @@ class Fit(trail_chat.Fit):
     def find(self, args: dict) -> str:
         return trail_find.find(self.root or ".", str(args.get("what") or ""), str(args.get("where") or ""))
 
+    def change(self, call: dict, args: dict):
+        """Find, compare and edit in one request (core/change_where.py). Every file goes past the same gate, the same checks and the same undo as edit_file."""
+        runner_, given, got = self.runner, json.loads(json.dumps(args)), "error: it was stopped"
+        args["files"] = []
+        try:
+            look = yield from live.call(f"Looking for {str(args.get('what') or '')[:60]}", change_where.Look, self.root or ".", given, runner_.access)
+            for path in look.paths():
+                question = look.may(runner_, path)
+                if question:
+                    answer = yield from approvals.wait(question)
+                    if answer is not True:
+                        look.refuse(path, refused(question, answer))
+            tests, paths = getattr(runner_, "checker", None), look.paths()
+            if paths and self.checks:
+                yield from live.call("Before the change", self.checks.before, change_where.NAME, {"files": look.files})
+            for path in paths if tests else ():
+                yield from tests.before("edit_file", {"path": str(path)})
+            if live.stopped():
+                raise NotRun("it was stopped")
+            args["files"] = look.files                # stopped in the middle: it counts as changed
+            yield from live.call("Changing", look.write, runner_)
+            got = look.say()
+            args.update(files=got.files, path=", ".join(got.files) or str(args.get("where") or args.get("what") or ""))
+            for path in look.paths() if tests else ():
+                tests.after("edit_file", {"path": str(path)})
+        except Exception as exc:
+            got = f"error: {exc}"
+            raise
+        finally:
+            self.note({"name": change_where.NAME, "arguments": json.dumps({**given, "files": args["files"]}, ensure_ascii=False)}, str(got))
+            if self.checks:
+                self.checks.call(change_where.NAME, {"files": args["files"]}, str(got), bool(args["files"]))
+        self.turn += len(got) // 3
+        return got + (self.tag("edit_file") if got.files else "")
+
     def hand(self, call: dict, args: dict):
         self.words()
+        if call["name"] == change_where.NAME:
+            return (yield from self.change(call, args))
         name, given, said = call["name"], json.loads(json.dumps(args)), None
         yield from live.call("Preparing the command", self.checks.before, name, given)
         try:

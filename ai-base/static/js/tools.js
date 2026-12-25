@@ -61,6 +61,20 @@ function setAll(ids) {
   return box;
 }
 
+/** Looked for only when it is opened: that takes seconds. */
+function importantList() {
+  const list = h("div", { class: "muted small" }, "Looking...");
+  const box = h("details", {}, h("summary", {}, "Found by the app. Set how under Settings."), list);
+  box.ontoggle = async () => {
+    if (!box.open) return;
+    try {
+      const { important } = await api("/api/tools/important");
+      list.replaceChildren(...(important.length ? important.map((x) => h("div", { class: "mem-row small" }, h("span", {}, x.path), h("span", { class: "muted" }, x.why))) : ["None found."]));
+    } catch (e) { list.textContent = e.message; }
+  };
+  return box;
+}
+
 // ---------- Permissions ----------
 function rulesTab() {
   const legend = h("p", { class: "muted small" }, h("b", {}, "Yes"), ": runs, copies are kept. ", h("b", {}, "Think twice"), ": it is told why this is special and must give a reason; nobody has to click. ",
@@ -78,8 +92,7 @@ function rulesTab() {
     head("Files, by where they are", setAll(cells)), h("div", { class: "perm-card" }, table),
     h("p", { class: "muted small" }, "The app reads commands and the scripts they start to see what they do. That catches mistakes, not every trick."),
     head("Your opened folders", ""), folders(),
-    head(`Important files (${data.important.length})`, ""), h("div", { class: "perm-card" }, h("details", {}, h("summary", {}, "Found by the app. Set how under Settings."),
-      data.important.map((x) => h("div", { class: "mem-row small" }, h("span", {}, x.path), h("span", { class: "muted" }, x.why)))))];
+    head("Important files", ""), h("div", { class: "perm-card" }, importantList())];
 }
 function tryBox() {
   const text = h("input", { class: "try-text", placeholder: "Try it: type a command or a full path. Nothing is run.", "aria-label": "Try a command or path" }), out = h("div", { class: "small" });

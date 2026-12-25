@@ -338,18 +338,18 @@ def _text(value: str) -> str:
 
 
 # ---------- by a model ----------
-def question(wish: str, command: str, cwd: Path, root: Path, said: str, why: Why, tried: list, windows: bool) -> str:
+def question(wish: str, command: str, cwd: Path, root: Path, said: str, why: Why, tried: list, windows: bool, more: str = "") -> str:
     have = build.files(root)
-    return (f"Wanted: {wish}\nThis ran: {command}\nIn the folder: {cwd}\nIt said:\n{said[:300] + chr(10) + '[...]' + chr(10) + said[-900:] if len(said) > 1300 else said}\n\nThe app thinks: {why.why}.\n"
+    return (f"Wanted: {wish}\nThis ran: {command}\nIn the folder: {cwd}\nIt said:\n{said[:300] + chr(10) + '[...]' + chr(10) + said[-900:] if len(said) > 1300 else said}\n\n{more + chr(10) * 2 if more else ''}The app thinks: {why.why}.\n"
             + ("Tried already, did not help:\n" + "\n".join(f"- {t}" for t in tried) + "\n" if tried else "") + f"The shell: {'Windows PowerShell 5 (no bash)' if windows else 'sh on Linux'}. Files of the project: {', '.join(have[:60])}{' ...' if len(have) > 60 else ''}\n\n"
             "Which command does what was wanted? It must do the same, on the same files, and change or delete nothing more. It may begin with cd FOLDER;. "
             "When the command is right and the program can not do this (yet), or something must be installed: \"it can not be mended here\", command \"\", and why in one sentence.")
 
 
-def by_model(ask, wish: str, command: str, cwd: Path, root: Path, said: str, why: Why, tried: list, windows: bool) -> tuple[Fix | None, str]:
+def by_model(ask, wish: str, command: str, cwd: Path, root: Path, said: str, why: Why, tried: list, windows: bool, more: str = "") -> tuple[Fix | None, str]:
     """(the mended command, "") or (None, why not)."""
     try:
-        got = ask(question(wish, command, cwd, root, said, why, tried, windows), SHAPE, SYSTEM)
+        got = ask(question(wish, command, cwd, root, said, why, tried, windows, more), SHAPE, SYSTEM)
         text = str(got.get("command") or "").strip().strip("`").strip()
         reason = " ".join(str(got.get("why") or "").split())[:160]
         if got.get("mend") != "a corrected command" or not text:

@@ -28,7 +28,7 @@ def page(app, req):
             count, share = cards.rate(row["name"])
             tools.append({"name": row["name"], "kind": row["kind"], "group": row["kind"], "about": row["card"].get("about", ""), "state": opt(f"tool.{row['name']}"),
                           "calls": count, "works": round(100 * (1 - share)), "cards": [_brief(row, own)]})
-    return dict(options.page(settings), tools=tools, groups_on=access.modes, held=held.listing(app.base), important=_important(access))
+    return dict(options.page(settings), tools=tools, groups_on=access.modes, held=held.listing(app.base))
 
 
 def _others(name: str) -> list[dict]:
@@ -37,6 +37,11 @@ def _others(name: str) -> list[dict]:
 
 def _brief(row: dict, own: dict) -> dict:
     return {"id": row["id"], "where": own.get(row["project_id"], "every project"), "version": row["version"], "status": row["status"], "good": row["good"], "bad": row["bad"]}
+
+
+def important_get(app, req):
+    """Only when the list is opened: it searches the folders for databases and ranks all the code, seconds of work. It was part of the page, and came again after every click (12-24)."""
+    return {"important": _important(permissions.Access(app))}
 
 
 def _important(access) -> list[dict]:
@@ -166,7 +171,7 @@ def sheet_post(app, req):
     return sheets(app, req)
 
 
-ROUTES = {("GET", "/api/tools"): page, ("POST", "/api/tools"): save, ("GET", "/api/tools/card"): card_get, ("POST", "/api/tools/card"): card_post,
+ROUTES = {("GET", "/api/tools"): page, ("GET", "/api/tools/important"): important_get, ("POST", "/api/tools"): save, ("GET", "/api/tools/card"): card_get, ("POST", "/api/tools/card"): card_post,
           ("POST", "/api/tools/add"): card_add, ("POST", "/api/tools/try"): try_it, ("POST", "/api/held"): held_post, ("GET", "/api/trash"): trash_get, ("POST", "/api/trash"): trash_post,
           ("GET", "/api/sheets"): sheets, ("POST", "/api/sheets"): sheet_post}
 __all__ = ["ROUTES", "recipes"]

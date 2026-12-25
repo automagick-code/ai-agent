@@ -16,7 +16,7 @@ from .stack_check_words import installed, made_files
 
 CODE = re.compile(r"\.(?:pyw?|[cm]?[jt]sx?|html?|css|vue|svelte|rs|go|java|kt|cs|c|cc|cpp|h|hpp|php|rb|lua|ps1|psm1|bat|cmd|sh|sql)$|(?:^|/)(?:package\.json|pyproject\.toml|setup\.cfg|Cargo\.toml|go\.mod)$", re.I)
 TEST = re.compile(r"(?:^|/)(?:tests?|__tests__)/|(?:^|/)(?:test_[^/]*|[^/]*_test|tests|conftest)\.py$|\.(?:test|spec)\.[cm]?[jt]sx?$|_test\.go$", re.I)
-CHANGES = {"write_file", "edit_file", "delete"}
+CHANGES = {"write_file", "edit_file", "delete", "change_where"}
 RUNS = {"run", "run_command", "program", "tool"}
 SLOW = re.compile(r"(?:error: )?(?:Stopped after [\d.]+ seconds|stopped: it (?:said nothing|waits))")
 ONCE = re.compile(r"^\s*(?:git\s+(?:push|commit|clone|init|merge|rebase|tag|mv|rm)|mkdir|md|mv|move|ren|rename|rm|del|rmdir|rd|cp|copy|New-Item|Remove-Item|Move-Item|Rename-Item)\b", re.I)
@@ -199,10 +199,11 @@ class Checks:
     def _named(self, args: dict) -> list[str]:
         """The files a change is about, relative to the project; what lies outside keeps its whole path."""
         out = []
-        for key in ("path", "from", "to", "target"):
-            if not isinstance(args, dict) or not isinstance(args.get(key), str) or not args[key].strip():
+        args = args if isinstance(args, dict) else {}
+        for name in [*(args.get(key) for key in ("path", "from", "to", "target")), *(args.get("files") or ())]:      # files: one call changed several
+            if not isinstance(name, str) or not name.strip():
                 continue
-            path = Path(args[key]).expanduser()
+            path = Path(name).expanduser()
             path = path if path.is_absolute() else self.root / path
             inside = self._short(path)
             out += [f"{inside}/{f}" for f in build.files(path)] if path.is_dir() else [inside]

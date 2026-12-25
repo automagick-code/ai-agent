@@ -1,5 +1,5 @@
 """THE COMMAND DESK: the model says what it wants run, the app builds the command, runs it, and mends it when the COMMAND was wrong. When the program or its tests fail, that is the worker's work and nothing is touched.
-desk_build.py builds, desk_sort.py says why it failed, desk_fix.py mends, desk_say.py makes the answer short. Every command, also a mended one, goes through the gate first."""
+desk_build.py builds, desk_sort.py says why it failed, desk_fix.py mends, desk_say.py makes the answer short, desk_card.py gets to know programs nobody has used here yet. Every command, also a mended one, goes through the gate first."""
 from __future__ import annotations
 
 import json
@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from . import desk_build as build
+from . import desk_card
 from . import desk_fix as fix
 from . import desk_say as say
 from . import desk_sort as sort
@@ -27,8 +28,8 @@ SPEC = {"type": "function", "function": {"name": "run", "description": "Runs som
 
 
 class Said(str):
-    """The answer for the model. ok; command, cwd: what really ran last; kind: why it failed; whole: the whole output; corrected: what was wrong before, "" = nothing; held: a mended command that was not allowed to run, and why it was made; call, got: for Trail.note()."""
-    ok, command, cwd, kind, whole, corrected, held, wanted = False, "", "", "", "", "", "", ""
+    """The answer for the model. ok; command, cwd: what really ran last; kind: why it failed; whole: the whole output; corrected: what was wrong before, "" = nothing; held: a mended command that was not allowed to run, and why it was made; call, got: for Trail.note(). card: what was added about the program itself."""
+    ok, command, cwd, kind, whole, corrected, held, wanted, card = False, "", "", "", "", "", "", "", ""
 
     @property
     def call(self) -> dict:
@@ -40,7 +41,7 @@ class Said(str):
 
     @property
     def shortened(self) -> bool:
-        return len(sort.clean(self.whole).strip()) > len(self) + 300
+        return len(sort.clean(self.whole).strip()) > len(self) - len(self.card) + 300
 
     def for_note(self, text: str = "") -> str:
         """For Trail.note(): without the first lines (label, WORKED or FAILED, the command). The record has the command already, and its rows are short."""
@@ -69,13 +70,14 @@ class _Wide:
 
 
 class Desk:
-    def __init__(self, root, execute, gate, *, yes, ask=None, runner=None, project=None, left=lambda: 1e9, log=lambda text: None, windows: bool = build.WINDOWS, strict: bool = False) -> None:
+    def __init__(self, root, execute, gate, *, yes, ask=None, runner=None, project=None, left=lambda: 1e9, log=lambda text: None, windows: bool = build.WINDOWS, strict: bool = False, learn: bool = True) -> None:
         """execute(name, args) -> text or ValueError; gate(name, args) -> None, a question, or NotRun. yes(question) -> bool: what happens with a question of the gate (a dict with "summary").
         ask(question, shape, system) -> dict; None = no model is asked. project: its number in the memory (or a function), None = fixes are only remembered while this desk lives. left(): the seconds the job still has.
-        yes may also answer with a text: why it did not run. strict: he sits there and his switches count to the letter (the real chat): "Think twice" goes back to the model, a no to a mended command ends the mending, his time limits hold."""
+        yes may also answer with a text: why it did not run. strict: he sits there and his switches count to the letter (the real chat): "Think twice" goes back to the model, a no to a mended command ends the mending, his time limits hold. learn: tool cards for programs it does not know; False for commands whose answer the worker never sees."""
         self.root, self.execute, self.gate, self.yes, self.ask, self.runner, self.left, self.log, self.windows = Path(root).resolve(), execute, gate, yes, ask, runner, left, log, windows
         self._project = project if project is not None else getattr(runner, "project", None)
         self.strict, self.more = strict, {}           # more: what the model gave besides the command (env, path, background, why)
+        self.cards = desk_card.Cards(self) if learn else None
         self.outputs, self.fixed = [], []             # every whole output; [(wrong command, folder, the mended one)] of this desk
 
     @property
@@ -114,36 +116,18 @@ class Desk:
     # ---------- one run ----------
     def once(self, built, first=None) -> tuple[bool, str]:
         """Gate, run, look. (it worked, the whole output). first: the command this one was made from; the user is told so when he is asked."""
-        args = {**self.more, "command": built.text, "cwd": str(built.cwd)}
-        if STOPS.search(built.text) and not self.strict:      # strict: his own switch for this decides
-            return False, "NOT RUN: stopping programs is not allowed"
-        try:
-            Box.protect(built.text)
-            question = self.gate("run_command", dict(args))
-        except NotRun as exc:
-            if self.strict or not str(exc).startswith("Think twice"):
-                return False, f"NOT RUN: {exc}"
-            question = {"summary": str(exc)[18:].strip(), "detail": built.text}
-        except Exception as exc:
-            return False, f"NOT RUN: {exc}"
-        if question:
-            if first:
-                question = dict(question, summary=f"{question.get('summary')} (the app corrected this command; the model wrote: {first.text[:300]})", detail=built.text if built.text in str(question.get("detail")) else f"{built.text}\n{question.get('detail') or ''}".strip())
-            said = self.yes(question)
-            if isinstance(said, str) or not said:
-                return False, said if isinstance(said, str) else f"NOT RUN: this needs the user's yes: {str(question.get('summary'))[:200]}"
-        env = self.more.get("env")
-        args.update(command=build.real(built, self.windows), env={"PYTHONDONTWRITEBYTECODE": "1", **(env if isinstance(env, dict) else {})}, seconds=max(1, min(self.seconds, int(self.left()) + 1)))
-        opt = getattr(self.runner, "opt", None)
-        if opt is not None:
-            self.runner.opt = _Wide(opt, built.words is not None)
-        try:
-            output, ok = str(self.execute("run_command", args)), True
-        except Exception as exc:
-            output, ok = str(exc) if isinstance(exc, ValueError) else f"{type(exc).__name__}: {exc}", False
-        finally:
-            if opt is not None:
-                self.runner.opt = opt
+        refused = self.allowed(built, f"the app corrected this command; the model wrote: {first.text[:300]}" if first else "")
+        if refused:
+            return False, refused
+        if self.cards:
+            try:
+                self.cards.before(built)
+            except Exception as exc:                  # a card is a help, no condition
+                self.log(f"DESK: no tool card: {type(exc).__name__}: {exc}")
+        t0 = time.monotonic()
+        ok, output = self._go(built, self.seconds)
+        if self.cards:
+            self.cards.after(built, output, time.monotonic() - t0)
         text = sort.clean(output)
         if not ok and not text.strip() and harmless("run_command", {"command": built.text}, output):
             ok, output = True, "(it searched and found nothing)"
@@ -152,6 +136,60 @@ class Desk:
         self.outputs.append(output)
         self.log(f"DESK: {'WORKED' if ok else 'FAILED'} {built.text}")
         return ok, output
+
+    def allowed(self, built, more: str = "", asked: dict | None = None) -> str:
+        """Everything goes through here first. "" = it may run, else why not. more: what he has to know when he is asked. asked: {"yes": bool}, for several commands that are one question to him."""
+        if STOPS.search(built.text) and not self.strict:      # strict: his own switch for this decides
+            return "NOT RUN: stopping programs is not allowed"
+        try:
+            Box.protect(built.text)
+            question = self.gate("run_command", {**self.more, "command": built.text, "cwd": str(built.cwd)})
+        except NotRun as exc:
+            if self.strict or not str(exc).startswith("Think twice"):
+                return f"NOT RUN: {exc}"
+            question = {"summary": str(exc)[18:].strip(), "detail": built.text}
+        except Exception as exc:
+            return f"NOT RUN: {exc}"
+        if not question or asked and asked["yes"]:
+            return ""
+        if more:
+            question = dict(question, summary=f"{question.get('summary')} ({more})", detail=built.text if built.text in str(question.get("detail")) else f"{built.text}\n{question.get('detail') or ''}".strip())
+        said = self.yes(question)
+        if isinstance(said, str) or not said:
+            return said if isinstance(said, str) else f"NOT RUN: this needs the user's yes: {str(question.get('summary'))[:200]}"
+        if asked is not None:
+            asked["yes"] = True
+        return ""
+
+    def _go(self, built, seconds: int) -> tuple[bool, str]:
+        """Runs what was allowed."""
+        env = self.more.get("env")
+        args = {**self.more, "command": build.real(built, self.windows), "cwd": str(built.cwd), "env": {"PYTHONDONTWRITEBYTECODE": "1", **(env if isinstance(env, dict) else {})}, "seconds": max(1, min(seconds, int(self.left()) + 1))}
+        opt = getattr(self.runner, "opt", None)
+        if opt is not None:
+            self.runner.opt = _Wide(opt, built.words is not None)
+        try:
+            return True, str(self.execute("run_command", args))
+        except Exception as exc:
+            return False, str(exc) if isinstance(exc, ValueError) else f"{type(exc).__name__}: {exc}"
+        finally:
+            if opt is not None:
+                self.runner.opt = opt
+
+    def quietly(self, built, seconds: int) -> tuple[bool, str]:
+        """A command of the app's own (it asks a program for its help). The worker did not run it, so it is never told "you ran exactly this before"."""
+        from . import runner
+        more, chat = self.more, getattr(getattr(self.runner, "access", None), "chat_id", None)
+        ran = runner._ran.get(chat) if isinstance(chat, str) else None
+        before = dict(ran or {})
+        self.more = {k: v for k, v in more.items() if k != "background"}
+        try:
+            return self._go(built, seconds)
+        finally:
+            self.more = more
+            if isinstance(chat, str) and (ran := runner._ran.get(chat)) is not None:
+                ran.clear()
+                ran.update(before)
 
     def _seconds(self, wanted, usual: int) -> int:
         most, opt = MOST, getattr(self.runner, "opt", None)
@@ -179,7 +217,7 @@ class Desk:
                 if asked:
                     break
                 asked = True
-                one, reason = fix.by_model(self.ask, built.wish or first.text, first.text, first.cwd, self.root, sort.clean(first_out).strip(), first_why, tried, self.windows)
+                one, reason = fix.by_model(self.ask, built.wish or first.text, first.text, first.cwd, self.root, sort.clean(first_out).strip(), first_why, tried, self.windows, self.cards.for_question(first) if self.cards else "")
                 if one is None:
                     break
                 queue = [one]
@@ -212,6 +250,7 @@ class Desk:
 
     def _known(self, built) -> list:
         out = [fix.Fix(good.text, good.cwd, good.why, good.words, good.tests, "card") for text, cwd, good in self.fixed if (text, cwd) == (built.text, built.cwd)]
+        out += self.cards.known(built) if self.cards else []
         try:
             return out + (fix.known(built.text, built.cwd, self.root, self.project) if self.project is not None else [])
         except Exception:                             # no memory: no known fixes, the work goes on
@@ -226,6 +265,8 @@ class Desk:
                 return self.answer(new, ok, output, now, corrected=corrected)
             kept = fix.keep(first.text, one, first.cwd, self.root, one.why, self.project, getattr(self.runner, "opt", None))
             self.log(f"DESK: fix kept for {kept}" if kept else "DESK: fix not written down")
+            if self.cards and ok:
+                self.cards.fixed(first, new, one)
         except Exception as exc:                      # book-keeping never stops the work
             self.log(f"DESK: the fix could not be kept: {type(exc).__name__}: {exc}")
         return self.answer(new, ok, output, now, corrected=corrected)
@@ -240,8 +281,10 @@ class Desk:
         rows += [note, "" if output.startswith("NOT RUN") and why else say.part(output, built.tests), built.why]
         if output.startswith("NOT RUN"):
             rows.append(output[:600])
+        card = self.cards.lines(built, not ok and (not why or why.kind in (COMMAND, UNSURE))) if self.cards and not output.startswith("NOT RUN") else ""
+        rows.append(card)
         said = Said("\n".join(r for r in rows if r))
-        said.ok, said.command, said.cwd, said.kind, said.whole, said.corrected = ok, built.text, str(built.cwd), why.kind if why else "", output, corrected
+        said.ok, said.command, said.cwd, said.kind, said.whole, said.corrected, said.card = ok, built.text, str(built.cwd), why.kind if why else "", output, corrected, card
         return said
 
     def _no(self, text: str, wanted: str = "") -> Said:

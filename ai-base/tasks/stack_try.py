@@ -12,7 +12,7 @@ import shutil
 import time
 from pathlib import Path
 
-from core import desk_run, places, stack, stack_kinds, today, trail, trail_find
+from core import change_where, desk_run, places, stack, stack_kinds, today, trail, trail_find
 from core.lang import app as lang_app
 from core.lang import tools as lang_tools
 from tasks import lang_bare, lang_try, long_jobs, long_look
@@ -22,7 +22,7 @@ WANT = {"type": "string", "description": "What you look for in it: a name, a wor
 
 
 def tools_of(dry) -> list:
-    base = json.loads(json.dumps(dry["tools"] if dry else [x for x in lang_bare.TOOLS if x["function"]["name"] not in ("run_command", "search_files", "find_files")] + [desk_run.SPEC, trail_find.SPEC]))
+    base = json.loads(json.dumps(dry["tools"] if dry else [x for x in lang_bare.TOOLS if x["function"]["name"] not in ("run_command", "search_files", "find_files")] + [desk_run.SPEC, trail_find.SPEC, change_where.SPEC]))
     for x in base:
         if x["function"]["name"] == "read_file":
             p = x["function"]["parameters"]
@@ -115,6 +115,19 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
     log(f"## The job\n{job['say']}\n")
     coming, said_all, opened = list(job.get("between", ())), [], None
 
+    def change(args: dict):
+        """As in lang_bare.do: what the settings would ask is allowed and written down; a plain no stays a no."""
+        look = change_where.Look(w.root, args, w.access)
+        look.why = look.why or "the job needs it"
+        for path in look.paths():
+            question = look.may(box.desk, path, again=True)
+            if question:
+                r["asked"].append(str(question.get("summary"))[:200])
+        if check and look.paths():
+            check.before(change_where.NAME, {"files": look.files})
+        look.write(box.desk)
+        return look.say()
+
     def do(c: dict) -> str:
         nonlocal opened
         name_ = c["name"]
@@ -132,7 +145,7 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
             return got
         note, want = c, str(args.pop("want", "") or "")
         plain = {**c, "arguments": json.dumps(args, ensure_ascii=False)}
-        if check:
+        if check and name_ != change_where.NAME:      # which files it changes is known only after it has looked
             check.before(name_, args)
         if dry:
             got = str(dry["answer"](world, name_, {**args, "want": want} if want else args))
@@ -141,6 +154,14 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
                 got = trail_find.find(w.root, str(args.get("what") or ""), str(args.get("where") or ""))
             except ValueError as exc:
                 got = f"error: {exc}"
+        elif name_ == change_where.NAME:
+            args["files"] = []
+            try:
+                got = change(args)
+                args["files"] = got.files
+            except (ValueError, OSError) as exc:
+                got = f"error: {exc}"
+            note = {**c, "arguments": json.dumps(args, ensure_ascii=False)}
         elif name_ in ("run", "run_command"):
             ran = desk.call(name_, args)
             got, note = ran.got, ran.call
@@ -159,9 +180,9 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
         elif name_ == "read_file":
             got = reading.cut(got, want, str(args.get("path") or ""), s.at)
         if check:
-            check.call(name_, args, got, not got.startswith("error:"))
+            check.call(name_, args, got, not got.startswith("error:") and args.get("files") != [])
         s.note({"name": "run_command" if name_ == "run" and dry else note["name"], "arguments": json.dumps({"command": " ".join([str(args.get("what") or ""), str(args.get("target") or ""), *map(str, args.get("args") or [])]).strip()}) if name_ == "run" and dry else note["arguments"]}, got, str(root))
-        return got + (f"\n[call {s.rec.calls}]" if len(got) > 3000 else "") + s.tag(name_)
+        return got + (f"\n[call {s.rec.calls}]" if len(got) > 3000 else "") + s.tag("edit_file" if args.get("files") else name_)
     if use.get("from") and not dry:
         go_on(s, check, out.parent / str(use["from"]), name, Path(w.root), out / f"{tag}_kept", job["files"])
         chat, opened, coming = [chat[0], {"role": "user", "content": s.block(1)}], s.at, []

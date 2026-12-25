@@ -52,7 +52,7 @@ SPECS = [
           "Python longer than one short line: write_file a .py file, then run it. The answer says what it did to the files. cwd: the folder. "
           "seconds: time limit. background true: it keeps running while you work (see program). env: {\"NAME\": \"value\"}. path: folders added to PATH. " + WHY,
           "command", command="string", cwd="string", seconds="integer", background="boolean", env="object", path="array", why="string"),
-    _spec("run", "program", "Programs a command left running (a server, a window). op: list, look (its output and what its window says), wait "
+    _spec("run", "program", "Background programs: look at, wait for or stop a program that run_command started and that is still running (a server, a window). Not a schedule. op: list, look (its output and what its window says), wait "
           "(seconds), stop. number: which one.", "op", op="string", number="integer", seconds="integer"),
     _spec("run", "copy_to_clipboard", "Put text on the user's Windows clipboard.", "text", text="string"),
     _spec("run", "read_clipboard", "Read the text on the user's Windows clipboard.", ""),

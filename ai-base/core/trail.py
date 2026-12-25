@@ -188,11 +188,16 @@ class Trail:
         here = lambda t: re.sub(re.escape(root) + r"[\\/]?", "", str(t)) if root else str(t)
         name, bad = call["name"], got.startswith("error:")
         self.kept[self.calls] = got
-        if name in ("edit_file", "write_file"):
-            self.wrote[self.calls] = str(a.get("content") or a.get("new_text") or "")
-        self.news = self.news or name in ("edit_file", "write_file", "delete", "run_command")
+        files = a.get("files") if name == "change_where" else None      # which ones it really changed: the app wrote that in
+        if name in ("edit_file", "write_file") or files:
+            self.wrote[self.calls] = str(a.get("content") or a.get("new_text") or a.get("new") or "")
+        self.news = self.news or bool(files) or name in ("edit_file", "write_file", "delete", "run_command")
         if name == "edit_file":
             said = f"changed {here(a.get('path'))}: {cut(a.get('old_text', ''), 300)!r} -> {cut(a.get('new_text', ''), 700)!r}"
+        elif files:
+            said = f"changed {', '.join(files)}: {cut(a.get('old') or a.get('what', ''), 300)!r} -> {cut(a.get('new', ''), 700)!r}"
+        elif name == "change_where":
+            said = f"looked for {cut(a.get('what', ''), 200)!r}" + (", nothing was changed" if a.get("new") is not None else "")
         elif name == "write_file":
             said = f"wrote {here(a.get('path'))}: {cut(a.get('content', ''), 700)!r}"
         elif name == "run_command":
@@ -205,6 +210,8 @@ class Trail:
         row = {"call": self.calls, "text": f"call {self.calls}: {said}{'  -> FAILED' if bad else ''}", "run": name == "run_command", "bad": bad}
         self.rows.append(row)
         if name in ("edit_file", "write_file", "delete") and not bad and not re.search(r"(?:^|[\\/])(?:tests?[\\/]|test_)", here(a.get("path"))):
+            self.changed_at = self.calls
+        if files and not all(re.search(r"(?:^|[\\/])(?:tests?[\\/]|test_)", f) for f in files):
             self.changed_at = self.calls
         if name != "run_command":
             return False

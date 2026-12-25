@@ -101,6 +101,21 @@ class Runner:
             return said
         return agent_tools.run(self.access, name, args)
 
+    def change_files(self, tool: str, rows: list) -> dict:
+        """Several files in one step of undo: [(path, what stood there, what comes there, encoding)]. Returns {path: why not} for those that stayed as they were."""
+        wrong = {}
+        self.changes.step(f"{tool} {', '.join(textfile.short(self.access, r[0]) for r in rows[:6])}")
+        for path, before, made, encoding in rows:
+            try:
+                full = self.access.writable(str(path))
+                if textfile.load(full)[0] != before:
+                    raise ValueError("somebody changed it in the meantime. Send the call again")
+                with self.changes.watch(full):
+                    textfile.save(full, made, encoding)
+            except (ValueError, OSError) as exc:
+                wrong[path] = str(exc)
+        return wrong
+
     def _command(self, given: dict) -> str:
         args, used, keep = self.prepare("run_command", given)
         command, cwd = str(args.get("command") or ""), self.access.resolve(args.get("cwd") or ".")
