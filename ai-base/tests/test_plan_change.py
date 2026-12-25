@@ -1,6 +1,7 @@
 """A plan under way: what the planner sees of it, and its changes put in by number."""
 import unittest
 
+from core import plan_cards as pc
 from core import plan_change as ch
 from tasks import plan_cases as cases
 
@@ -9,10 +10,12 @@ class Change(unittest.TestCase):
     def test_all_numbers_mean_the_plan_before(self):
         plan = cases.at("2.1")
         java, ida = cases.card("get_ready", "Java 25", "it answers", what="java"), cases.card("choose", "another", "picked", who="he")
-        new, wrong = ch.put_in(plan, {"wishes": ["free only"], "changes": [
+        new, wrong = ch.put_in(plan, {"wishes": ["free only"], "notes": [{"at": "3.1", "note": "use java 25"}, {"at": "7", "note": "x"}], "changes": [
             {"do": "add_before", "at": "2.1", "why": "java is missing", "cards": [java]}, {"do": "add_after", "at": "2.1", "why": "then", "cards": [ida]},
             {"do": "again", "at": "1.2", "why": "it costs money"}, {"do": "fill", "at": "4", "why": "its turn", "cards": [java]}, {"do": "new_goal", "at": "1", "goal": "between", "why": "x", "cards": [ida]}]})
-        self.assertEqual(wrong, [])
+        self.assertEqual(len(wrong), 1)                               # goal 7 is not there
+        self.assertIn("know: use java 25", ch.view(new))
+        self.assertIn("Known already: java is missing", pc.words(new["goals"][2]["cards"][0]))
         self.assertEqual([g["goal"] for g in new["goals"]][1], "between")
         self.assertEqual([c["title"] for c in new["goals"][2]["cards"]], ["Java 25", "The decompiler he picked", "another"])
         self.assertIn("it costs money", new["goals"][0]["cards"][1]["tried"][0])
@@ -39,7 +42,7 @@ class Change(unittest.TestCase):
         for name, (plan, happened, tests) in cases.CASES.items():
             empty = {"means": "", "wishes": [], "changes": []}
             right = [bool(t(empty, ch.put_in(plan, empty)[0])) for t in tests.values()]
-            self.assertEqual(all(right), "fine" in name, name)
+            self.assertEqual(all(right), "fine" in name or name == "side_question", name)
 
 
 if __name__ == "__main__":

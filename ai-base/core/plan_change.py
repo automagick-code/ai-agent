@@ -19,7 +19,7 @@ The cards:
 How to do it well
 - Everything goes as planned: "changes" stays empty. That is the usual answer. A result that fits the plan changes nothing.
 - Something changes: only the steps that it touches. All other steps stay as they are. What is done stays done, unless what happened shows that it was wrong.
-- Look further on too: which later steps no longer fit after this? Change those as well.
+- Then look FURTHER ON, past the next step: which later steps or goals does the news say something about? What they must know goes to them as a note, or it is forgotten: whoever does that step sees only that step. A later step that does not fit any more is changed now.
 - A step failed: find the cause in the real error text first. Something is missing: add_before what brings it. The way is wrong: instead, with another way that was not tried yet. The thing it stands on was wrong (a choice, a finding): again for that one, and what hangs on it. It is too big: instead, in pieces. Never the same thing once more with the same words.
 - Nothing is left to try, or only the user can say it: a card choose with who "he", with what he can choose from.
 - He says something new: it gets its place where it fits, and it goes into "wishes" word for word.
@@ -28,12 +28,13 @@ How to do it well
 - The new cards of "instead" bring everything the old card was to bring, also what gets written down or kept at the end.
 - Think at most ten short lines: what is new, what is the cause, which numbers it touches. Do not tell the plan again. Then write the answer.
 
-THE ANSWER is JSON with these three, in this order:
+THE ANSWER is JSON with these four, in this order:
 "means": one plain sentence for the user: what the news is and what it does to the plan.
 "wishes": what the user himself just said that is new, word for word. Did he say nothing: [].
+"notes": [] or a list of {"at", "note"}: facts from this news that a LATER step or goal needs, with names, numbers and commands. Nothing that is only about the step that is done.
 "changes": [] or a list of {"do", "at", "why", "cards"}. "at" is a number of the plan like "3.1", or "4" for a goal. "why" is one sentence. "again" and "drop" have no cards, "new_goal" also has "goal".
 Example, after "Step 2.2 failed: the converter does not know .heic files, the free tool heif-convert does":
-{"means": "The converter can not read .heic, so a second tool is needed before the pictures can be done.", "wishes": [], "changes": [{"do": "add_before", "at": "2.2", "why": "the converter does not know .heic", "cards": [{"card": "get_ready", "title": "heif-convert", "blanks": {"what": "heif-convert, free", "for": "reading the .heic pictures"}, "done_when": "it turns one .heic into a .jpg"}]}]}
+{"means": "The converter can not read .heic, so a second tool is needed before the pictures can be done.", "wishes": [], "notes": [{"at": "3.1", "note": "the .heic pictures are turned into .jpg first with heif-convert"}], "changes": [{"do": "add_before", "at": "2.2", "why": "the converter does not know .heic", "cards": [{"card": "get_ready", "title": "heif-convert", "blanks": {"what": "heif-convert, free", "for": "reading the .heic pictures"}, "done_when": "it turns one .heic into a .jpg"}]}]}
 """
 
 
@@ -49,7 +50,7 @@ def shape() -> dict:
     at = {"type": "string", "pattern": "^[0-9]{1,3}(\\.[0-9]{1,3})?$"}
     ways = [thing(do={"type": "string", "enum": ["add_before", "add_after", "instead", "fill"]}, at=at, why=line, cards=cards), thing(do={"type": "string", "enum": ["again", "drop"]}, at=at, why=line),
             thing(do={"const": "new_goal"}, at=at, why=line, goal=line, cards=cards)]
-    return thing(means=line, wishes={"type": "array", "items": line, "maxItems": 6}, changes={"type": "array", "items": {"anyOf": ways}, "maxItems": 10})
+    return thing(means=line, wishes={"type": "array", "items": line, "maxItems": 6}, notes={"type": "array", "items": thing(at=at, note=line), "maxItems": 8}, changes={"type": "array", "items": {"anyOf": ways}, "maxItems": 10})
 
 
 SIGN = {"done": "done", "not done": "NOT DONE", "open": "<== HERE", "dropped": "not needed"}
@@ -65,10 +66,10 @@ def view(plan: dict, room: int = 24000) -> str:
         blanks = "; ".join(f"{k}: {v}" for k, v in (c.get("blanks") or {}).items() if v)
         tail = f" [{SIGN[c['state']]}]" if c.get("state") else ""
         return (f"   {n}.{m} {c['card']}: {c['title']}" + ("" if short else f" ({blanks}) Complete when: {c.get('done_when', '')}") + tail + (f" RESULT: {c['result']}" if c.get("result") else "") +
-                "".join(f"\n        tried: {t}" for t in c.get("tried") or []))
+                "".join(f"\n        {k}: {t}" for k in ("know", "tried") for t in c.get(k) or []))
     for n, g in enumerate(goals, 1):
         far = n - 1 < here - 1
-        out.append(f"{n}. {g['goal']}" + (f" [{SIGN[g['state']]}]" if g.get("state") else "") + (f" [left open, waits for: {g['later']}]" if g.get("later") and not g.get("cards") else "") + (f" RESULT: {g['result']}" if g.get("result") else ""))
+        out.append(f"{n}. {g['goal']}" + (f" [{SIGN[g['state']]}]" if g.get("state") else "") + (f" [left open, waits for: {g['later']}]" if g.get("later") and not g.get("cards") else "") + (f" RESULT: {g['result']}" if g.get("result") else "") + "".join(f"\n   know: {k}" for k in g.get("know") or []))
         if not far or not g.get("result"):
             out += [card(n, m, c, c.get("state") == "done" or n - 1 > here + 1) for m, c in enumerate(g.get("cards") or [], 1)]
     text = "\n".join(out)
@@ -98,8 +99,19 @@ def put_in(plan: dict, said: dict) -> tuple[dict, list[str]]:
             todo.append((c, *find(new, c["at"])))
         except ValueError as exc:
             wrong.append(f"{c['do']} at {c['at']}: {exc}")
+    for x in said.get("notes") or []:                 # facts for later steps: whoever does them sees them there
+        try:
+            g, card = find(new, x["at"])
+            (card if card is not None else g).setdefault("know", []).append(x["note"])
+        except ValueError as exc:
+            wrong.append(f"note at {x['at']}: {exc}")
+    replaced = {c["at"] for c, _, card in todo if c["do"] == "instead" and card is not None}
     for c, g, card in todo:
-        do, fresh = c["do"], [dict(x) for x in c.get("cards") or []]
+        do, fresh = c["do"], [{**x, "know": [c["why"]]} for x in c.get("cards") or []]
+        if do == "again" and c["at"] in replaced:
+            continue                                  # there are new cards in its place already
+        if do == "fill" and card is not None:
+            do = "instead"
         cards = g.setdefault("cards", [])
         if do == "new_goal":
             place = next(i for i, x in enumerate(new["goals"]) if x is g)
@@ -141,7 +153,7 @@ def put_in(plan: dict, said: dict) -> tuple[dict, list[str]]:
 
 
 def shown(said: dict) -> str:
-    out = [f"IT MEANS: {said.get('means')}"] + [f"NEW WISH: {w}" for w in said.get("wishes") or []]
+    out = [f"IT MEANS: {said.get('means')}"] + [f"NEW WISH: {w}" for w in said.get("wishes") or []] + [f"NOTE for {x['at']}: {x['note']}" for x in said.get("notes") or []]
     for c in said.get("changes") or []:
         out.append(f"* {c['do']} at {c['at']}" + (f" \"{c['goal']}\"" if c.get("goal") else "") + f", because {c['why']}")
         out += [f"     {x['card'].upper()}: {pc.words(x)}" + ("  [HE PICKS]" if pc.picks(x) else "") for x in c.get("cards") or []]

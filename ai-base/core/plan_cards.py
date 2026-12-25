@@ -120,7 +120,8 @@ def picks(card: dict) -> bool:
 def words(card: dict) -> str:
     """A card as the text of a step: understood alone, by one who does not see the plan."""
     blanks = "; ".join(f"{k.replace('_', ' ')}: {v}" for k, v in (card.get("blanks") or {}).items() if v and k != "who")
-    return f"{'Research: ' if card['card'] == 'research' else ''}{card['title']}. {blanks}. Complete when: {card['done_when']}"
+    know = "".join(f" Known already: {k}" for k in card.get("know") or [])
+    return f"{'Research: ' if card['card'] == 'research' else ''}{card['title']}. {blanks}. Complete when: {card['done_when']}{know}"
 
 
 def onto(s, plan: dict) -> None:

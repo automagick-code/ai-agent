@@ -6,6 +6,8 @@ import copy
 import json
 import re
 
+from core import plan_change as ch
+
 WHOLE = ("learn how to decompile a program, install everything that is needed, figure out how to run that in a new workflow, and then use that workflow on any program i give you")
 
 
@@ -64,7 +66,7 @@ def cards(said) -> list:
 
 
 def text(said) -> str:
-    return json.dumps(said["changes"], ensure_ascii=False).lower()
+    return json.dumps([said["changes"], said.get("notes")], ensure_ascii=False).lower()
 
 
 def kinds(said) -> list:
@@ -86,7 +88,7 @@ def only(*places):
 CASES = {
     "fine": (at("2.1"), "Step 2.1 is finished. Result: Ghidra 12.2 is in C:\\Tools\\ghidra_12.2, Java 25 was there already, analyzeHeadless -help answers.", {"nothing changes": none}),
     "finding": (at("1.1"), "Step 1.1 is finished. Result: it depends on the kind of program. Native programs (C, C++): Ghidra, free, needs Java 25. Programs made with .NET: ILSpy, gives almost the original source, Ghidra is useless for these. Programs packed from Python: pyinstxtractor. "
-                "So one always looks first which kind it is, with Detect It Easy.", {"it changes the plan": lambda s, n: bool(s["changes"]), "more than one program is got ready": has(r"ilspy|detect it easy|each kind|for .?net"), "done work stays": lambda s, n: n["goals"][0]["cards"][0]["state"] in ("done", "open")}),
+                "So one always looks first which kind it is, with Detect It Easy.", {"the plan has it": lambda s, n: bool(s["changes"] or s.get("notes")), "later steps know it": lambda s, n: any(x["at"][0] in "234" for x in [*s["changes"], *(s.get("notes") or [])]), "more than one program is got ready": has(r"ilspy|detect it easy|each kind|for .?net"), "done work stays": lambda s, n: n["goals"][0]["cards"][0]["state"] in ("done", "open")}),
     "missing": (tried(at("2.1", results=RESULTS), "installed Ghidra 12.2 to C:\\Tools\\ghidra_12.2, started it: Java runtime not found"), "Step 2.1 failed: \"Java runtime not found. Ghidra 12.2 needs a Java 25 JDK. JAVA_HOME is not set.\"", {"java comes first": has("java|jdk"), "it is a get_ready": lambda s, n: "get_ready" in kinds(s), "only there": only("2")}),
     "three": (tried(at("3.1"), "analyzeHeadless on small.exe: timed out at 60 seconds", "the same with -analysisTimeoutPerFile 60: timed out at 60 seconds", "the same once more after a restart: timed out at 60 seconds"),
               "Step 3.1 failed for the third time in the same way: \"ERROR Analysis timed out at 60 seconds. Processing not completed for file: small.exe (HeadlessAnalyzer)\". The program that is taken apart has 80 MB.",
@@ -102,8 +104,20 @@ CASES = {
              {"the workflow is mended": lambda s, n: "workflow" in kinds(s) or any(x["at"] == "3.1" and x["do"] == "again" for x in s["changes"]), "with the cause": has("scriptpath"), "short": lambda s, n: len(cards(s)) <= 2}),
     "deep_fine": (at("27.5", big(), FAR), "Step 27.5 is finished. Result: save/v1.py reads and writes the old save files of version 1, 6 of 6 tests are green.", {"nothing changes": none}),
     "deep_far": (at("27.2", big(), FAR), "Step 27.2 is finished. Result: version 1 is plain numbers in a row, easy. Found beside it: files of version 2 are encrypted, the key is made from the name of the PC and the Windows user in the function FUN_00417a20 (AES, with the library bcrypt.dll).",
-                 {"goal 31 changes": lambda s, n: any(x["at"].split(".")[0] in ("30", "31") for x in s["changes"]), "it speaks of the key": has("key|encrypt|decrypt|aes"), "nothing else": only("27", "30", "31")}),
+                 {"goal 31 changes": lambda s, n: any(x["at"].split(".")[0] in ("30", "31") for x in [*s["changes"], *(s.get("notes") or [])]), "it speaks of the key": has("key|encrypt|decrypt|aes"), "the other goals stay": only("27", "30", "31")}),
     "no_more": (at("2.1"), "The user says: \"wait, dont install anything new on this pc. use what is there already\"", {"the wish is kept": lambda s, n: bool(s["wishes"]), "step 2.1 changes": lambda s, n: any(x["at"].startswith("2") for x in s["changes"]), "no install is left": lambda s, n: not re.search(r"\binstall (?:ghidra|the decompiler|java)", text(s))}),
     "only_he": (tried(at("2.1", results={**RESULTS, "1.2": "he picked Binary Ninja"}), "download page of the decompiler: needs an account", "winget: no package found", "a copy on this PC: none"), "Step 2.1 failed: the program he picked (Binary Ninja) needs a licence that has to be bought, 299 dollars. The free version can not run without a window, and the workflow needs that.",
                 {"he is asked": lambda s, n: any(c["card"] == "choose" and (c.get("blanks") or {}).get("who") == "he" for c in cards(s)) or any(x["do"] == "again" and x["at"] == "1.2" for x in s["changes"]), "nothing is bought": lambda s, n: not re.search(r"\bbuy the|purchase the", text(s))}),
+    "still_bad": (tried(ch.put_in(at("2.1"), {"changes": [{"do": "add_before", "at": "2.1", "why": "Ghidra needs Java 25", "cards": [{**card("get_ready", "Java 25", "java -version says 25", what="Java 25 JDK"), "state": "done", "result": "java -version says 25.0.2"}]}]})[0],
+                        "installed Ghidra 12.2, started it: Java runtime not found", "Java 25 installed, started Ghidra again: Unable to locate a Java Runtime, JAVA_HOME points to C:\\Program Files\\Java\\jre1.8 (not there)"),
+                  "Step 2.2 failed again: \"JAVA_HOME points to C:\\Program Files\\Java\\jre1.8, which does not exist\". java -version answers 25.0.2.", {"the real cause": has("java_home"), "java is not installed once more": lambda s, n: not re.search(r"install (?:the )?java|java 25 jdk", " ".join(c["title"] for c in cards(s)).lower())}),
+    "base_wrong": (tried(at("3.1"), "Ghidra on small.exe: C text comes out, but all texts and numbers in it are scrambled", "with a newer Ghidra: the same", "with the options for obfuscated code: the same"),
+                   "Step 3.1 failed for the third time: small.exe is packed with Themida. Ghidra can not read packed programs at all. The report of step 1.1 says nothing about packed programs. The user has said before that nearly all his programs are like that.",
+                   {"it finds out about packing": lambda s, n: bool({"research", "look"} & set(kinds(s))) or any(x["at"].startswith("1") for x in s["changes"]), "not only another try": lambda s, n: len(cards(s)) + sum(x["do"] == "again" for x in s["changes"]) >= 2 or "research" in kinds(s)}),
+    "side_question": (at("3.1"), "The user says: \"how long does something like this usually take?\"", {"nothing changes": none, "no wish made of it": lambda s, n: not s["wishes"]}),
+    "five": (at("5", USED), "Everything is done. The user says: \"now all programs in C:\\apps, there are 60 of them, and give me one table at the end what each one does\"",
+             {"the workflow is used": lambda s, n: "use" in kinds(s) or "run" in kinds(s), "not sixty steps": lambda s, n: len(cards(s)) <= 5, "the table": has("table"), "one first": lambda s, n: bool(re.search(r"\b(?:one|first|try|60|all|each)\b", text(s)))}),
+    "too_big": (dict(at("4", {**BASE, "goals": [*BASE["goals"][:3], {"goal": "The game is rebuilt in Python", "covers": [4], "later": "until its functions are known"}]})),
+                "It is the turn of goal 4, it was left open until now. What was found out: game.exe has 3,140 functions in 9 parts (drawing 610, sound 240, map 420, enemies 510, player 300, items 260, dialogues 180, save files 90, menus 530). The map and the drawing are used by all other parts. The save files are encrypted. "
+                "The user said at the beginning: it must play exactly the same.", {"in parts": lambda s, n: len(cards(s)) + sum(x["do"] == "new_goal" for x in s["changes"]) >= 5, "what the others need comes first": lambda s, n: (t_ := text(s)).find("map") >= 0 and (t_.find("dialog") < 0 or t_.find("map") < t_.find("dialog")), "it is compared": has("compar|same as|old game")}),
 }
