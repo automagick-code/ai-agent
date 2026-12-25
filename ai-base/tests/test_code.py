@@ -143,19 +143,6 @@ class Faults(unittest.TestCase):
             self.assertFalse(watch.result("code", {}, True))
         self.assertEqual(watch.messages(), [])
 
-    def test_do_not_save_is_understood_and_respected(self):
-        for text in ("Do not change anything or save memories.", "don't save any memories", "Answer without saving memories",
-                     "no new memories please", "never add a memory for this", "Do not remember this", "don't write to memory"):
-            self.assertTrue(errors.no_saving(text), text)
-        for text in ("don't forget to save a memory", "save a memory about this", "Do not stop. Read the memory page",
-                     "the memory is not full, do not worry", "Do not fail to save memories", ""):
-            self.assertFalse(errors.no_saving(text), text)
-        for quiet in (True, False):
-            watch = errors.Watch(quiet=quiet)
-            watch.result("x", {}, False)
-            watch.result("x", {}, False)
-            self.assertEqual("save it with the memory tool" in watch.messages()[0]["content"], not quiet)
-
 
 class Fresh(Base):
     def test_changes_are_seen_and_broken_files_keep_their_list(self):
@@ -217,31 +204,12 @@ class Live(Base):
             self.ask(op="live", path=os.path.join(self.tmp.name, "outside.py"))
 
 
-def call(name, **args):
-    return {"role": "assistant", "content": "", "tool_calls": [{"id": "1", "function": {"name": name, "arguments": json.dumps(args)}}]}
-
-
 class Toolkit(Base):
-    def test_it_switches_itself_on_only_for_code(self):
-        auto = toolkit.Coding(self.base, {})
-        self.assertEqual(auto.note([{"role": "user", "content": "hi"}, call("read_file", path="notes.txt")]), "")
-        self.assertIn("op impact", auto.note([call("edit_file", path="a.py")]))
-        self.assertIn("decision", auto.prefer([call("code", op="map")]))
-        self.assertTrue(toolkit.Coding(self.base, {}, self.root).active([]))
-        self.assertTrue(toolkit.Coding(self.base, {"coding_help": "on"}).active([]))
-        off = toolkit.Coding(self.base, {"coding_help": "off"}, self.root)
-        self.assertFalse(off.active([call("code", op="map")]))
-        specs = agent_tools.specs(self.access.modes)
-        self.assertIn("code", [s["function"]["name"] for s in auto.tools(specs)])
-        self.assertNotIn("code", [s["function"]["name"] for s in off.tools(specs)])
-
-    def test_your_own_copy_wins_and_a_broken_one_does_not_matter(self):
-        mine = self.base / "config/toolkits/coding.json"
-        mine.parent.mkdir(parents=True)
-        mine.write_text(json.dumps({"instructions": ["mine"]}))
-        self.assertEqual(toolkit.Coding(self.base, {"coding_help": "on"}).note([]), "mine")
-        mine.write_text("{oops")
-        self.assertIn("op map", toolkit.Coding(self.base, {"coding_help": "on"}).note([]))
+    def test_off_takes_the_tool_away(self):
+        names = lambda settings: [s["function"]["name"] for s in toolkit.tools(settings, agent_tools.specs(self.access.modes))]
+        self.assertIn("code", names({}))
+        self.assertIn("code", names({"coding_help": "on"}))
+        self.assertNotIn("code", names({"coding_help": "off"}))
 
     def test_the_map_comes_once(self):
         first = tool.first_map(self.base, self.access, {"path": "main.py"}, "", [])
@@ -264,7 +232,7 @@ class InTheApp(Base):
         from core.app import App as RealApp
         from web import api_agent
         app, sent = RealApp(self.base), []
-        app.settings.update(folders=[str(self.root)], long_task=True, **dict({"agent": {"plan.on": False}}, **settings))
+        app.settings.update(folders=[str(self.root)], **settings)
 
         def turn(port, body, calls):
             sent.append(json.loads(json.dumps(body)))
@@ -278,43 +246,23 @@ class InTheApp(Base):
             list(api_agent.run(app, 1, [{"role": "user", "content": message}], None, "c"))
         return sent
 
-    def test_looking_at_code_brings_the_map_once_and_the_instructions_at_the_end(self):
+    def test_looking_at_code_brings_the_map_once(self):
         sent = self.replies([("read_file", {"path": "main.py"}), ("code", {"op": "trace", "name": "send"}),
                              ("read_file", {"path": "app/store.py"})])
         last = sent[-1]["messages"]
         self.assertEqual(json.dumps(last).count(codemap.START), 1)
         self.assertTrue(any("Store.save (app/store.py:3)" in str(m["content"]) for m in last if m["role"] == "tool"))
-        self.assertNotIn("op impact", str(sent[0]["messages"]))             # not yet code
-        self.assertIn("op impact", str(last[-1]["content"]))
-        self.assertTrue(all("op impact" not in str(m["content"]) for m in last[:-1]))
         for a, b in zip(sent, sent[1:]):                                    # the start stays the same: cache kept
             self.assertEqual((a["messages"][0], a["tools"]), (b["messages"][0], b["tools"]))
-        for a, b in zip(sent[1:], sent[2:]):
-            self.assertEqual(a["messages"][:-1], b["messages"][:len(a["messages"]) - 1])
 
     def test_off_means_off(self):
         sent = self.replies([("read_file", {"path": "main.py"})], coding_help="off")
         self.assertNotIn(codemap.START, json.dumps(sent))
-        self.assertNotIn("op impact", json.dumps(sent))
 
     def test_not_found_makes_no_fix_task_and_no_nudge(self):
         sent = self.replies([("code", {"op": "find", "name": "nope1"}), ("code", {"op": "find", "name": "nope2"}),
-                             ("code", {"op": "show", "name": "nope3"})], "Do not save memories. How does saving work?")
+                             ("code", {"op": "show", "name": "nope3"})], "How does saving work?")
         self.assertNotIn("has now failed", json.dumps(sent))
-        self.assertNotIn("fix: code", json.dumps(sent))
-        self.assertIn("The user said not to save memories", json.dumps(sent[-1]))
-
-    def test_memories_that_fit_coding_come_first(self):
-        from agent_memory import db
-        from core import memo, recall
-        bucket = memo.open_db(self.base)
-        memo.add(self.base, "decision", "the store keeps rows")
-        memo.add(self.base, "command", "the store keeps rows too")
-        with db.conn() as c:
-            c.execute("UPDATE memories SET confidence=0.5, updated_at='2026-01-01T00:00:00Z'")
-        first = recall.search(bucket, "store rows", prefer=("decision",))[0]
-        other = recall.search(bucket, "store rows", prefer=("command",))[0]
-        self.assertEqual((first["kind"], other["kind"]), ("decision", "command"))
 
     def test_the_setting_is_saved_from_the_tools_page(self):
         from core.app import App as RealApp

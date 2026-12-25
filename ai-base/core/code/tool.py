@@ -86,7 +86,7 @@ def _run(base: Path, access, args: dict, project_folder=None) -> str:
     else:
         root = root_for(access, project_folder, path)
     if not root.is_dir():
-        raise ValueError(f"{root} is not a folder. Call use_project with name and folder.")
+        raise ValueError(f"{root} is not a folder. Give path.")
     if op == "live":
         if not path:
             raise ValueError("op live needs path: a script or a test file. name: show only what runs under that function. "
@@ -96,7 +96,7 @@ def _run(base: Path, access, args: dict, project_folder=None) -> str:
         return live.tell(calls, ended, said, name)
     graph = index.load(base, root)
     if not graph.files:
-        raise ValueError(f"No code files in {root}. Give path, or call use_project with name and folder.")
+        raise ValueError(f"No code files in {root}. Give path.")
     if op == "map":
         focus = [views.file_named(graph, path)] if path and Path(str(path)).suffix else []
         return codemap.make(graph, focus)

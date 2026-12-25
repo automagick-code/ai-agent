@@ -1,0 +1,64 @@
+/* The Plan panel beside the chat (static/js/plan_panel.js, plan_steps.js). Colors come from :root in style.css. */
+.plan { flex: none; width: 272px; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--side); }
+.plan.folded { width: 44px; }
+.plan-strip { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0; background: none; border: 0; cursor: pointer; color: var(--muted); }
+.plan-strip:hover, .plan-strip b { color: var(--text); }
+.plan-head { display: flex; align-items: center; gap: 8px; padding: 10px 8px 6px 14px; }
+.plan-head h2 { margin: 0; flex: 1; }
+.plan-count { color: var(--muted); font-size: var(--fs-small); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plan-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 12px 14px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; overflow-wrap: anywhere; }
+.plan-body > * { flex: none; }
+.plan > .warn { flex: none; margin: 0 14px 8px; }
+.plan-label { color: var(--muted); font-size: var(--fs-small); }
+.plan-said { white-space: pre-wrap; }
+.plan-said.cut { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.plan-link { align-self: flex-start; background: none; border: 0; padding: 2px 0; color: var(--accent); cursor: pointer; font-size: var(--fs-small); }
+.plan-link:hover { text-decoration: underline; }
+.plan-where { font-size: var(--fs-small); color: var(--muted); }
+.plan-where:empty { display: none; }
+.plan-where.on::before { content: "●"; margin-right: 6px; color: var(--accent); animation: live-pulse 1s infinite alternate; }
+.plan-list { display: flex; flex-direction: column; gap: 1px; margin-left: -8px; }
+.plan-row { margin-left: calc(var(--level, 0) * 16px); border-radius: var(--r-field); }
+.plan-row.now { background: var(--panel2); box-shadow: inset 3px 0 0 var(--accent); }
+.plan-row.picked:not(.now) { background: var(--panel); }
+.plan-step { width: 100%; display: flex; gap: 8px; align-items: baseline; padding: 5px 8px; background: none; border: 0; text-align: left; cursor: pointer; border-radius: inherit; }
+.plan-step:hover { background: var(--panel); }
+.plan-row.now .plan-step:hover { background: none; }
+.plan :is(button, summary, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.plan-mark { flex: none; width: 12px; text-align: center; color: var(--muted); }
+.now .plan-mark, .done .plan-mark { color: var(--accent); }
+.half .plan-mark { color: var(--warn); }
+.plan-text { min-width: 0; flex: 1; }
+.plan-what, .plan-word { display: block; }
+.plan-word { font-size: var(--fs-small); color: var(--muted); font-weight: 400; }
+.plan-row.now .plan-what { font-weight: 600; }
+.plan-row:is(.done, .dropped) .plan-what { color: var(--muted); }
+.plan-row.dropped .plan-what { text-decoration: line-through; }
+/* .done in panel.css is a line of the chat (small, on the right): not here */
+.plan-row.done { font-size: inherit; text-align: left; }
+.plan-more { padding: 0 8px 8px 28px; display: flex; flex-direction: column; gap: 5px; font-size: var(--fs-small); }
+.plan-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+.plan-edit textarea { width: 100%; resize: vertical; field-sizing: content; max-height: 30vh; background: var(--bg); border: 1px solid var(--line-hi); border-radius: var(--r-field); padding: 5px 8px; font-size: var(--fs-base); }
+.plan-quiet { font-size: var(--fs-small); color: var(--muted); }
+.plan-foot { flex: none; border-top: 1px solid var(--line); padding: 8px 14px 10px; font-size: var(--fs-small); color: var(--muted); }
+.plan-foot-line { display: flex; justify-content: space-between; gap: 8px; }
+.plan-bar { height: 3px; margin: 5px 0 3px; border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
+.plan-bar i { display: block; height: 100%; background: var(--accent); }
+
+/* Little room (narrow window, or the API panel is open): the plan goes on top of the chat */
+@media (max-width: 1000px) {
+  .chat-wrap:has(> .plan:not(.hidden)) { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; }
+  .chat-wrap > .plan { grid-column: 1 / -1; width: auto; max-height: 42vh; border-left: 0; border-bottom: 1px solid var(--line); order: -1; }
+  .plan-strip { flex-direction: row; padding: 6px 14px; }
+  .plan-strip span[aria-hidden] { rotate: -90deg; }
+  .chat-wrap:has(> .plan:not(.hidden)) > .api-panel { grid-column: 2; }
+}
+.chat-wrap:has(> .api-panel.open):has(> .plan:not(.hidden)) { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 38fr) minmax(0, 62fr); }
+.chat-wrap:has(> .api-panel.open) > .plan { grid-column: 1 / -1; width: auto; max-height: 42vh; border-left: 0; border-bottom: 1px solid var(--line); order: -1; }
+.chat-wrap:has(> .plan:not(.hidden)) > .api-panel.open { width: auto; }
+.chat-wrap:has(> .api-panel.open) .plan-strip { flex-direction: row; padding: 6px 14px; }
+@media (prefers-reduced-motion: reduce) { .plan-where.on::before { animation: none; } }
+.plan-no { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
+.plan-row.path .plan-what { font-weight: 600; }
+.plan-result { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.plan-fold { margin-left: calc(var(--level, 0) * 16px + 8px); padding: 4px 0; }

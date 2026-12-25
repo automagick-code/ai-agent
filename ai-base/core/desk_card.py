@@ -7,9 +7,9 @@ import re
 import shutil
 from pathlib import Path
 
-from . import cards, desk_fix as fix, desk_help as helps, shell
+from . import cards, desk_help as helps, shell
 from .desk_build import words
-from .lang import signs
+from . import signs
 
 AT_ONCE, SLOW = 3, 20                                 # programs of one line; seconds from which on the card says how long it took
 # What the shells, Python, git and node bring along: everybody knows how these are called.
@@ -29,8 +29,8 @@ class Call:
         self.name = re.sub(r"\.(?:exe|cmd|bat|com)$", "", word.replace("\\", "/").rsplit("/", 1)[-1], flags=re.I).lower()
 
 
-def calls(command: str) -> list[Call]:
-    """The programs of a line that are no common words. What can not be read for sure is left out: then there is no card, and nothing else happens."""
+def programs(command: str) -> list[Call]:
+    """The first words of a line, each once. What can not be read for sure is left out."""
     rows, out = [re.split(r"<<|@['\"]\s*\n", str(command or ""), maxsplit=1)[0]], []
     for sign in (";", "\n", "&&", "||", "|"):
         rows = [part for row in rows for part in shell._split(row, sign)]
@@ -44,9 +44,14 @@ def calls(command: str) -> list[Call]:
         if re.fullmatch(r"[A-Z][A-Za-z]+-[A-Z]\w+", word) or re.search(r"\.(?:pyw?|[cm]?js|ts|ps1|sh)$", word, re.I):
             continue                                  # a cmdlet belongs to PowerShell; a script is started by the project
         call = Call(word, said[1:])
-        if call.name and call.name not in COMMON and call.name not in {c.name for c in out}:
+        if call.name and call.name not in {c.name for c in out}:
             out.append(call)
-    return out[:AT_ONCE]
+    return out
+
+
+def calls(command: str) -> list[Call]:
+    """The programs of a line that are no common words. Nothing found: then there is no card, and nothing else happens."""
+    return [c for c in programs(command) if c.name not in COMMON][:AT_ONCE]
 
 
 class Cards:
@@ -108,17 +113,14 @@ class Cards:
             self.have[name] = row["card"]["known"]
         return self.have.get(name)
 
-    def keep(self, name: str, known: dict, why: str, one: dict | None = None) -> None:
-        """one: a fix that worked."""
+    def keep(self, name: str, known: dict, why: str) -> None:
         self.have[name] = known
         row = self.row(name)
         if not self.desk.runner or row and row["kind"] != "program":
             return                                    # a recipe of the same name is left alone
         card = {**(row["card"] if row else {}), "known": known}
-        if one:
-            card["fixes"] = [*(card.get("fixes") or []), one][-20:]
         try:
-            cards.save(name, "program", card, "fix: " + one["find"] + " -> " + one["put"] if one else "how this program is called", why, "the app", None, "kept")
+            cards.save(name, "program", card, "how this program is called", why, "the app", None, "kept")
             self.desk.log(f"DESK: tool card of {name}: {why}")
         except Exception as exc:                      # book-keeping never stops the work
             self.desk.log(f"DESK: the tool card of {name} could not be kept: {type(exc).__name__}: {exc}")
@@ -132,31 +134,12 @@ class Cards:
         self.keep(found[0], {**self.have[found[0]], "slow": int(seconds)}, f"it took {int(seconds)} seconds")
 
     def fixes(self, name: str) -> list[dict]:
-        row = self.row(name)
-        return list(row["card"].get("fixes") or []) if row and row["kind"] == "program" else []
-
-    def known(self, built) -> list:
-        """What helped before with these programs, in any project."""
-        out = []
-        for name in self.of.get(built.text, {}):
-            for one in reversed(self.fixes(name)):
-                new, used, _keep = cards.fix(built.text, [one])
-                if used:
-                    out.append(fix.Fix(new, built.cwd, one.get("why") or "helped before", by="card"))
-        return out
-
-    def fixed(self, first, new, one) -> None:
-        """A mended command worked. On the program's card goes what is true everywhere: a switch that is written another way. The rest is on the card of this project (desk_fix.keep)."""
-        found = list(self.of.get(new.text, {}))
-        find, put = fix.difference(first.text, new.text)
-        if len(found) != 1 or found[0] not in self.have or not re.match(r"[-/]\w|--\w", find) or not put or len(find + put) > 200 or re.search(r"[\\/:]\w*[\\/]", put) or re.search(r"\{[a-z]\}", find + put):
-            return
-        if any((f.get("find"), f.get("put")) == (find, put) for f in self.fixes(found[0])):
-            return
-        opt = getattr(self.desk.runner, "opt", None)
-        if opt is not None:
-            cards.may("fix", opt)
-        self.keep(found[0], self.have[found[0]], "it was wrong before and worked like this", {"find": find, "put": put, "keep_first": "", "keep_last": "", "why": one.why[:160]})
+        """What was wrong before with it, here and everywhere (learn.py writes it)."""
+        try:
+            rows = cards.find(name, self.desk.project) if self.desk.runner else []
+        except Exception:                             # no memory
+            return []
+        return [f for r in rows if r["kind"] == "program" for f in r["card"].get("fixes") or []]
 
     # ---------- what is said ----------
     def lines(self, built, called_wrong: bool) -> str:

@@ -12,14 +12,15 @@ from pathlib import Path
 
 from agent_memory import db
 
-from . import cards, checks, items, memo, textfile, toolbox
+from . import appdb, cards, checks, textfile, toolbox
 from .code.live import python_for
 
+WORDS, FILES = 900, 15        # size of a sheet, and how many important files it may name
 _SKIP = textfile.SKIP | {"venv", ".venv", "dist", "build", ".idea", ".vscode"}
 
 
 def open_db(base: Path) -> None:
-    memo.open_db(base)
+    appdb.open_db(base)
     with db.conn() as c:
         c.execute("CREATE TABLE IF NOT EXISTS project_sheets (project_id INTEGER PRIMARY KEY, root TEXT, data TEXT, text TEXT, by_hand INTEGER DEFAULT 0, "
                   "files TEXT, created_at TEXT, updated_at TEXT)")
@@ -135,11 +136,6 @@ def collect(base: Path, root: Path, project_id, room: int) -> str:
         parts.append("Tests were found (the app adds the commands to the sheet itself): " + ", ".join(f"{x['name']} in {x['folder']}" for x in found))
     if _git(root):
         parts.append("Last changes:\n" + _git(root))
-    with db.conn() as c:
-        rows = c.execute("SELECT * FROM memories WHERE status='active' AND project_id=? AND scope IN ('project','global') ORDER BY confidence DESC, id DESC LIMIT 25",
-                         (project_id,)).fetchall()
-    if rows:
-        parts.append("Already saved about it (may be out of date):\n" + "\n".join(items.line(dict(r))[:400] for r in rows))
     out, used = [], 0
     for part in parts:
         part = part[:max(room - used, 0)]
@@ -178,14 +174,14 @@ def make(base: Path, project: dict, ask, opt, ctx: int | None = None, run=None) 
     open_db(base)
     root = Path(project["root_path"])
     found = collect(base, root, project["id"], min(max(int((ctx or 16000) * 1.2), 6000), 60000))
-    most = int(opt("sheet.files"))
+    most = FILES
     data = ask(ASK.format(most=most, found=found), _form(most))
     if not str(data.get("what") or "").strip():
         raise ValueError("The model gave an empty sheet. Try again.")
     data["important"] = [x for x in data.get("important") or [] if (root / str(x.get("path", "")).strip("/\\ ").replace("\\", "/")).exists() and x.get("path")][:most]
     data["tests"] = []
     for x in suites(root):
-        worked, said = run(x["one"].replace("{file}", x["try"]), x["folder"]) if run and opt("sheet.try") else (None, "")
+        worked, said = run(x["one"].replace("{file}", x["try"]), x["folder"]) if run else (None, "")
         data["tests"].append(dict(x, works=worked, said="" if worked or worked is None else " ".join(str(said).split())[:200]))
         if worked:
             try:
@@ -198,11 +194,11 @@ def make(base: Path, project: dict, ask, opt, ctx: int | None = None, run=None) 
                 pass
     if data["tests"]:
         data["test"] = ""
-    elif str(data.get("test") or "").strip() and run and opt("sheet.try"):              # tests the app does not know (not Python)
+    elif str(data.get("test") or "").strip() and run:              # tests the app does not know (not Python)
         place = (root / str(data.get("test_folder") or "").strip("/\\. ").replace("\\", "/")).resolve()
         worked, said = run(data["test"], str(place if place.is_dir() else root))
         data["tried"] = "works" if worked else "tried, did not work: " + " ".join(str(said).split())[-200:]
-    return save(base, project["id"], root, data, _text(data, int(opt("sheet.words"))))
+    return save(base, project["id"], root, data, _text(data, WORDS))
 
 
 def _text(data: dict, words: int) -> str:
@@ -284,15 +280,15 @@ def old(sheet: dict) -> float:
         return 0.0
 
 
-def note(base: Path, project_id, opt) -> str:
+def note(base: Path, project_id, _opt=None) -> str:
     """What goes to the model."""
-    if not project_id or opt("sheet.make") == "off":
+    if not project_id:
         return ""
     sheet = get(base, project_id)
     if not sheet or not sheet["text"].strip():
         return ""
     why = stale(sheet)
-    return (f"\nProject sheet ({sheet['root']}" + (f"; may be out of date, {why}" if why else "") + "):\n" + shorten(sheet["text"], int(opt("sheet.words")))).rstrip()
+    return (f"\nProject sheet ({sheet['root']}" + (f"; may be out of date, {why}" if why else "") + "):\n" + shorten(sheet["text"], WORDS)).rstrip()
 
 
 def important(base: Path) -> dict[Path, str]:

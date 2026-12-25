@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import desk_build as build
-from .lang import signs
+from . import signs
 
 COMMAND, PROGRAM, MISSING, NOT_ALLOWED, UNSURE = "the command was wrong", "the program or its tests fail", "something is missing on this PC", "not allowed", "unsure"
 KNOWN = set("""requests numpy pandas flask django fastapi yaml PIL bs4 pytest lxml matplotlib scipy sklearn torch tensorflow openpyxl docx pptx reportlab PyPDF2 pypdf fitz sqlalchemy psycopg2 pymysql pymongo redis jinja2 click rich typer pydantic httpx aiohttp
@@ -19,7 +19,7 @@ feedparser mutagen pydub pyaudio sounddevice whisper openai anthropic tiktoken f
 PROGRAMS = set("git node npm npx yarn pnpm java javac mvn gradle docker ffmpeg ffprobe cargo rustc go gcc g++ clang make cmake nmake msbuild dotnet php ruby perl lua sqlite3 psql mysql magick pandoc 7z curl wget code uv poetry conda gh az aws kubectl terraform nasm objdump gdb adb analyzeHeadless".split())
 BASH = set("export source grep egrep sed awk head tail touch which chmod chown sudo test [ [[ then fi do done esac local declare read xargs wc uniq tr cut basename dirname ln man bash sh zsh true false printf env nohup time unset let cat ls rm cp mv find for if while until function".split())
 OURS = re.compile(r"local-agent-commands|[\\/]command\.(?:ps1|bat)|^line$|^<|-Command", re.I)
-LIB = re.compile(r"site-packages|dist-packages|<frozen|[\\/]lib(?:64)?[\\/]python\d|[\\/]Python\d*[\\/](?:.*[\\/])?Lib[\\/]|python\d+\.zip|[\\/](?:run_here|desk_start|unittest_here|run_check)\.py$", re.I)
+LIB = re.compile(r"site-packages|dist-packages|<frozen|[\\/]lib(?:64)?[\\/]python\d|[\\/]Python\d*[\\/](?:.*[\\/])?Lib[\\/]|python\d+\.zip|[\\/](?:desk_start|unittest_here)\.py$", re.I)
 INLINE = re.compile(r"^<(?:string|stdin)>$")
 LAST = re.compile(r"^((?:[A-Za-z_]\w*\.)*[A-Z]\w*(?:Error|Exception|Exit|Interrupt|Warning|NotFound|Expired|Missing|Failure|Invalid)|(?:[A-Za-z_]\w*\.)+[A-Z]\w*)(?::\s?(.*))?$", re.M)
 

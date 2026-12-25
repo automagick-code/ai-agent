@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core import catalog, configurator, context_budget, hf, lessons, research, roles, scanner, summarize
+from core import catalog, configurator, context_budget, hf, research, roles, scanner, summarize
 
 ENTRIES = catalog.settings(catalog.load())
 
@@ -54,19 +54,14 @@ class Update4Tests(unittest.TestCase):
         dropped = [{"role": "user", "content": f"msg{n} " + "x" * 3000} for n in range(20)]
         summarize.make(1, "p", 8192)(dropped)
         self.assertTrue(all(any(f"msg{n} " in s for s in seen) for n in range(20)))
-        fitted = context_budget.fit(dropped, [], 8192, 0.7, summarize=summarize.make(1, "p", 8192))
+        fitted = context_budget.fit(dropped, 8192, 0.7, summarize=summarize.make(1, "p", 8192))
         self.assertLess(context_budget.estimate(fitted), 8192 * 0.7)
 
-    def test_old_compressor_text_updated_and_notes_switch_off(self):
+    def test_old_compressor_text_updated(self):
         base = Path(tempfile.mkdtemp())
         roles.names(base)
         roles.save(base, "Compressor", roles.OUTDATED["Compressor"])
         self.assertIn("## Goal", roles.read(base, "Compressor"))
-        lessons.add_note(base, "tabs")
-        lessons.toggle(base, "tabs", False)
-        self.assertNotIn("tabs", lessons.note(base))
-        lessons.toggle(base, "tabs", True)
-        self.assertIn("tabs", lessons.note(base))
 
 
 if __name__ == "__main__":

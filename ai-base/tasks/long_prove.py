@@ -6,10 +6,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-from tasks import lang_world
 from tasks.long_kit import put_on, world_size
 from tasks.long_look import truth
-
+from tasks.playroom import put
 
 SMALLEST = 25000                                      # tokens, reckoned low; the window of the tests holds 20,000
 
@@ -18,7 +17,7 @@ def looked(job: dict, parts: list, says: str = "") -> dict:
     """{wish: is it so} after these parts of the good solution."""
     top = Path(tempfile.mkdtemp(prefix="prove_"))
     try:
-        lang_world.build(top / "w", job["files"], ())
+        put(top / "w", job["files"])
         for part in parts:
             put_on(top / "w", job["good"][part])
         return truth(top / "w", job, says)

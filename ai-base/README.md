@@ -35,7 +35,7 @@ that only the app's own page can read. Add tool/command features behind this, no
 ## Where the next features plug in
 - **Settings catalog:** replace `FLAGS`/`build_command` in `core/server.py` with a catalog-driven builder.
   The load dialog's "Extra launch arguments" box is a stopgap until then.
-- **Memory module:** import `agent_memory` in `core/app.py`; add routes in `web/api.py`.
+- **Notes:** `core/notes.py`, kept in `config/notes.json`; page `static/js/notes.js`, addresses in `web/api_notes.py`. The database is opened with `core/appdb.py`.
 - **More pages:** add `static/js/<page>.js` exporting `init/onShow/onState`, register it in `app.js`.
 
 ## Not done yet

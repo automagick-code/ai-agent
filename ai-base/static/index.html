@@ -8,9 +8,8 @@
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/model_settings.css">
 <link rel="stylesheet" href="/static/panel.css">
-<link rel="stylesheet" href="/static/pieces.css">
 <link rel="stylesheet" href="/static/hub_view.css">
-<link rel="stylesheet" href="/static/trail_panel.css">
+<link rel="stylesheet" href="/static/plan_panel.css">
 </head>
 <body>
 <div id="offline" class="offline hidden">The app has stopped. You can close this window.</div>
@@ -35,9 +34,8 @@
         <button class="nav-item" data-view="model-settings">Model Settings</button>
         <button class="nav-item" data-view="models">Model Hub</button>
         <button class="nav-item" data-view="chat-settings">Roles &amp; prompts</button>
-        <button class="nav-item" data-view="memory">Memory</button>
+        <button class="nav-item" data-view="notes">Notes</button>
         <button class="nav-item" data-view="tools">Tools</button>
-        <button class="nav-item" data-view="pieces">Pieces</button>
         <button class="nav-item" data-view="settings">App</button>
       </nav>
     </div>
@@ -176,7 +174,7 @@
     <section id="view-chat-settings" class="view hidden scroll">
       <div class="page wide-page">
         <h1>Roles</h1>
-        <p class="muted small">A role is the instruction text the model gets at the start of every message. Switch roles here or on the Chat screen. Folders and your memory notes are added after it (see Preview).</p>
+        <p class="muted small">A role is the instruction text the model gets at the start of every message. Switch roles here or on the Chat screen. Folders and your notes are added after it (see Preview).</p>
         <div class="row"><select id="promptRole" class="role-select"></select>
           <input id="roleNew" class="role-new" placeholder="…or type a new role name"><button id="roleMake" class="btn small" type="button">New</button></div>
         <textarea id="promptText" class="prompt-box" rows="16"></textarea>
@@ -189,21 +187,14 @@
         </div>
         <pre id="previewText" class="hidden"></pre>
         <p class="muted small">Variables you can use: {folders} {start} {project}</p>
+        <div id="longChats"></div>
       </div>
     </section>
 
-    <section id="view-memory" class="view hidden scroll"><div class="page"></div></section>
+    <section id="view-notes" class="view hidden scroll"><div class="page"></div></section>
 
     <section id="view-tools" class="view hidden scroll">
       <div class="page">
-      </div>
-    </section>
-
-    <section id="view-pieces" class="view hidden">
-      <div class="pz">
-        <aside id="pzList" class="pz-list" aria-label="The pieces"></aside>
-        <div id="pzMain" class="pz-main"></div>
-        <div id="pzLive" class="pz-live" aria-live="polite"></div>
       </div>
     </section>
 

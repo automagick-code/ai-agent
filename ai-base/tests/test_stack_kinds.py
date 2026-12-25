@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 
 from core import stack_kinds as k
 
@@ -15,6 +16,26 @@ class Kinds(unittest.TestCase):
         self.assertIn("research-4.md", k.how(n))
         self.assertIn("Only 1 page opened", k.short(n))
         self.assertEqual(k.short(n), "")               # said once, never again
+
+    def test_his_settings(self):
+        n = {"id": 4, "what": "research java versions", "log": [f"looked at https://a.b/{i}" for i in range(9)]}
+        self.assertIn("about 25 different pages", k.how(n, 25, 30))
+        self.assertIn("30 minutes", k.how(n, 25, 30))
+        self.assertIn("Only 9 pages opened", k.short(n, 25))
+        self.assertEqual(k.how({"id": 1, "what": "write a page"}, 25, 30), "")
+
+    def test_the_time_is_said_once_and_a_night_does_not_count(self):
+        n, now = {"id": 4, "what": "research java versions"}, [1000.0]
+        with mock.patch.object(k.time, "time", lambda: now[0]):
+            self.assertEqual(k.late(n, 30), "")
+            now[0] += 8 * 3600                         # the app was closed
+            self.assertEqual(k.late(n, 30), "")
+            said = []
+            for _ in range(10):
+                now[0] += 300
+                said.append(k.late(n, 30))
+        self.assertEqual([bool(s) for s in said], [False] * 3 + [True] + [False] * 6)
+        self.assertIn("30 minutes for this research are over", said[3])
 
 
 if __name__ == "__main__":

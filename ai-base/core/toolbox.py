@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import alike, cards, memo, recipes
+from . import alike, cards, recipes
 
 
 def builtin() -> dict[str, str]:
@@ -13,14 +13,14 @@ def builtin() -> dict[str, str]:
 
 
 def find(opt, project_id, text: str) -> str:
-    words, out = memo.words(text), []
+    words, out = alike.words(text), []
     rows = recipes.listing(project_id, opt)
     for row in rows:
         line = recipes.line(row)
-        if not words or words & memo.words(line.replace("_", " ")):
+        if not words or words & alike.words(line.replace("_", " ")):
             out.append("- " + line)
     for name, about in builtin().items():
-        if words and words & memo.words(f"{name.replace('_', ' ')} {about}"):
+        if words and words & alike.words(f"{name.replace('_', ' ')} {about}"):
             out.append(f"- {name} [built in]: {about[:160]}" + (" (switched off by the user)" if opt(f"tool.{name}") == "off" else ""))
     if not out:
         return ("Nothing fits. " if words else "No recipes or scripts yet. ") + ("All of your own: " + ", ".join(r["name"] for r in rows) if rows else "You can make one with op make.")
@@ -48,8 +48,8 @@ def mine(name: str, project_id) -> dict:
     return rows[-1]
 
 
-def change(base: Path, opt, args: dict, project_id, folder: str = "", worked: dict | None = None, failed=(), allowed: bool = False, who: str = "agent") -> str:
-    """op make and op change. worked: the call that just worked (then a recipe needs no test). allowed: the user said yes."""
+def change(base: Path, opt, args: dict, project_id, folder: str = "", worked: dict | None = None, who: str = "agent") -> str:
+    """op make and op change. worked: the call that just worked (then a recipe needs no test)."""
     op, where, why = args.get("op"), str(args.get("where") or "project"), str(args.get("why") or "")
     project = None if where == "always" or not project_id else project_id
     if op == "change":
@@ -64,16 +64,14 @@ def change(base: Path, opt, args: dict, project_id, folder: str = "", worked: di
         elif not isinstance(value, dict):
             raise ValueError({"fix": 'value is like {"find": "| head -{n}", "put": "", "keep_first": "{n}"}.', "limit": 'value is like {"name": "text", "value": 200}.',
                               "setting": 'value is like {"name": "PYTHONUTF8", "value": "1"}; name may also be seconds, cwd or PATH.'}[what])
-        if not allowed:
-            cards.may(what, opt)
+        if who != "user" and not opt("learn.on"):
+            raise ValueError("The user has switched off learning on the Tools page, so the cards stay as they are.")
         own = cards.find(name, project_id)
         if own and own[-1]["kind"] in ("recipe", "script"):
             project = own[-1]["project_id"]            # its card is where it was made
-        return cards.add(name, what, value, why, project, who, failed)
+        return cards.add(name, what, value, why, project, who)
     script = bool(args.get("code"))
     name = recipes.check_name(args.get("name"), builtin())
-    if not allowed:
-        cards.may("script" if script else "recipe", opt)
     about = " ".join(str(args.get("about") or "").split())[:300]
     if not about:
         raise ValueError("about: say in one sentence what it does.")

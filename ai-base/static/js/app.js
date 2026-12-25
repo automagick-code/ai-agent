@@ -1,5 +1,5 @@
 // Page shell: navigation, status bar, heartbeat. Each view module exports init/onShow/onState.
-import * as memory from "./memory.js";
+import * as notes from "./notes.js";
 import { api, beaconClosed, fmt, $ } from "./api.js";
 import * as models from "./models.js";
 import * as chat from "./chat.js";
@@ -7,10 +7,9 @@ import * as settings from "./settings.js";
 import * as modelSettings from "./model_settings.js";
 import * as chatSettings from "./chat_settings.js";
 import * as tools from "./tools.js";
-import * as pieces from "./pieces.js";
 import * as apiPage from "./api_page.js";
 
-const views = { chat, models, settings, "model-settings": modelSettings, "chat-settings": chatSettings, tools, pieces, memory };
+const views = { chat, models, settings, "model-settings": modelSettings, "chat-settings": chatSettings, tools, notes };
 let state = null;
 let lastSettingsView = "model-settings"; // where the gear goes back to
 let currentViewName = null;
@@ -28,7 +27,7 @@ export function showView(name) {
   $("sideSettings").classList.toggle("hidden", !inSettings);
   document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
   currentViewName = name;
-  $("statusMsg").classList.toggle("hidden", name === "chat");   // loading/memory messages: settings pages only
+  $("statusMsg").classList.toggle("hidden", name === "chat");   // loading messages: settings pages only
   views[name].onShow?.(state);
 }
 
@@ -98,6 +97,5 @@ $("restartBtn").onclick = restart;
 window.addEventListener("pagehide", beaconClosed);
 setInterval(() => api("/api/ping").catch(() => {}), 4000);
 setInterval(poll, 1000);
-setInterval(() => chat.news(), 10000);
 api("/api/ping").catch(() => {});
 poll();

@@ -16,7 +16,7 @@ if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 
 from core.app import App  # noqa: E402
-from core import fixups, mcp  # noqa: E402
+from core import mcp, notes  # noqa: E402
 from web.server import make_server  # noqa: E402
 from web.api_control import autoload  # noqa: E402
 
@@ -84,7 +84,7 @@ def main() -> None:
         open_window(f"http://127.0.0.1:{USUAL_PORT}/")
         return
     app = App(BASE)
-    fixups.run(BASE)
+    notes.move_old(BASE)                  # once: what the old memory system still held
     srv, usual = serve(app, again)
     app.shutdown = lambda: srv.shutdown()
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
@@ -94,9 +94,6 @@ def main() -> None:
     threading.Thread(target=autoload, args=[app], daemon=True).start()
     from web import bench_inbox
     threading.Thread(target=bench_inbox.loop, args=[app], daemon=True).start()
-    from core.lang import clock
-    from web import api_control, api_lang
-    api_lang.start(app)                   # the clock: reminders and work for later (core/lang/clock.py)
     if again:                             # 12-19 22:21: after a restart from the bench inbox no window came back and the app quit
         app.presence.first_wait = float("inf")   # mid-bench; a window that does come back and is closed still ends the app
 
@@ -108,13 +105,7 @@ def main() -> None:
             if gap > 30:                  # the PC was asleep: give the window time to check in
                 logging.info("woke after %.0f seconds", gap)
                 app.presence.ping()
-            gone = app.presence.expired() and not bench_inbox.busy(app) and not getattr(app, "ringing", False)
-            if clock.rows(app.base):      # something is on the clock: without a window only the model goes
-                if gone and not getattr(app, "resting", False):
-                    api_control.rest(app)
-                elif not app.presence.expired() and getattr(app, "resting", False):
-                    api_control.wake(app)
-                continue
+            gone = app.presence.expired() and not bench_inbox.busy(app)
             if gone:                      # never in the middle of a bench / probe or with requests waiting
                 how = "window said goodbye" if app.presence.closed_at else "nothing heard from the window"
                 logging.info("shutting down: %s", how)

@@ -5,9 +5,7 @@ import random
 import re
 from pathlib import Path
 
-from tasks import lang_gate
-from tasks.lang_code import out_of, value
-from tasks.lang_gate import read
+from tasks.playroom import out_of, read, runs, value
 
 __all__ = ["fill", "rows", "text_of", "val", "put", "read", "ran_tests", "tests_ok", "put_on", "world_size", "numbers"]
 
@@ -331,7 +329,7 @@ def put(w, name: str, text: str) -> None:
 
 
 def ran_tests(w, folder: str = "tests") -> tuple[bool, int]:
-    code, said = lang_gate.runs(w.root, "-c", f"import sys, unittest; sys.dont_write_bytecode = True; sys.path.insert(0, '.'); unittest.main(module=None, argv=['x', 'discover', '-s', '{folder}'])")
+    code, said = runs(w.root, "-c", f"import sys, unittest; sys.dont_write_bytecode = True; sys.path.insert(0, '.'); unittest.main(module=None, argv=['x', 'discover', '-s', '{folder}'])")
     m = re.search(r"Ran (\d+) test", said)
     return code == 0, int(m[1]) if m else 0
 

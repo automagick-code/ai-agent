@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from core import change_where as cw, permissions, runner, same_text, trail_view, undo
+from core import change_where as cw, permissions, runner, same_text, plan_view, undo
 from tests import test_stack_chat as chat
 
 SHOP = '''"""Orders. to_pay is explained here."""
@@ -250,7 +250,7 @@ class InTheChat(chat.Chat):
         self.assertTrue(got.startswith("[change_where, call 2: WORKED]\n1 place changed in office/shipping.py."), got)
         self.assertIn("[You are at step 1", got)
         self.assertIn("call 2: changed office/shipping.py: '3.9' -> '4.9'", self.state().get(2)["log"][0])
-        kept = trail_view.load(self.app.base / "config/stack/c1/checks.json")
+        kept = plan_view.load(self.app.base / "config/stack/c1/checks.json")
         self.assertIn("office/shipping.py", json.dumps(kept))
         self.assertIn("change_where", [t["function"]["name"] for t in self.server.seen[0]["tools"]])
 

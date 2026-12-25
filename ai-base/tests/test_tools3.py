@@ -31,7 +31,7 @@ class Base(unittest.TestCase):
         app.settings.load = lambda: self.settings
         self.access = permissions.Access(app, "c")
         self.changes = undo.Changes(self.base, "c")
-        self.desk = runner.Runner(self.base, self.access, self.changes, ask=getattr(self, "ask", None))
+        self.desk = runner.Runner(self.base, self.access, self.changes)
 
     def put(self, name, text="x"):
         path = self.root / name

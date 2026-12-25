@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core import approvals, context_budget, lessons, roles, unsloth
+from core import approvals, context_budget, roles, unsloth
 from core.catalog import load
 
 
@@ -27,18 +27,13 @@ class Round5Tests(unittest.TestCase):
         roles.save(base, "Plain chat", "changed")
         roles.reset_or_delete(base, "Plain chat")
         self.assertIn("helpful", roles.read(base, "Plain chat"))
-        lessons.ensure_notes(base, "C:/p")
-        lessons.add_note(base, "I like tabs")
-        self.assertIn("I like tabs", lessons.note(base))
-        lessons.delete(base, "notes", 0)
-        self.assertNotIn("ai agent", lessons.note(base))
 
     def test_plain_chat_drops_oldest_and_summary_is_used(self):
         chat = [{"role": "system", "content": "s"}]
         for n in range(30):
             chat += [{"role": "user", "content": f"q{n} " + "x" * 800}, {"role": "assistant", "content": "a" * 800}]
         chat.append({"role": "user", "content": "LAST"})
-        out = context_budget.fit(chat, [], 6000, 0.7, keep_first=False, summarize=lambda m: "SUMMARY")
+        out = context_budget.fit(chat, 6000, 0.7, summarize=lambda m: "SUMMARY")
         self.assertEqual(out[0]["content"], "s")
         self.assertIn("SUMMARY", out[1]["content"])
         self.assertEqual(out[-1]["content"], "LAST")

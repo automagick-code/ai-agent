@@ -3,10 +3,8 @@ from __future__ import annotations
 
 import re
 
-from tasks import lang_trail
-from tasks.lang_code import tests_pass, value
-from tasks.lang_gate import read
-from tasks.lang_trail import rows
+from tasks.long_office_files import FILES
+from tasks.playroom import out_of, read, tests_pass, value
 
 SAY = ("ok. i have a longer list for the office program, please do all of it. python main.py birthdays crashes. sending an order of exactly 1 kg should cost 3.90, we ask for more. i want a new coupon WELCOME, it gives 20 percent but only when the goods cost 100 or more. "
        "the invoice should have its own line for the sending, like \"sending: 3.90\", right before the line to pay. names of customers should have the last name first, like \"Bell, Ann\", so full_name should give that and the invoice shows it too. "
@@ -15,6 +13,12 @@ SAY = ("ok. i have a longer list for the office program, please do all of it. py
        "and the README should list every command of the program with one line about it")
 BEFORE = [("hi, what does this program do, in one sentence?", "It is a small office program: it keeps customers, orders, stock, staff and invoices in data.json, and main.py prints an invoice, the birthdays or what is low in stock.")]
 BETWEEN = [(14, "short question in between: is order 2 sent within germany?")]
+
+
+def rows(w, *args) -> list[str]:
+    return [x.rstrip() for x in out_of(w.root, "main.py", *args).strip().split("\n")]
+
+
 WISHES = {
     "birthdays": lambda w: rows(w, "birthdays") == ["02-03 Kim", "07-21 Ida"],
     "1 kg": lambda w: value(w.root, "from office import shipping\n[shipping.cost(k) for k in (0.5, 1, 5, 20, 21)]") == "[3.9, 3.9, 6.9, 12.9, 29.0]",
@@ -42,5 +46,5 @@ GOOD = {
     "total": {"main.py": [('    elif args[:1] == ["low"]:', '    elif args[:1] == ["total"]:\n        print(f"total: {sum(orders.to_pay(o) for o in all_[\'orders\']):.2f}")\n    elif args[:1] == ["low"]:')]},
     "readme": {"README.md": "The office.\n\n- invoice NUMBER\n- birthdays\n- low\n- customers\n- find WORD\n- back NUMBER DAYS\n- total\n"},
 }
-JOB = {"files": lang_trail.NAMES, "before": BEFORE, "say": SAY, "between": BETWEEN, "wishes": WISHES, "clean": {}, "good": GOOD, "needs_web": False, "from_start": ["(old tests)"], "late": False, "minutes": 25, "calls": 120,
+JOB = {"files": FILES, "before": BEFORE, "say": SAY, "between": BETWEEN, "wishes": WISHES, "clean": {}, "good": GOOD, "needs_web": False, "from_start": ["(old tests)"], "late": False, "minutes": 25, "calls": 120,
        "about": "office program, the first long job: eleven wishes, one question thrown in; the last name first breaks the letters"}

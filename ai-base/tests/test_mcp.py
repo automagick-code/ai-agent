@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from core import cards, held, important, learn, mcp, options, permissions, recipes, runner, toolbox, undo
+from core import cards, held, important, mcp, options, permissions, recipes, runner, toolbox, undo
 from core.mcp import config, deck as packs, httpwire, result, schema, servers
 from core.policy import NotRun
 from tests.mcp_http_server import Site
@@ -36,7 +36,7 @@ class Base(unittest.TestCase):
         self.app.settings.update(agent={k.replace("__dot__", "."): v for k, v in agent.items()})
         self.access = permissions.Access(self.app, "c")
         self.opt = self.access.opt
-        self.desk = runner.Runner(self.base, self.access, undo.Changes(self.base, "c"), ask=getattr(self, "ask", None))
+        self.desk = runner.Runner(self.base, self.access, undo.Changes(self.base, "c"))
 
     def stdio(self, *how, name="t", **more):
         config.save(self.base, {name: {"command": sys.executable, "args": [SERVER, *how], **more}})
@@ -357,21 +357,6 @@ class Cards(Base):
         self.assertEqual(packs.limit_of("t__slow", {}, self.opt)[0], 9.0)
         with self.assertRaisesRegex(ValueError, "belong to its server"):
             cards.add("t__slow", "setting", {"name": "PATH", "value": "/x"}, "")
-
-    def test_the_learning_loop(self):
-        asked = []
-
-        def ask(question, shape):
-            asked.append(question)
-            return {"same_aim": True, "difference": "times is at most 5", "where": "this_tool_everywhere", "keep": "rule", "text": "times must be 5 or less.", "keywords": ""}
-        self.ask = ask
-        self.stdio("new").start(self.opt)
-        self.on()
-        self.do("t__echo", text="hello there", times=9)
-        self.do("t__echo", text="hello there", times=5)
-        self.assertEqual(len(asked), 1)
-        self.assertIn("Learned: t__echo", self.learned)
-        self.assertEqual(cards.merged("t__echo")["rules"], ["times must be 5 or less."])
 
     def test_only_packs_that_are_on(self):
         self.stdio("new").start(self.opt)

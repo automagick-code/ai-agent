@@ -1,4 +1,4 @@
-"""What the Plan panel shows of a stack (core/stack.py), and his clicks on their way back into it. Files, routes and the panel are those of trail_view.py; "kind": "stack" tells them apart."""
+"""What the Plan panel shows of a stack (core/stack.py), and his clicks on their way back into it. The files: core/plan_view.py."""
 from __future__ import annotations
 
 import time
@@ -8,8 +8,9 @@ from . import stack
 WORDS = {stack.WAITING: "waiting", stack.OPEN: "open", stack.DONE: "done", stack.MISSED: "not done", stack.SKIPPED: "not needed"}
 LEFT = ("waiting", "open")
 DOES = ("go", "drop", "add")
+IDLE = "Not working right now. Write \"go on\" and it continues at the marked step."
 OUT = "the user took it out"
-WHERE = "All steps are closed. It is putting the whole job together."
+WHERE = "All steps are finished. It is putting the answer together."
 
 
 def view(s, tokens: int, running: bool = True) -> dict | None:
@@ -30,9 +31,9 @@ def view(s, tokens: int, running: bool = True) -> dict | None:
             walk(n, no + ".", level + 1)
     walk(top, "", 0)
     mine = bool(here) and top["id"] in way
-    where = ((WHERE if here is top else "Working") if running else "Not running. It stopped at the marked step.") if mine else "The whole job is finished." if top["state"] == stack.DONE else "The work stopped. The steps below say what is not done."
-    return count({"kind": "stack", "said": [top["what"], *top["said"]], "items": rows, "running": bool(running), "at": time.time(), "calls": s.rec.calls, "now": here["id"] if mine and here is not top else None, "where": where, "open": mine,
-                  "stack": [], "interrupted": None, "learnt": [], "last_look": None, "clips": s.clears,
+    where = ((WHERE if here is top else "Working") if running else IDLE) if mine else "The whole job is finished." if top["state"] == stack.DONE else "The work has ended. Steps marked ✕ were not done."
+    return count({"said": [top["what"], *top["said"]], "items": rows, "running": bool(running), "at": time.time(), "calls": s.rec.calls, "now": here["id"] if mine and here is not top else None, "where": where, "open": mine,
+                  "clears": s.clears,
                   "chat": {"tokens": tokens, "window": s.window, "part": min(1.0, round(tokens / s.window, 3)), "tidy_at": s.start}})
 
 
@@ -69,14 +70,14 @@ def shown(v: dict, fixes: list) -> dict:
     if going:
         going["pending"] = "it goes here next"
     v["waiting"] = len(fixes)
+    if v["open"] and not v["running"]:                # the app was shut hard: the picture still says it works
+        v["where"] = IDLE
     return count(v)
 
 
 def fix(v: dict, do: str, item, what: str) -> dict:
     """One click of his, checked against what he sees. item: the step; for "add" the job it goes under, None = the whole job."""
     row = next((r for r in v["items"] if r["id"] == item), None)
-    if do not in DOES:
-        raise ValueError("That can not be done with a step.")
     if row is None and not (do == "add" and item is None):
         raise ValueError("The plan has changed meanwhile. Please look again.")
     if do == "add":

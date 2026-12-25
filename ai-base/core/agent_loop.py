@@ -14,11 +14,8 @@ from .policy import NotRun
 
 MAX_REPEATS = 3     # the same failing call or error this many times = stuck
 MAX_SAME = 5        # the same call giving the same answer this many times = going in circles
-MAX_NUDGES = 3      # reminders in a row with nothing new done
-MAX_TOTAL_NUDGES = 12
 CHANGES = {"write_file", "edit_file", "delete", "change_where"}
 MAX_TEXT_CALLS = 3  # tool calls written as text: told so at most this many times in a row
-MAX_SAME_REMINDER = 2   # the same list of open tasks is pointed out at most twice
 
 
 def _turn(port: int, body: dict, calls: dict) -> Iterator[dict[str, Any]]:
@@ -67,21 +64,9 @@ def _turn(port: int, body: dict, calls: dict) -> Iterator[dict[str, Any]]:
                 if choice.get("finish_reason"):
                     yield {"type": "finish", "reason": choice["finish_reason"]}
     except urllib.error.HTTPError as exc:
-        if body.pop("tool_choice", None) and not calls:      # this server cannot force a tool: ask without
-            yield from _turn(port, body, calls)
-            return
         raise ValueError(f"llama-server returned HTTP {exc.code}: {exc.read().decode('utf-8', 'replace')[-600:]}") from exc
     except OSError as exc:
         raise ValueError(f"Could not reach the model server: {exc}") from exc
-
-
-def _bare(arguments: str) -> str:
-    """The same call with another goal is still the same call."""
-    try:
-        args = json.loads(arguments or "{}")
-        return json.dumps({k: v for k, v in args.items() if k != "goal"}, sort_keys=True) if isinstance(args, dict) and "goal" in args else arguments
-    except ValueError:
-        return arguments
 
 
 def stuck(messages: list, call: dict, error: str) -> str:
@@ -104,53 +89,31 @@ def refused(question: dict, answer: bool | None) -> str:
     return f"NOT RUN: {reason}. This is not an error and not a bug. Do not retry or try another way; ask the user what to do."
 
 
-def _facts(fit) -> str:
-    """Plan mode: what is open and what the app knows, when the loop ends the reply itself."""
-    try:
-        return fit.stopped() if getattr(fit, "stopped", None) else ""
-    except Exception:
-        return ""
-
-
 def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], str],
         max_tokens: int | None = None, gate: Callable | None = None, ctx: int | None = None,
-        fit: Callable | None = None, unfinished: Callable[[], str] | None = None,
-        rebuild: bool = False, must_finish: bool = False,
-        open_fix: Callable[[str], None] | None = None, inbox=None, keep: bool = False, quiet: bool = False,
-        checks=None, desk=None) -> Iterator[dict[str, Any]]:
-    """rebuild: fit writes a new prompt each call, so the full history is kept here.
-    must_finish: the user asked for the job, so a reply without tools does not end it.
-    keep: work on the caller's list itself, so it holds the whole history afterwards (see transcript.py).
+        fit=None, inbox=None, checks=None, desk=None) -> Iterator[dict[str, Any]]:
+    """messages: the whole history; what happens is added to it, so the caller has it afterwards (see transcript.py).
+    fit: the chat as the model sees it, made anew from the history before each turn, and what happens when it wants to stop (see stack_chat.py).
     checks: looks after changed files and runs the project's tests (see checks.py).
-    desk: labels every answer and learns from what went wrong (see runner.py)."""
-    messages = messages if keep else list(messages)
+    desk: labels every answer (see runner.py)."""
     failures: dict[str, int] = {}
-    worked, nudges, total = False, 0, 0
-    seen: set[str] = set()
-    told, told_times = "", 0
     same: dict[tuple, int] = {}
-    watch = errors.Watch(open_fix, quiet=quiet)
-    text, written, hurried = "", 0, False
+    watch = errors.Watch()
+    text, written = "", 0
     known = {s["function"]["name"] for s in specs}
     while True:     # no round limit: long jobs run until done, stopped by the user, or stuck
         if inbox:
             messages += inbox.take()        # what the user sent while we were working
-        cutting = bool(fit and getattr(fit, "due", None) and fit.due(messages, specs))
+        cutting = bool(fit and fit.due(messages, specs))
         if cutting:
             yield {"type": "cut", "state": "start"}
-        label = "Compressing the context: writing down what it needs to go on" if cutting else "Preparing the next step (memory)"
-        sent = (yield from live.call(label, fit, messages, specs)) if fit else messages
+        sent = (yield from live.call("Clearing the chat: it goes on with its place in the work" if cutting else "Preparing the next step", fit, messages, specs)) if fit else messages
         if cutting:
             yield dict(fit.last(), type="cut", state="done")
-        if not rebuild:
-            messages[:] = sent              # in place: the caller keeps the history for the next message
         body = {"messages": sent, "stream": True, "tools": specs, "stream_options": {"include_usage": True},
                 "id_slot": 0}              # always the same server slot, so its saved prompt is reused
         if max_tokens:
             body["max_tokens"] = max_tokens
-        forced = fit.force() if fit and getattr(fit, "force", None) else None
-        if forced:
-            body["tool_choice"] = forced
         calls: dict = {}
         lastsent.save(body)
         gap, text = bool(text), ""          # gap: it wrote something before the last tool step
@@ -158,12 +121,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
         known |= set(offered)
         screen = textcalls.Screen(known)    # tool calls written as text are not shown (12-21)
         reply = _turn(port, body, calls)
-        thought, limit, long = [], int(getattr(fit, "think", 0) or 0) * (2 if hurried else 1), False
         for event in reply:
-            if event["type"] == "reasoning" and limit:
-                thought.append(event["text"])
-                if not calls and not text and sum(map(len, thought)) > limit:
-                    long = True
             if event["type"] == "content":
                 text += event["text"]
                 event = dict(event, text=screen.feed(event["text"]))
@@ -173,8 +131,6 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                     gap = False
                     yield {"type": "content", "text": "\n\n"}   # keep "done.Next" from running together
             yield dict(event, ctx=ctx) if event["type"] == "usage" else event
-            if long:
-                break
             if inbox and inbox.waiting() and not calls:   # start again with the note (never mid tool request)
                 break
         if inbox and inbox.waiting() and not calls:
@@ -183,15 +139,6 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 messages.append({"role": "assistant", "content": text})
             yield {"type": "content", "text": "\n\n"}
             continue                        # any half-asked tool is dropped, not run
-        if long and not calls and not text:           # 12-21: 1 thought in 20 is longer than 2 minutes, and going round in circles is what makes them long
-            getattr(reply, "close", lambda: None)()
-            hurried = True
-            messages.append({"role": "user", "content": "[check] From the app, not the user. You have been thinking about this one thing for a long time. Stop weighing it. The end of your "
-                             "thoughts was:\n<<<\n" + "".join(thought)[-1500:] + "\n>>>\nTake the simplest way that does YOUR TASK NOW and call the tool for it. A mistake is no problem: "
-                             "the app checks the result and you can put it right."})
-            yield {"type": "status", "text": "It thought for very long: the app asked it to decide"}
-            continue
-        hurried = False
         shown = screen.rest()
         attempts, shown = textcalls.find(shown, known) if shown else ([], "")
         if shown.strip():
@@ -208,41 +155,25 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 messages += [{"role": "assistant", "content": whole}, {"role": "user", "content": textcalls.say(attempts, offered)}]
                 text = ""
                 continue
-        if not calls and checks and not (getattr(fit, "busy", None) and fit.busy()):   # open steps: the plan runs the tests itself
+        if not calls and checks and not (fit and fit.busy()):   # open steps: the stack looks at the tests itself
             wrong = yield from checks.finish()
             if wrong:
                 messages += [{"role": "assistant", "content": text}, {"role": "user", "content": wrong}]
                 yield {"type": "content", "text": "\n\n"}
                 continue
         if not calls:
-            if fit and getattr(fit, "ending", None):       # plan mode: the plan decides whether this was the end
-                stopped = inbox and getattr(inbox, "stopped", False)
-                reminder, last = ("", "") if stopped else (yield from live.call("Checking the plan", fit.ending, text))
-                if last:
-                    yield {"type": "content", "text": last}
-                if not reminder:
-                    return
-                messages += [{"role": "assistant", "content": text}, {"role": "user", "content": reminder}]
-                yield {"type": "content", "text": "\n\n"}
-                continue
-            reminder = unfinished() if unfinished and (worked or must_finish) and not (inbox and getattr(inbox, "stopped", False)) else ""
+            if not fit:
+                return
+            stopped = inbox and getattr(inbox, "stopped", False)
+            reminder, last = ("", "") if stopped else (yield from live.call("Looking whether everything is done", fit.ending, text))
+            if last:
+                yield {"type": "content", "text": last}
             if not reminder:
                 return
-            told_times = told_times + 1 if reminder == told else 1
-            told = reminder
-            if told_times > MAX_SAME_REMINDER:      # nothing on the list moved: stop, do not push it around
-                yield {"type": "content", "text": "\n\n(Some tasks are still unticked. I stopped here; say \"continue\" if there is more to do.)"}
-                return
-            if nudges >= MAX_NUDGES or total >= MAX_TOTAL_NUDGES:
-                yield {"type": "content", "text": "\n\nI stopped before finishing. Say \"continue\", or tell me what to change."}
-                return
-            nudges, total = nudges + 1, total + 1
             messages += [{"role": "assistant", "content": text}, {"role": "user", "content": reminder}]
             yield {"type": "content", "text": "\n\n"}
             continue
-        worked = True
         asked = [dict(calls[i], id=calls[i]["id"] or f"call_{len(messages)}_{i}") for i in sorted(calls)]
-        asked.sort(key=lambda c: c["name"] in ("done", "stuck"))   # 12-20 reserve: done batched before write_file was judged first
         messages.append({"role": "assistant", "content": text, "tool_calls": [
             {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["arguments"] or "{}"}}
             for c in asked]})
@@ -252,7 +183,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 args = json.loads(c["arguments"] or "{}")
                 if not isinstance(args, dict):
                     raise ValueError("Arguments must be a JSON object.")
-                hand = c["name"] in getattr(fit, "hands", ())     # the trail's command desk: it asks for what really runs, also when it mended the command
+                hand = c["name"] in getattr(fit, "hands", ())     # the command desk: it asks for what really runs, also when it mended the command
                 question = gate(c["name"], args) if gate and not hand else None
                 if question:
                     answer = yield from approvals.wait(question)
@@ -274,29 +205,24 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 result, ok = f"ERROR: {exc}", False
                 move = errors.advise(c["name"], args, result)
                 result += f"\n{move}" if move else ""
-            bare = _bare(c["arguments"])
-            if ok and c["name"] + bare not in seen:     # something new was done
-                seen.add(c["name"] + bare)
-                nudges = 0
             args = args if isinstance(args, dict) else {}
             detail = " ".join(str(args[k]) for k in ("op", "name", "path") if args.get(k)) if c["name"] == "code" else str(args.get("plan") or args.get("command") or args.get("path") or args.get("query") or args.get("url") or args.get("text") or args.get("sql") or args.get("name") or args.get("answer") or args.get("why") or "")
             yield {"type": "tool", "name": c["name"], "detail": detail[:200], "ok": ok, "result": result[:600]}
             fault = not ok and not errors.harmless(c["name"], args, result)
             shown = result
             if desk:
-                if rebuild:                    # the app's own runs are calls too: the same number in the answer and in the note (12-21)
-                    desk.number = sum(1 for m in messages if m.get("role") == "tool")
+                desk.number = sum(m.get("role") == "tool" for m in messages)      # the app's own runs are calls too: the same number in the answer and in the note (12-21)
                 shown = desk.label(c["name"], args, ok, result)
-                learned = yield from live.call("Thinking about what went wrong before", desk.after, c["name"], args, ok, result, fault)
+                learned = yield from live.call("Writing down how it went", desk.after, c["name"], args, ok, result, fault)
                 if learned:
                     shown += f"\n[{learned}]"
                     yield {"type": "tool", "name": "learning", "detail": learned.splitlines()[0][:200], "ok": not learned.startswith("("), "result": learned[:1500]}
             messages.append({"role": "tool", "tool_call_id": c["id"], "content": shown})
-            again = (c["name"], bare, result)
+            again = (c["name"], c["arguments"], result)
             same[again] = same.get(again, 0) + 1
             if not fault and same[again] >= MAX_SAME:
                 yield {"type": "content", "text": f"\n\nI stopped: I was repeating {c['name']} and getting the same answer. "
-                       "Tell me what to change." + _facts(fit)}
+                       "Tell me what to change."}
                 return
             if c["name"] == "ask_for_help" and ok:
                 yield {"type": "content", "text": result}
@@ -306,19 +232,12 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 watch.clear()
             give_up = watch.result(c["name"], args, not fault, result)
             if fault:
-                keys = [c["name"] + bare]                     # the same call again
+                keys = [c["name"] + c["arguments"]]                     # the same call again
                 if c["name"] != "run_command":      # "exit code 1" alone says nothing about two different commands
                     keys.append(c["name"] + " " + result[:200])
                 for key in keys:
                     failures[key] = failures.get(key, 0) + 1
                 if give_up or max(failures[key] for key in keys) >= MAX_REPEATS:
-                    yield {"type": "content", "text": "\n\n" + stuck(messages, c, result) + _facts(fit)}
+                    yield {"type": "content", "text": "\n\n" + stuck(messages, c, result)}
                     return
         messages += watch.messages()
-        stock = getattr(fit, "stock", None)
-        if stock and not (inbox and inbox.waiting()) and stock.due(messages, specs):
-            noted = yield from live.call("Taking stock: what was found, what is next", stock, messages, specs)
-            if noted:
-                messages.append({"role": "user", "content": noted})
-                yield {"type": "tool", "name": "taking stock", "detail": f"{noted.count('Noted: ')} notes" + (", new steps" if "steps of its own" in noted or "task list" in noted else ""),
-                       "ok": True, "result": noted.split("\n", 1)[-1][:3000]}

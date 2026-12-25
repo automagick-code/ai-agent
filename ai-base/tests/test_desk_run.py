@@ -397,57 +397,58 @@ class Mending(World):
         self.assertEqual(fake.ran, ["frob x"])
         self.assertIn("was not used, because it would also do this", said)
 
-    def test_heal_for_a_command_somebody_else_ran(self):
-        out = "exit code 2\npython: can't open file 'mian.py': [Errno 2] No such file or directory"
-        said = desk_run.heal(self.desk(), "python mian.py", out)
-        self.assertTrue(said.ok, said)
-
-
-    def test_with_the_box_and_the_trail(self):
+    def test_with_the_record(self):
         """As the worker's loop uses it."""
-        from core.lang import app as lang_app
-        from core.trail import Trail
-        asked, box = [], lang_app.box(self.app.base, self.runner, kept={})
-        desk = desk_run.of(box, self.root, Told(), lambda q: asked.append(q) or True)
-        trail = Trail(lambda *a: {})
+        from core.record import Record
+        desk, record = self.desk(), Record()
         for name, args, bad in (("run", {"what": "tests"}, False), ("run_command", {"command": "python mian.py boom"}, True), ("run_command", {"command": "python mian.py"}, False)):
             said = desk.call(name, args)
-            trail.note(said.call, said.got, str(self.root))
-            trail.kept[trail.calls] = said.whole
-            self.assertEqual(trail.rows[-1]["bad"], bad, said)
-        self.assertIn("ran: python main.py", trail.rows[-1]["text"])
+            self.assertEqual(record.note(said.call, said.got, str(self.root)).endswith("-> FAILED"), bad, said)
+        self.assertIn("ran: python main.py", record.rows[-1])
 
     def test_a_crash_after_the_mend_is_not_written_down(self):
         self.assertIn("Corrected", self.desk().run("command", "python mian.py boom"))
-        self.assertEqual(cards.find("run", 1, exact=True), [])
+        self.assertEqual(cards.every(), [])
 
 
 class Card(World):
-    def run_it(self, *answers):
-        fake = Fake(said={"frob --lits": "exit code 2\nusage: frob [--list]", "frob --list": "fine"})
-        return self.desk(*answers, execute=fake).run("command", "frob --lits"), fake
+    def run_it(self, *answers, wrong="lits", right="list"):
+        fake = Fake(said={f"frob {wrong}": "exit code 2\nusage: frob list", f"frob {right}": "fine"})
+        return self.desk(*answers, execute=fake).run("command", f"frob {wrong}"), fake
 
-    def fixes(self, project):
-        return [f for r in cards.find("run", project, exact=True) for f in r["card"]["fixes"]]
+    def fixes(self, project, name="frob"):
+        return [f for r in cards.find(name, project, exact=True) for f in r["card"].get("fixes") or []]
 
     def test_first_here_then_for_all(self):
-        self.assertTrue(self.run_it("frob --list")[0].ok)
-        self.assertEqual([(f["find"], f["put"]) for f in self.fixes(1)], [("--lits", "--list")])
+        self.assertTrue(self.run_it("frob list")[0].ok)
+        self.assertEqual([(f["find"], f["put"]) for f in self.fixes(1)], [("lits", "list")])
         self.assertEqual(self.fixes(None), [])
         said, fake = self.run_it()                                   # known now: nobody is asked
-        self.assertEqual((said.ok, self.ask.asked, fake.ran), (True, [], ["frob --lits", "frob --list"]))
+        self.assertEqual((said.ok, self.ask.asked, fake.ran), (True, [], ["frob lits", "frob list"]))
         self.assertEqual((len(self.fixes(1)), self.fixes(None)), (1, []))      # the same project twice is not two projects
         self.number = 2
         self.assertFalse(self.run_it()[0].ok)                        # not known there
-        self.assertTrue(self.run_it("frob --list")[0].ok)
-        self.assertEqual([f["put"] for f in self.fixes(None)], ["--list"])
+        self.assertTrue(self.run_it("frob list")[0].ok)
+        self.assertEqual([f["put"] for f in self.fixes(None)], ["list"])
+        self.assertEqual((self.fixes(1), self.fixes(2)), ([], []))   # it stands in one place
         self.number = 3
         self.assertTrue(self.run_it()[0].ok)
         self.assertEqual(self.ask.asked, [])
 
+    def test_a_switch_is_about_the_program_itself(self):
+        self.number = None                                           # also in a chat without a project
+        self.assertTrue(self.run_it("frob --list", wrong="--lits", right="--list")[0].ok)
+        self.assertEqual([(f["find"], f["put"]) for f in self.fixes(None)], [("--lits", "--list")])
+        self.number = 2
+        self.assertTrue(self.run_it(wrong="--lits", right="--list")[0].ok)
+        self.assertEqual(self.ask.asked, [])
+        fake = Fake(said={"grub --lits": "exit code 2\nusage: grub"})     # the switch of another program
+        self.desk(NO, execute=fake).run("command", "grub --lits")
+        self.assertEqual(fake.ran, ["grub --lits"])
+
     def test_with_its_folder(self):
         self.desk().run("command", "cd scripts && python ../main.py low")
-        self.assertEqual(self.fixes(1)[0]["cwd"] if "cwd" in self.fixes(1)[0] else "", "")
+        self.assertEqual(self.fixes(1, "python")[0].get("cwd") or "", "")
         desk = self.desk()
         self.assertTrue(desk.run("command", "cd scripts && python ../main.py low").ok)
         self.assertEqual(len(desk.outputs), 2)
@@ -455,23 +456,27 @@ class Card(World):
     def test_he_may_switch_it_off(self):
         self.runner.opt = desk_run._Wide(self.runner.opt, False)
         real = self.runner.opt._real
-        self.runner.opt._real = lambda id_, *m: "no" if id_ == "learn.fix" else real(id_, *m)
-        self.assertTrue(self.run_it("frob --list")[0].ok)
+        self.runner.opt._real = lambda id_, *m: False if id_ == "learn.on" else real(id_, *m)
+        self.assertTrue(self.run_it("frob list")[0].ok)
         self.assertEqual(self.fixes(1), [])
 
     def test_without_a_project_only_this_desk_knows(self):
         self.number = None
-        fake = Fake(said={"frob --lits": "exit code 2\nusage: frob", "frob --list": "fine"})
-        desk = self.desk("frob --list", execute=fake)
-        self.assertTrue(desk.run("command", "frob --lits").ok)
-        self.assertTrue(desk.run("command", "frob --lits").ok)
+        fake = Fake(said={"frob lits": "exit code 2\nusage: frob", "frob list": "fine"})
+        desk = self.desk("frob list", execute=fake)
+        self.assertTrue(desk.run("command", "frob lits").ok)
+        self.assertTrue(desk.run("command", "frob lits").ok)
         self.assertEqual((len(self.ask.asked), self.fixes(None)), (1, []))
 
     def test_a_known_fix_is_checked_too(self):
-        cards.save("run", "built in", {"fixes": [{"find": "frob x", "put": "Remove-Item x"}]}, "", "", project_id=1)
+        """Also: what an older version wrote on the card "run" still counts."""
+        cards.save("run", "built in", {"fixes": [{"find": "frob x", "put": "Remove-Item x"}, {"find": "frob lits", "put": "frob list"}]}, "", "", project_id=1)
         fake = Fake()
         self.desk(NO, execute=fake).run("command", "frob x")
         self.assertEqual(fake.ran, ["frob x"])
+        fake = Fake(said={"frob lits": "exit code 2\nusage: frob", "frob list": "fine"})
+        self.assertTrue(self.desk(NO, execute=fake).run("command", "frob lits").ok)
+        self.assertEqual(fake.ran, ["frob lits", "frob list"])
 
 
 class Saying(unittest.TestCase):

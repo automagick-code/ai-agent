@@ -59,17 +59,9 @@ SPECS = [
     _spec("web", "web_search", "Search the web. One search at a time: the app spaces searches out, so one can take up to a minute. "
           "The answer always comes; never repeat a search to hurry it.", "query", query="string"),
     _spec("web", "web_fetch", "Read a web page.", "url", url="string"),
-    _spec("plan", "memory", "Saved memory. op: search (text = words, or a number such as #32), add, update or drop (need id, the #number; "
-          "update replaces the whole text, so look at it first; with keep it moves, e.g. to project or always). "
-          "type: note, fact, decision, command, dependency, error, test, next, lesson, tool (give tool), "
-          "preference, rule, important (a file that matters: \"path: what it is for\"). keep: task, parent, goal (this job only: what you found or checked while doing it), project (would "
-          "help in a DIFFERENT job on this project), always (every project). The date is kept by itself. keywords: tags. "
-          "source: user, or file and lines; evidence: the words that show it. sure: high/medium/low. days: only "
-          "if it is temporary. replaces: #id it makes out of date (with keep task = only for this task). clashes: "
-          "#id it disagrees with when you cannot tell which is right. different: true = you saw the similar ones, save it too.",
-          "op", op="string", id="integer", text="string", type="string", keep="string", keywords="string",
-          tool="string", source="string", evidence="string", sure="string", days="integer", replaces="integer",
-          clashes="integer", different="boolean"),
+    _spec("plan", "note", "The user's notes: short texts that go along with every new chat. op: add (only when the user asks you to remember something; text: one or two "
+          "sentences that make sense alone, in the user's words; where: all (every project) or project (only this one)), list, remove (id: a note you wrote yourself). "
+          "Never for results or plans of your own. Say in the chat what you saved or removed.", "op", op="string", text="string", where="string", id="integer"),
     _spec("plan", "tool", "Your own tools. op: find (text: what for), look (name: its card, rules, versions, how often it works; built-in tools too), use (name, inputs), "
           "make (name, about, and command with {blanks}, or code = a Python program that reads --name value; test: values for the blanks, it is "
           "tried once; value: what it must always run with, such as {\"env\": {..}, \"path\": [..], \"cwd\": \"..\"}), change (name, what: rule, example, fix, setting or limit; text for the first two, value for the rest), undo (name). "
@@ -90,9 +82,11 @@ def specs(modes: dict, opt=None) -> list[dict]:
 
 def gate(access: Access, name: str, args: dict) -> dict | None:
     """None = go ahead. A dict = ask the user first. NotRun = refused or held back, with the reason (see policy.py)."""
-    if name in ("memory", "remember", "ask_for_help", "tool"):
-        verdict = policy.Verdict()
-        if access.opt(f"tool.{name}") == "ask":
+    if name in ("note", "ask_for_help", "tool"):
+        verdict, state = policy.Verdict(), access.opt(f"tool.{name}")
+        if state == "off":
+            raise policy.NotRun(f"The tool {name} is not available: the user has switched it off on the Tools page.")
+        if state == "ask":
             verdict.add("ask", f"use {name}", str(args)[:800])
         return policy.settle(access, name, args, verdict)
     action = ACTION.get(name)
@@ -161,8 +155,7 @@ def run(access: Access, name: str, args: dict) -> str:
             return agent_web.search(str(args["query"]), access.opt)[:LIMIT]
         if name == "web_fetch":
             if not re.match(r"\s*(?:https?://|www\.)", str(args.get("url") or ""), re.I):   # 12-20 task: file:///C:/... into web_fetch
-                raise ValueError(f"{args.get('url')} is not a web address. Files on this PC open with read_file, in a step that offers it "
-                                 "(NEXT STEP in the note says which step comes next).")
+                raise ValueError(f"{args.get('url')} is not a web address. Files on this PC open with read_file.")
             agent_web.setup(access.base)
             return agent_web.fetch(str(args["url"]), access.opt("web.browser") is not False)[:LIMIT]
         if name == "run_command":
@@ -184,7 +177,7 @@ def run(access: Access, name: str, args: dict) -> str:
             return f"Deleted {path}. It can be put back with undo, for {access.opt('keep.days')} days."
         if re.match(r"\s*(?:https?://|www\.)", str(args.get("path") or ""), re.I):   # 12-20 task llama_settings: 10 URLs into read_file
             raise ValueError(f"{args['path']} is a web address, not a file. {name} works on files on this PC only; web pages "
-                             "open with web_fetch, in a step that offers it.")
+                             "open with web_fetch.")
         path = access.writable(args["path"]) if ACTION.get(name) == "change" else access.resolve(args["path"])
         if name == "write_file":
             return _save(path, str(args["content"]))

@@ -1,5 +1,6 @@
 // Roles: switchable prompts. Built-in roles can be reset; your own can be deleted.
 import { api, h, $ } from "./api.js";
+import { drawLong } from "./long_chats.js";
 
 let name = "", info = null;
 const say = (text) => { $("promptStatus").textContent = text; };
@@ -30,4 +31,4 @@ export function init() {
   };
 }
 
-export async function onShow() { try { say(""); await load(""); } catch (e) { say(e.message); } }
+export async function onShow() { try { say(""); drawLong($("longChats")); await load(""); } catch (e) { say(e.message); } }

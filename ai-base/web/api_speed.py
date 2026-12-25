@@ -55,10 +55,10 @@ def view(app, req):
 
 def start(app, req):
     """body: quant, ctx ("" = as set now), kv ("" = as set now), quick (true: about 10 minutes, plain auto plus the 3-4 most promising changes)."""
-    from web import api_bench, api_modelpics, api_probe
+    from web import api_bench, api_modelpics
     api_modelpics.refuse_while_busy(app)
-    if api_bench._state.get("running") or api_probe._state.get("running"):
-        raise ValueError("The bench or a probe is running. Wait for it, or stop it first.")
+    if api_bench._state.get("running"):
+        raise ValueError("A test with the model (the bench) is running. Wait for it, or stop it first.")
     b = req["body"]
     return {"id": tuner(app).start(str(b.get("quant") or ""), b.get("ctx") or "", str(b.get("kv") or ""), b.get("quick") is True)}
 
@@ -71,10 +71,10 @@ def start_quick(app, quant: str = "", ctx="", kv: str = "") -> int:
 
 
 def resume(app, req):
-    from web import api_bench, api_modelpics, api_probe
+    from web import api_bench, api_modelpics
     api_modelpics.refuse_while_busy(app)
-    if api_bench._state.get("running") or api_probe._state.get("running"):
-        raise ValueError("The bench or a probe is running. Wait for it, or stop it first.")
+    if api_bench._state.get("running"):
+        raise ValueError("A test with the model (the bench) is running. Wait for it, or stop it first.")
     return {"id": tuner(app).resume(int(req["body"].get("id") or 0))}
 
 

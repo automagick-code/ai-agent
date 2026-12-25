@@ -1,17 +1,11 @@
-"""Important files: a label, not a lock. Found by themselves (databases, git, most used code), named by the project sheet,
-or saved as a memory of type "important". Deleting or emptying one means: think twice."""
+"""Important files: a label, not a lock. Found by themselves (databases, git, most used code) or named by
+the project sheet. Deleting or emptying one means: think twice."""
 from __future__ import annotations
 
 import os
-import re
 import time
 from pathlib import Path
 
-from agent_memory import db
-
-from . import memo
-
-KIND = "important_file"
 _DB = {".db", ".sqlite", ".sqlite3", ".db3", ".mdb", ".accdb"}
 _seen: dict[str, tuple[float, dict]] = {}
 FRESH = 60          # seconds a list is good for
@@ -40,31 +34,6 @@ def _most_used(base: Path, root: Path, count: int) -> list[Path]:
     return [root / n for n in names[:count]]
 
 
-def _path_in(text: str, root: Path | None) -> tuple[Path, str] | None:
-    """"path: what it is for" -> both."""
-    found = re.match(r"\s*[\"'`]?((?:[A-Za-z]:)?[^:\"'`*?<>|]+?)[\"'`]?\s*(?::|\s-\s|\s=\s|$)\s*(.*)", str(text), re.S)
-    if not found or not re.search(r"[./\\]", found[1]):
-        return None
-    path = Path(found[1].strip().replace("\\", "/")).expanduser()
-    if not path.is_absolute() and not re.match(r"[A-Za-z]:/", str(path).replace("\\", "/")):
-        if root is None:
-            return None
-        path = root / path
-    return path, " ".join(found[2].split())[:200]
-
-
-def from_memories(base: Path, root: Path | None) -> dict[Path, str]:
-    memo.open_db(base)
-    with db.conn() as c:
-        rows = c.execute("SELECT id, value FROM memories WHERE kind=? AND status='active'", (KIND,)).fetchall()
-    out = {}
-    for r in rows:
-        found = _path_in(r["value"], root)
-        if found:
-            out[found[0]] = f"{found[1] or 'marked important'} (memory #{r['id']})"
-    return out
-
-
 def table(base: Path, opt, roots, sheet=None) -> dict[Path, str]:
     """path -> why it is important."""
     key = "|".join(map(str, roots))
@@ -86,8 +55,6 @@ def table(base: Path, opt, roots, sheet=None) -> dict[Path, str]:
         if opt("important.sheet"):
             from . import sheet as sheets
             out |= sheets.important(base)
-        if opt("important.memory"):
-            out |= from_memories(base, roots[0] if roots else None)
     except Exception:
         pass
     _seen[key] = (time.monotonic(), out)

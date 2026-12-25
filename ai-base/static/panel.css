@@ -71,12 +71,10 @@ textarea.prompt-box { min-height: 7em; max-height: 60vh; }
 .done .when { float: none; }
 .changed-line { font-size: 11.5px; color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
 
-details.tree { margin: 4px 0; }
-details.tree > summary { cursor: pointer; padding: 4px 0; font-weight: 600; overflow-wrap: anywhere; }
-.tree-in { margin-left: 8px; padding-left: 10px; border-left: 2px solid var(--line); }
-.mem-item { flex-wrap: wrap; justify-content: flex-start; align-items: baseline; }
-.mem-item > span { flex: none; }
-.mem-item > span.mem-text { flex: 1 1 40%; }
+.one-note { padding: 8px 0; border-top: 1px solid var(--line); }
+.note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.one-note.off .note-text { color: var(--muted); }
+.note-box { width: 100%; box-sizing: border-box; field-sizing: content; min-height: 3.2em; max-height: 50vh; margin: 6px 0; background: var(--bg); color: inherit; border: 1px solid var(--line); border-radius: var(--r-field); padding: 6px 8px; font: inherit; }
 
 /* Tools page, tab MCP */
 .mcp-add textarea, .mcp-field textarea, .mcp-field input { width: 100%; box-sizing: border-box; }

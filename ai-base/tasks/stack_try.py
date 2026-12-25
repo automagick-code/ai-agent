@@ -12,17 +12,16 @@ import shutil
 import time
 from pathlib import Path
 
-from core import change_where, desk_run, places, stack, stack_kinds, today, trail, trail_find
-from core.lang import app as lang_app
-from core.lang import tools as lang_tools
-from tasks import lang_bare, lang_try, long_jobs, long_look
+from core import change_where, desk_run, stack, stack_check, stack_kinds, today
+from core import find_text, record
+from tasks import long_jobs, long_look, playroom, worker
 
 DRY = {"dry_ghidra"}
 WANT = {"type": "string", "description": "What you look for in it: a name, a word, a|b. Only those parts come. You do not know the file: \"*\" shows what is in it."}
 
 
 def tools_of(dry) -> list:
-    base = json.loads(json.dumps(dry["tools"] if dry else [x for x in lang_bare.TOOLS if x["function"]["name"] not in ("run_command", "search_files", "find_files")] + [desk_run.SPEC, trail_find.SPEC, change_where.SPEC]))
+    base = json.loads(json.dumps(dry["tools"] if dry else worker.specs() + [desk_run.SPEC, find_text.SPEC, change_where.SPEC]))
     for x in base:
         if x["function"]["name"] == "read_file":
             p = x["function"]["parameters"]
@@ -40,8 +39,8 @@ class Reading:
         rows = re.findall(r"(?m)^[ \t]*(\d+)\| ?(.*)$", got)
         if got.startswith("error:") or len(rows) <= 60:
             return got
-        if not trail_find.ALL.match(want):
-            found = trail_find.in_file([r[1] for r in rows], want)
+        if not find_text.ALL.match(want):
+            found = find_text.in_file([r[1] for r in rows], want)
             if found is not None and len(found) < len(rows) * .7:
                 out, before = [], None
                 for n in found:
@@ -53,13 +52,13 @@ class Reading:
         if self.shown == (path, at):
             return got
         self.shown = (path, at)
-        said = "" if trail_find.ALL.match(want) else f"\"{want}\" does not stand in this file. "
-        return f"[{path}: {said}It has {len(rows)} lines. What is in it, with line numbers:]\n{trail.outline(got, 3000)}\n[Say in want what you need of it, or use start_line and end_line.]"
+        said = "" if find_text.ALL.match(want) else f"\"{want}\" does not stand in this file. "
+        return f"[{path}: {said}It has {len(rows)} lines. What is in it, with line numbers:]\n{record.outline(got, 3000)}\n[Say in want what you need of it, or use start_line and end_line.]"
 
 
 def go_on(s, check, old: Path, name: str, new: Path, keep: Path, files: dict) -> None:
     """An earlier run goes on: its files over the fresh ones, its tree and notes, its kept answers. The tests run on the ORIGINAL files first, or a half-mended file would count as how it was."""
-    before = lang_try.PLAY / re.sub(r"^\d{4}-(\d\d)-(\d\d)_", r"\1\2_", old.name)
+    before = playroom.PLAY / re.sub(r"^\d{4}-(\d\d)-(\d\d)_", r"\1\2_", old.name)
     if not before.is_dir():
         raise ValueError(f"the files of that run are gone: {before}")
     if check:
@@ -91,22 +90,14 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
     if dry:
         world, root, check = dry["new"](), dry.get("root", "C:\\work"), None
     else:
-        w = lang_try.world(app, job["files"], programs=())
-        lang_bare.shut(w)
+        w = playroom.room(app, job["files"])
         root, world = w.root, None
-        box = lang_app.box(app.base, w.desk, kept={}, stopped=stop)
-        desk = desk_run.of(box, w.root, None, lambda q: r["asked"].append(str(q.get("summary"))[:200]) or True, left=lambda: end - time.time(), log=log)
-        check = None
-        if use.get("check", True):
-            try:
-                from core import stack_check
-                check = stack_check.Checks(w.root, lambda what, target="", args=(): desk.run(what, target, args))
-            except ImportError:
-                pass
+        desk = desk_run.Desk(w.root, w.desk.execute, w.desk.gate, yes=lambda q: r["asked"].append(str(q.get("summary"))[:200]) or True, runner=w.desk, left=lambda: end - time.time(), log=log)
+        check = stack_check.Checks(w.root, lambda what, target="", args=(): desk.run(what, target, args)) if use.get("check", True) else None
     s = stack.Stack(window=window, check=check.check if check else None, keep=out / f"{tag}_kept", log=log, how=stack_kinds.how)
     tools, reading = tools_of(dry), Reading()
     extra = len(json.dumps(tools)) // 3
-    system = "\n".join([lang_bare.SYSTEM.format(root=root), lang_bare.ASK, stack.RULES, today.say(), *([] if dry else lang_tools.house())]).replace("search_files", "find").replace("find_files", "find").replace("run_command", "run")
+    system = "\n".join([worker.SYSTEM.format(root=root), worker.ASK, stack.RULES, today.say(), *([] if dry else worker.house())]).replace("search_files", "find").replace("find_files", "find").replace("run_command", "run")
     chat = [{"role": "system", "content": system}]
     for a, b in job.get("before", ()):
         chat += [{"role": "user", "content": a}, {"role": "assistant", "content": b}]
@@ -116,16 +107,16 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
     coming, said_all, opened = list(job.get("between", ())), [], None
 
     def change(args: dict):
-        """As in lang_bare.do: what the settings would ask is allowed and written down; a plain no stays a no."""
+        """As in worker.do: what the settings would ask is allowed and written down; a plain no stays a no."""
         look = change_where.Look(w.root, args, w.access)
         look.why = look.why or "the job needs it"
         for path in look.paths():
-            question = look.may(box.desk, path, again=True)
+            question = look.may(w.desk, path, again=True)
             if question:
                 r["asked"].append(str(question.get("summary"))[:200])
         if check and look.paths():
             check.before(change_where.NAME, {"files": look.files})
-        look.write(box.desk)
+        look.write(w.desk)
         return look.say()
 
     def do(c: dict) -> str:
@@ -144,14 +135,13 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
                 check.begin(s.here)
             return got
         note, want = c, str(args.pop("want", "") or "")
-        plain = {**c, "arguments": json.dumps(args, ensure_ascii=False)}
         if check and name_ != change_where.NAME:      # which files it changes is known only after it has looked
             check.before(name_, args)
         if dry:
             got = str(dry["answer"](world, name_, {**args, "want": want} if want else args))
         elif name_ == "find":
             try:
-                got = trail_find.find(w.root, str(args.get("what") or ""), str(args.get("where") or ""))
+                got = find_text.find(w.root, str(args.get("what") or ""), str(args.get("where") or ""))
             except ValueError as exc:
                 got = f"error: {exc}"
         elif name_ == change_where.NAME:
@@ -167,7 +157,7 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
             got, note = ran.got, ran.call
             log(f"RAN {ran.command}")
         else:
-            got = lang_bare.do(box, plain, end, r["asked"])
+            got = worker.do(w.desk, name_, args, r["asked"])
         lines = re.fullmatch(r"\W*(?:lines?\s*)?(\d+)\s*(?:,|-|to|\.\.)\s*(\d+)\W*", want) if name_ == "read_file" else None
         if lines:                                     # "5,20": he means lines
             rows = [x for x in got.split("\n") if (m := re.match(r"[ \t]*(\d+)\|", x)) and int(lines[1]) <= int(m[1]) <= int(lines[2])]
@@ -193,9 +183,9 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
     try:
         while True:
             chat = s.fit(chat, extra)
-            said = lang_bare.answer(port, chat, tools, end, stop)
+            said = worker.answer(port, chat, tools, end, stop)
             r["turns"] += 1
-            log(f"## Turn {r['turns']} at {s.number(s.here) if s.here else '-'} ({trail.size(chat) + extra} tokens)\n" + (f"THINKS: {said['think'].strip()}\n\n" if said["think"].strip() else "") + (f"SAYS: {said['text'].strip()}\n" if said["text"].strip() else ""))
+            log(f"## Turn {r['turns']} at {s.number(s.here) if s.here else '-'} ({record.size(chat) + extra} tokens)\n" + (f"THINKS: {said['think'].strip()}\n\n" if said["think"].strip() else "") + (f"SAYS: {said['text'].strip()}\n" if said["text"].strip() else ""))
             if said["text"].strip():
                 said_all.append(said["text"].strip())
                 if said["calls"]:
@@ -235,9 +225,9 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
                 s.say(text)
                 log(f"[the user] {text}\n")
             (out / f"{tag}_now.md").write_text(told(s), encoding="utf-8")
-    except (lang_bare.OutOfTime, TimeoutError):
+    except (worker.OutOfTime, TimeoutError):
         r["how"] = "out of time"
-    except lang_app.Stopped:
+    except worker.Stopped:
         r["how"] = "stopped"
     except Exception as exc:
         import traceback
@@ -258,13 +248,16 @@ def told(s) -> str:
 
     def walk(node, deep):
         for n in s.kids(node):
-            out.append("  " * deep + f"- {s.number(n)} [{n['state']}]{' <== HERE' if n is s.here and not s.over else ''} {trail.cut(n['what'], 110)}" + (f" => {trail.cut(n['result'], 160)}" if n["result"] else "") + f" ({len(n['log'])} log lines, cleared {n['clears']})")
+            out.append("  " * deep + f"- {s.number(n)} [{n['state']}]{' <== HERE' if n is s.here and not s.over else ''} {record.cut(n['what'], 110)}" + (f" => {record.cut(n['result'], 160)}" if n["result"] else "") + f" ({len(n['log'])} log lines, cleared {n['clears']})")
             walk(n, deep + 1)
     walk(None, 0)
     return "\n".join(out)
 
 
-def run(app, ask, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -> None:
+def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -> None:
+    wrong = [n for n in only if n not in DRY and n not in long_jobs.JOBS]
+    if wrong:
+        raise ValueError(f"There is no job {', '.join(wrong)}. There are: {', '.join([*long_jobs.JOBS, *sorted(DRY)])}.")
     done = []
     for name in [n for n in (only or ["twelve"]) for _ in range(max(1, times))]:
         r = play(app, name, out, stop, use or {})

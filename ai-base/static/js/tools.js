@@ -2,11 +2,12 @@
 // The switches come from the server (core/options.py), so a new one there shows up here by itself.
 import { api, h } from "./api.js";
 import { openCard, addForm } from "./tools_card.js";
-import { listTab, trashTab, projectTab, resultsTab } from "./tools_lists.js";
+import { learnedRows, programList } from "./tools_learned.js";
+import { listTab, trashTab, projectTab } from "./tools_lists.js";
 import { benchTab } from "./tools_bench.js";
 import { mcpTab, forgetMcp } from "./tools_mcp.js";
 
-const TABS = [["rules", "Permissions"], ["tools", "Tools"], ["mcp", "MCP"], ["settings", "Settings"], ["list", "My list"], ["trash", "Trash"], ["projects", "Project sheets"], ["results", "Results"], ["bench", "Bench"]];
+const TABS = [["rules", "Permissions"], ["tools", "Tools"], ["mcp", "MCP"], ["settings", "Settings"], ["list", "My list"], ["trash", "Trash"], ["projects", "Project sheets"], ["bench", "Bench"]];
 const GROUPS = [["read", "Reading and searching"], ["change", "Changing files"], ["delete", "Deleting"], ["run", "Commands and programs"], ["web", "Web"]];
 const MODES = [["allow", "On"], ["ask", "Ask"], ["off", "Off"]];
 let tab = "rules", data = null, old = null, said = "", bad = false, cmds = null;
@@ -15,8 +16,10 @@ export function init() {}
 
 export async function onShow() {
   forgetMcp();
+  cmds = null;
+  if (!data) said = "Loading…";
+  draw();                                             // what was there last time stands there at once
   try { [data, old] = await Promise.all([api("/api/tools"), api("/api/agent/options")]); said = ""; bad = false; } catch (e) { said = e.message; bad = true; }
-  api("/api/project-commands").then((d) => { cmds = d.projects; draw(); }).catch(() => {});
   draw();
 }
 
@@ -128,7 +131,13 @@ function folders() {
 function projectCommands() {
   const intro = h("div", { class: "muted small" }, "Commands the app runs itself, by name, so the model never has to type them. The app finds the test command "
     + "and a reset_project.py by itself; add your own (a name and the exact command, run in the project folder).");
-  if (!cmds) return [intro, h("div", { class: "muted small" }, "Loading…")];
+  if (!cmds) {                                         // the app looks through every project's folder for this, so only when it is opened
+    const wait = h("span", { class: "muted small" });
+    return [intro, h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: async () => {
+      wait.textContent = "Looking through the project folders…";
+      try { cmds = (await api("/api/project-commands")).projects; draw(); } catch (e) { wait.textContent = e.message; }
+    } }, "Show them"), wait)];
+  }
   const setCmd = async (folder, name, command) => {
     try { cmds = (await api("/api/project-commands", { folder, name, command })).projects; said = ""; bad = false; } catch (e) { said = e.message; bad = true; }
     draw();
@@ -152,11 +161,12 @@ function toolsTab() {
       `Card v${c.version} · ${c.where}` + (c.status === "trial" ? ` · on trial ${c.good}/${c.good + c.bad}` : "")))) : ""),
   pills(state, t.state, (v) => save({ ["tool." + t.name]: v })));
   const own = data.tools.filter((t) => t.kind !== "built in");
-  return [h("p", { class: "muted small" }, "Off = not in the prompt at all. A card holds what the agent learned about a tool: rules, automatic fixes, settings. Open it to see every version and roll back."),
+  return [h("p", { class: "muted small" }, "Off = not in the prompt at all. A card holds what is known about a tool: rules, corrections, settings. Open it to see every version and go back to an older one."),
     head("Extra help", ""), h("div", { class: "perm-card" },
       row("Coding help", "Instructions for code work, plus the tool called code (below). Auto: the tool is there, the instructions only come along when the work is code. Off: both are off.", pills([["auto", "Auto"], ["on", "Always"], ["off", "Off"]], old.coding_help, (v) => saveOld({ coding_help: v }))),
       row("Run the tests after changes", "Only where a project already has Python tests: runs them before and after the model changes code, and what it broke it has to fix. It makes no tests itself.", pills([[true, "On"], [false, "Off"]], old.check_edits, (v) => saveOld({ check_edits: v })))),
     head("Project commands", ""), h("div", { class: "perm-card" }, projectCommands()),
+    head(`What it learned (${data.learned.length})`, ""), h("div", { class: "perm-card" }, learnedRows(data.learned, draw, onShow, tell), data.programs.length ? programList(data.programs, onShow) : ""),
     head(`Made by the agent (${own.length})`, ""), h("div", { class: "perm-card" }, own.length ? own.map(one) : h("div", { class: "muted small" }, "No recipes or scripts yet.")),
     head("Built in", ""), h("div", { class: "perm-card" }, data.tools.filter((t) => t.kind === "built in").map(one)),
     head("Add to a card yourself", ""), h("div", { class: "perm-card" }, addForm(data.tools, async (body) => {
@@ -191,7 +201,7 @@ function draw() {
   const tabs = h("div", { class: "pill-group tools-tabs" }, TABS.map(([id, label]) => h("button", { type: "button", class: "pill" + (id === tab ? " selected" : ""),
     onclick: () => { const changed = tab !== id; tab = id; said = ""; draw(); if (changed) box.scrollTop = 0; } }, id === "list" && open ? `${label} (${open})` : label)));
   const body = { rules: rulesTab, tools: toolsTab, settings: settingsTab, list: () => listTab(data.held, (held) => { data.held = held; draw(); }, tell),
-    trash: () => trashTab(tell), projects: () => projectTab(tell), results: () => resultsTab(tell), bench: () => benchTab(draw, tell), mcp: () => mcpTab(draw, tell, pills) }[tab]();
+    trash: () => trashTab(tell), projects: () => projectTab(tell), bench: () => benchTab(draw, tell), mcp: () => mcpTab(draw, tell, pills) }[tab]();
   page().replaceChildren(tabs, note, ...[body].flat());
   box.scrollTop = top;
 }

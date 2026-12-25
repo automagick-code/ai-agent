@@ -9,9 +9,8 @@ import random
 import re
 from datetime import date, timedelta
 
-from tasks.lang_code import tests_pass
-from tasks.lang_gate import read
 from tasks.long_kit import fill, put, rows, text_of, val
+from tasks.playroom import read, tests_pass
 
 # ---------- the camp site: small files, one for each easy matter ----------
 DATA = {
@@ -642,7 +641,7 @@ def _changed(args: dict, items: list, now: dict) -> list[int]:
 
 
 def places(log_text: str, items: list | None = None) -> list[int]:
-    """From the log of a run (tasks/trail_try.py: "CALL 7: edit_file {...}"): the numbers of the things in the order in which files were changed for them; the same one several times running is one.
+    """From the log of a run (tasks/stack_try.py: "CALL 7: edit_file {...}"): the numbers of the things in the order in which files were changed for them; the same one several times running is one.
     items: ITEMS or SMALL["items"]; without it the log tells which. Reading is not seen, calls that failed are passed over; what a command changed is seen only when the code stands in the command."""
     if items is None:
         items = SMALL["items"] if re.search(r"\b5\. main\.py: a new command `python main\.py year|^# (?:twelve|forty_small)\b", log_text) else ITEMS

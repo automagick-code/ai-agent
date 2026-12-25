@@ -1,21 +1,15 @@
-"""Project commands: the commands of a project that the app runs itself, by name (tests, reset, ...).
-The model never has to find or type them (12-18: it still ran the tests from the wrong folder, or with PowerShell mistakes).
+"""Project commands: the commands of a project by name (tests, reset, ...), as the Tools page shows them.
 Where they come from, strongest first: the user's own list (settings "project_commands": {folder: {name: command}}),
 then what the app finds in the folder (the test command of sheet.suites, a reset_project.py)."""
 from __future__ import annotations
 
 import json
-import os
-import re
 import shutil
-import subprocess
-import tempfile
 from pathlib import Path
 
 from .code.live import python_for
 
 RESETS = ("reset_project.py", "reset.py")
-ROUND = re.compile(r"\bround\s*([0-9]+)\b", re.I)
 
 
 def _norm(path) -> str:
@@ -84,42 +78,7 @@ def listing(root, settings: dict | None = None) -> dict[str, dict]:
     return out
 
 
-def extra_args(name: str, message: str) -> list[str]:
-    """Words for the command from the user's message: "reset ... for round 2" -> ["round2"]."""
-    if name == "reset":
-        hit = ROUND.search(message or "")
-        if hit:
-            return [f"round{hit.group(1)}"]
-    return []
-
-
-def shown(entry: dict, more: list[str] = ()) -> str:
+def shown(entry: dict) -> str:
     cmd = entry["command"]
     text = " ".join(f'"{c}"' if " " in str(c) else str(c) for c in cmd) if isinstance(cmd, list) else str(cmd)
-    return (text + " " + " ".join(more)).strip()
-
-
-_QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # no terminal window flashing up on Windows
-
-
-def run(entry: dict, more: list[str] = (), seconds: int = 600) -> tuple[bool, str]:
-    """Runs it the same way every time: no shell rules to get wrong. (ok, what it printed)."""
-    cmd = entry["command"]
-    fresh = tempfile.mkdtemp(prefix="pyc-")              # its own pyc folder: a saved one is stale when a file changed twice within a second
-    env = dict(os.environ, PYTHONPYCACHEPREFIX=fresh)    # (12-21: a fixed file was tested as it was before the fix; as in checks.run_tests)
-    try:
-        if isinstance(cmd, list):
-            done = subprocess.run([*cmd, *more], cwd=entry["cwd"], env=env, capture_output=True, text=True, timeout=seconds,
-                                  encoding="utf-8", errors="replace", creationflags=_QUIET)
-        else:
-            done = subprocess.run(f"{cmd} {' '.join(more)}".strip(), cwd=entry["cwd"], env=env, capture_output=True, text=True,
-                                  timeout=seconds, shell=True, encoding="utf-8", errors="replace",
-                                  creationflags=_QUIET)
-    except subprocess.TimeoutExpired:
-        return False, f"Stopped after {seconds} seconds."
-    except OSError as exc:
-        return False, f"Could not start it: {exc}"
-    finally:
-        shutil.rmtree(fresh, ignore_errors=True)
-    text = ((done.stdout or "") + ("\n" if done.stdout and done.stderr else "") + (done.stderr or "")).strip()
-    return done.returncode == 0, (text or "(it printed nothing)") + f"\nexit code {done.returncode}"
+    return text.strip()

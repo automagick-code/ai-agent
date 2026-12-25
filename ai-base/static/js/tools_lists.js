@@ -1,4 +1,4 @@
-// The last three tabs of the Tools page: what waits for you, what was deleted, and what is known about each project.
+// Three tabs of the Tools page: what waits for you, what was deleted, and what is known about each project.
 import { api, h, local } from "./api.js";
 
 const when = (seconds) => new Date(seconds * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -37,7 +37,7 @@ export function trashTab(tell) {
 export function projectTab(tell) {
   const box = h("div", {}, h("p", { class: "muted small" }, "Loading…"));
   const draw = (data) => box.replaceChildren(
-    h("p", { class: "muted small" }, "What the model is told about a project in every chat there. It makes the sheet once by itself; your own text is never overwritten."),
+    h("p", { class: "muted small" }, "What the model is told about a project at the start of every new chat there. It is made only when you press the button; your own text is never overwritten without asking."),
     ...data.projects.map((p) => {
       const text = h("textarea", { class: "prompt-box", rows: p.text ? 14 : 3, placeholder: "No sheet yet.", "aria-label": "Sheet of " + p.name });
       text.value = p.text;
@@ -52,21 +52,4 @@ export function projectTab(tell) {
     }), data.projects.length ? "" : h("div", { class: "muted small" }, "No projects yet."));
   api("/api/sheets").then(draw).catch((e) => tell(e.message, true));
   return [box];
-}
-
-
-// Tab "Results": what the app kept from finished research / advise / investigate / analyze jobs (core/workplan/results.py).
-export function resultsTab(tell) {
-  const box = h("div", {}, h("p", { class: "muted small" }, "Loading…"));
-  const draw = (data) => box.replaceChildren(
-    h("p", { class: "muted small" }, "Kept by the app at the end of jobs that found something out. Later jobs get the best few matches. " + data.rules),
-    ...(data.results.length ? data.results.map((r) => h("div", { class: "perm-row" },
-      h("div", { class: "perm-text" }, h("b", {}, r.question.slice(0, 160)),
-        h("div", { class: "muted small" }, `${r.created_at} · ${r.job} · ${r.project || "no project"}` + (r.replaced_by ? " · replaced by a newer one" : "") + (r.asleep ? " · asleep" : "")),
-        h("div", { class: "small" }, r.answer.slice(0, 500))),
-      h("button", { class: "btn small", type: "button", onclick: async () => {
-        try { draw(await api("/api/results/delete", { id: r.id })); } catch (e) { tell(e.message, true); } } }, "Delete")))
-      : [h("p", { class: "muted small" }, "Nothing kept yet.")]));
-  api("/api/results").then(draw).catch((e) => tell(e.message, true));
-  return box;
 }

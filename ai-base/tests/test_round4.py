@@ -3,25 +3,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core import context_budget, reqlog, unsloth, usage
+from core import reqlog, unsloth, usage
 from core.command import split_custom
 
 
 class Round4Tests(unittest.TestCase):
-    def test_context_is_trimmed_but_keeps_goal_and_pairs(self):
-        messages = [{"role": "system", "content": "s"}, {"role": "user", "content": "THE GOAL"}]
-        for n in range(20):
-            messages.append({"role": "assistant", "content": "", "tool_calls": [{"id": str(n)}]})
-            messages.append({"role": "tool", "tool_call_id": str(n), "content": "x" * 3000})
-        self.assertIs(context_budget.fit(messages, [], 1_000_000), messages)
-        small = context_budget.fit(messages, [], 8000)
-        self.assertLess(context_budget.estimate(small), 8000)
-        self.assertEqual(small[1]["content"], "THE GOAL")
-        for before, after in zip(small, small[1:]):
-            if after["role"] == "tool":
-                self.assertEqual(after["tool_call_id"], before["tool_calls"][0]["id"])
-        self.assertEqual(small[-1]["content"], "x" * 3000)
-
     def test_unsloth_command_is_copied(self):
         event = ("Starting llama-server: C:\\u\\llama-server.exe -m C:\\M\\Qwen-Q4.gguf --port 5 -c 4096 --jinja "
                  '--chat-template-kwargs {"preserve_thinking": true} --api-key-file C:\\k --flash-attn on')

@@ -8,8 +8,8 @@ import dis
 import io
 import re
 
-from tasks.lang_code import out_of
 from tasks.long_kit import put, read
+from tasks.playroom import out_of
 
 CLEAN = {
     "parse": '''"""Reads the file with the commands of the day."""

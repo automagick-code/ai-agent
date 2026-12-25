@@ -1,4 +1,4 @@
-"""The long jobs with hidden checks, each in a file of its own (tasks/long_*.py). They are played by tasks/trail_try.py in a small window; tasks/long_prove.py proves without a model that each can be done and that its checks tell right from wrong.
+"""The long jobs with hidden checks, each in a file of its own (tasks/long_*.py). They are played by tasks/stack_try.py; tasks/long_prove.py proves without a model that each can be done and that its checks tell right from wrong.
 A job: files            the world, clearly more than 20,000 tokens to read (the office, the first one, is smaller)
        before           what was said in the chat before: [(he, the answer)]
        say              his message

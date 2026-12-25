@@ -4,7 +4,7 @@ import unittest
 
 from core import stack
 from core.stack import Stack
-from core.trail import size
+from core.record import size
 
 
 def done(s, result="it is there", found="yes", step=None):

@@ -1,15 +1,15 @@
-"""Projects: the top of the tree. The model decides which one a chat is about, and what it saves is filed there."""
+"""Projects: a name and a folder. What a chat learns and the notes that go along with it are filed there.
+Nobody is asked which one a chat is about: a file or folder that is named or worked on says it, else the first opened folder does."""
 from __future__ import annotations
 
+import json
 import re
+import threading
 from pathlib import Path
 
-from agent_memory import db, tasks
+from agent_memory import db
 
-from . import memo, tasktree
-
-GO_ON = re.compile(r"\b(?:continue|resume|carry on|go on with|keep (?:going|working)|pick\s+(?:\w+\s+){0,3}up|left off|back to|(?<!you )(?<!once )(?<!we )finish)\b", re.I)
-NOT_REAL = ("memory", "default")     # the everywhere bucket, and the per-goal rows of older versions
+NOT_REAL = ("memory", "default")     # rows that older versions made for themselves
 
 
 def listing() -> list[dict]:
@@ -24,12 +24,9 @@ def get(project_id) -> dict | None:
     return next((p for p in listing() if p["id"] == project_id), None)
 
 
-def of_goal(goal_id) -> dict | None:
-    if goal_id is None:
-        return None
+def _make(name: str) -> int:
     with db.conn() as c:
-        row = c.execute("SELECT project_id FROM goals WHERE id=?", (goal_id,)).fetchone()
-    return get(row["project_id"]) if row else None
+        return c.execute("INSERT INTO projects (name, created_at, updated_at) VALUES (?,?,?)", (name, db.now(), db.now())).lastrowid
 
 
 def find_or_make(name: str, folder: str = "") -> int:
@@ -37,7 +34,7 @@ def find_or_make(name: str, folder: str = "") -> int:
     if not name or name.lower() in NOT_REAL:
         raise ValueError("Give the project a short name.")
     found = next((p for p in listing() if p["name"].lower() == name.lower()), None)
-    project_id = found["id"] if found else tasks.create_project(name)
+    project_id = found["id"] if found else _make(name)
     folder = str(folder or "").strip().strip('"')
     if folder and Path(folder).is_dir():
         with db.conn() as c:
@@ -45,22 +42,17 @@ def find_or_make(name: str, folder: str = "") -> int:
     return project_id
 
 
-def move(base: Path, goal_id: int, project_id: int) -> None:
-    """File a goal, and what was saved for it before the project was known, under the project."""
-    bucket = memo.open_db(base)
-    with db.conn() as c:
-        c.execute("UPDATE goals SET project_id=? WHERE id=?", (project_id, goal_id))
-        c.execute("UPDATE memories SET project_id=? WHERE goal_id=? AND project_id=?", (project_id, goal_id, bucket))
+def open_folder(folder: str) -> None:
+    """He opened this folder on the Tools page: then it is a project, if it does not lie in one already."""
+    path = Path(folder).expanduser().resolve()
+    if of_path(path):
+        return
+    taken = {p["name"].lower() for p in listing()}
+    find_or_make(path.name if path.name.lower() not in taken else f"{path.name} ({path.parent})", str(path))
 
 
-def _open_jobs(skip=None) -> list[dict]:
-    real = {p["id"] for p in listing()}
-    return [g for g in tasktree.goals() if g["open"] and g["project_id"] in real and g["id"] != skip]
-
-
-def adopt(base: Path, *folders) -> None:
+def adopt(*folders) -> None:
     """A project without a folder that is called like one of the agent's own folders ("AI agent" = ai-agent) gets it."""
-    memo.open_db(base)
     plain = lambda name: re.sub(r"[^a-z0-9]", "", str(name).lower())
     for p in listing():
         if not p["root_path"]:
@@ -104,122 +96,62 @@ def named_in(message: str) -> int | None:
     return found.pop() if len(found) == 1 else None
 
 
-def by_work(job, args: dict, resolve) -> str:
-    """The chat has no project yet, but the work is in a project's folder: then it is that one. Returns its name, or ""."""
-    if not job or job.goal_id is None or of_goal(job.goal_id):
-        return ""
-    for text in (args.get("path"), args.get("cwd")):
-        if not isinstance(text, str) or not text.strip():
-            continue
-        try:
-            path = resolve(text)
-        except (OSError, ValueError):
-            continue
-        fit = [p for p in listing() if p["root_path"] and (path == Path(p["root_path"]) or Path(p["root_path"]) in path.parents)]
-        if fit:
-            best = max(fit, key=lambda p: len(p["root_path"]))         # the innermost folder
-            move(job.file, job.goal_id, best["id"])
-            job.project_id, job.hint = best["id"], ""
-            return best["name"]
-    return ""
+def of_path(path) -> dict | None:
+    """The project whose folder this path is in; the innermost one when folders lie in each other."""
+    path = Path(path)
+    fit = [p for p in listing() if p["root_path"] and (path == Path(p["root_path"]) or Path(p["root_path"]) in path.parents)]
+    return max(fit, key=lambda p: len(p["root_path"]), default=None)
 
 
-def choose(job, message: str) -> None:
-    """Asked when a chat has no project yet. Sets job.project_id, may resume an open job, may leave a hint.
-    A file or folder named in the message settles the project; the model is then only asked about open jobs."""
-    sure_of = named_in(message)
-    if sure_of and not (job.carry_on() or GO_ON.search(str(message)[:300])):
-        job.project_id = sure_of              # 12-21: its folder is named and it is a job of its own: nothing to ask
-        return
-    if sure_of:
-        _ask(job, message)
-        chosen = of_goal(job.goal_id) if job.continuing else None
-        if not (chosen and chosen["id"] == sure_of):
-            job.hint = job.hint if "Continue it?" in job.hint and f'"{get(sure_of)["name"]}"' in job.hint else ""
-            if not job.continuing:
-                job.project_id = sure_of
-        return
-    _ask(job, message)
+_lock = threading.Lock()
 
 
-def _ask(job, message: str) -> None:
-    if not job.ask:
-        return
-    known, jobs = listing(), _open_jobs(job.goal_id)
-    lines = []
-    for p in known:
-        lines.append(f"- {p['name']}" + (f" (folder {p['root_path']})" if p["root_path"] else ""))
-        lines += [f"    open job {g['id']}: {g['title'][:120]}" for g in jobs if g["project_id"] == p["id"]][:4]
-    shape = {"type": "object", "required": ["project", "job", "sure"], "properties": {
-        "project": {"type": "string"}, "job": {"type": "integer"}, "sure": {"type": "boolean"}}}
+def _chats(base: Path) -> dict:
     try:
-        answer = job.ask("\n".join(
-            ["The user's projects:"] + (lines or ["(none yet)"])
-            + ["", f"New message: {message[:800]}", "",
-               "Which project is this message about? project: the exact name from the list; or a short new name if it "
-               'is clearly work on something not listed; or "" for small talk or a one-off question. job: the number '
-               "of the open job it continues, even if worded differently, else 0. sure: false only if you cannot tell."]),
-            shape)
-        name = " ".join(str(answer.get("project") or "").split())
-        sure = answer.get("sure") is not False
-        found = next((g for g in jobs if g["id"] == answer.get("job")), None)
-        goes_on = job.carry_on() or bool(GO_ON.search(message[:300]))
-        if found and not goes_on and (sure or len(message) > 80):       # like an old job, but a job of its own
-            job.project_id = found["project_id"]
+        data = json.loads((base / "config" / "chat_projects.json").read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+class OfChat:
+    """The project of one chat. Once it is known it stays."""
+
+    def __init__(self, base: Path, chat_id: str, access) -> None:
+        self.base, self.chat_id, self.access = base, chat_id, access
+        found = get(_chats(base).get(chat_id))
+        self.id = found["id"] if found else None
+
+    def heard(self, message: str) -> None:
+        """His message names a file or a folder of a project."""
+        if self.id is None:
+            self._keep(named_in(message))
+
+    def worked(self, args: dict) -> None:
+        """A tool works on a file or in a folder of a project."""
+        for text in (args.get("path"), args.get("cwd")):
+            if self.id is None and isinstance(text, str) and text.strip():
+                try:
+                    found = of_path(self.access._full(text))
+                except (OSError, ValueError):
+                    continue
+                self._keep(found and found["id"])
+
+    def _keep(self, project_id) -> None:
+        self.id = project_id
+        if project_id is None or not self.chat_id:
             return
-        if found and sure:
-            job.resume(found["id"])
-            job.on_new_goal(found["id"])
-            job.continuing = True
-            return
-        if found:
-            project = get(found["project_id"])["name"]
-            job.hint = (f'Unsure: the user may mean the open job {found["id"]} "{found["title"][:120]}" in project '
-                        f'"{project}". Before doing anything, ask: "In your {project} project we were working on '
-                        f'that. Continue it?" If yes, call use_project with name "{project}" and job {found["id"]}.')
-        elif not sure:
-            job.hint = ("Unsure which project this is about. Ask the user in one short line, then call use_project. "
-                        "Projects: " + (", ".join(p["name"] for p in known) or "none yet"))
-        elif name and name.lower() not in NOT_REAL:
-            job.project_id = find_or_make(name)
-    except Exception:              # no project is better than a stopped reply
-        pass
+        with _lock:
+            path = self.base / "config" / "chat_projects.json"
+            rows = {**_chats(self.base), self.chat_id: project_id}
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(dict(list(rows.items())[-500:])), encoding="utf-8")
+            tmp.replace(path)
 
+    def number(self) -> int | None:
+        found = None if self.id is not None else of_path(self.access.roots[0])
+        return self.id if self.id is not None else found and found["id"]
 
-def use(job, name: str, goal_id=None, folder: str = "") -> str:
-    """Switch this chat to a project (made if new), optionally picking up one of its open jobs."""
-    found = next((g for g in _open_jobs() if g["id"] == goal_id), None)
-    if found:
-        job.resume(found["id"])
-        job.on_new_goal(found["id"])
-        if folder:
-            find_or_make(get(job.project_id)["name"], folder)
-    else:
-        project_id = find_or_make(name, folder)
-        before = of_goal(job.goal_id)
-        job.project_id = project_id
-        if job.goal_id is not None:
-            if before and before["id"] != project_id and job.rows():    # that work stays where it was
-                job.start(job.request or job.title)
-                job.on_new_goal(job.goal_id)
-            else:
-                move(job.file, job.goal_id, project_id)
-    job.hint, job.continuing = "", True
-    project = get(job.project_id)
-    jobs = [f"open job {g['id']}: {g['title'][:120]}" for g in _open_jobs(job.goal_id) if g["project_id"] == project["id"]]
-    return "\n".join([f"This chat is now in project {project['name']}."] + jobs[:4] + [job.note()])
-
-
-def folder(job) -> str:
-    """The folder of this chat's project, or ""."""
-    project = get(job.project_id) if job else None
-    return str((project or {}).get("root_path") or "")
-
-
-def note(job) -> str:
-    """The project lines of the memory note."""
-    project = get(job.project_id)
-    if not project:
-        return job.hint
-    text = f"Project: {project['name']}" + (f" (folder {project['root_path']})" if project["root_path"] else "")
-    return f"{text}\n{job.hint}".strip()
+    def folder(self) -> str:
+        return str((get(self.number()) or {}).get("root_path") or "")

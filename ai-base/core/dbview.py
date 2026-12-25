@@ -67,7 +67,7 @@ def look(path: Path, sql: str = "") -> str:
         except (sqlite3.Error, sqlite3.Warning) as exc:
             said = str(exc)
             if "not authorized" in said or "readonly" in said or "prohibited" in said:
-                raise ValueError("This tool only reads: use one SELECT. To change saved memories use the memory tool.") from exc
+                raise ValueError("This tool only reads: use one SELECT.") from exc
             if "interrupted" in said:
                 raise ValueError(f"Stopped after {SECONDS} seconds. Ask for less.") from exc
             raise ValueError(f"{said}\nThe tables are:\n{_tables(c)[:6000]}") from exc

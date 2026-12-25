@@ -70,9 +70,8 @@ function view(p) {
     update();
     return { el, update };
   }
-  const app = p.name === "workings";                                  // what the app did before a model call, not a tool
-  const el = h("details", { class: "tool-use" + (app ? " workings" : "") + (p.ok ? "" : " failed") },
-    h("summary", {}, `${app ? "⚙ app:" : p.ok ? "🔧" : "⚠"} ${app ? "" : p.name + " "}${p.detail}`, clock(p.time)), h("div", { class: "think-text" }, p.result));
+  const el = h("details", { class: "tool-use" + (p.ok ? "" : " failed") },
+    h("summary", {}, `${p.ok ? "🔧" : "⚠"} ${p.name} ${p.detail}`, clock(p.time)), h("div", { class: "think-text" }, p.result));
   return { el, update: () => {} };
 }
 

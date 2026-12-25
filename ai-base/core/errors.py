@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import re
 
-from agent_memory import tasks
-
 FIX_AT, STOP_AT = 2, 5          # second failure: find the cause. Three more tries after that: ask for help
 _SEARCH = re.compile(r"^\s*(findstr|find|where)\b", re.IGNORECASE)      # "nothing found" is not a fault
 
@@ -12,9 +10,6 @@ _LOOKS = re.compile(r"(?:^|[&|(]\s*|\s)(del|erase|dir|where|findstr|find|if\s+ex
 _LAST = re.compile(r"(?:^|[|;&]\s*)(findstr|find|where|fc|grep|select-string)\b[^|;&]*$", re.IGNORECASE)      # ends in a search: exit code 1 = no match
 _ABSENT = ("file not found", "could not find ", "cannot find the file specified", "because it does not exist", "no such file or directory")
 _REAL = ("traceback", "error:", "not recognized", "access is denied", "syntax", "failed")
-_DONT = re.compile(r"\b(?:do\s+not|don'?t|dont|never|without|no)\s+(?!forget|fail|miss)(?:[\w']+[ ,]+){0,6}?"
-                   r"(?:sav(?:e|ing)|writ(?:e|ing)|add(?:ing)?|mak(?:e|ing)|creat(?:e|ing)|remember(?:ing)?)?\s*"
-                   r"(?:(?:a|any|new|the|to)\s+)*(?:memor(?:y|ies)|remember)\b", re.IGNORECASE)
 STREAK = 3                      # programs that failed in a row, with or without edits in between
 _UNIX = {"grep": "search_files", "rg": "search_files", "sed": "read_file (with start_line and end_line) or edit_file",
          "awk": "read_file", "cat": "read_file", "head": "read_file", "tail": "read_file", "ls": "list_folder",
@@ -24,11 +19,10 @@ STEP_BACK = ("[check] This is an automatic note from the app, NOT the user. {cou
              "the last one. Say in one line what you are really trying to find out or do. Then take the simplest tool for "
              "it: search_files to find, read_file to read, query_database to look in a database, edit_file to change. "
              "If it needs a script, read the code it uses first, and run a small part before the whole.")
-SAVE = " When it works, save it with the memory tool (type tool, tool {name}): what failed, why, and the form that works."
 
 PROMPT = ("[check] This is an automatic note from the app, NOT the user. The tool {name} has now failed twice. "
           "Do not send a variation of the same call. Find the CAUSE first: read the error again, then check the "
-          "saved tool items, the path, the names used and the shell syntax; search the web if it is not yours. "
+          "path, the names used and the shell syntax; search the web if it is not yours. "
           "Then do it another way.")
 
 
@@ -82,19 +76,13 @@ def advise(name: str, args: dict, result: str) -> str:
     return ""
 
 
-def no_saving(message: str) -> bool:
-    """Did the user say not to save memories?"""
-    return bool(_DONT.search(str(message or "")))
-
-
 class Watch:
     """One per reply."""
 
     told = 0
 
-    def __init__(self, open_fix=None, quiet: bool = False) -> None:      # quiet: the user said not to save
-        self.quiet = quiet
-        self.open_fix, self.count, self.due = open_fix, {}, []
+    def __init__(self) -> None:
+        self.count, self.due = {}, []
         self.streak = 0
 
     def result(self, name: str, args: dict, ok: bool, text: str = "") -> bool:
@@ -122,18 +110,9 @@ class Watch:
         """What to tell the model now (after all the results of this turn)."""
         out = []
         for name in self.due:
-            if self.open_fix:
-                self.open_fix(name)
-            out.append({"role": "user", "content": (PROMPT + ("" if self.quiet else SAVE)).format(name=name)})
+            out.append({"role": "user", "content": PROMPT.format(name=name)})
         self.due = []
         if not out and self.streak and self.streak % STREAK == 0 and self.streak != self.told:
             self.told = self.streak
             out.append({"role": "user", "content": STEP_BACK.format(count=self.streak)})
         return out
-
-
-def open_fix(job, name: str) -> None:
-    """A "fix: <tool>" subtask under the current task. The job comes back to the task after it."""
-    active = tasks.get_active(job.goal_id) if job.goal_id else None
-    if active and not active["title"].startswith("fix: "):
-        tasks.set_active(tasks.add_task(job.goal_id, f"fix: {name}", parent_id=active["id"], priority=1000))

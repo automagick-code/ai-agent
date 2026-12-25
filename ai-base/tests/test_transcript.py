@@ -1,9 +1,8 @@
-"""The full history is kept between replies, and cut only at the cut point, once."""
+"""The full history is kept between replies."""
 import json
 import unittest
 
-from core import context_budget, longmode, transcript
-from tests.test_memory_m2 import Base
+from core import transcript
 
 
 def user(t):
@@ -41,39 +40,8 @@ class Transcript(unittest.TestCase):
         self.assertIsNotNone(transcript.load(self.base, "c", browser))
 
 
-class CutPoint(Base):
-    def wrapped(self, ctx):
-        job = self.job()
-        job.ctx, job.cut_at = ctx, 0.70
-        fit = lambda m, s: context_budget.fit(m, s, ctx, 0.70, keep_first=True, keep=0.15)
-        return longmode.wrap(job, [], lambda n, a: "", fit)[2]
-
-    def test_nothing_is_removed_below_the_cut_point(self):
-        fit = self.wrapped(100000)
-        messages = [{"role": "system", "content": "s"}, user("work")] + [m for n in range(5) for m in step(n, 3000)]
-        before = json.dumps(messages)
-        sent = fit(messages, [])
-        self.assertEqual(json.dumps(messages), before)
-        self.assertIn("OUT0 " + "x" * 3000, json.dumps(sent))
-
-    def test_one_cut_then_the_start_of_the_prompt_stays_the_same(self):
-        fit = self.wrapped(20000)
-        messages = [{"role": "system", "content": "s"}, user("work")] + [m for n in range(30) for m in step(n, 2000)]
-        first = fit(messages, [])
-        size = context_budget.estimate(messages, [])
-        self.assertLess(size, 20000 * 0.20)                    # cut down to about 15%, kept in the history itself
-        messages += step(99, 100)
-        second = fit(messages, [])
-        start = json.dumps(first[:-1])                       # all but the note at the end
-        self.assertTrue(json.dumps(second).startswith(start[:-1]))   # same start: the cache is reused
-
-
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TwoReplies(unittest.TestCase):
-    def test_the_second_message_still_has_the_first_replys_tool_steps(self, advanced=False):
+    def test_the_second_message_still_has_the_first_replys_tool_steps(self):
         import tempfile
         from pathlib import Path
         from unittest import mock
@@ -83,7 +51,7 @@ class TwoReplies(unittest.TestCase):
         base = Path(tempfile.mkdtemp())
         app = App(base)
         (base / "a.txt").write_text("SECRET-CONTENT " * 20, encoding="utf-8")
-        app.settings.update(folders=[str(base)], long_task=advanced, agent={"plan.on": False})
+        app.settings.update(folders=[str(base)])
         sent = []
 
         def turn(port, body, calls):
@@ -100,5 +68,6 @@ class TwoReplies(unittest.TestCase):
         self.assertIn("SECRET-CONTENT", sent[-1])
         self.assertEqual(json.loads(sent[0])[0], json.loads(sent[-1])[0])     # same start of the prompt
 
-    def test_same_in_advanced_mode(self):
-        self.test_the_second_message_still_has_the_first_replys_tool_steps(advanced=True)
+
+if __name__ == "__main__":
+    unittest.main()

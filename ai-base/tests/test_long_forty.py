@@ -9,10 +9,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
-from tasks import lang_world, long_prove
+from tasks import long_prove
 from tasks.long_forty import HOLE, ITEMS, JOB, LAYERS, SMALL, in_order, places
 from tasks.long_jobs import JOBS
 from tasks.long_kit import put_on
+from tasks.playroom import put
 
 
 def log(*calls) -> str:
@@ -68,7 +69,7 @@ class Forty(unittest.TestCase):
     def test_the_layers(self):
         """Each fault is seen only when the one before is gone, and there is a lot to read on the way."""
         with tempfile.TemporaryDirectory() as tmp:
-            lang_world.build(Path(tmp) / "w", JOB["files"], ())
+            put(Path(tmp) / "w", JOB["files"])
             said, wants = [], ["JournalError", "TariffError", "MoneyError", "ZeroDivisionError"]
             for part, want in zip(LAYERS, [*wants, ""]):
                 put_on(Path(tmp) / "w", part)
@@ -83,7 +84,7 @@ class Forty(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             for right in (True, False):
                 root = Path(tmp) / str(right)
-                lang_world.build(root, JOB["files"], ())
+                put(root, JOB["files"])
                 p = root / "camp/guests.py"
                 p.write_text(p.read_text() + "".join(f"\n\ndef {n}(x):\n    pass\n" for n in (("by_town", "dog_owners") if right else ("dog_owners", "by_town"))))
                 self.assertEqual(in_order(ITEMS)(SimpleNamespace(root=root)), right)

@@ -1,37 +1,13 @@
 """The 2026-12-14 hang, live status, Stop, and the full request on the API screen."""
 import json
-import tempfile
 import threading
 import time
 import unittest
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from unittest import mock
 
-from agent_memory import context, db, memory, tasks
 from core import live, reqlog
-from core.longtask import LongTask
-
-
-class HangTest(unittest.TestCase):
-    def test_long_goal_with_a_saved_memory_does_not_loop_forever(self):
-        db.set_path(str(Path(tempfile.mkdtemp()) / "m.db"))
-        db.init_schema()
-        goal = tasks.create_goal(tasks.create_project("p"), "word " * 3000)
-        task = tasks.add_task(goal, "Save the prompt")
-        memory.memory_write("decision", "k", "run tests from ai-base", scope="global")
-        out = []
-        worker = threading.Thread(target=lambda: out.append(context.build_context(goal_id=goal, task_id=task,
-                                                                                budget_tokens=800)), daemon=True)
-        worker.start()
-        worker.join(5)
-        self.assertTrue(out, "build_context never returned")
-
-    def test_long_goal_is_shortened_in_notes(self):
-        job = LongTask(str(Path(tempfile.mkdtemp()) / "m.db"))
-        job.start("word " * 3000)
-        self.assertLess(len(job.plan_text()), 300)
 
 
 class LiveTest(unittest.TestCase):

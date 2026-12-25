@@ -1,4 +1,4 @@
-"""The stack in the real chat (core/stack_chat.py, lang.way = "stack"): through web/api_agent.py and core/agent_loop.py with a model that says what stands in a script."""
+"""The stack in the real chat (core/stack_chat.py): through web/api_agent.py and core/agent_loop.py with a model that says what stands in a script."""
 import json
 import os
 import re
@@ -10,10 +10,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from core import approvals, stack, stack_chat, steer, trail_view, transcript
+from core import appdb, approvals, notes, plan_view, projects, stack, stack_chat, stack_view, steer, transcript
 from tests.test_desk_run import project
-from tests.test_trail_desk import Model
-from web import api_agent, api_trail
+from core.options import Options
+from tests.fake_chat import Model
+from web import api_agent, api_plan
 
 STEPS = ("add_steps", {"steps": [{"what": "read the shop"}, {"what": "run the tests"}, {"what": "write the report"}]})
 
@@ -37,7 +38,7 @@ class Chat(unittest.TestCase):
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
-        self.agent, self.ctx, self.browser = {"lang.way": "stack", "learn.on": False}, 32000, []
+        self.agent, self.ctx, self.browser = {"learn.on": False}, 32000, []
         self.app = SimpleNamespace(base=top / "app", settings=SimpleNamespace(load=lambda: {"folders": [str(self.root)], "check_edits": False, "agent": self.agent}),
                                    server=SimpleNamespace(status=lambda: {"port": self.server.server_port, "ctx": self.ctx}), model_config=None)
         (self.app.base / "config").mkdir(parents=True)
@@ -64,15 +65,15 @@ class Chat(unittest.TestCase):
 
     def state(self):
         s = stack.Stack()
-        s.back(trail_view.load(self.app.base / "config/stack/c1.state.json")["stack"])
+        s.back(plan_view.load(self.app.base / "config/stack/c1.state.json")["stack"])
         return s
 
     def plan(self):
-        return api_trail.trail_get(self.app, {"query": {"chat": "c1"}})["plan"]
+        return api_plan.plan_get(self.app, {"query": {"chat": "c1"}})["plan"]
 
     def click(self, do, number="", what=""):
         item = next((i["id"] for i in self.plan()["items"] if i["number"] == number), None)
-        return api_trail.trail_post(self.app, {"body": {"chat": "c1", "do": do, "item": item, "what": what}})["plan"]
+        return api_plan.plan_post(self.app, {"body": {"chat": "c1", "do": do, "item": item, "what": what}})["plan"]
 
     def tools(self, messages):
         return [m["content"] for m in messages if m["role"] == "tool"]
@@ -209,7 +210,7 @@ class Chat(unittest.TestCase):
         self.agent["tool.run_command"] = "ask"
         self.say("take care of the shop", STEPS, end("1", "blue"), ("run", {"what": "tests"}), at=lambda ev: ev["type"] != "approve")
         p = self.plan()
-        self.assertEqual((p["running"], p["now"], p["where"]), (False, 3, "Not running. It stopped at the marked step."))
+        self.assertEqual((p["running"], p["now"], p["where"]), (False, 3, stack_view.IDLE))
         self.agent["tool.run_command"] = "auto"
         last = self.say("go on", ("run", {"what": "tests"}), end("2"), "Well?")
         self.assertIn(stack_chat.STOPPED, self.tools(last))
@@ -294,7 +295,7 @@ class Chat(unittest.TestCase):
         self.assertEqual(self.state().number(self.state().here), "2")
 
     def test_stop_during_a_check(self):
-        fit = stack_chat.Fit(self.app.base, "c9", 32000, root=str(self.root), desk=mock.Mock(state="", notes=[]))
+        fit = stack_chat.Fit(self.app.base, "c9", 32000, root=str(self.root), desk=mock.Mock(state="", notes=[], opt=Options({})))
         fit.s.say("a job")
         fit.s.tool("add_steps", STEPS[1])
         with mock.patch.object(stack_chat.live, "stopped", lambda: True), self.assertRaises(stack_chat.NotRun):
@@ -321,14 +322,60 @@ class Chat(unittest.TestCase):
             fit.s.tool("step_finished", end(n)[1])
         self.assertEqual(fit.few_pages(end("0")[1]), "")
 
-    def test_the_old_way_is_left_alone(self):
-        self.agent["lang.way"] = "trail"
-        with mock.patch.object(stack_chat, "Fit", side_effect=AssertionError):
-            self.server.line, self.server.mend = "", {}
-            self.server.script[:] = ["Ready."]
-            list(api_agent.run(self.app, self.server.server_port, [{"role": "user", "content": "hello"}], None, "c2"))
-        self.assertIn("look_again", [t["function"]["name"] for t in self.server.seen[0]["tools"]])
-        self.assertNotIn("step_finished", [t["function"]["name"] for t in self.server.seen[0]["tools"]])
+    # ---------- the start of a chat ----------
+    def test_old_settings_do_no_harm(self):
+        self.agent.update({"lang.way": "old", "plan.on": True, "plan.review": "all", "memory.age": 3, "sheet.make": "auto"})
+        self.say("take care of the shop", STEPS, end("1"), "Shall I go on?")
+        self.assertEqual(self.plan()["done"], 1)
+
+    def test_an_old_chat_goes_on(self):
+        """Its history was written by an earlier version: another system text, other tools, notes of the app in between."""
+        old = [{"role": "user", "content": "make a shop\n__NOTE__ [app note] (From memory.) Goal: a shop"},
+               {"role": "assistant", "content": "", "tool_calls": [{"id": "a", "type": "function", "function": {"name": "make_tasks", "arguments": "{}"}}, {"id": "b", "type": "function", "function": {"name": "run_command", "arguments": "{\"command\": \"dir\"}"}}]},
+               {"role": "tool", "tool_call_id": "a", "content": "ok"}, {"role": "tool", "tool_call_id": "b", "content": "[run_command, call 2: WORKED]\nmain.py"},
+               {"role": "user", "content": "[app note] From memory: go on"}, {"role": "assistant", "content": "The shop is there."}]
+        transcript.save(self.app.base, "c1", "You use make_tasks first.", old, [{"type": "function", "function": {"name": "make_tasks", "parameters": {}}}])
+        self.browser += [{"role": "user", "content": "make a shop"}, {"role": "assistant", "content": "The shop is there."}]
+        last = self.say("now take care of it", STEPS, ("list_folder", {"path": "."}), end("1"), "Shall I go on?")
+        self.assertNotIn("make_tasks first", last[0]["content"])
+        self.assertIn(stack.RULES, last[0]["content"])
+        self.assertIn("[run_command, call 2: WORKED]", self.tools(last)[1])
+        self.assertIn("call 4: WORKED]", self.tools(last)[3])
+        self.assertEqual((self.plan()["said"], self.plan()["done"]), (["now take care of it"], 1))
+        self.assertEqual(self.say("yes", "Fine. Which color?")[:len(last)], last)
+
+    def test_two_jobs_in_one_chat(self):
+        self.say("take care of the shop", STEPS, end("1"), end("2"), end("3"), end("0", "all there"), "All is there.")
+        self.say("now the garden", ("add_steps", {"steps": [{"what": "dig"}, {"what": "plant"}]}), end("1"), "Shall I go on?")
+        p = self.plan()
+        self.assertEqual((p["said"], p["done"], p["total"]), (["now the garden"], 1, 2))
+
+    def test_notes_and_thinking(self):
+        appdb.open_db(self.app.base)
+        notes.add(self.app.base, "The shop is blue.")
+        number = projects.find_or_make("the shop", str(self.root))
+        notes.add(self.app.base, "The door is red.", number)
+        first = self.say("hello", "Hello!")
+        self.assertIn("The shop is blue.", first[0]["content"])
+        self.assertIn("The door is red.", first[0]["content"])
+        notes.add(self.app.base, "Later.")
+        self.assertEqual(self.say("and now?", "Well.")[0], first[0])      # the start of a chat never changes on the way
+
+    def test_without_tools_it_is_a_plain_chat(self):
+        self.off = {a: "off" for a in ("read", "change", "delete", "run", "web")}
+        with mock.patch.object(self.app.settings, "load", lambda: {"permissions": self.off, "trim_at": 30}):
+            self.server.script[:] = []
+            events = list(api_agent.run(self.app, self.server.server_port, [{"role": "user", "content": "hello"}], None, "c3"))
+        self.assertFalse(self.server.seen)            # no tools were sent
+        self.assertEqual(len(self.server.sides), 1)
+        self.assertEqual(events[-1]["type"], "content")
+        self.assertFalse((self.app.base / "config/stack").exists())
+
+    def test_the_app_was_shut_while_it_worked(self):
+        self.say("take care of the shop", STEPS, "Shall I go on?")
+        path = plan_view.place(self.app.base, "c1")
+        plan_view.save(path, {**plan_view.load(path), "running": True, "where": "Working", "at": 1})
+        self.assertEqual((self.plan()["running"], self.plan()["where"]), (False, stack_view.IDLE))
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ import difflib
 import re
 from pathlib import Path
 
-from . import checks, places as places_, same_text, textfile, trail_find
+from . import checks, places as places_, same_text, textfile, find_text
 from .code import index
 from .policy import NotRun
 
@@ -23,7 +23,7 @@ SPEC = {"type": "function", "function": {"name": NAME, "description": "Finds and
             "why": {"type": "string", "description": "Only after the app said think twice."}}}}}
 MOST, LINES = 6000, 40                                # characters of an answer; lines shown of one place
 WORD = re.compile(r"[A-Za-z_$][\w$]*")
-DEFINES = re.compile(rf"\s*(?:@|(?:export\s+)?(?:default\s+)?{trail_find.BEGIN})")
+DEFINES = re.compile(rf"\s*(?:@|(?:export\s+)?(?:default\s+)?{find_text.BEGIN})")
 CHANGE, ALREADY, DIFFERS, TEXT, LEFT, FITS, FAILED = "changed", "already so", "differs", "in a text", "left", "fits", "failed"
 
 
@@ -40,7 +40,7 @@ class Place:
 def clean(what: str) -> str:
     """"def to_pay(order):" -> to_pay"""
     what = what.strip().strip("`")
-    begins = trail_find.WORDS_OF_CODE.match(what)
+    begins = find_text.WORDS_OF_CODE.match(what)
     name = re.match(r"[\w$.]+", what[begins.end():]) if begins else re.fullmatch(r"([\w$.]+)\(\)", what)
     return (name[1] if name.re.groups else name[0]).strip(".") if name else what
 
@@ -53,7 +53,7 @@ def defined(path: Path, lines: list[str], name: str) -> list[tuple[int, int, int
         return [d for d in defined(path, lines, name) if any(a < d[1] <= b for _, a, b in inside)]
     if not WORD.fullmatch(name):
         return []
-    good, spans = trail_find.places(lines, name)
+    good, spans = find_text.places(lines, name)
     ends, out = {}, []
     if good == 3 and path.suffix.lower() in index.PY:  # Python itself knows best where it ends
         try:
@@ -65,7 +65,7 @@ def defined(path: Path, lines: list[str], name: str) -> list[tuple[int, int, int
     for a, b in spans if good == 3 else ():
         at = next((n for n in range(a, b + 1) if lines[n].strip() and not lines[n].strip().startswith(("@", "#", "//"))), a)
         while at not in ends and b + 1 < len(lines) and lines[b + 1].strip() == "{":      # the brace stands in a line of its own
-            b = trail_find.block(lines, b + 1)[1]
+            b = find_text.block(lines, b + 1)[1]
         out.append((a, at, ends.get(at, b)))
     return out
 
@@ -114,7 +114,7 @@ class Look:
             raise ValueError(f"There is no {where} in the project. Leave where out: then all files are searched.")
         self.one_file = start.is_file()
         apart = textfile.own(self.access, start) if self.access else set()      # the app's own copies and chats hold every text once more
-        for p in trail_find.files(start):
+        for p in find_text.files(start):
             if places_.secret(p) or any(m == p or m in p.parents for m in apart) or set(p.relative_to(start).parts) & textfile.SKIP and not self.one_file:
                 continue
             try:
@@ -126,15 +126,15 @@ class Look:
     def _find(self) -> None:
         rename = whole = False
         names = [self.what]
-        if trail_find.WORDS_OF_CODE.match(self.what) or not any(same_text.pattern(self.what).search(t) for t, _ in self.texts.values()):
+        if find_text.WORDS_OF_CODE.match(self.what) or not any(same_text.pattern(self.what).search(t) for t, _ in self.texts.values()):
             names = list(dict.fromkeys(clean(x) for x in self.what.split("|") if x.strip())) or names
         old = self.old
         if self.new is not None and old is None:      # what itself is what shall go
             if len(names) > 1:
                 raise ValueError("One name at a time, or say in old what stands there now.")
-            head = re.fullmatch(rf"\s*{trail_find.BEGIN}([\w$]+)\s*", self.new)
+            head = re.fullmatch(rf"\s*{find_text.BEGIN}([\w$]+)\s*", self.new)
             self.new = head[1] if head else self.new  # "def to_pay" -> "def due" is a new name, no function without a body
-            whole = bool(DEFINES.match(self.new)) or trail_find.places(same_text.rows(self.new), names[0])[0] == 3
+            whole = bool(DEFINES.match(self.new)) or find_text.places(same_text.rows(self.new), names[0])[0] == 3
             rename = not whole and bool(WORD.fullmatch(names[0]))
             if rename and not WORD.fullmatch(self.new.strip()):
                 raise ValueError(f"It is not clear what of {names[0]} shall go. Say in old the text that stands there now (it may be several lines).")
@@ -170,7 +170,7 @@ class Look:
                 if mentions:
                     self.also.setdefault(p, []).extend(mentions)
             elif inside and self.old is not None:     # some lines around the word
-                units = [(starts[a], stop(b)) for a, b in dict.fromkeys(trail_find.around(lines, at(s)) for s, _ in hits)]
+                units = [(starts[a], stop(b)) for a, b in dict.fromkeys(find_text.around(lines, at(s)) for s, _ in hits)]
             elif inside:
                 units = list(dict.fromkeys((starts[at(s)], stop(at(e))) for s, e in hits))
             else:
@@ -245,7 +245,7 @@ class Look:
 
     def _nothing(self, names: list, old: str | None) -> None:
         for one in names:
-            loose = [(p, at) for p, (t, _) in self.texts.items() for good, spans in [trail_find.places(t.split("\n"), one)] if good for at in [self._loose(t, one)] if at is not None]
+            loose = [(p, at) for p, (t, _) in self.texts.items() for good, spans in [find_text.places(t.split("\n"), one)] if good for at in [self._loose(t, one)] if at is not None]
             words = {w for t, _ in self.texts.values() for w in WORD.findall(t) if len(w) > 2} if WORD.fullmatch(one) else set()
             near = difflib.get_close_matches(one, words, 5, .6)
             text = f"\"{one}\" was not found" + (" as a whole word or as a definition" if words else "") + f" in {len(self.texts)} files."

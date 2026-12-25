@@ -9,16 +9,19 @@ import os
 import re
 import shlex
 import shutil
+import sys
 from pathlib import Path
 
 from . import checks
 from .code.live import python_for
-from .lang.tools import PORTABLE, SKIP, STARTS
 
 WINDOWS = os.name == "nt"
 START = Path(__file__).with_name("desk_start.py")
 KINDS = ("tests", "program", "python file", "command")
 SECONDS = {"tests": 120, "program": 60, "python file": 60, "command": 60}
+SKIP = {"__pycache__", ".git", "node_modules", ".venv", "venv", ".mypy_cache", ".pytest_cache"}
+PORTABLE = any(Path(sys.executable).parent.glob("python*._pth"))      # the Python that comes with the app: it does not look in the folder of a script for imports
+STARTS = re.compile(r"((?:^|[;&|\n(]|\bthen\b)\s*(?:&\s*)?(?:python3?|py)(?:\.exe)?\s+)(?=(?:\"[^\"\n]+\.pyw?\"|'[^'\n]+\.pyw?'|[^\s\"';|&-][^\s\"';|&]*\.pyw?)(?:\s|$|[;&|)]))", re.I)
 _SINGLE = "'\u2018\u2019\u201a\u201b"                          # for PowerShell all of these are a single quote
 _WORD = re.compile(r'"((?:\\"|[^"])*)"|\'((?:\'\'|[^\'])*)\'|([^\s"\']+)')
 
@@ -64,7 +67,7 @@ def hard(parts: list) -> bool:
 
 def portable(command: str) -> str:
     """After the gate, only for the app's portable Python: the same command, started so that it finds the project's files."""
-    if "desk_start.py" in command or "run_here.py" in command or "unittest_here.py" in command:
+    if "desk_start.py" in command or "unittest_here.py" in command:
         return command
     command = STARTS.sub(lambda m: f'{m[1]}"{START}" ', command)
     return re.sub(r"((?:^|[;&|\n(]|\bthen\b)\s*(?:&\s*)?(?:python3?|py)(?:\.exe)?\s+)-m\s+(?=[\w.]+)", lambda m: f'{m[1]}"{START}" -m ', command, flags=re.I)
@@ -329,3 +332,25 @@ def build(what: str, target: str, args, root, windows: bool = WINDOWS) -> Built:
     if not text:
         raise ValueError("The command is empty: write it as target.")
     return Built(" ".join([text, *(quote(a, windows) for a in args)]), root)
+
+
+# ---------- Python typed into a command ----------
+INLINE = re.compile(r"^(\s*(?:(?:cd|Set-Location)\s+[^;&|\n]+;\s*)?)(?:&\s*)?[\"']?(?:python3?|py)(?:\.exe)?[\"']?\s+-c\s+([\"'])(.*)\2\s*$", re.S | re.I)
+
+
+def unline(code: str) -> str:
+    """Python on one line with its line breaks as signs (backslash n): those outside of quotes become real ones, those inside belong to the text."""
+    return re.sub(r"\\n(?=[^'\"]*(?:['\"][^'\"]*['\"][^'\"]*)*$)", "\n", code[:20000])
+
+
+def compiles(command: str) -> str:
+    """The Python in python -c "...", in the first way it can be meant; "" when it is none."""
+    m = INLINE.match(re.sub(r"([\"'])\s*(?:;|&&)\s*(?:echo|Write-Output|Write-Host)\b[^\n\"']*$", r"\1", str(command or "")))
+    code = m[3] if m else ""
+    for way in (code, code.replace('\\"', '"'), unline(code), unline(code.replace('\\"', '"')), code.replace("\\n", "\n"), code.replace('\\"', '"').replace("\\n", "\n"), code.replace('`"', '"').replace('""', '"')) if code.strip() else ():
+        try:
+            compile(way, "x", "exec")
+            return way
+        except (SyntaxError, ValueError):
+            continue
+    return ""

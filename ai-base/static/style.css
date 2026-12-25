@@ -219,7 +219,6 @@ pre { background: #0a0c0f; border: 1px solid var(--line); border-radius: var(--r
 .tool-use { font-size: var(--fs-small); color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-field); padding: 3px 10px; margin-bottom: 5px; }
 .tool-use summary { cursor: pointer; overflow-wrap: anywhere; }
 .tool-use.failed { color: var(--warn); }
-.tool-use.workings { background: transparent; border-style: dashed; opacity: .85; }
 .tool-row { display: block; margin: 10px 0; }
 .tool-folder { display: block; width: 100%; margin-top: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-field); padding: 5px 10px; }
 
@@ -231,16 +230,6 @@ pre { background: #0a0c0f; border: 1px solid var(--line); border-radius: var(--r
 
 .copy-icon { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 4px; margin-top: 4px; border-radius: 6px; display: inline-flex; }
 .copy-icon:hover { color: inherit; background: var(--panel2); }
-.goal-panel { border-bottom: 1px solid var(--line); padding: 8px 16px; max-height: 30vh; overflow: auto; flex: none; }
-.goal-panel.hidden { display: none; }
-.goal-head { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
-.goal-task { margin-top: 3px; }
-.goal-title { flex: 1; min-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.goal-head select { max-width: 180px; flex: none; }
-.goal-head { flex-wrap: wrap; }
-.goal-head .goal-title { flex-basis: 160px; }
-.goal-head button { flex: none; }
-.goal-step { background: none; border: 0; padding: 2px 0 0; color: var(--muted); cursor: pointer; text-align: left; }
 .live { padding: 0 max(20px, calc((100% - 760px) / 2)) 4px; font-size: var(--fs-small); color: var(--muted); }
 .live:empty { display: none; }
 #promptStrip, #ctxInfo, #modelPill, #portChip { white-space: nowrap; }
@@ -250,8 +239,6 @@ pre { background: #0a0c0f; border: 1px solid var(--line); border-radius: var(--r
 .composer .role-select option { background: var(--panel); color: var(--text, inherit); }
 .live.busy::before { content: "●"; margin-right: 6px; color: var(--accent); animation: live-pulse 1s infinite alternate; }
 @keyframes live-pulse { to { opacity: .2; } }
-.goal-task.gt-done { color: var(--muted); }
-.goal-task.gt-active { font-weight: 600; }
 dialog.seen { width: min(900px, 90vw); max-height: 85vh; background: var(--panel2); color: inherit; border: 1px solid var(--line); border-radius: var(--radius); }
 dialog.seen pre { white-space: pre-wrap; word-wrap: break-word; }
 #promptStrip .role-select { min-width: 0; }
@@ -263,28 +250,12 @@ dialog.seen pre { white-space: pre-wrap; word-wrap: break-word; }
 #modelPill { gap: 6px; }
 #modelPill .dot { width: 7px; height: 7px; }
 .dot.down { background: var(--err); }
-/* Memory page: short rows, details box */
-.mem-short { cursor: pointer; align-items: center; justify-content: flex-start; }
-.mem-short:hover { background: var(--panel2); }
-.mem-short .mem-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mem-short .mem-type { flex: none; font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 7px; }
-.mem-short .mem-num { flex: none; min-width: 2.6em; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
-.mem-short.seen .mem-num::before { content: "✓ "; color: var(--accent); }
-.mem-short.last { background: var(--panel2); box-shadow: inset 2px 0 0 var(--accent); }
-#memTree.full .mem-short { align-items: baseline; }
-#memTree.full .mem-short .mem-text { white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; }
-.mem-short.off .mem-text { color: var(--muted); text-decoration: line-through; }
-.mem-short .mem-flag { flex: none; font-size: 11px; color: var(--muted); }
+/* Boxes with details (tool cards, logs) */
 dialog.mem-dialog { width: min(720px, 94vw); max-height: 88vh; overflow: auto; background: var(--panel2); color: inherit; border: 1px solid var(--line-hi, var(--line)); border-radius: var(--radius); padding: 14px 18px; }
 dialog.mem-dialog::backdrop, dialog.seen::backdrop { background: #0008; }
-.mem-fields { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 10px 0; font-size: var(--fs-small); }
-.mem-fields dt { color: var(--muted); }
-.mem-fields dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .mem-dialog textarea { width: 100%; min-height: 5em; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-field); padding: 6px 8px; }
 .mem-dialog .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
 .mem-hist { font-size: var(--fs-small); border-top: 1px solid var(--line); padding: 4px 0; }
-.cut-row summary { cursor: pointer; padding: 3px 0; }
-.cut-msg { font-size: var(--fs-small); border-top: 1px solid var(--line); padding: 3px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 /* Tools page */
 .tools-tabs { flex-wrap: wrap; position: sticky; top: 0; background: var(--bg); padding: 6px 0; z-index: 2; }
 .tools-head { margin-top: 18px; gap: 10px; }

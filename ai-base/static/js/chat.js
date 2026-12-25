@@ -5,7 +5,7 @@ import { toHistory } from "./history.js";
 import { message, take } from "./reply.js";
 import { follow } from "./follow.js";
 import * as meter from "./ctxmeter.js";
-import * as plan from "./trail_panel.js";
+import * as plan from "./plan_panel.js";
 
 const KEY = "local-agent-chats-v1";
 let chats = [];
@@ -102,27 +102,6 @@ export function start(text) {
   return true;
 }
 
-/** What the clock brought (a reminder, work that was due): it goes into the chat it came from, or into a new one. */
-let had = [];
-export async function news() {
-  let got;
-  try { got = (await api("/api/lang/news", { had })).news || []; had = []; } catch { return; }
-  let put = 0;
-  for (const n of got) {
-    if (busy && open?.chat === n.chat) continue;          // that chat is being written in: next time
-    let c = chats.find((x) => x.id === n.chat);
-    if (!c) { c = { id: n.chat || String(Date.now()), title: (n.title || "From the clock").slice(0, 40), messages: [] }; chats.unshift(c); }
-    if (!c.messages.some((m) => m.news === n.id))
-      c.messages.push({ role: "assistant", content: n.text, parts: [{ kind: "text", text: n.text }], time: n.at * 1000, done: n.at * 1000, news: n.id });
-    had.push(n.id);
-    put++;
-  }
-  if (!put) return;
-  await saveChats();
-  renderList();
-  if (!busy) renderMessages();
-}
-
 function paintControls(s) {
   if (busy && !$("input").value.trim()) {
     $("sendBtn").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 5h14v14H5z"/></svg>';
@@ -208,15 +187,7 @@ function askCard(m) {
   return card;
 }
 
-/** The app waits for an answer that can be picked: a small card with a button for each. Typing something else works too. */
-function pickCard(m) {
-  const say = (word) => () => { if (busy) return; delete m.pick; $("input").value = word; send(); };
-  const yes = m.pick.join() === "yes,no";
-  return h("div", { class: "ask-card" }, ...m.pick.map((word, i) =>
-    h("button", { type: "button", class: i ? "btn small" : "btn primary small", onclick: say(word) }, yes ? (i ? "Deny" : "Allow") : word)));
-}
-
-const extra = { ask: askCard, changed: changedLine, pick: pickCard };
+const extra = { ask: askCard, changed: changedLine };
 
 const showPlan = () => plan.show(chatId(), busy && open?.chat === activeId);   // the panel beside the chat
 
@@ -254,7 +225,6 @@ async function send() {
   if (!text || !ready) return;
   if (!active()) newChat();
   const c = active();
-  for (const m of c.messages) delete m.pick;          // a question is answered once
   c.messages.push({ role: "user", content: text, time: Date.now() });
   if (c.title === "New chat") c.title = text.slice(0, 40);
   saveChats();
@@ -310,7 +280,6 @@ async function send() {
       if (ev.type === "status") { show(ev.text, true); continue; }
       if (ev.type === "usage") { showUsage(ev); if (ev.tps) reply.tps = ev.tps; continue; }
       if (ev.type === "approve") reply.ask = ev;
-      else if (ev.type === "pick") reply.pick = ev.choices;
       else if (ev.type === "changed") reply.changed = ev;
       else if (ev.type === "finish" && ev.reason === "length") reply.error = "Stopped: the context is full. Type continue.";
       else if (ev.type === "error") reply.error = ev.message;
@@ -319,7 +288,7 @@ async function send() {
       else if (ev.type === "reasoning") show("Thinking", true);
       else if (ev.type === "content") show("Writing the reply", true);
       else if (ev.type === "tool") show(`Finished ${ev.name}`, true);
-      else if (ev.type === "cut" && ev.state === "start") show("Compressing the context", true);
+      else if (ev.type === "cut" && ev.state === "start") show("Clearing the chat, the place in the work is kept", true);
       else if (ev.type === "cut") show("Going on with the work", true);
       open.view.update();
       if (active() === c) stick.added();

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import agent_tools, cards, closing, held, mcp, options, permissions, projects, recipes, sheet, toolbox, trash, undo
+from core import agent_tools, ask_model, cards, held, learn, mcp, options, permissions, projects, recipes, sheet, toolbox, trash, undo
 from core.runner import Runner
 
 
@@ -12,27 +12,25 @@ def _opt(app) -> options.Options:
 
 
 def page(app, req):
-    """Everything that is drawn at once."""
+    """Everything that is drawn at once. The cards and the calls are read in one go each: one look per tool opened the database about eighty times (12-24)."""
     settings, opt = app.settings.load(), _opt(app)
     cards.open_db(app.base)
     access = permissions.Access(app)
-    own = {p["id"]: p["name"] for p in projects.listing()}
+    own, rows, rates = {p["id"]: p["name"] for p in projects.listing()}, cards.every(), cards.rates()
+    of: dict[str, list] = {}
+    for row in rows:
+        of.setdefault(row["name"], []).append(row)
+
+    def one(name: str, kind: str, group: str, about: str, mine: list) -> dict:
+        count, share = rates.get(name, (0, 0.0))
+        return {"name": name, "kind": kind, "group": group, "about": about, "state": opt(f"tool.{name}"), "calls": count, "works": round(100 * (1 - share)), "cards": [_brief(r, own) for r in mine]}
     tools = []
     for action, spec in agent_tools.SPECS:
         name = spec["function"]["name"]
-        count, share = cards.rate(name)
-        tools.append({"name": name, "kind": "built in", "group": action, "about": spec["function"]["description"], "state": opt(f"tool.{name}"),
-                      "calls": count, "works": round(100 * (1 - share)), "cards": [_brief(r, own) for r in cards.find(name, None) + _others(name)]})
-    for row in cards.every():
-        if row["kind"] in ("recipe", "script"):
-            count, share = cards.rate(row["name"])
-            tools.append({"name": row["name"], "kind": row["kind"], "group": row["kind"], "about": row["card"].get("about", ""), "state": opt(f"tool.{row['name']}"),
-                          "calls": count, "works": round(100 * (1 - share)), "cards": [_brief(row, own)]})
-    return dict(options.page(settings), tools=tools, groups_on=access.modes, held=held.listing(app.base))
-
-
-def _others(name: str) -> list[dict]:
-    return [r for r in cards.every() if r["name"] == name and r["project_id"] is not None]
+        tools.append(one(name, "built in", action, spec["function"]["description"], of.get(name, [])))
+    tools += [one(r["name"], r["kind"], r["kind"], r["card"].get("about", ""), [r]) for r in rows if r["kind"] in ("recipe", "script")]
+    programs = [dict(_brief(r, own), name=r["name"], about=r["card"]["known"].get("about") or "", release=r["card"]["known"].get("version") or "") for r in rows if r["kind"] == "program" and isinstance(r["card"].get("known"), dict)]
+    return dict(options.page(settings), tools=tools, programs=programs, learned=learn.listing(rows, own), groups_on=access.modes, held=held.listing(app.base))
 
 
 def _brief(row: dict, own: dict) -> dict:
@@ -93,6 +91,8 @@ def card_post(app, req):
     if body.get("op") == "remove":
         cards.remove(id_)
         return {"said": "Removed."}
+    if body.get("op") == "one":                       # one correction, rule or example of it
+        return {"said": learn.change(id_, str(body.get("part") or ""), int(body.get("at") or 0), str(body.get("was") or ""), None if body.get("now") is None else str(body["now"]))}
     return {"said": f"Saved as version {cards.edit(id_, body.get('card'))['version']}."}
 
 
@@ -100,7 +100,7 @@ def card_add(app, req):
     """The user writes a rule, setting or fix himself, or makes a recipe."""
     cards.open_db(app.base)
     body = dict(req["body"], where="always")
-    return {"said": toolbox.change(app.base, _opt(app), body, None, "", allowed=True, who="user")}
+    return {"said": toolbox.change(app.base, _opt(app), body, None, "", who="user")}
 
 
 def held_post(app, req):
@@ -108,12 +108,9 @@ def held_post(app, req):
     def go(item: dict) -> str:
         access = permissions.Access(app, item["chat"])
         changes = undo.Changes(app.base, item["chat"])
-        from core import goals
-        job = goals.open_for(app.base, item["chat"])
-        desk = Runner(app.base, access, changes, project=lambda: job.project_id, folder=lambda: projects.folder(job))
-        if item["name"] == "tool":
-            if item["args"].get("op") in ("change", "make"):
-                return toolbox.change(app.base, access.opt, item["args"], job.project_id, projects.folder(job), allowed=True)
+        cards.open_db(app.base)
+        project = projects.OfChat(app.base, item["chat"], access)
+        desk = Runner(app.base, access, changes, project=project.number, folder=project.folder)
         if item["name"] in agent_tools.ACTION or mcp.owns(app.base, item["name"]):
             return desk.execute(item["name"], item["args"])
         raise ValueError("This cannot be run from here.")
@@ -152,7 +149,7 @@ def sheet_post(app, req):
         sheet.save(app.base, project["id"], Path(project["root_path"] or "."), have["data"] if have else {}, str(body["text"])[:60_000], by_hand=True)
         return sheets(app, req)
     if not project["root_path"] or not Path(project["root_path"]).is_dir():
-        raise ValueError("This project has no folder yet. Tell the model in a chat which folder it is.")
+        raise ValueError("This project has no folder. Open its folder under Permissions, at the bottom.")
     state = app.server.status()
     if state.get("state") != "ready":
         raise ValueError("Load a model first: it fills in the sheet.")
@@ -167,7 +164,7 @@ def sheet_post(app, req):
             return True, desk.execute("run_command", call)
         except ValueError as exc:
             return False, str(exc)
-    sheet.make(app.base, project, closing.asker(state["port"]), access.opt, state.get("ctx"), attempt)
+    sheet.make(app.base, project, ask_model.asker(state["port"]), access.opt, state.get("ctx"), attempt)
     return sheets(app, req)
 
 

@@ -7,7 +7,7 @@ import json
 import re
 from pathlib import Path
 
-from .trail import NOTE, Trail, by_him, cut, size
+from .record import NOTE, Record, by_him, cut, size
 
 WAITING, OPEN, DONE, MISSED, SKIPPED = "waiting", "open", "done", "not done", "skipped"
 YES, NO, NEEDLESS = "yes", "no", "not needed"
@@ -55,7 +55,7 @@ class Stack:
     def __init__(self, window: int = 100000, check=None, keep=None, start: float = .7, down: float = .35, log=lambda text: None, how=lambda node: "") -> None:
         self.how, self.window, self.check, self.keep, self.start, self.down, self.log = how, window, check, Path(keep) if keep else None, start, down, log
         self.nodes, self.at, self.events, self.clears, self.nudges, self.asked, self.over = [], 0, [], 0, 0, False, False
-        self.rec, self.words = Trail(None, window=window), ""        # rec: writes down what was done, asks nobody
+        self.rec, self.words = Record(), ""        # rec: writes down what was done, asks nobody
         self.missed = 0                               # jobs in a row that were not done
 
     def event(self, text: str) -> None:
@@ -454,7 +454,7 @@ class Stack:
         self.nudges, before = 0, len(self.rec.rows)
         self.rec.note(call, got, root)
         if self.here:
-            self.here["log"] += [cut(r["text"], 900) for r in self.rec.rows[before:]]
+            self.here["log"] += [cut(r, 900) for r in self.rec.rows[before:]]
             self.here["log"] = self.here["log"][-400:]
         self.write(f"call-{self.rec.calls}.txt", self.rec.kept.get(self.rec.calls, got))
         if self.keep:

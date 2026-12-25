@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import datetime
-import re
 
 
 def now() -> datetime.datetime:
@@ -13,13 +12,6 @@ def say() -> str:
     return now().strftime("Now: %A %Y-%m-%d, %H:%M (this PC's clock).")
 
 
-def ahead(text: str) -> str:
-    """The first date in text that has not come yet, or ""."""
-    today = now().date()
-    for found in re.finditer(r"\b(20\d\d)-(\d\d)-(\d\d)\b", str(text)):
-        try:
-            if datetime.date(*map(int, found.groups())) > today:
-                return found[0]
-        except ValueError:
-            continue
-    return ""
+def under(message: str) -> str:
+    """His message with the date below it. The mark says where his own words end (core/transcript.py, core/stack_chat.py)."""
+    return f"{message}\n__NOTE__ [app note] {say()}"

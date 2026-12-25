@@ -1,5 +1,5 @@
 """THE COMMAND DESK: the model says what it wants run, the app builds the command, runs it, and mends it when the COMMAND was wrong. When the program or its tests fail, that is the worker's work and nothing is touched.
-desk_build.py builds, desk_sort.py says why it failed, desk_fix.py mends, desk_say.py makes the answer short, desk_card.py gets to know programs nobody has used here yet. Every command, also a mended one, goes through the gate first."""
+desk_build.py builds, desk_sort.py says why it failed, desk_fix.py mends, learn.py keeps what helped, desk_say.py makes the answer short, desk_card.py gets to know programs nobody has used here yet. Every command, also a mended one, goes through the gate first."""
 from __future__ import annotations
 
 import json
@@ -12,10 +12,11 @@ from . import desk_card
 from . import desk_fix as fix
 from . import desk_say as say
 from . import desk_sort as sort
+from . import learn
 from .desk_sort import COMMAND, MISSING, NOT_ALLOWED, PROGRAM, UNSURE, sort_failure   # noqa: F401
 from .errors import harmless
-from .lang.tools import Box
 from .policy import NotRun
+from .this_app import protect
 
 TRIES, MOST = 3, 180
 WHOLE = "\n\n[the whole output:]\n"
@@ -28,7 +29,7 @@ SPEC = {"type": "function", "function": {"name": "run", "description": "Runs som
 
 
 class Said(str):
-    """The answer for the model. ok; command, cwd: what really ran last; kind: why it failed; whole: the whole output; corrected: what was wrong before, "" = nothing; held: a mended command that was not allowed to run, and why it was made; call, got: for Trail.note(). card: what was added about the program itself."""
+    """The answer for the model. ok; command, cwd: what really ran last; kind: why it failed; whole: the whole output; corrected: what was wrong before, "" = nothing; held: a mended command that was not allowed to run, and why it was made; call, got: for Record.note(). card: what was added about the program itself."""
     ok, command, cwd, kind, whole, corrected, held, wanted, card = False, "", "", "", "", "", "", "", ""
 
     @property
@@ -44,7 +45,7 @@ class Said(str):
         return len(sort.clean(self.whole).strip()) > len(self) - len(self.card) + 300
 
     def for_note(self, text: str = "") -> str:
-        """For Trail.note(): without the first lines (label, WORKED or FAILED, the command). The record has the command already, and its rows are short."""
+        """For Record.note(): without the first lines (label, WORKED or FAILED, the command). The record has the command already, and its rows are short."""
         said = re.sub(r"^(?:error: )?(?:\[[^\n]*\]\n)?(?:ERROR: )?(?:(?:WORKED|FAILED): [^\n]*\n?)?", "", text or str(self))
         return said if self.ok else f"error: {said}"
 
@@ -56,13 +57,12 @@ class Said(str):
 
 class _Wide:
     """His settings, but the output comes whole (the desk shortens it itself), and a command the desk wrote for PowerShell runs there."""
+    output = 400_000                                  # read by shell.run
 
     def __init__(self, real, own: bool) -> None:
         self._real, self._own = real, own
 
     def __call__(self, id_, *more):
-        if id_ == "run.output":
-            return 400_000
         return "powershell" if id_ == "run.shell" and self._own else self._real(id_, *more)
 
     def __getattr__(self, name):
@@ -142,7 +142,7 @@ class Desk:
         if STOPS.search(built.text) and not self.strict:      # strict: his own switch for this decides
             return "NOT RUN: stopping programs is not allowed"
         try:
-            Box.protect(built.text)
+            protect(built.text)
             question = self.gate("run_command", {**self.more, "command": built.text, "cwd": str(built.cwd)})
         except NotRun as exc:
             if self.strict or not str(exc).startswith("Think twice"):
@@ -250,9 +250,8 @@ class Desk:
 
     def _known(self, built) -> list:
         out = [fix.Fix(good.text, good.cwd, good.why, good.words, good.tests, "card") for text, cwd, good in self.fixed if (text, cwd) == (built.text, built.cwd)]
-        out += self.cards.known(built) if self.cards else []
         try:
-            return out + (fix.known(built.text, built.cwd, self.root, self.project) if self.project is not None else [])
+            return out + (learn.known(built.text, built.cwd, self.root, self.project) if self.runner else [])
         except Exception:                             # no memory: no known fixes, the work goes on
             return out
 
@@ -263,10 +262,8 @@ class Desk:
         try:
             if not ok and not new.tests:              # it got further, but nothing shows that this was the right form
                 return self.answer(new, ok, output, now, corrected=corrected)
-            kept = fix.keep(first.text, one, first.cwd, self.root, one.why, self.project, getattr(self.runner, "opt", None))
+            kept = learn.keep(first.text, one, first.cwd, self.root, self.project, getattr(self.runner, "opt", None), ok) if self.runner else ""
             self.log(f"DESK: fix kept for {kept}" if kept else "DESK: fix not written down")
-            if self.cards and ok:
-                self.cards.fixed(first, new, one)
         except Exception as exc:                      # book-keeping never stops the work
             self.log(f"DESK: the fix could not be kept: {type(exc).__name__}: {exc}")
         return self.answer(new, ok, output, now, corrected=corrected)
@@ -291,14 +288,3 @@ class Desk:
         said = Said(f"FAILED: nothing was run.\n{text}")
         said.kind, said.whole, said.wanted = COMMAND, text, wanted or "(no command)"
         return said
-
-
-def of(box, root, ask, yes, **more) -> Desk:
-    """For a job of core/lang (tasks/lang_bare.py, trail_try.py): its box brings the runner with the gate, the undo and the settings."""
-    return Desk(root, box.desk.execute, box.desk.gate, yes=yes, ask=ask, runner=box.desk, **more)
-
-
-def heal(desk: Desk, command: str, output: str, cwd=None, wish: str = "") -> Said:
-    """For a command that somebody else has run already and that failed."""
-    desk.seconds = desk._seconds(None, 60)
-    return desk.heal(build.Built(command, Path(cwd) if cwd else desk.root, None, wish=wish or command, tests=bool(re.search(r"\bunittest\b|\bpytest\b", command))), output)

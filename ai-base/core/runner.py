@@ -1,10 +1,10 @@
-"""Runs the agent's tool calls for one reply: learned fixes, settings, permissions, copies for Undo, a clear answer, and learning."""
+"""Runs the agent's tool calls for one reply: what the cards say, permissions, copies for Undo, a clear answer, and how often each tool works."""
 from __future__ import annotations
 
 import time
 from pathlib import Path
 
-from . import agent_tools, cards, errors, important, learn, mcp, policy, recipes, shell, textfile, toolbox, undo, watch
+from . import agent_tools, cards, errors, important, mcp, notes, policy, recipes, shell, textfile, toolbox, undo, watch
 from .policy import NotRun
 
 _ran: dict[str, dict] = {}           # chat -> command -> what happened then
@@ -25,12 +25,11 @@ def _ago(seconds: float) -> str:
 class Runner:
     """project: a function, because a chat can move to another project in the middle. folder too."""
 
-    def __init__(self, base: Path, access, changes, ask=None, project=None, folder=None, goal=None, quiet: bool = False, calls: int = 0) -> None:
+    def __init__(self, base: Path, access, changes, project=None, folder=None, calls: int = 0) -> None:
         self.base, self.access, self.changes, self.opt = base, access, changes, access.opt
         self.project, self.folder = project or (lambda: None), folder or (lambda: "")
         self.number, self.state, self.notes = calls, "", []
         cards.open_db(base)
-        self.learner = learn.Learner(base, self.opt, ask, None, access.chat_id, goal, "", quiet)
         self.checker = None                       # set by api_agent: the project's tests
 
     # ---------- before ----------
@@ -78,6 +77,8 @@ class Runner:
             return said
         if name == "undo":
             return self._undo(args)
+        if name == "note":
+            return notes.tool(self.base, args, self.project())
         if mcp.owns(self.base, name):
             return mcp.call(self.base, name, args, self.opt, self.project())
         if name == "delete":
@@ -145,7 +146,7 @@ class Runner:
             parts.append(f"[{files}]")
         if used:
             parts.append("[Automatic fix used, so this ran: " + command[:400] + "]")
-        if before and self.opt("answers.repeat"):
+        if before:
             parts.append(f"[You ran exactly this before: call {before['call']}, {_ago(time.time() - before['time'])} ago. Then it {before['how']}. {before['files']}]")
         if not failed and text == "(done, no output)" and files and not any(lists.get(k) for k in ("made", "changed", "gone")):
             parts.append("[It ended well, said nothing and changed no files. If you expected something, check it another way.]")
@@ -171,19 +172,17 @@ class Runner:
             try:
                 said = self._command(call)
             except ValueError as exc:
-                self.notes += cards.note_call(name, args.get("inputs") or {}, False, str(exc), project, self.access.chat_id, self.opt)
+                self.notes += cards.note_call(name, args.get("inputs") or {}, False, str(exc), project, self.access.chat_id)
                 raise
-            self.notes += cards.note_call(name, args.get("inputs") or {}, True, "", project, self.access.chat_id, self.opt)
+            self.notes += cards.note_call(name, args.get("inputs") or {}, True, "", project, self.access.chat_id)
             return said
         if op == "change":
             return toolbox.change(self.base, self.opt, args, project, folder)
         if op != "make":
             raise ValueError("op is find, look, use, make, change or undo.")
-        kind = "script" if args.get("code") else "recipe"
         recipes.check_name(args.get("name"), toolbox.builtin())
-        cards.may(kind, self.opt)
         tried, worked = "", None
-        if kind == "recipe":                 # it must work once before it is kept
+        if not args.get("code"):             # a recipe: it must work once before it is kept
             call = toolbox.under(self.base, self.opt, args, project, folder)
             try:
                 tried, worked = self._command(call), call
@@ -234,24 +233,20 @@ class Runner:
 
     # ---------- after ----------
     def after(self, name: str, args: dict, ok: bool, result: str, fault: bool) -> str:
-        """Writes the call down and asks the learning question. Slow when it asks: run it with a status line."""
-        if name in ("memory", "ask_for_help", "make_tasks", "split_task", "finish_task", "use_project", "tool") or str(result).startswith("NOT RUN"):
+        """Writes the call down. Returns what the model should know about that, mostly nothing."""
+        if name in ("note", "ask_for_help", "tool") or str(result).startswith("NOT RUN"):
             notes, self.notes = self.notes, []
             return "\n".join(notes)
         try:
-            notes = self.notes + cards.note_call(name, args, not fault, result, self.project(), self.access.chat_id, self.opt)
-            self.learner.project_id, self.learner.folder = self.project(), self.folder()
-            said = self.learner.result(name, args, not fault and ok, result) if fault or ok else ""
+            notes = self.notes + cards.note_call(name, args, not fault, result, self.project(), self.access.chat_id)
         except Exception as exc:                  # book-keeping must never stop the work
-            notes, said = [], f"(Could not note this call: {str(exc)[:160]})"
+            notes = [f"(Could not note this call: {str(exc)[:160]})"]
         self.notes = []
-        return "\n".join([*notes, *([said] if said else [])])
+        return "\n".join(notes)
 
     def label(self, name: str, args: dict, ok: bool, result: str) -> str:
         """The first line of every answer: which tool, which call, and did it work?"""
         self.number += 1
-        if not self.opt("answers.label"):
-            return result
         if result.startswith("NOT RUN"):
             word, result = "NOT RUN", result[7:].lstrip(": ")
         elif ok and self.state == "running":

@@ -1,341 +1,119 @@
-"""Agent chat with tools, the Allow/Deny answer, and the Tools page settings."""
+"""The chat. With tools: the model works in steps and the app keeps its place (core/stack_chat.py). Without: a plain chat. Also the Allow/Deny answer, Undo, and the settings of the Tools page."""
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, approvals, cards, chat, checks, closing, context_budget, errors, goals, gpu, items, lastsent, lessons, live, mcp, permissions, projects, promptbuild, roles,
-                  runlog, runner, sheet, shell, steer, summarize, tasktree, toolkit, today, transcript, undo, unsloth, usage)
+from core import (agent_loop, agent_tools, appdb, approvals, cards, chat, checks, context_budget, gpu, lastsent, mcp, notes, permissions, projcmds, projects, roles, runlog, runner, sheet, shell, stack_chat, steer,
+                  summarize, thinking, today, toolkit, transcript, undo, unsloth, usage)
 from core.code import tool as code_tool
-from core.longmode import wrap as longmode_wrap
-from core import ageing, meaning, memo, stack_chat, thinking, trail_chat
-from core.lang import app as lang_app
-from core.workplan import keep as wp_keep, manager as workplan
 
 
-def _trim(app, port, ctx, tools: bool, max_tokens: int | None = None):
+def _part(settings: dict, name: str, usual: int, low: int, high: int) -> float:
+    """A percentage from the settings, between two limits."""
+    return min(max(int(settings.get(name) or usual), low), high) / 100
+
+
+def _plain(app, port: int, messages: list, max_tokens: int | None, ctx: int | None):
+    """A chat without tools: the messages as they are, the oldest ones cut or summed up when it gets full."""
     s = app.settings.load()
-    start = min(max(int(s.get("trim_at") or 70), 30), 95) / 100
-    if ctx:       # always leave room for the reply
+    start = _part(s, "trim_at", 70, 30, 95)
+    if ctx:                                           # always leave room for the reply
         start = min(start, 1 - min(max_tokens or ctx // 8, ctx // 4) / ctx)
     summary = summarize.make(port, roles.read(app.base, "Compressor"), ctx) if s.get("trim_mode") == "summarize" else None
-    keep = min(max(int(s.get("trim_keep") or 15), 5), 60) / 100
-
-    def fit(msgs: list, specs: list, notes: str = "") -> list:
-        before = context_budget.estimate(msgs, specs)
-        made = summary
-        if notes:
-            made = lambda dropped: notes
-            made.reserve = lambda messages: len(notes) // 3
-        out = context_budget.fit(msgs, specs, ctx, start, keep_first=tools, summarize=made, keep=keep)
-        fit.said = {"before": before, "after": context_budget.estimate(out, specs)}
-        return out
-
-    fit.said = {}
-    fit.with_notes = fit
-    fit.due = lambda msgs, specs: bool(ctx and context_budget.estimate(msgs, specs) >= ctx * start)
-    fit.last = lambda: dict(fit.said)
-    return fit
+    sent = context_budget.fit(messages, ctx, start, summarize=summary, keep=_part(s, "trim_keep", 15, 5, 60))
+    for e in chat.stream_chat(port, sent, max_tokens=max_tokens):
+        yield dict(e, ctx=ctx) if e["type"] == "usage" else e
 
 
 def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = ""):
-    """Events for one reply. With every tool off this is a plain chat."""
-    access = permissions.Access(app, chat_id)
-    kit = toolkit.Coding(app.base, app.settings.load())
-    specs = kit.tools(agent_tools.specs(access.modes, access.opt))
-    specs += mcp.for_chat(access)             # the tools of the MCP servers that are on
+    """Events for one reply. messages: the chat as the browser knows it, his new message last."""
+    access, settings = permissions.Access(app, chat_id), app.settings.load()
     ctx = usage.context_size(port) or app.server.status().get("ctx")
+    specs = agent_tools.specs(access.modes, access.opt) + mcp.for_chat(access)      # with the tools of the MCP servers that are on
+    specs = toolkit.tools(settings, specs)
+    job = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")
+
+    appdb.open_db(app.base)
+    projects.adopt(*access.roots, access.project)
+    project = projects.OfChat(app.base, chat_id, access)
+    project.heard(job)
+    system = f"{roles.render(app)}\n{notes.block(app.base, project.number())}{sheet.note(app.base, project.number())}".strip()
+    if not specs:
+        messages = ([{"role": "system", "content": system}] if system else []) + messages
+        return runlog.record(app.base, messages, _plain(app, port, messages, max_tokens, ctx))
+
     if access.roots[0] == (Path.home() / "AgentWork").resolve():
         access.roots[0].mkdir(parents=True, exist_ok=True)
-    lessons.ensure_notes(app.base, access.project)
-    job = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")
-    fit = _trim(app, port, ctx, bool(specs), max_tokens)
-    unfinished, advanced, must_finish = None, False, False
-    open_fix = None
-    job_goal = lambda: None
-
-    lt, plan = None, None
-    way = access.opt("lang.way") in ("trail", "stack") and bool(specs) and bool(chat_id)      # 12-24: the app keeps the plan outside of the context, the model works freely
-    planned = not way and app.settings.load().get("long_task") is True and access.opt("plan.on") and bool(specs) and bool(chat_id)
     for tidy in (lambda: undo.tidy(app.base, access.opt), lambda: shell.tidy(access.opt)):
         try:
             tidy()
-        except OSError:                 # cleaning up must never stop a reply
+        except OSError:                               # cleaning up must never stop a reply
             pass
     changes = undo.Changes(app.base, chat_id)
-    desk = runner.Runner(app.base, access, changes, ask=closing.asker(port), project=lambda: lt.project_id if lt else None,
-                         folder=lambda: projects.folder(lt), goal=lambda: job_goal(), quiet=errors.no_saving(job),
-                         calls=sum(1 for m in messages if m.get("role") == "tool"))
+    desk = runner.Runner(app.base, access, changes, project=project.number, folder=project.folder, calls=sum(m.get("role") == "tool" for m in messages))
+    desk.checker = checker = checks.Checker(app.base, access, project.folder() or None, on=permissions.check_edits(settings))
+    fit = stack_chat.Fit(app.base, chat_id, ctx or 32000, _part(settings, "trim_at", 70, 30, 95), root=str(access.roots[0]), desk=desk, project=project.number)
+    specs = fit.specs(cards.describe(specs, project.number()))
 
-    def execute(name: str, args: dict) -> str:
-        folder = projects.folder(lt)
+    def tool(name: str, args: dict) -> str:
         if name == "code":
-            return code_tool.run(app.base, access, args, folder)
-        if name == "memory":
-            return items.apply(app.base, args, job_goal())
-        if name == "remember":
-            return lessons.remember(app.base, args)
-        joined = projects.by_work(lt, args, access._full)
-        result = desk.execute(name, args)
-        if joined:              # what is saved about it was not in the prompt: say where it is
-            found = sheet.note(app.base, lt.project_id, access.opt)
-            result += f"\n\n[app note] This chat now belongs to project {joined}; its memories come along from here on.{found}"
-        return _with_map(name, args, result, folder)
+            return code_tool.run(app.base, access, args, project.folder())
+        project.worked(args)
+        said = desk.execute(name, args)
+        if toolkit.mode(settings) != "off" and name in ("read_file", "search_files", "edit_file") and toolkit.touches_code(name, args):
+            said += code_tool.first_map(app.base, access, args, project.folder(), messages)
+        return said
 
-    def _with_map(name: str, args: dict, result: str, folder) -> str:
-        if kit.mode != "off" and name in ("read_file", "search_files", "edit_file") and toolkit.touches_code(name, args):
-            result += code_tool.first_map(app.base, access, args, folder, messages)
-        return result
-
-    # long task mode
-    if app.settings.load().get("long_task") is True and not way:
-        advanced = True
-        last_user = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")
-        lt = goals.open_for(app.base, chat_id)
-        lt.request, lt.ctx, lt.no_save = last_user, ctx, errors.no_saving(last_user)
-        lt.on_new_goal = lambda goal_id: goals.remember(app.base, chat_id, goal_id)
-        unfinished = lt.unfinished
-        lt.ask_here, lt.opt = closing.asker_here(port), access.opt
-        lt.ask, lt.cut_at = closing.asker(port), min(max(int(app.settings.load().get("trim_at") or 70), 30), 95) / 100
-        open_fix = lambda name: errors.open_fix(lt, name)
-        job_goal = lambda: lt.goal_id
-        projects.adopt(app.base, *access.roots, access.project)
-        if access.opt("memory.meaning") is True:
-            meaning.setup(app)
-        if planned:
-            ageing.run(app.base, int(access.opt("memory.age")))
-            if lt.project_id is None:         # small talk needs no project: only work is asked about
-                lt.project_id = projects.named_in(last_user)
-                if workplan.planner.needed(last_user) or projects.GO_ON.search(last_user[:200]):
-                    projects.choose(lt, last_user)
-        elif last_user and not projects.of_goal(lt.goal_id) and (lt.goal_id is None or not lt.carry_on()):
-            projects.choose(lt, last_user)
-        # a follow-up reopens this chat's goal; only a big new job after the old one is done starts a new one
-        fresh = lt.goal_id is None or ((lt.needs_goal() or not lt.state()["tasks"]) and lt.wants_list()
-                                       and not lt.carry_on())
-        if planned:
-            pass                              # the plan starts the job itself (see core/workplan)
-        elif last_user and fresh:
-            lt.start(last_user)
-            goals.remember(app.base, chat_id, lt.goal_id)
-        elif lt.project_id:
-            projects.move(app.base, lt.goal_id, lt.project_id)
-        lt.kit = kit = toolkit.Coding(app.base, app.settings.load(), projects.folder(lt))
-        must_finish = not lt.hint and (lt.carry_on() or lt.wants_list())
-    specs = lessons.with_tool_facts(app.base, cards.describe(specs, lt.project_id if lt else None, access.opt))
-    if lt and not planned:
-        specs, execute, fit = longmode_wrap(lt, specs, execute, fit)
-        lt.fresh_specs = list(specs)
-    always = int(access.opt("plan.always")) if planned else None
-
-    known = sheet.note(app.base, lt.project_id, access.opt) if lt else ""
-    system = (roles.render(app) + "\n" + lessons.note(app.base, job, (lt.project_id or 0) if lt else None, always) + known).strip()
-    if planned:                               # the tools as the model sees them: with a goal, and the plan's own
-        plan = workplan.Plan(lt, app.base, [], specs, access.opt, lt.ask, chat_id, ctx)
-        plan.changes = changes
-        plan.gate_of_tools = desk.gate
-        plan.ask_deep = closing.deep_asker(port)
-        plan.desk, plan.ask_lang, plan.lang_trail = desk, lang_app.asker(port, live.stopped), ""
-        plan.talk = [(str(m.get("role")), str(m.get("content") or "")) for m in messages if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)][:-1]
-        plan.ask_plan, plan.ask_loop = closing.plan_asker(port), closing.loop_asker(port)
-        specs, execute, fit = plan.specs(specs), plan.execute(execute), plan.fit(fit)
-        unfinished, must_finish, open_fix = None, False, None
-    if way:
-        def number_of_project():
-            try:
-                return goals.open_for(app.base, chat_id).project_id
-            except Exception:                 # no memory: what the desk learns stays in this reply
-                return None
-        full, more = min(max(int(app.settings.load().get("trim_at") or 70), 30), 95) / 100, {"root": str(access.roots[0]), "desk": desk, "project": number_of_project}
-        if access.opt("lang.way") == "stack":
-            fit = stack_chat.Fit(app.base, chat_id, ctx or 32000, full, **more)
-        else:
-            fit = trail_chat.Fit(app.base, chat_id, lang_app.asker(port, live.stopped), ctx or 32000, full, **more)
-        specs, execute, advanced = fit.specs([x for x in specs if x["function"]["name"] != "memory"]), fit.execute(execute), True
-    saved = transcript.load(app.base, chat_id, messages) if specs and chat_id and messages \
-        and messages[-1].get("role") == "user" else None
-    if saved:           # the full history from earlier replies, and the same start, so the cache is reused
-        system = saved[0] or system
+    saved = transcript.load(app.base, chat_id, messages) if chat_id and messages and messages[-1].get("role") == "user" else None
+    if saved:                                         # the whole history of earlier replies, tool steps too
         undone = undo.news(app.base, chat_id)
         messages = saved[1] + ([{"role": "user", "content": undone}] if undone else []) + messages[-1:]
-        desk.number = sum(1 for m in messages if m.get("role") == "tool")
+        desk.number = sum(m.get("role") == "tool" for m in messages)
         first = transcript.tools(app.base, chat_id)
-        names = lambda rows: {x["function"]["name"] for x in rows} - {"make_tasks"}
-        if first and names(first) == names(specs) and ("make_tasks" in json.dumps(first) or "make_tasks" not in json.dumps(specs)):
-            shape = lambda rows: {x["function"]["name"]: x["function"]["parameters"] for x in rows if mcp.looks_mcp(x["function"]["name"])}
-            specs = first if shape(first) == shape(specs) else specs           # same tools, older wording: the start of the prompt stays as it was until a cut
-    if lt:
-        lt.fresh_system = (roles.render(app) + "\n" + lessons.note(app.base, None, lt.project_id or 0, always) + known).strip()
-    messages = ([{"role": "system", "content": system}] if system else []) + messages
-    if not lt and specs and messages[-1].get("role") == "user":     # with a task list the note under the message says it
-        messages[-1] = dict(messages[-1], content=f"{messages[-1].get('content', '')}\n{promptbuild.MARK} {promptbuild.APP} {today.say()}")
+        shape = lambda rows: {x["function"]["name"]: x["function"]["parameters"] if mcp.looks_mcp(x["function"]["name"]) else None for x in rows}
+        if shape(first) == shape(specs):              # the same tools, perhaps in other words: the start of the prompt stays as it was, so the server's cache holds
+            system, specs = saved[0] or system, first
+    if messages and messages[-1].get("role") == "user":
+        messages = [*messages[:-1], dict(messages[-1], content=today.under(str(messages[-1].get("content", ""))))]
+    messages = [{"role": "system", "content": fit.system(system)}, *messages]
 
-    if plan:
-        plan.attach(messages)
-        if not lt.no_save:
-            for wish in wp_keep.wishes(job):  # "please remember ...": saved by the app, in the user's words
-                plan.extra += f"The user asked to remember: \"{wish}\". The app did it: {wp_keep.save_wish(app.base, wish, lt.goal_id if lt.project_id else None, job)} Say so in a few words.\n"
-
-    if not specs:
-        return runlog.record(app.base, messages,
-                             (dict(e, ctx=ctx) if e["type"] == "usage" else e
-                              for e in chat.stream_chat(port, fit(messages, []), max_tokens=max_tokens)))
-
-    def meet():
-        """The first job in a project: get to know it, before the work starts."""
-        project = projects.get(lt.project_id) if lt else None
-        if not project or not project["root_path"] or not Path(project["root_path"]).is_dir() or access.opt("sheet.make") != "auto":
-            return
-        have = sheet.get(app.base, project["id"])
-        if have and (saved or have["by_hand"] or not sheet.stale(have) or (sheet.old(have) < 1 and "tests" in have["data"])):
-            return
-        if not have and not (lt.wants_list() or len(job) > 60 or kit.folder_has_code):
-            return
-
-        def work():
-            def attempt(command: str, where: str) -> tuple[bool, str]:
-                try:
-                    call = {"command": command, "cwd": where}
-                    if desk.gate("run_command", call):
-                        return False, "not run: the user is asked for commands first"
-                    return True, desk.execute("run_command", call)
-                except ValueError as exc:
-                    return False, str(exc)
-            return sheet.make(app.base, project, closing.asker(port), access.opt, ctx, attempt)
-
-        try:
-            made = yield from live.call(f"Getting to know the project {project['name']} (once)", work)
-        except Exception as exc:
-            yield {"type": "tool", "name": "project sheet", "detail": project["name"], "ok": False, "result": f"Not made: {exc}"}
-            return
-        yield {"type": "tool", "name": "project sheet", "detail": project["name"], "ok": True, "result": made["text"][:4000]}
-        fresh = sheet.note(app.base, project["id"], access.opt)
-        if messages and messages[0].get("role") == "system" and not saved:
-            messages[0] = dict(messages[0], content=messages[0]["content"].replace(known, "").rstrip() + "\n" + fresh)
-        lt.fresh_system = lt.fresh_system.replace(known, "").rstrip() + "\n" + fresh
-
-    def planning():
-        """Plan mode: the steps, before anything else happens."""
-        try:
-            text = yield from live.call("Making a plan", plan.begin, job)
-        except Exception as exc:              # then the tool calls make their own steps
-            yield {"type": "tool", "name": "plan", "detail": "", "ok": False, "result": f"No plan: {exc}"}
-            return
-        if text:
-            yield {"type": "tool", "name": "plan", "detail": f"{len(plan.steps())} steps", "ok": True, "result": text}
-
-    def keeping_some():
-        try:
-            kept = yield from live.call("Looking for something worth remembering", plan.keepers)
-        except Exception as exc:
-            kept = f"(Could not save: {str(exc)[:200]})"
-        if kept:
-            yield {"type": "tool", "name": "memory", "detail": "kept from this job", "ok": not kept.startswith("("), "result": kept}
+    def gate(name: str, args: dict):
+        if name in fit.own:
+            return None
+        if name == "code" and args.get("op") == "live":
+            args = code_tool.live_args(access, args, project.folder())
+        return desk.gate(name, args)
 
     def listening():
-        yield from meet()
-        if plan:
-            yield from planning()
-            if getattr(plan, "lang_trail", ""):
-                yield {"type": "tool", "name": "workings", "detail": f"what ran: {plan.lang_trail.count(chr(10)) + 1} steps", "ok": True, "result": plan.lang_trail}
-            if plan.say_now:                          # the app answers by itself: the plan to look at, or a question before it
-                yield {"type": "content", "text": plan.say_now}
-                if getattr(plan, "lang_pick", None):  # an answer that can be picked: buttons in the chat
-                    yield {"type": "pick", "choices": plan.lang_pick}
-                keep(plan.say_now)
-                return
         inbox = steer.open_for(chat_id)
-        said = ""                       # the reply's text after its last tool step
+        said = ""                                     # the reply's text after its last tool step
         thought = thinking.Recorder(app.base, chat_id, messages)
         try:
-            for ev in loop(inbox):
+            for ev in agent_loop.run(port, messages, specs, fit.execute(tool), max_tokens, gate=gate, ctx=ctx, fit=fit, inbox=inbox, checks=checker, desk=desk):
                 thought.feed(ev)
-                if ev.get("type") == "tool":
-                    said = ""
-                elif ev.get("type") == "content":
-                    said += ev.get("text", "")
+                said = "" if ev.get("type") == "tool" else said + ev.get("text", "") if ev.get("type") == "content" else said
                 yield ev
-                card = plan.workings() if plan else None
-                if card:
-                    yield card
                 if ev.get("type") == "tool" and ev.get("name") in agent_loop.CHANGES | {"run_command", "tool", "undo"} and changes.event():
                     yield changes.event()
-            ageing.used(app.base, said) if plan else None
         finally:
             thought.flush()
             steer.close(chat_id, inbox)
-            if way:
-                fit.close()
+            fit.close()
             keep(said)
-        if plan and plan.finished():
-            yield from keeping_some()
 
     def keep(said: str) -> None:
         """Save the whole history for the next message (a failed save must not break the reply)."""
-        if not chat_id:
-            return
-        try:
-            last = messages[-1] if messages else {}
-            if said.strip() and not (last.get("role") == "assistant" and not last.get("tool_calls")
-                                     and str(last.get("content", "")).strip() == said.strip()):
-                messages.append({"role": "assistant", "content": said.strip()})
-            head = messages[0] if messages and messages[0].get("role") == "system" else None
-            transcript.save(app.base, chat_id, str(head["content"]) if head else "",
-                            [m for m in messages if m is not head], specs)
-        except Exception:
-            pass
-
-    def gate(name: str, args: dict):
-        if name in {"make_tasks", "split_task", "finish_task", "use_project", "done", "stuck", "project_command", "look", "table"} | workplan.OWN | getattr(fit, "own", set()):   # look reads only inside the project
-            return None
-        if name == "code" and args.get("op") == "live":
-            args = code_tool.live_args(access, args, projects.folder(lt))
-        return desk.gate(name, args)
-
-    checker = checks.Checker(app.base, access, projects.folder(lt) or None,
-                             on=permissions.check_edits(app.settings.load()))
-    desk.checker = checker
-
-    def loop(inbox):
-        return agent_loop.run(port, messages, specs, execute, max_tokens,
-                              gate=gate,
-                              ctx=ctx, fit=fit, unfinished=unfinished,
-                              rebuild=advanced, must_finish=must_finish, open_fix=open_fix, inbox=inbox, keep=True,
-                              quiet=errors.no_saving(job) or access.opt("learn.on"), checks=checker, desk=desk)
+        last = messages[-1]
+        if said.strip() and not (last.get("role") == "assistant" and not last.get("tool_calls") and str(last.get("content", "")).strip() == said.strip()):
+            messages.append({"role": "assistant", "content": said.strip()})
+        if chat_id:
+            try:
+                transcript.save(app.base, chat_id, str(messages[0]["content"]), messages[1:], specs)
+            except (OSError, TypeError, ValueError):
+                pass
 
     return runlog.record(app.base, messages, listening())
-
-
-def goal_get(app, req):
-    job = goals.open_for(app.base, str(req["query"].get("chat", "")))
-    project = projects.get(job.project_id)
-    return dict(job.state(), on=app.settings.load().get("long_task") is True, project=project["name"] if project else "",
-                projects=[p["name"] for p in projects.listing()])
-
-
-def goal_project(app, req):
-    """The user corrects which project this chat is in."""
-    chat_id = str(req["body"].get("chat", ""))
-    job = goals.open_for(app.base, chat_id)
-    job.on_new_goal = lambda goal_id: goals.remember(app.base, chat_id, goal_id)
-    projects.use(job, str(req["body"].get("name", "")))
-    return {"ok": True}
-
-
-def goal_new(app, req):
-    goals.forget(app.base, str(req["body"].get("chat", "")))
-    return {"ok": True}
-
-
-def goal_list(app, req):
-    goals.open_for(app.base, "")              # points memory at this app's database
-    return {"goals": tasktree.goals()}
-
-
-def goal_resume(app, req):
-    goals.remember(app.base, str(req["body"].get("chat", "")), int(req["body"].get("goal", 0)))
-    return {"ok": True}
 
 
 def last_sent(app, req):
@@ -379,8 +157,7 @@ def options_get(app, req):
     access = permissions.Access(app)
     return {"permissions": access.modes, "any_folder": access.any, "folders": [str(r) for r in access.roots],
             "coding_help": toolkit.mode(app.settings.load()),
-            "check_edits": permissions.check_edits(app.settings.load()),
-            "long_task": app.settings.load().get("long_task") is True}
+            "check_edits": permissions.check_edits(app.settings.load())}
 
 
 def options_post(app, req):
@@ -391,14 +168,15 @@ def options_post(app, req):
             if not Path(folder).is_absolute() or not Path(folder).is_dir():
                 raise ValueError(f"Not a folder that exists (type the full path): {folder}")
         app.settings.update(folders=folders)
+        appdb.open_db(app.base)
+        for folder in folders:
+            projects.open_folder(folder)
     if "any_folder" in body:
         app.settings.update(any_folder=body["any_folder"] is True)
     if body.get("coding_help") in toolkit.MODES:
         app.settings.update(coding_help=body["coding_help"])
     if "check_edits" in body:
         app.settings.update(check_edits=body["check_edits"] is True)
-    if "long_task" in body:
-        app.settings.update(long_task=body["long_task"] is True)
     if isinstance(body.get("permissions"), dict):
         app.settings.change(lambda now: {"permissions": permissions.modes({"permissions": dict(permissions.modes(now), **body["permissions"])})})
     return options_get(app, req)
@@ -406,8 +184,7 @@ def options_post(app, req):
 
 def project_commands_get(app, req):
     """Each project's commands that the app runs itself (tests, reset, ... ): found ones and the user's own."""
-    from core import projcmds
-    memo.open_db(app.base)
+    appdb.open_db(app.base)
     settings = app.settings.load()
     out = []
     for p in projects.listing():
@@ -435,10 +212,6 @@ def project_commands_post(app, req):
     return project_commands_get(app, req)
 
 
-ROUTES = {
-    ("GET", "/api/goal"): goal_get, ("POST", "/api/goal/new"): goal_new,
-    ("POST", "/api/goal/project"): goal_project,
-    ("GET", "/api/goals"): goal_list, ("POST", "/api/goal/resume"): goal_resume, ("GET", "/api/lastsent"): last_sent,("GET", "/api/agent/options"): options_get, ("POST", "/api/agent/options"): options_post,
-          ("POST", "/api/agent/approve"): approve, ("POST", "/api/undo"): undo_post,
-          ("POST", "/api/unsloth-import"): unsloth_import,
+ROUTES = {("GET", "/api/lastsent"): last_sent, ("GET", "/api/agent/options"): options_get, ("POST", "/api/agent/options"): options_post,
+          ("POST", "/api/agent/approve"): approve, ("POST", "/api/undo"): undo_post, ("POST", "/api/unsloth-import"): unsloth_import,
           ("GET", "/api/project-commands"): project_commands_get, ("POST", "/api/project-commands"): project_commands_post}

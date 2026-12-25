@@ -362,33 +362,23 @@ from . import api_agent  # noqa: E402
 ROUTES.update(api_agent.ROUTES)
 from . import api_tools  # noqa: E402
 ROUTES.update(api_tools.ROUTES)
-from . import api_memory  # noqa: E402
-ROUTES.update(api_memory.ROUTES)
-from . import api_edit  # noqa: E402
-ROUTES.update(api_edit.ROUTES)
+from . import api_notes  # noqa: E402
+ROUTES.update(api_notes.ROUTES)
 from . import api_control  # noqa: E402
 ROUTES.update(api_control.ROUTES)
 from . import api_configure  # noqa: E402
 ROUTES.update(api_configure.ROUTES)
 from . import api_bench  # noqa: E402
 ROUTES.update(api_bench.ROUTES)
-from . import api_probe  # noqa: E402
-ROUTES.update(api_probe.ROUTES)
-from . import api_results  # noqa: E402
-ROUTES.update(api_results.ROUTES)
 from . import api_mcp  # noqa: E402
 ROUTES.update(api_mcp.ROUTES)
 from . import api_speed  # noqa: E402
 ROUTES.update(api_speed.ROUTES)
 from . import api_modelpics, api_modelpage  # noqa: E402
 ROUTES.update(api_modelpage.ROUTES)
-from . import api_pieces  # noqa: E402
-ROUTES.update(api_pieces.ROUTES)
 from . import api_llama  # noqa: E402
 ROUTES.update(api_llama.ROUTES)
 from . import api_hubview  # noqa: E402
 ROUTES.update(api_hubview.ROUTES)
-from . import api_lang  # noqa: E402
-ROUTES.update(api_lang.ROUTES)
-from . import api_trail  # noqa: E402
-ROUTES.update(api_trail.ROUTES)
+from . import api_plan  # noqa: E402
+ROUTES.update(api_plan.ROUTES)

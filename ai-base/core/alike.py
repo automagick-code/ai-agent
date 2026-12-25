@@ -1,4 +1,4 @@
-"""Do two saved texts say the same? Used before every save, when memories are looked up, and for Clean up.
+"""Do two saved texts say the same? Used before a rule is added to a tool's card.
 
 same()  one of them adds nothing: all its words are in the other, in the same order, and so is every number, path,
         name and "not".
@@ -14,6 +14,15 @@ _SMALL = {"a", "an", "the", "and", "or", "of", "to", "in", "on", "at", "is", "ar
           "lesson", "note", "user", "agent"}
 _NOT = {"not", "no", "never", "cannot", "dont", "doesnt", "isnt", "wont", "without", "cant", "didnt", "wasnt", "arent", "shouldnt"}
 _LABEL = re.compile(r"\((?:[^()]*\bkeep\s*=\s*\w+[^()]*)\)|\b20\d\d-\d\d-\d\d\b|\bsession \d+\b", re.I)
+
+
+_COMMON = {"that", "this", "with", "then", "from", "have", "make", "file", "files", "task", "tasks", "your", "what",
+           "create", "please", "users", "into", "will", "when"}
+
+
+def words(text: str) -> set[str]:
+    """The longer words of a text, for a quick search."""
+    return {w for w in re.findall(r"[a-z0-9_]{4,}", str(text).lower())} - _COMMON
 
 
 def _stem(word: str) -> str:

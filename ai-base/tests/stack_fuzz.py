@@ -11,7 +11,7 @@ from collections import Counter
 from multiprocessing import Pool
 
 from core.stack import MANY, Stack
-from core.trail import size
+from core.record import size
 
 ON = ("waiting", "open")
 CLEARED = "Your chat was cleared because"

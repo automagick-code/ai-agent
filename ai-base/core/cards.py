@@ -10,21 +10,21 @@ from pathlib import Path
 
 from agent_memory import db
 
-from . import alike, memo
-from .options import Options
+from . import alike, appdb
 
 LISTS = ("rules", "examples", "fixes")
-KINDS = {"rule": "learn.rule", "example": "learn.rule", "limit": "learn.rule", "setting": "learn.rule", "fix": "learn.fix",
-         "recipe": "learn.recipe", "script": "learn.script"}
 MOST_CALLS = 3000
+GOOD, BAD = 5, 3              # a change of the model's own is kept after so many good uses, taken back after so many bad ones (when it fails more often than before)
+RULES = 8                     # so many rules of a tool are sent along, the newest
 _ready: set[str] = set()
 
 
 def open_db(base: Path) -> None:
-    memo.open_db(base)
-    path = str(base)
-    if path in _ready and (base / "config" / "memory.db").stat().st_size:
+    path, file = str(base), base / "config" / "memory.db"
+    if path in _ready and file.is_file() and file.stat().st_size:
+        db.set_path(str(file))                        # made already: nothing is written, so nobody waits for a lock
         return
+    appdb.open_db(base)
     with db.conn() as c:
         c.executescript("""
             CREATE TABLE IF NOT EXISTS tool_cards (id INTEGER PRIMARY KEY, name TEXT NOT NULL, project_id INTEGER, kind TEXT NOT NULL,
@@ -74,6 +74,16 @@ def rate(name: str, count: int = 30) -> tuple[int, float]:
     with db.conn() as c:
         rows = c.execute("SELECT ok FROM tool_calls WHERE tool=? ORDER BY id DESC LIMIT ?", (name, count)).fetchall()
     return len(rows), (sum(1 for r in rows if not r["ok"]) / len(rows) if rows else 0.0)
+
+
+def rates(count: int = 30) -> dict[str, tuple[int, float]]:
+    """rate() of every tool at once, for the Tools page."""
+    seen: dict[str, list] = {}
+    with db.conn() as c:
+        for r in c.execute("SELECT tool, ok FROM tool_calls ORDER BY id DESC"):
+            if len(rows := seen.setdefault(r["tool"], [])) < count:
+                rows.append(r["ok"])
+    return {name: (len(rows), rows.count(0) / len(rows)) for name, rows in seen.items()}
 
 
 def save(name: str, kind: str, card: dict, what: str, why: str, who: str = "agent", project_id=None, status: str = "trial") -> dict:
@@ -132,13 +142,13 @@ def merged(name: str, project_id=None) -> dict:
     return out
 
 
-def describe(specs: list[dict], project_id, opt) -> list[dict]:
+def describe(specs: list[dict], project_id) -> list[dict]:
     """The tool list with what the cards say. A changed card reaches the list with a new chat or a cut (see api_agent)."""
-    most, out = int(opt("learn.rules")), []
+    out = []
     for spec in specs:
         card = merged(spec["function"]["name"], project_id)
-        said = " Rules: " + " | ".join(card["rules"][-most:]) if card["rules"] and most else ""
-        said += " Worked before: " + " | ".join(card["examples"][-3:]) if card["examples"] and most else ""
+        said = " Rules: " + " | ".join(card["rules"][-RULES:]) if card["rules"] else ""
+        said += " Worked before: " + " | ".join(card["examples"][-3:]) if card["examples"] else ""
         if card["limits"]:
             said += " Limits: " + ", ".join(f"{k} at most {v} characters" for k, v in card["limits"].items())
         if said and said.strip() not in spec["function"]["description"]:
@@ -202,7 +212,7 @@ def cut(text: str, keep: dict) -> str:
 
 # ---------- how often it works ----------
 
-def note_call(name: str, args: dict, ok: bool, error: str, project_id, chat: str, opt, fixes=()) -> list[str]:
+def note_call(name: str, args: dict, ok: bool, error: str, project_id, chat: str) -> list[str]:
     """Writes the call down. Cards on trial are kept or taken back. Returns what the model should know about that."""
     said = []
     with db.conn() as c:
@@ -216,10 +226,10 @@ def note_call(name: str, args: dict, ok: bool, error: str, project_id, chat: str
         if row["status"] != "trial":
             continue
         share = row["bad"] / max(row["good"] + row["bad"], 1)
-        if row["bad"] >= opt("learn.bad") and share > row["rate"] + 0.2:
+        if row["bad"] >= BAD and share > row["rate"] + 0.2:
             said.append(f"The last change to {name} made it fail more often ({row['bad']} of {row['good'] + row['bad']}), so the app took it back: "
                         + back(row["id"], why="failed more often than before", who="the app"))
-        elif row["good"] >= opt("learn.good"):
+        elif row["good"] >= GOOD:
             with db.conn() as c:
                 c.execute("UPDATE tool_cards SET status='kept' WHERE id=?", (row["id"],))
                 c.execute("UPDATE tool_card_versions SET status='kept' WHERE card_id=? AND version=?", (row["id"], row["version"]))
@@ -240,20 +250,8 @@ def worked(name: str, limit: int = 60) -> list[dict]:
 
 # ---------- changing a card ----------
 
-class Later(ValueError):
-    """The user has to say yes to this kind of change."""
-
-
-def may(kind: str, opt) -> None:
-    answer = opt(KINDS[kind])
-    if answer == "no":
-        raise ValueError(f"The user has switched off this kind of change ({kind}) on the Tools page.")
-    if answer == "later":
-        raise Later(kind)
-
-
-def add(name: str, kind: str, value, why: str, project_id=None, who: str = "agent", failed=()) -> str:
-    """One rule, example, limit, setting or fix. Checked first; nothing is run here. failed: commands it should help with."""
+def add(name: str, kind: str, value, why: str, project_id=None, who: str = "agent") -> str:
+    """One rule, example, limit, setting or fix. Checked first; nothing is run here."""
     old = next(iter(find(name, project_id, exact=True)), None)
     card = json.loads(json.dumps(old["card"])) if old else {}
     if kind in ("rule", "example"):
@@ -274,8 +272,6 @@ def add(name: str, kind: str, value, why: str, project_id=None, who: str = "agen
         touched = [t for a in worked(name) for t in texts(name, a) if fix(t, [one])[1]]
         if touched:
             raise ValueError(f"Not added: it would also change a command that worked: {touched[0][:200]}")
-        if failed and not any(fix(str(f), [one])[1] for f in failed):
-            raise ValueError("Not added: it does not match the command that failed. find must be a piece of that command ({n} = a number, {x} = anything).")
         card.setdefault("fixes", []).append(one)
         what = f"automatic fix: {one['find']} -> {one['put'] or '(left out)'}" + "".join(f", keep the {w} {one['keep_' + w]} lines" for w in ("first", "last") if one["keep_" + w])
     elif kind == "setting":
@@ -317,7 +313,3 @@ def edit(card_id: int, card: dict) -> dict:
     if not isinstance(card, dict):
         raise ValueError("That is not a card.")
     return save(old["name"], old["kind"], card, "changed by hand", "", "user", old["project_id"], "kept")
-
-
-def options_for(settings: dict) -> Options:
-    return Options(settings)

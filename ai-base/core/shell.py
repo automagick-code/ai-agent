@@ -15,6 +15,7 @@ from . import jobkill, procs
 from .options import Options
 
 WINDOWS = os.name == "nt"
+OUTPUT = 8000                 # characters of an answer that are shown; longer ones are cut in the middle. The command desk asks for more: opt.output
 PLACE = Path(tempfile.gettempdir()) / "local-agent-commands"
 _jobs: dict[int, dict] = {}
 
@@ -159,7 +160,7 @@ def run(command: str, cwd: Path, timeout: float | None = None, opt=None, env: di
                                    stderr=subprocess.STDOUT, start_new_session=not WINDOWS, creationflags=procs.QUIET)
     jobkill.attach(process)                       # nothing stays behind when the app ends
     ran, waited, shown = f" [{shell}]" if WINDOWS else "", time.monotonic(), []
-    look = float(opt("run.window"))
+    look, most = float(opt("run.window")), getattr(opt, "output", OUTPUT)
     while process.poll() is None:
         spent = time.monotonic() - waited
         if background and spent > 1.5:
@@ -173,15 +174,15 @@ def run(command: str, cwd: Path, timeout: float | None = None, opt=None, env: di
             why = patient(lambda: procs.family(process.pid, before), out, spent)
             if why:
                 _kill(process)
-                stop = Hung(f"{patient.said}\n{_read(out, opt)}")
+                stop = Hung(f"{patient.said}\n{_read(out, most)}")
                 stop.why = why
                 raise stop
         elif spent >= timeout:
             _kill(process)
             raise ValueError(f"Stopped after {timeout:g} seconds. Do not run programs that wait forever. If it only needs longer: seconds (at most "
-                             f"{opt('run.most')}). If it should go on while you work: background true.\n{_read(out, opt)}")
+                             f"{opt('run.most')}). If it should go on while you work: background true.\n{_read(out, most)}")
         time.sleep(0.05 if spent < 2 else 0.25)
-    text, code = _read(out, opt), process.returncode
+    text, code = _read(out, most), process.returncode
     left = procs.family(process.pid, before)
     left.pop(process.pid, None)
     if left:
@@ -198,9 +199,9 @@ def run(command: str, cwd: Path, timeout: float | None = None, opt=None, env: di
     return Said(text or "(done, no output)")
 
 
-def _read(out: Path, opt) -> str:
+def _read(out: Path, most: int = OUTPUT) -> str:
     try:
-        return _trim(out.read_bytes().decode("utf-8", "replace").replace("\r\n", "\n").strip(), int(opt("run.output")))
+        return _trim(out.read_bytes().decode("utf-8", "replace").replace("\r\n", "\n").strip(), most)
     except OSError:
         return ""
 
@@ -210,7 +211,7 @@ def _read(out: Path, opt) -> str:
 def _keep(process, command: str, out: Path, opt, why: str, pids: dict | None = None) -> Said:
     number = max(_jobs, default=0) + 1
     _jobs[number] = {"process": process, "pids": pids, "command": command, "out": out, "opt": opt, "started": time.time(), "asked": 0}
-    said = Said(f"{why}\nIt is program {number}: use the program tool (op look, wait or stop).\nOutput so far:\n{_read(out, opt) or '(none)'}")
+    said = Said(f"{why}\nIt is program {number}: use the program tool (op look, wait or stop).\nOutput so far:\n{_read(out) or '(none)'}")
     said.state = "running"
     return said
 
@@ -255,7 +256,7 @@ def program(op: str, number=None, seconds=None) -> Said:
         left = _alive(job)
         if left:
             raise ValueError("Still running: " + ", ".join(left.values()))
-        return Said(f"Stopped. Its output:\n{_read(job['out'], job['opt']) or '(none)'}")
+        return Said(f"Stopped. Its output:\n{_read(job['out']) or '(none)'}")
     if op == "wait":
         end = time.monotonic() + min(float(seconds or 60), float(job["opt"]("run.most")))
         while _alive(job) and time.monotonic() < end:
@@ -266,6 +267,6 @@ def program(op: str, number=None, seconds=None) -> Said:
     shown = procs.windows(alive)
     code = job["process"].poll()
     said = Said((f"Running: {', '.join(sorted(set(alive.values())))}." if alive else f"Ended (exit code {code}).")
-                + (" Its window says: " + "; ".join(shown) if shown else "") + f"\nOutput:\n{_read(job['out'], job['opt']) or '(none)'}")
+                + (" Its window says: " + "; ".join(shown) if shown else "") + f"\nOutput:\n{_read(job['out']) or '(none)'}")
     said.state = "running" if alive else ""
     return said

@@ -1,4 +1,4 @@
-"""Mends a command that was wrong: known fixes from the card of the tool "run", then fixes by code, then one short question to a model.
+"""Mends a command that was wrong: fixes by code, then one short question to a model. What helped before comes first, see learn.py.
 What is mended may never do more than what was asked for: see too_much()."""
 from __future__ import annotations
 
@@ -6,11 +6,9 @@ import difflib
 import re
 from pathlib import Path
 
-from . import cards, danger, desk_build as build, kinds, shell
+from . import danger, desk_build as build, kinds, shell
 from .desk_sort import COMMAND, UNSURE, Why, _Where
-from .lang import tools as lang_tools
 
-CARD = "run"
 SYSTEM = "You mend one command line. You do not do the work, and you do not change the program. The mended command does the same as was wanted, nothing more. Answer in English."
 SHAPE = {"type": "object", "required": ["mend", "command", "why"], "properties": {"mend": {"enum": ["a corrected command", "it can not be mended here"]}, "command": {"type": "string", "maxLength": 600}, "why": {"type": "string", "maxLength": 160}}}
 CD = re.compile(r"^\s*(?:cd|Set-Location|pushd)\s+(?:/d\s+|-Path\s+)?(\"[^\"]+\"|'[^']+'|[^;&|\n]+?)\s*(?:;|&&|\n)\s*(.+)$", re.S | re.I)
@@ -86,23 +84,9 @@ def _asked(command: str) -> list[str]:
     return [w.lower() for w in build.words(m[1]) if re.fullmatch(r"[\w.,@+-]+", w) and not w.startswith("-")] if m else []
 
 
-# ---------- known fixes ----------
+# ---------- what was changed ----------
 def folder_of(cwd: Path, root: Path) -> str:
     return "" if cwd == root else cwd.relative_to(root).as_posix() if root in cwd.parents else str(cwd)
-
-
-def known(command: str, cwd: Path, root: Path, project) -> list[Fix]:
-    """What helped before: here first, then what helped in two projects."""
-    rows = [f for r in reversed(cards.find(CARD, project)) for f in reversed(r["card"].get("fixes") or [])]
-    out = []
-    for one in rows:
-        new, used, _keep = cards.fix(command, [one])
-        place = root / one["cwd"] if one.get("cwd") else root if one.get("cwd") == "" else cwd
-        if used and place.is_dir():
-            out.append(Fix(new, place, one.get("why") or "helped before", by="card"))
-        elif one.get("find") == command and place.is_dir() and place != cwd:
-            out.append(Fix(command, place, one.get("why") or "helped before", by="card"))
-    return out
 
 
 def difference(old: str, new: str) -> tuple[str, str]:
@@ -118,46 +102,6 @@ def difference(old: str, new: str) -> tuple[str, str]:
     if len(re.sub(r"\W", "", find)) < 3 or not put or n + e == 0 or find.count("'") % 2 or find.count('"') % 2:
         return old, new
     return find, put
-
-
-def keep(old: str, new: Fix, cwd: Path, root: Path, why: str, project, opt=None) -> str:
-    """Writes a fix that worked on the card: for this project; for all once it helped in a second one. Says where it went, "" = nowhere."""
-    if project is None or new.by == "card" and any(f.get("cwd", None) == _place(new, cwd, root) and cards.fix(old, [f])[0] == new.text for r in cards.find(CARD, None, exact=True) for f in r["card"].get("fixes") or []):
-        return ""
-    if opt is not None:
-        try:
-            cards.may("fix", opt)
-        except ValueError:
-            return ""
-    find, put = difference(old, new.text) if old != new.text else (old, old)
-    if len(find) > 300 or "\n" in find + put or re.search(r"\{[a-z]\}", find + put):
-        return ""                                     # a long piece of code helps nobody a second time
-    one = {"find": find, "put": put, "keep_first": "", "keep_last": "", "why": why[:160]}
-    if (place := _place(new, cwd, root)) is not None:
-        one["cwd"] = place
-    same = lambda f: f.get("find") == find and f.get("put") == put and f.get("cwd") == one.get("cwd")   # noqa: E731
-    everywhere = next(iter(cards.find(CARD, None, exact=True)), None)
-    if everywhere and any(map(same, everywhere["card"].get("fixes") or [])):
-        return ""
-    others = [r for r in cards.every() if r["name"] == CARD and r["project_id"] not in (None, project) and any(map(same, r["card"].get("fixes") or []))]
-    for_all = bool(others) and not Path(put.strip("\"'")).is_absolute()
-    if for_all:
-        _save(everywhere, one, None, "it helped in a second project")
-    here = next(iter(cards.find(CARD, project, exact=True)), None)
-    if not (here and any(map(same, here["card"].get("fixes") or []))):
-        _save(here, one, project, "it was wrong before and worked like this")
-        return "all projects" if for_all else "this project"
-    return "all projects" if for_all else ""
-
-
-def _place(new: Fix, cwd: Path, root: Path) -> str | None:
-    return folder_of(new.cwd, root) if new.cwd != cwd else None
-
-
-def _save(row: dict | None, one: dict, project, why: str) -> None:
-    card = dict(row["card"]) if row else {}
-    card["fixes"] = [*(card.get("fixes") or []), one][-40:]
-    cards.save(CARD, row["kind"] if row else "built in", card, f"fix: {one['find']} -> {one['put']}"[:300], why, "the app", project, "kept")
 
 
 # ---------- by code ----------
@@ -181,7 +125,7 @@ def by_code(command: str, cwd: Path, root: Path, why: Why, windows: bool, wish: 
     args = _behind(command, at.script)
     testfile = re.search(r"(?:^|/)test_\w+\.py$", at.script or "")
     if why.cause == "quoting":
-        code = lang_tools.compiles(rest) if re.search(r"-c\s", rest) else ""
+        code = build.compiles(rest) if re.search(r"-c\s", rest) else ""
         if code:
             parts = ["python", "-c", code]
             out.append(Fix(build.line(parts, windows), at.cwd or cwd, "the code is handed over whole", parts))
