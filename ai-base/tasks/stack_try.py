@@ -1,5 +1,6 @@
 """Real model on the stack (core/stack.py). The jobs of tasks/long_jobs.py in real files, or a dry run where every tool is answered by the test (tasks/dry_ghidra.py).
 Inbox: {"do":"compose","set":"lang","part":"stack","only":["twelve","dry_ghidra","trips"],"use":{"window":100000,"minutes":25,"calls":300}}
+"without":["find","change_where"] leaves these tools out, "check":false the checks after a step: to see what they are worth.
 "use":{"from":"2026-12-24_205328"} goes on with that run (one job in "only"): a copy of its files, its place and its notes, as after a clearing.
 Old thinking is never sent back, as in the real chat; it stands in <job>.md only.
 Result: logs/compose/<time>/summary.md; <job>.md the whole run word for word; <job>.json the tree and all events."""
@@ -94,10 +95,10 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
         root, world = w.root, None
         desk = desk_run.Desk(w.root, w.desk.execute, w.desk.gate, yes=lambda q: r["asked"].append(str(q.get("summary"))[:200]) or True, runner=w.desk, left=lambda: end - time.time(), log=log)
         check = stack_check.Checks(w.root, lambda what, target="", args=(): desk.run(what, target, args)) if use.get("check", True) else None
-    s = stack.Stack(window=window, check=check.check if check else None, keep=out / f"{tag}_kept", log=log, how=stack_kinds.how)
-    tools, reading = tools_of(dry), Reading()
+    s = stack.Stack(window=window, check=check.check if check else None, keep=out / f"{tag}_kept", log=log, how=stack_kinds.how, look_back=use.get("look_back") is True)
+    tools, reading = [x for x in tools_of(dry) if x["function"]["name"] not in (use.get("without") or ())], Reading()
     extra = len(json.dumps(tools)) // 3
-    system = "\n".join([worker.SYSTEM.format(root=root), worker.ASK, stack.RULES, today.say(), *([] if dry else worker.house())]).replace("search_files", "find").replace("find_files", "find").replace("run_command", "run")
+    system = "\n".join([worker.SYSTEM.format(root=root), worker.ASK, stack.RULES, today.say(), *([] if dry or use.get("without") else worker.house())]).replace("search_files", "find").replace("find_files", "find").replace("run_command", "run")
     chat = [{"role": "system", "content": system}]
     for a, b in job.get("before", ()):
         chat += [{"role": "user", "content": a}, {"role": "assistant", "content": b}]

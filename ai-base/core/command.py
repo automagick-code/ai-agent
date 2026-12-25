@@ -4,6 +4,7 @@ The preview box and the Load button must BOTH use build_args().
 """
 from __future__ import annotations
 
+import re
 import shlex
 import subprocess
 from typing import Any, Mapping
@@ -74,3 +75,10 @@ def preview(command: list[str]) -> str:
             shown.append(part)
         hide = part in SECRET_FLAGS
     return subprocess.list2cmdline(shown)
+
+
+def quoted(token: str) -> str:
+    """The extra-arguments box has no escape character, so wrap in the other kind of quote."""
+    if '"' in token:
+        return f"'{token}'"
+    return f'"{token}"' if re.search(r"[\s'{}]", token) else token

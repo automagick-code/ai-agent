@@ -13,10 +13,5 @@ class Update5Tests(unittest.TestCase):
         good, bad = configurator.check(ideas, ENTRIES, [], {}, [])
         self.assertEqual((good[0]["value"], bad), (".ffn_.*_exps.=CPU,per_layer_token_embd=CPU", []))
 
-    def test_spec_fallback(self):
-        self.assertEqual(research.draft_ideas([], [])[0]["value"], "ngram-mod")
-        self.assertEqual(research.draft_ideas([], [{"flag": "--spec-type", "value": "draft-mtp"}]), [])
-
-
 if __name__ == "__main__":
     unittest.main()

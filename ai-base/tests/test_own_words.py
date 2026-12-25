@@ -35,6 +35,16 @@ class OwnWords(unittest.TestCase):
         self.assertIn("2. camp/boats.py: a function free_boats", got)
         self.assertNotIn("names of all guests", got)
 
+    def test_the_look_back_comes_once_at_the_end(self):
+        for on in (True, False):
+            s = stack.Stack(look_back=on)
+            s.say("please do everything in todo.md")
+            s.note({"name": "read_file", "arguments": '{"path": "todo.md"}'}, TODO)
+            s.tool("add_steps", {"steps": [{"what": "boats.py: add boat_for(boats, people) returning smallest free boat"}, {"what": "main.py: add names command printing guests sorted"}, {"what": "Run the tests"}]})
+            said = [s.tool("step_finished", {"step": str(n), "looked_for": "x", "result": "done", "found": "yes"}) for n in (1, 2, 3)]
+            self.assertEqual([("look back once" in x, "the name of the smallest boat" in x) for x in said], [(False, False), (False, False), (on, on)])
+            self.assertIn("whole job", s.tool("step_finished", {"step": "0", "looked_for": "x", "result": "all", "found": "yes"}))
+
     def test_a_list_inside_a_sentence(self):
         self.assertEqual(len(own_words.lines_of("do these: 1. add cherry for 2.40 to the list. 2. write a function dearest(path) 3. run all of it please")), 3)
         self.assertEqual(own_words.lines_of("the plum costs 0.90 now and version 3.5 is out"), [])

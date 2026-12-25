@@ -1,6 +1,7 @@
 import unittest
 from unittest import mock
 
+from core import stack
 from core import stack_kinds as k
 
 
@@ -10,6 +11,14 @@ class Kinds(unittest.TestCase):
             self.assertTrue(k.is_research(x), x)
         for x in ("mend the research paper folder", "look at main.py", "search for the word price"):
             self.assertFalse(k.is_research(x), x)
+
+    def test_one_report_for_all_steps(self):
+        s = stack.Stack(how=k.how)
+        s.say("do research on headless ghidra")
+        said = s.tool("add_steps", {"steps": [{"what": "research the versions of java"}, {"what": "research the commands"}, {"what": "write the report"}]})
+        self.assertIn("report-1.md", said)
+        self.assertNotIn("report-2.md", said)
+        self.assertIn("only a part of it", said)
 
     def test_the_count(self):
         n = {"id": 4, "what": "research java versions", "log": ["call 1: looked at https://a.b/c", "call 2: looked at https://a.b/c"]}

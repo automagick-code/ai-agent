@@ -6,7 +6,7 @@ import copy
 from core import flagcheck
 from core.command import split_custom
 from core.resolve import clean
-from core.unsloth import _quote
+from core.command import quoted
 
 # settings that only change speed and memory use, never what the model answers
 SPEED = {"--fit", "--fit-target", "--gpu-layers", "--n-cpu-moe", "--cpu-moe", "--n-cpu-ffn", "--moe-cache-mib", "--moe-cache-cpu-share",
@@ -60,7 +60,7 @@ def without(args: list[str], *flags: str) -> list[str]:
 
 def snapshot(mc, quant: str) -> dict:
     data = mc._data()
-    return {b: copy.deepcopy((data.get(b) or {}).get(quant)) for b in ("quants", "custom", "exact")}
+    return {b: copy.deepcopy((data.get(b) or {}).get(quant)) for b in ("quants", "custom")}
 
 
 def restore(mc, quant: str, before: dict) -> None:
@@ -78,8 +78,7 @@ def use(mc, entries: list[dict], specs: dict, quant: str, config: dict, ctx: int
     data, warn = mc._data(), []
     scope = data.setdefault("quants", {}).setdefault(quant, {})
     shared = data.get("app") or {}
-    text = (data.get("custom") or {}).get(quant) or (data.get("exact") or {}).get(quant) or ""
-    (data.get("exact") or {}).pop(quant, None)
+    text = (data.get("custom") or {}).get(quant) or ""
     extra: list[str] = []
     for flag, value in flagcheck.pairs(specs, split_custom(text)):
         name = canonical(specs, flag)
@@ -115,7 +114,7 @@ def use(mc, entries: list[dict], specs: dict, quant: str, config: dict, ctx: int
         if is_speed(canonical(specs, flag)):
             warn.append(f"{flag} stands in the extra arguments for all models; remove it there, or it mixes with these settings.")
     if extra:
-        data.setdefault("custom", {})[quant] = " ".join(_quote(t) for t in extra)
+        data.setdefault("custom", {})[quant] = " ".join(quoted(t) for t in extra)
     else:
         (data.get("custom") or {}).pop(quant, None)
     mc._save(data)

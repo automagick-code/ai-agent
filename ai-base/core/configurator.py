@@ -60,22 +60,6 @@ def known_flags() -> set[str]:
     return set(re.findall(r"(?<![\w-])--?[A-Za-z][\w-]*", " ".join(heads)))
 
 
-def hardware(f: dict, entries: list[dict]) -> list[dict]:
-    if (f["model_gb"] or 0) <= f["vram_gb"] * 0.55 and (f["max_ctx"] or 0) < 65536:
-        return []
-    return [{"flag": "--cache-type-k", "value": "q8_0", "source": "Your hardware",
-             "why": f"Halves the memory the conversation takes with almost no quality loss "
-                    f"(model {f['model_gb']} GB, card {f['vram_gb']} GB)."}]
-
-
-def moe(saved: dict) -> list[dict]:
-    """Forcing every expert onto the CPU leaves the graphics card idle. Auto fit splits them better."""
-    if not saved.get("cpu_moe"):
-        return []
-    return [{"flag": "--cpu-moe", "value": "off", "source": "Speed",
-             "why": "You force ALL experts onto the CPU. Off lets as many as fit run on the graphics card."}]
-
-
 def tidy(ideas: list[dict]) -> list[dict]:
     """Removes quotes around values, joins several -ot rules into one, and drops -ot expert rules
     when --cpu-moe already does the same."""
@@ -161,7 +145,7 @@ def check(ideas: list[dict], entries: list[dict], files: list[str], saved: dict,
             default = str(entry.get("default_text", "")).split(" ")[0].lower()
             current = saved.get(entry["id"])
             same = text.lower() == default or (entry["type"] in ("int", "float") and _number(text) == _number(default) is not None)
-            if current == value or (current is None and same):
+            if current == value or (current is None and same) or (current is not None and entry["type"] in ("int", "float") and _number(str(current)) == _number(str(value)) is not None):      # ".6" is 0.6
                 continue
             item.update(key=entry["id"], label=entry["label"], value=value, shown=text, kind="setting")
         else:
@@ -183,13 +167,3 @@ def check(ideas: list[dict], entries: list[dict], files: list[str], saved: dict,
             item.update(tick=False, why=f"You have {current}{where}. " + item["why"])
         good.append(item)
     return good, bad
-
-
-def fix_for_file(ideas: list[dict], files: list[str], mtp_inside: bool) -> tuple[list[dict], bool]:
-    """Drops draft-mtp when neither the model file nor a downloaded mtp- file can provide it."""
-    helper = any(Path(p.replace("\\", "/")).name.lower().startswith("mtp-") for p in files)
-    wants = any(i.get("flag") == "--spec-type" and "draft-mtp" in str(i.get("value")) for i in ideas)
-    if mtp_inside or helper or not wants:
-        return ideas, False
-    return [i for i in ideas if i.get("flag") not in ("--spec-type", "--spec-draft-n-max", "--spec-draft-n-min")], True
-

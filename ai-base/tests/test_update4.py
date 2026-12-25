@@ -23,16 +23,6 @@ class Update4Tests(unittest.TestCase):
         self.assertEqual({p["key"]: p["tick"] for p in good}, {"kv_cache_type": False, "--flash-attn": True})
         self.assertTrue(any("not downloaded" in x for x in bad))
 
-    def test_research_only_keeps_flags_on_the_page_and_adds_draft_file(self):
-        files = ["C:\\m\\MTP\\dflash-X-Q8_0.gguf"]
-        pages = [("Model page", "Run llama-server --flash-attn on --spec-type draft-dflash")]
-        reply = 'ok [{"flag": "--flash-attn", "value": "on"}, {"flag": "--mlock"}, {"flag": "--spec-type", "value": "draft-dflash"}]'
-        facts = {"vram_gb": 12, "ram_gb": 32, "model_gb": 22, "moe": True}
-        found = research.ideas(1, pages, facts, files, 8192, ask=lambda port, user: reply)
-        self.assertEqual([i["flag"] for i in found], ["--flash-attn", "--spec-type"])
-        good, _bad = configurator.check(found + research.draft_ideas(files, found), ENTRIES, files, {}, [])
-        self.assertEqual({p["key"]: p["value"] for p in good}["spec_draft_model"], files[0])
-
     def test_draft_files_are_not_models(self):
         root = Path(tempfile.mkdtemp())
         snap = root / "hub" / "models--u--X-GGUF" / "snapshots" / "abc"

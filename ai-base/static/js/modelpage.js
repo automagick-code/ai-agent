@@ -3,7 +3,7 @@ import { api, h } from "./api.js";
 import { pictures } from "./modelpage_pics.js";
 
 // url: the page the user has open in the Model hub, if any. how: "" = read the pages, "ask" = the loaded model chooses, "again" = show what is known now.
-export async function readPage(quant, note, button, how = "", url = "") {
+export async function readPage(quant, note, button, how = "", url = "", after = null) {
   how = how === true ? "ask" : how || "";
   note("");
   const label = button.textContent;
@@ -13,7 +13,7 @@ export async function readPage(quant, note, button, how = "", url = "") {
   try { r = await api("/api/modelpage", { quant, url, ask: how === "ask", again: how === "again" }); } catch (e) { return note(e.message); }
   finally { button.disabled = false; button.textContent = label; }
   const boxes = [];
-  const again = (next) => { dialog.close(); readPage(quant, note, button, next, url); };
+  const again = (next) => { dialog.close(); readPage(quant, note, button, next, url, after); };
   const pics = pictures(r, quant, url, () => again("again"));
   const groups = r.configs.filter((c) => c.kind !== "info").map((c) => group(c, boxes, pics));
   const room = r.configs.find((c) => c.kind === "info");
@@ -31,7 +31,7 @@ export async function readPage(quant, note, button, how = "", url = "") {
         const items = boxes.filter((b) => b.box.checked).map((b) => b.p);
         dialog.close();
         if (!items.length) return;
-        try { await api("/api/configure/apply", { quant, items }); note(`Applied ${items.length} settings. Load the model again to use them.`); } catch (e) { note(e.message); }
+        try { await api("/api/configure/apply", { quant, items }); await after?.(); note(`Applied ${items.length} settings. Load the model again to use them.`); } catch (e) { note(e.message); }
       } }, "Apply selected") : ""));
   dialog.addEventListener("close", () => { pics.end(); dialog.remove(); });
   document.body.append(dialog);

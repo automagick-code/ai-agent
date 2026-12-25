@@ -4,7 +4,7 @@ Requests are files in config/bench_inbox/*.json, taken in name order, one at a t
     {"do": "stop"}                                    stops the test or the speed test that runs now (works while busy)
     {"do": "compose", "set": "lang", "part": "stack", "only": ["twelve"], "use": {"window": 100000, "minutes": 25}, "times": 1}
                                                       a test with the real model: part "stack" = tasks/stack_try.py, part "chat" = tasks/chat_try.py; result in logs/compose/<time>/
-    {"do": "speed", "quant": "", "ctx": "", "kv": ""} the quick speed test; result in logs/speed/
+    {"do": "speed", "quant": "", "ctx": "", "kv": "", "full": false} the speed test, quick or full; result in logs/speed/
 A taken request moves to config/bench_inbox/done/ with its outcome added. Every 20 s the app writes config/bench_inbox/status.json:
 when it started, the model's state, what runs now, the newest result folder. The model's own tools cannot write in config/,
 so the model cannot start a test itself."""
@@ -91,7 +91,7 @@ def step(app) -> str:
         return "restart"
     if what == "speed":                               # 12-21: the quick speed test (logs/speed/speed_<n>.md)
         try:
-            sid = api_speed.start_quick(app, str(req.get("quant") or ""), req.get("ctx") or "", str(req.get("kv") or ""))
+            sid = api_speed.start_quick(app, str(req.get("quant") or ""), req.get("ctx") or "", str(req.get("kv") or ""), req.get("full") is not True)
             _finish(path, req, f"started: speed test {sid}")
             return "speed"
         except ValueError as exc:

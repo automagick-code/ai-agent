@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from core import configurator, flagcheck, hubbrowser, modelpage, modelpage_ask, pagebook, research
+from core import configurator, flagcheck, hubbrowser, llama_builds, modelpage, modelpage_ask, pagebook, research
 from core.command import split_custom
 from web import api_modelpics
 
@@ -80,7 +80,9 @@ def read(app, req):
         out.append({k: c.get(k) for k in ("id", "page", "label", "title", "kind", "url", "picture")} | {
             "picked": c["id"] in picked, "proposals": rows if c["kind"] != "benchmark" else [],
             "settings": [dict(s, state=_why(s, shown, c["kind"], bad)) for s in c["settings"]]})
-    return {"pages": book.pages, "configs": out, "note": note, "notes": book.notes, "why": why, "facts": facts, "says": book.says,
+    lacks = list(dict.fromkeys(s["flag"] for c in book.configs if c["kind"] == "command" for s in c["settings"] if s["problem"].startswith("this llama-server does not have")))
+    server = llama_builds.who_has(app.base, app.server_path(), lacks[:8])
+    return {"pages": book.pages, "configs": out, "note": note, "notes": [*book.notes, *([server] if server else [])], "why": why, "facts": facts, "says": book.says,
             "pictures": [{k: p[k] for k in ("name", "alt", "heading", "page")} for p in book.pictures],
             "readers": api_modelpics.offer(app) if book.pictures else None}
 

@@ -1,8 +1,9 @@
 """core/modelpage.py on excerpts of real model cards (tests/pages, see README.txt there)."""
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from core import catalog, configurator, modelpage, modelpage_ask
+from core import catalog, configurator, llama_builds, modelpage, modelpage_ask
 from tests.test_speed import SPECS
 
 PAGES = Path(__file__).with_name("pages")
@@ -49,6 +50,23 @@ class Cards(unittest.TestCase):
         bad = [s for s in got[0]["settings"] if s["problem"]]
         self.assertEqual({(s["flag"], s["value"]) for s in bad}, {("--cache-type-k", "turbo3"), ("--cache-type-v", "turbo3")})
         self.assertEqual([c["kind"] for c in got if "SWE-Bench" in c["settings"][0]["line"]], ["benchmark"])
+
+    def test_the_weather_is_no_temperature(self):
+        self.assertEqual(modelpage.find('```python\nresult = {"temperature": 22, "unit": "celsius"}\n```', SPECS), [])
+
+    def test_the_same_number_written_otherwise_is_not_offered(self):
+        idea = [{"flag": "--temp", "value": "0.6", "why": "x"}]
+        entries = catalog.settings(catalog.load())
+        temp = next(e["id"] for e in entries if e["flag"] == "--temp")
+        self.assertEqual(configurator.check(idea, entries, [], {temp: ".6"}, [])[0], [])
+        self.assertEqual(len(configurator.check(idea, entries, [], {temp: ".7"}, [])[0]), 1)
+
+    def test_which_program_has_the_flag(self):
+        both = [{"used": True, "exe": "a/x", "source": "official", "tag": "b1"}, {"used": False, "exe": "b/x", "source": "unsloth", "tag": "u2"}]
+        with mock.patch.object(llama_builds, "installed", return_value=both), mock.patch.object(llama_builds.flagcheck, "known", return_value=({"--ple": {}}, "")):
+            self.assertIn("Unsloth u2", llama_builds.who_has(".", "a/x", ["--ple"]))
+            self.assertIn("No other build", llama_builds.who_has(".", "a/x", ["--other"]))
+            self.assertEqual(llama_builds.who_has(".", "a/x", []), "")
 
     def test_other_programs_are_left_alone(self):
         got = read("mistralai/Devstral-Small-2-24B-Instruct-2512")["configs"]

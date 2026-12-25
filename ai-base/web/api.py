@@ -337,7 +337,7 @@ def api_preview(app, req):
     p = plan(app, ALL_CATALOG, model, quant, use_mmproj=req["query"].get("mmproj") != "0")
     custom = app.model_config.get_value("custom", quant["key"]) or ""
     return {"command": p["command"], "parts": p["parts"], "port": p["port"],
-            "warnings": p["warnings"], "custom": custom, "exact": p["exact"]}
+            "warnings": p["warnings"], "custom": custom}
 
 
 ROUTES = {

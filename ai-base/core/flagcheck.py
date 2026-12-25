@@ -217,7 +217,7 @@ def check_saved(specs: dict, entries: list[dict], data: dict) -> list[str]:
     values("Settings for all models", data.get("app") or {})
     for key, scope in (data.get("quants") or {}).items():
         values(key, scope if isinstance(scope, dict) else {})
-    for bucket, name in (("custom", "extra arguments box"), ("exact", "Unsloth's exact command")):
+    for bucket, name in (("custom", "extra arguments box"),):
         for key, text in (data.get(bucket) or {}).items():
             if not isinstance(text, str):
                 continue

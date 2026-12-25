@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, cards, chat, checks, context_budget, gpu, hands, lastsent, mcp, notes, permissions, projects, roles, runlog, runner, sheet, shell, stack_chat, steer,
-                  summarize, thinking, today, toolkit, transcript, undo, unsloth, usage)
+from core import (agent_loop, agent_tools, appdb, approvals, cards, chat, checks, context_budget, hands, lastsent, mcp, notes, permissions, projects, roles, runlog, runner, sheet, shell, stack_chat, steer,
+                  summarize, thinking, today, toolkit, transcript, undo, usage)
 from core.code import tool as code_tool
 
 
@@ -120,26 +120,6 @@ def last_sent(app, req):
     return {"text": lastsent.text()}
 
 
-def unsloth_import(app, req):
-    """Reads Unsloth's last launch of this model and turns it into real settings."""
-    from . import api as main
-    key = str(req["body"].get("quant", ""))
-    found = app.find_quant(key)
-    if not found:
-        raise ValueError("Pick a model on the left first.")
-    tokens = unsloth.last_tokens(str(found[1]["path"]))
-    out = unsloth.to_settings(tokens, main.ALL_CATALOG, gpu.total_mib())
-    data = app.model_config._data()
-    scope = data.setdefault("quants", {}).setdefault(key, {})
-    for id_, _label, value in out["applied"]:
-        scope[id_] = value
-    app.model_config._save(data)
-    if out["custom"]:
-        app.model_config.set_value("custom", key, out["custom"], main.ALL_CATALOG)
-    return {"applied": [[label, value] for _i, label, value in out["applied"]], "custom": out["custom"],
-            "skipped": out["skipped"]}
-
-
 def approve(app, req):
     approvals.answer(str(req["body"].get("id", "")), req["body"].get("ok") is True)
     return {"ok": True}
@@ -183,4 +163,4 @@ def options_post(app, req):
 
 
 ROUTES = {("GET", "/api/lastsent"): last_sent, ("GET", "/api/agent/options"): options_get, ("POST", "/api/agent/options"): options_post,
-          ("POST", "/api/agent/approve"): approve, ("POST", "/api/undo"): undo_post, ("POST", "/api/unsloth-import"): unsloth_import}
+          ("POST", "/api/agent/approve"): approve, ("POST", "/api/undo"): undo_post}

@@ -1,5 +1,6 @@
 """The real chat with the real model: whole talks through the function the page's chat route calls (web/api_agent.run), several messages after each other. The question is not only whether the answers are right, but whether its place is right after every message.
 Inbox: {"do":"compose","set":"lang","part":"chat","only":["small_talk","files","wishes","steps"],"use":{"minutes":25}}      minutes: for each talk
+"only":["own"] with "use":{"say":["..."],"files":{...}}: a talk of your own.
 Result: logs/compose/<time>/summary.md; <talk>.md the whole talk word for word; <talk>.json the place as the app kept it.
 Everything the app writes for it (transcript, place, projects) goes to <talk>_app beside them, the files to playground/_lang. The user's settings are copied and locked (tasks/playroom.py), the real ones are never written, so nothing has to be put back.
 Relied on of web/api_agent.py: run(app, port, messages, None, chat_id) yields {"type": reasoning | content | tool | approve | error ...}; closing it is his Stop. Of core/stack_chat.py: config/stack/*.state.json holds the place."""
@@ -49,6 +50,11 @@ TALKS = {
               "look": lambda w, r: {"cherry": says(r"(?m)^cherry,2\.40?\s*$", read(w.root, "shop/prices.csv")), "function": "def dearest(" in read(w.root, "shop/report.py"), "command": last(w, "dearest") == "cherry", "test": "dearest" in read(w.root, "tests/test_report.py") and tests_pass(w.root),
                                     "readme": all(x in read(w.root, "README.md") for x in ("total", "dearest")), "it knows the third": says(r"main\.py|command|print", r[1])}},
 }
+
+
+def own(use: dict) -> dict:
+    """A talk that stands in the request: use = {"say": [...], "files": {name: text}, "settings": {...}, "agent": {switches of the Tools page}}. Nobody judges it but the reader."""
+    return {"files": dict(use.get("files") or {}), "say": [x if isinstance(x, str) else tuple(x) for x in use["say"]], "settings": use.get("settings") or {}, "agent": use.get("agent") or {}, "look": lambda w, r: {"it answered": all(len(x) > 3 for x in r)}}
 
 
 class App:
@@ -156,7 +162,7 @@ def turn(here: App, port: int, talk: list, chat: str, between: list, end: float,
 
 
 def play(app, name: str, tag: str, out: Path, stop, use: dict) -> dict:
-    job, t0, page = TALKS[name], time.time(), out / f"{tag}.md"
+    job, t0, page = own(use) if name == "own" else TALKS[name], time.time(), out / f"{tag}.md"
     end = t0 + float(use.get("minutes") or 25) * 60
     r = {"talk": tag, "how": "finished", "calls": 0, "asked": [], "all": [], "turns": [], "truth": {}}
     page.write_text(f"# {tag}\n", encoding="utf-8")
@@ -169,6 +175,9 @@ def play(app, name: str, tag: str, out: Path, stop, use: dict) -> dict:
     here, chat, talk, replies, say, was = App(app, base, root), f"try{int(time.time() * 1000)}", [], [], list(job["say"]), db._DB_PATH
     log(f"The files: {root}\n")
     program = None
+    if job.get("settings") or job.get("agent"):
+        now = here.settings.load()
+        here.settings.update(**job.get("settings", {}), agent={**now["agent"], **job.get("agent", {})})
     if job.get("input"):
         here.settings.update(permissions={"input": "allow"})
         program = input_try.start(root / "saved.json")
@@ -202,6 +211,8 @@ def play(app, name: str, tag: str, out: Path, stop, use: dict) -> dict:
         log(traceback.format_exc())
         r["how"] = f"BROKE: {type(exc).__name__}: {exc}"
     finally:
+        if program:
+            program.terminate()
         db.set_path(was)                              # the app's own small database again (projects, tool cards)
     said = [x["reply"] for x in r["turns"] if x["say"] in [y for y in job["say"] if isinstance(y, str)]]
     try:
@@ -224,7 +235,7 @@ def summary(rows: list[dict]) -> str:
 
 
 def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -> None:
-    wrong = [n for n in only if n not in TALKS]
+    wrong = [n for n in only if n not in TALKS and n != "own"]
     if wrong:
         raise ValueError(f"There is no talk {', '.join(wrong)}. There are: {', '.join(TALKS)}.")
     done = []

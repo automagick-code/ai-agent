@@ -63,11 +63,11 @@ def start(app, req):
     return {"id": tuner(app).start(str(b.get("quant") or ""), b.get("ctx") or "", str(b.get("kv") or ""), b.get("quick") is True)}
 
 
-def start_quick(app, quant: str = "", ctx="", kv: str = "") -> int:
+def start_quick(app, quant: str = "", ctx="", kv: str = "", quick: bool = True) -> int:
     """For web/bench_inbox.py: the short test, on the model that is loaded (or the starred one). Returns the test's number; the
     result lands in logs/speed/speed_<number>.md."""
     quant = quant or app.server.status().get("key") or app.settings.load().get("starred", "")
-    return start(app, {"body": {"quant": quant, "ctx": ctx, "kv": kv, "quick": True}})["id"]
+    return start(app, {"body": {"quant": quant, "ctx": ctx, "kv": kv, "quick": quick}})["id"]
 
 
 def resume(app, req):

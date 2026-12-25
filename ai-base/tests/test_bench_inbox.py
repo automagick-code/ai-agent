@@ -107,7 +107,7 @@ class Inbox(unittest.TestCase):
 
     def test_the_page(self):
         first = api_bench.status(self.app, {})
-        self.assertEqual((first["summary"], first["folder"], first["tests"]["chat"]), ("", "", list(chat_try.TALKS)))
+        self.assertEqual((first["summary"], first["folder"], first["tests"]["chat"]), ("", "", [*chat_try.TALKS, "own"]))
         api_bench.start(self.app, {"body": {"part": "chat", "only": ["files"]}})
         with self.assertRaisesRegex(ValueError, "already"):
             api_bench.start(self.app, {"body": {"part": "chat"}})

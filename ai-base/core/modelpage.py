@@ -160,7 +160,9 @@ def find(text: str, specs: dict) -> list[dict]:
             continue
         values = {}
         for m in _VALUE.finditer(line):
-            values.setdefault(SAMPLING[re.sub(r"[ -]", "_", m[1].lower())], m[2])
+            name = SAMPLING[re.sub(r"[ -]", "_", m[1].lower())]
+            if name != "--temp" or 0 <= float(m[2]) <= 2:      # "temperature": 22 is the weather in an example of a tool
+                values.setdefault(name, m[2])
         if values:
             new = [_setting(specs, f, v, line, i) for f, v in values.items()]
             single = len(values) == 1

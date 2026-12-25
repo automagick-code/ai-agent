@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core import approvals, context_budget, roles, unsloth
+from core import approvals, context_budget, roles
 from core.catalog import load
 
 
@@ -39,22 +39,5 @@ class Round5Tests(unittest.TestCase):
         self.assertEqual(out[-1]["content"], "LAST")
         self.assertNotIn("q0 ", json.dumps(out))
 
-    def test_unsloth_flags_become_settings(self):
-        entries = [e for g in load() for e in g["settings"]]
-        tokens = ["--flash-attn", "on", "--jinja", "-c", "4096", "--fit", "on", "--fit-target", "369", "--reasoning", "on",
-                  "--cache-type-k", "q4_0", "--cache-type-v", "q4_0", "--chat-template-kwargs", "{}", "--mystery", "1"]
-        out = unsloth.to_settings(tokens, entries, 12288)
-        ids = {i: v for i, _l, v in out["applied"]}
-        self.assertEqual(ids["ctx_size"], 4096)
-        self.assertEqual(ids["fit_percent"], 97)
-        self.assertEqual(ids["reasoning"], "on")
-        self.assertEqual(ids["kv_cache_type"], "q4_0")
-        self.assertNotIn("fit", ids)
-        self.assertIn("--mystery 1", out["custom"])
-        self.assertIn("--jinja", out["skipped"])
-
-
 if __name__ == "__main__":
     unittest.main()
-
-

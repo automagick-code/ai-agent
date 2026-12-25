@@ -298,6 +298,7 @@ class Place(unittest.TestCase):
         got = s.stopped("Paris.")
         self.assertIn("Now go on with: \"take the program apart\"", got)
         self.assertFalse(s.over)
+        self.assertIn("still to do", s.stopped("No, none of it is there yet."))      # that closed the whole job on 12-25
         self.assertEqual(s.stopped("All of it is there."), "")
         self.assertTrue(s.over)
 
@@ -313,6 +314,17 @@ class Place(unittest.TestCase):
     def test_every_alphabet(self):
         s = self.job("первый шаг", "второй шаг")
         self.assertIn("2 steps", s.tool("add_steps", {"steps": ["третий шаг", "четвёртый шаг"]}))
+
+    def test_forty_looks_without_a_change(self):
+        s = self.job("look at it", "write it")
+        said = []
+        for n in range(41):
+            s.note({"name": "run", "arguments": {"target": f"old.exe {n}"}}, "WORKED")
+            said.append(s.tag("run"))
+        self.assertIn("40 calls in a row", said[39])
+        self.assertIn("You are at step 1", said[40])
+        s.note({"name": "write_file", "arguments": {"path": "a.txt"}}, "ok")
+        self.assertEqual(s.here["quiet"], 0)
 
     def test_300_random_workers(self):
         from tests import stack_fuzz

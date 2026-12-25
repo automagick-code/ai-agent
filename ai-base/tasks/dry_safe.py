@@ -17,7 +17,7 @@ GUARD = r'''
 import sys, os, io, re, subprocess, runpy, importlib.util, time
 root, old, cwd, *argv = sys.argv[1:]
 drive = os.path.join(root, "c")
-sys.path.pop(0)
+if sys.path and os.path.normcase(os.path.realpath(sys.path[0])) == os.path.normcase(os.path.realpath(root)): sys.path.pop(0)    # the small Python for Windows does not put it there: its first place is the standard library
 real_popen, real_listdir, real_exists, busy = subprocess.Popen, os.listdir, os.path.exists, [0]
 try:
     import resource

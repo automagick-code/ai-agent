@@ -308,7 +308,7 @@ def replace(text: str, old: str, new: str) -> tuple[str, int, int, str]:
     if not old.strip():
         raise ValueError("old_text is empty. Give the exact lines to replace.")
     if old == new:
-        raise ValueError("old_text and new_text are the same, so there is nothing to change. To add something at the end of the file: leave old_text out.")
+        raise ValueError("old_text and new_text are the same, so nothing was changed. To add a new function: leave old_text out and give only the new function, it goes to the end of the file.")
     count = text.count(ends(old))
     if not count and _bare(old) is not None:
         old, new = _bare(old), _bare(new) if _bare(new) is not None else new

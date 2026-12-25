@@ -3,7 +3,7 @@ import { api, h, $ } from "./api.js";
 import { origin, settingRow } from "./setting_row.js";
 import { loadQuant, stopModel } from "./playbtn.js";
 import { drawList } from "./model_list.js";
-import { suggest } from "./suggest.js";
+import { readPage } from "./modelpage.js";
 import { showLocations } from "./locations.js";
 
 
@@ -15,13 +15,12 @@ let server = { state: "idle" };
 let pending = Promise.resolve();
 let starred = "";            // quant key of starred quant, or ""
 let drawing = 0;
-let exact = false;            // this quant runs Unsloth's own command
 let closed = new Set();       // section titles the user has folded away
 
 export function init() {
-  $("msImport").onclick = () => suggest(current, note, async () => { await draw(); await preview(); }, $("msImport"));
+  $("msPage").onclick = () => readPage(current, note, $("msPage"), "", "", async () => { await draw(); await preview(); });
+  $("msSpeed").onclick = useSpeed;
   $("msDefault").onclick = () => choose("");
-  $("msExact").onclick = () => api("/api/configure/unsloth", { quant: current, on: !exact }).then(preview).catch((e) => note(e.message));
   $("msCollapse").onclick = async () => {
     const w = document.querySelector(".ms-wrap");
     try { await api("/api/appearance", { list_collapsed: !w.classList.contains("collapsed") }); } catch(e) {}
@@ -184,9 +183,8 @@ async function preview() {
     const children = filtered.length > 0 ? filtered.flatMap((x, i) => i > 0 ? [document.createTextNode(" "), h("span", { class: x.cls || (x.template ? "v-template" : "") }, x.text)] : [h("span", { class: x.cls || (x.template ? "v-template" : "") }, x.text)]) : [];
     $("msCmd").replaceChildren(...children);
     $("msCmd").classList.toggle("hidden", filtered.length === 0);
-    exact = !!data.exact;
-    $("msExact").textContent = exact ? "Back to my settings" : "Run it Unsloth's way";
-    note([...data.warnings, ...(exact ? ["Running Unsloth's exact command. The settings below are ignored until you switch back."] : [])].join("\n"));
+    note(data.warnings.join("\n"));
+    offerSpeed(current);
     const saved = data.custom ?? "";
     if (saved && !$("msCustom").value) $("msCustom").value = saved;
   } catch (e) {
@@ -213,4 +211,25 @@ async function stopFromList() {
 function note(text) {
   $("msNote").textContent = text;
   $("msNote").classList.toggle("hidden", !text);
+}
+
+// The speed test (App page) knows the fastest settings for this model: one click puts them in here.
+let fastest = 0;
+async function offerSpeed(quant) {
+  const button = $("msSpeed");
+  fastest = 0;
+  try {
+    const st = quant ? await api("/api/speed?quant=" + encodeURIComponent(quant)) : { sessions: [] };
+    const best = st.sessions.find((s) => s.state === "done" && s.quant === quant);
+    if (quant === current && best && st.applied !== best.id) fastest = best.id;
+  } catch { /* no speed test: no button */ }
+  button.classList.toggle("hidden", !fastest);
+}
+async function useSpeed() {
+  try {
+    const r = await api("/api/speed/use", { id: fastest });
+    await draw();
+    await preview();
+    note(["The settings of the speed test are in. Load the model again to use them.", ...(r.warnings || [])].join(" "));
+  } catch (e) { note(e.message); }
 }

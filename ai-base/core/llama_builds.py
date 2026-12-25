@@ -12,6 +12,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+from . import flagcheck
+
 SOURCES = {"official": ("ggml-org/llama.cpp", "the official build"), "unsloth": ("unslothai/llama.cpp", "Unsloth's build (their newest changes, sometimes before the official one)")}
 _QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 MAX_BYTES = 3_000_000_000
@@ -44,6 +46,24 @@ def installed(base, current: str = "") -> list[dict]:
                 pass
         out.append({"folder": str(folder), "exe": str(exe), "tag": info.get("tag", "unknown"), "source": info.get("source", ""), "used": bool(current) and Path(current).resolve() == exe.resolve()})
     return out
+
+
+def who_has(base, current: str, flags: list[str]) -> str:
+    """The model's page starts llama-server with flags that the one in use does not have: which program has them? "" = nothing missing."""
+    if not flags:
+        return ""
+    named, able = " ".join(flags), []
+    for b in installed(base, current):
+        if not b["used"]:
+            try:
+                specs = flagcheck.known([b["exe"]], str(Path(b["exe"]).parent), Path(base) / "config")[0]
+            except Exception:                         # a build that does not start has nothing to offer
+                continue
+            if all(flagcheck._norm(f) in specs for f in flags):
+                able.append(f"{'Unsloth' if b['source'] == 'unsloth' else 'official'} {b['tag']}")
+    return f"The page starts llama-server with {named}. The llama.cpp in use does not have {'it' if len(flags) == 1 else 'all of these'}. " + (
+        f"The build {' and the build '.join(able)} on this PC has: App page, llama.cpp, \"Use this\"." if able else
+        "No other build on this PC has it either. On the App page, under llama.cpp, you can look at the newest official build and at Unsloth's own build.")
 
 
 def _get(url: str, headers=None):

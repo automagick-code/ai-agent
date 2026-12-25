@@ -36,7 +36,7 @@ def specs() -> list[dict]:
         spec("step_finished", "The step you are at is complete. The app notes the result and gives you the next step.", step={**text, "description": "The number of the step you are at, for example 4.2 (0 = the whole job)"},
              looked_for={**text, "description": "What this step had to bring, in a few words"}, result={**text, "description": "What you found or made: names, numbers, files, commands that work. Later steps see only this."},
              found={"type": "string", "enum": [YES, NO, NEEDLESS], "description": "yes = it is there. no = you can not do it. not needed = it turned out that nobody needs it (say why in result)"}),
-        spec("add_steps", "Splits the job you are at into steps, in the order they are to be done. You begin with the first.", steps={"type": "array", "items": {"type": "object", "required": ["what"], "properties": {
+        spec("add_steps", "Splits the job you are at into steps, in the order they are to be done. Small things in the same file belong together in ONE step (name each of them, with its number). You begin with the first.", steps={"type": "array", "items": {"type": "object", "required": ["what"], "properties": {
             "what": {**text, "description": "One thing to do, so that it is understood alone"}, "alone": {"type": "boolean", "description": "true = it does not depend on the other steps"}}}}),
         spec("need_first", "Something else must be done before the step you are at can go on, and it is a job of its own. You do that one, then the app brings you back here.", what=dict(text)),
         spec("look_again", "Shows the whole answer of an earlier call, or everything about a finished step.", call={"type": "integer", "free": True}, step={**text, "free": True}),
@@ -49,12 +49,14 @@ def word(args: dict, key: str) -> str:
 
 
 NAMES = {"step_finished", "add_steps", "need_first", "look_again"}
+LONG_LOOK = 40             # so many calls in one step without a change: the app says once more, in other words, to close it
 
 
 class Stack:
     """check(node) -> (fine, name, error text) or None. keep: a folder for whole answers and results, None = only in memory. how(node) -> own instructions for a kind of job, or ""."""
 
-    def __init__(self, window: int = 100000, check=None, keep=None, start: float = .7, down: float = .35, log=lambda text: None, how=lambda node: "") -> None:
+    def __init__(self, window: int = 100000, check=None, keep=None, start: float = .7, down: float = .35, log=lambda text: None, how=lambda node: "", look_back: bool = False) -> None:
+        self.look_back = look_back
         self.how, self.window, self.check, self.keep, self.start, self.down, self.log = how, window, check, Path(keep) if keep else None, start, down, log
         self.nodes, self.at, self.events, self.clears, self.nudges, self.asked, self.over = [], 0, [], 0, 0, False, False
         self.rec, self.words = Record(), ""        # rec: writes down what was done, asks nobody
@@ -238,7 +240,18 @@ class Stack:
             if nxt:
                 nxt.update(again=True, stuck=STUCK - 1, fails={})
         self.go_to(self.open_under(nxt or up))
-        return self.brief()
+        return self.brief() + ("" if nxt or up["parent"] else self.back_to_his_words(up))
+
+    def back_to_his_words(self, top: dict) -> str:
+        """All steps are done: once, what was asked stands there again, word for word. No check and no judge; the worker looks itself (idea from local-opencode-kit, found by the model's own research, 12-25)."""
+        steps = [k for k in self.kids(top) if k["opened_by"] == "steps"]
+        if not self.look_back or top.get("looked_back") or len(steps) < 3:
+            return ""
+        top["looked_back"] = True
+        asked = "\n".join(dict.fromkeys(x for k in steps for x in str(k.get("source") or "").splitlines() if x))
+        return ("\n\nBEFORE YOU CLOSE IT, look back once. This is what was asked, word for word:\n" + cut("\n".join([top["what"], *top["said"], asked]).strip(), int(self.window * .6)) +
+                "\nGo through it line by line and compare it with what is there NOW: look at the places again, all of them in one or two calls, and where numbers come out, work out one of them by hand. "
+                f"Mend what is not so; what is right stays as it is. Then step_finished with step {self.number(top)}.")
 
     def halt(self, up: dict) -> str:
         self.over = self.path(up)[0]["halted"] = True
@@ -327,7 +340,10 @@ class Stack:
             return ""
         if alone and not node["clears"] and asked and node["said"] and node["log"]:
             self.nudges += 1                          # he asked something in the middle of the work: that answer is not the end of it
-            return f"{NOTE} The user has your answer. Now go on with: \"{cut(node['what'], min(4000, int(self.window * .3)))}\"\nIs all of it there already, say so in a few sentences."
+            return f"{NOTE} The user has your answer. Now go on with: \"{cut(node['what'], min(4000, int(self.window * .3)))}\"\nDo now what is still missing. Only when nothing of it is missing, answer in a few sentences."
+        if alone and not node["clears"] and self.nudges == 1 and node["said"] and node["log"]:      # 12-25, 050131: "no, none of it is there yet" closed the whole job, and with it all its wishes were gone
+            self.nudges += 1
+            return f"{NOTE} Is something of what the user asked for still to do? Then do it now, with the tools. Is all of it done: step_finished with step 0."
         if alone and not node["clears"]:
             self.shut(node, DONE, cut(" ".join(text.split()), RESULT) or "answered")      # an ordinary message with an ordinary answer
             self.over = not self.other()
@@ -377,8 +393,14 @@ class Stack:
         return "\n".join(out) + self.own(node, most)
 
     def own(self, node: dict, most: int) -> str:
-        how = str(self.how(node) or "").strip()
-        return f"\n{cut(how, min(4000, most))}" if how else ""
+        how = part = ""
+        for up in self.path(node):                    # the highest one that has instructions gives them; else every step of a research writes a report of its own (12-25: three)
+            how = str(self.how(up) or "").strip()
+            if how:
+                part = "" if up is node else "\nThis step is only a part of it: its notes go into the same file. The one report is written at the very end, not in this step."
+                break
+        how = f"{cut(how, min(4000, most))}{part}" if how else ""
+        return f"\n{how}" if how else ""
 
     def line(self, node: dict, most: int) -> str:
         sign = {DONE: "", MISSED: "NOT DONE: ", SKIPPED: "not needed: "}.get(node["state"], "")
@@ -463,6 +485,7 @@ class Stack:
         if self.here:
             self.here["log"] += [cut(r, 900) for r in self.rec.rows[before:]]
             self.here["log"] = self.here["log"][-400:]
+            self.here["quiet"] = 0 if call.get("name") in ("edit_file", "write_file", "delete", "change_where") else self.here.get("quiet", 0) + 1
         self.write(f"call-{self.rec.calls}.txt", self.rec.kept.get(self.rec.calls, got))
         if self.keep:
             self.rec.kept.clear()
@@ -482,6 +505,10 @@ class Stack:
         node = self.here
         if not node or not node["parent"] or name not in ("edit_file", "write_file", "delete", "run"):
             return ""
+        quiet = node.get("quiet", 0)
+        if quiet and quiet % LONG_LOOK == 0:                              # 12-25, 031645: 170 harmless calls in the first of five steps, until the time was over
+            return (f"\n[{quiet} calls in a row at step {self.number(node)} ({cut(node['what'], 70)}) and nothing was written. You know enough for this step: call step_finished now with what you found out, "
+                    "what is still unclear goes into the result. Only when it can not be closed: add_steps, or need_first.]")
         return f"\n[You are at step {self.number(node)}: {cut(node['what'], 70)}. Complete? Then step_finished, before anything of another step.]"
 
     def write(self, name: str, text: str) -> None:
