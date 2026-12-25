@@ -52,7 +52,46 @@ def _ask(element, what: int, oleaut):
         oleaut.VariantClear(ctypes.byref(v))
 
 
+# what a control can do by itself, asked in this order: (number, its name for COM, place of the function)
+PRESS = ((10000, "{fb377fbe-8ea6-46d5-9c73-6499642d3059}", 3), (10015, "{94cf8058-9b8d-4ab9-8bfd-4cd0a33c8c70}", 3), (10010, "{a8efa66a-0fda-421a-9194-38021f3578ea}", 3))      # invoke, toggle, choose
+FILL = (10002, "{a94cd8b1-0844-4cd6-9d2d-640537ab39e9}", 3)
+
+
+def _do(element, control: dict, text, ole, oleaut) -> bool:
+    """True = done, and for a text also read back."""
+    guid = lambda t: (g := _Guid(), ole.CLSIDFromString(ctypes.c_wchar_p(t), ctypes.byref(g)))[0]      # noqa: E731
+    for number, iid, place in (PRESS if text is None else (FILL,)):
+        part = ctypes.c_void_p()
+        if _call(element, 14, number, ctypes.byref(guid(iid)), ctypes.byref(part), types=(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)) < 0 or not part.value:
+            continue
+        try:
+            if text is None:
+                if _call(part.value, place) >= 0:
+                    return True
+                continue
+            oleaut.SysAllocString.restype = ctypes.c_void_p
+            word = oleaut.SysAllocString(ctypes.c_wchar_p(text.replace("\r\n", "\n").replace("\n", "\r\n")))      # as Enter does it in a field of Windows
+            try:
+                if _call(part.value, place, word, types=(ctypes.c_void_p,)) < 0:
+                    return False
+            finally:
+                oleaut.SysFreeString(ctypes.c_void_p(word))
+            return str(_ask(element, VALUE, oleaut) or "").replace("\r\n", "\n").strip() == text.strip()
+        finally:
+            _free(part.value)
+    return False
+
+
+def act(window: int, control: dict, text: str | None = None) -> bool:
+    """Finds the control of the last look again (same kind, name and place) and presses it or fills it in."""
+    return _walk(window, 1500, 12, (control, text))
+
+
 def controls(window: int, most: int = 500, seconds: float = 12) -> list[dict]:
+    return _walk(window, most, seconds)
+
+
+def _walk(window: int, most: int, seconds: float, want=None):
     ole, oleaut = ctypes.WinDLL("ole32"), ctypes.WinDLL("oleaut32")
     ole.CoCreateInstance.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p]
     ole.CoCreateInstance.restype = ctypes.c_long
@@ -90,6 +129,12 @@ def controls(window: int, most: int = 500, seconds: float = 12) -> list[dict]:
                 if not box or box[2] < 2 or ask(AWAY):
                     continue
                 secret = bool(ask(PASSWORD))
+                if want:
+                    c, text = want
+                    here = [int(box[0]), int(box[1]), int(box[0] + box[2]), int(box[1] + box[3])]
+                    if KINDS.get(ask(KIND), "Custom") == c["type"] and " ".join(str(ask(NAME) or "").split()) == c["name"] and max(abs(p_ - q) for p_, q in zip(here, c["rect"])) <= 3:
+                        return not secret and ask(ENABLED) is not False and _do(one.value, c, text, ole, oleaut)
+                    continue
                 value = "" if secret or not ask(CAN_VALUE) else str(ask(VALUE) or "")[:300]
                 if ask(CAN_TOGGLE):
                     value = {0: "off", 1: "on"}.get(ask(TOGGLE), "half")
@@ -99,7 +144,7 @@ def controls(window: int, most: int = 500, seconds: float = 12) -> list[dict]:
                             "rect": [int(box[0]), int(box[1]), int(box[0] + box[2]), int(box[1] + box[3])]})
             finally:
                 _free(one.value)
-        return out
+        return False if want else out
     finally:
         for x in reversed(holds):
             _free(x)

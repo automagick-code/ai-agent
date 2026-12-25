@@ -5,6 +5,7 @@ from __future__ import annotations
 import ctypes
 import os
 import struct
+import threading
 import zlib
 
 KEYS = {"enter": 13, "return": 13, "tab": 9, "esc": 27, "escape": 27, "space": 32, "backspace": 8, "delete": 46, "del": 46, "insert": 45, "home": 36, "end": 35, "pageup": 33, "pagedown": 34,
@@ -185,6 +186,22 @@ class Desktop:
             self.g.DeleteObject(picture)
             self.g.DeleteDC(there)
             self.u.ReleaseDC(None, screen)
+
+    def act(self, id_: int, control: dict, text: str | None = None) -> bool:
+        """Press it, or fill it in, through Windows itself (core/uia.py). On the side: a button that opens a question may not answer until that is closed."""
+        from . import uia
+        got: list = []
+
+        def work():
+            try:
+                got.append(uia.act(id_, control, text))
+            except (OSError, ValueError) as exc:
+                self.trouble = f"{type(exc).__name__}: {exc}"
+                got.append(False)
+        t = threading.Thread(target=work, daemon=True)
+        t.start()
+        t.join(6)
+        return got[0] if got else text is None        # still busy after pressing: it was pressed
 
     def controls(self, id_: int) -> list[dict]:
         """Buttons, fields, lists ... of a window. Some programs (games, own drawings) give none."""

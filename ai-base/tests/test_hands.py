@@ -58,6 +58,29 @@ class HandsTest(unittest.TestCase):
         self.h.do({"op": "click", "on": "3"})
         self.assertEqual(self.d.log, [("left", True, (135, 160)), ("left", False, (135, 160))])
 
+    def test_the_fastest_way_presses_without_the_mouse(self):
+        did = []
+        self.d.act = lambda w, c, text=None: did.append((c["name"], text)) or c["name"] != "Name"
+        h = hands.Hands(self.d, "c", sleep=lambda s: None, way="any")
+        h.do({"op": "look", "window": "notes"})
+        self.assertIn("without the mouse", h.do({"op": "click", "on": "Save"}))
+        self.assertEqual((did, self.d.log), ([("Save", None)], []))
+        h.do({"op": "type", "on": "name", "text": "a"})                         # this one can not be filled: mouse and keyboard
+        self.assertEqual((did[1:], self.d.log[-1]), ([("Name", "a"), ("Name", None)], "a"))
+        with self.assertRaises(ValueError):
+            h.do({"op": "type", "on": "code", "text": "a"})
+        self.d.esc = True
+        with self.assertRaises(hands.Stopped):
+            h.do({"op": "click", "on": "Save"})
+
+    def test_his_words_choose_the_way(self):
+        for text, way in (("rename the file on my computer", ""), ("open notepad using the mouse and keyboard", "hands"), ("do this on my computer using the mouse and keyboard like a human", "human"),
+                          ("type it like a person in the window", "human"), ("explain it like a human", ""), ("do it without the mouse", "any"), ("my mouse is broken, which one shall i buy", "")):
+            self.assertEqual(hands.heard("w", text), way, text)
+        self.assertEqual(hands.Hands(self.d, "w", way="human").way, "any")      # what he said last in this chat
+        self.assertEqual(hands.Hands(self.d, "new", way="human").way, "human")  # else the setting
+        hands._way.clear()
+
     def test_the_window_was_moved_since(self):
         self.h.do({"op": "look", "window": "notes"})
         self.d.rows[0]["rect"] = (200, 100, 600, 400)

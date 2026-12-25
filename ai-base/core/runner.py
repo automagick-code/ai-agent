@@ -79,7 +79,7 @@ class Runner:
             return self._undo(args)
         if name == "computer":
             self.access.hands = True              # it came as far as here: he allowed it
-            return hands.tool(args, self.access.chat_id)
+            return hands.tool(args, self.access.chat_id, self.access.opt("input.way"))
         if name == "timer":
             return timers.tool(self.base, args, self.access.chat_id, self.folder())
         if name == "note":

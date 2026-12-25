@@ -39,7 +39,7 @@ SPECS = [
           "file, and list the functions that really ran; name: only under this function; test: one test; args: for the "
           "script). name: function, Class.method, file.py:function or a web address.",
           "op", op="string", name="string", path="string", depth="integer", test="string", args="string"),
-    _spec("change", "write_file", "Create a text file, or replace a whole one. To change part of a file use edit_file. " + WHY, "path content", path="string", content="string", why="string"),
+    _spec("change", "write_file", "Create a text file, or replace a whole one. To change part of a file use edit_file. A program of more than about 250 lines: write the first part, then add the next ones with edit_file without old_text (it goes to the end), or make several files. " + WHY, "path content", path="string", content="string", why="string"),
     _spec("change", "edit_file", "Change part of a file: old_text (copied from the file, only one place) becomes new_text. "
           "To add something at the end of the file, such as a new function: leave old_text out. all true: every place where old_text stands. Shows the result and checks the syntax.",
           "path new_text", path="string", old_text="string", new_text="string", all="boolean", why="string"),
@@ -59,7 +59,7 @@ SPECS = [
     _spec("web", "web_search", "Search the web. One search at a time: the app spaces searches out, so one can take up to a minute. "
           "The answer always comes; never repeat a search to hurry it.", "query", query="string"),
     _spec("web", "web_fetch", "Read a web page.", "url", url="string"),
-    _spec("input", "computer", "Works with mouse and keyboard in any Windows program that has a window. Only for what no other tool can do (files, commands and web pages have their own). op: windows (list), look (window: its buttons, fields and lists, "
+    _spec("input", "computer", "Works in any Windows program that has a window. Files, commands and web pages have their own tools: take those, unless the user wants it done with mouse and keyboard or like a human. The app presses buttons in the way he chose, you only say which. op: windows (list), look (window: its buttons, fields and lists, "
           "each with a number), click / double / right (on: a number or name of the last look, or x and y), type (text, on; slow true: like a person), key (keys: ctrl+s, enter, f5), scroll (amount, minus = down), "
           "drag (on or x, y; to or to_x, to_y), see (question about how it looks; gives a place), wait (text, seconds), focus (window). window: a part of its title. Look again after something has changed.",
           "op", op="string", window="string", on="string", x="integer", y="integer", to="string", to_x="integer", to_y="integer", text="string", keys="string", amount="integer", slow="boolean", question="string", seconds="integer"),
@@ -138,6 +138,17 @@ def _there(access: Access, path: Path) -> Path:
     return path
 
 
+MOST_LINES = 250                                      # of a program in one go (agreed 12-25): longer ones come out with more faults
+
+
+def _long(path: Path, text: str) -> str:
+    """The file is saved in any case: sending it back would only make it write all of it again."""
+    lines = text.count("\n") + 1
+    if lines <= MOST_LINES or not re.search(r"\.(?:pyw?|[cm]?[jt]sx?|html?|css|rs|go|java|cs|c|cpp|h|php|rb|lua|ps1|sql)$", path.name, re.I):
+        return ""
+    return f"\n{lines} lines in one go is a lot. It is saved; look at it once more in parts before you go on, and next time write at most about {MOST_LINES} lines at once."
+
+
 def _save(path: Path, content: str) -> str:
     before = None
     if path.is_file():
@@ -193,7 +204,7 @@ def run(access: Access, name: str, args: dict) -> str:
                              "open with web_fetch.")
         path = access.writable(args["path"]) if ACTION.get(name) == "change" else access.resolve(args["path"])
         if name == "write_file":
-            return _save(path, str(args["content"]))
+            return _save(path, str(args["content"])) + _long(path, str(args["content"]))
         _there(access, path)
         if name == "list_folder":
             if path.is_file():

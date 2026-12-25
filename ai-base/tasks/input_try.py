@@ -29,7 +29,7 @@ def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -
     from core.desktop import Desktop
     file, rows, d = out / "saved.json", [], Desktop()
     hands.port_of[0] = app.server.status().get("port")
-    h, program = hands.Hands(d, "input-try"), start(file)
+    h, program = hands.Hands(d, "input-try", way=(use or {}).get("way", "hands")), start(file)
 
     def step(name: str, args, good) -> None:
         if stop():
@@ -41,7 +41,7 @@ def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -
         except Exception as exc:
             got, ok = f"{type(exc).__name__}: {exc}\n{traceback.format_exc()[-200:]}", False
         rows.append((ok, f"## {'ok' if ok else 'NOT RIGHT'}: {name} ({time.time() - t:.1f} s)\n{str(args)[:200] if not callable(args) else ''}\n```\n{str(got)[:2500]}\n```"))
-        (out / "summary.md").write_text(f"# Mouse and keyboard on this PC: {sum(r[0] for r in rows)} of {len(rows)} right\n\n" + "\n\n".join(r[1] for r in rows), encoding="utf-8")
+        (out / "summary.md").write_text(f"# Mouse and keyboard on this PC ({h.way}): {sum(r[0] for r in rows)} of {len(rows)} right\n\n" + "\n\n".join(r[1] for r in rows), encoding="utf-8")
 
     def picture():
         w = h.window("practice")
@@ -61,12 +61,12 @@ def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -
         step("list the windows", {"op": "windows"}, lambda g: "Practice window" in g)
         step("a picture", picture, lambda g: int(g.split()[0]) > 1000)
         step("look at the controls", lambda: h.do({"op": "look", "window": "practice"}) + ("\n" + d.trouble if d.trouble else ""), lambda g: "Save" in g and "Brings a dog" in g)
-        step("type into a field", {"op": "type", "on": "Guest name", "text": "Änne O'Hara, 3 + 4"}, lambda g: "Typed" in g)
-        step("choose from a list", {"op": "click", "on": "Tower"}, lambda g: "Click" in g)
-        step("tick a box", {"op": "click", "on": "Brings a dog"}, lambda g: "Click" in g)
-        step("two lines, like a person", {"op": "type", "on": "Remarks", "text": "late\nabout 9", "slow": True}, lambda g: "Typed" in g)
+        step("type into a field", {"op": "type", "on": "Guest name", "text": "Änne O'Hara, 3 + 4"}, lambda g: "Typed" in g or "Filled" in g)
+        step("choose from a list", {"op": "click", "on": "Tower"}, lambda g: "Click" in g or "Pressed" in g)
+        step("tick a box", {"op": "click", "on": "Brings a dog"}, lambda g: "Click" in g or "Pressed" in g)
+        step("two lines, like a person", {"op": "type", "on": "Remarks", "text": "late\nabout 9", "slow": True}, lambda g: "Typed" in g or "Filled" in g)
         step("tab and shift+tab", {"op": "key", "keys": "tab shift+tab"}, lambda g: "Pressed" in g)
-        step("see the red square and click it", red, lambda g: "Click" in g)
+        step("see the red square and click it", red, lambda g: "Click" in g or "Pressed" in g)
         step("save", {"op": "click", "on": "Save"}, lambda g: "saved" in g)
         step("what the window wrote", lambda: json.dumps(saved(file), ensure_ascii=False), lambda g: saved(file) == {"name": "Änne O'Hara, 3 + 4", "room": "Tower", "dog": True, "remarks": "late\r\nabout 9", "red": 1})
         step("the menu", lambda: h.do({"op": "click", "on": "File"}) + h.do({"op": "key", "keys": "down enter"}) + h.do({"op": "look"}), lambda g: "Hara" not in g and "'on'" not in g)

@@ -12,6 +12,7 @@ from pathlib import Path
 from . import desk_build as build
 from . import desk_say as say
 from . import desk_sort as sort
+from . import new_tests
 from .stack_check_words import installed, made_files
 
 CODE = re.compile(r"\.(?:pyw?|[cm]?[jt]sx?|html?|css|vue|svelte|rs|go|java|kt|cs|c|cc|cpp|h|hpp|php|rb|lua|ps1|psm1|bat|cmd|sh|sql)$|(?:^|/)(?:package\.json|pyproject\.toml|setup\.cfg|Cargo\.toml|go\.mod)$", re.I)
@@ -146,8 +147,9 @@ class Checks:
         self.commands: dict = {}      # command -> {"bad", "good": when, "slow", "cwd"}
         self.step = self.changed = 0
         self.refused, self.failed, self._prints = False, None, None
+        self.old, self.tried = "", ""  # the program before the first change (core/new_tests.py), and which new tests were tried on it
 
-    KEEP = ("jobs", "open", "then", "base", "last", "awaited", "green", "commands", "step", "changed", "refused", "failed")
+    KEEP = ("old", "tried", "jobs", "open", "then", "base", "last", "awaited", "green", "commands", "step", "changed", "refused", "failed")
 
     def state(self) -> dict:
         return json.loads(json.dumps({k: getattr(self, k) for k in self.KEEP}))
@@ -270,7 +272,20 @@ class Checks:
         except Exception as exc:                      # a fault in the check is no fault of the worker
             names.append(f"{NONE} ({type(exc).__name__})")
         real = [n for n in dict.fromkeys(names) if not n.startswith(NONE)]
-        return True, ", ".join(real or names[:1]) or WORD, ""
+        return True, ", ".join(real or names[:1]) or WORD, self._shown() if any(n.startswith("the tests") for n in real) else ""
+
+    def _shown(self) -> str:
+        """Do the new tests show the change? Said once for the same tests, never a reason to refuse."""
+        try:
+            now = {f: _parts_of(self.root / f) for f in build.files(self.root) if TEST.search(f) and f.endswith(".py")}
+            new = {f: names for f, parts in now.items() if (names := [n for n in parts if n != "*" and n not in (self.then or {}).get(f, {})])}
+            mark = hashlib.md5(repr(sorted((f, n, now[f][n]) for f, ns in new.items() for n in ns)).encode()).hexdigest()[:12] if new else ""
+            if not new or mark == self.tried or self.then is None:
+                return ""
+            self.tried = mark
+            return new_tests.look(self.root, self.old, list(now), new)
+        except Exception:                             # a check never stops the work
+            return ""
 
     def _with_below(self, id_: str) -> dict:
         """The job, with what was done in all the jobs under it."""
@@ -340,6 +355,7 @@ class Checks:
         return self._short(homes[0][1]) if homes else ""
 
     def _baseline(self) -> None:
+        self.old = new_tests.keep(self.root, [f for f in build.files(self.root) if not re.search(r"\.(?:pyc|log|tmp|lock)$", f)])
         self.then = {f: _parts_of(self.root / f) for f in [f for f in build.files(self.root) if TEST.search(f)][:500]}
         self.base = {"state": "unknown", "red": [], "part": False, "home": ""}      # stays so when something goes wrong now
         try:

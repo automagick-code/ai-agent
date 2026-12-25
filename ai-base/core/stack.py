@@ -22,6 +22,8 @@ RULES = ("How to work here: you always have ONE job, the app keeps your place an
          "- Look only at what THIS step needs; the other steps have their own turn.\n"
          "- Your chat is cleared from time to time. Nothing is lost: your place, the results and what you did are shown again.\n"
          "- A fault that stands in the way of your step belongs to the step: mend it. Do not weigh for long whether you may.\n"
+         "- Before you make a program or tool of your own for something other people do too (take a program apart, read or convert a kind of file, drive another program): look on the web how it is usually done and with which program, "
+         "then look whether that program is here. It is: use it. It is not: ask the user whether to get it, and say what you would do without it.\n"
          "- Your thinking is not kept, only what you say. When you find something out, say it in one sentence beside your next call: what it is and where.")
 
 
@@ -206,9 +208,17 @@ class Stack:
             if got and not got[0]:
                 return self.failed(node, got[1], str(got[2]), result)
             node["checked"] = got[1] if got else ""
+            self.note_too = str(got[2] or "") if got else ""
         self.shut(node, SKIPPED if found == NEEDLESS else DONE, result)
         self.missed = 0 if found == YES else self.missed
-        return f"Noted: step {mine} is {'not needed' if found == NEEDLESS else 'finished'}.\n{self.move_on(node)}"
+        return f"Noted: step {mine} is {'not needed' if found == NEEDLESS else 'finished'}.\n{self.also()}{self.move_on(node)}"
+
+    def also(self) -> str:
+        """What the check saw beside: said, never a reason to send back."""
+        text, self.note_too = getattr(self, "note_too", ""), ""
+        if text:
+            self.event(f"NOTE: {cut(text, 300)}")
+        return f"{text}\n" if text else ""
 
     def shut(self, node: dict, state: str, result: str) -> None:
         for k in self.kids(node):

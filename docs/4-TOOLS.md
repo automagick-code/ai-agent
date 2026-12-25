@@ -42,11 +42,11 @@ Short texts of the user, for all projects or for one, that go along with every n
 ## MCP: tools made by others (`core/mcp`)
 Servers are added on the tab MCP. Their tools ask by default. Descriptions that are too long are cut. NOT yet tried with a real server.
 
-## Coding rules agreed 12-25. PLANNED, each to be tested with and without
-1. A new test must fail on the old code first.
-2. No more than about 250 lines written in one go.
-3. Before making a tool of its own for something other people do too: look up how it is usually done and which program does it.
-They must not break anything and must not fail silently: when a rule stops something, the model and the user are told.
+## Coding rules (agreed and built 12-25)
+1. A new test must fail on the old program. The app keeps the program as it was before the first change. When a step closes and there are new tests, it runs them on that old program in a copy (`core/new_tests.py`). When ALL of them pass there too, it says so, once, with their names. It never refuses: a test may also guard what must stay.
+2. About 250 lines in one go at most. A longer program is saved all the same, and the answer says it was a lot and how to do it next time. Refusing would only make the model write it all again.
+3. Before making a tool of its own: look up how it is usually done and which program does it, look whether that is here, ask before getting it. A line in the rules every chat gets (`core/stack.py`).
+Tests with the real model: see 10.
 
 ## Later
 - Ways: a card holds a first way, a second way and how to see that it worked (example: Ghidra from the command line, again with a longer time limit, then by its window). When one fails the app takes the next.

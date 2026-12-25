@@ -14,7 +14,21 @@ OWN = re.compile(r"^Local Agent\b")
 DULL = {"Pane", "Group", "Custom", "Thumb", "Separator", "ScrollBar", "TitleBar", "Window", "Image"}
 MOST, WAIT = 120, .35
 _view: dict = {}                                      # chat -> {"id", "rect", "controls"}: what the numbers of the last look mean
+WAYS = ("any", "hands", "human")                      # the fastest that works / only mouse and keyboard / the same at a person's speed
+_way: dict = {}                                       # chat -> what he said there last
+_HUMAN = re.compile(r"\blike (?:a|an?other|any) (?:real |normal )?(?:human|person|man|woman)\b|\bhuman (?:mode|speed|like)\b|\bhuman-like\b", re.I)
+_HANDS = re.compile(r"\b(?:with|using|use|through|via|by) (?:only |just )?(?:the |my |your )?(?:mouse|keyboard|m/kb|kb/m)\b|\bmouse (?:and|&|\+|/) ?(?:the )?keyboard\b", re.I)
+_NOT = re.compile(r"\b(?:without|not|no|don'?t use|do not use|never use)\s+(?:\w+\s+){0,3}(?:mouse|keyboard|m/kb)\b|\bnot like (?:a|any) (?:human|person)\b", re.I)
 port_of = [None]                                      # the port of the loaded model, set by web/api_agent.py
+
+
+def heard(chat: str, text: str) -> str:
+    """His own words choose the way, for this chat until he says something else. The app reads them, the model is not asked."""
+    text = str(text or "")
+    way = "any" if _NOT.search(text) else "human" if _HUMAN.search(text) and (_HANDS.search(text) or re.search(r"\b(?:computer|pc|screen|window|program|click|type|open|mode)\b", text, re.I)) else "hands" if _HANDS.search(text) else ""
+    if way:
+        _way[chat] = way
+    return way
 
 
 class Stopped(ValueError):
@@ -37,8 +51,9 @@ def look_at(png: bytes, question: str) -> dict:
 
 
 class Hands:
-    def __init__(self, desk, chat: str = "", sleep=time.sleep, eyes=look_at) -> None:
+    def __init__(self, desk, chat: str = "", sleep=time.sleep, eyes=look_at, way: str = "hands") -> None:
         self.d, self.chat, self.sleep, self.eyes, self.at = desk, chat, sleep, eyes, None
+        self.way = _way.get(chat) or (way if way in WAYS else "any")
 
     # ---------- the user wins ----------
     def free(self) -> None:
@@ -50,12 +65,24 @@ class Hands:
     def go(self, x: int, y: int) -> None:
         """There in small steps: some programs miss a pointer that jumps."""
         a, b = self.d.cursor()
-        steps = max(1, min(25, int(((x - a) ** 2 + (y - b) ** 2) ** .5 // 40)))
+        far, human = ((x - a) ** 2 + (y - b) ** 2) ** .5, self.way == "human"
+        steps = max(1, min(60, int(far // 12))) if human else max(1, min(25, int(far // 40)))
         for n in range(1, steps + 1):
-            self.d.move(a + (x - a) * n // steps, b + (y - b) * n // steps)
+            part = n / steps
+            part = part * part * (3 - 2 * part) if human else part       # slow at the start and at the end, so that he can follow it
+            self.d.move(round(a + (x - a) * part), round(b + (y - b) * part))
             self.at = self.d.cursor()
-            self.sleep(.008)
+            self.sleep(.014 if human else .008)
             self.free()
+
+    def direct(self, w: dict, c: dict, text: str | None = None) -> bool:
+        """Pressed or filled in through Windows itself, without mouse and keyboard, also in a window that lies behind. False = this control can not do that: then the mouse."""
+        act = getattr(self.d, "act", None)
+        if self.way != "any" or not act or c.get("secret") or not c.get("on", True):
+            return False
+        self.at = None
+        self.free()
+        return act(w["id"], c, text)
 
     # ---------- which window, which control ----------
     def window(self, wish: str = "") -> dict:
@@ -174,6 +201,10 @@ class Hands:
 
     def click(self, args: dict, button: str = "left", times: int = 1) -> str:
         w = self.window(args.get("window"))
+        if button == "left" and times == 1 and args.get("on") not in (None, ""):
+            c = self.control(w, args["on"])
+            if self.direct(w, c):
+                return self.after(f"Pressed {c['type']} {c['name'] or c['value']!r} in {w['title'][:60]!r} directly, without the mouse.")
         self.front(w)
         x, y, name = self.spot(w, args)
         self.go(x, y)
@@ -233,10 +264,13 @@ class Hands:
             c = self.control(self.window(args.get("window")), args["on"])
             if c.get("secret"):
                 raise ValueError("That is a password box. Only the user types there.")
+            box = self.window(args.get("window"))
+            if not c.get("value") and c["type"] in ("Edit", "ComboBox", "Document") and self.direct(box, c, text):
+                return self.after(f"Filled {len(text)} characters into {c['type']} {c['name']!r} directly, without the keyboard.")
             self.click(args)
         w = self.window(args.get("window"))
         self.front(w)
-        done = self.write(text, w["id"], args.get("slow") is True)
+        done = self.write(text, w["id"], args.get("slow") is True or self.way == "human")
         return self.after(f"Typed {done} characters.")
 
     def write(self, text: str, id_: int, slow: bool = False) -> int:
@@ -302,9 +336,9 @@ class Hands:
 _desk = None
 
 
-def tool(args: dict, chat: str = "") -> str:
+def tool(args: dict, chat: str = "", way: str = "any") -> str:
     global _desk
     if _desk is None:
         from .desktop import Desktop
         _desk = Desktop()
-    return Hands(_desk, chat).do(args)
+    return Hands(_desk, chat, way=way).do(args)

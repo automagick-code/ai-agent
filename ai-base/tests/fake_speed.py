@@ -16,6 +16,9 @@ args = sys.argv[1:]
 if "--help" in args:
     sys.stdout.buffer.write(Path(os.environ["FAKE_HELP"]).read_bytes())
     sys.exit(0)
+if "--list-devices" in args:
+    print("Available devices:\n  CUDA0: Pretend RTX (12288 MiB, 11000 MiB free)")
+    sys.exit(0)
 if os.environ.get("FAKE_STARTS"):
     with open(os.environ["FAKE_STARTS"], "a") as f:
         f.write(" ".join(args) + "\n")

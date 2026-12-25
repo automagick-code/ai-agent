@@ -14,16 +14,19 @@ Typing can be slow and a little uneven, like a person (`slow`).
 - Password boxes and the app's own window are never touched.
 - It never acts in a window it was not told about, even when another one comes to the front.
 
-## Three ways, chosen by what he says. PLANNED (agreed 12-25)
-| He says | It uses |
-|---|---|
-| "do this on my computer" | the fastest that works: commands, then pressing buttons directly through Windows without the mouse, the mouse last |
-| "... with the mouse and keyboard" | only mouse and keyboard, at computer speed |
-| "... like a human" | mouse moving visibly, typing at a person's speed |
-A default for this stands in the settings. The human way is for watching along and for old programs that can not keep up. It is not built to get past websites that check for bots.
+## Three ways (agreed and built 12-25)
+| He says | Name | It does |
+|---|---|---|
+| nothing, or "without the mouse" | any | presses buttons, ticks boxes and fills empty fields through Windows itself, also in a window that lies behind; the mouse only where a program can not do that |
+| "with the mouse and keyboard" | hands | only mouse and keyboard, at computer speed |
+| "like a human", with the computer, a window or typing in the same message | human | the mouse moves slowly enough to watch, typing at a person's speed |
+The app reads his words itself (`hands.heard`); they count for that chat until he says something else. Without words the setting `input.way` counts (Settings, "Using programs with a window").
+Files, commands and web pages have their own faster tools; the model takes those unless he asks for the mouse.
+A filled field is read back; when the text is not there, it is typed instead. Password boxes stay refused in every way.
+The human way is for watching along and for old programs that can not keep up. It is not built to get past websites that check for bots.
 
 ## Results
-Practice window without a model: 13 of 13. Real model filling in a form: 4 of 5 (it took "the red square" for the red X).
+Practice window without a model: 13 of 13 in each of the three ways (12-25). Real model filling in a form: 4 of 5 (it took "the red square" for the red X).
 
 ## Later
 - Teaching: he does a task once, the app keeps which buttons and what was typed (never places on the screen, never passwords), the model makes a working plan with blanks out of it.

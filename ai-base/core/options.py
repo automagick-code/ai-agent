@@ -81,6 +81,11 @@ GROUPS = [
         _t("run.env", "Values every command gets", "One per line: NAME=value (\"environment variables\"). Some programs read their settings from there. Empty is fine.", "", True),
         _t("run.path", "Extra program folders", "One folder per line. Programs in them are found by their name alone, as if they were installed (\"PATH\").", "", True, ("folder",)),
     ]),
+    ("input", "Using programs with a window", [
+        _c("input.way", "How it works in other programs", "What counts when you say nothing about it. In a message you can always say \"with the mouse and keyboard\", \"like a human\" or \"without the mouse\"; that counts for the chat. "
+           "The fastest: buttons are pressed and boxes filled through Windows itself, the mouse only where that does not work. Like a human: slow enough to watch along, and for old programs that can not keep up.", "any",
+           ("any", "The fastest that works"), ("hands", "Mouse and keyboard only"), ("human", "Mouse and keyboard, like a human")),
+    ]),
     ("mcp", "MCP servers", [
         _n("mcp.seconds", "Time limit of a call", "How long a tool of an MCP server (tools made by others, tab MCP) may be silent. A server and a single tool can have their own limit there. "
            "A tool that reports progress may go on, up to the longest call.", 120, 1, 86400, "seconds"),

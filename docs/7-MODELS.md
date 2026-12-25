@@ -11,7 +11,8 @@ Tried 12-25 on Ornith 35B and Qwen4 35B: right, after two mends (.6 is 0.6; a te
 ## llama.cpp versions
 Side by side in `runtime/`. The App page looks for new ones, downloads them (checked by their fingerprint) and switches. Here: official b12774 (in use) and Unsloth b13683-mix-ca6b126 (since 12-25, starts, all saved settings work with it).
 When a model's page uses a flag the version in use does not have, a note says which version has it.
-PLANNED (agreed 12-25): the app chooses by itself, for each model, the version its settings need. Default the one in use; another one only when a setting needs it or a speed test showed it is faster; always shown, never silent; can be fixed by hand.
+Which version runs a model (`core/engine.py`, built 12-25): the one in use; another one that is here when a setting of this model needs it; or the one he chose for the model (Settings page, "llama.cpp version"). A speed test that finds another version faster switches it for that model only. What was chosen and why always stands on the Settings page and in the name of the loaded model.
+A version that does not use the graphics card is never chosen by itself. 12-25: Unsloth's download came without three files of NVIDIA, started without a complaint and ran on the processor only. The app now asks each version whether it sees the card, takes missing files from the other version, and says so when that does not help.
 
 ## Speed test (Settings page, part Speed)
 Runs by itself, one try after the other: plain automatic first, then where the experts of the model go, reading block size, guessing ahead, threads, other llama.cpp versions. Each is measured the same way (reading, thinking, code, plain text, tool calls), each kept only when clearly better. A crash or too little memory is only a failed try. Can be stopped and goes on later. Quick: about 10 minutes, full: about 50.
@@ -21,7 +22,8 @@ Nothing is changed by itself: button "Use the fastest settings from the speed te
 |---|---|
 | 12-21 quick, 32,000 | 34% faster than plain automatic |
 | 12-25 full, 100,000, q8_0 | 31% faster: reading in blocks of 2048, two tokens guessed ahead by the model's own helper layers. His settings before (guess repeated text) were 7% slower than plain automatic |
-Switched on 12-25. Old settings: archive, `settings/`.
+| 12-25 full, 100,000, again with both versions | 43% faster with the same settings and the model copied into main memory (`--load-mode none`). That one copy gave 3% the first time and 13% the second: not sure, and it takes 20 GB of the 32 GB. Not switched on |
+Switched on 12-25: the settings of the first full test. Old settings: archive, `settings/`.
 Guessing ahead pays only when enough guesses are right; how many differs by kind of text and is measured, there is no fixed number.
 
 ## How the server behaves (for whoever builds here)

@@ -34,6 +34,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     specs = toolkit.tools(settings, specs)
     job = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")
 
+    hands.heard(chat_id, job)
     appdb.open_db(app.base)
     projects.adopt(*access.roots, access.project)
     project = projects.OfChat(app.base, chat_id, access)
