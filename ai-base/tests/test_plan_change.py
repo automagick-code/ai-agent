@@ -31,6 +31,16 @@ class Change(unittest.TestCase):
         self.assertEqual(len(wrong), 2)
         self.assertIn("the plan has 1 to 4", wrong[0])
 
+    def test_another_name_is_no_new_start(self):
+        way = [cases.card("coding", "a script", "it runs")]
+        plan = cases.tried(cases.at("2.1"), "one", "two")
+        new, _ = ch.put_in(plan, {"changes": [{"do": "instead", "at": "2.1", "why": "another way", "cards": way}]})
+        self.assertEqual(new["goals"][1]["cards"][1]["tried"], ["one", "two"])
+        new["goals"][1]["cards"][1]["state"] = "not done"
+        same, wrong = ch.put_in(new, {"changes": [{"do": "instead", "at": "2.2", "why": "x", "cards": way}]})
+        self.assertIn("given up", wrong[0])
+        self.assertEqual(len(ch.put_in(new, {"changes": [{"do": "instead", "at": "2.2", "why": "x", "cards": [cases.card("choose", "which", "picked", who="he")]}]})[0]["goals"][1]["cards"]), 3)
+
     def test_parts_keep_their_order(self):
         c = [cases.card("coding", "x", "y")]
         new, wrong = ch.put_in(cases.at("4"), {"changes": [{"do": "fill", "at": "4", "why": "w", "cards": c}, *({"do": "new_goal", "at": "4", "goal": g, "why": "w", "cards": c} for g in ("map", "sound", "whole"))]})

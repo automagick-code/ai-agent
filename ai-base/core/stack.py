@@ -143,6 +143,8 @@ class Stack:
             self.go_to(self.add(0, text, "him"))
         else:
             self.here["said"].append(str(text).strip())
+            if self.walk and not self.here.get("pick"):
+                self.walk.said(str(text).strip())
             self.event(f"he says, at {self.number(self.here)}: {cut(text, 100)}")
 
     def click(self, id_: int) -> bool:
@@ -173,6 +175,7 @@ class Stack:
         return True
 
     news = ""
+    walk = None                                       # core/plan_walk.py: this job has a plan
 
     # ---------- the worker's tools ----------
     def tool(self, name: str, args: dict) -> str:
@@ -213,6 +216,8 @@ class Stack:
             self.note_too = str(got[2] or "") if got else ""
         self.shut(node, SKIPPED if found == NEEDLESS else DONE, result)
         self.missed = 0 if found == YES else self.missed
+        if self.walk:
+            self.walk.finished(node)
         return f"Noted: step {mine} is {'not needed' if found == NEEDLESS else 'finished'}.\n{self.also()}{self.move_on(node)}"
 
     def also(self) -> str:
@@ -237,6 +242,8 @@ class Stack:
     def move_on(self, node: dict) -> str:
         """The next one beside it, else those that were not done once more, else up."""
         up = self.get(node["parent"])
+        if self.walk and up and node.get("card"):
+            return self.walk.after(node)
         if not up and self.other():
             self.go_to(self.open_under(self.other()))
             return f"That job is complete. Another one was left open, go on with it.\n{self.brief()}"
@@ -322,6 +329,9 @@ class Stack:
 
     def trouble(self, node: dict, why: str, result: str) -> str:
         node["stuck"] += 1
+        planned = self.walk.failed(node, why) if self.walk else ""
+        if planned:
+            return planned
         self.event(f"STUCK at {self.number(node)}, {node['stuck']}. time: {cut(why, 120)}")
         if node["stuck"] >= STUCK:
             self.missed += node["opened_by"] != "check"      # mending one step three times is not three jobs

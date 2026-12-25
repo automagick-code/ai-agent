@@ -117,11 +117,11 @@ def play(port: int, name: str, out: Path, stop, use: dict, ask, make, known: str
             else:
                 count["failed"] += 1
                 card.setdefault("tried", []).append(came["result"][:300])
-                if len(card["tried"]) >= 4:
+                if len(card["tried"]) >= plan_change.TRIES:
                     count["given up"] += 1
                     card.update(state="not done", result=came["result"][:300])
-                    log("    APP: four times without success, the step is given up")
-                tell(f"Step {at} failed{' for the ' + str(len(card['tried'])) + '. time' if len(card['tried']) > 1 else ''}{', the app gave it up' if card['state'] == 'not done' else ''}: {came['result']}")
+                    log("    APP: tried often enough, it is given up")
+                tell(f"Step {at} failed{' for the ' + str(len(card['tried'])) + '. time' if len(card['tried']) > 1 else ''}: {came['result']}" + ("\n" + plan_change.GIVEN_UP.format(at=at, n=len(card["tried"])) if card["state"] == "not done" else ""))
                 if card["state"] == "open":
                     card["state"] = ""
             if count["steps"] in story["says"]:

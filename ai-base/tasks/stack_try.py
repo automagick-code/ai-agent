@@ -14,7 +14,7 @@ import shutil
 import time
 from pathlib import Path
 
-from core import change_where, desk_run, plan_cards, stack, stack_check, stack_kinds, today
+from core import change_where, desk_run, plan_cards, plan_walk, stack, stack_check, stack_kinds, today
 from core import find_text, record
 from tasks import fake_pc, long_jobs, long_look, playroom, worker
 
@@ -114,7 +114,8 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
     if use.get("plan"):                               # the planner first, then the app walks its plan
         from tasks import plan_try
         plan, _ = plan_try.make(port, job["say"], stop, think=int(use.get("think") or -1), log=log)
-        plan_cards.onto(s, plan)
+        ask = lambda system, text, shape: json.loads(plan_try.ask(port, [{"role": "system", "content": system}, {"role": "user", "content": text}], shape, 512, stop)["text"])      # noqa: E731
+        plan_walk.Walk(s, plan, ask, plan_try.KNOWN)
         r["plan"] = plan_cards.shown(plan)
         chat[-1]["content"] += f"\n\n{plan_cards.start(s)}"
     coming, said_all, opened = list(job.get("between", ())), [], None

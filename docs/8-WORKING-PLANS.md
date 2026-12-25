@@ -1,60 +1,66 @@
-# 8. The planner: goals, cards, steps, healing. DESIGN, nothing built
-His idea of 2026-12-25 10:15: project, road map, workflows, kinds of jobs and healing become ONE thing, the planner. "It's just a case of giving the model the guidance at the correct time." The project around it: 9. Marked (he) = his words, (C) = Claude's proposal, still to be agreed.
+# 8. The planner: goals, cards, steps, healing
+State 12-25 afternoon: works on paper with the real model, tested with made-up situations and stories. NOT in the real chat yet.
+His idea of 2026-12-25 10:15: project, road map, workflows, kinds of jobs and healing become ONE thing. "It's just a case of giving the model the guidance at the correct time." The project around it: 9.
 
 ## Four levels, one tree
 | Level | Example | Who makes it |
 |---|---|---|
-| Project | Reverse engineer programs | he |
-| Goal (he: top level step) | "Get Ghidra working", later "add MCP tools" | he, or the model proposes |
-| Card = a job of a known kind | Research, with its blanks filled in | he picks or says it, or the model picks |
-| Steps | read three pages, write notes | the card brings the first ones, the model adds |
-The place-keeper (3) already does the lower two. New: goals and cards on top, kept with the project and not with the chat.
+| Project | Taking programs apart | he |
+| Goal | "Everything is installed" | the planner, or he |
+| Card = a job of a known kind | Research, with its blanks filled in | the planner, or he |
+| Steps | read three pages, write notes | the worker, under the card (3) |
 
-## Cards (he: "a limited number of things you can do, that's gonna make your cards")
-A card has: a name, a few blanks with defaults, its fixed steps, what it hands on, how one sees that it worked, what to do when it does not.
-| Card (C) | Blanks | Its fixed steps begin with |
-|---|---|---|
-| Research | about, pages, what comes out, what it is for | what do we know already in this project? |
-| Choose | options, what counts | are there two real options? Ends with: show him, wait |
-| Get ready | what, for what | is it here already? Then: install after his yes, check that it starts, learn its commands |
-| Work out the way | program, a small example | try on one small thing, write down what worked as a card of its own |
-| Make or change | what, where, right when | does it exist already, here or as a program? |
-| Fix | what is wrong, how to see it | see it fail first |
-| Run on many | what, on which files | one first, look, then all |
-| Keep watch | what, when, tell me when | uses the timers |
-The first step of each card is the "do we need this at all" check, so nobody has to remember it (he: no tool when one exists, no double work).
-Blanks can be filled in on a form or by talking; both make the same card. What he does not say gets the default, and the card shows it.
+## Cards (`core/plan_cards.py`)
+look (understand something here), research (the web), choose, get_ready, coding, write, run (do it with many things), workflow (find a way once), use (use a workflow on one more thing), timer. Each has blanks, "complete when", and fixed advice that the app adds when the step is open.
+- choose has "who": he picks (the app waits for him, always) or the model does.
+- His yes before installing, buying, sending or deleting is asked by the app. It is no card.
+- The planner asks him nothing. What a card can find out, a card finds out; what only he can say is a card choose where it is needed.
+
+## A new plan
+The model first lists what he asked for and what kind of thing each gives (an answer, a text, something made, something done), then the goals, each with the numbers it covers. The app checks two things by counting: everything asked has a goal, and not only cards that find out. If not, the plan goes back once with the exact words of what is missing.
+A part nobody can know yet is a goal with "later" and gets its steps when its turn comes.
+
+## A plan that is under way (`core/plan_change.py`)
+The planner sees the plan (what is done far back only as one line; what comes later only as titles) and WHAT HAPPENED. It answers with changes by number, never with the whole plan: add before, add after, instead, again, drop, new goal, fill. The app puts them in.
+- What is done is never thrown away. A wrong number loses nothing: it goes to the nearest place.
+- NOTES FOR LATER STEPS: facts a later step needs are pinned to that step. Without this it noticed "save files of version 2 are encrypted" at step 27 and forgot it before step 31.
+- Workflows that exist are listed with their steps, so that they are used and not planned again.
+- When every step is done the planner looks once more through everything he asked for, also what he said on the way.
 
 ## Healing, three sizes
-1. The command was wrong: the command desk mends it (exists, 4).
-2. The step does not work: a fresh question with an empty chat: another way, look it up, smaller pieces, something first, ask him.
-3. The plan is wrong: the steps that are left are rewritten; what is done stays.
-What helped is kept: first for this project; for the card itself when it helped in a second project. He sees each change and can take it back.
+1. The command was wrong: the command desk mends it (4).
+2. The step does not work: the planner gets the real error text and what was tried: something first, another way, pieces, the choice it stands on once more, or ask him.
+3. The plan or the workflow is wrong: the later steps change, or the workflow learns it for the next time.
+The app gives a step up after four tries. His FIX IT idea: a "fix it" is a step of its own that looks for the cause; what helped is kept.
 
-## Locks (he: "maybe like lock steps")
-(C) A lock stands on few steps only: his yes (install, money, choosing), or a real check (the program starts, the file is there). Everything else goes on with the model's word. An earlier design that locked every step made the model worse: 10 of 15 against 14 of 15 alone.
+## How it is tested: on paper, no tool runs (his idea, 12-25 12:33 and 12:38)
+| Test | What | Inbox |
+|---|---|---|
+| Requests | 22 requests as he writes them | part "plan", only names of `tasks/plan_try.py` |
+| Situations | 18 half-done plans and one piece of news, about 13 s each | only ["cases"], `tasks/plan_cases.py` |
+| Stories | a whole job: the same model plays the PC and knows a hidden truth the planner does not know | only ["story_apart"] or ["story_game"], `tasks/plan_story.py` |
+| Pretend programs | real files, made-up programs that fail on purpose, the real place-keeper | part "stack", only ["fake_mp3", "fake_apart", "fake_labels"], use {"plan": true} |
+All with use {"think": 512}.
+
+## Measured 12-25
+- Thinking limit: 512 is as good as 1024 and twice as fast; without a limit it goes round in circles for 80 s; without thinking the plans are poor.
+- The form of the answer must stand in the prompt. Before that the thinking was right and the answer half empty: situations went from 10 of 13 to 14 of 18 always right, and to all right in the last single runs after the notes and the rules for questions and big goals.
+- First story: 30 steps, 10 of them failed, all healed, everything ended. It found by itself: Java 25 missing, the old Java still in front, where the new one is, a .NET program needs another tool, a packed one must be unpacked first. Weak: it planned the same steps for each program again instead of using its workflow, and the last common report was lost by a wrong number. Both mended after it.
 
 ## What earlier tries taught
-| What was seen | So |
-|---|---|
-| Picking from a short list goes well: 119 of 136 with 8 choices, 129 of 136 when choices that overlap were merged | few cards, clearly different |
-| Keywords choose wrong about half the time on tricky messages | the model picks, words only help |
-| The line "what the app does after this step" took one moment from 9 of 10 to 10 of 10 | keep it in every step |
-| It planned anew after every step, the same research 9 times | plan once, change only when something shows it is wrong |
-| It asked the same question 24 times | at most two questions, then work |
-| The planner asked what one sees by opening the files | looking is no step and no question |
-| Tests made up by the model were believed; a wrong check is worse than none | only real checks |
-| A page with 30 pieces was chaotic for him | about 8 cards, plain sentences |
+- Picking from a short list goes well when the choices do not overlap; keywords alone choose wrong half the time.
+- Plan once, change only when something shows it is wrong. It once planned anew after every step and did the same research 9 times.
+- Tests made up by the model were believed; a wrong check is worse than none.
+- Locking every step made the model worse (10 of 15 against 14 of 15 alone). Between the steps strict, inside a step free.
+- A page with 30 pieces was chaotic for him: few cards, plain sentences.
 
 ## Decided by him 12-25 11:43
-- After a step it goes on by itself; each step has a switch he can click: green = go, red = wait.
-- Which cards there are matters less than HOW a plan is started, how the model and the app pick cards, and where things nest. Start with the known cards, try jobs, build as we go.
-- A card "coding" with its own steps and checks; a card "make a workflow"; a timer you can put a workflow in.
-- Planning starts by his words ("plan", "research"), or by hand in the page. A planner role with its own prompt; or the app adds steps to a job without telling the model. To be found out by trying.
-- Several projects can be active at the same time ("how to ghidra" and "rebuild program X"). Plans and workflows of a project stand in its folder.
-- The way: give it examples, let it plan, READ WHAT IT THOUGHT, look at the steps it made, then let it follow them, then put in the healing. Claude reviews the plans. The big Ghidra job comes after that.
+- After a step it goes on by itself; each step has a switch: green = go, red = wait.
+- A card can be filled in on a form or by talking; both make the same card. A workflow can be put in a timer.
+- What helped in healing is kept for this project first; for the card itself when it helped in a second project. He sees it and can take it back.
+- Planning starts by his words ("plan", "research") or by hand in the page. Several projects can be active at once. Plans and workflows stand in the project's folder.
+- The way: let it plan, READ WHAT IT THOUGHT, look at the steps, then let it follow them, then healing. The big Ghidra job comes after that.
 
-## Where it stands
-`core/plan_cards.py` (cards, the planner's prompt, two examples) and `tasks/plan_try.py` (21 requests as he writes them; nothing is run). Inbox: `{"do":"compose","set":"lang","part":"plan"}`. Nothing of it is in the real chat.
-Order: 1. plans on paper, until they are good. 2. The place-keeper takes such a plan and walks it, in tests. 3. Healing. 4. Projects that last, and the page. 5. Ghidra for real.
+## Next
+1. Stories until they end well. 2. The place-keeper with the planner in it, on the pretend programs. 3. The real chat, projects that last, the page. 4. Ghidra for real.
 STOP RULE: the Ghidra practice, `school` and `till`, with and without a plan. No better: out again.

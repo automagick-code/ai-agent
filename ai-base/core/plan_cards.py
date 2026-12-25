@@ -124,19 +124,6 @@ def words(card: dict) -> str:
     return f"{'Research: ' if card['card'] == 'research' else ''}{card['title']}. {blanks}. Complete when: {card['done_when']}{know}"
 
 
-def onto(s, plan: dict) -> None:
-    """The plan becomes the steps under the open job of the place-keeper (core/stack.py), in its order. From then on the app walks it."""
-    top = s.here
-    top["planned"], top["rules"] = True, list(plan.get("rules") or [])
-    for g in plan.get("goals") or []:
-        cards = g.get("cards") or []
-        up = top if len(cards) == 1 else s.add(top["id"], g["goal"], "steps", card="goal" if cards else "later", waits_for=g.get("later") or "")
-        for c in cards:
-            s.add(up["id"], words(c), "steps", card=c["card"], pick=picks(c), done_when=c["done_when"])
-    s.event(f"PLAN: {len(plan.get('goals') or [])} goals")
-    s.go_to(s.open_under(top))
-
-
 def start(s) -> str:
     rules = "".join(f"\n- {x}" for x in s.path()[0].get("rules") or ())
     return "[The app] A plan is made for this. You get its steps one at a time." + (f" This holds in every step:{rules}" if rules else "") + f"\n{s.brief()}"

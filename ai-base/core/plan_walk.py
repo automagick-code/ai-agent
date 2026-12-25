@@ -1,0 +1,146 @@
+"""THE PLANNER AT WORK: a plan and the place-keeper (core/stack.py) are one tree. The app walks it; the planner is asked only at five moments: a step is finished, a step does not work, he says something, a goal that was left open has its turn, everything is done.
+It answers with changes (core/plan_change.py), they are put in here. ask(system, text, shape) -> dict: one question to the model with an empty chat, short thinking. Without an answer the work simply goes on as planned."""
+from __future__ import annotations
+
+from . import plan_cards as pc
+from . import plan_change as change
+from . import stack as st
+
+TO = {"": st.WAITING, "open": st.OPEN, "done": st.DONE, "not done": st.MISSED, "dropped": st.SKIPPED}
+BACK = {v: k for k, v in TO.items()}
+
+
+class Walk:
+    def __init__(self, s, plan: dict, ask, known: str = "") -> None:
+        self.s, self.plan, self.ask, self.known, self.looked, self.calls = s, plan, ask, known, False, 0
+        self.top = s.here["id"]
+        s.here.update(planned=True, rules=list(plan.get("rules") or []))
+        s.walk = self
+        self.sync()
+        s.go_to(s.open_under(s.get(self.top)))
+
+    # ---------- the plan and the tree are one ----------
+    def sync(self) -> None:
+        """New goals and cards get their nodes, dropped ones are closed, the order is that of the plan. What the worker made under a card stays."""
+        s, order = self.s, {}
+        for g in self.plan["goals"]:
+            up = s.get(g.get("node")) or s.add(self.top, g["goal"], "steps", card="goal")
+            g["node"] = up["id"]
+            up.update(card="goal" if g.get("cards") else "later", waits_for=g.get("later") or "")
+            order[up["id"]] = len(order)
+            if g.get("state") == "dropped" and up["state"] != st.SKIPPED:
+                s.shut(up, st.SKIPPED, "not needed any more")
+            for c in g.get("cards") or []:
+                node = s.get(c.get("node"))
+                fresh = node is None
+                if fresh:
+                    node = s.add(up["id"], "", "steps")
+                    c["node"] = node["id"]
+                order[node["id"]] = len(order)
+                node.update(what=pc.words(c), card=c["card"], pick=pc.picks(c), done_when=c["done_when"])
+                want = TO[c.get("state") or ""]
+                if want == st.WAITING and node["state"] not in (st.WAITING, st.OPEN):      # once more
+                    node.update(state=st.WAITING, result="", stuck=0, fails={}, said=[])
+                elif want in (st.SKIPPED, st.MISSED) and node["state"] in (st.WAITING, st.OPEN):
+                    s.shut(node, want, c.get("result") or "")
+            if g.get("state") != "dropped" and any(s.get(c["node"])["state"] in (st.WAITING, st.OPEN) for c in g.get("cards") or []) and up["state"] not in (st.WAITING, st.OPEN):
+                up["state"] = st.WAITING
+        s.nodes.sort(key=lambda n: order.get(n["id"], n["id"]))
+
+    def read(self) -> None:
+        """How the steps stand now, into the plan."""
+        for g in self.plan["goals"]:
+            for c in g.get("cards") or []:
+                node = self.s.get(c["node"])
+                c["state"] = BACK.get(node["state"], "")
+                if node["result"]:
+                    c["result"] = node["result"]
+            up = self.s.get(g["node"])
+            if g.get("cards") and g.get("state") != "dropped":
+                g["state"] = "done" if up["state"] in (st.DONE, st.MISSED, st.SKIPPED) else ""
+                g["result"] = up["result"]
+
+    def card(self, node: dict | None):
+        """The card a step belongs to: itself, or the one above it."""
+        for up in reversed(self.s.path(node) if node else []):
+            for n, g in enumerate(self.plan["goals"], 1):
+                for m, c in enumerate(g.get("cards") or [], 1):
+                    if c.get("node") == up["id"]:
+                        return f"{n}.{m}", c
+        return None
+
+    # ---------- the five moments ----------
+    def tell(self, happened: str) -> dict | None:
+        self.read()
+        self.calls += 1
+        text = f"THE PLAN AS IT STANDS\n{change.view(self.plan)}\n\nWHAT HAPPENED\n{happened}"
+        try:
+            said = self.ask(change.system(self.known), text, change.shape())
+            new, wrong = change.put_in(self.plan, said)
+        except (OSError, ValueError, KeyError, TypeError) as exc:      # no plan is worth stopping the work
+            self.s.event(f"PLANNER: no answer ({type(exc).__name__}: {exc})")
+            return None
+        self.plan = new
+        self.s.event("PLANNER: " + change.shown(said) + (f"\nCOULD NOT PUT IN: {wrong}" if wrong else ""))
+        self.sync()
+        return said
+
+    def finished(self, node: dict) -> None:
+        """A card was closed by the worker, the app's checks were fine."""
+        at = self.card(node)
+        if at and at[1]["node"] == node["id"] and node["state"] in (st.DONE, st.SKIPPED):
+            self.tell(f"Step {at[0]} is finished{'' if node['state'] == st.DONE else ', it was not needed'}. Result: {node['result']}")
+
+    def failed(self, node: dict, why: str) -> str:
+        """A step does not work after the worker's own tries. "" = the worker goes on as usual, else what it is told."""
+        at = self.card(node)
+        if not at or at[1]["node"] != node["id"] and not (node["opened_by"] == "check" and at[1]["node"] == node["parent"]):
+            return ""                                 # a piece the worker made itself: that is its own business
+        number, card = at
+        card.setdefault("tried", []).append(st.cut(" ".join(why.split()), 300))
+        n, over = len(card["tried"]), len(card["tried"]) >= change.TRIES
+        if over:
+            card["result"] = st.cut(" ".join(why.split()), 300)
+            self.s.shut(self.s.get(card["node"]), st.MISSED, card["result"])
+        said = self.tell(f"Step {number} failed{f' for the {n}. time' if n > 1 else ''}: {why}" + ("\n" + change.GIVEN_UP.format(at=number, n=n) if over else ""))
+        now = self.s.get(card["node"])
+        if not over and not (said and said["changes"]) and now["state"] == st.OPEN:
+            return ""
+        self.s.go_to(self.s.open_under(self.s.get(self.top))) if self.waiting() else None
+        return f"Noted: that way does not work. The plan was changed: {said['means'] if said else 'this step is given up.'}\n{self.s.brief() if self.waiting() else self.after(None)}"
+
+    def said(self, text: str) -> None:
+        """He said something in the middle: the planner looks whether it changes the plan. The worker sees his words too and answers him."""
+        said = self.tell(f"The user says: \"{text}\"")
+        if said and said["changes"] and self.s.here["state"] not in (st.WAITING, st.OPEN) and self.waiting():
+            self.s.go_to(self.s.open_under(self.s.get(self.top)))
+
+    def waiting(self) -> bool:
+        return any(k["state"] in (st.WAITING, st.OPEN) for k in self.s.kids(self.s.get(self.top)))
+
+    def after(self, node: dict | None) -> str:
+        """A step of the plan is closed: the next place, in the order of the plan. Goals are closed by the app, nobody has to say it twice."""
+        s, top = self.s, self.s.get(self.top)
+        while True:
+            for g in s.kids(top):
+                cards = s.kids(g)
+                if cards and g["state"] in (st.WAITING, st.OPEN) and all(c["state"] not in (st.WAITING, st.OPEN) for c in cards):
+                    s.shut(g, st.DONE, st.cut("; ".join(c["result"] for c in cards if c["state"] == st.DONE and c["result"])[-st.RESULT:], st.RESULT) or "done")
+            nxt = next((g for g in s.kids(top) if g["state"] in (st.WAITING, st.OPEN)), None)
+            if nxt is None and not self.looked:
+                self.looked = True
+                self.tell(change.LAST)
+                if self.waiting():
+                    continue
+            if nxt is None:
+                s.go_to(top)
+                return s.brief()
+            if not s.kids(nxt):                       # it was left open until now
+                goal = next((n, g) for n, g in enumerate(self.plan["goals"], 1) if g["node"] == nxt["id"])
+                if not nxt.get("asked_for_steps"):
+                    nxt["asked_for_steps"] = True
+                    self.tell(f"It is the turn of goal {goal[0]}, it was left open until now ({goal[1].get('later')}). Give it its steps.")
+                    if s.kids(nxt) or s.get(nxt["id"])["state"] not in (st.WAITING, st.OPEN):
+                        continue
+            s.go_to(s.open_under(nxt))
+            return s.brief()

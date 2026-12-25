@@ -54,6 +54,9 @@ def shape() -> dict:
     return thing(means=line, wishes={"type": "array", "items": line, "maxItems": 6}, notes={"type": "array", "items": thing(at=at, note=line), "maxItems": 8}, changes={"type": "array", "items": {"anyOf": ways}, "maxItems": 10})
 
 
+TRIES = 4                                             # so often one thing may fail, however its cards are called
+GIVEN_UP = ("Step {at} was tried {n} times in all, each try is listed under it, and none worked. The app gives it up: no other way for it now. Say what becomes of the rest: drop only the steps that can not be done without it, everything else goes on. "
+            "Can he decide something that would help (another program, leaving it out, doing one thing by hand)? Then a card choose for him in its place (instead), with what he can choose from.")
 LAST = "Every step of the plan is done. Before he is told so: go through what he asked for, one by one, also what he said later. Is something of it not there in the results? Then add what is missing. Is all of it there: no changes, and in \"means\" what he has now."
 SIGN = {"done": "done", "not done": "NOT DONE", "open": "<== HERE", "dropped": "not needed"}
 
@@ -114,6 +117,10 @@ def put_in(plan: dict, said: dict) -> tuple[dict, list[str]]:
             g, card = new["goals"][min(int(x["at"].split(".")[0]) or 1, len(new["goals"])) - 1], None
         (card if card is not None else g).setdefault("know", []).append(x["note"])
     made: list = []
+    for c, g, card in todo:                           # a new card in the place of one that failed carries on its tries, or it goes round for ever (story of 12-25: 3.4 to 3.9, two ways in turn)
+        if c["do"] == "instead" and card is not None and card.get("tried"):
+            for x in c["cards"]:
+                x["tried"] = list(card["tried"])
     replaced = {c["at"] for c, _, card in todo if c["do"] == "instead" and card is not None}
     for c, g, card in todo:
         do, fresh = c["do"], [{**x, "know": [c["why"]]} for x in c.get("cards") or []]
@@ -152,6 +159,9 @@ def put_in(plan: dict, said: dict) -> tuple[dict, list[str]]:
             elif do == "add_after":
                 cards[place + 1:place + 1] = fresh
             elif do == "instead":
+                if card.get("state") == "not done" and not any(pc.picks(x) for x in fresh):
+                    wrong.append(f"instead at {c['at']}: this was tried {len(card.get('tried') or [])} times and is given up. Only a card choose for him, or go on without it")
+                    continue
                 if card.get("state") == "done":
                     pass                              # what is done stays, the new ones come after it
                 else:
