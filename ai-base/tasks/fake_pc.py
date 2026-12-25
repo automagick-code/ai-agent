@@ -39,8 +39,15 @@ class World:
         command = str(args.get("command") or "")
         if name != "run_command" or not self.ours(command):
             return self.real(name, args)
-        rule = self.rule(command)
-        if rule:
+        inner = re.match(r"""\s*powershell(?:\.exe)?\s+(?:-\w+\s+)*?-c(?:ommand)?\s+["'](.*)["']\s*$""", command, re.I | re.S)
+        command = inner[1] if inner else command
+        rule, asks = self.rule(command), re.match(r"\s*(?:where(?:\.exe)?|(?:Get-Command|gcm)(?:\s+-Name)?)\s+['\"]?([\w.*-]+)", command, re.I)
+        if re.match(r"\W*winget(?:\.exe)?\s+(?:--version|-v|--info)\b", command, re.I):
+            got = "v1.12.420"
+        elif asks and (word := asks[1].split(".")[0].strip("*").lower()):
+            here = word in self.has | {"winget", "python", "powershell"}
+            got = f"C:\\Program Files\\{word}\\{word}.exe" if here else Bad(f"INFO: Could not find files for the given pattern(s). ({word})")
+        elif rule:
             n = self.seen[rule[0]] = self.seen.get(rule[0], 0) + 1
             got = rule[1][min(n, len(rule[1])) - 1]
             got = got(self, command) if callable(got) else got

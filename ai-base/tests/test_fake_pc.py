@@ -22,6 +22,9 @@ class FakePc(unittest.TestCase):
     def test_the_download_dies_once_then_it_converts(self):
         w = self.world("fake_mp3")
         self.assertIn("not recognized", self.run_(w, "ffmpeg -version"))
+        self.assertIn("v1.12", self.run_(w, "winget --version"))
+        self.assertIn("Could not find", self.run_(w, "where.exe ffmpeg"))
+        self.assertIn("8.0.1", self.run_(w, 'powershell -NoProfile -Command "winget show ffmpeg"'))
         self.assertIn("terminated abnormally", self.run_(w, "winget install Gyan.FFmpeg"))
         self.assertIn("Successfully", self.run_(w, "winget install Gyan.FFmpeg"))
         self.assertIn("8.0.1", self.run_(w, "ffmpeg -version"))
