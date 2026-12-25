@@ -118,7 +118,7 @@ class Chat(unittest.TestCase):
         self.assertIn("The user has your answer. Now go on.", str([m["content"] for m in last]))
         self.assertIn('The user said here: "the blue one', str([m["content"] for m in last]))
         self.assertEqual(self.state().number(self.state().here), "2")      # the message moved nothing
-        self.assertEqual(self.state().get(2)["said"], ["the blue one"])    # without the note about the clock
+        self.assertEqual(self.state().get(2)["said"], ["the blue one [you answered: Good, blue.]"])    # without the note about the clock
         self.assertEqual(self.plan()["now"], 3)
 
     def test_a_message_while_it_works(self):
