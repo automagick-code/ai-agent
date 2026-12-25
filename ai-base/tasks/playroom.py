@@ -22,7 +22,7 @@ def put(root: Path, files: dict) -> None:
     for name, text in files.items():
         path = Path(root) / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        path.write_bytes(text) if isinstance(text, bytes) else path.write_text(text, encoding="utf-8")
 
 
 def folder(files: dict) -> Path:

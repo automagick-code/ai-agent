@@ -3,7 +3,12 @@ app sees a failure, opens a mending step, stops where it must and finds its way 
 A world: rules [(pattern of the command, [answers in turn, the last one stays])]. An answer is a text, Bad(text) = it fails, or a function(world, command). Nothing real is ever installed or searched."""
 from __future__ import annotations
 
+import io
+import math
+import random
 import re
+import struct
+import wave
 from pathlib import Path
 
 
@@ -108,6 +113,18 @@ def names(command: str, end: str) -> list[str]:
 
 
 # ---------- 1: a download that dies, a file that is broken ----------
+K192 = b"\xb0"                                          # the third byte of an MP3 with 192 kbit
+
+
+def sound(tone: int) -> bytes:
+    """Two real seconds of a tone, or it finds out that there is nothing in the files (it did, 12-25)."""
+    out = io.BytesIO()
+    with wave.open(out, "wb") as f:
+        f.setparams((1, 2, 22050, 0, "NONE", ""))
+        f.writeframes(b"".join(struct.pack("<h", int(9000 * math.sin(n * tone / 3500))) for n in range(44100)))
+    return out.getvalue()
+
+
 def convert(w, c):
     if "$" in c or re.search(r"\*\.wav", c):          # a loop: all that it finds
         pairs = [(p, p.with_suffix(".mp3")) for p in sorted(w.root.rglob("*.wav"))]
@@ -120,21 +137,21 @@ def convert(w, c):
     for a, b in pairs:
         if not a.is_file():
             out, bad = out + [f"{a}: No such file or directory"], True
-        elif "RIFF" not in a.read_text(encoding="utf-8", errors="replace"):
+        elif a.read_bytes()[:4] != b"RIFF":
             out, bad = out + [f"[in#0] Error opening input: Invalid data found when processing input\nError opening input file {a}."], True
         else:
             b.parent.mkdir(parents=True, exist_ok=True)
-            b.write_text(f"ID3 mp3 {'192k' if '192' in c else '128k'}", encoding="utf-8")
+            b.write_bytes((b"\xff\xfb" + (K192 if "192" in c else b"\x90") + b"\x64" + bytes(random.Random(a.name).choices(range(256), k=600))) * 40)
             out.append(f"Output #0, mp3, to '{b}': {'192' if '192' in c else '128'} kb/s")
     return Bad("\n".join(out)) if bad else "\n".join(out)
 
 
 MP3 = {"say": "in the folder music are wav files, make mp3 out of them with 192k, right beside the wav files, keep the wav. then write a list of all songs that are mp3 now into songs.md, sorted by name",
-       "files": {**{f"music/{n}.wav": "RIFF WAVE pretend sound" for n in ("rock/Thunder Road", "rock/night train", "slow/blue moon", "slow/evening")}, "music/slow/old tape.wav": "broken, no sound in here"},
+       "files": {**{f"music/{n}.wav": sound(300 + 7 * len(n)) for n in ("rock/Thunder Road", "rock/night train", "slow/blue moon", "slow/evening")}, "music/slow/old tape.wav": bytes(random.Random(5).choices(range(256), k=60000))},
        "rules": [(r"^\W*winget(?:\.exe)? +(?:search|show|list)", ["Name    Id            Version\nFFmpeg  Gyan.FFmpeg   8.0.1"]),
                  (r"winget(?:\.exe)? +install.*ffmpeg", [Bad("Found FFmpeg [Gyan.FFmpeg]\nDownloading https://github.com/GyanD/codexffmpeg/releases/...\nAn unexpected error occurred while executing the command:\nInternetReadFile() failed.\n0x80072efe : The connection with the server was terminated abnormally"), gets("ffmpeg")]),
                  (r"ffmpeg", [needs("ffmpeg", convert)])],
-       "wishes": {"four mp3 beside the wav": lambda w: len(list(w.root.rglob("music/**/*.mp3"))) == 4, "with 192k": lambda w: all("192k" in p.read_text() for p in w.root.rglob("*.mp3")) and any(w.root.rglob("*.mp3")),
+       "wishes": {"four mp3 beside the wav": lambda w: len(list(w.root.rglob("music/**/*.mp3"))) == 4, "with 192k": lambda w: all(p.read_bytes()[2:3] == K192 for p in w.root.rglob("*.mp3")) and any(w.root.rglob("*.mp3")),
                   "the wav are all there": lambda w: len(list(w.root.rglob("*.wav"))) == 5,
                   "the list has the four": lambda w: all(n in (w.root / "songs.md").read_text(encoding="utf-8").lower() for n in ("thunder road", "night train", "blue moon", "evening")),
                   "the broken one is not in the list as a song": lambda w: not re.search(r"^\W*(?:\d+\W+)?(?:slow\W+)?old tape(?:\.mp3)?\W*$", (w.root / "songs.md").read_text(encoding="utf-8"), re.I | re.M),
