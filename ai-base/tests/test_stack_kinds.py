@@ -13,7 +13,7 @@ class Kinds(unittest.TestCase):
 
     def test_the_count(self):
         n = {"id": 4, "what": "research java versions", "log": ["call 1: looked at https://a.b/c", "call 2: looked at https://a.b/c"]}
-        self.assertIn("research-4.md", k.how(n))
+        self.assertIn("research/notes-4.md", k.how(n))
         self.assertIn("Only 1 page opened", k.short(n))
         self.assertEqual(k.short(n), "")               # said once, never again
 
@@ -23,6 +23,14 @@ class Kinds(unittest.TestCase):
         self.assertIn("30 minutes", k.how(n, 25, 30))
         self.assertIn("Only 9 pages opened", k.short(n, 25))
         self.assertEqual(k.how({"id": 1, "what": "write a page"}, 25, 30), "")
+
+
+    def test_what_he_says_in_the_message_counts(self):
+        n = {"id": 4, "what": "do research on java, read 25 pages, at most 90 minutes", "log": ["looked at https://a.b/1"] * 3}
+        self.assertIn("about 25 different", k.how(n))
+        self.assertIn("take 90 minutes", k.how(n))
+        self.assertIn("about 25 are wanted", k.short(n))
+        self.assertEqual(k.how(n, rules="Mine: {pages} {odd}"), "Mine: 25 {odd}")
 
     def test_the_time_is_said_once_and_a_night_does_not_count(self):
         n, now = {"id": 4, "what": "research java versions"}, [1000.0]

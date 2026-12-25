@@ -6,9 +6,9 @@ from pathlib import Path
 
 from . import held, important, mine, options, places
 
-ACTIONS = ("read", "change", "delete", "run", "web")
+ACTIONS = ("read", "change", "delete", "run", "web", "input")
 MODES = ("allow", "ask", "off")
-DEFAULTS = {a: "allow" for a in ACTIONS}        # whole groups; the finer rules are in options.py and policy.py
+DEFAULTS = {a: "ask" if a == "input" else "allow" for a in ACTIONS}        # whole groups; the finer rules are in options.py and policy.py
 
 
 def modes(settings: dict) -> dict:
@@ -39,6 +39,7 @@ class Access:
         self.protected = (app.base / "config").resolve()   # holds these permissions
         self.warned: set = set()             # what the model was told to think twice about in this reply
         self._made = None
+        self.hands = False                   # he has said yes to mouse and keyboard: that counts for this whole reply
         self.last_trash = None               # where the delete tool put the last thing
 
     # ---------- what is known about a path ----------

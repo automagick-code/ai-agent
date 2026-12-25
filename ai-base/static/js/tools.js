@@ -5,11 +5,12 @@ import { openCard, addForm } from "./tools_card.js";
 import { learnedRows, programList } from "./tools_learned.js";
 import { listTab, trashTab, projectTab } from "./tools_lists.js";
 import { benchTab } from "./tools_bench.js";
+import { researchTab } from "./tools_research.js";
 import { timersTab, forgetTimers } from "./tools_timers.js";
 import { mcpTab, forgetMcp } from "./tools_mcp.js";
 
-const TABS = [["rules", "Permissions"], ["tools", "Tools"], ["mcp", "MCP"], ["settings", "Settings"], ["list", "My list"], ["trash", "Trash"], ["timers", "Timers"], ["projects", "Project sheets"], ["bench", "Bench"]];
-const GROUPS = [["read", "Reading and searching"], ["change", "Changing files"], ["delete", "Deleting"], ["run", "Commands and programs"], ["web", "Web"]];
+const TABS = [["rules", "Permissions"], ["tools", "Tools"], ["mcp", "MCP"], ["settings", "Settings"], ["list", "My list"], ["trash", "Trash"], ["research", "Research"], ["timers", "Timers"], ["projects", "Project sheets"], ["bench", "Bench"]];
+const GROUPS = [["read", "Reading and searching"], ["change", "Changing files"], ["delete", "Deleting"], ["run", "Commands and programs"], ["web", "Web"], ["input", "Mouse and keyboard"]];
 const MODES = [["allow", "On"], ["ask", "Ask"], ["off", "Off"]];
 let tab = "rules", data = null, old = null, said = "", bad = false;
 
@@ -176,7 +177,7 @@ function draw() {
   const tabs = h("div", { class: "pill-group tools-tabs" }, TABS.map(([id, label]) => h("button", { type: "button", class: "pill" + (id === tab ? " selected" : ""),
     onclick: () => { const changed = tab !== id; tab = id; said = ""; draw(); if (changed) box.scrollTop = 0; } }, id === "list" && open ? `${label} (${open})` : label)));
   const body = { rules: rulesTab, tools: toolsTab, settings: settingsTab, list: () => listTab(data.held, (held) => { data.held = held; draw(); }, tell),
-    trash: () => trashTab(tell), timers: () => timersTab(draw, tell), projects: () => projectTab(tell), bench: () => benchTab(draw, tell), mcp: () => mcpTab(draw, tell, pills) }[tab]();
+    trash: () => trashTab(tell), timers: () => timersTab(draw, tell), research: () => researchTab(draw, tell, () => { tab = "settings"; draw(); }), projects: () => projectTab(tell), bench: () => benchTab(draw, tell), mcp: () => mcpTab(draw, tell, pills) }[tab]();
   page().replaceChildren(tabs, note, ...[body].flat());
   box.scrollTop = top;
 }

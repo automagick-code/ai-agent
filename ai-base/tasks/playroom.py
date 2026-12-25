@@ -39,7 +39,7 @@ def folder(files: dict) -> Path:
 
 def locked(settings: dict, root: Path) -> dict:
     """These settings, but only this folder is open, and nothing is installed, sent, downloaded or stopped."""
-    return {**settings, "folders": [str(root)], "any_folder": False, "permissions": {}, "agent": {**(settings.get("agent") or {}), **SHUT}}
+    return {**settings, "folders": [str(root)], "any_folder": False, "permissions": {"input": "off"}, "agent": {**(settings.get("agent") or {}), **SHUT}}
 
 
 def room(app, files: dict) -> SimpleNamespace:

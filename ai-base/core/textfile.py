@@ -308,7 +308,7 @@ def replace(text: str, old: str, new: str) -> tuple[str, int, int, str]:
     if not old.strip():
         raise ValueError("old_text is empty. Give the exact lines to replace.")
     if old == new:
-        raise ValueError("old_text and new_text are the same, so there is nothing to change.")
+        raise ValueError("old_text and new_text are the same, so there is nothing to change. To add something at the end of the file: leave old_text out.")
     count = text.count(ends(old))
     if not count and _bare(old) is not None:
         old, new = _bare(old), _bare(new) if _bare(new) is not None else new
@@ -393,13 +393,26 @@ def named(access, folder: Path, name: str) -> str:
     return ("\n".join(rows) or f'Nothing is called "{name}" under {short(access, folder)}.') + tail
 
 
+def at_end(text: str, new: str, path: Path) -> tuple[str, int, int, str]:
+    """Added behind the last line, with the empty lines that belong between two functions of a Python file."""
+    crlf, body, new = "\r\n" in text, text.replace("\r\n", "\n").rstrip("\n"), new.replace("\r\n", "\n").strip("\n")
+    if path.suffix == ".py" and re.search(r'^if __name__ == ["\']__main__["\']', body, re.M) and re.match(r"(?:def|class|async def|@)", new):
+        raise ValueError("This file ends with its start (if __name__ == ...). A function belongs before that: use edit_file with old_text and put it there.")
+    gap = "\n" * (3 if path.suffix == ".py" and re.match(r"(?:def|class|async def|@)", new) else 1) if body else ""
+    made = f"{body}{gap}{new}\n"
+    return made.replace("\n", "\r\n") if crlf else made, body.count("\n") + len(gap) + 1 if body else 1, new.count("\n") + 1, "Added at the end of the file."
+
+
 def edit(path: Path, old: str, new: str, every: bool = False) -> tuple[str, str, str, str]:
     """(old text, new text, encoding, what to tell the model). Nothing is written here."""
     text, encoding = load(path)
     if every:
         made, said = _everywhere(text, old, new)
         return text, made, encoding, said
-    made, first, count, remark = replace(text, old, new)
+    if not old.strip() and new.strip():               # 22 of 79 edits in a long run changed nothing: it wanted to add a function at the end and had no way to say so (12-25)
+        made, first, count, remark = at_end(text, new, path)
+    else:
+        made, first, count, remark = replace(text, old, new)
     lines = rows(made)
     a, b = max(first - 3, 1), min(first + count + 2, len(lines), first + 60)
     return text, made, encoding, f"{remark}\nIt now reads:\n{numbered(lines[a - 1:b], a)}"

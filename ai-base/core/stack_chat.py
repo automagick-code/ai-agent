@@ -155,7 +155,7 @@ class Fit(ChatDesk):
         return f"{said}\n{self.s.brief()}" if said else ""
 
     def how(self, node: dict) -> str:
-        return stack_kinds.how(node, int(self.opt("web.deep_pages")), int(self.opt("web.deep_minutes")))
+        return stack_kinds.how(node, int(self.opt("web.deep_pages")), int(self.opt("web.deep_minutes")), str(self.opt("web.research")))
 
     def late(self, name: str) -> str:
         """Behind the answer of a web tool, once: the time he gives research is over."""

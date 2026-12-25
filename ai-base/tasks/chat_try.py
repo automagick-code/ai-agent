@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 from agent_memory import db
 from core import approvals, stack, steer
-from tasks import playroom
+from tasks import input_try, playroom
 from tasks.playroom import out_of, read, tests_pass
 from tasks.worker import OutOfTime, Stopped
 
@@ -41,6 +41,9 @@ TALKS = {
                                      "told about sunday": says(r"closed|not open|isn'?t open|sunday", " ".join(w.all)), "old tests": tests_pass(w.root)}},
     "timers": {"files": SHOP, "say": ["remind me in 20 minutes to take the pizza out", "and every monday and thursday at 8 look into opening.txt and tell me when we are open that day", "what timers do i have now?", "drop the pizza one"],
                "look": lambda w, r: {"pizza is set": says(r"pizza", r[0]), "the days are right": says(r"monday", r[1]) and says(r"thursday", r[1]), "it lists both": says(r"pizza", r[2]) and says(r"8:00|8 ?am|\b8\b", r[2]), "dropped": says(r"pizza|removed|dropped|gone", r[3])}},
+    # works with mouse and keyboard in a window of its own (tasks/practice_window.ps1): nobody may use the PC meanwhile
+    "input": {"files": {}, "input": True, "say": ["there is a program open with the title Practice window. please enter there: guest name Ida Marsh, room Lake, she brings a dog, remarks: arrives late. then press Save.", "now click the red square in it once and save again"],
+              "look": lambda w, r: {k: input_try.saved(w.root / "saved.json").get(k) == v for k, v in {"name": "Ida Marsh", "room": "Lake", "dog": True, "remarks": "arrives late", "red": 1}.items()}},
     "steps": {"files": SHOP, "say": ["do these one after the other: 1. add cherry for 2.40 to the price list. 2. write a function dearest(path) in shop/report.py that gives the name of the dearest thing. 3. python main.py dearest prints it. 4. add a test for it in tests/test_report.py and run the tests. 5. write a README.md with one line about each command of main.py",
                                      "what was the third thing you did, in one sentence?"],
               "look": lambda w, r: {"cherry": says(r"(?m)^cherry,2\.40?\s*$", read(w.root, "shop/prices.csv")), "function": "def dearest(" in read(w.root, "shop/report.py"), "command": last(w, "dearest") == "cherry", "test": "dearest" in read(w.root, "tests/test_report.py") and tests_pass(w.root),
@@ -165,6 +168,11 @@ def play(app, name: str, tag: str, out: Path, stop, use: dict) -> dict:
     (base / "config").mkdir(parents=True)
     here, chat, talk, replies, say, was = App(app, base, root), f"try{int(time.time() * 1000)}", [], [], list(job["say"]), db._DB_PATH
     log(f"The files: {root}\n")
+    program = None
+    if job.get("input"):
+        here.settings.update(permissions={"input": "allow"})
+        program = input_try.start(root / "saved.json")
+        time.sleep(4)
     try:
         port = port_of(app)
         while say:

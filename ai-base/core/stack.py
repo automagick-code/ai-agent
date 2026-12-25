@@ -7,6 +7,7 @@ import json
 import re
 from pathlib import Path
 
+from . import own_words
 from .record import NOTE, Record, by_him, cut, size
 
 WAITING, OPEN, DONE, MISSED, SKIPPED = "waiting", "open", "done", "not done", "skipped"
@@ -20,6 +21,7 @@ RULES = ("How to work here: you always have ONE job, the app keeps your place an
          "- Something else must be done before you can go on, and it is a job of its own: need_first.\n"
          "- Look only at what THIS step needs; the other steps have their own turn.\n"
          "- Your chat is cleared from time to time. Nothing is lost: your place, the results and what you did are shown again.\n"
+         "- A fault that stands in the way of your step belongs to the step: mend it. Do not weigh for long whether you may.\n"
          "- Your thinking is not kept, only what you say. When you find something out, say it in one sentence beside your next call: what it is and where.")
 
 
@@ -56,6 +58,7 @@ class Stack:
         self.how, self.window, self.check, self.keep, self.start, self.down, self.log = how, window, check, Path(keep) if keep else None, start, down, log
         self.nodes, self.at, self.events, self.clears, self.nudges, self.asked, self.over = [], 0, [], 0, 0, False, False
         self.rec, self.words = Record(), ""        # rec: writes down what was done, asks nobody
+        self.lists: list = []                         # lines of the lists it has read, word for word (core/own_words.py)
         self.missed = 0                               # jobs in a row that were not done
 
     def event(self, text: str) -> None:
@@ -257,7 +260,8 @@ class Stack:
             return f"error: these steps are there already. {self.brief()}"
         if len(self.path()) > DEEP:
             return f"error: you are {DEEP} levels down, no further. {self.brief()}"
-        made = [self.add(node["id"], r["what"], "steps", alone=r.get("alone") is True) for r in fresh]
+        seen = [x for n in self.path() for t in [n["what"], *n["said"]] for x in own_words.lines_of(t)] + self.lists
+        made = [self.add(node["id"], r["what"], "steps", alone=r.get("alone") is True, source=own_words.source(r["what"], seen)) for r in fresh]
         self.event(f"STEPS under {self.number(node)}: {len(made)}")
         self.go_to(made[0])
         return f"Noted: {len(made)} steps{f' ({len(rows) - len(made)} of your list were there already)' if len(rows) > len(made) else ''}.\n{self.brief()}"
@@ -366,7 +370,8 @@ class Stack:
                 out.append(f"Before that you said: \"{cut(node['words'], 300)}\"")
             out.append(f"Something of step {no} is left: do it. It is complete: step_finished with step {no}, and one result for all of it.")
         else:
-            out.append(f"Step {no}: {cut(node['what'], min(4000, most))}{self.his(node, min(6000, most))}")
+            told = f"\nThe list it comes from says, word for word (this counts):\n{cut(node['source'], most)}" if node.get("source") else ""
+            out.append(f"Step {no}: {cut(node['what'], min(4000, most))}{told}{self.his(node, min(6000, most))}")
             left = self.after(node)
             out.append((f"{left} more steps come after it, the app gives them to you one by one. " if left else "") + f"Do only this one, then step_finished with step {no}.")
         return "\n".join(out) + self.own(node, most)
@@ -452,6 +457,8 @@ class Stack:
     def note(self, call: dict, got: str, root: str = "") -> None:
         """Every other tool call, written down by the app at the place where it happened."""
         self.nudges, before = 0, len(self.rec.rows)
+        if call.get("name") == "read_file":
+            self.lists = list(dict.fromkeys([*self.lists, *own_words.lines_of(got)]))[-400:]
         self.rec.note(call, got, root)
         if self.here:
             self.here["log"] += [cut(r, 900) for r in self.rec.rows[before:]]
@@ -568,10 +575,10 @@ class Stack:
 
     # ---------- kept ----------
     def state(self) -> dict:
-        return {k: getattr(self, k) for k in ("nodes", "at", "clears", "nudges", "asked", "over", "missed", "words", "news")} | {"events": self.events[-300:], "calls": self.rec.calls}
+        return {k: getattr(self, k) for k in ("nodes", "at", "clears", "nudges", "asked", "over", "missed", "words", "news", "lists")} | {"events": self.events[-300:], "calls": self.rec.calls}
 
     def back(self, d: dict) -> None:
-        for k in ("nodes", "at", "clears", "nudges", "asked", "over", "missed", "words", "news", "events"):
+        for k in ("nodes", "at", "clears", "nudges", "asked", "over", "missed", "words", "news", "events", "lists"):
             if k in d:
                 setattr(self, k, d[k])
         self.rec.calls = int(d.get("calls") or 0)

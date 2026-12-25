@@ -70,7 +70,7 @@ class Inbox(unittest.TestCase):
         self.end()
         self.assertEqual(self.step(), "compose")
         self.end()
-        self.assertEqual(self.ran, [(("forty",), {"window": 100000}, 2), (tuple(chat_try.TALKS), {}, 1)])
+        self.assertEqual(self.ran, [(("forty",), {"window": 100000}, 2), (tuple(x for x in chat_try.TALKS if x != "input"), {}, 1)])
 
     def test_stop_goes_first(self):
         self.put("1.json", do="compose", set="lang", part="stack")

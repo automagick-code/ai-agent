@@ -2,6 +2,8 @@
 Saved in settings.json under "agent", only what differs from the default here. The model cannot change any of it."""
 from __future__ import annotations
 
+from . import stack_kinds
+
 ANSWERS = ("yes", "think", "ask", "later", "no")
 SAY = {"yes": "Yes", "think": "Think twice", "ask": "Ask me", "later": "Put on my list", "no": "No"}
 ORDER = {"yes": 0, "think": 1, "ask": 2, "later": 3, "no": 4}          # the strictest one wins
@@ -64,6 +66,7 @@ GROUPS = [
         _n("web.deep_pages", "Research: pages to read", "Only when you ask for research (\"do research on X\", \"an in-depth answer\"), or when a step of its plan says research. The model is told to read about this many different pages and no more. "
            "If it says it is finished after less than half of them, it is asked once whether that is enough. Each page takes about a minute.", 10, 2, 200, "pages"),
         _n("web.deep_minutes", "Research: longest time", "Also only for research. After this long the model is told to open no more pages and to write the answer from its notes.", 60, 5, 600, "minutes"),
+        _t("web.research", "Research: how it is done", "What the model is told for every research. {pages} and {minutes} are filled in from the two numbers above, {file} and {report} are the files it writes, in the folder research of the project. Empty = the usual text again.", stack_kinds.HOW, True),
         dict(_t("web.tavily", "Your Tavily key (optional)", "Free at tavily.com. With your own key the limits are yours instead of shared with everyone on your internet address. Tried first. "
                 "Kept in config/settings.json on this PC; the model never sees it.", ""), secret=True),
         dict(_t("web.brave", "Your Brave Search key (optional)", "From api-dashboard.search.brave.com. Tried right after Tavily.", ""), secret=True),

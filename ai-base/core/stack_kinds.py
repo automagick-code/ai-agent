@@ -9,20 +9,36 @@ RESEARCH = re.compile(r"\b(?:do (?:some |a |deep |proper |real )?research|resear
 PAGES, MINUTES = 10, 60
 PAUSE = 600                                           # seconds
 WEB = {"web_search", "web_fetch"}
-HOW = ("This is research. How it is done here:\n1. Search with several different words, not one search.\n2. Open about {pages} different pages and no more, the makers' own pages first. It may take {minutes} minutes; the app says when they are over.\n"
-       "3. After EACH page write what matters for the question into a notes file ({file}): the fact, the exact names, versions and commands, and the address. Your chat may be cleared, the file stays.\n"
-       "4. Pages that say different things: write down both, and which is newer.\n5. At the end read the notes file once and write the answer from it. Say what you did not find.")
+HOW = """This is research. How it is done here:
+1. Write 3 to 7 questions into a notes file ({file}) that must be answered at the end. If it is for a project, look at that project first, only so far that you know what is there already.
+2. Search with several different words, not one search. Open about {pages} different pages and no more: first the makers' own pages, documentation and source code, then what others report. It may take {minutes} minutes; the app says when they are over.
+3. After EACH page write into the notes file what matters: the fact, the exact names, versions and commands, and the address. Your chat may be cleared, the file stays.
+4. Pages that say different things: write down both, and which is newer.
+5. Halfway look at your questions again and search for those that are still open.
+6. At the end read the notes file and write the report ({report}): the answer first, then why, what you left out and why, what is not certain, and all addresses. Every number and every name in it must stand in your notes.
+7. In the chat: the answer in a few plain sentences, and where the report is."""
 
 
 def is_research(what: str) -> bool:
     return bool(RESEARCH.search(str(what)))
 
 
-def how(node: dict, pages: int = PAGES, minutes: int = MINUTES) -> str:
-    """What is added to the job, "" for an ordinary one."""
-    if not is_research(node.get("what", "")):
+def wanted(what: str, pages: int, minutes: int) -> tuple[int, int]:
+    """He may say in the message itself how much: "read 25 pages", "at most 90 minutes"."""
+    said = lambda word, usual: max(1, min(int(m[1]), 600)) if (m := re.search(rf"\b(\d{{1,3}}) (?:different )?{word}", str(what), re.I)) else usual      # noqa: E731
+    return said("pages?", pages), said("min(?:ute)?s?", minutes)
+
+
+def how(node: dict, pages: int = PAGES, minutes: int = MINUTES, rules: str = "") -> str:
+    """What is added to the job, "" for an ordinary one. rules: his own text of the Tools page."""
+    what = node.get("what", "")
+    if not is_research(what):
         return ""
-    return HOW.format(pages=pages, minutes=minutes, file=f"research-{node['id']}.md")
+    pages, minutes = wanted(what, pages, minutes)
+    out = (rules or "").strip() or HOW
+    for k, v in (("pages", pages), ("minutes", minutes), ("file", f"research/notes-{node['id']}.md"), ("report", f"research/report-{node['id']}.md")):
+        out = out.replace("{" + k + "}", str(v))
+    return out
 
 
 def opened(node: dict) -> int:
@@ -34,7 +50,7 @@ def short(node: dict, pages: int = PAGES) -> str:
     """At the end of research, once: only a count, no judgment. "" = enough."""
     if not is_research(node.get("what", "")) or node.get("told_pages"):
         return ""
-    n = opened(node)
+    n, pages = opened(node), wanted(node.get("what", ""), pages, 0)[0]
     if n >= pages // 2:
         return ""
     node["told_pages"] = True
@@ -43,7 +59,7 @@ def short(node: dict, pages: int = PAGES) -> str:
 
 def late(node: dict, minutes: int = MINUTES) -> str:
     """At a web call of this research: when the time is over it is said once. Counted from the first web call on; a long pause (he closed the app, he was asked something) counts as PAUSE at most."""
-    now = time.time()
+    now, minutes = time.time(), wanted(node.get("what", ""), 0, minutes)[1]
     node["web_spent"] = node.get("web_spent", 0) + min(max(now - node.get("web_last", now), 0), PAUSE)
     node["web_last"] = now
     if node.get("told_late") or node["web_spent"] < minutes * 60:

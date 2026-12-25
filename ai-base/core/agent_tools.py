@@ -41,8 +41,8 @@ SPECS = [
           "op", op="string", name="string", path="string", depth="integer", test="string", args="string"),
     _spec("change", "write_file", "Create a text file, or replace a whole one. To change part of a file use edit_file. " + WHY, "path content", path="string", content="string", why="string"),
     _spec("change", "edit_file", "Change part of a file: old_text (copied from the file, only one place) becomes new_text. "
-          "all true: every place where old_text stands. Shows the result and checks the syntax.",
-          "path old_text new_text", path="string", old_text="string", new_text="string", all="boolean", why="string"),
+          "To add something at the end of the file, such as a new function: leave old_text out. all true: every place where old_text stands. Shows the result and checks the syntax.",
+          "path new_text", path="string", old_text="string", new_text="string", all="boolean", why="string"),
     _spec("delete", "delete", "Delete a file or folder. It can be put back for a while. " + WHY, "path", path="string", why="string"),
     _spec("change", "undo", "Put files back, also what a command changed or deleted. op: back (takes back your last step that changed files, one tool "
           "call; again = one more step; path: only this file, also a deleted one; name: everything since that checkpoint), list (the steps, newest "
@@ -59,6 +59,10 @@ SPECS = [
     _spec("web", "web_search", "Search the web. One search at a time: the app spaces searches out, so one can take up to a minute. "
           "The answer always comes; never repeat a search to hurry it.", "query", query="string"),
     _spec("web", "web_fetch", "Read a web page.", "url", url="string"),
+    _spec("input", "computer", "Works with mouse and keyboard in any Windows program that has a window. Only for what no other tool can do (files, commands and web pages have their own). op: windows (list), look (window: its buttons, fields and lists, "
+          "each with a number), click / double / right (on: a number or name of the last look, or x and y), type (text, on; slow true: like a person), key (keys: ctrl+s, enter, f5), scroll (amount, minus = down), "
+          "drag (on or x, y; to or to_x, to_y), see (question about how it looks; gives a place), wait (text, seconds), focus (window). window: a part of its title. Look again after something has changed.",
+          "op", op="string", window="string", on="string", x="integer", y="integer", to="string", to_x="integer", to_y="integer", text="string", keys="string", amount="integer", slow="boolean", question="string", seconds="integer"),
     _spec("plan", "note", "The user's notes: short texts that go along with every new chat. op: add (only when the user asks you to remember something; text: one or two "
           "sentences that make sense alone, in the user's words; where: all (every project) or project (only this one)), list, remove (id: a note you wrote yourself). "
           "Never for results or plans of your own. Say in the chat what you saved or removed.", "op", op="string", text="string", where="string", id="integer"),
@@ -80,7 +84,7 @@ ACTION = {s["function"]["name"]: a for a, s in SPECS}
 def specs(modes: dict, opt=None) -> list[dict]:
     """The tools the model gets to see. What is switched off is not in the prompt at all."""
     tools = [s for a, s in SPECS if modes.get(a) != "off" and not (opt and opt(f"tool.{s['function']['name']}") == "off")]
-    plan = {s["function"]["name"] for a, s in SPECS if a == "plan"}
+    plan = {s["function"]["name"] for a, s in SPECS if a in ("plan", "input")}
     return tools if any(s["function"]["name"] not in plan for s in tools) else []          # the plan alone is not worth it
 
 
@@ -101,6 +105,11 @@ def gate(access: Access, name: str, args: dict) -> dict | None:
         raise policy.NotRun(f"The tool {name} is not available: the user has switched it off on the Tools page. Use another tool if one fits, "
                             "or say what you left out.")
     ask = access.modes[action] == "ask" or state == "ask"
+    if name == "computer":
+        verdict = policy.Verdict()
+        if ask and not access.hands:
+            verdict.add("ask", "use the mouse and the keyboard until this reply is finished (moving the mouse or holding Esc stops it)", str(args)[:300])
+        return policy.settle(access, name, args, verdict)
     try:
         if name == "run_command":
             cwd = access.resolve(args.get("cwd") or ".")
@@ -196,7 +205,7 @@ def run(access: Access, name: str, args: dict) -> str:
             return textfile.read(path, args.get("start_line"), args.get("end_line"))
         if name != "edit_file":
             raise ValueError(f"There is no tool called {name}.")
-        before, made, encoding, said = textfile.edit(path, str(args["old_text"]), str(args["new_text"]), args.get("all") is True)
+        before, made, encoding, said = textfile.edit(path, str(args.get("old_text") or ""), str(args["new_text"]), args.get("all") is True)
         textfile.save(path, made, encoding)
         return f"Saved {path}.{said}" + checks.syntax(path, made, before)
     except KeyError as exc:

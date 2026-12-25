@@ -1,0 +1,307 @@
+"""The tool "computer": the model works in any Windows program with mouse and keyboard. Windows itself stands in core/desktop.py.
+Controls come first (Windows names them, each gets a number), a place on the screen second. A picture is looked at by one question beside the chat, so no picture ever fills the chat.
+The user always wins: when he moves the mouse or holds Esc, everything stops. Password boxes and this app's own window are never touched."""
+from __future__ import annotations
+
+import base64
+import json
+import random
+import re
+import time
+import urllib.request
+
+OWN = re.compile(r"^Local Agent\b")
+DULL = {"Pane", "Group", "Custom", "Thumb", "Separator", "ScrollBar", "TitleBar", "Window", "Image"}
+MOST, WAIT = 120, .35
+_view: dict = {}                                      # chat -> {"id", "rect", "controls"}: what the numbers of the last look mean
+port_of = [None]                                      # the port of the loaded model, set by web/api_agent.py
+
+
+class Stopped(ValueError):
+    pass
+
+
+def look_at(png: bytes, question: str) -> dict:
+    """One question about a picture, beside the chat. x and y in thousandths, so it does not matter how big the picture is."""
+    port = port_of[0]
+    if not port:
+        raise ValueError("no model is loaded")
+    text = (f"This is a picture of a window on a PC.\n{question}\n\nanswer: in a few plain sentences, only what is to be seen. x, y: when the question is about one thing in the picture, its middle, "
+            "x from 0 (left edge) to 1000 (right edge), y from 0 (top) to 1000 (bottom); else -1.")
+    shape = {"type": "object", "properties": {"answer": {"type": "string"}, "x": {"type": "integer"}, "y": {"type": "integer"}}, "required": ["answer", "x", "y"]}
+    body = {"messages": [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(png).decode()}}, {"type": "text", "text": text}]}],
+            "max_tokens": 1500, "temperature": 0, "stream": False, "chat_template_kwargs": {"enable_thinking": False}, "response_format": {"type": "json_schema", "json_schema": {"name": "seen", "schema": shape}}}
+    request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(request, timeout=180) as r:
+        return json.loads(json.loads(r.read())["choices"][0]["message"]["content"])
+
+
+class Hands:
+    def __init__(self, desk, chat: str = "", sleep=time.sleep, eyes=look_at) -> None:
+        self.d, self.chat, self.sleep, self.eyes, self.at = desk, chat, sleep, eyes, None
+
+    # ---------- the user wins ----------
+    def free(self) -> None:
+        if self.d.escape():
+            raise Stopped("STOPPED: the user holds Esc. Do nothing more on the screen; ask him how to go on.")
+        if self.at and self.d.cursor() != self.at:
+            raise Stopped("STOPPED: the user moved the mouse himself, so he needs his PC. Do nothing more on the screen; ask him how to go on.")
+
+    def go(self, x: int, y: int) -> None:
+        """There in small steps: some programs miss a pointer that jumps."""
+        a, b = self.d.cursor()
+        steps = max(1, min(25, int(((x - a) ** 2 + (y - b) ** 2) ** .5 // 40)))
+        for n in range(1, steps + 1):
+            self.d.move(a + (x - a) * n // steps, b + (y - b) * n // steps)
+            self.at = self.d.cursor()
+            self.sleep(.008)
+            self.free()
+
+    # ---------- which window, which control ----------
+    def window(self, wish: str = "") -> dict:
+        rows, wish = self.d.windows(), str(wish or "").strip().lower()
+        if not wish:
+            known = _view.get(self.chat, {}).get("id")
+            found = next((w for w in rows if w["id"] == known), None) or next((w for w in rows if w["id"] == self.d.active()), None)
+        else:
+            found = next((w for w in rows if w["title"].lower() == wish), None) or next((w for w in rows if wish in w["title"].lower()), None)
+        if not found:
+            raise ValueError(f"There is no window {wish!r}. Open now: " + "; ".join(w["title"][:60] for w in rows[:20]) if wish else "Say which window. op windows lists them.")
+        if OWN.match(found["title"]):
+            raise ValueError("That is this app's own window. It is not touched.")
+        return found
+
+    def front(self, w: dict) -> None:
+        if self.d.active() != w["id"]:
+            if not self.d.focus(w["id"]):
+                self.sleep(.3)
+                if self.d.active() != w["id"]:
+                    raise ValueError(f"Windows did not bring {w['title'][:60]!r} to the front. The user can click on it once.")
+            self.sleep(.15)
+
+    def control(self, w: dict, on) -> dict:
+        """on: a number of the last look, or the name of a control."""
+        view, text = _view.get(self.chat) or {}, str(on).strip()
+        if view.get("id") != w["id"]:
+            view = self.see_controls(w)
+        rows = view["controls"]
+        if text.isdigit() and 0 < int(text) <= len(rows):
+            c = rows[int(text) - 1]
+        else:
+            same = [c for c in rows if c["name"].strip().lower() == text.lower()] or [c for c in rows if text and text.lower() in c["name"].lower()]
+            if len(same) != 1:
+                raise ValueError(f"{'Nothing' if not same else f'{len(same)} controls'} here {'is' if not same else 'are'} called {text!r}. Use op look and give the number.")
+            c = same[0]
+        now, was = self.d.rect(w["id"]), view["rect"]
+        dx, dy = now[0] - was[0], now[1] - was[1]     # the window was moved since
+        return {**c, "rect": [c["rect"][0] + dx, c["rect"][1] + dy, c["rect"][2] + dx, c["rect"][3] + dy]}
+
+    def see_controls(self, w: dict) -> dict:
+        rows = [c for c in self.d.controls(w["id"]) if isinstance(c, dict) and c.get("rect")]
+        rows = [{**c, "name": " ".join(str(c.get("name") or "").split()), "value": str(c.get("value") or "")} for c in rows]
+        rows = [c for c in rows if c["type"] not in DULL and (c["name"] or c["value"] or c["type"] in ("Edit", "Document", "ComboBox", "CheckBox"))]
+        out = []
+        for c in rows:                                # a text that only repeats the button it stands on
+            if not (c["type"] == "Text" and out and out[-1]["name"] == c["name"]):
+                out.append(c)
+        _view[self.chat] = {"id": w["id"], "rect": self.d.rect(w["id"]), "controls": out[:MOST]}
+        return {**_view[self.chat], "all": len(out)}
+
+    def spot(self, w: dict, args: dict, x: str = "x", y: str = "y", on: str = "on") -> tuple[int, int, str]:
+        if args.get(on) not in (None, ""):
+            c = self.control(w, args[on])
+            if not c.get("on", True):
+                raise ValueError(f"{c['type']} {c['name']!r} is grey: it can not be used now.")
+            r = c["rect"]
+            return (r[0] + r[2]) // 2, (r[1] + r[3]) // 2, f"{c['type']} {c['name'] or c['value']!r}"
+        if args.get(x) is None or args.get(y) is None:
+            raise ValueError("Where? Give on (a number of the last look, or a name), or x and y.")
+        a, b = int(args[x]), int(args[y])
+        left, top, right, bottom = self.d.rect(w["id"])
+        if not (left <= a < right and top <= b < bottom):
+            raise ValueError(f"{a},{b} is outside of the window ({left},{top} to {right},{bottom}).")
+        return a, b, f"{a},{b}"
+
+    def after(self, said: str) -> str:
+        self.sleep(WAIT)
+        now = self.d.title(self.d.active())
+        return f"{said} In front now: {now[:100]!r}."
+
+    # ---------- what it can do ----------
+    def do(self, args: dict) -> str:
+        op = str(args.get("op") or "").strip().lower()
+        run = getattr(self, f"op_{op}", None)
+        if not run:
+            raise ValueError("op is one of: " + ", ".join(n[3:] for n in dir(self) if n.startswith("op_")))
+        return run(args)
+
+    def op_windows(self, args: dict) -> str:
+        front = self.d.active()
+        return "\n".join(f"- {w['title'][:110]}{' (in front)' if w['id'] == front else ' (minimized)' if w['small'] else ''}" for w in self.d.windows() if not OWN.match(w["title"])) or "No window is open."
+
+    def op_focus(self, args: dict) -> str:
+        w = self.window(args.get("window"))
+        self.front(w)
+        _view[self.chat] = {}
+        return f"In front now: {w['title'][:100]!r}."
+
+    def op_look(self, args: dict) -> str:
+        w = self.window(args.get("window"))
+        self.front(w)
+        view = self.see_controls(w)
+        r = view["rect"]
+        lines = [f"{n} {c['type']} {c['name'][:80]!r}" + (f" = {c['value'][:120]!r}" if c["value"] and c["value"] != c["name"] else "") + ("" if c.get("on", True) else " (grey)")
+                 + (" (password, not touched)" if c.get("secret") else "") + (" <- cursor" if c.get("focus") else "") for n, c in enumerate(view["controls"], 1)]
+        more = view["all"] - len(lines)
+        return (f"Window {w['title'][:100]!r}, from {r[0]},{r[1]} to {r[2]},{r[3]}\n" + ("\n".join(lines) if lines else "This program names no controls. Use op see with a question, it gives you places.")
+                + (f"\n[{more} more left out]" if more > 0 else ""))
+
+    def op_see(self, args: dict) -> str:
+        w = self.window(args.get("window"))
+        self.front(w)
+        r = self.d.rect(w["id"])
+        whole = self.d.whole()
+        r = (max(r[0], whole[0]), max(r[1], whole[1]), min(r[2], whole[2]), min(r[3], whole[3]))
+        try:
+            got = self.eyes(self.d.shot(r), str(args.get("question") or "What is to be seen in this window?")[:600])
+        except (OSError, KeyError, ValueError) as exc:
+            raise ValueError(f"The picture could not be looked at ({str(exc)[:120]}). Perhaps the loaded model can not see pictures. Use op look.") from None
+        x, y = got.get("x", -1), got.get("y", -1)
+        where = f" (at x {r[0] + (r[2] - r[0]) * x // 1000}, y {r[1] + (r[3] - r[1]) * y // 1000})" if 0 <= x <= 1000 and 0 <= y <= 1000 and (x or y) else ""
+        return f"{got.get('answer')}{where}"
+
+    def click(self, args: dict, button: str = "left", times: int = 1) -> str:
+        w = self.window(args.get("window"))
+        self.front(w)
+        x, y, name = self.spot(w, args)
+        self.go(x, y)
+        if OWN.match(self.d.title(self.d.under(x, y))):
+            raise ValueError("This app's own window lies over that place. Move one of the two first.")
+        for _ in range(times):
+            self.d.button(button, True)
+            self.sleep(.04)
+            self.d.button(button, False)
+            self.sleep(.06)
+        return self.after(f"{'Double click' if times > 1 else 'Click' if button == 'left' else 'Right click'} on {name}.")
+
+    def op_click(self, args: dict) -> str:
+        return self.click(args)
+
+    def op_double(self, args: dict) -> str:
+        return self.click(args, times=2)
+
+    def op_right(self, args: dict) -> str:
+        return self.click(args, "right")
+
+    def op_drag(self, args: dict) -> str:
+        w = self.window(args.get("window"))
+        self.front(w)
+        x, y, name = self.spot(w, args)
+        a, b, there = self.spot(w, args, "to_x", "to_y", "to")
+        self.go(x, y)
+        self.d.button("left", True)
+        try:
+            self.sleep(.1)
+            self.go(a, b)
+            self.sleep(.1)
+        finally:
+            self.d.button("left", False)
+        return self.after(f"Dragged {name} to {there}.")
+
+    def op_scroll(self, args: dict) -> str:
+        w = self.window(args.get("window"))
+        self.front(w)
+        if args.get("on") not in (None, "") or args.get("x") is not None:
+            self.go(*self.spot(w, args)[:2])
+        else:
+            r = self.d.rect(w["id"])
+            self.go((r[0] + r[2]) // 2, (r[1] + r[3]) // 2)
+        steps = max(-30, min(30, int(args.get("amount") or -3)))
+        for _ in range(abs(steps)):
+            self.d.wheel(1 if steps > 0 else -1)
+            self.sleep(.03)
+            self.free()
+        return self.after(f"Scrolled {'up' if steps > 0 else 'down'} {abs(steps)}.")
+
+    def op_type(self, args: dict) -> str:
+        text = str(args.get("text") or "")
+        if not text:
+            raise ValueError("text is empty.")
+        if args.get("on") not in (None, ""):
+            c = self.control(self.window(args.get("window")), args["on"])
+            if c.get("secret"):
+                raise ValueError("That is a password box. Only the user types there.")
+            self.click(args)
+        w = self.window(args.get("window"))
+        self.front(w)
+        done = self.write(text, w["id"], args.get("slow") is True)
+        return self.after(f"Typed {done} characters.")
+
+    def write(self, text: str, id_: int, slow: bool = False) -> int:
+        """slow: with the small uneven pauses of a person; some programs drop letters that come all at once."""
+        self.at = self.d.cursor()
+        for n, c in enumerate(text.replace("\r\n", "\n")):
+            if n % 5 == 0:
+                self.free()
+                if self.d.active() != id_:
+                    raise Stopped(f"STOPPED after {n} characters: another window came to the front ({self.d.title(self.d.active())[:80]!r}).")
+            if c in "\n\t":
+                code = 13 if c == "\n" else 9
+                self.d.key(code, True)
+                self.d.key(code, False)
+            else:
+                self.d.char(c)
+            self.sleep(max(.03, random.gauss(.17, .06)) + (random.uniform(.1, .4) if c in ".,!?\n" else 0) if slow else .004)
+        return len(text)
+
+    def op_key(self, args: dict) -> str:
+        from .desktop import KEYS
+        w = self.window(args.get("window"))
+        self.front(w)
+        self.at = self.d.cursor()
+        said = []
+        for combo in re.split(r"[\s,]+(?=\S)", str(args.get("keys") or "").strip()):
+            names = [k for k in re.split(r"\+(?=.)", combo.lower()) if k]
+            codes = [KEYS.get(k) for k in names]
+            if not codes or None in codes:
+                raise ValueError(f"{combo!r} is no key I know. Like this: ctrl+s, enter, alt+f4, f5, down. Several after each other with blanks between.")
+            if {91, 76} <= set(codes) or {17, 18, 46} <= set(codes):
+                raise ValueError("That locks the PC; only the user does this.")
+            self.free()
+            for code in codes:
+                self.d.key(code, True)
+            for code in reversed(codes):
+                self.d.key(code, False)
+            said.append(combo)
+            self.sleep(.05)
+        return self.after(f"Pressed {' '.join(said)}.")
+
+    def op_wait(self, args: dict) -> str:
+        """Until a window or a control with this text is there."""
+        text, end = str(args.get("text") or "").strip().lower(), max(1, min(120, int(args.get("seconds") or 10)))
+        if not text:
+            self.sleep(end)
+            return self.after(f"Waited {end} seconds.")
+        t = 0.0
+        while True:
+            hit = next((w["title"] for w in self.d.windows() if text in w["title"].lower()), None)
+            if not hit and self.d.active():
+                hit = next((c["name"] for c in self.d.controls(self.d.active()) if text in f"{c.get('name')} {c.get('value')}".lower()), None)
+            if hit:
+                return f"It is there: {hit[:120]!r}."
+            if t >= end:
+                return f"After {end} seconds there is still nothing with {text!r}."
+            self.free()
+            self.sleep(1)
+            t += 2                                    # looking takes about a second too
+
+
+_desk = None
+
+
+def tool(args: dict, chat: str = "") -> str:
+    global _desk
+    if _desk is None:
+        from .desktop import Desktop
+        _desk = Desktop()
+    return Hands(_desk, chat).do(args)

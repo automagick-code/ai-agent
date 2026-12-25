@@ -168,7 +168,13 @@ def sheet_post(app, req):
     return sheets(app, req)
 
 
-ROUTES = {("GET", "/api/tools"): page, ("GET", "/api/tools/important"): important_get, ("POST", "/api/tools"): save, ("GET", "/api/tools/card"): card_get, ("POST", "/api/tools/card"): card_post,
+def research(app, req):
+    """The projects the research can be for."""
+    cards.open_db(app.base)
+    return {"projects": [{"id": p["id"], "name": p["name"], "folder": p["root_path"] or ""} for p in projects.listing()]}
+
+
+ROUTES = {("GET", "/api/research"): research, ("GET", "/api/tools"): page, ("GET", "/api/tools/important"): important_get, ("POST", "/api/tools"): save, ("GET", "/api/tools/card"): card_get, ("POST", "/api/tools/card"): card_post,
           ("POST", "/api/tools/add"): card_add, ("POST", "/api/tools/try"): try_it, ("POST", "/api/held"): held_post, ("GET", "/api/trash"): trash_get, ("POST", "/api/trash"): trash_post,
           ("GET", "/api/sheets"): sheets, ("POST", "/api/sheets"): sheet_post}
 __all__ = ["ROUTES", "recipes"]

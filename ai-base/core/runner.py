@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from . import agent_tools, cards, errors, important, mcp, notes, policy, recipes, shell, textfile, timers, toolbox, undo, watch
+from . import agent_tools, cards, errors, hands, important, mcp, notes, policy, recipes, shell, textfile, timers, toolbox, undo, watch
 from .policy import NotRun
 
 _ran: dict[str, dict] = {}           # chat -> command -> what happened then
@@ -77,6 +77,9 @@ class Runner:
             return said
         if name == "undo":
             return self._undo(args)
+        if name == "computer":
+            self.access.hands = True              # it came as far as here: he allowed it
+            return hands.tool(args, self.access.chat_id)
         if name == "timer":
             return timers.tool(self.base, args, self.access.chat_id, self.folder())
         if name == "note":

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, cards, chat, checks, context_budget, gpu, lastsent, mcp, notes, permissions, projects, roles, runlog, runner, sheet, shell, stack_chat, steer,
+from core import (agent_loop, agent_tools, appdb, approvals, cards, chat, checks, context_budget, gpu, hands, lastsent, mcp, notes, permissions, projects, roles, runlog, runner, sheet, shell, stack_chat, steer,
                   summarize, thinking, today, toolkit, transcript, undo, unsloth, usage)
 from core.code import tool as code_tool
 
@@ -28,6 +28,7 @@ def _plain(app, port: int, messages: list, max_tokens: int | None, ctx: int | No
 def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = ""):
     """Events for one reply. messages: the chat as the browser knows it, his new message last."""
     access, settings = permissions.Access(app, chat_id), app.settings.load()
+    hands.port_of[0] = port
     ctx = usage.context_size(port) or app.server.status().get("ctx")
     specs = agent_tools.specs(access.modes, access.opt) + mcp.for_chat(access)      # with the tools of the MCP servers that are on
     specs = toolkit.tools(settings, specs)
