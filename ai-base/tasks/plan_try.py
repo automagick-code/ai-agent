@@ -7,7 +7,7 @@ import urllib.request
 from pathlib import Path
 
 from core import plan_cards, plan_change
-from tasks import plan_cases
+from tasks import plan_cases, plan_story
 
 GHIDRA = ("i want to be able to reverse engineer programs. research how to do this, present me the options, install the necessary programs, work out a good workflow, and then make a project out of that with all the top level steps")
 ASKS = {
@@ -98,6 +98,10 @@ def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -
             return
         lines.append(case(port, name, out, stop, int(use.get("think", -1))))
         (out / "summary.md").write_text(f"# Situations for the planner, {json.dumps(use)}\n\n" + "\n\n".join(lines), encoding="utf-8")
+    for name in [n for n in plan_story.STORIES if n in only] * times:
+        plan_story.play(port, name, out, stop, use, ask, make, KNOWN)
+    if only and not [n for n in only if n in ASKS]:
+        return
     free, names = use.get("free") is True, [n for n in only if n in ASKS] or ([] if cases else list(ASKS))
     system = FREE if free else plan_cards.system(use.get("examples", True) is not False, KNOWN)
     (out / "system.md").write_text(system, encoding="utf-8")

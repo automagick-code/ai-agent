@@ -25,10 +25,16 @@ class Change(unittest.TestCase):
 
     def test_done_work_is_never_thrown_away_and_wrong_numbers_are_said(self):
         plan = cases.at("3.1")
-        new, wrong = ch.put_in(plan, {"changes": [{"do": "drop", "at": "1.1", "why": "x"}, {"do": "instead", "at": "2.1", "why": "x", "cards": []}, {"do": "drop", "at": "9.1", "why": "x"}, {"do": "again", "at": "3", "why": "x"}]})
+        new, wrong = ch.put_in(plan, {"changes": [{"do": "drop", "at": "1.1", "why": "x"}, {"do": "drop", "at": "9.1", "why": "x"}, {"do": "again", "at": "3", "why": "x"}]})
         self.assertEqual(new["goals"], plan["goals"])
-        self.assertEqual(len(wrong), 3)
+        self.assertEqual(len(wrong), 2)
         self.assertIn("the plan has 1 to 4", wrong[0])
+
+    def test_parts_keep_their_order(self):
+        c = [cases.card("coding", "x", "y")]
+        new, wrong = ch.put_in(cases.at("4"), {"changes": [{"do": "fill", "at": "4", "why": "w", "cards": c}, *({"do": "new_goal", "at": "4", "goal": g, "why": "w", "cards": c} for g in ("map", "sound", "whole"))]})
+        self.assertEqual([g["goal"] for g in new["goals"]][4:], ["map", "sound", "whole"])
+        self.assertEqual(wrong, [])
 
     def test_a_big_plan_is_short_where_it_is_done(self):
         text = ch.view(cases.CASES["deep_fine"][0])

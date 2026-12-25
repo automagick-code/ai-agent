@@ -22,15 +22,16 @@ How to do it well
 - Then look FURTHER ON, past the next step: which later steps or goals does the news say something about? What they must know goes to them as a note, or it is forgotten: whoever does that step sees only that step. A later step that does not fit any more is changed now.
 - A step failed: find the cause in the real error text first. Something is missing: add_before what brings it. The way is wrong: instead, with another way that was not tried yet. The thing it stands on was wrong (a choice, a finding): again for that one, and what hangs on it. It is too big: instead, in pieces. Never the same thing once more with the same words.
 - Nothing is left to try, or only the user can say it: a card choose with who "he", with what he can choose from.
-- He says something new: it gets its place where it fits, and it goes into "wishes" word for word.
-- A goal that was left open and has its turn now: fill, with what was found out by then, up to its end.
-- A way of working that was found is a workflow. It is used on a new thing with the card use, not by writing all its steps again. A fault in the workflow itself is mended in the workflow (card workflow), so that the next time it is right.
+- He wants something new: it gets its place where it fits, and it goes into "wishes" word for word. He only asks something: answer it in "means" as well as you can; that is no wish and changes nothing.
+- A program that is needed now and was never got ready needs a get_ready, also when it only stands inside of a workflow.
+- A goal that was left open and has its turn now: fill, with what was found out by then, up to its end. Is it big, with many parts: one goal for each part. The cards of the first part come with fill, every other part is a new_goal at the same number, in the order in which they need each other, the comparison of the whole last. Never put a big work into one card.
+- A way of working that was found is a workflow. It is used on a new thing with the card use, not by writing all its steps again. A fault in the workflow itself is mended in the workflow (one card workflow that says what is new in it, its steps are inside), so that the next time it is right.
 - The new cards of "instead" bring everything the old card was to bring, also what gets written down or kept at the end.
 - Think at most ten short lines: what is new, what is the cause, which numbers it touches. Do not tell the plan again. Then write the answer.
 
 THE ANSWER is JSON with these four, in this order:
 "means": one plain sentence for the user: what the news is and what it does to the plan.
-"wishes": what the user himself just said that is new, word for word. Did he say nothing: [].
+"wishes": what the user himself just said that he wants to have done, word for word. Else [].
 "notes": [] or a list of {"at", "note"}: facts from this news that a LATER step or goal needs, with names, numbers and commands. Nothing that is only about the step that is done.
 "changes": [] or a list of {"do", "at", "why", "cards"}. "at" is a number of the plan like "3.1", or "4" for a goal. "why" is one sentence. "again" and "drop" have no cards, "new_goal" also has "goal".
 Example, after "Step 2.2 failed: the converter does not know .heic files, the free tool heif-convert does":
@@ -105,6 +106,7 @@ def put_in(plan: dict, said: dict) -> tuple[dict, list[str]]:
             (card if card is not None else g).setdefault("know", []).append(x["note"])
         except ValueError as exc:
             wrong.append(f"note at {x['at']}: {exc}")
+    made: list = []
     replaced = {c["at"] for c, _, card in todo if c["do"] == "instead" and card is not None}
     for c, g, card in todo:
         do, fresh = c["do"], [{**x, "know": [c["why"]]} for x in c.get("cards") or []]
@@ -114,7 +116,8 @@ def put_in(plan: dict, said: dict) -> tuple[dict, list[str]]:
             do = "instead"
         cards = g.setdefault("cards", [])
         if do == "new_goal":
-            place = next(i for i, x in enumerate(new["goals"]) if x is g)
+            place = next(i for i, x in enumerate(new["goals"]) if x is g) + sum(1 for x in made if x is g)      # several after the same goal keep their order
+            made.append(g)
             new["goals"].insert(place + 1, {"goal": c["goal"], "covers": [], "cards": fresh})
         elif do == "fill":
             if any(x.get("state") for x in cards):
@@ -127,6 +130,12 @@ def put_in(plan: dict, said: dict) -> tuple[dict, list[str]]:
             g.pop("later", None)
         elif do == "drop" and card is None:
             g["state"] = "done" if g.get("state") == "done" else "dropped"
+        elif card is None and fresh:                  # before or instead of a goal: its cards that are still to come make room, nothing done is lost
+            if do == "instead":
+                for x in cards:
+                    x.update({} if x.get("state") in ("done", "not done") else {"state": "dropped", "result": c["why"]})
+            cards[0 if do == "add_before" else len(cards):0 if do == "add_before" else len(cards)] = fresh
+            g.pop("later", None)
         elif card is None:
             wrong.append(f"{do} at {c['at']}: that is a goal, give the number of a step, like {c['at']}.1")
         else:
@@ -143,11 +152,13 @@ def put_in(plan: dict, said: dict) -> tuple[dict, list[str]]:
                 cards[place + 1:place + 1] = fresh
             elif do == "drop":
                 if card.get("state") == "done":
-                    wrong.append(f"drop at {c['at']}: that step is done already")
-                    continue
+                    continue                          # it is done, there is nothing to drop
                 card.update(state="dropped", result=c["why"])
             elif do == "again":
                 card.update(state="", tried=[*(card.get("tried") or []), f"{card.get('result') or 'done'} (once more, because {c['why']})"], result="")
+    for g in new["goals"]:                            # something new in a goal that was done: it is open again
+        if g.get("state") == "done" and any(not c.get("state") for c in g.get("cards") or []):
+            g["state"] = ""
     new["asked"] = [*(new.get("asked") or []), *({"what": w, "gives": "an answer"} for w in said.get("wishes") or [])]
     return new, wrong
 
