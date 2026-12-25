@@ -218,6 +218,7 @@ class Stack:
         up = self.get(node["parent"])
         if up:
             up["since"] = up["clears"]
+            up["heard"] = [*up.get("heard", []), *node.get("heard", []), *node["said"]][-12:]      # what he said in the middle of a step goes up with it: a wish for a later step was gone when step 2 closed (12-25, 065718)
         self.event(f"CLOSED {self.number(node)} ({state}): {cut(result, 160)}")
         self.write(f"step-{node['id']}.md", self.whole(node))
 
@@ -328,6 +329,8 @@ class Stack:
         text = str(text or "")
         self.words, asked, self.asked = cut(text, 600), self.asked, False
         node = self.here
+        if asked and node and node["said"] and text.strip() and "[you answered: " not in node["said"][-1]:      # shown again at the end, and answered a second time (12-25)
+            node["said"][-1] += f" [you answered: {cut(' '.join(text.split()), 120)}]"
         if self.over or not node:
             return ""
         if text.strip().endswith("?"):
@@ -382,6 +385,8 @@ class Stack:
         kids = self.kids(node)
         if kids:
             out.append(f"You are back at step {no}: {cut(node['what'], min(1500, most))}{self.his(node, min(6000, most))}\nWhat came out below it:\n" + "\n".join(self.lines(node, min(3000, most))))
+            if node.get("heard"):                     # only here, at the end: the steps after it do not carry his old words along
+                out.append("While you worked at the steps the user also said (is each of it done or answered?):\n" + "\n".join(f"- \"{cut(s, 400)}\"" for s in node["heard"]))
             if node["words"]:
                 out.append(f"Before that you said: \"{cut(node['words'], 300)}\"")
             out.append(f"Something of step {no} is left: do it. It is complete: step_finished with step {no}, and one result for all of it.")

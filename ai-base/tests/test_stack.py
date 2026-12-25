@@ -315,6 +315,14 @@ class Place(unittest.TestCase):
         s = self.job("первый шаг", "второй шаг")
         self.assertIn("2 steps", s.tool("add_steps", {"steps": ["третий шаг", "четвёртый шаг"]}))
 
+    def test_a_wish_said_in_the_middle_goes_up(self):
+        s = self.job("a thing", "b thing")
+        s.say("and it should say how many it are")
+        done(s)
+        done(s)
+        self.assertEqual(s.number(s.here), "0")
+        self.assertIn("how many it are", s.brief())
+
     def test_forty_looks_without_a_change(self):
         s = self.job("look at it", "write it")
         said = []

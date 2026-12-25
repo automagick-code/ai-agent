@@ -116,7 +116,7 @@ class Chat(unittest.TestCase):
         self.say("take care of the shop", STEPS, "Which one do you want?")
         last = self.say("the blue one", "Good, blue.", end("1"), "Shall I write it in English?")
         self.assertIn("The user has your answer. Now go on.", str([m["content"] for m in last]))
-        self.assertIn('The user said here: "the blue one"', str([m["content"] for m in last]))
+        self.assertIn('The user said here: "the blue one', str([m["content"] for m in last]))
         self.assertEqual(self.state().number(self.state().here), "2")      # the message moved nothing
         self.assertEqual(self.state().get(2)["said"], ["the blue one"])    # without the note about the clock
         self.assertEqual(self.plan()["now"], 3)

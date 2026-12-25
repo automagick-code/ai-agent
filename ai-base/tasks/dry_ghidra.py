@@ -55,7 +55,7 @@ def old_exe() -> bytes:
     head = b"MZ" + bytes(58) + struct.pack("<I", 128) + b"\x0e\x1f\xba\x0e\x00\xb4\t\xcd!\xb8\x01L\xcd!This program cannot be run in DOS mode.\r\r\n$" + bytes(7)
     coff = b"PE\0\0" + struct.pack("<HHIIIHH", 0x8664, 2, 0x64A1B2C3, 0, 0, 240, 0x22) + struct.pack("<HBBIIIII", 0x20B, 14, 36, 0x15000, 0x9000, 0, 0x14C8, 0x1000) + bytes(216)
     parts = b"".join(struct.pack("<8sIIIIIIHHI", n, 0x1000, 0x1000 * (i + 1), 0x400, 0x400 * (i + 1), 0, 0, 0, 0, f) for i, (n, f) in enumerate(((b".text", 0x60000020), (b".rdata", 0x40000040))))
-    texts = b"\0".join(t.encode() for t in re.findall(r'"([^"\\]{4,})', dry_rough.SOURCE)) + b"\0Microsoft Visual C++ Runtime Library\0KERNEL32.dll\0"
+    texts = b"\0".join(t.encode() for t in re.findall(r'"((?:[^"\\\n]|\\.){4,})"', dry_rough.SOURCE)) + b"\0Microsoft Visual C++ Runtime Library\0KERNEL32.dll\0"
     return (head[:128].ljust(128, b"\0") + coff + parts).ljust(0x400, b"\0") + bytes(random.Random(1).choices(range(256), k=0x400)) + texts
 
 
