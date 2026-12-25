@@ -1,17 +1,31 @@
-# 9. Projects. PLANNED (after 8)
-Today a project is a name and a folder; its notes, its project sheet (what is this, how is it started and tested, important files) and what was learned about tools belong to it.
+# 9. The project around the planner. DESIGN, nothing built
+Today a project is a name and a folder with notes, a project sheet and what was learned about tools. It gets the plan of 8 and outlives every chat. (he) = his words of 12-25 10:15, (C) = Claude's proposal.
 
-## What is missing
-Work that lasts longer than one chat: a list of steps that stays, and the results of earlier jobs.
+## The folder
+- (he) A folder for projects that the agent may use by default, or the app takes care of it.
+- (C) `projects/<name>/` in the agent's folder (never in git), full access without asking inside it. An existing folder elsewhere can be chosen instead.
+- In it: `plan.md` (the plan as readable text, written by the app), `notes/`, `research/`, `work/`. The plan itself is kept by the app; the file is a copy to read.
 
-## Proposal
-- A project gets its own place-keeper (3): goal in his words, steps, results. "Where are we?" and "next step" open it from any chat.
-- When a job in a chat closes, its result goes to the project. A new job gets the two or three that fit, with their age.
-- One is made when he says so. The app may offer it once, at the end of a research or a choice that has a next step. It never appears by itself.
-- He can tick, add and drop steps by hand.
-- A result that names a file that is gone says so.
+## Across chats
+- A project is selected at the top of a chat. From then on what he asks belongs to it.
+- He clicks a goal or a card: the chat gets the goal, the results so far, the open step and what that card needs, and goes on there.
+- "I also want to add MCP tools" becomes a new goal at the end of the list. The app says so in one line; he can move it, or say "no, part of this one".
+- "Where are we?" is answered from the plan, without a job.
+- Results stand with their goal and carry their date. A result that names a file that is gone says so.
+- He can move, add, skip and tick by hand.
+
+## Files at hand
+(he) The app could keep the project's files open, so the model only says "change this line".
+(C) Opening and finding files costs the app next to nothing. What costs is the model reading them: about 1,200 tokens a second, and room in its window. And it has to see a line once to change it rightly. So the gain is in what the app hands over by itself:
+1. When a step opens, the app adds the parts that step names (the function, the file's list of contents), so the model does not have to search.
+2. The app holds the project's files and the map of who calls whom ready, and follows changes. Changing by name ("in function X ...") goes without a search.
+3. Big files stay outside the chat; only the parts asked for come in.
+To be measured with and without: searches, tokens read, time.
 
 ## What earlier tries taught
-- Projects that the model guessed made stray projects and mixed-up memories.
-- A store of "memories" the model filled itself was hardly used, needed ever more checks, and once steered it wrong. So: results and notes, no store of thoughts.
-- Rules worth keeping if anything is saved: nothing is saved without a source; "tool X does not work" is never saved without the failed call; saying "nothing to save" is normal; old things carry their date.
+- Projects that the model guessed made stray projects and mixed-up memories. So: one is made when he says so.
+- A store of thoughts the model filled itself was hardly used and once steered it wrong. So: results and notes only.
+- Nothing is kept without a source; "tool X does not work" never without the failed call; old things carry their date.
+
+## Open questions to him (12-25)
+Folder as proposed? Go on to the next goal by itself, or wait? Offer "make this a project" after a long job, or only when he says it?

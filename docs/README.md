@@ -10,8 +10,8 @@ Started 2026-12-25. One file for each part of the app. What stands here is how i
 | 5-COMPUTER.md | Using Windows programs, with or without mouse and keyboard |
 | 6-RESEARCH.md | Web search, pages, reports |
 | 7-MODELS.md | Models, settings, llama.cpp versions, speed test |
-| 8-WORKING-PLANS.md | Ready-made good steps for a kind of job. PLANNED |
-| 9-PROJECTS.md | Work that lasts longer than one chat. PLANNED |
+| 8-WORKING-PLANS.md | The planner: goals, cards for each kind of job, healing. DESIGN |
+| 9-PROJECTS.md | The project around it: folder, across chats, files at hand. DESIGN |
 | 10-TESTING.md | How things are tested, and what the tests showed |
 | LESSONS.md | What went wrong and the rule from it. Read before building |
 | ARCHIVE.md | Every old idea and old file: what it was, why it went, how to get it back |
