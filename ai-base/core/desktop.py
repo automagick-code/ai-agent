@@ -3,10 +3,8 @@ All places are real pixels of the whole desktop (every screen), also when Window
 from __future__ import annotations
 
 import ctypes
-import json
 import os
 import struct
-import subprocess
 import zlib
 
 KEYS = {"enter": 13, "return": 13, "tab": 9, "esc": 27, "escape": 27, "space": 32, "backspace": 8, "delete": 46, "del": 46, "insert": 45, "home": 36, "end": 35, "pageup": 33, "pagedown": 34,
@@ -14,31 +12,6 @@ KEYS = {"enter": 13, "return": 13, "tab": 9, "esc": 27, "escape": 27, "space": 3
         **{c: ord(c.upper()) for c in "abcdefghijklmnopqrstuvwxyz0123456789"}, "+": 187, ",": 188, "-": 189, ".": 190, "plus": 187, "minus": 189}
 FAR = {33, 34, 35, 36, 37, 38, 39, 40, 45, 46, 91, 93}      # keys Windows calls extended
 BUTTONS = {"left": (2, 4), "right": (8, 16), "middle": (32, 64)}
-CONTROLS = r"""
-[Console]::OutputEncoding = [Text.Encoding]::UTF8
-Add-Type -Name D -Namespace LA -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
-[void][LA.D]::SetProcessDPIAware()
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$A = [Windows.Automation.AutomationElement]
-$w = $A::FromHandle([IntPtr][int64]$env:LA_WINDOW)
-$n = 0
-foreach ($e in $w.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)) {
-  if ($n -ge 600) { break }
-  try {
-    $c = $e.Current; $r = $c.BoundingRectangle
-    if ($c.IsOffscreen -or $r.IsEmpty -or $r.Width -lt 2) { continue }
-    $v = ''; $p = $null
-    if (-not $c.IsPassword -and $e.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref]$p)) { $v = $p.Current.Value }
-    if ($e.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$p)) { $v = [string]$p.Current.ToggleState }
-    if ($e.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern, [ref]$p) -and $p.Current.IsSelected) { $v = 'selected' }
-    if ($v.Length -gt 300) { $v = $v.Substring(0, 300) }
-    @{ type = $c.ControlType.ProgrammaticName.Replace('ControlType.', ''); name = $c.Name; value = $v; on = $c.IsEnabled; secret = $c.IsPassword; focus = $c.HasKeyboardFocus
-       rect = @([int]$r.X, [int]$r.Y, [int]$r.Right, [int]$r.Bottom) } | ConvertTo-Json -Compress
-    $n++
-  } catch { }
-}
-"""
-
 
 class _Mouse(ctypes.Structure):
     _fields_ = [("dx", ctypes.c_long), ("dy", ctypes.c_long), ("data", ctypes.c_ulong), ("flags", ctypes.c_ulong), ("time", ctypes.c_ulong), ("extra", ctypes.c_void_p)]
@@ -213,17 +186,13 @@ class Desktop:
             self.g.DeleteDC(there)
             self.u.ReleaseDC(None, screen)
 
-    def controls(self, id_: int, seconds: int = 25) -> list[dict]:
-        """Buttons, fields, lists ... of a window, as Windows names them for screen readers. Some programs (games, own drawings) give none."""
+    def controls(self, id_: int) -> list[dict]:
+        """Buttons, fields, lists ... of a window. Some programs (games, own drawings) give none."""
+        from . import uia
+        self.real()
         try:
-            got = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", CONTROLS], env={**os.environ, "LA_WINDOW": str(id_)}, capture_output=True, timeout=seconds,
-                                 stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.decode("utf-8", "replace")
-        except (OSError, subprocess.TimeoutExpired):
+            self.trouble = ""
+            return uia.controls(id_)
+        except (OSError, ValueError) as exc:          # then op see is still there
+            self.trouble = f"{type(exc).__name__}: {exc}"
             return []
-        out = []
-        for line in got.splitlines():
-            try:
-                out.append(json.loads(line))
-            except ValueError:
-                pass
-        return out

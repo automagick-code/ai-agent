@@ -8,7 +8,7 @@ class Fake:
     def __init__(self):
         self.log, self.pos, self.front, self.esc, self.moves = [], (5, 5), 1, False, 0
         self.rows = [{"id": 1, "title": "Notes", "rect": (100, 100, 500, 400), "small": False}, {"id": 2, "title": "Local Agent", "rect": (0, 0, 90, 90), "small": False}, {"id": 3, "title": "Shop - prices", "rect": (0, 0, 800, 600), "small": False}]
-        self.parts = [{"type": "Edit", "name": "Name", "value": "", "rect": [110, 110, 210, 130], "on": True}, {"type": "Pane", "name": "x", "rect": [0, 0, 9, 9]}, {"type": "Button", "name": "Save", "rect": [110, 150, 160, 170], "on": True},
+        self.parts = [{"type": "Text", "name": "Name", "rect": [50, 110, 100, 130]}, {"type": "Edit", "name": "Name", "value": "", "rect": [110, 110, 210, 130], "on": True}, {"type": "Pane", "name": "x", "rect": [0, 0, 9, 9]}, {"type": "Button", "name": "Save", "rect": [110, 150, 160, 170], "on": True},
                       {"type": "Text", "name": "Save", "rect": [115, 152, 150, 168]}, {"type": "Edit", "name": "Code", "secret": True, "rect": [110, 180, 210, 200], "on": True}, {"type": "Button", "name": "Send", "rect": [110, 210, 160, 230], "on": False}]
 
     windows = lambda s: s.rows                                                    # noqa: E731
@@ -51,20 +51,21 @@ class HandsTest(unittest.TestCase):
 
     def test_look_numbers_and_click(self):
         said = self.h.do({"op": "look", "window": "notes"})
-        self.assertIn("1 Edit 'Name'", said)
-        self.assertIn("2 Button 'Save'", said)
+        self.assertIn("2 Edit 'Name'", said)
+        self.assertIn("3 Button 'Save'", said)
         self.assertNotIn("Pane", said)
-        self.assertNotIn("Text", said)
-        self.h.do({"op": "click", "on": "2"})
+        self.assertEqual(said.count("Save"), 1)
+        self.h.do({"op": "click", "on": "3"})
         self.assertEqual(self.d.log, [("left", True, (135, 160)), ("left", False, (135, 160))])
 
     def test_the_window_was_moved_since(self):
-        self.h.do({"op": "look"})
+        self.h.do({"op": "look", "window": "notes"})
         self.d.rows[0]["rect"] = (200, 100, 600, 400)
         self.h.do({"op": "click", "on": "Save"})
         self.assertEqual(self.d.log[0][2], (235, 160))
 
     def test_type_and_keys(self):
+        self.h.do({"op": "look", "window": "notes"})
         self.h.do({"op": "type", "on": "name", "text": "ä1\n"})
         self.assertEqual(self.d.log[2:], ["ä", "1", (13, True), (13, False)])
         self.d.log.clear()
@@ -72,6 +73,7 @@ class HandsTest(unittest.TestCase):
         self.assertEqual(self.d.log, [(17, True), (83, True), (83, False), (17, False), (13, True), (13, False)])
 
     def test_what_is_refused(self):
+        self.h.do({"op": "look", "window": "notes"})
         for args, word in (({"op": "type", "on": "Code", "text": "x"}, "password"), ({"op": "look", "window": "local agent"}, "own window"), ({"op": "click", "on": "Send"}, "grey"), ({"op": "click", "on": "Nope"}, "op look"),
                            ({"op": "click", "x": 900, "y": 900}, "outside"), ({"op": "key", "keys": "win+l"}, "locks"), ({"op": "key", "keys": "hyper"}, "no key"), ({"op": "fly"}, "op is one of"), ({"op": "look", "window": "zzz"}, "Open now")):
             with self.assertRaises(ValueError) as e:
@@ -80,7 +82,15 @@ class HandsTest(unittest.TestCase):
         self.assertEqual([x for x in self.d.log if x == "x"], [])
         self.assertNotIn("Local Agent", self.h.do({"op": "windows"}))
 
+    def test_it_never_works_in_just_any_window(self):
+        for args in ({"op": "type", "text": "x"}, {"op": "key", "keys": "enter"}, {"op": "click", "x": 200, "y": 200}, {"op": "scroll"}):
+            with self.assertRaises(ValueError) as e:
+                self.h.do(args)
+            self.assertIn("which window", str(e.exception))
+        self.assertEqual(self.d.log, [])
+
     def test_the_user_wins(self):
+        self.h.do({"op": "look", "window": "notes"})
         self.d.esc = True
         self.assertRaises(hands.Stopped, self.h.do, {"op": "click", "on": "Save"})
         self.d.esc, real = False, self.d.move
@@ -97,6 +107,7 @@ class HandsTest(unittest.TestCase):
         self.assertEqual(self.d.log, [])
 
     def test_typing_stops_when_another_window_comes(self):
+        self.h.do({"op": "look", "window": "notes"})
         self.d.char = lambda c: (self.d.log.append(c), setattr(self.d, "front", 3))
         with self.assertRaises(hands.Stopped) as e:
             self.h.do({"op": "type", "text": "a long text"})
@@ -104,7 +115,7 @@ class HandsTest(unittest.TestCase):
         self.assertLess(len(self.d.log), 7)
 
     def test_see_gives_a_place(self):
-        self.assertEqual(self.h.do({"op": "see", "question": "where is the red button?"}), "A red button. (at x 300, y 130)")
+        self.assertEqual(self.h.do({"op": "see", "window": "notes", "question": "where is the red button?"}), "A red button. (at x 300, y 130)")
 
     def test_a_picture_file(self):
         self.assertTrue(desktop.png(2, 1, b"\x01\x02\x03\x00" * 2).startswith(b"\x89PNG"))

@@ -62,11 +62,11 @@ class Hands:
         rows, wish = self.d.windows(), str(wish or "").strip().lower()
         if not wish:
             known = _view.get(self.chat, {}).get("id")
-            found = next((w for w in rows if w["id"] == known), None) or next((w for w in rows if w["id"] == self.d.active()), None)
+            found = next((w for w in rows if w["id"] == known), None)      # never just the one in front: that may be anything, also what he is writing in
         else:
             found = next((w for w in rows if w["title"].lower() == wish), None) or next((w for w in rows if wish in w["title"].lower()), None)
         if not found:
-            raise ValueError(f"There is no window {wish!r}. Open now: " + "; ".join(w["title"][:60] for w in rows[:20]) if wish else "Say which window. op windows lists them.")
+            raise ValueError(f"There is no window {wish!r}. Open now: " + "; ".join(w["title"][:60] for w in rows[:20]) if wish else "Say which window (window: a part of its title). op windows lists them.")
         if OWN.match(found["title"]):
             raise ValueError("That is this app's own window. It is not touched.")
         return found
@@ -89,6 +89,8 @@ class Hands:
             c = rows[int(text) - 1]
         else:
             same = [c for c in rows if c["name"].strip().lower() == text.lower()] or [c for c in rows if text and text.lower() in c["name"].lower()]
+            if len(same) > 1:                         # a field and the words in front of it have the same name
+                same = [c for c in same if c["type"] != "Text"] or same
             if len(same) != 1:
                 raise ValueError(f"{'Nothing' if not same else f'{len(same)} controls'} here {'is' if not same else 'are'} called {text!r}. Use op look and give the number.")
             c = same[0]
@@ -142,7 +144,7 @@ class Hands:
     def op_focus(self, args: dict) -> str:
         w = self.window(args.get("window"))
         self.front(w)
-        _view[self.chat] = {}
+        _view[self.chat] = {"id": w["id"], "rect": self.d.rect(w["id"]), "controls": self.see_controls(w)["controls"]}
         return f"In front now: {w['title'][:100]!r}."
 
     def op_look(self, args: dict) -> str:
@@ -154,7 +156,7 @@ class Hands:
                  + (" (password, not touched)" if c.get("secret") else "") + (" <- cursor" if c.get("focus") else "") for n, c in enumerate(view["controls"], 1)]
         more = view["all"] - len(lines)
         return (f"Window {w['title'][:100]!r}, from {r[0]},{r[1]} to {r[2]},{r[3]}\n" + ("\n".join(lines) if lines else "This program names no controls. Use op see with a question, it gives you places.")
-                + (f"\n[{more} more left out]" if more > 0 else ""))
+                + (f"\n[{more} more left out]" if more > 0 else "") + ("\nWhat has no name (a picture, a coloured field) is not in this list: op see with a question finds it." if lines else ""))
 
     def op_see(self, args: dict) -> str:
         w = self.window(args.get("window"))
@@ -277,7 +279,7 @@ class Hands:
         return self.after(f"Pressed {' '.join(said)}.")
 
     def op_wait(self, args: dict) -> str:
-        """Until a window or a control with this text is there."""
+        """Until a window with this title is there, or this text in the window it works in."""
         text, end = str(args.get("text") or "").strip().lower(), max(1, min(120, int(args.get("seconds") or 10)))
         if not text:
             self.sleep(end)
@@ -285,8 +287,9 @@ class Hands:
         t = 0.0
         while True:
             hit = next((w["title"] for w in self.d.windows() if text in w["title"].lower()), None)
-            if not hit and self.d.active():
-                hit = next((c["name"] for c in self.d.controls(self.d.active()) if text in f"{c.get('name')} {c.get('value')}".lower()), None)
+            known = _view.get(self.chat, {}).get("id")
+            if not hit and known in [w["id"] for w in self.d.windows()]:
+                hit = next((c["name"] for c in self.d.controls(known) if text in f"{c.get('name')} {c.get('value')}".lower()), None)
             if hit:
                 return f"It is there: {hit[:120]!r}."
             if t >= end:
