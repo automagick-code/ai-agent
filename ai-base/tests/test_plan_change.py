@@ -24,7 +24,7 @@ class Change(unittest.TestCase):
         plan = cases.at("3.1")
         new, wrong = ch.put_in(plan, {"changes": [{"do": "drop", "at": "1.1", "why": "x"}, {"do": "instead", "at": "2.1", "why": "x", "cards": []}, {"do": "drop", "at": "9.1", "why": "x"}, {"do": "again", "at": "3", "why": "x"}]})
         self.assertEqual(new["goals"], plan["goals"])
-        self.assertEqual(len(wrong), 4)
+        self.assertEqual(len(wrong), 3)
         self.assertIn("the plan has 1 to 4", wrong[0])
 
     def test_a_big_plan_is_short_where_it_is_done(self):

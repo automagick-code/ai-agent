@@ -25,8 +25,15 @@ How to do it well
 - He says something new: it gets its place where it fits, and it goes into "wishes" word for word.
 - A goal that was left open and has its turn now: fill, with what was found out by then, up to its end.
 - A way of working that was found is a workflow. It is used on a new thing with the card use, not by writing all its steps again. A fault in the workflow itself is mended in the workflow (card workflow), so that the next time it is right.
-- "why": one sentence: what in the plan or the error text makes it necessary.
-- Think short, decide each thing once.
+- The new cards of "instead" bring everything the old card was to bring, also what gets written down or kept at the end.
+- Think at most ten short lines: what is new, what is the cause, which numbers it touches. Do not tell the plan again. Then write the answer.
+
+THE ANSWER is JSON with these three, in this order:
+"means": one plain sentence for the user: what the news is and what it does to the plan.
+"wishes": what the user himself just said that is new, word for word. Did he say nothing: [].
+"changes": [] or a list of {"do", "at", "why", "cards"}. "at" is a number of the plan like "3.1", or "4" for a goal. "why" is one sentence. "again" and "drop" have no cards, "new_goal" also has "goal".
+Example, after "Step 2.2 failed: the converter does not know .heic files, the free tool heif-convert does":
+{"means": "The converter can not read .heic, so a second tool is needed before the pictures can be done.", "wishes": [], "changes": [{"do": "add_before", "at": "2.2", "why": "the converter does not know .heic", "cards": [{"card": "get_ready", "title": "heif-convert", "blanks": {"what": "heif-convert, free", "for": "reading the .heic pictures"}, "done_when": "it turns one .heic into a .jpg"}]}]}
 """
 
 
@@ -118,9 +125,9 @@ def put_in(plan: dict, said: dict) -> tuple[dict, list[str]]:
                 cards[place + 1:place + 1] = fresh
             elif do == "instead":
                 if card.get("state") == "done":
-                    wrong.append(f"instead at {c['at']}: that step is done, use again or add_after")
-                    continue
-                card.update(state="dropped", result=c["why"])
+                    pass                              # what is done stays, the new ones come after it
+                else:
+                    card.update(state="dropped", result=c["why"])
                 cards[place + 1:place + 1] = fresh
             elif do == "drop":
                 if card.get("state") == "done":

@@ -41,7 +41,7 @@ FREE = "You are the planner. You make the plan for a job; somebody else does the
 def ask(port: int, messages: list, shape: dict | None, think: int, stop) -> dict:
     body = {"messages": messages, "stream": True, "max_tokens": 12000, "chat_template_kwargs": {"enable_thinking": think != 0}}
     if think > 0:
-        body["reasoning_budget_tokens"] = think
+        body["reasoning_budget_tokens"], body["reasoning_budget_message"] = think, "\n\nEnough. I write the answer now, with what I found out so far.\n"
     if shape:
         body["response_format"] = {"type": "json_schema", "json_schema": {"name": "plan", "schema": shape}}
     request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")

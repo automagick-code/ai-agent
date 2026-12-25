@@ -47,6 +47,9 @@ How to do it well
 - You ask him nothing now. What a card can find out, a card finds out. What only he can say (a matter of taste, which game, which town) is a card choose with "who": "he", at the place where it is needed. Everything else is taken the usual way and said in "note".
 - A plan exists already: change only what he asks for, everything else stays word for word.
 - Think short: go through his words once, give each its card, write the plan down. Do not go back over it. It is a first plan, he can change it.
+
+THE ANSWER is JSON, in this order: "project" (its name, a few words), "asked" (a list of {"what", "gives"}; gives is one of: "an answer" = he wants to know something, "a text" = he wants something to read, "something made or changed" = a program, a file, a workflow, "something done" = installed, converted, set up, kept going),
+"rules" (mostly []), "goals" (a list; each has "goal", "covers" and either "cards" or "later"; each card has "card", "title", "blanks", "done_when"), "note" (one or two sentences for him).
 """
 
 EXAMPLES = """
