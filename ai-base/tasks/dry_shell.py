@@ -306,7 +306,7 @@ def program(s, name: str, low: str, rest: list[str], plain: list[str], env: dict
             return f"tar: could not chdir to '{to}'", 1
         return world.unpack(s, s.path(zip_, cwd), s.path(to, cwd))
     if low in ("pip", "pip3"):
-        return ("pip 24.2 from C:\\Python312\\Lib\\site-packages\\pip (python 3.12)", 0) if "--version" in rest else ("Package Version\n------- -------\npip     24.2", 0) if rest[:1] == ["list"] else ("WARNING: connection to pypi.org failed (pip has no internet on this computer)\nERROR: No matching distribution found for " + " ".join(rest[1:2]), 1)
+        return ("pip 24.2 from C:\\Python312\\Lib\\site-packages\\pip (python 3.12)", 0) if "--version" in rest else ("Package Version\n------- -------\npip     24.2", 0) if rest[:1] == ["list"] else ("WARNING: Retrying: pypi.org did not answer in time (other web pages work)\nERROR: No matching distribution found for " + " ".join(rest[1:2]), 1)
     if re.fullmatch(r"python[\d.]*|py", low):
         return python(s, rest, cwd)
     if full.lower().endswith(".py") and there:

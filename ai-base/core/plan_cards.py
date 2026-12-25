@@ -1,0 +1,99 @@
+"""The kinds of work a plan is made of (docs/8-WORKING-PLANS.md). FIRST TRY, only used by tasks/plan_try.py: which cards there are, and what stands in them, comes out of the tests.
+The model picks cards and fills the blanks. The small steps inside are put in by the app; the model is not asked for them."""
+from __future__ import annotations
+
+# name: when it is taken, the blanks {name: what goes in}, the steps the app puts in, and where it waits for him by itself
+CARDS = {
+    "look": {"when": "something here has to be understood first: why a file, a program or this PC behaves as it does, what a program does", "blanks": {"what": "what is looked at: the file, program or place", "question": "what must be known at the end"},
+             "steps": ["look at the real thing: open it, start it, read its log", "say what the cause or the answer is and show the line or number that proves it"]},
+    "research": {"when": "something has to be found out on the WEB before one can go on, or the user wants to know something in depth",
+                 "blanks": {"question": "what must be known at the end", "for": "what it is needed for"},
+                 "steps": ["look what this project and this PC know about it already", "search with several different words and read about {pages} pages, makers' own pages first", "write one report: the answer first, what is not certain, all addresses"]},
+    "choose": {"when": "there is more than one way or program, and the choice matters to the user", "blanks": {"what": "what is chosen", "counts": "what makes one better, in the user's words"},
+               "steps": ["compare two to four real options by what counts", "recommend one, and say why not the others"], "wait": "he picks"},
+    "get_ready": {"when": "a program, library or account is needed", "blanks": {"what": "what must be there", "for": "for which later step"},
+                  "steps": ["look whether it is on this PC already", "not there: say what would be installed and from where", "install it, start it once, read its own help"], "wait": "his yes before an install"},
+    "coding": {"when": "a program, script, web page or tool is made, changed or repaired", "blanks": {"what": "what it does or what is wrong", "where": "folder or file, if known", "right_when": "what one can see when it works"},
+               "steps": ["look what is there already, and whether a finished program does it", "something is broken: see it fail first", "write or change it in small parts", "run it and the project's tests; a new test fails on the old program", "say in the README how it is used"]},
+    "write": {"when": "a text, document, table or message is the result", "blanks": {"what": "what it is", "for": "who reads it", "from": "what it is made from"}, "steps": ["collect what goes in", "write it", "read it against what was asked"]},
+    "run": {"when": "something that exists already is done with files, programs or the PC: convert, sort, rename, take apart, set up", "blanks": {"what": "what is done", "on": "which files or things", "with": "which program, if known"},
+            "steps": ["note how it is now, so that it can be put back", "try it on ONE and look at the result", "then on all the others", "check the count and a few results"]},
+    "workflow": {"when": "a way of working is to be found once and used again and again", "blanks": {"for": "which kind of job", "example": "a small real case to try it on"},
+                 "steps": ["do the small case by hand, step by step, and note each step that worked", "write the steps down as a plan with blanks", "run that plan once on another small case", "mend what did not fit"]},
+    "timer": {"when": "something is done later or again and again. This app has the clock: a program that is made for it does the thing ONCE each time it is started, it needs no clock of its own", "blanks": {"what": "what is done each time", "when": "when or how often", "tell": "when the user is told"}, "steps": ["do it once now and show the result", "set the timer"]},
+}
+
+ROLE = """You are the planner. You make the plan for a job; somebody else does the work, one step at a time, and sees only the step it is at. You do no work yourself and use no tools.
+
+First write down, one by one, everything the user ASKED for ("asked"), and what he said must hold all the time, like "do not touch that file" ("rules"). Then the plan.
+
+A plan is a short list of GOALS. A goal is something the user would call a result. Each goal has one or more CARDS, in the order they are done. The cards there are:
+{cards}
+
+How to do it well
+- Take the user at his word: every thing he asks for has its place, nothing he did not ask for is added. His own order counts.
+- Every goal says in "covers" the numbers of the things asked that it is for. Every thing asked is covered. A text he wants to have is a card of its own (write), the finding out before it does not replace it.
+- The plan goes to the END of what he asked for, also when the middle is not known yet: the last goals are there too, with "later".
+- As few goals and cards as will do. One small thing is one goal with one card. A question that is answered in one go is no plan: goals empty, note "no plan needed". Do not answer it yourself, that is done right after you, with a look at the web.
+- Before a card that needs a program, or a way of working nobody here knows yet, there is a card that finds it out or gets it ready. Do not plan to build what exists already.
+- What can not be known yet is not planned in detail: make it a goal with "later" (what it waits for) and no cards. It gets its own plan when its turn comes, with what was found out by then.
+- Decide each thing once. Two ways are about as good: take the shorter one and go on.
+- Opening files and looking around is no card; every card begins with that by itself.
+- "wait": true only where the user has to decide or say yes: money, installing, deleting, sending, choosing. Everything else goes on by itself.
+- "done_when": something one can SEE: a file, a program that starts, a number, his yes. Never "it is understood".
+- Ask at most two questions, and only when the answer would change the plan. Else take the sensible way and say in "note" what you took for granted. What a look at the PC or the web can tell is not asked.
+- A plan exists already: change only what he asks for, everything else stays word for word.
+"""
+
+EXAMPLES = """
+Two examples
+User: my photos in D:\\cam are a mess, sort them into folders by month, and do that every sunday from now on
+Plan: goal "photos sorted by month" with card run (what: move each photo into a folder for its month, on: D:\\cam, done_when: every photo stands in a month folder and the count is the same, wait: false); goal "stays sorted" with card timer (what: the same for new photos, when: every sunday, tell: only when something went wrong, done_when: the timer stands in the list).
+User: i want to make music videos out of my songs automatically but no idea how
+Plan: goal "know how it can be done" with cards research (question: which programs can make a video from a song without a person clicking) and choose (what: the way to do it, counts: automatic, free if possible, wait: true); goal "it works for one song" with cards get_ready (what: the chosen program, wait: true) and workflow (for: song to video, example: one short song, done_when: one finished video he can play); goal "all songs" with later: "until one song works".
+"""
+
+
+def told() -> str:
+    return "\n".join(f"- {n}: {c['when']}. Blanks: {', '.join(f'{k} ({v})' for k, v in c['blanks'].items())}." for n, c in CARDS.items())
+
+
+def system(examples: bool = True, known: str = "") -> str:
+    return ROLE.replace("{cards}", told()) + (f"\nKnown already: {known}\n" if known else "") + (EXAMPLES if examples else "")
+
+
+def shape() -> dict:
+    """What an answer may look like. Written so that a goal has cards or says what it waits for, never both and never nothing (12-25: plans that broke off after the first goal, empty titles)."""
+    text, line = {"type": "string"}, {"type": "string", "minLength": 3}
+    texts = {"type": "array", "items": line, "maxItems": 12}
+
+    def thing(**has) -> dict:
+        return {"type": "object", "additionalProperties": False, "required": list(has), "properties": has}
+    cards = [thing(card={"const": n}, title=line, blanks=thing(**{b: text for b in c["blanks"]}), done_when=line, wait={"type": "boolean"}) for n, c in CARDS.items()]
+    covers = {"type": "array", "items": {"type": "integer"}, "maxItems": 12}
+    goals = [thing(goal=line, covers=covers, cards={"type": "array", "items": {"anyOf": cards}, "minItems": 1, "maxItems": 8}), thing(goal=line, covers=covers, later=line)]
+    return thing(project=line, asked=texts, rules=texts, goals={"type": "array", "items": {"anyOf": goals}, "maxItems": 10}, questions={"type": "array", "items": line, "maxItems": 2}, note=text)
+
+
+def wrong(plan: dict) -> str:
+    """What is missing in a plan, in words for the model; "" = nothing. Only what can be counted."""
+    goals, asked = plan.get("goals") or [], plan.get("asked") or []
+    if not goals:
+        return ""
+    covered = {n for g in goals for n in g.get("covers") or []}
+    left = [f'{n}. "{a}"' for n, a in enumerate(asked, 1) if n not in covered]
+    return "These things he asked for have no goal in your plan: " + "; ".join(left) + ". Give the whole plan again with them in it." if left else ""
+
+
+def shown(plan: dict, steps: bool = False) -> str:
+    """The plan as he would read it."""
+    out = [f"PROJECT {plan.get('project')}"] + [f"ASKED {n}: {a}" for n, a in enumerate(plan.get("asked") or [], 1)] + [f"RULE: {r}" for r in plan.get("rules") or []]
+    for n, g in enumerate(plan.get("goals") or [], 1):
+        out.append(f"{n}. {g['goal']}" + (f"   (planned when its turn comes, waits for: {g['later']})" if g.get("later") else ""))
+        for m, c in enumerate(g.get("cards") or [], 1):
+            blanks = "; ".join(f"{k}: {v}" for k, v in (c.get("blanks") or {}).items() if v)
+            out.append(f"   {n}.{m} [{'WAIT' if c.get('wait') else 'go'}] {c['card'].upper()}: {c['title']}  ({blanks})  DONE WHEN {c['done_when']}")
+            if steps:
+                out += [f"        - {s}" for s in CARDS[c["card"]]["steps"]]
+    out += [f"QUESTION: {q}" for q in plan.get("questions") or []]
+    return "\n".join(out + ([f"NOTE: {plan['note']}"] if plan.get("note") else []))

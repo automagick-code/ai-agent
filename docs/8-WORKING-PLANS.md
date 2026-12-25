@@ -46,10 +46,15 @@ What helped is kept: first for this project; for the card itself when it helped 
 | Tests made up by the model were believed; a wrong check is worse than none | only real checks |
 | A page with 30 pieces was chaotic for him | about 8 cards, plain sentences |
 
-## Order of building (C)
-1. On paper: the model picks cards and fills blanks for about 25 sentences like his. No page yet.
-2. Goals and cards on the place-keeper, kept with a project; Research, Choose, Get ready, Work out the way.
-3. The real test: a project "reverse engineering" with Ghidra on one small program, then "add MCP tools" as a new goal.
-4. The page: goals to click, move, add; the card as a form.
-5. Healing 2 and 3 with what is kept. 6. The other cards.
-STOP RULE: the Ghidra practice, `school` and `till`, with and without cards. No better: out again.
+## Decided by him 12-25 11:43
+- After a step it goes on by itself; each step has a switch he can click: green = go, red = wait.
+- Which cards there are matters less than HOW a plan is started, how the model and the app pick cards, and where things nest. Start with the known cards, try jobs, build as we go.
+- A card "coding" with its own steps and checks; a card "make a workflow"; a timer you can put a workflow in.
+- Planning starts by his words ("plan", "research"), or by hand in the page. A planner role with its own prompt; or the app adds steps to a job without telling the model. To be found out by trying.
+- Several projects can be active at the same time ("how to ghidra" and "rebuild program X"). Plans and workflows of a project stand in its folder.
+- The way: give it examples, let it plan, READ WHAT IT THOUGHT, look at the steps it made, then let it follow them, then put in the healing. Claude reviews the plans. The big Ghidra job comes after that.
+
+## Where it stands
+`core/plan_cards.py` (cards, the planner's prompt, two examples) and `tasks/plan_try.py` (21 requests as he writes them; nothing is run). Inbox: `{"do":"compose","set":"lang","part":"plan"}`. Nothing of it is in the real chat.
+Order: 1. plans on paper, until they are good. 2. The place-keeper takes such a plan and walks it, in tests. 3. Healing. 4. Projects that last, and the page. 5. Ghidra for real.
+STOP RULE: the Ghidra practice, `school` and `till`, with and without a plan. No better: out again.

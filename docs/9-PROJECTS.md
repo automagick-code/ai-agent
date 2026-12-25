@@ -27,5 +27,5 @@ To be measured with and without: searches, tokens read, time.
 - A store of thoughts the model filled itself was hardly used and once steered it wrong. So: results and notes only.
 - Nothing is kept without a source; "tool X does not work" never without the failed call; old things carry their date.
 
-## Open questions to him (12-25)
-Folder as proposed? Go on to the next goal by itself, or wait? Offer "make this a project" after a long job, or only when he says it?
+## Decided 12-25
+The folder `projects/<name>/` as proposed, with full access inside. Several projects active at once. It goes on by itself, with a switch at each step. Still to be tried: when the app offers to make a project.

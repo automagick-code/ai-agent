@@ -1,0 +1,86 @@
+"""PLANS ON PAPER: the real model makes plans for requests as he writes them; nothing is run. What it thought is written down too: that is what is read. Inbox: part "plan", only (names, none = all), use {"examples": false, "think": 0, "free": true}."""
+from __future__ import annotations
+
+import json
+import time
+import urllib.request
+from pathlib import Path
+
+from core import plan_cards
+
+GHIDRA = ("i want to be able to reverse engineer programs. research how to do this, present me the options, install the necessary programs, work out a good workflow, and then make a project out of that with all the top level steps")
+ASKS = {
+    "ghidra": [GHIDRA, "oh i also want to add some mcp tools to it, REA or something like that", "take out the part where you ask me to pick, just take the best one"],
+    "recreate": ["take my old program C:\\old\\stockcount.exe apart and make a new one in python that does exactly the same. nobody has the source"],
+    "ram": ["find me a good deal on ddr5 ram sticks over 32gb and keep looking, tell me when there is one"],
+    "tv": ["stop the ads on my LG tv and the roku, write me a long explanation of what can be done"],
+    "trainer": ["i want my own wemod, maybe built on cheat engine"],
+    "bug": ["the totals in C:\\work\\bills\\bills.py are wrong since yesterday, fix it"],
+    "feature": ["add a dark mode to the page in C:\\work\\shop\\web and a button to switch it, and put it in the readme"],
+    "question": ["what does --ubatch-size do in llama.cpp"],
+    "capital": ["what is the capital of peru"],
+    "photos": ["rename all my pictures in D:\\phone so the date comes first"],
+    "wav": ["i have 500 wav files in D:\\rec, make mp3 out of them, 192k, keep the folders"],
+    "backup": ["every friday evening back up C:\\work to E:\\ and keep the last 4"],
+    "spending": ["make me a little program where i can type in what i spend and it shows me per month what went where"],
+    "slow": ["my pc is slow, do something"],
+    "compare": ["what is the best program for notes that works without the cloud, compare a few and install the best"],
+    "log": ["look at C:\\work\\server\\crash.log and tell me why it dies every night"],
+    "translate": ["translate the readme in C:\\work\\tool to german and french"],
+    "bot": ["i want a discord bot that posts the weather every morning, no idea how that works"],
+    "blender": ["learn how to render blender files without opening it and then do that for the 20 files in D:\\scenes"],
+    "repeat": ["figure out a good way to check a python project for security problems so i can use it on all my projects later"],
+    "order": ["first write the tests for C:\\work\\calc, then clean up the code, then make the numbers print with two decimals. in that order. dont touch config.json"],
+}
+KNOWN = "The PC runs Windows 11. The worker can read and write files, run commands and Python, search and read the web, and has a clock for timers."
+FREE = "You are the planner. You make the plan for a job; somebody else does the work, one step at a time, and sees only the step it is at. You use no tools. Answer with the steps, nested where that helps."
+
+
+def ask(port: int, messages: list, shape: dict | None, think: int, stop) -> dict:
+    body = {"messages": messages, "stream": True, "max_tokens": 12000, "chat_template_kwargs": {"enable_thinking": think != 0}}
+    if think > 0:
+        body["reasoning_budget_tokens"] = think
+    if shape:
+        body["response_format"] = {"type": "json_schema", "json_schema": {"name": "plan", "schema": shape}}
+    request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
+    text = thought = ""
+    with urllib.request.urlopen(request, timeout=300) as response:
+        for raw in response:
+            if stop():
+                raise ValueError("stopped")
+            line = raw.decode("utf-8", "replace").strip()
+            if line.startswith("data:") and line != "data: [DONE]":
+                delta = (json.loads(line[5:]).get("choices") or [{}])[0].get("delta") or {}
+                text, thought = text + (delta.get("content") or ""), thought + (delta.get("reasoning_content") or "")
+    return {"text": text, "think": thought}
+
+
+def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -> None:
+    use, port, lines = use or {}, app.server.status().get("port"), []
+    free, names = use.get("free") is True, [n for n in only if n in ASKS] or list(ASKS)
+    system = FREE if free else plan_cards.system(use.get("examples", True) is not False, KNOWN)
+    (out / "system.md").write_text(system, encoding="utf-8")
+    for name in names * times:
+        plan, log = None, [f"# {name}"]
+        for asked in ASKS[name]:
+            if stop():
+                return
+            text = asked if plan is None or free and not plan else f"The plan as it is now:\n{plan if free else json.dumps(plan, ensure_ascii=False)}\n\nThe user says: {asked}\nGive the whole plan as it is after that."
+            begun = time.time()
+            try:
+                talk, shape, think = [{"role": "system", "content": system}, {"role": "user", "content": text}], None if free else plan_cards.shape(), int(use.get("think", -1))
+                got = ask(port, talk, shape, think, stop)
+                plan = got["text"].strip() if free else json.loads(got["text"])
+                if not free and (missing := plan_cards.wrong(plan)):
+                    log.append(f"\n## The app sent it back\n{missing}\n{plan_cards.shown(plan)}")
+                    lines.append(f"({name}: SENT BACK: {missing})")
+                    got = ask(port, talk + [{"role": "assistant", "content": got["text"]}, {"role": "user", "content": missing}], shape, think, stop)
+                    plan = json.loads(got["text"])
+                said = plan if free else plan_cards.shown(plan)
+            except (OSError, ValueError) as exc:
+                got, said = {"think": "", "text": ""}, f"NO PLAN: {type(exc).__name__}: {exc}"
+            took = f"{time.time() - begun:.0f} s, thought {len(got['think'])} characters"
+            lines.append(f"## {name}: {asked}\n({took})\n{said}")
+            log += [f"\n## He says\n{asked}\n\n## It thought ({took})\n{got['think']}\n\n## The plan\n{said}\n\n```json\n{got['text']}\n```"]
+            (out / f"{name}.md").write_text("\n".join(log), encoding="utf-8")
+            (out / "summary.md").write_text(f"# Plans on paper, {json.dumps(use)}\n\n" + "\n\n".join(lines), encoding="utf-8")

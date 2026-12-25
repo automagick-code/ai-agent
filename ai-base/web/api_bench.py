@@ -13,9 +13,9 @@ _lock = threading.Lock()
 
 
 def parts() -> dict:
-    from tasks import chat_try, input_try, long_jobs, stack_try
+    from tasks import chat_try, input_try, long_jobs, plan_try, stack_try
     return {"stack": {"run": stack_try.run, "names": [*long_jobs.JOBS, *sorted(stack_try.DRY)], "usual": ["twelve"]}, "chat": {"run": chat_try.run, "names": [*chat_try.TALKS, "own"], "usual": [x for x in chat_try.TALKS if x != "input"]},
-            "input": {"run": input_try.run, "names": [], "usual": []}}
+            "plan": {"run": plan_try.run, "names": list(plan_try.ASKS), "usual": list(plan_try.ASKS)}, "input": {"run": input_try.run, "names": [], "usual": []}}
 
 
 def code_is_newer() -> bool:

@@ -40,6 +40,20 @@ Other ideas, never built, in case they are wanted
 - Different models for planning, working and checking; the planner may be a big one outside.
 - Several users of the app's time: levels of freedom with one click (locked, careful, free).
 
+His own design of the inner pieces (12-23, was built as "Your design", taken out with the workflow language). The parts worth keeping:
+- FIX IT: does the app see by itself what is wrong, it mends it. Else the model is told: what we want, what we did, at which step, what does not work, and from the second try on what was tried already; its answer goes back to the BEGINNING of the step that failed. Tries 4 to 6: a web search first. After 6: ask him. Never the same repair twice; a repair that did not help is undone before the next; no repair inside a repair; a password or his "no" goes straight to him.
+- FIND OUT: one question, where to look, answer with proof, or "what is the next question?". Up to five matches: look at all.
+- DECIDE by logic: money, sending, danger: ask him. Small risk that can be undone: go on.
+- OUTPUT: to a file, to the chat, a question to him, or a prompt for another model.
+- A cron job is a timer on a workflow. Running a saved workflow for another case: check that the blanks were really changed ("run it for Schmidt" did Miller again).
+
+What was measured then about planning with this model
+- Choosing with thinking (limit 1,200 tokens, about 23 seconds): 70 of 73 in long talks, twice; without thinking 57 of 73. An answer shape that forbids an empty plan helped, a label "answer or work" did harm.
+- The dangerous mistakes are in the words of a step, not in the kind of step: "get rid of the temp stuff" became Temp, Downloads and old Windows. So read the WHAT. The app itself holds every install, delete, payment and sending.
+- Plan once and walk along it. After each step one short question "does the plan still fit?". The same step at most twice, then ask him.
+- Checks made up BEFORE the work were wrong and sent simple jobs astray.
+- The model counts badly: the app counts.
+
 How other agents do it (read in their source 12-16 and 12-17: Hermes, Codex, claude-mem, Letta, Qwen Code, Mem0, Engram, Graphiti, Goose, OpenHands, smolagents). They agree: the start of the prompt stays fixed; only a little is always sent, the rest is looked up; saving happens after the work; "nothing to save" is normal; raw chats are kept. Plain code is a better judge of "done" than a model.
 
 ## Part 2. Old files on the PC: `archive/` (not in git)
