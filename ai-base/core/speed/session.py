@@ -9,7 +9,7 @@ import threading
 import time
 from pathlib import Path
 
-from core import flagcheck, gguf, gpu, launch, llama_builds, vram
+from core import engine as versions, flagcheck, gguf, gpu, launch, llama_builds, vram
 from . import apply, measure, planner, spec, trial, verdict
 from .table import Table, tag
 
@@ -40,7 +40,7 @@ class Tuner:
         """The llama.cpp programs next to the one in use."""
         try:
             return [{"exe": b["exe"], "name": f"{'Unsloth' if b['source'] == 'unsloth' else 'official'} {b['tag']}"}
-                    for b in llama_builds.installed(self.app.base, self.app.server_path()) if not b["used"]]
+                    for b in llama_builds.installed(self.app.base, self.app.server_path()) if not b["used"] and not versions.usable(self.app, b["exe"])]
         except OSError:
             return []
 
@@ -237,14 +237,13 @@ class Tuner:
             bad = flagcheck.check_args(specs, trial.flat(best))
             if bad:
                 raise ValueError("llama-server was changed since then: " + bad[0] + ". Start a new speed test.")
-        self.table.remember(s["quant"], {**apply.snapshot(mc, s["quant"]), "engine": self.app.server_path()}, s["id"])
-        if engine:
-            self.app.settings.update(server_path=engine)
+        self.table.remember(s["quant"], {**apply.snapshot(mc, s["quant"]), "own_engine": mc.get_value(versions.SCOPE, s["quant"]) or ""}, s["id"])
+        versions.keep(self.app, s["quant"], engine or "")      # for this model only; the others keep theirs
         best = {k: v for k, v in best.items() if k != trial.ENGINE}
         ctx = s["facts"].get("ctx") or (s["report"]["best_result"].get("ctx") if best else None)     # with --fit off an unset context means the model's largest
         warn = apply.use(mc, self.entries, specs, s["quant"], best, ctx, s["facts"]["kv"] if s["facts"].get("kv_asked") else None)
         if engine:
-            warn.append("The llama.cpp program was switched too, and that counts for all models. Back to before switches it back.")
+            warn.append("This model now runs with the llama.cpp version that won the test. Other models keep theirs. Back to before switches it back.")
         return {"ok": True, "warnings": warn}
 
     def back(self, quant: str) -> dict:
@@ -252,11 +251,16 @@ class Tuner:
         if not kept:
             raise ValueError("Nothing to go back to: no speed test result is in use for this model.")
         before = dict(kept["before"])
-        engine = before.pop("engine", None)
+        engine, own = before.pop("engine", None), before.pop("own_engine", None)
         used = ((self.table.session(kept["session"]) or {}).get("report") or {}).get("best") or {}
         if engine is not None and used.get(trial.ENGINE) and Path(used[trial.ENGINE]) == Path(self.app.server_path()):      # only what this test switched
             self.app.settings.update(server_path=engine)
         apply.restore(self.app.model_config, quant, before)
+        if own is not None:
+            try:
+                versions.keep(self.app, quant, own)
+            except ValueError:                        # that version was removed meanwhile
+                versions.keep(self.app, quant, "")
         self.table.forget(quant)
         return {"ok": True}
 

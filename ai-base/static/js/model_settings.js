@@ -185,6 +185,7 @@ async function preview() {
     $("msCmd").classList.toggle("hidden", filtered.length === 0);
     note(data.warnings.join("\n"));
     offerSpeed(current);
+    showEngine(current);
     const saved = data.custom ?? "";
     if (saved && !$("msCustom").value) $("msCustom").value = saved;
   } catch (e) {
@@ -211,6 +212,19 @@ async function stopFromList() {
 function note(text) {
   $("msNote").textContent = text;
   $("msNote").classList.toggle("hidden", !text);
+}
+
+// Which llama.cpp runs this model. Automatic = the one in use, or another one that is here when a setting needs it. Shown only when there is a choice.
+async function showEngine(quant, body = null) {
+  const box = $("msEngine");
+  let v = { builds: [] };
+  try { v = quant ? await api("/api/engine" + (body ? "" : "?quant=" + encodeURIComponent(quant)), body || undefined) : v; } catch (e) { if (body) note(e.message); }
+  if (quant !== current) return;
+  if (v.builds.length < 2) return box.replaceChildren();
+  const pick = h("select", { "aria-label": "llama.cpp version for this model" }, h("option", { value: "" }, "Automatic"), v.builds.map((b) => h("option", { value: b.exe }, b.name)));
+  pick.value = v.own;
+  pick.onchange = async () => { await showEngine(quant, { quant, exe: pick.value }); await preview(); offerReload(); };
+  box.replaceChildren(h("b", {}, "llama.cpp version: "), pick, h("span", { class: "muted" }, ` now: ${v.now}`));
 }
 
 // The speed test (App page) knows the fastest settings for this model: one click puts them in here.

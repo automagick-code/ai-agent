@@ -71,14 +71,16 @@ class ModelServer:
         except OSError:
             return ""
 
-    def start(self, model_path, port=None, args=None, key=None, label=None):
-        """Start llama-server. *args* is the full list of flags from build_args."""
+    def start(self, model_path, port=None, args=None, key=None, label=None, exe=None):
+        """Start llama-server. *args* is the full list of flags from build_args. exe: another program than the usual one (core/engine.py)."""
         with self._lock:
             if self._proc is not None and self._proc.poll() is None:
                 raise ValueError("A model is already running. Stop it first.")
             if not Path(model_path).is_file():
                 raise ValueError(f"Model file not found: {model_path}")
             prefix, cwd = self.launcher()
+            if exe and Path(exe).is_file() and exe != prefix[-1]:
+                prefix, cwd = [exe], str(Path(exe).parent)
             args = list(args or [])
             port = port or free_port()      # the port shown in the Terminal box is reused here
             cmd = build_command(prefix, model_path, port, args)

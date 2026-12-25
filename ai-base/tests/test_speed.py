@@ -273,11 +273,12 @@ class Whole(unittest.TestCase):
         self.assertNotIn("@engine", json.dumps([t["flags"] for t in v["trials"]]) + self.starts.read_text())
         old = self.app.server_path()
         got = self.tuner.use(sid)
-        self.assertEqual(self.app.server_path(), exe)
-        self.assertIn("all models", got["warnings"][-1])
+        self.assertEqual(self.app.server_path(), old)              # the other models keep theirs
+        self.assertEqual(self.app.model_config.get_value("engine", self.key), exe)
+        self.assertIn("Other models keep theirs", got["warnings"][-1])
         self.assertNotIn("@engine", json.dumps(self.app.model_config._data()))
         self.tuner.back(self.key)
-        self.assertEqual(self.app.server_path(), old)
+        self.assertIsNone(self.app.model_config.get_value("engine", self.key))
 
     @unittest.skipIf(os.name == "nt", "the stand-in program is a shell script")
     def test_a_slower_one_is_not_used(self):

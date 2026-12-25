@@ -6,6 +6,7 @@ from __future__ import annotations
 import socket
 from typing import Any
 
+from . import engine
 from .command import build_args, preview, split_custom
 from .server import build_command, free_port
 
@@ -80,10 +81,14 @@ def plan(app: Any, entries: list[dict], model: dict, quant: dict, custom: str | 
     port = _typed_port(all_args) or (app.ports.take(key) if reserve_port else app.ports.planned(key))
     try:
         prefix, _cwd = app.server.launcher()
+        if app.server.launcher == getattr(app, "_default_launcher", None):
+            exe, why = engine.choose(app, key, settings + typed)
+            prefix = [exe]
+            warnings = [*warnings, *([why] if why else [])]
     except ValueError:
         prefix = ["llama-server"]          # not found: still show the command, the state bar says why
     full = build_command(prefix, model_path, port, all_args)     # adds host/port unless typed
     base = full[:len(full) - len(all_args)] + lead
-    return {"command": preview(full), "model": model_path, "args": all_args, "port": port, "warnings": warnings,
+    return {"command": preview(full), "model": model_path, "args": all_args, "port": port, "warnings": warnings, "exe": prefix[-1],
             "parts": {"base": preview(base), "settings": preview(settings), "template": preview(template_args),
                       "custom": preview(custom_args)}}

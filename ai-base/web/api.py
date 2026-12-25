@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any, Iterator
 
-from core import catalog, chat as chat_mod, fitreport, prompts
+from core import catalog, chat as chat_mod, engine, fitreport, prompts
 from core.command import build_args, preview
 from core.launch import plan
 from core.resolve import resolve, clean
@@ -90,8 +90,8 @@ def load(app, req):
 
     if app.server.status()["state"] != "idle":
         app.server.stop()
-    app.server.start(p["model"], port=p["port"], args=p["args"], key=quant_key,
-                     label=f"{model['name']} · {quant['quant']}")
+    app.server.start(p["model"], port=p["port"], args=p["args"], key=quant_key, exe=p["exe"],
+                     label=f"{model['name']} · {quant['quant']}" + ("" if p["exe"] == app.server_path() else f" · {engine.view(app, quant_key, p['args'])['now']}"))
     app.remember_load(quant_key, {"last_model": model["id"], "time": time.time()})
     return {"status": "starting"}
 

@@ -101,6 +101,8 @@ class Runner:
         if not out["ok"]:
             out["kind"], out["why"] = verdict.why_failed(log, said)
         out["place"] = verdict.placement(log)
+        if not out["ok"] and out["place"].get("layers") and not out["place"].get("gpu_mib"):
+            out["why"] += "; it did not use the graphics card at all"
         out["all_on_gpu"] = out["place"].get("all_on_gpu", False)
         seen = watch.report()
         out["vram"] = seen["text"]

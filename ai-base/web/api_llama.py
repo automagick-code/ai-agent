@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import threading
 
-from core import flagcheck, llama_builds
+from core import engine, flagcheck, launch, llama_builds
 
 _state = {"running": False, "text": "", "error": "", "done": "", "stop": False}
 _lock = threading.Lock()
@@ -48,7 +48,8 @@ def get(app, req):
         try:
             build = llama_builds.install(app.base, llama_builds.newest(source), lambda t: _state.update(text=t), lambda: _state["stop"])
             bad = _problems(app, build["exe"])
-            _state.update(done=f"{build['tag']} is here and starts. " + (f"{len(bad)} of your saved settings would not work with it: " + "; ".join(bad)[:600] if bad else "All your saved settings work with it.")
+            card = engine.usable(app, build["exe"])     # 12-25: a build without NVIDIA's own files starts fine and leaves the card alone
+            _state.update(done=f"{build['tag']} is here and starts" + (f", BUT {card}. " if card else " and uses the graphics card. ") + (f"{len(bad)} of your saved settings would not work with it: " + "; ".join(bad)[:600] if bad else "All your saved settings work with it.")
                           + " It is not in use yet: press Use this.")
         except Exception as exc:
             _state.update(error=str(exc))
@@ -69,11 +70,23 @@ def use(app, req):
     build = next((b for b in llama_builds.installed(app.base) if b["exe"] == exe), None)
     if not build:
         raise ValueError("That build is not here.")
-    bad = _problems(app, exe)
+    bad = [*([f"careful, {b}"] if (b := engine.usable(app, exe)) else []), *_problems(app, exe)]
     if bad and req["body"].get("sure") is not True:
         return {"ask": f"{len(bad)} of your saved settings do not work with {build['tag']}: " + "; ".join(bad)[:900]}
     app.settings.update(server_path=exe)
     return {"ok": True, "text": f"{build['tag']} is used from the next time a model is loaded. The old one stays here, so you can go back."}
 
 
-ROUTES = {("GET", "/api/llama"): status, ("POST", "/api/llama/look"): look, ("POST", "/api/llama/get"): get, ("POST", "/api/llama/stop"): stop, ("POST", "/api/llama/use"): use}
+def one(app, req):
+    """Which version runs this model, and why. POST with exe: he chooses it for this model ("" = the app chooses)."""
+    from web import api
+    key = str(req["query"].get("quant") or req["body"].get("quant") or "")
+    found = app.find_quant(key)
+    if not found:
+        raise ValueError("Pick a model first.")
+    if "exe" in req["body"]:
+        engine.keep(app, found[1]["key"], str(req["body"]["exe"] or ""))
+    return engine.view(app, found[1]["key"], launch.plan(app, api.ALL_CATALOG, *found)["args"])
+
+
+ROUTES = {("GET", "/api/engine"): one, ("POST", "/api/engine"): one, ("GET", "/api/llama"): status, ("POST", "/api/llama/look"): look, ("POST", "/api/llama/get"): get, ("POST", "/api/llama/stop"): stop, ("POST", "/api/llama/use"): use}
