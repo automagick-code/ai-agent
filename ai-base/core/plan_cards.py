@@ -25,7 +25,7 @@ CARDS = {
 
 ROLE = """You are the planner. You make the plan for a job; somebody else does the work, one step at a time, and sees only the step it is at. You do no work yourself and use no tools.
 
-First write down, one by one, everything the user ASKED for ("asked"), and what he said must hold all the time, like "do not touch that file" ("rules": only things he said himself, mostly there are none; never the lines of this text). Then the plan.
+First write down, one by one, everything the user ASKED for ("asked": "what" in his words, and what it "gives": an answer, a text, something made or changed, or something done), and what he said must hold all the time, like "do not touch that file" ("rules": only things he said himself, mostly there are none; never the lines of this text). Then the plan.
 
 A plan is a short list of GOALS. A goal is something the user would call a result. Each goal has one or more CARDS, in the order they are done. The cards there are:
 {cards}
@@ -42,7 +42,7 @@ How to do it well
 - Asking for his yes before something is installed, bought, sent or deleted is done by the app. It is no card and no question.
 - Card choose: "who" is "he" when he wants to pick or it is a matter of taste, "you" when he said to just take the best.
 - "done_when": something one can SEE: a file, a program that starts, a number, his yes. Never "it is understood".
-- A question to him only when without the answer not even the first card can begin. Everything else is found out by a card, picked in a card choose, or taken the usual way and said in "note".
+- You ask him nothing now. What a card can find out, a card finds out. What only he can say (a matter of taste, which game, which town) is a card choose with "who": "he", at the place where it is needed. Everything else is taken the usual way and said in "note".
 - A plan exists already: change only what he asks for, everything else stays word for word.
 - Think short: go through his words once, give each its card, write the plan down. Do not go back over it. It is a first plan, he can change it.
 """
@@ -64,9 +64,18 @@ def system(examples: bool = True, known: str = "") -> str:
     return ROLE.replace("{cards}", told()) + (f"\nKnown already: {known}\n" if known else "") + (EXAMPLES if examples else "")
 
 
+# what he gets at the end -> the cards of which at least one must be there for it
+GIVES = {"an answer": set(CARDS), "a text": {"write", "workflow", "coding"}, "something made or changed": {"coding", "write", "run", "workflow", "timer", "get_ready"}, "something done": {"run", "coding", "timer", "get_ready", "workflow", "write", "choose"}}
+
+
+def asked(plan: dict) -> list[tuple[str, str]]:
+    return [(a.get("what", ""), a.get("gives", "an answer")) if isinstance(a, dict) else (str(a), "an answer") for a in plan.get("asked") or []]
+
+
 def shape() -> dict:
     """What an answer may look like. Written so that a goal has cards or says what it waits for, never both and never nothing (12-25: plans that broke off after the first goal, empty titles)."""
     text, line = {"type": "string"}, {"type": "string", "minLength": 3}
+    gives = {"type": "object", "additionalProperties": False, "required": ["what", "gives"], "properties": {"what": line, "gives": {"type": "string", "enum": list(GIVES)}}}
     texts = {"type": "array", "items": line, "maxItems": 12}
 
     def thing(**has) -> dict:
@@ -74,17 +83,21 @@ def shape() -> dict:
     cards = [thing(card={"const": n}, title=line, blanks=thing(**{b: {"type": "string", "enum": ["he", "you"]} if b == "who" else text for b in c["blanks"]}), done_when=line) for n, c in CARDS.items()]
     covers = {"type": "array", "items": {"type": "integer"}, "maxItems": 12}
     goals = [thing(goal=line, covers=covers, cards={"type": "array", "items": {"anyOf": cards}, "minItems": 1, "maxItems": 8}), thing(goal=line, covers=covers, later=line)]
-    return thing(project=line, asked=texts, rules=texts, goals={"type": "array", "items": {"anyOf": goals}, "maxItems": 10}, questions={"type": "array", "items": line, "maxItems": 2}, note=text)
+    return thing(project=line, asked={**texts, "items": gives}, rules=texts, goals={"type": "array", "items": {"anyOf": goals}, "maxItems": 10}, note=text)
 
 
 def wrong(plan: dict) -> str:
     """What is missing in a plan, in words for the model; "" = nothing. Only what can be counted."""
-    goals, asked = plan.get("goals") or [], plan.get("asked") or []
+    goals, out = plan.get("goals") or [], []
     if not goals:
         return ""
-    covered = {n for g in goals for n in g.get("covers") or []}
-    left = [f'{n}. "{a}"' for n, a in enumerate(asked, 1) if n not in covered]
-    return "These things he asked for have no goal in your plan: " + "; ".join(left) + ". Give the whole plan again with them in it." if left else ""
+    for n, (what, gives) in enumerate(asked(plan), 1):
+        mine = [g for g in goals if n in (g.get("covers") or [])]
+        if not mine:
+            out.append(f'{n}. "{what}" has no goal')
+        elif not any(g.get("later") for g in mine) and not {c["card"] for g in mine for c in g.get("cards") or []} & GIVES.get(gives, set(CARDS)):
+            out.append(f'{n}. "{what}" has only cards that find out or choose, none that brings {gives} (cards for that: {", ".join(sorted(GIVES[gives]))}; or a goal with "later")')
+    return "Something is missing in your plan: " + "; ".join(out) + ". Give the whole plan again, up to the end of what he asked for." if out else ""
 
 
 def picks(card: dict) -> bool:
@@ -130,7 +143,7 @@ def how(node: dict, usual) -> str:
 
 def shown(plan: dict, steps: bool = False) -> str:
     """The plan as he would read it."""
-    out = [f"PROJECT {plan.get('project')}"] + [f"ASKED {n}: {a}" for n, a in enumerate(plan.get("asked") or [], 1)] + [f"RULE: {r}" for r in plan.get("rules") or []]
+    out = [f"PROJECT {plan.get('project')}"] + [f"ASKED {n}: {a} ({g})" for n, (a, g) in enumerate(asked(plan), 1)] + [f"RULE: {r}" for r in plan.get("rules") or []]
     for n, g in enumerate(plan.get("goals") or [], 1):
         out.append(f"{n}. {g['goal']}" + (f"   (planned when its turn comes, waits for: {g['later']})" if g.get("later") else ""))
         for m, c in enumerate(g.get("cards") or [], 1):
@@ -138,5 +151,4 @@ def shown(plan: dict, steps: bool = False) -> str:
             out.append(f"   {n}.{m} [{'HE PICKS' if picks(c) else 'go'}] {c['card'].upper()}: {c['title']}  ({blanks})  DONE WHEN {c['done_when']}")
             if steps:
                 out += [f"        - {s}" for s in CARDS[c["card"]]["steps"]]
-    out += [f"QUESTION: {q}" for q in plan.get("questions") or []]
     return "\n".join(out + ([f"NOTE: {plan['note']}"] if plan.get("note") else []))

@@ -63,7 +63,7 @@ class Stack(Base):
     def play(self, out, *script, only=("twelve",), **use):
         script, self.seen = list(script), []
 
-        def answer(port, chat, tools, end, stop):
+        def answer(port, chat, tools, end, stop, think=0):
             self.seen.append(json.loads(json.dumps([chat, tools])))
             x = script.pop(0) if script else "Done."
             if isinstance(x, type):

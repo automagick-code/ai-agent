@@ -16,7 +16,7 @@ from pathlib import Path
 
 from core import change_where, desk_run, plan_cards, stack, stack_check, stack_kinds, today
 from core import find_text, record
-from tasks import long_jobs, long_look, playroom, worker
+from tasks import fake_pc, long_jobs, long_look, playroom, worker
 
 DRY = {"dry_ghidra"}
 WANT = {"type": "string", "description": "What you look for in it: a name, a word, a|b. Only those parts come. You do not know the file: \"*\" shows what is in it."}
@@ -79,7 +79,8 @@ def go_on(s, check, old: Path, name: str, new: Path, keep: Path, files: dict) ->
 
 def play(app, name: str, out: Path, stop, use: dict) -> dict:
     dry = importlib.import_module(f"tasks.{name}").JOB if name in DRY else None
-    job = dry or long_jobs.JOBS[name]
+    job = dry or fake_pc.JOBS.get(name) or long_jobs.JOBS[name]
+    fake, answers = None, list(job.get("answers", ()))
     window, minutes, most, port = int(use.get("window") or 100000), float(use.get("minutes") or 25), int(use.get("calls") or 300), app.server.status()["port"]
     tag = name if not (out / f"{name}.md").exists() else f"{name}-{sum(1 for _ in out.glob(f'{name}*.md')) + 1}"
     page, r = out / f"{tag}.md", {"job": tag, "how": "", "turns": 0, "calls": 0, "asked": [], "says": ""}
@@ -94,10 +95,14 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
     else:
         w = playroom.room(app, job["files"])
         root, world = w.root, None
-        desk = desk_run.Desk(w.root, w.desk.execute, w.desk.gate, yes=lambda q: r["asked"].append(str(q.get("summary"))[:200]) or True, runner=w.desk, left=lambda: end - time.time(), log=log)
+        execute, gate = w.desk.execute, w.desk.gate
+        if name in fake_pc.JOBS:                      # programs, installs and the web are answered by the test
+            fake = fake_pc.World(job, w.root, w.desk.execute)
+            execute, gate = fake.execute, lambda n, a: fake.gate(n, a, w.desk.gate)
+        desk = desk_run.Desk(w.root, execute, gate, learn=not fake, yes=lambda q: r["asked"].append(str(q.get("summary"))[:200]) or True, runner=w.desk, left=lambda: end - time.time(), log=log)
         check = stack_check.Checks(w.root, lambda what, target="", args=(): desk.run(what, target, args)) if use.get("check", True) else None
     s = stack.Stack(window=window, check=check.check if check else None, keep=out / f"{tag}_kept", log=log, how=(lambda n: plan_cards.how(n, stack_kinds.how)) if use.get("plan") else stack_kinds.how, look_back=use.get("look_back") is True)
-    tools, reading = [x for x in tools_of(dry) if x["function"]["name"] not in (use.get("without") or ())], Reading()
+    tools, reading = [x for x in tools_of(dry) if x["function"]["name"] not in (use.get("without") or ())] + (fake_pc.SEARCH if fake else []), Reading()
     extra = len(json.dumps(tools)) // 3
     system = "\n".join([worker.SYSTEM.format(root=root), worker.ASK, stack.RULES, today.say(), *([] if dry or use.get("without") else worker.house())]).replace("search_files", "find").replace("find_files", "find").replace("run_command", "run")
     chat = [{"role": "system", "content": system}]
@@ -108,7 +113,7 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
     log(f"## The job\n{job['say']}\n")
     if use.get("plan"):                               # the planner first, then the app walks its plan
         from tasks import plan_try
-        plan, _ = plan_try.make(port, job["say"], stop, log=log)
+        plan, _ = plan_try.make(port, job["say"], stop, think=int(use.get("think") or -1), log=log)
         plan_cards.onto(s, plan)
         r["plan"] = plan_cards.shown(plan)
         chat[-1]["content"] += f"\n\n{plan_cards.start(s)}"
@@ -147,6 +152,8 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
             check.before(name_, args)
         if dry:
             got = str(dry["answer"](world, name_, {**args, "want": want} if want else args))
+        elif fake and name_ in ("web_search", "web_fetch"):
+            got = fake.web(name_, args)
         elif name_ == "find":
             try:
                 got = find_text.find(w.root, str(args.get("what") or ""), str(args.get("where") or ""))
@@ -191,7 +198,7 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
     try:
         while True:
             chat = s.fit(chat, extra)
-            said = worker.answer(port, chat, tools, end, stop)
+            said = worker.answer(port, chat, tools, end, stop, int(use.get("think") or 0))
             r["turns"] += 1
             log(f"## Turn {r['turns']} at {s.number(s.here) if s.here else '-'} ({record.size(chat) + extra} tokens)\n" + (f"THINKS: {said['think'].strip()}\n\n" if said["think"].strip() else "") + (f"SAYS: {said['text'].strip()}\n" if said["text"].strip() else ""))
             if said["text"].strip():
@@ -203,7 +210,7 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
                 more = s.stopped(said["text"])
                 if not more and not s.over and (said["text"].strip().endswith("?") or s.here and s.here.get("pick")) and len(r["asked"]) < 12:
                     r["asked"].append(said["text"].strip()[-200:])
-                    more = "You decide. Take the simplest way."
+                    more = answers.pop(0) if answers else "You decide. Take the simplest way."
                     s.say(more)
                     log(f"[the user] {more}\n")
                 if not more and coming:
@@ -243,7 +250,7 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
         r["how"] = f"BROKE: {type(exc).__name__}: {exc}"
     r["says"], r["seconds"], r["clears"], r["at"] = (said_all or [""])[-1], round(time.time() - t0), s.clears, s.number(s.here) if s.here and not s.over else ""
     try:
-        r["truth"] = dry["look"](world, s.state(), page.read_text(encoding="utf-8")) if dry else long_look.truth(w.root, job, "\n".join(said_all))
+        r["truth"] = dry["look"](world, s.state(), page.read_text(encoding="utf-8")) if dry else fake_pc.look(fake, job, "\n".join(said_all), r["asked"]) if fake else long_look.truth(w.root, job, "\n".join(said_all))
     except Exception as exc:
         r["truth"] = {f"the look broke: {type(exc).__name__}: {exc}": False}
     r["tree"], r["events"] = told(s), [e for e in s.events if not e["what"].startswith("PLACE")]
@@ -263,9 +270,9 @@ def told(s) -> str:
 
 
 def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -> None:
-    wrong = [n for n in only if n not in DRY and n not in long_jobs.JOBS]
+    wrong = [n for n in only if n not in DRY and n not in fake_pc.JOBS and n not in long_jobs.JOBS]
     if wrong:
-        raise ValueError(f"There is no job {', '.join(wrong)}. There are: {', '.join([*long_jobs.JOBS, *sorted(DRY)])}.")
+        raise ValueError(f"There is no job {', '.join(wrong)}. There are: {', '.join([*long_jobs.JOBS, *fake_pc.JOBS, *sorted(DRY)])}.")
     done = []
     for name in [n for n in (only or ["twelve"]) for _ in range(max(1, times))]:
         r = play(app, name, out, stop, use or {})
