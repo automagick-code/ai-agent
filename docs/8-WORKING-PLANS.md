@@ -1,5 +1,5 @@
 # 8. The planner: goals, cards, steps, healing
-State 12-25 afternoon: works on paper with the real model, tested with made-up situations and stories. NOT in the real chat yet.
+State 12-25, 14:00: works on paper with the real model, tested with made-up situations and stories. NOT in the real chat yet.
 His idea of 2026-12-25 10:15: project, road map, workflows, kinds of jobs and healing become ONE thing. "It's just a case of giving the model the guidance at the correct time." The project around it: 9.
 
 ## Four levels, one tree
@@ -31,7 +31,10 @@ The planner sees the plan (what is done far back only as one line; what comes la
 1. The command was wrong: the command desk mends it (4).
 2. The step does not work: the planner gets the real error text and what was tried: something first, another way, pieces, the choice it stands on once more, or ask him.
 3. The plan or the workflow is wrong: the later steps change, or the workflow learns it for the next time.
-The app gives a step up after four tries. His FIX IT idea: a "fix it" is a step of its own that looks for the cause; what helped is kept.
+The app gives a thing up after four tries, also when each try has another name (a story went in circles from 3.4 to 3.9 because each new card began at zero). Then only a choice for him is possible, or going on without it. His FIX IT idea: a "fix it" is a step of its own that looks for the cause; what helped is kept.
+
+## The planner in the place-keeper (`core/plan_walk.py`)
+Plan and steps are one tree, the app walks it. The planner is asked at five moments only: a card is finished; a card does not work after the worker's own tries; he says something; a goal that was left open has its turn; everything is done. Without an answer the work goes on as planned. Goals are closed by the app. Used in tests (use {"plan": true}), not in the real chat.
 
 ## How it is tested: on paper, no tool runs (his idea, 12-25 12:33 and 12:38)
 | Test | What | Inbox |
@@ -44,8 +47,10 @@ All with use {"think": 512}.
 
 ## Measured 12-25
 - Thinking limit: 512 is as good as 1024 and twice as fast; without a limit it goes round in circles for 80 s; without thinking the plans are poor.
-- The form of the answer must stand in the prompt. Before that the thinking was right and the answer half empty: situations went from 10 of 13 to 14 of 18 always right, and to all right in the last single runs after the notes and the rules for questions and big goals.
+- The form of the answer must stand in the prompt. Before that the thinking was right and the answer half empty: situations: first 10 of 13 right; with notes for later steps 31 of 35; after the rules for questions and big goals 9 of 12 of the hard ones (still now and then: a big part put into one card, a workflow split into several).
 - First story: 30 steps, 10 of them failed, all healed, everything ended. It found by itself: Java 25 missing, the old Java still in front, where the new one is, a .NET program needs another tool, a packed one must be unpacked first. Weak: it planned the same steps for each program again instead of using its workflow, and the last common report was lost by a wrong number. Both mended after it.
+- Second story after that: 19 steps, 2 failed, both healed, the workflow learned about big programs by itself, the last report was there.
+- The planner in the real place-keeper on pretend programs: take a program apart 6 of 6 (7 minutes; it found Ghidra on the web, asked him, got Java, wrote HOWTO.md), three things of which one can not be done 4 of 4, mp3 4 of 6 (it noticed that the test's songs held no sound; the songs are real now).
 
 ## What earlier tries taught
 - Picking from a short list goes well when the choices do not overlap; keywords alone choose wrong half the time.
@@ -62,5 +67,5 @@ All with use {"think": 512}.
 - The way: let it plan, READ WHAT IT THOUGHT, look at the steps, then let it follow them, then healing. The big Ghidra job comes after that.
 
 ## Next
-1. Stories until they end well. 2. The place-keeper with the planner in it, on the pretend programs. 3. The real chat, projects that last, the page. 4. Ghidra for real.
+1. Stories until they end well. 2. The planner in the place-keeper on the pretend programs (built, first runs 12-25). 3. The real chat, projects that last, the page. 4. Ghidra for real.
 STOP RULE: the Ghidra practice, `school` and `till`, with and without a plan. No better: out again.
