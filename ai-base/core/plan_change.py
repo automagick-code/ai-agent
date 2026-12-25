@@ -25,7 +25,7 @@ How to do it well
 - He wants something new: it gets its place where it fits, and it goes into "wishes" word for word. He only asks something: answer it in "means" as well as you can; that is no wish and changes nothing.
 - A program that is needed now and was never got ready needs a get_ready, also when it only stands inside of a workflow.
 - A goal that was left open and has its turn now: fill, with what was found out by then, up to its end. Is it big, with many parts: one goal for each part. The cards of the first part come with fill, every other part is a new_goal at the same number, in the order in which they need each other, the comparison of the whole last. Never put a big work into one card.
-- A way of working that was found is a workflow. It is used on a new thing with the card use, not by writing all its steps again. A fault in the workflow itself is mended in the workflow (one card workflow that says what is new in it, its steps are inside), so that the next time it is right.
+- A way of working that was found is a workflow. It is used on a new thing with the card use, one card for one thing, never by writing its steps again. A thing needed something that the workflow does not have (another program, another way for another kind): the workflow learns it now, so that the next thing goes through at once. A fault in the workflow itself is mended in the workflow (one card workflow that says what is new in it, its steps are inside), so that the next time it is right.
 - The new cards of "instead" bring everything the old card was to bring, also what gets written down or kept at the end.
 - Think at most ten short lines: what is new, what is the cause, which numbers it touches. Do not tell the plan again. Then write the answer.
 
@@ -33,7 +33,7 @@ THE ANSWER is JSON with these four, in this order:
 "means": one plain sentence for the user: what the news is and what it does to the plan.
 "wishes": what the user himself just said that he wants to have done, word for word. Else [].
 "notes": [] or a list of {"at", "note"}: facts from this news that a LATER step or goal needs, with names, numbers and commands. Nothing that is only about the step that is done.
-"changes": [] or a list of {"do", "at", "why", "cards"}. "at" is a number of the plan like "3.1", or "4" for a goal. "why" is one sentence. "again" and "drop" have no cards, "new_goal" also has "goal".
+"changes": [] or a list of {"do", "at", "why", "cards"}. "at" is a number of the plan like "3.1", or "4" for a goal. "why" is one sentence. "again" and "drop" have no cards, "new_goal" also has "goal", its name in a few words, and "at" is the number of a goal that is there already: the new one comes after it. All numbers are those of the plan as you see it.
 Example, after "Step 2.2 failed: the converter does not know .heic files, the free tool heif-convert does":
 {"means": "The converter can not read .heic, so a second tool is needed before the pictures can be done.", "wishes": [], "notes": [{"at": "3.1", "note": "the .heic pictures are turned into .jpg first with heif-convert"}], "changes": [{"do": "add_before", "at": "2.2", "why": "the converter does not know .heic", "cards": [{"card": "get_ready", "title": "heif-convert", "blanks": {"what": "heif-convert, free", "for": "reading the .heic pictures"}, "done_when": "it turns one .heic into a .jpg"}]}]}
 """
@@ -50,10 +50,11 @@ def shape() -> dict:
         return {"type": "object", "additionalProperties": False, "required": list(has), "properties": has}
     at = {"type": "string", "pattern": "^[0-9]{1,3}(\\.[0-9]{1,3})?$"}
     ways = [thing(do={"type": "string", "enum": ["add_before", "add_after", "instead", "fill"]}, at=at, why=line, cards=cards), thing(do={"type": "string", "enum": ["again", "drop"]}, at=at, why=line),
-            thing(do={"const": "new_goal"}, at=at, why=line, goal=line, cards=cards)]
+            thing(do={"const": "new_goal"}, at=at, why=line, goal={"type": "string", "minLength": 3, "maxLength": 120}, cards=cards)]
     return thing(means=line, wishes={"type": "array", "items": line, "maxItems": 6}, notes={"type": "array", "items": thing(at=at, note=line), "maxItems": 8}, changes={"type": "array", "items": {"anyOf": ways}, "maxItems": 10})
 
 
+LAST = "Every step of the plan is done. Before he is told so: go through what he asked for, one by one, also what he said later. Is something of it not there in the results? Then add what is missing. Is all of it there: no changes, and in \"means\" what he has now."
 SIGN = {"done": "done", "not done": "NOT DONE", "open": "<== HERE", "dropped": "not needed"}
 
 
@@ -62,6 +63,10 @@ def view(plan: dict, room: int = 24000) -> str:
     goals = plan.get("goals") or []
     here = next((n for n, g in enumerate(goals) if any(c.get("state") == "open" for c in g.get("cards") or [])), next((n for n, g in enumerate(goals) if g.get("state") != "done"), len(goals)))
     out = [f"PROJECT {plan.get('project')}", "HE ASKED FOR: " + "; ".join(f"{n}. {a}" for n, (a, _) in enumerate(pc.asked(plan), 1))] + [f"RULE: {r}" for r in plan.get("rules") or []]
+
+    ways = [f'- "{c["title"]}" (step {n}.{m}): {c.get("result") or ""}' for n, g in enumerate(goals, 1) for m, c in enumerate(g.get("cards") or [], 1) if c["card"] == "workflow" and c.get("state") == "done"]
+    if ways:
+        out += ["WORKFLOWS THAT ARE THERE (for the card use):", *ways, "THE STEPS"]
 
     def card(n, m, c, short) -> str:
         blanks = "; ".join(f"{k}: {v}" for k, v in (c.get("blanks") or {}).items() if v)
@@ -97,15 +102,17 @@ def put_in(plan: dict, said: dict) -> tuple[dict, list[str]]:
     new, wrong, todo = copy.deepcopy(plan), [], []
     for c in said.get("changes") or []:
         try:
+            if c["do"] == "new_goal":                 # it often gives the number the new one will have: then it goes to the end, nothing is lost (story of 12-25)
+                c = {**c, "at": str(min(int(c["at"].split(".")[0]) or 1, len(new["goals"]))), "goal": c["goal"].splitlines()[0]}
             todo.append((c, *find(new, c["at"])))
         except ValueError as exc:
             wrong.append(f"{c['do']} at {c['at']}: {exc}")
     for x in said.get("notes") or []:                 # facts for later steps: whoever does them sees them there
         try:
             g, card = find(new, x["at"])
-            (card if card is not None else g).setdefault("know", []).append(x["note"])
-        except ValueError as exc:
-            wrong.append(f"note at {x['at']}: {exc}")
+        except ValueError:                            # the number of a step that its own changes bring: the goal keeps it
+            g, card = new["goals"][min(int(x["at"].split(".")[0]) or 1, len(new["goals"])) - 1], None
+        (card if card is not None else g).setdefault("know", []).append(x["note"])
     made: list = []
     replaced = {c["at"] for c, _, card in todo if c["do"] == "instead" and card is not None}
     for c, g, card in todo:

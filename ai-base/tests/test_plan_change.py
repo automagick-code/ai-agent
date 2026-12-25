@@ -13,7 +13,8 @@ class Change(unittest.TestCase):
         new, wrong = ch.put_in(plan, {"wishes": ["free only"], "notes": [{"at": "3.1", "note": "use java 25"}, {"at": "7", "note": "x"}], "changes": [
             {"do": "add_before", "at": "2.1", "why": "java is missing", "cards": [java]}, {"do": "add_after", "at": "2.1", "why": "then", "cards": [ida]},
             {"do": "again", "at": "1.2", "why": "it costs money"}, {"do": "fill", "at": "4", "why": "its turn", "cards": [java]}, {"do": "new_goal", "at": "1", "goal": "between", "why": "x", "cards": [ida]}]})
-        self.assertEqual(len(wrong), 1)                               # goal 7 is not there
+        self.assertEqual(wrong, [])
+        self.assertEqual(new["goals"][4]["know"], ["x"])              # goal 7 is not there: the last one keeps it
         self.assertIn("know: use java 25", ch.view(new))
         self.assertIn("Known already: java is missing", pc.words(new["goals"][2]["cards"][0]))
         self.assertEqual([g["goal"] for g in new["goals"]][1], "between")

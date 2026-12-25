@@ -74,7 +74,7 @@ def play(port: int, name: str, out: Path, stop, use: dict, ask, make, known: str
     log(f"# {name}\n\nHe says: {story['say']}\n")
     plan, _ = make(port, story["say"], stop, think=think)
     log(plan_cards.shown(plan) + "\n\n## What happened")
-    stuck = 0
+    stuck, checked = 0, False
     try:
         while count["steps"] < most:
             if stop():
@@ -82,6 +82,11 @@ def play(port: int, name: str, out: Path, stop, use: dict, ask, make, known: str
                 break
             here = spot(plan)
             if here is None or here[2] is None and after:
+                if not after and not checked:
+                    checked = True
+                    log("\n[the app] last look: is everything there that he asked for?")
+                    tell(plan_change.LAST)
+                    continue
                 if not after:
                     end = "everything is done"
                     break
