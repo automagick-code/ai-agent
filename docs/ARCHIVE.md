@@ -67,4 +67,6 @@ Up to 12-25 the project held 43 papers. What was right in them stands in this sp
 | PLAN-C1 | 4-TOOLS (code help) |
 | ROADMAP, PLAN-intake, WHERE-WE-ARE | 1-GOALS, HANDOFF |
 | TEST-ROUNDS, RUN4, NIGHT-PLAN, NIGHT-LOG, HANDOFF-NOW, HANDOFF-FREE-RUN | diaries; their lessons stand in LESSONS and 10-TESTING |
+| docs/START, HELP, ROADMAP, ARCHITECT | instructions for the first app; copies in `archive/old-docs` |
+| llama-help.txt, llama_flags_sorted.csv | the flags of an old llama.cpp; the app asks each version for its own list |
 | GHIDRA-REFERENCE | stays as it is: the reference for taking programs apart |
