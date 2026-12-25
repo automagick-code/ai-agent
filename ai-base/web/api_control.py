@@ -45,4 +45,20 @@ def autoload(app) -> None:
         log.exception("could not load the starred model")
 
 
+def rest(app) -> None:
+    """The window is closed, but a timer is set: the app stays, the model goes, so the graphics card is free."""
+    app.resting = True
+    status = app.server.status()
+    if status["state"] != "idle":
+        _keep(app).parent.mkdir(parents=True, exist_ok=True)
+        _keep(app).write_text(json.dumps({"quant": status.get("key", "")}), encoding="utf-8")
+        app.server.stop()
+    log.info("no window, but a timer is set: the model is unloaded, the app stays")
+
+
+def wake(app) -> None:
+    app.resting = False
+    autoload(app)
+
+
 ROUTES = {("POST", "/api/chat/note"): note, ("POST", "/api/restart"): restart}

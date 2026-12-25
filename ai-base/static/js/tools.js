@@ -5,18 +5,19 @@ import { openCard, addForm } from "./tools_card.js";
 import { learnedRows, programList } from "./tools_learned.js";
 import { listTab, trashTab, projectTab } from "./tools_lists.js";
 import { benchTab } from "./tools_bench.js";
+import { timersTab, forgetTimers } from "./tools_timers.js";
 import { mcpTab, forgetMcp } from "./tools_mcp.js";
 
-const TABS = [["rules", "Permissions"], ["tools", "Tools"], ["mcp", "MCP"], ["settings", "Settings"], ["list", "My list"], ["trash", "Trash"], ["projects", "Project sheets"], ["bench", "Bench"]];
+const TABS = [["rules", "Permissions"], ["tools", "Tools"], ["mcp", "MCP"], ["settings", "Settings"], ["list", "My list"], ["trash", "Trash"], ["timers", "Timers"], ["projects", "Project sheets"], ["bench", "Bench"]];
 const GROUPS = [["read", "Reading and searching"], ["change", "Changing files"], ["delete", "Deleting"], ["run", "Commands and programs"], ["web", "Web"]];
 const MODES = [["allow", "On"], ["ask", "Ask"], ["off", "Off"]];
-let tab = "rules", data = null, old = null, said = "", bad = false, cmds = null;
+let tab = "rules", data = null, old = null, said = "", bad = false;
 
 export function init() {}
 
 export async function onShow() {
   forgetMcp();
-  cmds = null;
+  forgetTimers();
   if (!data) said = "Loading…";
   draw();                                             // what was there last time stands there at once
   try { [data, old] = await Promise.all([api("/api/tools"), api("/api/agent/options")]); said = ""; bad = false; } catch (e) { said = e.message; bad = true; }
@@ -127,31 +128,6 @@ function folders() {
     h("div", { class: "row" }, h("button", { class: "btn small", type: "button", onclick: add }, "＋ Add folder…")));
 }
 
-// ---------- Project commands: what the app runs itself, by name (tests, reset, ...) ----------
-function projectCommands() {
-  const intro = h("div", { class: "muted small" }, "Commands the app runs itself, by name, so the model never has to type them. The app finds the test command "
-    + "and a reset_project.py by itself; add your own (a name and the exact command, run in the project folder).");
-  if (!cmds) {                                         // the app looks through every project's folder for this, so only when it is opened
-    const wait = h("span", { class: "muted small" });
-    return [intro, h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: async () => {
-      wait.textContent = "Looking through the project folders…";
-      try { cmds = (await api("/api/project-commands")).projects; draw(); } catch (e) { wait.textContent = e.message; }
-    } }, "Show them"), wait)];
-  }
-  const setCmd = async (folder, name, command) => {
-    try { cmds = (await api("/api/project-commands", { folder, name, command })).projects; said = ""; bad = false; } catch (e) { said = e.message; bad = true; }
-    draw();
-  };
-  return [intro, ...cmds.map((p) => {
-    const name = h("input", { type: "text", placeholder: "name, e.g. build", class: "small" });
-    const command = h("input", { type: "text", placeholder: "the exact command", class: "small", style: "flex:1" });
-    return h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, p.project), h("div", { class: "muted small" }, p.folder),
-      ...p.commands.map((c) => h("div", { class: "small" }, h("b", {}, c.name + ": "), h("code", {}, c.command), h("span", { class: "muted" }, "  " + c.from),
-        c.from === "set by the user" ? h("button", { class: "link", type: "button", title: "Remove", onclick: () => setCmd(p.folder, c.name, "") }, " ✕") : "")),
-      h("div", { class: "row" }, name, command, h("button", { class: "btn small", type: "button", onclick: () => setCmd(p.folder, name.value, command.value) }, "Add"))));
-  })];
-}
-
 // ---------- Tools ----------
 function toolsTab() {
   const state = [["on", "On"], ["ask", "Ask"], ["off", "Off"]];
@@ -165,7 +141,6 @@ function toolsTab() {
     head("Extra help", ""), h("div", { class: "perm-card" },
       row("Coding help", "Instructions for code work, plus the tool called code (below). Auto: the tool is there, the instructions only come along when the work is code. Off: both are off.", pills([["auto", "Auto"], ["on", "Always"], ["off", "Off"]], old.coding_help, (v) => saveOld({ coding_help: v }))),
       row("Run the tests after changes", "Only where a project already has Python tests: runs them before and after the model changes code, and what it broke it has to fix. It makes no tests itself.", pills([[true, "On"], [false, "Off"]], old.check_edits, (v) => saveOld({ check_edits: v })))),
-    head("Project commands", ""), h("div", { class: "perm-card" }, projectCommands()),
     head(`What it learned (${data.learned.length})`, ""), h("div", { class: "perm-card" }, learnedRows(data.learned, draw, onShow, tell), data.programs.length ? programList(data.programs, onShow) : ""),
     head(`Made by the agent (${own.length})`, ""), h("div", { class: "perm-card" }, own.length ? own.map(one) : h("div", { class: "muted small" }, "No recipes or scripts yet.")),
     head("Built in", ""), h("div", { class: "perm-card" }, data.tools.filter((t) => t.kind === "built in").map(one)),
@@ -201,7 +176,7 @@ function draw() {
   const tabs = h("div", { class: "pill-group tools-tabs" }, TABS.map(([id, label]) => h("button", { type: "button", class: "pill" + (id === tab ? " selected" : ""),
     onclick: () => { const changed = tab !== id; tab = id; said = ""; draw(); if (changed) box.scrollTop = 0; } }, id === "list" && open ? `${label} (${open})` : label)));
   const body = { rules: rulesTab, tools: toolsTab, settings: settingsTab, list: () => listTab(data.held, (held) => { data.held = held; draw(); }, tell),
-    trash: () => trashTab(tell), projects: () => projectTab(tell), bench: () => benchTab(draw, tell), mcp: () => mcpTab(draw, tell, pills) }[tab]();
+    trash: () => trashTab(tell), timers: () => timersTab(draw, tell), projects: () => projectTab(tell), bench: () => benchTab(draw, tell), mcp: () => mcpTab(draw, tell, pills) }[tab]();
   page().replaceChildren(tabs, note, ...[body].flat());
   box.scrollTop = top;
 }

@@ -16,7 +16,7 @@ if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 
 from core.app import App  # noqa: E402
-from core import mcp, notes  # noqa: E402
+from core import mcp, notes, timers  # noqa: E402
 from web.server import make_server  # noqa: E402
 from web.api_control import autoload  # noqa: E402
 
@@ -92,7 +92,8 @@ def main() -> None:
     if not (again and usual):             # after a restart the old window reloads itself
         threading.Timer(0.4, open_window, [url]).start()
     threading.Thread(target=autoload, args=[app], daemon=True).start()
-    from web import bench_inbox
+    from web import api_control, api_timers, bench_inbox
+    api_timers.start(app)
     threading.Thread(target=bench_inbox.loop, args=[app], daemon=True).start()
     if again:                             # 12-19 22:21: after a restart from the bench inbox no window came back and the app quit
         app.presence.first_wait = float("inf")   # mid-bench; a window that does come back and is closed still ends the app
@@ -105,7 +106,13 @@ def main() -> None:
             if gap > 30:                  # the PC was asleep: give the window time to check in
                 logging.info("woke after %.0f seconds", gap)
                 app.presence.ping()
-            gone = app.presence.expired() and not bench_inbox.busy(app)
+            gone = app.presence.expired() and not bench_inbox.busy(app) and not getattr(app, "ringing", False)
+            if timers.waiting(app.base):  # something is to come: without a window only the model goes
+                if gone and not getattr(app, "resting", False):
+                    api_control.rest(app)
+                elif not app.presence.expired() and getattr(app, "resting", False):
+                    api_control.wake(app)
+                continue
             if gone:                      # never in the middle of a bench / probe or with requests waiting
                 how = "window said goodbye" if app.presence.closed_at else "nothing heard from the window"
                 logging.info("shutting down: %s", how)

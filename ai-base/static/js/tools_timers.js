@@ -1,0 +1,51 @@
+// Tools page, tab "Timers": what the app does later, or again and again (core/timers.py reckons the times and starts it).
+import { api, h } from "./api.js";
+
+let list = null;
+let form = { what: "", do: "work", how: "once", date: "", time: "09:00", number: 1, every: "days", weekdays: [] };      // a half-filled form survives a redraw
+
+export const forgetTimers = () => { list = null; };
+
+export function timersTab(redraw, tell) {
+  if (!list) {
+    api("/api/timers").then((d) => { list = d; redraw(); }).catch((e) => tell(e.message, true));
+    return [h("p", { class: "muted small" }, "Loading…")];
+  }
+  const send = async (body) => {
+    try { list = await api("/api/timers", body); tell(""); return true; } catch (e) { tell(e.message, true); return false; }
+  };
+  const link = (text, onclick) => h("button", { type: "button", class: "link", onclick }, text);
+  const when = (r) => (r.on ? "next: " + new Date(r.next * 1000).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "switched off");
+  const one = (r) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, r.what),
+    h("div", { class: "muted small" }, `${r.do === "remind" ? "Reminder" : "The model does it"} · ${r.says} · ${when(r)}${r.ran ? ` · ran ${r.ran} times` : ""}${r.folder ? ` · in ${r.folder}` : ""}`)),
+  h("div", { class: "row" }, link(r.on ? "Switch off" : "Switch on", () => send({ switch: { id: r.id, on: !r.on } })), link("Do it now", () => send({ now: r.id })),
+    link("Delete", () => confirm("Delete this timer?") && send({ remove: r.id }))));
+  return [h("p", { class: "muted small" }, "Things to be done later, or again and again. You can also just say it in a chat: \"remind me at 5\", \"every Monday at 9 look for news about X\". "
+    + "As long as a timer is set, the app stays open in the background when you close its window, without the model loaded. If the PC was off, it is done once when the app runs again. "
+    + "Nobody is there to click Allow, so what needs your yes is not done, and you are told."),
+  h("div", { class: "perm-card" }, list.rows.length ? list.rows.map(one) : h("div", { class: "muted small" }, "No timers yet.")),
+  h("h3", {}, "New timer"), addBox(redraw, send)];
+}
+
+function addBox(redraw, send) {
+  const input = (key, type, more = {}) => h("input", { type, value: form[key], oninput: (e) => { form[key] = e.target.value; }, ...more });
+  const choose = (key, options, label) => h("select", { "aria-label": label, onchange: (e) => { form[key] = e.target.value; redraw(); } }, options.map(([v, t]) => h("option", { value: v, selected: v === form[key] }, t)));
+  const what = h("textarea", { rows: 2, class: "note-box", "aria-label": "What is to be done", placeholder: form.do === "remind" ? "For example: call the dentist" : "For example: look for news about llama.cpp and tell me what matters",
+    oninput: (e) => { form.what = e.target.value; } }, form.what);
+  const time = input("time", "time", { "aria-label": "Time" }), date = input("date", "date", { "aria-label": "Day" });
+  const parts = { once: ["on", date, "at", time],
+    days: list.days.map((d) => h("label", { class: "small" }, h("input", { type: "checkbox", checked: form.weekdays.includes(d),
+      onchange: (e) => { form.weekdays = e.target.checked ? [...form.weekdays, d] : form.weekdays.filter((x) => x !== d); } }), " " + d.slice(0, 3))).concat(["at", time]),
+    every: ["every", input("number", "number", { min: 1, "aria-label": "How many", style: "width:5em" }), choose("every", ["minutes", "hours", "days", "weeks", "months"].map((x) => [x, x]), "Unit"),
+      ...(["minutes", "hours"].includes(form.every) ? [] : ["at", time])] }[form.how];
+  const add = async () => {
+    const body = { what: form.what, do: form.do, ...(form.how === "once" ? { date: form.date, time: form.time } : form.how === "days" ? { weekdays: form.weekdays, time: form.time }
+      : { every: form.every, number: form.number, ...(["minutes", "hours"].includes(form.every) ? {} : { time: form.time }) }) };
+    const kept = form.what;
+    form.what = "";
+    if (!await send({ add: body })) { form.what = kept; redraw(); }
+  };
+  return h("div", { class: "perm-card" }, what, h("div", { class: "row" }, choose("do", [["work", "The model does it"], ["remind", "Only remind me"]], "What happens"),
+    choose("how", [["once", "Once"], ["days", "On weekdays"], ["every", "Again and again"]], "How often"), ...parts),
+  h("div", { class: "row" }, h("button", { type: "button", class: "btn small primary", onclick: add }, "Add timer")));
+}

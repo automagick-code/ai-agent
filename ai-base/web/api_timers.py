@@ -1,0 +1,78 @@
+"""The clock's side of the app (core/timers.py): starts what is due in a chat of its own, and hands the page the list and the news."""
+from __future__ import annotations
+
+import threading
+import time
+
+from core import approvals, steer, timers
+
+
+def _view(app) -> dict:
+    return {"rows": [{"id": e["id"], "what": e["what"], "do": e["do"], "says": timers.says(e), "next": e["next"], "on": e.get("on", True), "ran": e.get("ran", 0), "folder": e.get("folder", "")} for e in timers.rows(app.base)],
+            "days": list(timers.DAYS)}
+
+
+def get(app, req):
+    return _view(app)
+
+
+def post(app, req):
+    """{add: {what, do, date, time, in_minutes, every, number, weekdays}}, {remove: id}, {switch: {id, on}} or {now: id}."""
+    b = req["body"]
+    if isinstance(b.get("add"), dict):
+        timers.add(app.base, b["add"])
+    elif "remove" in b:
+        timers.remove(app.base, b["remove"])
+    elif isinstance(b.get("switch"), dict):
+        timers.change(app.base, b["switch"].get("id"), on=b["switch"].get("on") is True)
+    elif "now" in b:
+        timers.change(app.base, b["now"], now_=True)
+    return _view(app)
+
+
+def news(app, req):
+    """had = what the page has put into its chats."""
+    had = req["body"].get("had")
+    return {"news": timers.news(app.base, [n for n in had if isinstance(n, int)] if isinstance(had, list) else ())}
+
+
+def _work(app):
+    def work(chat: str, message: str) -> str:
+        from . import api_agent
+        port = app.server.status().get("port")
+        if not port:
+            raise ValueError("no model is loaded")
+        text, held = "", []
+        for ev in api_agent.run(app, port, [{"role": "user", "content": message}], None, chat):
+            if ev.get("type") == "approve":           # nobody is there: no yes, no deed
+                held.append(str(ev.get("summary") or ev.get("title") or "something")[:200])
+                approvals.answer(str(ev.get("id")), False)
+            elif ev.get("type") == "tool":
+                text = ""
+            elif ev.get("type") == "content":
+                text += ev.get("text", "")
+            elif ev.get("type") == "error":
+                raise ValueError(ev.get("message") or "the model stopped")
+        return (text.strip() or "It ended without a result.") + ("\n\nThis needed your yes, so it was not done: " + "; ".join(held) if held else "")
+    return work
+
+
+def _ready(app):
+    def ready(most: float = 7200) -> None:
+        from . import api_bench, api_control
+        if getattr(app, "resting", False):            # the window is closed and the model was unloaded for it
+            api_control.wake(app)
+        end = time.monotonic() + most
+        while time.monotonic() < end:
+            if app.server.status().get("state") == "ready" and not steer.any_busy() and not api_bench._state["running"]:
+                return
+            time.sleep(5)
+        raise ValueError("no model was free for two hours")
+    return ready
+
+
+def start(app) -> None:
+    threading.Thread(target=timers.loop, args=(app, _work(app), _ready(app)), daemon=True).start()
+
+
+ROUTES = {("GET", "/api/timers"): get, ("POST", "/api/timers"): post, ("POST", "/api/timers/news"): news}

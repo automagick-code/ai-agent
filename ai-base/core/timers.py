@@ -1,0 +1,331 @@
+"""Timers: something is done later, or again and again, by this PC's clock. The model or the user only says when; the app reckons the times, keeps the list and starts the work.
+Kept in config/timers.json, so it outlives a restart. What was missed because the app was not running is done once, late, and said to be late.
+
+One timer: id, what, do (remind = only show the text, work = the model does it), kind (once, again), date, time, wait (minutes), every, number, weekdays, on, chat (where the answer goes), folder, next, ran."""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import shutil
+import subprocess
+import threading
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+log = logging.getLogger(__name__)
+_lock = threading.RLock()
+DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+UNITS = {"minutes": 1, "hours": 60, "days": 1440, "weeks": 10080, "months": 0}
+SHORTEST, MOST = 5, 60                                # minutes between two times; timers
+LATE = 10                                             # minutes: later than that and he is told that it is late
+MARK = "timer-"                                       # chats of their own, in which the work is done
+
+
+def file(base) -> Path:
+    return Path(base) / "config" / "timers.json"
+
+
+def _load(base) -> dict:
+    """A broken file is put aside, never written over."""
+    path = file(base)
+    try:
+        d = json.loads(path.read_text(encoding="utf-8-sig"))
+        if isinstance(d, dict) and isinstance(d.get("rows"), list):
+            return {"news": [], "last": 0, **d}
+    except FileNotFoundError:
+        return {"rows": [], "news": [], "last": 0}
+    except ValueError:
+        pass
+    os.replace(path, path.with_name(f"timers.broken-{int(time.time())}.json"))
+    log.warning("the list of timers could not be read, it was put aside")
+    return {"rows": [], "news": [], "last": 0}
+
+
+def _save(base, d: dict) -> None:
+    path = file(base)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    spare = path.with_suffix(".new")
+    spare.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(spare, path)
+
+
+# ---------- times: only the app reckons ----------
+def form(args: dict) -> dict:
+    """What the model or the page filled in, as a timer. ValueError says in plain words what is missing."""
+    text = lambda k: str(args.get(k) or "").strip()   # noqa: E731
+    e = {"what": text("what")[:2000], "do": text("do").lower() or "work", "date": text("date"), "time": text("time"), "every": text("every").lower()}
+    if not e["what"]:
+        raise ValueError("what is to be done? Fill in what.")
+    if e["do"] not in ("remind", "work"):
+        raise ValueError("do is remind (only show the text) or work (do it).")
+    try:
+        e["wait"], e["number"] = int(args.get("in_minutes") or 0), max(1, int(args.get("number") or 1))
+    except (TypeError, ValueError):
+        raise ValueError("in_minutes and number are whole numbers.") from None
+    if e["every"] and not e["every"].endswith("s"):
+        e["every"] += "s"
+    if e["every"] and e["every"] not in UNITS:
+        raise ValueError(f"every is one of: {', '.join(UNITS)}.")
+    given = args.get("weekdays") or []
+    given = given.replace(",", " ").split() if isinstance(given, str) else given
+    e["weekdays"] = []
+    for d in given if isinstance(given, list) else []:
+        full = next((x for x in DAYS if len(str(d).strip()) >= 2 and x.lower().startswith(str(d).strip().lower())), None)
+        if not full:
+            raise ValueError(f"{d!r} is no weekday. They are: {', '.join(DAYS)}.")
+        if full not in e["weekdays"]:
+            e["weekdays"].append(full)
+    for k, how, like in (("time", "%H:%M", "09:30"), ("date", "%Y-%m-%d", "2027-01-31")):
+        if e[k]:
+            try:
+                e[k] = datetime.strptime(e[k], how).strftime(how)
+            except ValueError:
+                raise ValueError(f"{k} must look like {like}, not {e[k]!r}.") from None
+    e["kind"] = "again" if e["every"] or e["weekdays"] else "once"
+    if e["kind"] == "once" and e["wait"] <= 0 and not e["date"] and not e["time"]:
+        raise ValueError("when? Fill in in_minutes, or date and time, or for again and again: every or weekdays.")
+    return e
+
+
+def _at(day: datetime, hhmm: str) -> datetime:
+    h, m = (hhmm or "09:00").split(":")
+    return day.replace(hour=int(h), minute=int(m), second=0, microsecond=0)
+
+
+def _month(day: datetime, n: int) -> datetime:
+    """n months later; the 31st becomes the last day there is."""
+    y, m = divmod(day.month - 1 + n, 12)
+    for d in range(day.day, 27, -1):
+        try:
+            return day.replace(year=day.year + y, month=m + 1, day=d)
+        except ValueError:
+            continue
+    return day.replace(year=day.year + y, month=m + 1, day=min(day.day, 28))
+
+
+def upcoming(e: dict, now: datetime, first: bool = False) -> datetime:
+    """The next time after now."""
+    if e["kind"] == "once":
+        if e.get("wait"):
+            return now + timedelta(minutes=e["wait"])
+        when = _at(datetime.strptime(e["date"], "%Y-%m-%d") if e.get("date") else now, e.get("time"))
+        return when + timedelta(days=1) if not e.get("date") and when <= now else when
+    n, start = max(1, int(e.get("number") or 1)), _at(datetime.strptime(e["date"], "%Y-%m-%d") if e.get("date") else now, e.get("time"))
+    if e.get("weekdays"):
+        begin = max(now, start - timedelta(minutes=1)) if e.get("date") else now
+        return next(t for k in range(9) if (t := _at(begin + timedelta(days=k), e.get("time"))) > now and t >= begin and DAYS[t.weekday()] in e["weekdays"])
+    if e["every"] in ("minutes", "hours"):
+        if first and (e.get("time") or e.get("date")) and start > now:
+            return start
+        return now.replace(second=0, microsecond=0) + timedelta(minutes=max(SHORTEST, UNITS[e["every"]] * n))
+    if e["every"] == "months":
+        k = 0
+        while (t := _month(start, k * n)) <= now:
+            k += 1
+        return t
+    if not e.get("date"):                             # every 3 days: counted from the last time, not from any midnight
+        start = start if first else start + timedelta(minutes=UNITS[e["every"]] * n)
+    while start <= now:                               # the first of "every 3 days" without a date is tomorrow, not in 3 days
+        start += timedelta(minutes=UNITS[e["every"]] * (n if e.get("date") or not first else 1))
+    return start
+
+
+def says(e: dict) -> str:
+    """When, in words, for him."""
+    n, unit = max(1, int(e.get("number") or 1)), e.get("every") or ""
+    if e["kind"] == "once":
+        return "once"
+    if e.get("weekdays"):
+        return ("every day" if len(e["weekdays"]) == 7 else "every " + ", ".join(e["weekdays"])) + f" at {e.get('time') or '09:00'}"
+    if unit == "minutes":
+        n = max(n, SHORTEST)
+    return f"every {f'{n} {unit}' if n > 1 else unit[:-1]}" + (f" at {e.get('time') or '09:00'}" if unit in ("days", "weeks", "months") else "")
+
+
+def line(e: dict) -> str:
+    when = f"next: {datetime.fromtimestamp(e['next']):%a %d %b %Y %H:%M}" if e.get("on", True) else "switched off"
+    return f"{e['id']}. {'Reminder' if e['do'] == 'remind' else 'Work'}: {e['what']} ({says(e)}, {when})"
+
+
+# ---------- the list ----------
+def add(base, args: dict, chat: str = "", folder: str = "", now: datetime | None = None) -> dict:
+    now, e = now or datetime.now(), form(args)
+    when = upcoming(e, now, True)
+    if when <= now:
+        raise ValueError(f"{when:%Y-%m-%d %H:%M} is over already; now it is {now:%Y-%m-%d %H:%M}.")
+    with _lock:
+        d = _load(base)
+        if len(d["rows"]) >= MOST:
+            raise ValueError(f"there are {MOST} timers already: remove one first.")
+        d["last"] += 1
+        e = {**e, "id": d["last"], "on": True, "chat": chat, "folder": folder, "next": when.timestamp(), "ran": 0}
+        d["rows"].append(e)
+        _save(base, d)
+    return e
+
+
+def rows(base) -> list[dict]:
+    with _lock:
+        return sorted(_load(base)["rows"], key=lambda e: e["next"])
+
+
+def waiting(base) -> bool:
+    """Is anything to come? Then the app stays, also without a window."""
+    return file(base).is_file() and any(e.get("on", True) for e in rows(base))
+
+
+def remove(base, number) -> dict:
+    with _lock:
+        d = _load(base)
+        found = next((e for e in d["rows"] if str(e["id"]) == str(number)), None)
+        if not found:
+            raise ValueError(f"There is no timer {number}.")
+        d["rows"].remove(found)
+        _save(base, d)
+        return found
+
+
+def change(base, number, on: bool | None = None, now_: bool = False) -> dict:
+    """Switches one on or off, or makes it due now."""
+    with _lock:
+        d, now = _load(base), datetime.now()
+        e = next((e for e in d["rows"] if str(e["id"]) == str(number)), None)
+        if not e:
+            raise ValueError(f"There is no timer {number}.")
+        if on is not None:
+            e["on"] = on
+            if on and e["next"] <= now.timestamp():   # what passed while it was off is not made up for
+                when = upcoming(e, now)
+                if when <= now:
+                    raise ValueError("Its time is over. Make a new one.")
+                e["next"] = when.timestamp()
+        if now_:
+            e["on"], e["next"] = True, now.timestamp()
+        _save(base, d)
+        return e
+
+
+def due(base, now: datetime | None = None) -> list[dict]:
+    """What must happen now. The next time is written down before anything starts: a crash never makes it run again and again."""
+    now, out = now or datetime.now(), []
+    with _lock:
+        if not file(base).is_file():
+            return []
+        d = _load(base)
+        for e in list(d["rows"]):
+            if not e.get("on", True) or e["next"] > now.timestamp():
+                continue
+            late = int((now.timestamp() - e["next"]) / 60)
+            out.append({**e, "late": late if late >= LATE else 0})
+            if e["kind"] == "once":
+                d["rows"].remove(e)
+            else:
+                e["next"], e["ran"] = upcoming(e, now).timestamp(), e.get("ran", 0) + 1
+        if out:
+            _save(base, d)
+    return out
+
+
+# ---------- the model's tool ----------
+def tool(base, args: dict, chat: str = "", folder: str = "") -> str:
+    op = str(args.get("op") or "").strip().lower()
+    if op == "add":
+        if chat.startswith(MARK):
+            raise ValueError("This work was itself started by a timer, so it may not set new ones. Say in your answer what the user should set.")
+        e = add(base, args, chat, folder)
+        return f"Set: {line(e)}\nTell the user in one line what will happen and when. He can see, stop or remove it under Tools, tab Timers."
+    if op == "list":
+        return "\n".join(map(line, rows(base))) or "There are no timers."
+    if op == "remove":
+        return f"Removed: {line(remove(base, args.get('id')))}"
+    raise ValueError("op is add, list or remove.")
+
+
+# ---------- news for him ----------
+def tell(base, chat: str, text: str, title: str) -> None:
+    """Into the chat it came from (the page fetches it), into what the model of that chat is told next, and a note from Windows."""
+    from . import undo
+    chat = chat or "timers"                           # the page makes a chat of that name
+    with _lock:
+        d = _load(base)
+        d["news"].append({"id": max([time.time_ns() // 1000, *(n["id"] + 1 for n in d["news"])]), "chat": chat, "text": text, "at": time.time()})
+        d["news"] = d["news"][-100:]
+        _save(base, d)
+    undo.say(base, chat, f"A timer rang meanwhile, and the user was shown this: {text[:1500]}")
+    toast(title, text)
+
+
+def news(base, had=()) -> list[dict]:
+    """What the page did not show yet. had = the ones it has now, they go from the list."""
+    with _lock:
+        if not file(base).is_file():
+            return []
+        d = _load(base)
+        if had:
+            d["news"] = [n for n in d["news"] if n["id"] not in set(had)]
+            _save(base, d)
+        return d["news"]
+
+
+def toast(title: str, text: str) -> None:
+    """A note in the corner of the screen. Values go over the environment: nothing in them can become a command."""
+    if os.name != "nt" or os.environ.get("LOCAL_AGENT_QUIET"):
+        return
+    code = ("$x=[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]::GetTemplateContent(1);$t=$x.GetElementsByTagName('text');"
+            "[void]$t.Item(0).AppendChild($x.CreateTextNode($env:LA_TITLE));[void]$t.Item(1).AppendChild($x.CreateTextNode($env:LA_TEXT));"
+            "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($x))")
+    try:
+        subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-Command", code], env={**os.environ, "LA_TITLE": title[:80], "LA_TEXT": " ".join(text.split())[:220]},
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except OSError as exc:
+        log.warning("no note on the screen: %s", exc)
+
+
+# ---------- running ----------
+def order(e: dict) -> str:
+    """The message the model gets when the time has come."""
+    return (f"{e['what']}\n\n(This was started by a timer the user set, {says(e)}. Nobody is at the PC: ask nothing, do what can be done, and say at the end in a few lines what you did or found."
+            + (f" Work in the folder {e['folder']}" if e.get("folder") else "") + ")")
+
+
+def ring(base, e: dict, work) -> None:
+    """One timer whose time has come. work(chat, message) -> text runs the message in a chat of its own."""
+    late = f"(This was due {e['late']} minutes ago; the app was not running or was busy.)\n\n" if e.get("late") else ""
+    if e["do"] == "remind":
+        return tell(base, e.get("chat") or "", f"{late}Reminder: {e['what']}", "Reminder")
+    try:
+        text = work(f"{MARK}{e['id']}-{int(time.time())}", order(e))
+    except Exception as exc:
+        log.exception("timer %s", e["id"])
+        text = f"It did not work: {str(exc)[:300] or type(exc).__name__}"
+    tell(base, e.get("chat") or "", f"{late}**Timer: {e['what']}**\n\n{text}", e["what"][:60])
+
+
+def tidy(base, days: int = 7) -> None:
+    """The chats of old rings go."""
+    for home in ("transcripts", "stack", "thinking"):
+        for p in (Path(base) / "config" / home).glob(MARK + "*"):
+            try:
+                if p.stat().st_mtime < time.time() - days * 86400:
+                    shutil.rmtree(p) if p.is_dir() else p.unlink()
+            except OSError:
+                pass
+
+
+def loop(app, work, ready, every: float = 10) -> None:
+    """The app's own thread, one timer after the other: there is one model. ready() waits until the model is loaded and nobody uses it."""
+    tidy(app.base)
+    while True:
+        time.sleep(every)
+        try:
+            for e in sorted(due(app.base), key=lambda e: e["do"] != "remind"):      # a reminder never waits for work
+                app.ringing = True
+                if e["do"] == "work":
+                    ready()
+                ring(app.base, e, work)
+        except Exception:                             # a fault in one timer never stops the others
+            log.exception("timers")
+        finally:
+            app.ringing = False

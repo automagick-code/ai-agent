@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from . import agent_tools, cards, errors, important, mcp, notes, policy, recipes, shell, textfile, toolbox, undo, watch
+from . import agent_tools, cards, errors, important, mcp, notes, policy, recipes, shell, textfile, timers, toolbox, undo, watch
 from .policy import NotRun
 
 _ran: dict[str, dict] = {}           # chat -> command -> what happened then
@@ -77,6 +77,8 @@ class Runner:
             return said
         if name == "undo":
             return self._undo(args)
+        if name == "timer":
+            return timers.tool(self.base, args, self.access.chat_id, self.folder())
         if name == "note":
             return notes.tool(self.base, args, self.project())
         if mcp.owns(self.base, name):
@@ -234,7 +236,7 @@ class Runner:
     # ---------- after ----------
     def after(self, name: str, args: dict, ok: bool, result: str, fault: bool) -> str:
         """Writes the call down. Returns what the model should know about that, mostly nothing."""
-        if name in ("note", "ask_for_help", "tool") or str(result).startswith("NOT RUN"):
+        if name in ("note", "timer", "ask_for_help", "tool") or str(result).startswith("NOT RUN"):
             notes, self.notes = self.notes, []
             return "\n".join(notes)
         try:

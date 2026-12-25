@@ -90,6 +90,25 @@ export function newChat() {
   $("input").focus();
 }
 
+/** What timers brought (core/timers.py): it goes into the chat it came from, or into one called "Timers". */
+let had = [];
+export async function news() {
+  if (busy) return;                     // the list is redrawn when something comes: not in the middle of a reply
+  let got = [];
+  try { got = (await api("/api/timers/news", { had })).news || []; had = []; } catch { return; }
+  if (!got.length || busy) return;
+  for (const n of got) {
+    let c = chats.find((x) => x.id === n.chat) || chats.find((x) => x.id === "timers");
+    if (!c) { c = { id: "timers", title: "Timers", messages: [] }; chats.unshift(c); activeId ||= c.id; }
+    if (!c.messages.some((m) => m.news === n.id))
+      c.messages.push({ role: "assistant", content: n.text, parts: [{ kind: "text", text: n.text }], time: n.at * 1000, done: n.at * 1000, news: n.id });
+    had.push(n.id);
+  }
+  await saveChats();
+  renderList();
+  renderMessages();
+}
+
 /** From another page: a new chat with this message. false = it is only typed in (no model is ready, or one is working). */
 export function start(text) {
   nav?.("chat");

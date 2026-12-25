@@ -46,6 +46,12 @@ def add(chat_id: str, text: str) -> bool:
     return box is not None
 
 
+def any_busy() -> bool:
+    """Is a reply being made in any chat?"""
+    with _lock:
+        return bool(_open)
+
+
 def busy(chat_id: str) -> bool:
     """Is a reply being made in this chat?"""
     with _lock:
