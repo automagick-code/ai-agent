@@ -1,0 +1,141 @@
+"""A plan that is under way: how the planner sees it, what it may change, and the app putting that in (docs/8-WORKING-PLANS.md). The planner never writes the whole plan again: a big one has hundreds of steps. It says what changes, by number.
+A plan here: {"project", "asked", "rules", "goals": [{"goal", "covers", "later"?, "cards": [{"card", "title", "blanks", "done_when", "state"?, "result"?, "tried"?}], "state"?, "result"?}]}. state: "" (still to come), open, done, not done.
+Numbers: 2 = the second goal, 2.3 = its third card."""
+from __future__ import annotations
+
+import copy
+
+from . import plan_cards as pc
+
+KINDS = {"add_before": "new cards before this card", "add_after": "new cards after this card or, with the number of a goal, at the end of that goal", "instead": "new cards in the place of this card (another way, or cut into pieces)",
+         "again": "this finished or failed card is done once more, because something was wrong or is known better now", "drop": "this card or goal is not needed any more", "new_goal": "a new goal after this goal", "fill": "the cards of a goal that was left open until now"}
+ROLE = """You are the planner. A job is under way after a plan, somebody else does the steps. You get the plan as it stands and WHAT HAPPENED. You say what has to change in the plan, and only that. The app does everything else: it keeps the place, goes to the next step, gives a failed step its first tries.
+
+What you may change, always with the number of the place:
+{kinds}
+The cards:
+{cards}
+
+How to do it well
+- Everything goes as planned: "changes" stays empty. That is the usual answer. A result that fits the plan changes nothing.
+- Something changes: only the steps that it touches. All other steps stay as they are. What is done stays done, unless what happened shows that it was wrong.
+- Look further on too: which later steps no longer fit after this? Change those as well.
+- A step failed: find the cause in the real error text first. Something is missing: add_before what brings it. The way is wrong: instead, with another way that was not tried yet. The thing it stands on was wrong (a choice, a finding): again for that one, and what hangs on it. It is too big: instead, in pieces. Never the same thing once more with the same words.
+- Nothing is left to try, or only the user can say it: a card choose with who "he", with what he can choose from.
+- He says something new: it gets its place where it fits, and it goes into "wishes" word for word.
+- A goal that was left open and has its turn now: fill, with what was found out by then, up to its end.
+- A way of working that was found is a workflow. It is used on a new thing with the card use, not by writing all its steps again. A fault in the workflow itself is mended in the workflow (card workflow), so that the next time it is right.
+- "why": one sentence: what in the plan or the error text makes it necessary.
+- Think short, decide each thing once.
+"""
+
+
+def system(known: str = "") -> str:
+    return ROLE.replace("{kinds}", "\n".join(f"- {k}: {v}" for k, v in KINDS.items())).replace("{cards}", pc.told()) + (f"\nKnown already: {known}\n" if known else "")
+
+
+def shape() -> dict:
+    line, cards = {"type": "string", "minLength": 3}, {"type": "array", "items": {"anyOf": pc.card_shapes()}, "minItems": 1, "maxItems": 8}
+
+    def thing(**has) -> dict:
+        return {"type": "object", "additionalProperties": False, "required": list(has), "properties": has}
+    at = {"type": "string", "pattern": "^[0-9]{1,3}(\\.[0-9]{1,3})?$"}
+    ways = [thing(do={"type": "string", "enum": ["add_before", "add_after", "instead", "fill"]}, at=at, why=line, cards=cards), thing(do={"type": "string", "enum": ["again", "drop"]}, at=at, why=line),
+            thing(do={"const": "new_goal"}, at=at, why=line, goal=line, cards=cards)]
+    return thing(means=line, wishes={"type": "array", "items": line, "maxItems": 6}, changes={"type": "array", "items": {"anyOf": ways}, "maxItems": 10})
+
+
+SIGN = {"done": "done", "not done": "NOT DONE", "open": "<== HERE", "dropped": "not needed"}
+
+
+def view(plan: dict, room: int = 24000) -> str:
+    """The plan for the planner: every goal in a line; the goal where the work is, and what is still to come, with their cards. What is done far back: only the result of the goal."""
+    goals = plan.get("goals") or []
+    here = next((n for n, g in enumerate(goals) if any(c.get("state") == "open" for c in g.get("cards") or [])), next((n for n, g in enumerate(goals) if g.get("state") != "done"), len(goals)))
+    out = [f"PROJECT {plan.get('project')}", "HE ASKED FOR: " + "; ".join(f"{n}. {a}" for n, (a, _) in enumerate(pc.asked(plan), 1))] + [f"RULE: {r}" for r in plan.get("rules") or []]
+
+    def card(n, m, c, short) -> str:
+        blanks = "; ".join(f"{k}: {v}" for k, v in (c.get("blanks") or {}).items() if v)
+        tail = f" [{SIGN[c['state']]}]" if c.get("state") else ""
+        return (f"   {n}.{m} {c['card']}: {c['title']}" + ("" if short else f" ({blanks}) Complete when: {c.get('done_when', '')}") + tail + (f" RESULT: {c['result']}" if c.get("result") else "") +
+                "".join(f"\n        tried: {t}" for t in c.get("tried") or []))
+    for n, g in enumerate(goals, 1):
+        far = n - 1 < here - 1
+        out.append(f"{n}. {g['goal']}" + (f" [{SIGN[g['state']]}]" if g.get("state") else "") + (f" [left open, waits for: {g['later']}]" if g.get("later") and not g.get("cards") else "") + (f" RESULT: {g['result']}" if g.get("result") else ""))
+        if not far or not g.get("result"):
+            out += [card(n, m, c, c.get("state") == "done" or n - 1 > here + 1) for m, c in enumerate(g.get("cards") or [], 1)]
+    text = "\n".join(out)
+    return text if len(text) <= room else text[:room // 2] + "\n   ...\n" + text[-room // 2:]
+
+
+def find(plan: dict, at: str):
+    """(goal, card or None) for a number, ValueError with words for the model when it is not there."""
+    goal, _, card = str(at).partition(".")
+    goals = plan.get("goals") or []
+    if not goal.isdigit() or not 0 < int(goal) <= len(goals):
+        raise ValueError(f"there is no goal {goal}, the plan has 1 to {len(goals)}")
+    g = goals[int(goal) - 1]
+    if not card:
+        return g, None
+    cards = g.get("cards") or []
+    if not 0 < int(card) <= len(cards):
+        raise ValueError(f"there is no step {at}, goal {goal} has {len(cards)}")
+    return g, cards[int(card) - 1]
+
+
+def put_in(plan: dict, said: dict) -> tuple[dict, list[str]]:
+    """(the new plan, what could not be put in, in words for the model). All numbers mean the plan BEFORE the changes. Done work is never thrown away."""
+    new, wrong, todo = copy.deepcopy(plan), [], []
+    for c in said.get("changes") or []:
+        try:
+            todo.append((c, *find(new, c["at"])))
+        except ValueError as exc:
+            wrong.append(f"{c['do']} at {c['at']}: {exc}")
+    for c, g, card in todo:
+        do, fresh = c["do"], [dict(x) for x in c.get("cards") or []]
+        cards = g.setdefault("cards", [])
+        if do == "new_goal":
+            place = next(i for i, x in enumerate(new["goals"]) if x is g)
+            new["goals"].insert(place + 1, {"goal": c["goal"], "covers": [], "cards": fresh})
+        elif do == "fill":
+            if any(x.get("state") for x in cards):
+                wrong.append(f"fill at {c['at']}: this goal has steps that were begun already, use add_after")
+                continue
+            g["cards"] = fresh
+            g.pop("later", None)
+        elif do == "add_after" and card is None:
+            cards.extend(fresh)
+            g.pop("later", None)
+        elif do == "drop" and card is None:
+            g["state"] = "done" if g.get("state") == "done" else "dropped"
+        elif card is None:
+            wrong.append(f"{do} at {c['at']}: that is a goal, give the number of a step, like {c['at']}.1")
+        else:
+            place = next((i for i, x in enumerate(cards) if x is card), len(cards) - 1)
+            if do == "add_before":
+                cards[place:place] = fresh
+            elif do == "add_after":
+                cards[place + 1:place + 1] = fresh
+            elif do == "instead":
+                if card.get("state") == "done":
+                    wrong.append(f"instead at {c['at']}: that step is done, use again or add_after")
+                    continue
+                card.update(state="dropped", result=c["why"])
+                cards[place + 1:place + 1] = fresh
+            elif do == "drop":
+                if card.get("state") == "done":
+                    wrong.append(f"drop at {c['at']}: that step is done already")
+                    continue
+                card.update(state="dropped", result=c["why"])
+            elif do == "again":
+                card.update(state="", tried=[*(card.get("tried") or []), f"{card.get('result') or 'done'} (once more, because {c['why']})"], result="")
+    new["asked"] = [*(new.get("asked") or []), *({"what": w, "gives": "an answer"} for w in said.get("wishes") or [])]
+    return new, wrong
+
+
+def shown(said: dict) -> str:
+    out = [f"IT MEANS: {said.get('means')}"] + [f"NEW WISH: {w}" for w in said.get("wishes") or []]
+    for c in said.get("changes") or []:
+        out.append(f"* {c['do']} at {c['at']}" + (f" \"{c['goal']}\"" if c.get("goal") else "") + f", because {c['why']}")
+        out += [f"     {x['card'].upper()}: {pc.words(x)}" + ("  [HE PICKS]" if pc.picks(x) else "") for x in c.get("cards") or []]
+    return "\n".join(out + ([] if said.get("changes") else ["(nothing changes)"]))

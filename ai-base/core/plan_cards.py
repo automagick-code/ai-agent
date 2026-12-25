@@ -20,6 +20,8 @@ CARDS = {
             "steps": ["note how it is now, so that it can be put back", "try it on ONE and look at the result", "then on all the others", "check the count and a few results"]},
     "workflow": {"when": "a way of working is to be found once and used again and again", "blanks": {"for": "which kind of job", "example": "a small real case to try it on"},
                  "steps": ["do the small case by hand, step by step, and note each step that worked", "write the steps down as a plan with blanks", "run that plan once on another small case", "mend what did not fit"]},
+    "use": {"when": "a workflow that is there already is used on one more thing", "blanks": {"workflow": "its name", "on": "the thing it is used on"},
+            "steps": ["go through the workflow in its order, one step after the other", "a step does not fit this thing: mend it, and note what was different", "at the end: what came out, and what the workflow should learn from it"]},
     "timer": {"when": "something is done later or again and again. This app has the clock: a program that is made for it does the thing ONCE each time it is started, it needs no clock of its own", "blanks": {"what": "what is done each time", "when": "when or how often", "tell": "when the user is told"}, "steps": ["do it once now and show the result", "set the timer"]},
 }
 
@@ -65,11 +67,20 @@ def system(examples: bool = True, known: str = "") -> str:
 
 
 # what he gets at the end -> the cards of which at least one must be there for it
-GIVES = {"an answer": set(CARDS), "a text": {"write", "workflow", "coding"}, "something made or changed": {"coding", "write", "run", "workflow", "timer", "get_ready"}, "something done": {"run", "coding", "timer", "get_ready", "workflow", "write", "choose"}}
+GIVES = {"an answer": set(CARDS), "a text": {"write", "workflow", "coding"}, "something made or changed": {"coding", "write", "run", "workflow", "timer", "get_ready", "use"}, "something done": {"run", "use", "coding", "timer", "get_ready", "workflow", "write", "choose"}}
 
 
 def asked(plan: dict) -> list[tuple[str, str]]:
     return [(a.get("what", ""), a.get("gives", "an answer")) if isinstance(a, dict) else (str(a), "an answer") for a in plan.get("asked") or []]
+
+
+def card_shapes() -> list[dict]:
+    """One for each card, with its own blanks."""
+    text, line = {"type": "string"}, {"type": "string", "minLength": 3}
+
+    def thing(**has) -> dict:
+        return {"type": "object", "additionalProperties": False, "required": list(has), "properties": has}
+    return [thing(card={"const": n}, title=line, blanks=thing(**{b: {"type": "string", "enum": ["he", "you"]} if b == "who" else text for b in c["blanks"]}), done_when=line) for n, c in CARDS.items()]
 
 
 def shape() -> dict:
@@ -80,9 +91,8 @@ def shape() -> dict:
 
     def thing(**has) -> dict:
         return {"type": "object", "additionalProperties": False, "required": list(has), "properties": has}
-    cards = [thing(card={"const": n}, title=line, blanks=thing(**{b: {"type": "string", "enum": ["he", "you"]} if b == "who" else text for b in c["blanks"]}), done_when=line) for n, c in CARDS.items()]
     covers = {"type": "array", "items": {"type": "integer"}, "maxItems": 12}
-    goals = [thing(goal=line, covers=covers, cards={"type": "array", "items": {"anyOf": cards}, "minItems": 1, "maxItems": 8}), thing(goal=line, covers=covers, later=line)]
+    goals = [thing(goal=line, covers=covers, cards={"type": "array", "items": {"anyOf": card_shapes()}, "minItems": 1, "maxItems": 8}), thing(goal=line, covers=covers, later=line)]
     return thing(project=line, asked={**texts, "items": gives}, rules=texts, goals={"type": "array", "items": {"anyOf": goals}, "maxItems": 10}, note=text)
 
 

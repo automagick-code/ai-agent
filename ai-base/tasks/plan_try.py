@@ -6,10 +6,12 @@ import time
 import urllib.request
 from pathlib import Path
 
-from core import plan_cards
+from core import plan_cards, plan_change
+from tasks import plan_cases
 
 GHIDRA = ("i want to be able to reverse engineer programs. research how to do this, present me the options, install the necessary programs, work out a good workflow, and then make a project out of that with all the top level steps")
 ASKS = {
+    "decompile": [plan_cases.WHOLE],
     "ghidra": [GHIDRA, "oh i also want to add some mcp tools to it, REA or something like that", "take out the part where you ask me to pick, just take the best one"],
     "recreate": ["take my old program C:\\old\\stockcount.exe apart and make a new one in python that does exactly the same. nobody has the source"],
     "ram": ["find me a good deal on ddr5 ram sticks over 32gb and keep looking, tell me when there is one"],
@@ -69,9 +71,34 @@ def make(port: int, asked: str, stop, plan=None, think: int = -1, examples: bool
     return new, thought
 
 
+def case(port: int, name: str, out: Path, stop, think: int) -> str:
+    """One situation: the plan as it stands and what happened go in, only what it changes comes out."""
+    plan, happened, tests = plan_cases.CASES[name]
+    talk = [{"role": "system", "content": plan_change.system(KNOWN)}, {"role": "user", "content": f"THE PLAN AS IT STANDS\n{plan_change.view(plan)}\n\nWHAT HAPPENED\n{happened}"}]
+    begun, wrong, new, thought = time.time(), [], plan, ""
+    try:
+        got = ask(port, talk, plan_change.shape(), think, stop)
+        said, thought = json.loads(got["text"]), got["think"]
+        new, wrong = plan_change.put_in(plan, said)
+        shown = plan_change.shown(said)
+        right = {k: bool(t(said, new)) for k, t in tests.items()}
+    except (OSError, ValueError, KeyError) as exc:
+        shown, right = f"NO ANSWER: {type(exc).__name__}: {exc}", dict.fromkeys(tests, False)
+    head = f"## {name}: {sum(right.values())} of {len(right)} ({time.time() - begun:.0f} s, thought {len(thought)})" + (f"  NOT: {', '.join(k for k, v in right.items() if not v)}" if not all(right.values()) else "") + (f"\nCOULD NOT PUT IN: {wrong}" if wrong else "")
+    with (out / f"{name}.md").open("a", encoding="utf-8") as f:
+        f.write(f"{head}\n\n{talk[1]['content']}\n\n## It thought\n{thought}\n\n## It says\n{shown}\n\n## The plan after that\n{plan_change.view(new)}\n\n")
+    return f"{head}\nHAPPENED: {happened[:220]}\n{shown}"
+
+
 def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -> None:
     use, port, lines = use or {}, app.server.status().get("port"), []
-    free, names = use.get("free") is True, [n for n in only if n in ASKS] or list(ASKS)
+    cases = [n for n in plan_cases.CASES if n in only or "cases" in only]
+    for name in cases * times:
+        if stop():
+            return
+        lines.append(case(port, name, out, stop, int(use.get("think", -1))))
+        (out / "summary.md").write_text(f"# Situations for the planner, {json.dumps(use)}\n\n" + "\n\n".join(lines), encoding="utf-8")
+    free, names = use.get("free") is True, [n for n in only if n in ASKS] or ([] if cases else list(ASKS))
     system = FREE if free else plan_cards.system(use.get("examples", True) is not False, KNOWN)
     (out / "system.md").write_text(system, encoding="utf-8")
     for name in names * times:
