@@ -1,0 +1,577 @@
+"""THE STACK (his word, 12-24 19:32): strict between jobs, free inside one. The app owns the place where the worker is; no model is ever asked whether something is done, what a message means, or whether it lost its way.
+The place moves only when the worker says step_finished, add_steps or need_first, or when he clicks. Clearing the chat goes only by how full it is; after it the whole place stands at its beginning.
+Used by core/stack_chat.py (the real chat) and tasks/stack_try.py. The checks: core/stack_check.py."""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+from .trail import NOTE, Trail, by_him, cut, size
+
+WAITING, OPEN, DONE, MISSED, SKIPPED = "waiting", "open", "done", "not done", "skipped"
+YES, NO, NEEDLESS = "yes", "no", "not needed"
+HISTORY, LOG, RESULT = .12, .10, 700                  # parts of the window; characters of a result
+SAME, STUCK, ROW, NUDGES = 3, 3, 3, 3                 # same failure so often = stuck; stuck so often = not done; so many jobs in a row not done = stop; so many reminders without a call = back to the user
+MANY, DEEP = 200, 20                                  # steps in one call; levels under the whole job
+RULES = ("How to work here: you always have ONE job, the app keeps your place and tells you where you are. Inside of a job you are free: look, change, try, mend what comes in the way.\n"
+         "- The work has several parts, or is a list: call add_steps first, then do only the step you are at. A thing that is done in one go needs no steps.\n"
+         "- A step is complete: call step_finished with what you found or made. That moves you on. Never do two steps in one.\n"
+         "- Something else must be done before you can go on, and it is a job of its own: need_first.\n"
+         "- Look only at what THIS step needs; the other steps have their own turn.\n"
+         "- Your chat is cleared from time to time. Nothing is lost: your place, the results and what you did are shown again.\n"
+         "- Your thinking is not kept, only what you say. When you find something out, say it in one sentence beside your next call: what it is and where.")
+
+
+def spec(name: str, about: str, **props) -> dict:
+    need = [k for k, v in props.items() if not v.pop("free", False)]
+    return {"type": "function", "function": {"name": name, "description": about, "parameters": {"type": "object", "required": need, "properties": props}}}
+
+
+def specs() -> list[dict]:
+    text = {"type": "string"}
+    return [
+        spec("step_finished", "The step you are at is complete. The app notes the result and gives you the next step.", step={**text, "description": "The number of the step you are at, for example 4.2 (0 = the whole job)"},
+             looked_for={**text, "description": "What this step had to bring, in a few words"}, result={**text, "description": "What you found or made: names, numbers, files, commands that work. Later steps see only this."},
+             found={"type": "string", "enum": [YES, NO, NEEDLESS], "description": "yes = it is there. no = you can not do it. not needed = it turned out that nobody needs it (say why in result)"}),
+        spec("add_steps", "Splits the job you are at into steps, in the order they are to be done. You begin with the first.", steps={"type": "array", "items": {"type": "object", "required": ["what"], "properties": {
+            "what": {**text, "description": "One thing to do, so that it is understood alone"}, "alone": {"type": "boolean", "description": "true = it does not depend on the other steps"}}}}),
+        spec("need_first", "Something else must be done before the step you are at can go on, and it is a job of its own. You do that one, then the app brings you back here.", what=dict(text)),
+        spec("look_again", "Shows the whole answer of an earlier call, or everything about a finished step.", call={"type": "integer", "free": True}, step={**text, "free": True}),
+    ]
+
+
+def word(args: dict, key: str) -> str:
+    """What the worker wrote there, whatever type it is: 0 is an answer too."""
+    return "" if args.get(key) is None else str(args[key]).strip()
+
+
+NAMES = {"step_finished", "add_steps", "need_first", "look_again"}
+
+
+class Stack:
+    """check(node) -> (fine, name, error text) or None. keep: a folder for whole answers and results, None = only in memory. how(node) -> own instructions for a kind of job, or ""."""
+
+    def __init__(self, window: int = 100000, check=None, keep=None, start: float = .7, down: float = .35, log=lambda text: None, how=lambda node: "") -> None:
+        self.how, self.window, self.check, self.keep, self.start, self.down, self.log = how, window, check, Path(keep) if keep else None, start, down, log
+        self.nodes, self.at, self.events, self.clears, self.nudges, self.asked, self.over = [], 0, [], 0, 0, False, False
+        self.rec, self.words = Trail(None, window=window), ""        # rec: writes down what was done, asks nobody
+        self.missed = 0                               # jobs in a row that were not done
+
+    def event(self, text: str) -> None:
+        self.events.append({"after_call": self.rec.calls, "at": self.at, "what": text})
+        self.log(f"\n>>> APP: {text}\n")
+
+    # ---------- the tree ----------
+    def get(self, id_):
+        near = self.nodes[id_ - 1] if type(id_) is int and 0 < id_ <= len(self.nodes) else None      # they are numbered in order
+        return near if near and near["id"] == id_ else next((n for n in self.nodes if n["id"] == id_), None)
+
+    @property
+    def here(self) -> dict | None:
+        return self.get(self.at)
+
+    def kids(self, node) -> list[dict]:
+        up = node["id"] if node else 0
+        return [n for n in self.nodes if n["parent"] == up]
+
+    def path(self, node=None) -> list[dict]:
+        out, n = [], node or self.here
+        while n:
+            out.insert(0, n)
+            n = self.get(n["parent"])
+        return out
+
+    def number(self, node) -> str:
+        """1.4.2: the third 2 is the second job under 1.4. The top job is 0."""
+        way = self.path(node)[1:]
+        return ".".join(str(self.kids(self.get(n["parent"])).index(n) + 1) for n in way) or "0"
+
+    def add(self, parent: int, what: str, by: str, **more) -> dict:
+        node = {"id": max((n["id"] for n in self.nodes), default=0) + 1, "parent": parent, "what": " ".join(str(what).split()) if by != "him" else str(what).strip(), "opened_by": by, "alone": False, "state": WAITING, "result": "", "found": "",
+                "looked_for": "", "said": [], "log": [], "clears": 0, "stuck": 0, "fails": {}, "again": False, "words": "", "told_big": False, "since": 0, **more}
+        self.nodes.append(node)
+        return node
+
+    def go_to(self, node: dict) -> None:
+        before = self.here
+        if before and before is not node:
+            before["words"] = self.words
+        for up in self.path(node):
+            up["state"] = OPEN
+        self.at = node["id"]
+        self.event(f"PLACE {self.number(node)}: {cut(node['what'], 120)}")
+
+    def open_under(self, node: dict) -> dict:
+        """The first open place in a branch: a job with open ones under it is never the place itself, else closing it would swallow them."""
+        while below := next((k for k in self.kids(node) if k["state"] in (WAITING, OPEN)), None):
+            node = below
+        return node
+
+    def other_than(self, node: dict) -> bool:
+        return any(n["state"] == OPEN and not n.get("halted") and n is not node for n in self.kids(None))
+
+    def other(self) -> dict | None:
+        """Another whole job he left by a click, not one that was stopped."""
+        return next((n for n in self.kids(None) if n["state"] == OPEN and not n.get("halted")), None)
+
+    # ---------- what he says and clicks ----------
+    def say(self, text: str) -> None:
+        """No sorting: the first message is the job, every other one belongs to the place where the worker is now."""
+        self.nudges, self.asked = 0, True
+        stopped = next((n for n in reversed(self.kids(None)) if n.get("halted")), None) if self.over and self.kids(None) and self.kids(None)[-1].get("halted") else None
+        if stopped:                                   # it had stopped at three jobs in a row: whatever he says now belongs to that work, and every missed step gets its tries again
+            for n in self.nodes:
+                if n["state"] == MISSED and self.path(n)[0] is stopped and self.get(n["parent"])["state"] in (WAITING, OPEN):
+                    n.update(state=WAITING, stuck=0, fails={}, again=False)
+            self.over, self.missed, stopped["halted"] = False, 0, False
+            stopped["said"].append(str(text).strip())
+            for up in self.path(place := self.open_under(stopped)):
+                up["state"] = OPEN
+            self.go_to(place)
+            self.news = "The user has answered, the work goes on."
+            return
+        if not self.nodes or self.over:               # the job before is over: a new one beside it, its result stays to be seen
+            self.over, self.missed = False, 0
+            self.go_to(self.add(0, text, "him"))
+        else:
+            self.here["said"].append(str(text).strip())
+            self.event(f"he says, at {self.number(self.here)}: {cut(text, 100)}")
+
+    def click(self, id_: int) -> bool:
+        """He chooses a job in the plan. The one that was open keeps all it has."""
+        node = self.get(id_)
+        node = node and self.open_under(node)
+        if not node or node is self.here and not self.over:
+            return False
+        for up in self.path(node):
+            if up["state"] not in (WAITING, OPEN) or up is node:
+                up.update(stuck=0, fails={}, again=False)      # chosen by him: it gets all its tries again
+            up.update(state=OPEN, halted=False)
+        self.over, self.missed, self.nudges = False, 0, 0
+        self.go_to(node)
+        self.news = "The user moved you to another step."
+        return True
+
+    def drop(self, id_: int) -> bool:
+        node = self.get(id_)
+        if not node or not node["parent"] or node["state"] not in (WAITING, OPEN):      # what is closed keeps its result
+            return False
+        was = not self.over and any(n is node for n in self.path())
+        self.shut(node, SKIPPED, "the user took it out")
+        if was:
+            self.nudges = 0
+            self.move_on(node)
+            self.news = "The user took a step out."
+        return True
+
+    news = ""
+
+    # ---------- the worker's tools ----------
+    def tool(self, name: str, args: dict) -> str:
+        self.nudges = 0
+        args = args if isinstance(args, dict) else {}
+        if name == "look_again":
+            return self.look_again(args)
+        if self.over or not self.here:
+            return "error: there is no open job. Tell the user how it stands."
+        return {"step_finished": self.finished, "add_steps": self.steps, "need_first": self.first}[name](args)
+
+    def finished(self, args: dict) -> str:
+        node, said = self.here, re.match(r"(?:step|number|no\b|\W)*(\d+(?:\.\d+)*)", word(args, "step").lower())
+        mine, said = self.number(node), said[1] if said else ""
+        if said != mine and not (mine == "0" and said == "1" and not self.kids(node)):      # no number is a wrong one too: of two calls at once the second would close a step it never saw
+            return f"error: you are at step {mine}, {f'not {said}' if said else 'and step has to say so'}. {self.brief()}\nWhen THIS one is complete (also when you did it already): step_finished with step {mine}."
+        result = cut(" ".join(word(args, "result").split()), RESULT)
+        if not result:
+            return "error: say in result what you found or made. Later steps see only this."
+        node["looked_for"] = cut(word(args, "looked_for"), 200)
+        found = word(args, "found").lower().replace("_", " ")
+        found = NO if found in ("false", "not found") else found if found in (YES, NO, NEEDLESS) else YES
+        if found == NO:
+            return self.trouble(node, f"You say it can not be done: {result}", result)
+        if found == YES and self.check:
+            try:
+                got = self.check(node)
+            except Exception as exc:                  # a check that breaks says nothing about the work
+                if type(exc).__name__ in ("NotRun", "Stopped"):
+                    raise                             # he pressed Stop
+                self.event(f"the check itself broke: {type(exc).__name__}: {cut(exc, 120)}")
+                got = None
+            if got and not got[0]:
+                return self.failed(node, got[1], str(got[2]), result)
+            node["checked"] = got[1] if got else ""
+        self.shut(node, SKIPPED if found == NEEDLESS else DONE, result)
+        self.missed = 0 if found == YES else self.missed
+        return f"Noted: step {mine} is {'not needed' if found == NEEDLESS else 'finished'}.\n{self.move_on(node)}"
+
+    def shut(self, node: dict, state: str, result: str) -> None:
+        for k in self.kids(node):
+            if k["state"] in (WAITING, OPEN):
+                self.shut(k, SKIPPED, "its job was closed")
+        node.update(state=state, result=result, found=state)
+        up = self.get(node["parent"])
+        if up:
+            up["since"] = up["clears"]
+        self.event(f"CLOSED {self.number(node)} ({state}): {cut(result, 160)}")
+        self.write(f"step-{node['id']}.md", self.whole(node))
+
+    def move_on(self, node: dict) -> str:
+        """The next one beside it, else those that were not done once more, else up."""
+        up = self.get(node["parent"])
+        if not up and self.other():
+            self.go_to(self.open_under(self.other()))
+            return f"That job is complete. Another one was left open, go on with it.\n{self.brief()}"
+        if not up:
+            self.over = True
+            return "That was the whole job. Now tell the user in a few plain sentences what is there, and what is not done."
+        if self.missed >= ROW:
+            return self.halt(up)
+        kids = self.kids(up)
+        after = kids[kids.index(node) + 1:] + kids[:kids.index(node)]
+        nxt = next((k for k in after if k["state"] in (WAITING, OPEN)), None)
+        if nxt is None and node["opened_by"] == "steps":
+            nxt = next((k for k in kids if k["state"] == MISSED and not k["again"]), None)
+            if nxt:
+                nxt.update(again=True, stuck=STUCK - 1, fails={})
+        self.go_to(self.open_under(nxt or up))
+        return self.brief()
+
+    def halt(self, up: dict) -> str:
+        self.over = self.path(up)[0]["halted"] = True
+        self.event(f"STOPPED: {ROW} jobs in a row could not be done")
+        return (f"{ROW} steps in a row could not be done, so the work stops here: the later ones most likely need them.\n" + "\n".join(self.lines(up, 2000)) +
+                "\nTell the user in a few plain sentences how far it came, what does not work, and what you would need.")
+
+    def steps(self, args: dict) -> str:
+        node, rows = self.here, args.get("steps")
+        rows = [r if isinstance(r, dict) else {"what": r} for r in rows] if isinstance(rows, list) else []
+        rows = [r for r in rows if len(str(r.get("what") or "").strip()) > 2]
+        if len(rows) < 2:
+            return f"error: one step is the job itself. Just do it. {self.brief()}"
+        if len(rows) > MANY:
+            return f"error: {len(rows)} steps are too many for one call, nothing was noted. Make at most {MANY} groups, each group is split when you are at it. {self.brief()}"
+        have, plan = {self.flat(k["what"]) for k in self.kids(node)}, {self.flat(k["what"]) for n in self.path() for k in [n, *self.kids(n)]}
+        fresh = [r for r in rows if self.flat(r["what"]) not in have]
+        if not fresh or all(self.flat(r["what"]) in plan for r in rows):      # the same list once more would go down for ever
+            return f"error: these steps are there already. {self.brief()}"
+        if len(self.path()) > DEEP:
+            return f"error: you are {DEEP} levels down, no further. {self.brief()}"
+        made = [self.add(node["id"], r["what"], "steps", alone=r.get("alone") is True) for r in fresh]
+        self.event(f"STEPS under {self.number(node)}: {len(made)}")
+        self.go_to(made[0])
+        return f"Noted: {len(made)} steps{f' ({len(rows) - len(made)} of your list were there already)' if len(rows) > len(made) else ''}.\n{self.brief()}"
+
+    def first(self, args: dict) -> str:
+        node, what = self.here, word(args, "what")
+        if len(what) < 3:
+            return "error: say what must be done first."
+        if any(self.flat(what) == self.flat(p["what"]) for p in self.path()):
+            return f"error: that is what you are doing already. {self.brief()}"
+        if len(self.path()) > DEEP:
+            return f"error: you are {DEEP} levels down, no further. {self.brief()}"
+        self.go_to(self.add(node["id"], what, "worker"))
+        return f"Noted.\n{self.brief()}"
+
+    def failed(self, node: dict, name: str, text: str, result: str) -> str:
+        """The app's own check says no: that is a job of its own, under this one."""
+        text = text.strip()
+        key = re.sub(r"\d+(?:\.\d+)?s\b|0x[0-9a-f]+|line \d+", "", text)[-600:]
+        node["fails"][key] = times = node["fails"].get(key, 0) + 1
+        node["claimed"] = result
+        self.event(f"CHECK of {self.number(node)} says no ({name}), {times}. time: {cut(text, 160)}")
+        if times < SAME <= sum(node["fails"].values()) // SAME:
+            return self.trouble(node, f"It fails again and again, each time in another way ({name}):\n{cut(text, 2500)}", result)
+        if times >= SAME:
+            return self.trouble(node, f"The same thing fails for the {times}. time ({name}):\n{cut(text, 2500)}", result)
+        if node["opened_by"] == "check":              # it is there to mend this: stay, not one more level down
+            return f"Step {self.number(node)} is not complete yet. The app looked ({name}) and this came:\n{cut(text, 4000)}\n\n{self.brief()}"
+        said = next((ln.strip() for ln in reversed(text.splitlines()) if ln.strip()), name)
+        self.go_to(self.add(node["id"], f"Mend this: {cut(said, 200)}", "check", command=name))
+        return f"Step {self.number(node)} is not complete yet. The app looked ({name}) and this came:\n{cut(text, 4000)}\n\n{self.brief()}"
+
+    def trouble(self, node: dict, why: str, result: str) -> str:
+        node["stuck"] += 1
+        self.event(f"STUCK at {self.number(node)}, {node['stuck']}. time: {cut(why, 120)}")
+        if node["stuck"] >= STUCK:
+            self.missed += node["opened_by"] != "check"      # mending one step three times is not three jobs
+            self.shut(node, MISSED, result)
+            return f"Noted: step {self.number(node)} is not done, the work goes on without it.\n{self.move_on(node)}"
+        tried = "\n".join(self.lines(node, 2500))
+        return (f"{why}\nYou are still at step {self.number(node)}: {cut(node['what'], 500)}\n" + (f"What was tried under it:\n{tried}\n" if tried else "") +
+                "Choose one: another way than before (look it up on the web when you can); add_steps, to split it into smaller pieces; need_first, when something else is missing; or ask the user, by writing your question.")
+
+    @staticmethod
+    def flat(text) -> str:
+        return re.sub(r"[\W_]+", " ", str(text).lower()).strip() or str(text)      # every alphabet, not only ours
+
+    # ---------- when it stops ----------
+    def stopped(self, text: str) -> str:
+        """The worker wrote something and called no tool. "" = that is the answer for the user, else what it is told."""
+        text = str(text or "")
+        self.words, asked, self.asked = cut(text, 600), self.asked, False
+        node = self.here
+        if self.over or not node:
+            return ""
+        if text.strip().endswith("?"):
+            self.event("it asks the user")
+            return ""
+        alone = not node["parent"] and not self.kids(node)
+        if text.strip() and not alone and not node["parent"] and not asked and all(k["state"] not in (WAITING, OPEN) for k in self.kids(node)) and not self.other_than(node):
+            self.shut(node, DONE, cut(" ".join(text.split()), RESULT) or "done")      # every step is closed and it tells him so: that is the end (12-24: it said so four times)
+            self.over = True
+            return ""
+        if alone and not node["clears"] and asked and node["said"] and node["log"]:
+            self.nudges += 1                          # he asked something in the middle of the work: that answer is not the end of it
+            return f"{NOTE} The user has your answer. Now go on with: \"{cut(node['what'], min(4000, int(self.window * .3)))}\"\nIs all of it there already, say so in a few sentences."
+        if alone and not node["clears"]:
+            self.shut(node, DONE, cut(" ".join(text.split()), RESULT) or "answered")      # an ordinary message with an ordinary answer
+            self.over = not self.other()
+            if self.over:
+                return ""
+            self.nudges += 1
+            self.go_to(self.open_under(self.other()))
+            return f"{NOTE} The user has your answer. Another job was left open, go on with it.\n{self.brief()}"
+        self.nudges += 1
+        if self.nudges > NUDGES:
+            self.event(f"it stopped {NUDGES} times without a call: back to the user")
+            return ""
+        if alone:
+            return f"{NOTE} Your chat was cleared on the way, so look once more at what the user asked for:\n\"{cut(node['what'], int(self.window * .3))}\"{self.his(node)}\nAll of it is there: step_finished with step 0. Something is left: go on with it."
+        return f"{NOTE} {'The user has your answer. Now go on. ' if asked else 'You stopped, but the work goes on. '}{self.brief()}"
+
+    # ---------- what it is shown ----------
+    def his(self, node: dict, most: int = 6000) -> str:
+        said = node["said"][-30:]                     # many messages: each gets shorter, the place must fit
+        return (f"\n[{len(node['said']) - 30} older messages of the user]" if len(node["said"]) > 30 else "") + "".join(
+            f"\nThe user said here: \"{cut(s, max(60, min(1500, most // len(said))))}\"" for s in said)
+
+    def after(self, node: dict) -> int:
+        kids = self.kids(self.get(node["parent"])) if node["parent"] else []
+        return sum(k["state"] in (WAITING, OPEN) and k is not node for k in kids)
+
+    def brief(self, part: float = 1) -> str:
+        """The place in a few lines: where, what, and what came out just before. part: smaller, when the window is small."""
+        node, most = self.here, int(self.window * .3 * part)
+        if not node:
+            return ""
+        if self.over:
+            return "No step is open now. Tell the user in a few plain sentences how it stands."
+        way, no = self.path(node), self.number(node)
+        out = ["YOU ARE HERE: " + " > ".join(f"{self.number(n)} {cut(n['what'], 70)}" for n in way[:-1]) + (" > " if len(way) > 1 else "") + f"step {no}"]
+        kids = self.kids(node)
+        if kids:
+            out.append(f"You are back at step {no}: {cut(node['what'], min(1500, most))}{self.his(node, min(6000, most))}\nWhat came out below it:\n" + "\n".join(self.lines(node, min(3000, most))))
+            if node["words"]:
+                out.append(f"Before that you said: \"{cut(node['words'], 300)}\"")
+            out.append(f"Something of step {no} is left: do it. It is complete: step_finished with step {no}, and one result for all of it.")
+        else:
+            out.append(f"Step {no}: {cut(node['what'], min(4000, most))}{self.his(node, min(6000, most))}")
+            left = self.after(node)
+            out.append((f"{left} more steps come after it, the app gives them to you one by one. " if left else "") + f"Do only this one, then step_finished with step {no}.")
+        return "\n".join(out) + self.own(node, most)
+
+    def own(self, node: dict, most: int) -> str:
+        how = str(self.how(node) or "").strip()
+        return f"\n{cut(how, min(4000, most))}" if how else ""
+
+    def line(self, node: dict, most: int) -> str:
+        sign = {DONE: "", MISSED: "NOT DONE: ", SKIPPED: "not needed: "}.get(node["state"], "")
+        return f"{self.number(node)} {cut(node['what'], 110)} -> {sign}{cut(node['result'], most)}"
+
+    def lines(self, top: dict, room: int, extra: int = 0) -> list[str]:
+        """What is closed under a job, nested. When it does not fit: the deepest of it goes first, then results become short, then old ones are only counted (his word, 12-24 19:32)."""
+        rows = []
+
+        def walk(node, deep):
+            for k in self.kids(node):
+                if k["state"] in (DONE, MISSED, SKIPPED):
+                    rows.append([deep, k])
+                    walk(k, deep + 1)
+        walk(top, 0)
+        texts = {k["id"]: "  " * d + self.line(k, 420) for d, k in rows}
+        total = lambda: sum(len(texts[k["id"]]) + 1 for _, k in rows)
+        for deep in range(max((d for d, _ in rows), default=0), 0, -1):
+            while total() > room and any(d == deep for d, _ in rows):
+                rows.remove(next(r for r in rows if r[0] == deep))      # the oldest of the deepest
+        for d, k in rows:
+            if total() <= room:
+                break
+            texts[k["id"]] = "  " * d + self.line(k, 60)
+        gone = []
+        while total() > room and len(rows) > 3:
+            gone.append(rows.pop(0)[1])
+        return ([f"{self.number(gone[0])} to {self.number(gone[-1])}: closed before (look_again with step shows one)"] if gone else []) + [texts[k["id"]] for _, k in rows]
+
+    def block(self, part: float = 1) -> str:
+        """The whole place, for the beginning of a chat that was cleared."""
+        node, room, most = self.here, int(self.window * HISTORY * 3 * part), int(self.window * .3 * part)
+        if not node:
+            return ""
+        way = self.path(node)
+        old = [n for n in self.kids(None) if n is not way[0]]
+        out = [f"{NOTE} Your chat was cleared because it was full. This is where you are; nothing else is needed from before."]
+        if old:
+            out.append("Earlier in this chat:\n" + "\n".join(f"- {cut(n['what'], 200)} -> {cut(n['result'], 200)}" for n in old[-8:]))
+        out.append(f"What the user wants:\n\"{cut(way[0]['what'], most)}\"{self.his(way[0], min(6000, most)) if len(way) > 1 else ''}")
+        for n in way[:-1]:                            # higher levels and the branch it is in: each gets its share, what one does not need the next may have
+            share = max(int(600 * part), room // (way.index(node) - way.index(n) + 1))
+            got = self.lines(n, share)
+            room -= sum(map(len, got))
+            if n is not way[0]:
+                out.append(f"Under it, step {self.number(n)}: {cut(n['what'], max(90, min(600, most // len(way))))}{self.his(n, min(6000, most // len(way)))}")
+            if got:
+                out.append(f"Closed under step {self.number(n)}:\n" + "\n".join(got))
+        out.append(self.brief(part) if self.over or len(way) > 1 or self.kids(node) else f"You are at the whole job (step 0).{self.his(node, min(6000, most))}{self.own(node, most)}")
+        did = self.did(node, int(self.window * LOG * 3 * part))
+        if did:
+            out.append(f"What you did at this step so far, oldest first (look_again with the call shows an answer whole):\n{did}")
+        if self.words:
+            out.append(f"Your last words were: \"{self.words}\"")
+        return "\n\n".join(out)
+
+    def did(self, node: dict, room: int) -> str:
+        """Too much of it: what was only looked at goes first, the oldest first; what was found out, changed and run stays longest."""
+        rows, total = list(node["log"]), sum(len(t) + 1 for t in node["log"])
+        for t in [t for t in rows if re.match(r"call \d+: (?:looked|listed|searched)", t)]:
+            if total <= room:
+                break
+            rows.remove(t)
+            total -= len(t) + 1
+        out = []
+        for text in reversed(rows):
+            text = text if room > 1500 else cut(re.sub(r"\s+", " ", text), 160)
+            room -= len(text) + 1
+            if room < 0:
+                out.append("[older ones left out]")
+                break
+            out.append(text)
+        return "\n".join(reversed(out))
+
+    # ---------- what was done ----------
+    def note(self, call: dict, got: str, root: str = "") -> None:
+        """Every other tool call, written down by the app at the place where it happened."""
+        self.nudges, before = 0, len(self.rec.rows)
+        self.rec.note(call, got, root)
+        if self.here:
+            self.here["log"] += [cut(r["text"], 900) for r in self.rec.rows[before:]]
+            self.here["log"] = self.here["log"][-400:]
+        self.write(f"call-{self.rec.calls}.txt", self.rec.kept.get(self.rec.calls, got))
+        if self.keep:
+            self.rec.kept.clear()
+        del self.rec.rows[:-50]
+
+    def speak(self, text: str) -> None:
+        """What the worker says beside its calls is what it has FOUND OUT, so it stands in the log, word for word. Without it the same missing price was found six times, after each clearing anew (12-24, 200922)."""
+        text = " ".join(str(text or "").split())
+        if text:
+            self.words = cut(text, 600)
+            line = f"you said: {cut(text, 500)}"
+            if self.here and not self.over and line not in self.here["log"][-12:]:      # several calls in one turn: once
+                self.here["log"].append(line)
+
+    def tag(self, name: str) -> str:
+        """Behind the answer of what changes or runs something: where it is. In the first real run the worker had step 1 done and went on with step 2 without a word (12-24)."""
+        node = self.here
+        if not node or not node["parent"] or name not in ("edit_file", "write_file", "delete", "run"):
+            return ""
+        return f"\n[You are at step {self.number(node)}: {cut(node['what'], 70)}. Complete? Then step_finished, before anything of another step.]"
+
+    def write(self, name: str, text: str) -> None:
+        if self.keep:
+            try:
+                self.keep.mkdir(parents=True, exist_ok=True)
+                (self.keep / name).write_text(str(text), encoding="utf-8", errors="replace")
+            except OSError:
+                pass
+
+    def whole(self, node: dict) -> str:
+        return f"Step {self.number(node)}: {node['what']}\nState: {node['state']}\nLooked for: {node['looked_for'] or '-'}\nResult: {node['result']}\n\n" + "\n".join(self.lines(node, 8000)) + "\n\nWhat was done:\n" + "\n".join(node["log"])
+
+    def look_again(self, args: dict) -> str:
+        n, step, way = args.get("call"), word(args, "step"), self.path()
+        if step:
+            node = next((x for x in self.nodes if self.number(x) == step and self.path(x)[0] is way[0]), None)      # numbers begin anew in every whole job
+            return cut(self.whole(node), int(self.window * .6)) if node else f"error: there is no step {step}"
+        if type(n) is not int:
+            return "error: say which call, as a number, or which step"
+        got = self.rec.kept.get(n)
+        if got is None and self.keep and (self.keep / f"call-{n}.txt").is_file():
+            got = (self.keep / f"call-{n}.txt").read_text(encoding="utf-8")
+        return cut(got, int(self.window * .6)) if got is not None else f"error: there is no call {n}"
+
+    # ---------- the chat ----------
+    def fit(self, messages: list, extra: int = 0) -> list:
+        """The chat to be sent. Full: the oldest turns go, the place stands at the beginning. Only his fullness counts, never whether something is done."""
+        if self.news:
+            messages, self.news = [*messages, {"role": "user", "content": f"{NOTE} {self.news}\n{self.brief()}"}], ""
+        if size(messages) + extra <= self.window * self.start or not self.nodes:
+            return messages
+        node, before = self.here, size(messages) + extra
+        head = [m for m in messages[:1] if m.get("role") == "system"]
+        body, turns = messages[len(head):], []
+        for m in body:                                # a turn: what the worker says, with the answers to its calls; or one message to it
+            if m.get("role") == "tool" and turns:
+                turns[-1].append(m)
+            else:
+                turns.append([m])
+        if node:
+            node["clears"] += 1
+            if node["clears"] - node["since"] >= 2 and not node["told_big"]:
+                node["told_big"] = True
+                self.event(f"TOO BIG: {self.number(node)} filled the chat twice")
+                big = (f"\n\nThis step has filled your chat twice, so it is too big for one go. Split it now with add_steps: 2 to 7 pieces, each with what is there afterwards. What is done already is no piece." +
+                       " When you do not know how it is done, look on the web first.")
+            else:
+                big = ""
+        else:
+            big = ""
+        self.clears += 1
+        for part in (1, .5, .25, .1):                 # a small window, a long path: the place gets shorter until the newest turn has room beside it
+            block = {"role": "user", "content": self.block(part) + big}
+            if size([*head, block]) + extra <= self.window * (self.start - .15):
+                break
+        room, stay = self.window * self.down - size([*head, block]) - extra, []
+        for t in reversed(turns):
+            if t[0].get("role") == "user" and str(t[0].get("content") or "").startswith(NOTE) and "Your chat was cleared because" in str(t[0]["content"])[:80]:
+                break                                 # the place as it was at the last clearing: old
+            if stay and size(t) > room:
+                break
+            if not stay and size(t) > max(room, self.window * .1):
+                t = self.shorter(t, int(max(room, self.window * .1)))      # one giant turn: shortened, it must not stay away
+            stay.insert(0, t)
+            room -= size(t)
+        out = [*head, block, *(m for t in stay for m in t)]
+        self.event(f"CLEARED the chat: {before} -> {size(out) + extra} tokens, at {self.number(node) if node else '-'}")
+        return out
+
+    @staticmethod
+    def shorter(turn: list, most: int) -> list:
+        """One turn in so many tokens: answers, thoughts and what was written into a call (a whole file). Every call stays, with arguments that can be read."""
+        def args(text, each):
+            if len(text) <= each:
+                return text
+            try:
+                got = json.dumps({k: cut(v if isinstance(v, str) else json.dumps(v), each) for k, v in json.loads(text).items()}, ensure_ascii=False)
+            except (ValueError, AttributeError):
+                got = ""
+            return got if 0 < len(got) <= each * 4 else json.dumps({"cut": cut(text, each)}, ensure_ascii=False)
+        each, out = most * 3 // len(turn), turn
+        while size(out) > most and each >= 30:
+            out = [{**m, **{k: cut(m[k], each) for k in ("content", "reasoning_content") if isinstance(m.get(k), str)},
+                    **({"tool_calls": [{**c, "function": {**c["function"], "arguments": args(c["function"]["arguments"], each)}} for c in m["tool_calls"]]} if m.get("tool_calls") else {})} for m in turn]
+            each = each * 2 // 3
+        return out
+
+    def full(self, messages: list, extra: int = 0) -> bool:
+        return size(messages) + extra > self.window * .8
+
+    # ---------- kept ----------
+    def state(self) -> dict:
+        return {k: getattr(self, k) for k in ("nodes", "at", "clears", "nudges", "asked", "over", "missed", "words", "news")} | {"events": self.events[-300:], "calls": self.rec.calls}
+
+    def back(self, d: dict) -> None:
+        for k in ("nodes", "at", "clears", "nudges", "asked", "over", "missed", "words", "news", "events"):
+            if k in d:
+                setattr(self, k, d[k])
+        self.rec.calls = int(d.get("calls") or 0)

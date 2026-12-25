@@ -9,7 +9,7 @@ from core import (agent_loop, agent_tools, approvals, cards, chat, checks, closi
                   runlog, runner, sheet, shell, steer, summarize, tasktree, toolkit, today, transcript, undo, unsloth, usage)
 from core.code import tool as code_tool
 from core.longmode import wrap as longmode_wrap
-from core import ageing, meaning, memo, thinking
+from core import ageing, meaning, memo, stack_chat, thinking, trail_chat
 from core.lang import app as lang_app
 from core.workplan import keep as wp_keep, manager as workplan
 
@@ -56,7 +56,8 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     job_goal = lambda: None
 
     lt, plan = None, None
-    planned = app.settings.load().get("long_task") is True and access.opt("plan.on") and bool(specs) and bool(chat_id)
+    way = access.opt("lang.way") in ("trail", "stack") and bool(specs) and bool(chat_id)      # 12-24: the app keeps the plan outside of the context, the model works freely
+    planned = not way and app.settings.load().get("long_task") is True and access.opt("plan.on") and bool(specs) and bool(chat_id)
     for tidy in (lambda: undo.tidy(app.base, access.opt), lambda: shell.tidy(access.opt)):
         try:
             tidy()
@@ -88,7 +89,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         return result
 
     # long task mode
-    if app.settings.load().get("long_task") is True:
+    if app.settings.load().get("long_task") is True and not way:
         advanced = True
         last_user = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")
         lt = goals.open_for(app.base, chat_id)
@@ -140,6 +141,18 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         plan.ask_plan, plan.ask_loop = closing.plan_asker(port), closing.loop_asker(port)
         specs, execute, fit = plan.specs(specs), plan.execute(execute), plan.fit(fit)
         unfinished, must_finish, open_fix = None, False, None
+    if way:
+        def number_of_project():
+            try:
+                return goals.open_for(app.base, chat_id).project_id
+            except Exception:                 # no memory: what the desk learns stays in this reply
+                return None
+        full, more = min(max(int(app.settings.load().get("trim_at") or 70), 30), 95) / 100, {"root": str(access.roots[0]), "desk": desk, "project": number_of_project}
+        if access.opt("lang.way") == "stack":
+            fit = stack_chat.Fit(app.base, chat_id, ctx or 32000, full, **more)
+        else:
+            fit = trail_chat.Fit(app.base, chat_id, lang_app.asker(port, live.stopped), ctx or 32000, full, **more)
+        specs, execute, advanced = fit.specs([x for x in specs if x["function"]["name"] != "memory"]), fit.execute(execute), True
     saved = transcript.load(app.base, chat_id, messages) if specs and chat_id and messages \
         and messages[-1].get("role") == "user" else None
     if saved:           # the full history from earlier replies, and the same start, so the cache is reused
@@ -252,6 +265,8 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         finally:
             thought.flush()
             steer.close(chat_id, inbox)
+            if way:
+                fit.close()
             keep(said)
         if plan and plan.finished():
             yield from keeping_some()
@@ -272,7 +287,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
             pass
 
     def gate(name: str, args: dict):
-        if name in {"make_tasks", "split_task", "finish_task", "use_project", "done", "stuck", "project_command", "look", "table"} | workplan.OWN:   # look reads only inside the project
+        if name in {"make_tasks", "split_task", "finish_task", "use_project", "done", "stuck", "project_command", "look", "table"} | workplan.OWN | getattr(fit, "own", set()):   # look reads only inside the project
             return None
         if name == "code" and args.get("op") == "live":
             args = code_tool.live_args(access, args, projects.folder(lt))

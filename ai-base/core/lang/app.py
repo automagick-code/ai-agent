@@ -27,13 +27,15 @@ def runaway(text: str) -> bool:
     return False
 
 
-def asker(port: int, stopped=lambda: False):
+def asker(port: int, stopped=lambda: False, slot: int | None = None):
     """(question, shape, system, think, tokens) -> answer. Small questions at once, the few that need judgment with a short think. Read as it comes, so Stop and nonsense end it at once."""
     def ask(question: str, shape: dict, system: str = "", think: bool = False, tokens: int = 0) -> dict:
         body = {"messages": [{"role": "system", "content": f"{system}\n{today.say()}"}, {"role": "user", "content": closing.slashes(question)}], "stream": True,
                 "max_tokens": tokens or (5000 if think else 2500), "chat_template_kwargs": {"enable_thinking": think}, "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "schema": shape}}}
         if think:
             body["thinking_budget_tokens"] = 900
+        if slot is not None:                          # its own place on the server: the worker's saved chat (slot 0) is not pushed out
+            body["id_slot"] = slot
         request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
         text, looked = "", 0
         with urllib.request.urlopen(request, timeout=SECONDS) as response:

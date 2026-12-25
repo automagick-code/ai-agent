@@ -1,0 +1,381 @@
+"""The stack in the real chat (setting lang.way = "stack"): stands between core/agent_loop.py and the model, like trail_chat.py, but built on core/stack.py. No model is asked anything besides the work.
+The loop keeps the whole history; here lives the chat as the worker sees it. config/stack/<chat>.state.json = the place, config/stack/<chat>/ = whole answers, the chat as it was sent last, and what the checks know (core/stack_check.py)."""
+from __future__ import annotations
+
+import json
+import re
+import zlib
+
+from . import desk_run, live, runner, stack, stack_check, stack_kinds, stack_view, trail, trail_chat, trail_find, trail_view
+from .policy import NotRun
+
+WANT = {"type": "string", "description": "What you look for in it: a name, a word, a|b. Only those parts come. You do not know the file: \"*\" shows what is in it."}
+LONG, PAGES = 60, 10                          # more lines than this = parts or a list; so many pages of a file are searched
+LABEL = re.compile(r"^\[(\w+), call \d+(: [A-Z ]+\])")
+LINES = re.compile(r"\W*(?:lines?\s*)?(\d+)\s*(?:,|-|to|\.\.)\s*(\d+)\W*", re.I)      # want "5,20": the worker means lines
+STOPPED = "NOT RUN: it was stopped before this ran."
+
+
+class Reading:
+    """What comes of a file: the parts he looks for, by plain code. "*" on a long file: what is in it. Asked once more right after, in the same job: the whole file, so nobody is ever locked out."""
+
+    def __init__(self) -> None:
+        self.shown = None
+
+    def cut(self, got: str, more: str, want: str, path: str, at: int) -> str:
+        """got: the answer of read_file. more: the pages after it, when the file is longer than one answer."""
+        rows = re.findall(r"(?m)^[ \t]*(\d+)\| ?(.*)$", got + more)
+        before, self.shown = self.shown, None
+        if len(rows) <= LONG:
+            return got
+        every = bool(trail_find.ALL.match(want))
+        found = None if every else trail_find.in_file([r[1] for r in rows], want)
+        if found is not None:
+            if len(found) >= len(rows) * .7:
+                return got
+            out, last = [], None
+            for n in found:
+                out += ["   ..."] * (last is not None and n != last + 1) + [f"{rows[n][0]}| {rows[n][1]}"]
+                last = n
+            return f"[{path}: {len(found)} of {len(rows)} lines, those for \"{want}\"]\n" + trail.cut("\n".join(out), 24000)
+        if before == (path.lower(), at):
+            return got
+        self.shown = (path.lower(), at)
+        said = "" if every else f"\"{want}\": these words are not in the file. "
+        return (f"[{path}: {said}It has {len(rows)} lines. The first ones:]\n" + "\n".join(f"{n}| {x[:200]}" for n, x in rows[:3]) +
+                f"\n[What is in it, with line numbers:]\n{trail.outline(got + more, 3000)}\n[Say in want what you look for, or give start_line and end_line.]")
+
+
+class Checks(stack_check.Checks):
+    """The checks with the commands of this chat: the same gate as everything else. Nobody is asked because of a check: what needs his yes, or is not allowed, is not run and counts as fine."""
+
+    def __init__(self, root: str, runs, chat: str) -> None:
+        self.runs, self.chat, self.held = runs, chat, False
+        self.desk = desk_run.Desk(root, runs.execute, runs.gate, yes=lambda question: "NOT RUN: a check asks nobody", runner=runs, strict=True, left=lambda: 0 if live.stopped() else 1e9)
+        super().__init__(root, self.command)
+
+    def command(self, what: str, target: str = "", args=()):
+        if live.stopped():
+            raise NotRun("it was stopped")
+        ran, was = runner._ran.setdefault(self.chat, {}), (self.runs.state, self.runs.notes)
+        before = dict(ran)
+        try:
+            said = self.desk.run(what, target, args)
+        finally:                                      # the worker did not run this: it is not told "you ran exactly this before"
+            ran.clear()
+            ran.update(before)
+            self.runs.state, self.runs.notes = was
+        self.held = self.held or said.whole.startswith("NOT RUN")
+        return said
+
+    def before(self, name: str, args: dict) -> None:
+        if name in stack_check.CHANGES and self.then is None:
+            live.say("Before the first change: looking how the project's tests stand")
+        super().before(name, args)
+        live.say("")
+        if live.stopped():                            # the tests can take a while: nothing is changed after his Stop
+            raise NotRun("it was stopped")
+
+    def check(self, node: dict):
+        self.held = False
+        live.say("Checking whether the step is really done")
+        said = super().check(node)
+        live.say("")
+        if live.stopped():
+            raise NotRun("it was stopped")            # the place does not move behind his back
+        return (True, stack_check.NONE, "") if not said[0] and self.held and said[1] != "the file" else said
+
+
+class Fit(trail_chat.Fit):
+    own = stack.NAMES                             # tools of the app itself: no switch, nobody is asked
+
+    def __init__(self, base, chat: str, window: int, start: float = .7, down: float = .35, root: str = "", desk=None, project=None) -> None:
+        self.setup(base, chat, root, desk, project, None)
+        name = trail_view.place(base, chat).stem
+        self.file, self.folder = self.base / "config" / "stack" / f"{name}.state.json", self.base / "config" / "stack" / name
+        self.make = lambda: stack.Stack(window=window or 32000, check=self.check if desk else None, keep=self.folder, start=start, down=min(down, start / 2), how=stack_kinds.how)
+        self.s, self.reading, self.loop = self.make(), Reading(), []
+        self.new_checks, self.opened = lambda: Checks(root or ".", desk, chat) if desk else None, None      # opened: the job the checks were told of last
+        self.checks = self.new_checks()
+        self.count = self.noted = self.off = 0        # tool answers in the loop's history; the last one written down; what is added to its number after the history was lost
+        self.names, self.begun = [], False
+        got = trail_view.load(self.file, {})
+        try:
+            self.s.back(got.get("stack") or {})
+            self.noted, self.off = int(got.get("noted") or 0), int(got.get("off") or 0)
+        except (ValueError, TypeError, AttributeError):       # a file that can not be read is no reason not to work
+            self.s = self.make()
+        if self.checks:
+            try:
+                self.checks.back(trail_view.load(self.folder / "checks.json", {}))
+            except (ValueError, TypeError, AttributeError):
+                self.checks = self.new_checks()
+
+    # ---------- the checks ----------
+    def check(self, node: dict):
+        return self.checks.check(node)
+
+    def place(self) -> None:
+        """The checks are told which job is open now, and which ones were closed."""
+        if not self.checks:
+            return
+        here = self.s.here
+        for id_ in reversed(list(self.checks.open)):
+            node = self.s.get(trail.number(id_))
+            if node and node is not here and node["state"] not in (stack.WAITING, stack.OPEN):
+                self.checks.end(node)
+        if here and not self.s.over and here["id"] != self.opened:
+            if not here["parent"] and str(here["id"]) not in self.checks.jobs and not self.s.kids(here) and not any(n is not here and n["state"] == stack.OPEN for n in self.s.kids(None)):
+                self.checks = self.new_checks()       # another whole job: how the tests stood before it is looked at anew
+            self.opened = here["id"]
+            self.checks.begin(here)
+
+    def few_pages(self, args: dict) -> str:
+        """Research that is said to be finished, with hardly a page opened: told once. Pages of the steps under it count too."""
+        node, step = self.s.here, re.search(r"\d+(?:\.\d+)*", stack.word(args, "step"))
+        if self.s.over or not node or not step or step[0] != self.s.number(node) or not stack.word(args, "result") or stack.word(args, "found").lower().replace("_", " ") in ("no", "false", "not found", stack.NEEDLESS):
+            return ""
+        logs, todo = [], [node]
+        while todo:
+            one = todo.pop()
+            logs += one["log"]
+            todo += self.s.kids(one)
+        said = stack_kinds.short({**node, "log": logs})
+        node["told_pages"] = node.get("told_pages") or bool(said)
+        return f"{said}\n{self.s.brief()}" if said else ""
+
+    # ---------- the tools ----------
+    def specs(self, specs: list) -> list:
+        rows = super().specs(specs)[:-1]              # without its look_again: the stack has its own
+        for x in rows:
+            if x["function"]["name"] == "read_file":
+                x["function"]["parameters"]["properties"]["want"] = WANT
+        return [*stack.specs(), *rows]
+
+    def system(self, text: str) -> str:
+        text = text.replace("search_files", "find").replace("run_command", "run") if self.desk else text
+        return text if stack.RULES in text else f"{text}\n\n{stack.RULES}"
+
+    def number(self) -> int:
+        """The number of the call that runs now: the same as in the label of its answer."""
+        return sum(m.get("role") == "tool" for m in self.loop) + 1 + self.off
+
+    def note(self, call: dict, got: str, whole: str = "") -> None:
+        """Written down when it happens, not when the answer comes back: step_finished in the same turn moves the place."""
+        n = self.number()
+        self.s.rec.calls, self.noted = n - 1, n - self.off
+        self.s.note(call, got, self.root)
+        if whole:
+            self.s.write(f"call-{n}.txt", whole)
+
+    def words(self) -> None:
+        said = next((str(m.get("content") or "") for m in reversed(self.loop) if m.get("role") == "assistant"), "")
+        if said.strip():
+            self.s.speak(said)
+
+    def find(self, args: dict) -> str:
+        return trail_find.find(self.root or ".", str(args.get("what") or ""), str(args.get("where") or ""))
+
+    def hand(self, call: dict, args: dict):
+        self.words()
+        name, given, said = call["name"], json.loads(json.dumps(args)), None
+        yield from live.call("Preparing the command", self.checks.before, name, given)
+        try:
+            got = yield from super().hand(call, args)
+        except (NotRun, ValueError) as exc:
+            got = str(exc)
+            raise
+        finally:
+            said = self.results.pop(call["id"], None)
+            if said is not None:                      # None: stopped before it ran
+                self.note(said.call, said.for_note(got), said.all(got))
+                if not said.whole.startswith("NOT RUN"):
+                    yield from live.call("Looking which files it changed", self.checks.call, name, given, said.got, said.ok)
+        return got + self.tag("run")
+
+    def execute(self, inner):
+        def run(name: str, args: dict) -> str:
+            self.words()
+            if name in stack.NAMES:
+                self.noted = self.number() - self.off
+                got = (self.few_pages(args) if name == "step_finished" else "") or self.s.tool(name, args)
+                self.place()
+                self.show()
+                self.keep_checks()
+                return got
+            if name in trail_chat.READS and self.turn and self.s.full(self.chat, self.extra + self.turn):
+                raise NotRun("Your chat is full, so this was not read. It is cleared before your next turn: ask for it again then.")
+            call = {"name": name, "arguments": json.dumps(args, ensure_ascii=False, default=str)}
+            if self.checks:
+                self.checks.before(name, args)
+            try:
+                got = self.find(args) if name == "find" else self.read(inner, args) if name == "read_file" else inner(name, args)
+            except Exception as exc:
+                self.note(call, f"error: {exc}")
+                if self.checks and not isinstance(exc, NotRun):
+                    self.checks.call(name, args, f"error: {exc}", False)
+                raise
+            self.note(call, str(got))
+            if self.checks:
+                self.checks.call(name, args, got, True)
+            self.turn += len(str(got)) // 3
+            return f"{got}{self.tag(name)}"
+        return run
+
+    def tag(self, name: str) -> str:
+        """Behind the answer of what changes or runs something: the step it is at (core/stack.py, when it has it)."""
+        return self.s.tag(name) if hasattr(self.s, "tag") else ""
+
+    def read(self, inner, args: dict) -> str:
+        want = str(args.pop("want", "") or "")
+        given = args.get("start_line") or args.get("end_line")
+        lines = None if given else LINES.fullmatch(want)
+        if lines:                                     # asked of the file itself: they may stand further down than one answer reaches
+            first, last = sorted((max(1, int(lines[1])), max(1, int(lines[2]))))
+            args, given, want = {**args, "start_line": first, "end_line": last}, True, ""
+        got, path = str(inner("read_file", args)), str(args.get("path") or "")
+        if given:                                     # he gave the lines: that is what he looks for
+            self.reading.shown = (path.lower(), self.s.at)
+            many = len(re.findall(r"(?m)^[ \t]*\d+\|", got)) > 200 and not trail_find.ALL.match(want) and not LINES.fullmatch(want)
+            return self.reading.cut(got, "", want, path, self.s.at) if many else got
+        more, page = "", got
+        for _ in range(PAGES):                        # one answer holds 24,000 characters: the words may stand further down
+            at = re.search(r"\n\[Cut off here\. Go on with start_line (\d+)\.\]", page)
+            if not at:
+                break
+            page = str(inner("read_file", {**args, "start_line": int(at[1])}))
+            more += "\n" + page
+        return self.reading.cut(got, more, want, path, self.s.at)
+
+    # ---------- what the loop calls ----------
+    def __call__(self, messages: list, specs: list) -> list:
+        self.loop, self.extra, self.turn = messages, len(json.dumps(specs)) // 3, 0
+        fresh = self.begin(messages) if not self.begun else None
+        self.pick_up()
+        self.take(messages, fresh)
+        self.place()
+        before = trail.size(self.chat) + self.extra
+        self.chat = self.s.fit(self.chat, self.extra)
+        self.said = {"before": before, "after": trail.size(self.chat) + self.extra}
+        self.show()
+        self.keep_chat()
+        return list(self.chat)
+
+    def due(self, messages: list, specs: list) -> bool:
+        return self.begun and trail.size(self.chat) + trail.size(messages[self.taken:]) + self.extra > self.s.window * self.s.start
+
+    def busy(self) -> bool:
+        """Steps are open: then the loop leaves the tests alone."""
+        return not self.s.over and any(self.s.kids(n) for n in self.s.path()[:1])
+
+    def ending(self, text: str) -> tuple[str, str]:
+        self.pick_up()
+        more, node = self.s.stopped(text), self.s.here
+        self.place()
+        if more:
+            self.s.news = ""                          # the place stands in it already
+        self.show(running=bool(more))
+        if more or self.s.over or not node or text.strip().endswith("?"):
+            return more, ""
+        return "", f"\n\n(It stopped at step {self.s.number(node)}: {trail.cut(node['what'], 120)}. Write \"go on\" and it takes up the work there.)"
+
+    # ---------- the chat as the worker sees it ----------
+    def begin(self, messages: list):
+        """The first turn of a reply. The chat as it was sent last is taken up again, so nothing is cleared twice and the server's cache holds. Returns the number of his message that is new; None = all that comes is new."""
+        self.begun = True
+        his = [n for n, m in enumerate(messages) if trail.by_him(m)]
+        new = his[-1] if his else -1
+        old = trail_view.load(self.folder / "chat.json", {})
+        taken = old.get("taken")
+        if self.s.nodes and type(taken) is int and 0 < taken <= len(messages) and old.get("mark") == self.mark(messages[:taken]):
+            self.chat, self.taken = old["chat"], taken
+            self.count = sum(m.get("role") == "tool" for m in messages[:taken])
+            return None
+        count = sum(m.get("role") == "tool" for m in messages)
+        text = self.his(str(messages[new].get("content") or "")) if his else ""
+        if self.s.nodes and len(his) < 2 and (self.s.over or self.s.path()[0]["what"] != text.strip()):      # the chat begins anew
+            self.s, self.off, self.checks, self.opened = self.make(), 0, self.new_checks(), None
+            if trail_view.place(self.base, self.id).is_file():
+                trail_view.save(trail_view.place(self.base, self.id), {})
+        elif self.s.nodes:                            # the app was shut hard, or he changed an earlier message: the numbers of the calls go on
+            self.off = max(0, self.s.rec.calls - count)
+        self.noted = count
+        if self.s.nodes and not self.s.over:          # the place says more than what is left of the chat
+            self.chat = [{**m, "content": self.system(str(m.get("content") or ""))} for m in messages[:1] if m.get("role") == "system"]
+            self.chat.append({"role": "user", "content": self.s.block().replace("because it was full", "because the app was started again", 1)})
+            self.taken = max(new, 0)
+            self.count = sum(m.get("role") == "tool" for m in messages[:self.taken])
+            return -1 if len(his) < 2 else new        # the very same message once more is no new one
+        return new
+
+    def take(self, messages: list, only: int | None) -> None:
+        """What is new in the loop's history. only: the number of the one message of his that is news (-1 = none), None = every one."""
+        for n in range(self.taken, len(messages)):
+            m, role = dict(messages[n]), messages[n].get("role")
+            if role == "tool":
+                self.count += 1
+                at = next((k for k, c in enumerate(self.names) if c[0] == m.get("tool_call_id")), None)      # a list: some servers give two calls the same id
+                call = self.names.pop(at)[1] if at is not None else None
+                text = str(m.get("content") or "")
+                if self.count > self.noted:           # never came as far as execute(): he said no, or the arguments were no JSON
+                    self.noted = self.count
+                    self.s.rec.calls = self.count + self.off - 1
+                    if call and call["name"] not in stack.NAMES:
+                        self.s.note(call, f"error: {text}", self.root)
+                elif call is None or not (self.folder / f"call-{self.count + self.off}.txt").is_file():
+                    self.s.write(f"call-{self.count + self.off}.txt", text)
+                if call and call["name"] in stack.NAMES and ": WORKED]\n" in text.split("\n")[0] + "\n":
+                    text = text.split("\n", 1)[-1]    # "WORKED" above "you are at step 2, not 3" says two things
+                m["content"] = LABEL.sub(rf"[\1, call {self.count + self.off}\2", text)
+            else:
+                for id_, _ in self.names:             # stopped in the middle of a turn: every call needs an answer
+                    self.chat.append({"role": "tool", "tool_call_id": id_, "content": STOPPED})
+                self.names = [(c.get("id"), c["function"]) for c in m.get("tool_calls") or ()]
+                if role == "system":
+                    m["content"] = self.system(str(m.get("content") or ""))
+                elif trail.by_him(m) and only in (None, n):
+                    self.s.say(self.his(str(m["content"])))
+            self.chat.append(m)
+        self.taken = len(messages)
+
+    def pick_up(self) -> None:
+        """His clicks in the plan."""
+        with trail_view._lock:
+            path = trail_view.fix_place(self.base, self.id)
+            fixes = trail_view.load(path, [])
+            if fixes:
+                trail_view.save(path, [])
+        if fixes:
+            stack_view.apply(self.s, fixes)
+
+    # ---------- kept ----------
+    @staticmethod
+    def mark(messages: list) -> int:
+        return zlib.crc32(json.dumps([[m.get("role"), m.get("content")] for m in messages if m.get("role") != "system"], ensure_ascii=False).encode("utf-8", "replace"))
+
+    def keep_chat(self) -> None:
+        try:
+            trail_view.save(self.folder / "chat.json", {"taken": self.taken, "mark": self.mark(self.loop[:self.taken]), "chat": self.chat})
+        except (OSError, TypeError, ValueError):
+            pass
+
+    def keep_checks(self) -> None:
+        """Not at every call: when the place moves, and at the end of a reply."""
+        if self.checks:
+            try:
+                trail_view.save(self.folder / "checks.json", self.checks.state())
+            except (OSError, TypeError, ValueError):
+                pass
+
+    def close(self) -> None:
+        super().close()
+        self.keep_checks()
+
+    def show(self, running: bool = True) -> None:
+        try:
+            trail_view.save(self.file, {"stack": self.s.state(), "noted": self.noted, "off": self.off})
+            v = stack_view.view(self.s, trail.size(self.chat) + self.extra + self.turn, running and not live.stopped())
+            if v:                                     # an ordinary talk has no plan
+                trail_view.save(trail_view.place(self.base, self.id), v)
+        except (OSError, TypeError, ValueError):
+            pass                                      # showing never stops the work

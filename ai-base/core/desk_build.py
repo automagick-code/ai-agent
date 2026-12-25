@@ -1,0 +1,331 @@
+"""The command desk builds the command itself: how THIS project's tests are started, a program from the project's folder, and words quoted so that they arrive as they were meant."""
+from __future__ import annotations
+
+import base64
+import difflib
+import importlib.util
+import json
+import os
+import re
+import shlex
+import shutil
+from pathlib import Path
+
+from . import checks
+from .code.live import python_for
+from .lang.tools import PORTABLE, SKIP, STARTS
+
+WINDOWS = os.name == "nt"
+START = Path(__file__).with_name("desk_start.py")
+KINDS = ("tests", "program", "python file", "command")
+SECONDS = {"tests": 120, "program": 60, "python file": 60, "command": 60}
+_SINGLE = "'\u2018\u2019\u201a\u201b"                          # for PowerShell all of these are a single quote
+_WORD = re.compile(r'"((?:\\"|[^"])*)"|\'((?:\'\'|[^\'])*)\'|([^\s"\']+)')
+
+
+class Built:
+    """What will run. words: the exact words, None for a free command (text is all there is)."""
+
+    def __init__(self, text: str, cwd: Path, words: list | None = None, why: str = "", wish: str = "", tests: bool = False) -> None:
+        self.text, self.cwd, self.words, self.why, self.wish, self.tests = text, Path(cwd), words, why, wish, tests
+
+
+def words(text: str) -> list[str]:
+    """A command line in words, without their quotes, for both shells. Good enough to look at; never used to run something changed."""
+    out, last = [], -1
+    for m in _WORD.finditer(str(text)):
+        said = m[1].replace('\\"', '"') if m[1] is not None else m[2].replace("''", "'") if m[2] is not None else m[3]
+        if m.start() == last and out:
+            out[-1] += said                           # --name="a b"
+        else:
+            out.append(said)
+        last = m.end()
+    return out
+
+
+def quote(word, windows: bool = WINDOWS) -> str:
+    word = str(word)
+    if not windows:
+        return shlex.quote(word)
+    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_./\\=]*|\d{1,9}|--?[A-Za-z][A-Za-z0-9\-]*|\.{1,2}(?:[/\\][A-Za-z0-9_./\\]*)?|\.[A-Za-z][A-Za-z0-9_./\\]*", word):
+        return word
+    return "'" + "".join(c * 2 if c in _SINGLE else c for c in word) + "'"
+
+
+def line(parts: list, windows: bool = WINDOWS) -> str:
+    said = " ".join(quote(p, windows) for p in parts)
+    return "& " + said if windows and said.startswith("'") else said
+
+
+def hard(parts: list) -> bool:
+    """Words PowerShell 5 does not hand over as they are: it drops an empty one, and does not guard a double quote or a \\ at the end."""
+    return any(p == "" or '"' in p or p.endswith("\\") for p in map(str, parts[1:]))
+
+
+def portable(command: str) -> str:
+    """After the gate, only for the app's portable Python: the same command, started so that it finds the project's files."""
+    if "desk_start.py" in command or "run_here.py" in command or "unittest_here.py" in command:
+        return command
+    command = STARTS.sub(lambda m: f'{m[1]}"{START}" ', command)
+    return re.sub(r"((?:^|[;&|\n(]|\bthen\b)\s*(?:&\s*)?(?:python3?|py)(?:\.exe)?\s+)-m\s+(?=[\w.]+)", lambda m: f'{m[1]}"{START}" -m ', command, flags=re.I)
+
+
+def real(built: Built, windows: bool = WINDOWS, carried: bool = PORTABLE) -> str:
+    """What is handed to the shell. The gate has read built.text, which says the same."""
+    parts = built.words
+    if parts and windows and hard(parts):
+        if carried and parts[0] == "python" and (parts[1] == "-m" or not parts[1].startswith("-")):
+            parts = ["python", str(START), *parts[1:]]
+        code = base64.b64encode(json.dumps(parts).encode()).decode()
+        return f"python '{str(START).replace(chr(39), chr(39) * 2)}' --args {code}"
+    return portable(built.text) if carried else built.text
+
+
+# ---------- the project ----------
+def files(root, most: int = 6000) -> list[str]:
+    """Every file of the project, relative, with / ."""
+    out = []
+    for folder, dirs, names in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP and not d.startswith("."))
+        rel = Path(folder).relative_to(root).as_posix()
+        out += [n if rel == "." else f"{rel}/{n}" for n in sorted(names)]
+        if len(out) > most:
+            break
+    return out
+
+
+def nearest(name: str, root, have: list | None = None) -> list[str]:
+    """The project's files that can be meant by this name: the same path, the same name, the name with a slip of the finger."""
+    have, name = files(root) if have is None else have, str(name).replace("\\", "/").removeprefix("./")
+    try:
+        name = Path(name).relative_to(Path(root)).as_posix() if Path(name).is_absolute() else name
+    except ValueError:
+        pass
+    if name in have:
+        return [name]
+    base = name.rsplit("/", 1)[-1].lower()
+    same = [f for f in have if f.rsplit("/", 1)[-1].lower() == base]
+    if same:
+        return [f for f in same if f.lower().endswith("/" + name.lower().lstrip("./"))] or same
+    return [f for f in have if slip(base, f.rsplit("/", 1)[-1].lower())]
+
+
+def slip(a: str, b: str) -> bool:
+    """mian.py for main.py, shiping for shipping: letters swapped or one missing. Never report1 for report2: that is another program."""
+    if re.findall(r"\d+", a) != re.findall(r"\d+", b) or a[-3:] != b[-3:] or min(len(a), len(b)) < 6:
+        return False
+    if len(a) == len(b):
+        off = [n for n in range(len(a)) if a[n] != b[n]]
+        return len(off) == 2 and off[1] == off[0] + 1 and a[off[0]] == b[off[1]] and a[off[1]] == b[off[0]]
+    short, long = sorted((a, b), key=len)
+    return len(long) - len(short) == 1 and any(long[:n] + long[n + 1:] == short for n in range(len(long)))
+
+
+def python(root: Path, cwd: Path) -> str:
+    """The project's own Python if it has one, else "python" (the app puts its own on the PATH)."""
+    found = Path(python_for(root))
+    if Path(root) not in found.parents:
+        return "python"
+    return found.relative_to(cwd).as_posix() if cwd in found.parents else str(found)
+
+
+def has_pytest(root: Path) -> bool:
+    found = Path(python_for(root))
+    if Path(root) in found.parents:
+        return any(found.parents[1].glob("[Ll]ib/**/site-packages/pytest"))
+    return importlib.util.find_spec("pytest") is not None
+
+
+def above(folder: Path, root: Path) -> Path:
+    """The folder a package is imported from."""
+    while (folder / "__init__.py").is_file() and folder != root and folder != folder.parent:
+        folder = folder.parent
+    return folder
+
+
+def homes(root: Path) -> list[tuple[Path, Path]]:
+    """(the folder the tests belong to, where they are)."""
+    try:
+        parts = [root, *sorted(p for p in root.iterdir() if p.is_dir() and p.name not in SKIP and not p.name.startswith((".", "_")) and p.name not in ("test", "tests"))[:40]]
+    except OSError:
+        return []
+    out = []
+    for home in parts:
+        for name in ("tests", "test", "."):
+            start = home / name if name != "." else home
+            if checks._has_tests(start):
+                out.append((home, start))
+                break
+            deeper = sorted({p.parent for p in start.rglob("test_*.py")} if name != "." and start.is_dir() else ())
+            if deeper:
+                out += [(home, d) for d in deeper]
+                break
+    return out
+
+
+def _wanted(target: str) -> tuple[str, list[str]]:
+    """What the model calls the tests it wants -> (a file or a folder, names inside)."""
+    target = re.sub(r"^\s*(?:(?:python3?|py)\s+)?(?:-m\s+)?(?:unittest|pytest)(?:\s+discover)?\b", "", target.strip())
+    said = [w for w in words(target) if w not in ("-v", "-q", "-s", "-t", "-p", "-k", "-x", "--verbose", ".", "all", "*")]
+    for w in reversed(said):
+        w = w.replace("\\", "/").removeprefix("./").rstrip("/")
+        file, _, names = w.partition("::")
+        if w and (names or "/" in file or file.endswith(".py")):
+            return file, [n for n in names.split("::") if n]
+    dotted = [w for w in said if w not in ("tests", "test")]
+    if dotted:
+        parts = [p for p in dotted[-1].split(".") if p]
+        at = next((n for n, p in enumerate(parts) if re.match(r"test_|.*_test$", p)), None)
+        if at is not None and (len(parts) > 1 and at + 1 < len(parts) or len(parts) == 1 or at):
+            return parts[at] + ".py?", parts[at + 1:]
+        return "", [dotted[-1]]
+    return "", []
+
+
+def tests(root: Path, target: str = "", windows: bool = WINDOWS) -> Built:
+    root = Path(root)
+    found, (file, names), more = homes(root), _wanted(target), ""
+    if file:
+        loose, file = file.endswith("?"), file.rstrip("?")
+        if (root / file).is_dir():
+            found, file = [(h, s) for h, s in found if (root / file) in (h, s) or (root / file) in s.parents] or found, ""
+        else:
+            hit = [f for f in nearest(file, root) if f.endswith(".py") and (not loose or Path(f).name == file)]
+            if hit:
+                more = "" if Path(hit[0]).name == Path(file).name else f"There is no {file}; this is {hit[0]}."
+                path = root / hit[0]
+                home = path.parent.parent if path.parent.name in ("tests", "test") else next((h for h, s in found if s == path.parent), path.parent)
+                found, file = [(home, path.parent)], path.name
+            elif loose:                               # "test_total": no file, so the name of one test
+                names, file = [file[:-3], *names], ""
+            else:
+                raise ValueError(f"There is no test file {file}. " + ("There are: " + ", ".join(sorted({f"{s.relative_to(root).as_posix()}/{p.name}".removeprefix("./") for _h, s in found for p in s.glob("*test*.py")})[:20]) if found else "The project has no tests yet."))
+    if not found:
+        return _others(root, target, windows)
+    home, start = found[0]
+    if len(found) > 1:
+        more += "There are more test folders, name one as target: " + ", ".join(s.relative_to(root).as_posix() for _h, s in found[1:6])
+    if checks._how(home, start) == "pytest" and (has_pytest(root) or not _only_unittest(start)):
+        where = start.relative_to(root).as_posix() + (f"/{file}" if file else "")
+        where = where.removeprefix("./") + "".join(f"::{n}" for n in names if file)
+        parts = [python(root, root), "-m", "pytest", "-q", where, *(["-k", names[-1]] if names and not file else [])]
+        return Built(line(parts, windows), root, parts, more, tests=True)
+    whole = (start / "__init__.py").is_file()
+    top = above(start, root) if whole else above(home, root)
+    if start != top and top not in start.parents:
+        top = home
+    parts = [python(root, top), "-m", "unittest", "discover", "-s", start.relative_to(top).as_posix(), *(["-t", "."] if whole and start != top else [])]
+    if file:
+        parts += ["-p", file]
+    elif not list(start.glob("test*.py")):
+        parts += ["-p", "*_test.py"]
+    if names:
+        parts += ["-k", ".".join(names)]
+    return Built(line(parts, windows), top, parts, more, tests=True)
+
+
+def _only_unittest(start: Path) -> bool:
+    text = "".join(p.read_text(encoding="utf-8", errors="replace") for p in list(start.glob("*test*.py"))[:40])
+    return "TestCase" in text and not re.search(r"^\s*(?:import|from) pytest\b|^def test_", text, re.M)
+
+
+def package(folder: Path) -> dict:
+    try:
+        return json.loads((folder / "package.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _others(root: Path, target: str, windows: bool) -> Built:
+    """Not Python: what the project itself says about its tests."""
+    script = str((package(root).get("scripts") or {}).get("test") or "")
+    if script and "no test specified" not in script:
+        parts = ["npm", "test", "--silent", *(["--", target] if target.strip() else [])]
+    elif any(re.search(r"\.test\.[cm]?js$", f) for f in files(root)):
+        parts = ["node", "--test", *([target] if target.strip() else [])]
+    elif (root / "Cargo.toml").is_file():
+        parts = ["cargo", "test", "--quiet", *words(target)]
+    elif (root / "go.mod").is_file():
+        parts = ["go", "test", "./..."]
+    else:
+        raise ValueError("The project has no tests yet: no test_*.py, no \"test\" in the scripts of a package.json.")
+    return Built(line(parts, windows), root, parts, tests=True)
+
+
+def program(root: Path, target: str, args: list, windows: bool = WINDOWS) -> Built:
+    root, target, have = Path(root), str(target or "").strip(), files(root)
+    folder = root / target if target else None
+    target = re.sub(r"^\s*(?:python3?|py|node)(?:\.exe)?\s+(?=[^-])", "", target)
+    if target and not (root / target).exists() and len(said := words(target)) > 1 and nearest(said[0], root, have):
+        target, args = said[0], [*said[1:], *args]        # "main.py invoice 1" in one
+    if not target:
+        target = next((n for n in ("main.py", "app.py", "__main__.py", "cli.py", "run.py", "manage.py") if n in have), "")
+        starts = [f for f in have if f.endswith("/__main__.py")]
+        alone = [f for f in have if f.endswith(".py") and "/" not in f and not re.match(r"test_|setup\.py|conftest", f)]
+        target = target or (starts[0] if len(starts) == 1 else "") or (alone[0] if len(alone) == 1 else "")
+        if not target and (package(root).get("scripts") or {}).get("start"):
+            parts = ["npm", "start", "--silent", *(["--", *args] if args else [])]
+            return Built(line(parts, windows), root, parts)
+        if not target:
+            raise ValueError("Which program? Say its file as target. There are: " + ", ".join([f for f in have if re.search(r"\.(?:py|js|ps1|bat|cmd|exe|sh)$", f)][:20]))
+    if folder and folder.is_dir():
+        if not (folder / "__main__.py").is_file():
+            raise ValueError(f"{target} is a folder and has no __main__.py. Say the file to start.")
+        target = f"{folder.relative_to(root).as_posix()}/__main__.py"
+    if Path(target).is_absolute() and Path(target).is_file() and root not in Path(target).parents:
+        path = Path(target)
+        name = str(path)
+    else:
+        hit = nearest(target, root, have)
+        if not hit:
+            raise ValueError(f"There is no file {target} in the project. There are: " + ", ".join(have[:30]))
+        if len(hit) > 1:
+            raise ValueError(f"Which {target}? " + ", ".join(hit[:12]))
+        name, path = hit[0], root / hit[0]
+    kind, cwd, more = path.suffix.lower(), root, "" if path.name.lower() == Path(target.replace("\\", "/")).name.lower() else f"There is no {target}; this is {name}."
+    if kind in (".py", ".pyw"):
+        if root in path.parents and (path.name == "__main__.py" and path.parent != root or relative(path)):
+            top = above(path.parent, root)
+            module = path.relative_to(top).with_suffix("").as_posix().replace("/", ".").removesuffix(".__main__")
+            parts, cwd = [python(root, top), "-m", module, *args], top
+        else:
+            parts = [python(root, root), name, *args]
+    elif kind in (".js", ".mjs", ".cjs"):
+        parts = ["node", name, *args]
+    elif kind == ".sh":
+        parts = ["bash", name, *args]
+    elif kind == ".ps1" and not windows:
+        parts = ["pwsh", "-File", name, *args]
+    else:
+        parts = [name if Path(name).is_absolute() else f"./{name}", *args]
+    return Built(line(parts, windows), cwd, parts, more)
+
+
+def relative(path: Path) -> bool:
+    """A file inside a package that says "from . import": it only starts as a module."""
+    try:
+        return (path.parent / "__init__.py").is_file() and bool(re.search(r"^\s*from\s+\.+\w*\s+import\b", path.read_text(encoding="utf-8", errors="replace"), re.M))
+    except OSError:
+        return False
+
+
+def build(what: str, target: str, args, root, windows: bool = WINDOWS) -> Built:
+    """ValueError = it can not be built, with what is there instead."""
+    root, what = Path(root), str(what or "command").strip().lower()
+    args = words(args) if isinstance(args, str) else [str(a) for a in args or []]
+    if re.match(r"^\W*(?:nothing|none|null|all|all tests|empty)\W*$", str(target or ""), re.I) and what != "command":
+        target = ""                                   # it took "target: nothing = all" at its word, 8 of 8 times (12-24)
+    if what in ("test", "tests"):
+        return tests(root, " ".join([str(target or ""), *args]), windows)
+    if what in ("python", "python file", "file", "script") and re.match(r"(?:.*[\\/])?test_\w+\.py$", str(target or "").strip()):
+        file = nearest(target, root)
+        if file and "__main__" not in (root / file[0]).read_text(encoding="utf-8", errors="replace"):
+            return tests(root, " ".join([target, *args]), windows)      # alone it would only be read, and nothing run
+    if what in ("program", "python", "python file", "file", "script"):
+        return program(root, target, args, windows)
+    if what != "command":
+        raise ValueError("what is one of: " + ", ".join(KINDS))
+    text = str(target or "").strip()
+    if not text:
+        raise ValueError("The command is empty: write it as target.")
+    return Built(" ".join([text, *(quote(a, windows) for a in args)]), root)

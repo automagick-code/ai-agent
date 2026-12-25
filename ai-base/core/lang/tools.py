@@ -34,7 +34,7 @@ def house() -> list[str]:
     out = ["Commands run in Windows PowerShell 5: no bash (no &&, no for f in, no printf, no diff FILE FILE); python is on the PATH. A Python file starts another program with subprocess.run([shutil.which(NAME), ...]): by the bare name Windows does not find a .cmd. "
            "Out-File, Set-Content and > put a mark at the start of a text file or write it as UTF-16: text files are made with \"write a file\" or with Python."] if WINDOWS else []
     if any(Path(sys.executable).parent.glob("python*._pth")):       # the portable Python that comes with the app
-        out.append("The python here does not look in the current folder nor in the script's own folder for imports. Tests: python -m unittest discover -s FOLDER_OF_THE_TESTS -t . (with -t FOLDER_OF_THE_TESTS when they import files beside them). "
+        out.append("The python here does not look in the current folder nor in the script's own folder for imports. Tests are started in the project's own folder: python -m unittest discover -s FOLDER_OF_THE_TESTS. "
                    "python -c and scripts that import files of the project begin with: import sys; sys.path.insert(0, '.')")
     return out
 
@@ -43,11 +43,15 @@ PORTABLE = any(Path(sys.executable).parent.glob("python*._pth"))
 STARTS = re.compile(r"((?:^|[;&|\n(]|\bthen\b)\s*(?:&\s*)?(?:python3?|py)(?:\.exe)?\s+)(?=(?:\"[^\"\n]+\.pyw?\"|'[^'\n]+\.pyw?'|[^\s\"';|&-][^\s\"';|&]*\.pyw?)(?:\s|$|[;&|)]))", re.I)
 
 
+UNITTEST = re.compile(r"((?:^|[;&|\n(]|\bthen\b)\s*(?:&\s*)?(?:python3?|py)(?:\.exe)?\s+)-m\s+unittest(?=\s|$|[;&|)])", re.I)
+
+
 def beside(command: str) -> str:
     """python main.py -> the same, started so that it finds the files beside it (run_here.py)."""
-    if "run_check.py" in command or "run_here.py" in command:
+    if "run_check.py" in command or "run_here.py" in command or "unittest_here.py" in command:
         return command
-    return STARTS.sub(lambda m: f'{m[1]}"{Path(__file__).with_name("run_here.py")}" ', command)
+    command = STARTS.sub(lambda m: f'{m[1]}"{Path(__file__).with_name("run_here.py")}" ', command)
+    return UNITTEST.sub(lambda m: f'{m[1]}"{Path(__file__).parents[2] / "tasks" / "unittest_here.py"}"', command)      # 12-24: his tests could not be started here the ordinary way
 
 
 SKIP = {"__pycache__", ".git", "node_modules", ".venv", "venv", ".mypy_cache", ".pytest_cache"}

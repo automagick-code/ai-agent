@@ -1,0 +1,261 @@
+"""THE COMMAND DESK: the model says what it wants run, the app builds the command, runs it, and mends it when the COMMAND was wrong. When the program or its tests fail, that is the worker's work and nothing is touched.
+desk_build.py builds, desk_sort.py says why it failed, desk_fix.py mends, desk_say.py makes the answer short. Every command, also a mended one, goes through the gate first."""
+from __future__ import annotations
+
+import json
+import re
+import time
+from pathlib import Path
+
+from . import desk_build as build
+from . import desk_fix as fix
+from . import desk_say as say
+from . import desk_sort as sort
+from .desk_sort import COMMAND, MISSING, NOT_ALLOWED, PROGRAM, UNSURE, sort_failure   # noqa: F401
+from .errors import harmless
+from .lang.tools import Box
+from .policy import NotRun
+
+TRIES, MOST = 3, 180
+WHOLE = "\n\n[the whole output:]\n"
+STOPS = re.compile(r"\b(?:taskkill|tskill|Stop-Process|spps|pkill|killall)\b|(?:^|[;&|]\s*)kill\s+-?\w", re.I)
+SPEC = {"type": "function", "function": {"name": "run", "description": "Runs something of the project; the app finds out how it is started here and writes the command itself. what \"tests\": the project's tests (leave target out for all of them, or a test file, or the name of one test). "
+        "what \"program\": starts a program of the project (target: its file, leave it out for the main one; args: its arguments, one entry each, no quotes around them). what \"python file\": one Python file, the same way. what \"command\": a command line of your own as target. "
+        "The answer says WORKED or FAILED, the real command, and what matters of the output.",
+        "parameters": {"type": "object", "required": ["what"], "properties": {"what": {"type": "string", "enum": list(build.KINDS)}, "target": {"type": "string"}, "args": {"type": "array", "items": {"type": "string"}},
+                                                                              "seconds": {"type": "integer", "description": "How long it may take. Say more for long work (an analysis, a big build), or let it run in the background and look at it later."}}}}}
+
+
+class Said(str):
+    """The answer for the model. ok; command, cwd: what really ran last; kind: why it failed; whole: the whole output; corrected: what was wrong before, "" = nothing; held: a mended command that was not allowed to run, and why it was made; call, got: for Trail.note()."""
+    ok, command, cwd, kind, whole, corrected, held, wanted = False, "", "", "", "", "", "", ""
+
+    @property
+    def call(self) -> dict:
+        return {"name": "run_command", "arguments": json.dumps({"command": self.command or self.wanted, "cwd": self.cwd}, ensure_ascii=False)}
+
+    @property
+    def got(self) -> str:
+        return str(self) if self.ok else f"error: {self}"
+
+    @property
+    def shortened(self) -> bool:
+        return len(sort.clean(self.whole).strip()) > len(self) + 300
+
+    def for_note(self, text: str = "") -> str:
+        """For Trail.note(): without the first lines (label, WORKED or FAILED, the command). The record has the command already, and its rows are short."""
+        said = re.sub(r"^(?:error: )?(?:\[[^\n]*\]\n)?(?:ERROR: )?(?:(?:WORKED|FAILED): [^\n]*\n?)?", "", text or str(self))
+        return said if self.ok else f"error: {said}"
+
+    def all(self, text: str = "") -> str:
+        """For look_again: what the worker got (text), and under it the whole output if something of it was left out."""
+        text, whole = text or self.got, sort.clean(self.whole).strip()
+        return text if not whole or whole in text or whole == "(done, no output)" else f"{text}{WHOLE}{whole}"
+
+
+class _Wide:
+    """His settings, but the output comes whole (the desk shortens it itself), and a command the desk wrote for PowerShell runs there."""
+
+    def __init__(self, real, own: bool) -> None:
+        self._real, self._own = real, own
+
+    def __call__(self, id_, *more):
+        if id_ == "run.output":
+            return 400_000
+        return "powershell" if id_ == "run.shell" and self._own else self._real(id_, *more)
+
+    def __getattr__(self, name):
+        return getattr(self._real, name)
+
+
+class Desk:
+    def __init__(self, root, execute, gate, *, yes, ask=None, runner=None, project=None, left=lambda: 1e9, log=lambda text: None, windows: bool = build.WINDOWS, strict: bool = False) -> None:
+        """execute(name, args) -> text or ValueError; gate(name, args) -> None, a question, or NotRun. yes(question) -> bool: what happens with a question of the gate (a dict with "summary").
+        ask(question, shape, system) -> dict; None = no model is asked. project: its number in the memory (or a function), None = fixes are only remembered while this desk lives. left(): the seconds the job still has.
+        yes may also answer with a text: why it did not run. strict: he sits there and his switches count to the letter (the real chat): "Think twice" goes back to the model, a no to a mended command ends the mending, his time limits hold."""
+        self.root, self.execute, self.gate, self.yes, self.ask, self.runner, self.left, self.log, self.windows = Path(root).resolve(), execute, gate, yes, ask, runner, left, log, windows
+        self._project = project if project is not None else getattr(runner, "project", None)
+        self.strict, self.more = strict, {}           # more: what the model gave besides the command (env, path, background, why)
+        self.outputs, self.fixed = [], []             # every whole output; [(wrong command, folder, the mended one)] of this desk
+
+    @property
+    def project(self):
+        return self._project() if callable(self._project) else self._project
+
+    # ---------- for the worker's loop ----------
+    def call(self, name: str, args: dict) -> Said:
+        """A call of the model: run, or its own run_command, which is read, sorted and mended the same way."""
+        if not isinstance(args, dict):
+            return self._no("the arguments are no JSON object")
+        self.more = {k: args[k] for k in (("env", "path", "background", "why") if name == "run_command" else ("why",)) if args.get(k)} if self.strict else {}
+        if name == "run_command":
+            return self.run("command", args.get("command"), (), args.get("seconds"), args.get("cwd"))
+        return self.run(args.get("what"), args.get("target"), args.get("args"), args.get("seconds"))
+
+    def run(self, what: str = "command", target: str = "", args=(), seconds=None, cwd=None) -> Said:
+        try:
+            built = build.build(what, target, args, self.root, self.windows)
+            if cwd:
+                built.cwd = (self.root / Path(str(cwd)).expanduser()).resolve()
+        except (ValueError, OSError, RuntimeError) as exc:
+            return self._no(str(exc), " ".join(["run", str(what or ""), str(target or ""), *map(str, args if isinstance(args, (list, tuple)) else [args or ""])]).strip())
+        kind = str(what or "command").strip().lower()
+        built.wish = f"{what} {target or ''} {' '.join(map(str, args or ())) if not isinstance(args, str) else args}".strip() if kind != "command" else str(target)
+        built.tests = built.tests or bool(re.search(r"\bunittest\b|\bpytest\b|\bnpm (?:run )?test\b|\bnode --test\b", built.text))
+        self.seconds = self._seconds(seconds, build.SECONDS.get(kind, 60))
+        ok, output = self.once(built)
+        if ok:
+            return self.answer(built, True, output)
+        why = sort.look(built.text, output, self.root, built.cwd)
+        if not fix.may_mend(why):
+            return self.answer(built, False, output, why)
+        return self.heal(built, output, why)
+
+    # ---------- one run ----------
+    def once(self, built, first=None) -> tuple[bool, str]:
+        """Gate, run, look. (it worked, the whole output). first: the command this one was made from; the user is told so when he is asked."""
+        args = {**self.more, "command": built.text, "cwd": str(built.cwd)}
+        if STOPS.search(built.text) and not self.strict:      # strict: his own switch for this decides
+            return False, "NOT RUN: stopping programs is not allowed"
+        try:
+            Box.protect(built.text)
+            question = self.gate("run_command", dict(args))
+        except NotRun as exc:
+            if self.strict or not str(exc).startswith("Think twice"):
+                return False, f"NOT RUN: {exc}"
+            question = {"summary": str(exc)[18:].strip(), "detail": built.text}
+        except Exception as exc:
+            return False, f"NOT RUN: {exc}"
+        if question:
+            if first:
+                question = dict(question, summary=f"{question.get('summary')} (the app corrected this command; the model wrote: {first.text[:300]})", detail=built.text if built.text in str(question.get("detail")) else f"{built.text}\n{question.get('detail') or ''}".strip())
+            said = self.yes(question)
+            if isinstance(said, str) or not said:
+                return False, said if isinstance(said, str) else f"NOT RUN: this needs the user's yes: {str(question.get('summary'))[:200]}"
+        env = self.more.get("env")
+        args.update(command=build.real(built, self.windows), env={"PYTHONDONTWRITEBYTECODE": "1", **(env if isinstance(env, dict) else {})}, seconds=max(1, min(self.seconds, int(self.left()) + 1)))
+        opt = getattr(self.runner, "opt", None)
+        if opt is not None:
+            self.runner.opt = _Wide(opt, built.words is not None)
+        try:
+            output, ok = str(self.execute("run_command", args)), True
+        except Exception as exc:
+            output, ok = str(exc) if isinstance(exc, ValueError) else f"{type(exc).__name__}: {exc}", False
+        finally:
+            if opt is not None:
+                self.runner.opt = opt
+        text = sort.clean(output)
+        if not ok and not text.strip() and harmless("run_command", {"command": built.text}, output):
+            ok, output = True, "(it searched and found nothing)"
+        if ok and built.tests and (sort.NONE.search(text) or re.search(r"^FAILED \((?:failures|errors)=|^=+ .*\b\d+ failed\b", text, re.M)):
+            ok = False                                # "; echo done" hides it, and Python before 3.12 ends well with no test at all
+        self.outputs.append(output)
+        self.log(f"DESK: {'WORKED' if ok else 'FAILED'} {built.text}")
+        return ok, output
+
+    def _seconds(self, wanted, usual: int) -> int:
+        most, opt = MOST, getattr(self.runner, "opt", None)
+        if self.strict and opt is not None:
+            usual, most = max(usual, int(opt("run.seconds"))), int(opt("run.most"))
+        try:
+            return max(1, min(int(wanted or usual), most))
+        except (TypeError, ValueError):
+            return usual
+
+    # ---------- mending ----------
+    def heal(self, built, output: str, why=None) -> Said:
+        """At most three tries, never the same twice, never one that does more than the first."""
+        why = why or sort.look(built.text, output, self.root, built.cwd)
+        if not fix.may_mend(why):
+            return self.answer(built, False, output, why)
+        first, first_out, first_why = built, output, why
+        twice = fix.ran_already(built.text, why)
+        if twice:
+            return self.answer(built, False, output, why, note=f"Not mended by the app: {twice}.")
+        seen, tried, asked, reason = {fix.Fix(built.text, built.cwd, "").key()}, [], self.ask is None, ""
+        queue = [*self._known(built), *fix.by_code(built.text, built.cwd, self.root, why, self.windows, built.wish)]
+        while len(tried) < TRIES and self.left() > 3:
+            if not queue:
+                if asked:
+                    break
+                asked = True
+                one, reason = fix.by_model(self.ask, built.wish or first.text, first.text, first.cwd, self.root, sort.clean(first_out).strip(), first_why, tried, self.windows)
+                if one is None:
+                    break
+                queue = [one]
+            one = queue.pop(0)
+            if one.key() in seen:
+                reason = reason or ("the mended command was one that had been tried" if one.by == "model" else "")
+                continue
+            seen.add(one.key())
+            stop = fix.too_much(first.text, one.text, first.cwd, one.cwd, one.by != "code")
+            if stop:
+                self.log(f"DESK: not tried, {stop}: {one.text}")
+                reason = f"a mended command was not used, because {stop}"
+                continue
+            new = build.Built(one.text, one.cwd, one.words, tests=one.tests or built.tests, wish=built.wish)
+            tried.append(one.text if one.cwd == first.cwd else f"{one.text} (in {one.cwd})")
+            ok, out = self.once(new, first)
+            now = None if ok else sort.look(new.text, out, self.root, new.cwd)
+            if ok or now.kind == PROGRAM:             # it runs now; what it says about the program is the worker's
+                return self._mended(first, new, one, ok, out, now, first_why)
+            if self.strict and out.startswith("NOT RUN"):        # he said no, or he has to be asked first: nothing else is tried behind his back
+                said = self.answer(new, False, out, now)
+                said.held = f"The command you wrote ({first.text}) was wrong: {first_why.why}. The app would run this in its place: {new.text}" + ("" if new.cwd == first.cwd else f" (cwd: {new.cwd})")
+                return said
+            if now.kind == MISSING:
+                return self.answer(new, False, out, now)
+            if now.kind != NOT_ALLOWED and not fix.ran_already(one.text, now):      # a second mistake in the same line
+                queue[:0] = fix.by_code(one.text, one.cwd, self.root, now, self.windows, built.wish)
+            reason = now.why
+        return self.answer(first, False, first_out, first_why, note=f"It can not be mended here{': ' + reason if reason else ''}." + (f" Tried: {'; '.join(tried)}." if tried else ""))
+
+    def _known(self, built) -> list:
+        out = [fix.Fix(good.text, good.cwd, good.why, good.words, good.tests, "card") for text, cwd, good in self.fixed if (text, cwd) == (built.text, built.cwd)]
+        try:
+            return out + (fix.known(built.text, built.cwd, self.root, self.project) if self.project is not None else [])
+        except Exception:                             # no memory: no known fixes, the work goes on
+            return out
+
+    def _mended(self, first, new, one, ok: bool, output: str, now, why) -> Said:
+        where = "" if new.cwd == first.cwd else f" in the folder {fix.folder_of(new.cwd, self.root) or self.root}"
+        corrected = f"Corrected by the app: \"{first.text}\" was wrong ({why.why}). Right is: {new.text}{where} ({one.why}). Use this form from now on."
+        self.fixed = [*(r for r in self.fixed if r[:2] != (first.text, first.cwd)), (first.text, first.cwd, one)]
+        try:
+            if not ok and not new.tests:              # it got further, but nothing shows that this was the right form
+                return self.answer(new, ok, output, now, corrected=corrected)
+            kept = fix.keep(first.text, one, first.cwd, self.root, one.why, self.project, getattr(self.runner, "opt", None))
+            self.log(f"DESK: fix kept for {kept}" if kept else "DESK: fix not written down")
+        except Exception as exc:                      # book-keeping never stops the work
+            self.log(f"DESK: the fix could not be kept: {type(exc).__name__}: {exc}")
+        return self.answer(new, ok, output, now, corrected=corrected)
+
+    # ---------- the answer ----------
+    def answer(self, built, ok: bool, output: str, why=None, note: str = "", corrected: str = "") -> Said:
+        running = ok and re.match(r"It (?:opened a window|runs in the background)", output)
+        where = "" if built.cwd == self.root else f"   (in the folder {fix.folder_of(built.cwd, self.root)})"
+        rows = [f"{'WORKED' if ok else 'FAILED'}: {built.text}{where}{'   (it is still running)' if running else ''}", corrected]
+        if not ok and why:
+            rows.append(f"What it is: {why.kind}. {why.why[:1].upper()}{why.why[1:]}.")
+        rows += [note, "" if output.startswith("NOT RUN") and why else say.part(output, built.tests), built.why]
+        if output.startswith("NOT RUN"):
+            rows.append(output[:600])
+        said = Said("\n".join(r for r in rows if r))
+        said.ok, said.command, said.cwd, said.kind, said.whole, said.corrected = ok, built.text, str(built.cwd), why.kind if why else "", output, corrected
+        return said
+
+    def _no(self, text: str, wanted: str = "") -> Said:
+        said = Said(f"FAILED: nothing was run.\n{text}")
+        said.kind, said.whole, said.wanted = COMMAND, text, wanted or "(no command)"
+        return said
+
+
+def of(box, root, ask, yes, **more) -> Desk:
+    """For a job of core/lang (tasks/lang_bare.py, trail_try.py): its box brings the runner with the gate, the undo and the settings."""
+    return Desk(root, box.desk.execute, box.desk.gate, yes=yes, ask=ask, runner=box.desk, **more)
+
+
+def heal(desk: Desk, command: str, output: str, cwd=None, wish: str = "") -> Said:
+    """For a command that somebody else has run already and that failed."""
+    desk.seconds = desk._seconds(None, 60)
+    return desk.heal(build.Built(command, Path(cwd) if cwd else desk.root, None, wish=wish or command, tests=bool(re.search(r"\bunittest\b|\bpytest\b", command))), output)

@@ -5,6 +5,7 @@ import { toHistory } from "./history.js";
 import { message, take } from "./reply.js";
 import { follow } from "./follow.js";
 import * as meter from "./ctxmeter.js";
+import * as plan from "./trail_panel.js";
 
 const KEY = "local-agent-chats-v1";
 let chats = [];
@@ -217,7 +218,10 @@ function pickCard(m) {
 
 const extra = { ask: askCard, changed: changedLine, pick: pickCard };
 
+const showPlan = () => plan.show(chatId(), busy && open?.chat === activeId);   // the panel beside the chat
+
 function renderMessages() {
+  showPlan();
   const box = $("messages");
   const c = active();
   if (!c || !c.messages.length) {
@@ -336,6 +340,7 @@ async function send() {
     for (const p of reply.parts) if (p.kind === "cut" && !p.done) Object.assign(p, { done: true });
     open.view.update();
     open = null;
+    showPlan();
     if (active() === c) stick.added();
     saveChats();
     paintControls();

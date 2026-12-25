@@ -1,0 +1,259 @@
+"""Real model on the stack (core/stack.py). The jobs of tasks/long_jobs.py in real files, or a dry run where every tool is answered by the test (tasks/dry_ghidra.py).
+Inbox: {"do":"compose","set":"lang","part":"stack","only":["twelve","dry_ghidra","trips"],"use":{"window":100000,"minutes":25,"calls":300}}
+"use":{"from":"2026-12-24_205328"} goes on with that run (one job in "only"): a copy of its files, its place and its notes, as after a clearing.
+Old thinking is never sent back, as in the real chat; it stands in <job>.md only.
+Result: logs/compose/<time>/summary.md; <job>.md the whole run word for word; <job>.json the tree and all events."""
+from __future__ import annotations
+
+import importlib
+import json
+import re
+import shutil
+import time
+from pathlib import Path
+
+from core import desk_run, places, stack, stack_kinds, today, trail, trail_find
+from core.lang import app as lang_app
+from core.lang import tools as lang_tools
+from tasks import lang_bare, lang_try, long_jobs, long_look
+
+DRY = {"dry_ghidra"}
+WANT = {"type": "string", "description": "What you look for in it: a name, a word, a|b. Only those parts come. You do not know the file: \"*\" shows what is in it."}
+
+
+def tools_of(dry) -> list:
+    base = json.loads(json.dumps(dry["tools"] if dry else [x for x in lang_bare.TOOLS if x["function"]["name"] not in ("run_command", "search_files", "find_files")] + [desk_run.SPEC, trail_find.SPEC]))
+    for x in base:
+        if x["function"]["name"] == "read_file":
+            p = x["function"]["parameters"]
+            p["properties"]["want"], p["required"] = WANT, list(dict.fromkeys([*p.get("required", []), "want"]))
+    return [*stack.specs(), *base]
+
+
+class Reading:
+    """What comes of a file: the parts he looks for, by plain code. "*" on a long file: what is in it. Asked for once more at the same step: the whole file."""
+
+    def __init__(self) -> None:
+        self.shown = None
+
+    def cut(self, got: str, want: str, path: str, at: int) -> str:
+        rows = re.findall(r"(?m)^[ \t]*(\d+)\| ?(.*)$", got)
+        if got.startswith("error:") or len(rows) <= 60:
+            return got
+        if not trail_find.ALL.match(want):
+            found = trail_find.in_file([r[1] for r in rows], want)
+            if found is not None and len(found) < len(rows) * .7:
+                out, before = [], None
+                for n in found:
+                    out += ["   ..."] * (before is not None and n != before + 1) + [f"{rows[n][0]}| {rows[n][1]}"]
+                    before = n
+                return f"[{path}: {len(found)} of {len(rows)} lines, those for \"{want}\"]\n" + "\n".join(out)
+            if found is not None:
+                return got
+        if self.shown == (path, at):
+            return got
+        self.shown = (path, at)
+        said = "" if trail_find.ALL.match(want) else f"\"{want}\" does not stand in this file. "
+        return f"[{path}: {said}It has {len(rows)} lines. What is in it, with line numbers:]\n{trail.outline(got, 3000)}\n[Say in want what you need of it, or use start_line and end_line.]"
+
+
+def go_on(s, check, old: Path, name: str, new: Path, keep: Path, files: dict) -> None:
+    """An earlier run goes on: its files over the fresh ones, its tree and notes, its kept answers. The tests run on the ORIGINAL files first, or a half-mended file would count as how it was."""
+    before = lang_try.PLAY / re.sub(r"^\d{4}-(\d\d)-(\d\d)_", r"\1\2_", old.name)
+    if not before.is_dir():
+        raise ValueError(f"the files of that run are gone: {before}")
+    if check:
+        check._baseline()
+    shutil.copytree(before, new, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+    put = lambda text: text.replace(json.dumps(str(before))[1:-1], json.dumps(str(new))[1:-1])       # inside of JSON the \\ stands twice
+    s.back(json.loads(put((old / f"{name}.json").read_text(encoding="utf-8"))))
+    keep.mkdir(parents=True, exist_ok=True)
+    for f in (old / f"{name}_kept").glob("*"):
+        (keep / f.name).write_text(put(f.read_text(encoding="utf-8")).replace(str(before), str(new)), encoding="utf-8")
+    if check:
+        for node in s.path():
+            check.begin(node)
+        check._changed([n for n, text in files.items() if n.endswith(".py") and (new / n).is_file() and (new / n).read_text(encoding="utf-8") != text])
+
+
+def play(app, name: str, out: Path, stop, use: dict) -> dict:
+    dry = importlib.import_module(f"tasks.{name}").JOB if name in DRY else None
+    job = dry or long_jobs.JOBS[name]
+    window, minutes, most, port = int(use.get("window") or 100000), float(use.get("minutes") or 25), int(use.get("calls") or 300), app.server.status()["port"]
+    tag = name if not (out / f"{name}.md").exists() else f"{name}-{sum(1 for _ in out.glob(f'{name}*.md')) + 1}"
+    page, r = out / f"{tag}.md", {"job": tag, "how": "", "turns": 0, "calls": 0, "asked": [], "says": ""}
+    page.write_text(f"# {tag}, window {window}\n", encoding="utf-8")
+
+    def log(text: str) -> None:
+        with page.open("a", encoding="utf-8") as f:
+            f.write(text + "\n")
+    t0, end = time.time(), time.time() + minutes * 60
+    if dry:
+        world, root, check = dry["new"](), dry.get("root", "C:\\work"), None
+    else:
+        w = lang_try.world(app, job["files"], programs=())
+        lang_bare.shut(w)
+        root, world = w.root, None
+        box = lang_app.box(app.base, w.desk, kept={}, stopped=stop)
+        desk = desk_run.of(box, w.root, None, lambda q: r["asked"].append(str(q.get("summary"))[:200]) or True, left=lambda: end - time.time(), log=log)
+        check = None
+        if use.get("check", True):
+            try:
+                from core import stack_check
+                check = stack_check.Checks(w.root, lambda what, target="", args=(): desk.run(what, target, args))
+            except ImportError:
+                pass
+    s = stack.Stack(window=window, check=check.check if check else None, keep=out / f"{tag}_kept", log=log, how=stack_kinds.how)
+    tools, reading = tools_of(dry), Reading()
+    extra = len(json.dumps(tools)) // 3
+    system = "\n".join([lang_bare.SYSTEM.format(root=root), lang_bare.ASK, stack.RULES, today.say(), *([] if dry else lang_tools.house())]).replace("search_files", "find").replace("find_files", "find").replace("run_command", "run")
+    chat = [{"role": "system", "content": system}]
+    for a, b in job.get("before", ()):
+        chat += [{"role": "user", "content": a}, {"role": "assistant", "content": b}]
+    chat.append({"role": "user", "content": job["say"]})
+    s.say(job["say"])
+    log(f"## The job\n{job['say']}\n")
+    coming, said_all, opened = list(job.get("between", ())), [], None
+
+    def do(c: dict) -> str:
+        nonlocal opened
+        name_ = c["name"]
+        try:
+            args = json.loads(c["arguments"] or "{}")
+            if not isinstance(args, dict):
+                raise ValueError("an object is needed")
+        except ValueError as exc:
+            return f"error: the arguments are no JSON: {exc}"
+        if name_ in stack.NAMES:
+            got = s.tool(name_, args)
+            if check and s.here and s.at != opened:
+                opened = s.at
+                check.begin(s.here)
+            return got
+        note, want = c, str(args.pop("want", "") or "")
+        plain = {**c, "arguments": json.dumps(args, ensure_ascii=False)}
+        if check:
+            check.before(name_, args)
+        if dry:
+            got = str(dry["answer"](world, name_, {**args, "want": want} if want else args))
+        elif name_ == "find":
+            try:
+                got = trail_find.find(w.root, str(args.get("what") or ""), str(args.get("where") or ""))
+            except ValueError as exc:
+                got = f"error: {exc}"
+        elif name_ in ("run", "run_command"):
+            ran = desk.call(name_, args)
+            got, note = ran.got, ran.call
+            log(f"RAN {ran.command}")
+        else:
+            got = lang_bare.do(box, plain, end, r["asked"])
+        lines = re.fullmatch(r"\W*(?:lines?\s*)?(\d+)\s*(?:,|-|to|\.\.)\s*(\d+)\W*", want) if name_ == "read_file" else None
+        if lines:                                     # "5,20": he means lines
+            rows = [x for x in got.split("\n") if (m := re.match(r"[ \t]*(\d+)\|", x)) and int(lines[1]) <= int(m[1]) <= int(lines[2])]
+            got = "\n".join(rows) or got
+        if args.get("start_line") or args.get("end_line"):
+            want = "all" if len(re.findall(r"(?m)^[ \t]*\d+\|", got)) <= 200 else want      # he gave the lines: that is what he looks for
+            reading.shown = (str(args.get("path") or "").replace(str(root), "").strip("\\/") if not dry else str(args.get("path") or ""), s.at)
+        if name_ == "read_file" and not dry:
+            got = reading.cut(got, want, str(args.get("path") or "").replace(str(root), "").strip("\\/"), s.at)
+        elif name_ == "read_file":
+            got = reading.cut(got, want, str(args.get("path") or ""), s.at)
+        if check:
+            check.call(name_, args, got, not got.startswith("error:"))
+        s.note({"name": "run_command" if name_ == "run" and dry else note["name"], "arguments": json.dumps({"command": " ".join([str(args.get("what") or ""), str(args.get("target") or ""), *map(str, args.get("args") or [])]).strip()}) if name_ == "run" and dry else note["arguments"]}, got, str(root))
+        return got + (f"\n[call {s.rec.calls}]" if len(got) > 3000 else "") + s.tag(name_)
+    if use.get("from") and not dry:
+        go_on(s, check, out.parent / str(use["from"]), name, Path(w.root), out / f"{tag}_kept", job["files"])
+        chat, opened, coming = [chat[0], {"role": "user", "content": s.block(1)}], s.at, []
+        log(f"## Goes on from {use['from']} at {s.number(s.here)}\n{chat[1]['content']}\n")
+    elif check:
+        opened = s.at
+        check.begin(s.here)
+    try:
+        while True:
+            chat = s.fit(chat, extra)
+            said = lang_bare.answer(port, chat, tools, end, stop)
+            r["turns"] += 1
+            log(f"## Turn {r['turns']} at {s.number(s.here) if s.here else '-'} ({trail.size(chat) + extra} tokens)\n" + (f"THINKS: {said['think'].strip()}\n\n" if said["think"].strip() else "") + (f"SAYS: {said['text'].strip()}\n" if said["text"].strip() else ""))
+            if said["text"].strip():
+                said_all.append(said["text"].strip())
+                if said["calls"]:
+                    s.speak(said["text"])
+            if not said["calls"]:
+                chat.append({"role": "assistant", "content": said["text"]})
+                more = s.stopped(said["text"])
+                if not more and not s.over and said["text"].strip().endswith("?") and len(r["asked"]) < 12:
+                    r["asked"].append(said["text"].strip()[-200:])
+                    more = "You decide. Take the simplest way."
+                    s.say(more)
+                    log(f"[the user] {more}\n")
+                if not more and coming:
+                    more = coming.pop(0)[1]
+                    s.say(more)
+                    log(f"[the user] {more}\n")
+                if not more:
+                    r["how"] = "finished" if s.over else "gave up"
+                    break
+                chat.append({"role": "user", "content": more})
+                log(f"[to the worker] {more}\n")
+                continue
+            for n, c in enumerate(said["calls"]):
+                c["id"] = c["id"] or f"c{r['turns']}_{n}"
+            chat.append({"role": "assistant", "content": said["text"], "tool_calls": [{"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["arguments"] or "{}"}} for c in said["calls"]]})
+            for c in said["calls"]:
+                r["calls"] += 1
+                got = do(c)
+                log(f"CALL {r['calls']}: {c['name']} {c['arguments']}\n\n```\n{got[:4000]}\n```\n")
+                chat.append({"role": "tool", "tool_call_id": c["id"], "content": got})
+            if r["calls"] >= most:
+                r["how"] = "too many calls"
+                break
+            if coming and r["calls"] >= coming[0][0]:
+                text = coming.pop(0)[1]
+                chat.append({"role": "user", "content": text})
+                s.say(text)
+                log(f"[the user] {text}\n")
+            (out / f"{tag}_now.md").write_text(told(s), encoding="utf-8")
+    except (lang_bare.OutOfTime, TimeoutError):
+        r["how"] = "out of time"
+    except lang_app.Stopped:
+        r["how"] = "stopped"
+    except Exception as exc:
+        import traceback
+        log(traceback.format_exc())
+        r["how"] = f"BROKE: {type(exc).__name__}: {exc}"
+    r["says"], r["seconds"], r["clears"], r["at"] = (said_all or [""])[-1], round(time.time() - t0), s.clears, s.number(s.here) if s.here and not s.over else ""
+    try:
+        r["truth"] = dry["look"](world, s.state(), page.read_text(encoding="utf-8")) if dry else long_look.truth(w.root, job, "\n".join(said_all))
+    except Exception as exc:
+        r["truth"] = {f"the look broke: {type(exc).__name__}: {exc}": False}
+    r["tree"], r["events"] = told(s), [e for e in s.events if not e["what"].startswith("PLACE")]
+    (out / f"{tag}.json").write_text(json.dumps(s.state(), ensure_ascii=False, indent=1), encoding="utf-8")
+    return r
+
+
+def told(s) -> str:
+    out = []
+
+    def walk(node, deep):
+        for n in s.kids(node):
+            out.append("  " * deep + f"- {s.number(n)} [{n['state']}]{' <== HERE' if n is s.here and not s.over else ''} {trail.cut(n['what'], 110)}" + (f" => {trail.cut(n['result'], 160)}" if n["result"] else "") + f" ({len(n['log'])} log lines, cleared {n['clears']})")
+            walk(n, deep + 1)
+    walk(None, 0)
+    return "\n".join(out)
+
+
+def run(app, ask, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -> None:
+    done = []
+    for name in [n for n in (only or ["twelve"]) for _ in range(max(1, times))]:
+        r = play(app, name, out, stop, use or {})
+        done.append(r)
+        text = ["# The stack, real model"]
+        for x in done:
+            good = [k for k, v in x["truth"].items() if v is True]
+            facts = {k: v for k, v in x["truth"].items() if not isinstance(v, bool)}
+            text += [f"\n## {x['job']}: {len(good)} of {sum(isinstance(v, bool) for v in x['truth'].values())} right; {x['how']}, {x['seconds']} s, {x['turns']} turns, {x['calls']} calls, cleared {x['clears']} times" + (f", stood at {x['at']}" if x["at"] else ""),
+                     "not right: " + (", ".join(k for k, v in x["truth"].items() if v is False) or "nothing"), *([f"facts: {facts}"] if facts else []), x["tree"], *(f"- after call {e['after_call']}: {e['what'][:300]}" for e in x["events"]), f"=> {x['says'][:1500]}"]
+        (out / "summary.md").write_text("\n".join(text), encoding="utf-8")
+        if stop():
+            return

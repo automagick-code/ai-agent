@@ -1,0 +1,57 @@
+// The steps of the way "stack" in the Plan panel (core/stack_view.py): a tree with numbers. Finished ones fold to a count, long lists of waiting ones too.
+import { h } from "./api.js";
+
+const MARK = { done: "✓", "not done": "✕", "not needed": "–", waiting: "○", open: "▿" };
+const LAST = 2, NEXT = 8;            // so many finished ones stay to be seen before the place, so many waiting ones after it
+const LEFT = ["waiting", "open"];
+let unfolded = new Set();
+export const forget = () => { unfolded = new Set(); };
+
+export function list(plan, hands) {
+  const under = new Map();
+  for (const i of plan.items) under.set(i.parent, [...(under.get(i.parent) || []), i]);
+  return level(null);
+
+  function level(up) {
+    const kids = under.get(up) || [];
+    const old = kids.filter((i) => (i.stands === "done" || i.stands === "not needed") && !i.pending && hands.picked() !== i.id);
+    const later = kids.filter((i) => i.stands === "waiting" && !i.pending && hands.picked() !== i.id);
+    const hide = new Map();
+    const put = (rows, key, text) => { if (rows.length > 2) rows.forEach((i) => hide.set(i.id, { key: key + up, first: rows[0].id, text: text(rows) })); };
+    put(old.slice(0, -LAST), "old", (r) => `${r.length} finished`);
+    put(later.slice(NEXT), "later", (r) => `${r.length} more to come`);
+    return kids.flatMap((i) => {
+      const f = hide.get(i.id), isOpen = f && unfolded.has(f.key);
+      const line = f && f.first === i.id ? [h("button", { type: "button", class: "plan-link plan-fold", "data-k": f.key, style: `--level:${Math.min(i.level, 4)}`, "aria-expanded": String(isOpen),
+        onclick: () => { isOpen ? unfolded.delete(f.key) : unfolded.add(f.key); hands.again(); } }, `${isOpen ? "▾" : "▸"} ${f.text}`)] : [];
+      if (f && !isOpen) return line;
+      const inside = LEFT.includes(i.stands) || hands.picked() === i.id || (under.get(i.id) || []).some((k) => k.pending || k.id === hands.picked());
+      return [...line, row(i), ...(inside ? level(i.id) : [])];
+    });
+  }
+
+  function row(i) {
+    const isOpen = hands.picked() === i.id, inside = (under.get(i.id) || []).length;
+    const look = i.now ? "now" : { done: "done", "not needed": "dropped", "not done": "half", open: "path" }[i.stands] || "open";
+    const said = [i.now ? "now" : i.stands === "not done" ? "not done" : i.stands === "not needed" && !i.pending ? "not needed" : "", i.by === "check" ? "the app's check opened it" : "", i.pending].filter(Boolean).join(" · ");
+    return h("div", { class: `plan-row ${look}${isOpen ? " picked" : ""}`, style: `--level:${Math.min(i.level, 4)}` },
+      h("button", { type: "button", class: "plan-step", "data-k": "s" + i.id, "aria-expanded": String(isOpen), "aria-current": i.now ? "step" : null, onclick: () => hands.pick(isOpen ? null : i.id) },
+        h("span", { class: "plan-mark", "aria-hidden": "true" }, i.now ? "▶" : MARK[i.stands]),
+        h("span", { class: "plan-text" }, h("span", { class: "plan-what" }, h("span", { class: "plan-no" }, i.number), " ", isOpen ? i.what : i.short),
+          said ? h("span", { class: "plan-word" }, said) : "", !isOpen && i.result && !i.pending ? h("span", { class: "plan-word plan-result" }, i.result) : "")),
+      isOpen ? details(i, inside) : "");
+  }
+
+  function details(i, inside) {
+    if (hands.writing()?.id === "under" + i.id) return h("div", { class: "plan-more" }, hands.editor("Add", (what) => hands.send({ do: "add", item: i.id, what })));
+    const button = (text, act, k) => h("button", { type: "button", class: "btn small", "data-k": k, onclick: act }, text);
+    const left = LEFT.includes(i.stands), fresh = String(i.id).startsWith("new-");
+    return h("div", { class: "plan-more" },
+      i.result ? h("div", {}, h("span", { class: "plan-label" }, "Result:"), " ", i.result) : "",
+      i.said.map((x) => h("div", {}, h("span", { class: "plan-label" }, "You said here:"), " ", x)),
+      inside ? h("div", { class: "plan-quiet" }, `${inside} ${inside === 1 ? "step" : "steps"} under it`) : "",
+      fresh ? "" : h("div", { class: "plan-buttons" },
+        i.now ? "" : button(left ? "Go here now" : "Do it again", () => hands.send({ do: "go", item: i.id }), "go"),
+        left ? [button("Add a step under it", () => hands.write("under" + i.id, ""), "under"), button("Take it out", () => hands.send({ do: "drop", item: i.id }), "drop")] : ""));
+  }
+}

@@ -166,10 +166,30 @@ def run(app, out: Path, part: str = "tools", only=(), stop=lambda: False, use=No
     if part in ("fresh", "fresh2", "fresh3", "gate"):
         lang_gate.play(app, ask, out, only, stop, use, {"fresh": lang_fresh.JOBS, "fresh2": lang_fresh2.JOBS, "fresh3": lang_fresh3.JOBS}.get(part), "The gate, real model" if part == "gate" else f"Jobs it was never tuned on ({part})", times)
         return
-    if part in ("sort", "plan", "code", "code_both", "saved", "checks", "steps", "steps_both"):           # his design, each part with its own jobs
+    if part in ("sort", "plan", "code", "code_both", "saved", "checks", "steps", "steps_both", "bare", "trail"):           # his design, each part with its own jobs
         import importlib
         own = importlib.import_module(f"tasks.lang_{part.partition('_')[0]}")
         own.run(app, ask, out, only, stop, use, times, *(["both"] if part in ("code_both", "steps_both") else [True] if part == "code" else []))
+        return
+    if part == "plan_look":
+        from tasks import plan_look
+        plan_look.run(app, ask, out, only, stop, use, times)
+        return
+    if part == "job":
+        from tasks import job_try
+        job_try.run(app, ask, out, only, stop, use, times)
+        return
+    if part == "stack":
+        from tasks import stack_try
+        stack_try.run(app, ask, out, only, stop, use, times)
+        return
+    if part == "why":
+        from tasks import why_look
+        why_look.run(app, ask, out, only, stop, use, times)
+        return
+    if part == "long":
+        from tasks import trail_try
+        trail_try.run(app, ask, out, only, stop, use, times)
         return
     if part in ("old", "new"):
         from tasks import lang_old

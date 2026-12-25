@@ -95,6 +95,15 @@ def stuck(messages: list, call: dict, error: str) -> str:
             "```text\n" + text + "\n```")
 
 
+def refused(question: dict, answer: bool | None) -> str:
+    """What the model is told when the user did not say yes."""
+    reason = "The user did not answer in time" if answer is None else "The user denied this"
+    if answer is None and question.get("hold"):
+        return (f"NOT RUN: {reason}. It is on their list now (number {question['hold']()}). This is not an error. Do not wait and do "
+                "not try another way: go on with everything that does not depend on it, and mention it in your report.")
+    return f"NOT RUN: {reason}. This is not an error and not a bug. Do not retry or try another way; ask the user what to do."
+
+
 def _facts(fit) -> str:
     """Plan mode: what is open and what the app knows, when the loop ends the reply itself."""
     try:
@@ -243,22 +252,19 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 args = json.loads(c["arguments"] or "{}")
                 if not isinstance(args, dict):
                     raise ValueError("Arguments must be a JSON object.")
-                question = gate(c["name"], args) if gate else None
+                hand = c["name"] in getattr(fit, "hands", ())     # the trail's command desk: it asks for what really runs, also when it mended the command
+                question = gate(c["name"], args) if gate and not hand else None
                 if question:
                     answer = yield from approvals.wait(question)
                     if answer is not True:
-                        reason = ("The user did not answer in time" if answer is None else "The user denied this")
-                        denied = f"NOT RUN: {reason}. This is not an error and not a bug. Do not retry or try another way; ask the user what to do."
-                        if answer is None and question.get("hold"):
-                            denied = (f"NOT RUN: {reason}. It is on their list now (number {question['hold']()}). This is not an error. Do not wait and do "
-                                      "not try another way: go on with everything that does not depend on it, and mention it in your report.")
+                        denied = refused(question, answer)
                         yield {"type": "tool", "name": c["name"], "detail": "waiting for approval", "ok": False, "result": denied}
                         messages.append({"role": "tool", "tool_call_id": c["id"], "content": desk.label(c["name"], args, False, denied) if desk else denied})
                         continue
                 if checks:
                     yield from checks.before(c["name"], args)
                 what = str(args.get("command") or args.get("path") or args.get("query") or args.get("url") or "")[:80]
-                result = yield from live.call(f"Running {c['name']} {what}".strip(), execute, c["name"], args)
+                result = yield from (fit.hand(c, args) if hand else live.call(f"Running {c['name']} {what}".strip(), execute, c["name"], args))
                 ok = True
                 if checks:
                     checks.after(c["name"], args)

@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/static/panel.css">
 <link rel="stylesheet" href="/static/pieces.css">
 <link rel="stylesheet" href="/static/hub_view.css">
+<link rel="stylesheet" href="/static/trail_panel.css">
 </head>
 <body>
 <div id="offline" class="offline hidden">The app has stopped. You can close this window.</div>
@@ -80,6 +81,7 @@
         <button class="btn small" type="button" onclick="document.getElementById('logDialog').close()">Close</button>
       </dialog>
     </div>
+    <aside id="planPanel" class="plan hidden" aria-label="Plan"></aside>
     <aside id="apiPanel" class="api-panel">
       <button id="apiToggle" class="btn small" type="button" title="Show or hide the API panel">«</button>
       <div id="ctxMeter" class="ctx-meter" title="How full the context is"></div>
