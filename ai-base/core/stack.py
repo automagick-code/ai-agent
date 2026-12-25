@@ -197,6 +197,8 @@ class Stack:
         found = NO if found in ("false", "not found") else found if found in (YES, NO, NEEDLESS) else YES
         if found == NO:
             return self.trouble(node, f"You say it can not be done: {result}", result)
+        if found == YES and node.get("pick") and not node["said"]:
+            return "error: the user picks here. Write him the options with your recommendation and ask which one, without calling a tool. Close the step when he has answered."
         if found == YES and self.check:
             try:
                 got = self.check(node)
@@ -343,7 +345,7 @@ class Stack:
             node["said"][-1] += f" [you answered: {cut(' '.join(text.split()), 120)}]"
         if self.over or not node:
             return ""
-        if text.strip().endswith("?"):
+        if text.strip().endswith("?") or text.strip() and node.get("pick") and not node["said"]:
             self.event("it asks the user")
             return ""
         alone = not node["parent"] and not self.kids(node)

@@ -55,6 +55,20 @@ def ask(port: int, messages: list, shape: dict | None, think: int, stop) -> dict
     return {"text": text, "think": thought}
 
 
+def make(port: int, asked: str, stop, plan=None, think: int = -1, examples: bool = True, log=lambda text: None) -> tuple[dict, str]:
+    """(the plan, what it thought). What the app can count is sent back once."""
+    text = asked if not plan else f"The plan as it is now:\n{json.dumps(plan, ensure_ascii=False)}\n\nThe user says: {asked}\nGive the whole plan as it is after that."
+    talk = [{"role": "system", "content": plan_cards.system(examples, KNOWN)}, {"role": "user", "content": text}]
+    got = ask(port, talk, plan_cards.shape(), think, stop)
+    new, thought = json.loads(got["text"]), got["think"]
+    if missing := plan_cards.wrong(new):
+        log(f"\n## The app sent it back\n{missing}\n{plan_cards.shown(new)}")
+        got = ask(port, talk + [{"role": "assistant", "content": got["text"]}, {"role": "user", "content": missing}], plan_cards.shape(), think, stop)
+        new = json.loads(got["text"])
+    log(f"## The plan\nTHOUGHT: {thought}\n\n{plan_cards.shown(new)}\n")
+    return new, thought
+
+
 def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -> None:
     use, port, lines = use or {}, app.server.status().get("port"), []
     free, names = use.get("free") is True, [n for n in only if n in ASKS] or list(ASKS)
@@ -65,22 +79,19 @@ def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -
         for asked in ASKS[name]:
             if stop():
                 return
-            text = asked if plan is None or free and not plan else f"The plan as it is now:\n{plan if free else json.dumps(plan, ensure_ascii=False)}\n\nThe user says: {asked}\nGive the whole plan as it is after that."
-            begun = time.time()
+            begun, thought = time.time(), ""
             try:
-                talk, shape, think = [{"role": "system", "content": system}, {"role": "user", "content": text}], None if free else plan_cards.shape(), int(use.get("think", -1))
-                got = ask(port, talk, shape, think, stop)
-                plan = got["text"].strip() if free else json.loads(got["text"])
-                if not free and (missing := plan_cards.wrong(plan)):
-                    log.append(f"\n## The app sent it back\n{missing}\n{plan_cards.shown(plan)}")
-                    lines.append(f"({name}: SENT BACK: {missing})")
-                    got = ask(port, talk + [{"role": "assistant", "content": got["text"]}, {"role": "user", "content": missing}], shape, think, stop)
-                    plan = json.loads(got["text"])
-                said = plan if free else plan_cards.shown(plan)
+                if free:
+                    got = ask(port, [{"role": "system", "content": FREE}, {"role": "user", "content": asked if not plan else f"The plan as it is now:\n{plan}\n\nThe user says: {asked}\nGive the whole plan as it is after that."}], None, int(use.get("think", -1)), stop)
+                    said = plan = got["text"].strip()
+                    thought = got["think"]
+                else:
+                    plan, thought = make(port, asked, stop, plan, int(use.get("think", -1)), use.get("examples", True) is not False, log.append)
+                    said = plan_cards.shown(plan)
             except (OSError, ValueError) as exc:
-                got, said = {"think": "", "text": ""}, f"NO PLAN: {type(exc).__name__}: {exc}"
-            took = f"{time.time() - begun:.0f} s, thought {len(got['think'])} characters"
+                said = f"NO PLAN: {type(exc).__name__}: {exc}"
+            took = f"{time.time() - begun:.0f} s, thought {len(thought)} characters"
             lines.append(f"## {name}: {asked}\n({took})\n{said}")
-            log += [f"\n## He says\n{asked}\n\n## It thought ({took})\n{got['think']}\n\n## The plan\n{said}\n\n```json\n{got['text']}\n```"]
+            log += [f"\n## He says\n{asked}\n\n## It thought ({took})\n{thought}\n\n{said}"]
             (out / f"{name}.md").write_text("\n".join(log), encoding="utf-8")
             (out / "summary.md").write_text(f"# Plans on paper, {json.dumps(use)}\n\n" + "\n\n".join(lines), encoding="utf-8")

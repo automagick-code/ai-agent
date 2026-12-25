@@ -1,6 +1,7 @@
 """Real model on the stack (core/stack.py). The jobs of tasks/long_jobs.py in real files, or a dry run where every tool is answered by the test (tasks/dry_ghidra.py).
 Inbox: {"do":"compose","set":"lang","part":"stack","only":["twelve","dry_ghidra","trips"],"use":{"window":100000,"minutes":25,"calls":300}}
 "without":["find","change_where"] leaves these tools out, "check":false the checks after a step: to see what they are worth.
+"use":{"plan":true} the planner makes the steps first (core/plan_cards.py).
 "use":{"from":"2026-12-24_205328"} goes on with that run (one job in "only"): a copy of its files, its place and its notes, as after a clearing.
 Old thinking is never sent back, as in the real chat; it stands in <job>.md only.
 Result: logs/compose/<time>/summary.md; <job>.md the whole run word for word; <job>.json the tree and all events."""
@@ -13,7 +14,7 @@ import shutil
 import time
 from pathlib import Path
 
-from core import change_where, desk_run, stack, stack_check, stack_kinds, today
+from core import change_where, desk_run, plan_cards, stack, stack_check, stack_kinds, today
 from core import find_text, record
 from tasks import long_jobs, long_look, playroom, worker
 
@@ -95,7 +96,7 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
         root, world = w.root, None
         desk = desk_run.Desk(w.root, w.desk.execute, w.desk.gate, yes=lambda q: r["asked"].append(str(q.get("summary"))[:200]) or True, runner=w.desk, left=lambda: end - time.time(), log=log)
         check = stack_check.Checks(w.root, lambda what, target="", args=(): desk.run(what, target, args)) if use.get("check", True) else None
-    s = stack.Stack(window=window, check=check.check if check else None, keep=out / f"{tag}_kept", log=log, how=stack_kinds.how, look_back=use.get("look_back") is True)
+    s = stack.Stack(window=window, check=check.check if check else None, keep=out / f"{tag}_kept", log=log, how=(lambda n: plan_cards.how(n, stack_kinds.how)) if use.get("plan") else stack_kinds.how, look_back=use.get("look_back") is True)
     tools, reading = [x for x in tools_of(dry) if x["function"]["name"] not in (use.get("without") or ())], Reading()
     extra = len(json.dumps(tools)) // 3
     system = "\n".join([worker.SYSTEM.format(root=root), worker.ASK, stack.RULES, today.say(), *([] if dry or use.get("without") else worker.house())]).replace("search_files", "find").replace("find_files", "find").replace("run_command", "run")
@@ -105,6 +106,12 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
     chat.append({"role": "user", "content": job["say"]})
     s.say(job["say"])
     log(f"## The job\n{job['say']}\n")
+    if use.get("plan"):                               # the planner first, then the app walks its plan
+        from tasks import plan_try
+        plan, _ = plan_try.make(port, job["say"], stop, log=log)
+        plan_cards.onto(s, plan)
+        r["plan"] = plan_cards.shown(plan)
+        chat[-1]["content"] += f"\n\n{plan_cards.start(s)}"
     coming, said_all, opened = list(job.get("between", ())), [], None
 
     def change(args: dict):
@@ -194,7 +201,7 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
             if not said["calls"]:
                 chat.append({"role": "assistant", "content": said["text"]})
                 more = s.stopped(said["text"])
-                if not more and not s.over and said["text"].strip().endswith("?") and len(r["asked"]) < 12:
+                if not more and not s.over and (said["text"].strip().endswith("?") or s.here and s.here.get("pick")) and len(r["asked"]) < 12:
                     r["asked"].append(said["text"].strip()[-200:])
                     more = "You decide. Take the simplest way."
                     s.say(more)

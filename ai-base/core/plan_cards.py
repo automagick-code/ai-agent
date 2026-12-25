@@ -9,10 +9,10 @@ CARDS = {
     "research": {"when": "something has to be found out on the WEB before one can go on, or the user wants to know something in depth",
                  "blanks": {"question": "what must be known at the end", "for": "what it is needed for"},
                  "steps": ["look what this project and this PC know about it already", "search with several different words and read about {pages} pages, makers' own pages first", "write one report: the answer first, what is not certain, all addresses"]},
-    "choose": {"when": "there is more than one way or program, and the choice matters to the user", "blanks": {"what": "what is chosen", "counts": "what makes one better, in the user's words"},
-               "steps": ["compare two to four real options by what counts", "recommend one, and say why not the others"], "wait": "he picks"},
-    "get_ready": {"when": "a program, library or account is needed", "blanks": {"what": "what must be there", "for": "for which later step"},
-                  "steps": ["look whether it is on this PC already", "not there: say what would be installed and from where", "install it, start it once, read its own help"], "wait": "his yes before an install"},
+    "choose": {"when": "there is more than one way or program and it matters which, or he wants to see the options", "blanks": {"what": "what is chosen", "counts": "what makes one better, in the user's words", "who": "he or you"},
+               "steps": ["compare two to four real options by what counts", "recommend one, and say why not the others"], "pick": True},
+    "get_ready": {"when": "a program, library, tool or account has to be there: found on this PC or installed", "blanks": {"what": "what must be there", "for": "for which later step"},
+                  "steps": ["look whether it is on this PC already", "not there: say what would be installed and from where", "install it (the app asks him for his yes), start it once, read its own help"]},
     "coding": {"when": "a program, script, web page or tool is made, changed or repaired", "blanks": {"what": "what it does or what is wrong", "where": "folder or file, if known", "right_when": "what one can see when it works"},
                "steps": ["look what is there already, and whether a finished program does it", "something is broken: see it fail first", "write or change it in small parts", "run it and the project's tests; a new test fails on the old program", "say in the README how it is used"]},
     "write": {"when": "a text, document, table or message is the result", "blanks": {"what": "what it is", "for": "who reads it", "from": "what it is made from"}, "steps": ["collect what goes in", "write it", "read it against what was asked"]},
@@ -25,7 +25,7 @@ CARDS = {
 
 ROLE = """You are the planner. You make the plan for a job; somebody else does the work, one step at a time, and sees only the step it is at. You do no work yourself and use no tools.
 
-First write down, one by one, everything the user ASKED for ("asked"), and what he said must hold all the time, like "do not touch that file" ("rules"). Then the plan.
+First write down, one by one, everything the user ASKED for ("asked"), and what he said must hold all the time, like "do not touch that file" ("rules": only things he said himself, mostly there are none; never the lines of this text). Then the plan.
 
 A plan is a short list of GOALS. A goal is something the user would call a result. Each goal has one or more CARDS, in the order they are done. The cards there are:
 {cards}
@@ -39,18 +39,20 @@ How to do it well
 - What can not be known yet is not planned in detail: make it a goal with "later" (what it waits for) and no cards. It gets its own plan when its turn comes, with what was found out by then.
 - Decide each thing once. Two ways are about as good: take the shorter one and go on.
 - Opening files and looking around is no card; every card begins with that by itself.
-- "wait": true only where the user has to decide or say yes: money, installing, deleting, sending, choosing. Everything else goes on by itself.
+- Asking for his yes before something is installed, bought, sent or deleted is done by the app. It is no card and no question.
+- Card choose: "who" is "he" when he wants to pick or it is a matter of taste, "you" when he said to just take the best.
 - "done_when": something one can SEE: a file, a program that starts, a number, his yes. Never "it is understood".
-- Ask at most two questions, and only when the answer would change the plan. Else take the sensible way and say in "note" what you took for granted. What a look at the PC or the web can tell is not asked.
+- A question to him only when without the answer not even the first card can begin. Everything else is found out by a card, picked in a card choose, or taken the usual way and said in "note".
 - A plan exists already: change only what he asks for, everything else stays word for word.
+- Think short: go through his words once, give each its card, write the plan down. Do not go back over it. It is a first plan, he can change it.
 """
 
 EXAMPLES = """
 Two examples
 User: my photos in D:\\cam are a mess, sort them into folders by month, and do that every sunday from now on
-Plan: goal "photos sorted by month" with card run (what: move each photo into a folder for its month, on: D:\\cam, done_when: every photo stands in a month folder and the count is the same, wait: false); goal "stays sorted" with card timer (what: the same for new photos, when: every sunday, tell: only when something went wrong, done_when: the timer stands in the list).
+Plan: goal "photos sorted by month" with card run (what: move each photo into a folder for its month, on: D:\\cam, done_when: every photo stands in a month folder and the count is the same); goal "stays sorted" with card timer (what: the same for new photos, when: every sunday, tell: only when something went wrong, done_when: the timer stands in the list).
 User: i want to make music videos out of my songs automatically but no idea how
-Plan: goal "know how it can be done" with cards research (question: which programs can make a video from a song without a person clicking) and choose (what: the way to do it, counts: automatic, free if possible, wait: true); goal "it works for one song" with cards get_ready (what: the chosen program, wait: true) and workflow (for: song to video, example: one short song, done_when: one finished video he can play); goal "all songs" with later: "until one song works".
+Plan: goal "know how it can be done" with cards research (question: which programs can make a video from a song without a person clicking) and choose (what: the way to do it, counts: automatic, free if possible, who: he); goal "it works for one song" with cards get_ready (what: the chosen program) and workflow (for: song to video, example: one short song, done_when: one finished video he can play); goal "all songs" with later: "until one song works".
 """
 
 
@@ -69,7 +71,7 @@ def shape() -> dict:
 
     def thing(**has) -> dict:
         return {"type": "object", "additionalProperties": False, "required": list(has), "properties": has}
-    cards = [thing(card={"const": n}, title=line, blanks=thing(**{b: text for b in c["blanks"]}), done_when=line, wait={"type": "boolean"}) for n, c in CARDS.items()]
+    cards = [thing(card={"const": n}, title=line, blanks=thing(**{b: {"type": "string", "enum": ["he", "you"]} if b == "who" else text for b in c["blanks"]}), done_when=line) for n, c in CARDS.items()]
     covers = {"type": "array", "items": {"type": "integer"}, "maxItems": 12}
     goals = [thing(goal=line, covers=covers, cards={"type": "array", "items": {"anyOf": cards}, "minItems": 1, "maxItems": 8}), thing(goal=line, covers=covers, later=line)]
     return thing(project=line, asked=texts, rules=texts, goals={"type": "array", "items": {"anyOf": goals}, "maxItems": 10}, questions={"type": "array", "items": line, "maxItems": 2}, note=text)
@@ -85,6 +87,47 @@ def wrong(plan: dict) -> str:
     return "These things he asked for have no goal in your plan: " + "; ".join(left) + ". Give the whole plan again with them in it." if left else ""
 
 
+def picks(card: dict) -> bool:
+    return bool(CARDS[card["card"]].get("pick")) and (card.get("blanks") or {}).get("who") != "you"
+
+
+def words(card: dict) -> str:
+    """A card as the text of a step: understood alone, by one who does not see the plan."""
+    blanks = "; ".join(f"{k.replace('_', ' ')}: {v}" for k, v in (card.get("blanks") or {}).items() if v and k != "who")
+    return f"{'Research: ' if card['card'] == 'research' else ''}{card['title']}. {blanks}. Complete when: {card['done_when']}"
+
+
+def onto(s, plan: dict) -> None:
+    """The plan becomes the steps under the open job of the place-keeper (core/stack.py), in its order. From then on the app walks it."""
+    top = s.here
+    top["planned"], top["rules"] = True, list(plan.get("rules") or [])
+    for g in plan.get("goals") or []:
+        cards = g.get("cards") or []
+        up = top if len(cards) == 1 else s.add(top["id"], g["goal"], "steps", card="goal" if cards else "later", waits_for=g.get("later") or "")
+        for c in cards:
+            s.add(up["id"], words(c), "steps", card=c["card"], pick=picks(c), done_when=c["done_when"])
+    s.event(f"PLAN: {len(plan.get('goals') or [])} goals")
+    s.go_to(s.open_under(top))
+
+
+def start(s) -> str:
+    rules = "".join(f"\n- {x}" for x in s.path()[0].get("rules") or ())
+    return "[The app] A plan is made for this. You get its steps one at a time." + (f" This holds in every step:{rules}" if rules else "") + f"\n{s.brief()}"
+
+
+def how(node: dict, usual) -> str:
+    """What the app says about a step of a plan; every other step gets the usual (core/stack_kinds.py)."""
+    card = node.get("card")
+    if node.get("planned") or card == "goal":
+        return ""                                     # his whole wish may say "research": that is a card now, not the way for every step
+    if card == "later":
+        return f"This part was left open until now ({node.get('waits_for')}). Look at what came out before it. It takes several things: add_steps, in their order, up to the point where the user has what he asked for. It takes one thing: just do it."
+    if card not in CARDS or card == "research":
+        return usual(node)
+    steps = CARDS[card]["steps"] + (["write him the options and your recommendation, ask him which one, and call nothing: he answers"] if node.get("pick") else [])
+    return "How this kind of step is done here:\n" + "\n".join(f"{n}. {x}" for n, x in enumerate(steps, 1))
+
+
 def shown(plan: dict, steps: bool = False) -> str:
     """The plan as he would read it."""
     out = [f"PROJECT {plan.get('project')}"] + [f"ASKED {n}: {a}" for n, a in enumerate(plan.get("asked") or [], 1)] + [f"RULE: {r}" for r in plan.get("rules") or []]
@@ -92,7 +135,7 @@ def shown(plan: dict, steps: bool = False) -> str:
         out.append(f"{n}. {g['goal']}" + (f"   (planned when its turn comes, waits for: {g['later']})" if g.get("later") else ""))
         for m, c in enumerate(g.get("cards") or [], 1):
             blanks = "; ".join(f"{k}: {v}" for k, v in (c.get("blanks") or {}).items() if v)
-            out.append(f"   {n}.{m} [{'WAIT' if c.get('wait') else 'go'}] {c['card'].upper()}: {c['title']}  ({blanks})  DONE WHEN {c['done_when']}")
+            out.append(f"   {n}.{m} [{'HE PICKS' if picks(c) else 'go'}] {c['card'].upper()}: {c['title']}  ({blanks})  DONE WHEN {c['done_when']}")
             if steps:
                 out += [f"        - {s}" for s in CARDS[c["card"]]["steps"]]
     out += [f"QUESTION: {q}" for q in plan.get("questions") or []]
