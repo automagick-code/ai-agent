@@ -1,6 +1,6 @@
 """The tool "computer": the model works in any Windows program with mouse and keyboard. Windows itself stands in core/desktop.py.
 Controls come first (Windows names them, each gets a number), a place on the screen second. A picture is looked at by one question beside the chat, so no picture ever fills the chat.
-The user always wins: when he touches mouse or keyboard it waits until he has been quiet for a while and then goes on (his word, 12-25 16:20); when he holds Esc, everything stops. Password boxes, this app's own window and his browser (his_browser.py) are never touched; websites go through the tool browser."""
+The user always wins: when he touches mouse or keyboard it waits until he has been quiet for a while and then goes on (his word, 12-25 16:20); when he holds Esc, everything stops. Password boxes, this app's own window and his own browser (his_browser.py) are never touched; only the tab of the job is, with the rules of his_hands.py."""
 from __future__ import annotations
 
 import base64
@@ -10,7 +10,7 @@ import re
 import time
 import urllib.request
 
-from . import his_browser, live
+from . import his_browser, his_hands, live
 
 OWN = re.compile(r"^Local Agent\b")
 DULL = {"Pane", "Group", "Custom", "Thumb", "Separator", "ScrollBar", "TitleBar", "Window", "Image"}
@@ -62,7 +62,7 @@ TOUCH = {"focus", "look", "see", "click", "double", "right", "drag", "scroll", "
 
 class Hands:
     def __init__(self, desk, chat: str = "", sleep=time.sleep, eyes=look_at, way: str = "hands", quiet: float = QUIET, access=None) -> None:
-        self.access = access
+        self.access, self.guard = access, None        # guard: when it works in the tab of the job in his browser
         self.quiet, self.sent = quiet, 0              # sent: clicks and keys of this action that are out already
         self.d, self.chat, self.sleep, self.eyes, self.at = desk, chat, sleep, eyes, None
         self.way = _way.get(chat) or (way if way in WAYS else "any")
@@ -111,7 +111,7 @@ class Hands:
     def direct(self, w: dict, c: dict, text: str | None = None) -> bool:
         """Pressed or filled in through Windows itself, without mouse and keyboard, also in a window that lies behind. False = this control can not do that: then the mouse."""
         act = getattr(self.d, "act", None)
-        if self.way != "any" or not act or c.get("secret") or not c.get("on", True):
+        if self.way != "any" or not act or self.guard or c.get("secret") or not c.get("on", True):
             return False
         self.at = None
         self.free()
@@ -129,12 +129,13 @@ class Hands:
             raise ValueError(f"There is no window {wish!r}. Open now: " + "; ".join(w["title"][:60] for w in rows[:20]) if wish else "Say which window (window: a part of its title). op windows lists them.")
         if OWN.match(found["title"]):
             raise ValueError("That is this app's own window. It is not touched.")
-        if self.his(found["id"]):
+        self.guard = his_hands.of(self.access, self.d, found["id"])
+        if not self.guard and self.his(found["id"]):
             raise ValueError(his_browser.say(bool(self.access and self.access.opt("browser.on"))))
         return found
 
     def his(self, id_: int) -> bool:
-        """The user's own browser, whatever its window is called."""
+        """The user's own browser, whatever its window is called. The agent's own one is not his."""
         program = getattr(self.d, "program", None)
         return bool(program and his_browser.is_browser(program(id_)))
 
@@ -151,6 +152,10 @@ class Hands:
         view, text = _view.get(self.chat) or {}, str(on).strip()
         if view.get("id") != w["id"]:
             view = self.see_controls(w)
+        elif self.guard:                              # a page changes under the same window: the numbers of the last look must still mean the same
+            old, view, n = view["controls"], self.see_controls(w), int(text) - 1 if text.isdigit() else -1
+            if 0 <= n < len(old) and (n >= len(view["controls"]) or old[n]["name"] != view["controls"][n]["name"]):
+                raise ValueError("The page changed since the last look. Use op look again.")
         rows = view["controls"]
         if text.isdigit() and 0 < int(text) <= len(rows):
             c = rows[int(text) - 1]
@@ -166,7 +171,7 @@ class Hands:
         return {**c, "rect": [c["rect"][0] + dx, c["rect"][1] + dy, c["rect"][2] + dx, c["rect"][3] + dy]}
 
     def see_controls(self, w: dict) -> dict:
-        rows = [c for c in self.d.controls(w["id"]) if isinstance(c, dict) and c.get("rect")]
+        rows = [c for c in (self.guard.controls() if self.guard else self.d.controls(w["id"])) if isinstance(c, dict) and c.get("rect")]
         rows = [{**c, "name": " ".join(str(c.get("name") or "").split()), "value": str(c.get("value") or "")} for c in rows]
         rows = [c for c in rows if c["type"] not in DULL and (c["name"] or c["value"] or c["type"] in ("Edit", "Document", "ComboBox", "CheckBox"))]
         out = []
@@ -219,7 +224,7 @@ class Hands:
 
     def op_windows(self, args: dict) -> str:
         front = self.d.active()
-        return "\n".join(f"- {w['title'][:110]}{' (in front)' if w['id'] == front else ' (minimized)' if w['small'] else ''}" for w in self.d.windows() if not OWN.match(w["title"]) and not self.his(w["id"])) or "No window is open."
+        return "\n".join(f"- {w['title'][:110]}{' (in front)' if w['id'] == front else ' (minimized)' if w['small'] else ''}" for w in self.d.windows() if not OWN.match(w["title"]) and (not self.his(w["id"]) or his_hands.has_tab(self.access))) or "No window is open."
 
     def op_focus(self, args: dict) -> str:
         w = self.window(args.get("window"))
@@ -240,6 +245,8 @@ class Hands:
 
     def op_see(self, args: dict) -> str:
         w = self.window(args.get("window"))
+        if self.guard:
+            self.guard.picture()
         self.front(w)
         r = self.d.rect(w["id"])
         whole = self.d.whole()
@@ -264,8 +271,10 @@ class Hands:
         self.go(x, y)
         if OWN.match(self.d.title(self.d.under(x, y))):
             raise ValueError("This app's own window lies over that place. Move one of the two first.")
-        if self.his(self.d.under(x, y)):
+        if self.his(self.d.under(x, y)) and not (self.guard and self.d.under(x, y) == w["id"]):
             raise ValueError("A browser window lies over that place. Move one of the two first.")
+        if self.guard:
+            self.guard.press(x, y) if button == "left" else self.guard.refuse("The right mouse button")
         for _ in range(times):
             self.sent += 1
             self.d.button(button, True)
@@ -288,6 +297,9 @@ class Hands:
         self.front(w)
         x, y, name = self.spot(w, args)
         a, b, there = self.spot(w, args, "to_x", "to_y", "to")
+        if self.guard:
+            self.guard.press(x, y)
+            self.guard.press(a, b)
         self.go(x, y)
         self.sent += 1
         self.d.button("left", True)
@@ -331,7 +343,9 @@ class Hands:
         w = self.window(args.get("window"))
         self.free()
         self.front(w)
-        if his_browser.address(text) and re.search(r"(?:explorer|searchhost|searchapp|startmenuexperiencehost)\.exe$", getattr(self.d, "program", lambda i: "")(w["id"]), re.I):
+        if self.guard:
+            self.guard.write(text)
+        elif his_browser.address(text) and re.search(r"(?:explorer|searchhost|searchapp|startmenuexperiencehost)\.exe$", getattr(self.d, "program", lambda i: "")(w["id"]), re.I):
             raise ValueError("That would open it in the user's own browser. " + his_browser.say(bool(self.access and self.access.opt("browser.on"))))
         done = self.write(text, w["id"], args.get("slow") is True or self.way == "human")
         return self.after(f"Typed {done} characters.")
@@ -368,6 +382,8 @@ class Hands:
             if {91, 76} <= set(codes) or {17, 18, 46} <= set(codes):
                 raise ValueError("That locks the PC; only the user does this.")
             self.free()
+            if self.guard:
+                self.guard.key(names)
             self.sent += 1
             for code in codes:
                 self.d.key(code, True)

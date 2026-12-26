@@ -4,7 +4,7 @@ A yes counts for one press of one button as it stood there. Nothing here goes on
 (paying, sending, posting, an account, terms, a check for humans). A new website and signing in: his words in the chat, the box, or his list under Tools > Browser."""
 from __future__ import annotations
 
-from . import agent_web, bridge, browse, browser_yes, click_rules, his_tab, job_pages, my_details, site_rules
+from . import agent_web, bridge, browse, browser_yes, click_rules, contacts, his_tab, job_pages, my_details, site_rules
 from .policy import NotRun
 
 
@@ -62,6 +62,9 @@ def _gate(access, args: dict) -> dict | None:
             if (no := click_rules.forbidden(d)):
                 raise NotRun(no)
             r = click_rules.reasons(d) + ([f"the page asks: {tab.wants[key]}"] if key in tab.wants else [])
+            if contacts.sends(access.chat_id, host, d, r):      # the very text he said yes to, to that contact
+                contacts.sent(access.chat_id)
+                r = []
             deed = bool(r)
             why += [f"press {d['name'][:120]!r} on {host}: {'; '.join(r)}"] if r else []
             if r:

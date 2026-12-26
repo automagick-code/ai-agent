@@ -5,7 +5,7 @@ const page = () => document.querySelector("#view-outside .page");
 const HELP = { helper: "When a step does not work after everything the app tried itself. It gets what the job is, where it breaks and what was tried, and answers with commands to try. The local model does the work and reports back.",
   architect: "When a new job is big enough for a plan. It gets your message and says how it would do it. The local planner then makes its own plan with that advice." };
 const ABOUT = { openrouter: "One key for many models. Those whose name ends in :free cost nothing. Keys: openrouter.ai/keys", gemini: "Keys: aistudio.google.com/apikey", anthropic: "Costs money. Keys: platform.claude.com. A Claude subscription is no key." };
-let data = null, said = "", bad = false;
+let data = null, said = "", bad = false, open = "";                 // open: the contact whose card is open
 
 export function init() {}
 
@@ -41,19 +41,43 @@ function addOwn() {
   return row("Another service", "Any address that works like OpenAI's (\"OpenAI-compatible\").", name, url, button("Add", () => send({ op: "add", name: name.value, url: url.value })));
 }
 
+const WAY = "Open https://… with the browser.\nPaste the text into the box for a new question and press the arrow that sends it.\nWait until the answer stands still, then copy all of it.";
+
+/** One contact: whom to ask, and how. Nothing is kept until he presses Keep. */
+function contact(c) {
+  const id = c.id || "new", draft = { ...c };
+  const input = (key, label, placeholder) => h("input", { value: draft[key] || "", placeholder, "aria-label": label, style: "flex:1;min-width:180px", oninput: (e) => { draft[key] = e.target.value; } });
+  const area = (key, label, placeholder, rows) => h("textarea", { rows, placeholder, "aria-label": label, style: "width:100%", oninput: (e) => { draft[key] = e.target.value; } }, draft[key] || "");
+  const keep = () => send({ op: "contact", contact: Object.fromEntries(["id", "name", "kind", "about", "first", "service", "model", "paid", "way", "site"].map((k) => [k, draft[k]])) }).then(() => { if (!bad) { open = ""; draw(); } });
+  const how = h("div", {}), line = (...x) => h("div", { class: "row", style: "flex-wrap:wrap" }, x);
+  const body = () => how.replaceChildren(...(draft.kind === "way" ? [
+    h("div", { class: "muted small" }, "Write it down as you would tell a person. The local model does exactly this. Many websites of AI services forbid programs in their terms (Perplexity does); then a key is the way that is allowed. You decide that for each contact."),
+    area("way", "How it is asked", WAY, 5), line(input("site", "Website", "Its website, such as example.com (so your yes counts there)"))]
+    : [line(h("select", { "aria-label": "Service", onchange: (e) => { draft.service = e.target.value; } }, data.services.map((s) => h("option", { value: s.id, selected: s.id === draft.service }, s.name))), input("model", "Model", "name of the model, such as maker/model:free")),
+      h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: draft.paid, onchange: (e) => { draft.paid = e.target.checked; } }), h("span", {}, "It may cost money, I want it"))]));
+  draft.service ||= data.services[0].id;
+  body();
+  return h("details", { class: "perm-card", open: open === id, ontoggle: (e) => { if (e.target.open) open = id; else if (open === id) open = ""; } },
+    h("summary", {}, c.id ? h("b", {}, c.name) : "Add a contact", c.id ? h("span", { class: "muted small" }, c.why ? `  not ready: ${c.why}` : `  ready${c.kind === "way" ? ", in the way you wrote down" : c.free ? ", costs nothing" : ""}${c.about ? ` · ${c.about}` : ""}`) : ""),
+    line(input("name", "Name", "Name, such as: my big helper"), input("about", "What it is good for", "What it is good for (the model reads this)")),
+    line(h("select", { "aria-label": "How it is reached", onchange: (e) => { draft.kind = e.target.value; body(); } }, [["key", "with a key (below)"], ["way", "with instructions of mine"]].map(([v, t]) => h("option", { value: v, selected: v === (draft.kind || "key") }, t)))),
+    how, h("div", { class: "muted small" }, "Said first, before every question (may stay empty). Change it whenever its answers should be different."), area("first", "Said first", "For example: Answer short, with exact commands for Windows.", 3),
+    line(button("Keep", keep, "primary"), c.id ? button("Remove", () => confirm(`Remove ${c.name}?`) && send({ op: "contact_drop", id: c.id })) : ""));
+}
+
 function role(r) {
   const put = (change) => send(() => ({ op: "role", role: r.id, line: change(data.roles.find((x) => x.id === r.id).line.map(({ service, model, paid }) => ({ service, model, paid }))) }));
   const one = (x, n) => {
     const set = (more) => put((rows) => rows.map((y, k) => (k === n ? { ...y, ...more } : y)));
     return h("div", { class: "perm-row" }, h("span", { class: "answer-wrap" }, h("span", { class: "muted small" }, n ? "If it refuses:" : "Asks:"),
-      h("select", { "aria-label": "Service", onchange: (e) => set({ service: e.target.value, model: "", paid: false }) }, data.services.map((s) => h("option", { value: s.id, selected: s.id === x.service }, s.name))),
-      h("input", { value: x.model, size: 34, placeholder: x.service === "openrouter" ? "maker/model:free" : "name of the model", "aria-label": "Model", onchange: (e) => set({ model: e.target.value, paid: false }) }),
+      h("select", { "aria-label": "Service", onchange: (e) => set({ service: e.target.value, model: "", paid: false }) }, [...data.contacts, ...data.services].map((s) => h("option", { value: s.id, selected: s.id === x.service }, s.name))),
+      x.service.startsWith("contact-") ? "" : h("input", { value: x.model, size: 34, placeholder: x.service === "openrouter" ? "maker/model:free" : "name of the model", "aria-label": "Model", onchange: (e) => set({ model: e.target.value, paid: false }) }),
       x.free || !x.model ? "" : h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: x.paid, onchange: (e) => set({ paid: e.target.checked }) }), h("span", {}, "May cost money, I want it")),
       n ? button("Up", () => put((rows) => { [rows[n - 1], rows[n]] = [rows[n], rows[n - 1]]; return rows; })) : "", button("Remove", () => put((rows) => rows.filter((_, k) => k !== n)))),
-    h("span", { class: "muted small" }, x.why ? `Not used: ${x.why}.` : x.free ? "Ready, costs nothing." : "Ready."));
+    h("span", { class: "muted small" }, x.why ? `Not used: ${x.why}.` : x.service.startsWith("contact-") ? "Ready." : x.free ? "Ready, costs nothing." : "Ready."));
   };
   return [h("h1", {}, r.title), h("div", { class: "perm-card" }, row(r.on ? (r.ready ? "On" : "On, but not ready yet") : "Off", HELP[r.id], toggle(r.on, "On", { op: "role", role: r.id })),
-    r.line.map(one), h("div", { class: "row" }, button(r.line.length ? "Add one for when these refuse" : "Choose a model", () => put((rows) => [...rows, { service: "openrouter", model: "", paid: false }])),
+    r.line.map(one), h("div", { class: "row" }, button(r.line.length ? "Add one for when these refuse" : "Choose a model", () => put((rows) => [...rows, { service: data.contacts[0]?.id || "openrouter", model: "", paid: false }])),
       r.ready ? button("Try it", () => send({ op: "try", role: r.id }, "Asking… this sends only a short test sentence.")) : ""))];
 }
 
@@ -63,8 +87,10 @@ function draw() {
   const number = (id, title, help) => row(title, help, h("input", { type: "number", min: data.numbers[id].min, max: data.numbers[id].max, value: data.numbers[id].value, "aria-label": title, onchange: (e) => send({ op: "number", name: id, value: Number(e.target.value) }) }));
   const own = data.services.filter((s) => s.own).length;
   page().replaceChildren(...[h("h1", {}, "Outside help"), note,
-    h("p", {}, "A bigger model on the internet gives advice in text. Your local model stays the one that works, and all your permissions count as always. Everything here is off until you switch it on: a service, a role, and each project."),
+    h("p", {}, "Others give advice in text, your local model stays the one that works, and all your permissions count as always. Nothing here is used until you set it up."),
     h("p", { class: "warn" }, h("b", {}, "What is sent leaves your PC. "), "Some free services may keep it and use it to train their models. The app takes out what looks like a key, a password, an e-mail address or your user name, but it can not know every secret: read the text before you allow it."),
+    h("h1", {}, "Contacts"), h("p", { class: "muted small" }, "Whom the agent can ask, and how. Say in a chat \"ask NAME …\", or make one the Helper or the Architect below. You see the exact text before it goes out."),
+    data.contacts.map(contact), contact({ kind: "key" }),
     h("h1", {}, "Services and keys"), h("p", { class: "muted small" }, "A key is locked by Windows for your user on this PC. It is never shown again. Only keys count here, not the web page of a subscription."),
     h("div", { class: "perm-card" }, data.services.map(service), own < 5 ? addOwn() : ""),
     data.roles.map(role),

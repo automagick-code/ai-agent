@@ -1,5 +1,5 @@
 # 5. Using Windows programs
-The user's own browser is his alone: mouse, keys and commands never go there (`core/his_browser.py`, his word of 12-26). It is known by its program (Chrome, Edge, Firefox, Brave, Opera, Vivaldi ...), not by its title. Commands and scripts that would open a web address or a local .html/.svg in it are refused, and the model is told which way to take. This holds also while the agent's browser is off.
+His browser: no command opens it, and mouse and keyboard work there only in the tab of the job, through the extension (see below; `core/his_browser.py`). It is known by its program (Chrome, Edge, Firefox, Brave, Opera, Vivaldi ...), not by its title. Commands and scripts that would open a web address or a local .html/.svg in it are refused, and the model is told which way to take. This holds also while the agent's browser is off.
 
 Built 12-25: the tool `computer`. Files: `core/hands.py` (what is allowed and how), `desktop.py` (windows, mouse, keys, pictures), `uia.py` (the names of buttons and boxes, asked from Windows directly).
 
@@ -40,6 +40,7 @@ The human way is for watching along and for old programs that can not keep up. I
 | core/site_rules | the websites: of this chat, and his own list for all chats (may work there / and sign in / never) |
 | core/click_rules | what a button does, from its words and what stands around it (seven languages; when it can not tell, he is asked) |
 | core/browser_yes | his yes in the chat, through the security bot |
+| core/his_hands | mouse and keyboard in that tab |
 | core/my_details, job_pages | name and address for forms; pages the job made itself |
 
 Rules
@@ -49,11 +50,11 @@ Rules
 4. Paying, sending, posting, an account, terms, deleting, confirming: always the box, whatever the settings, the list and the bot say. A yes is for one press of one button as it stood there.
 5. A check for humans: never solved, never got around. The job stops and he does it himself. A new account he makes himself, as always; after that the agent can sign in.
 6. Cards, identity numbers and passwords are never typed. No files are sent. Private windows are not touched.
-7. Mouse, keyboard and commands (`hands`, `run_command`) never go to a browser window: they would go around all of this.
+7. Mouse and keyboard (`core/his_hands.py`, his word 15:44) work in his browser too, but only while the extension is connected, only in the tab of the job, and with all the rules above: what is under the mouse and what has the keyboard is asked from the page before each press. Address bar, tabs and menus of the browser are not used; what needs his yes goes through the tool `browser`. No command opens his browser.
 8. Pages the job made and http://localhost of a server it started open without asking, in a tab that does not come to the front.
 
 Not possible: the small windows of other extensions, frames inside a page, PDF files, the browser's own pages.
-Tried 12-26 with a real Chromium against made-up websites, 21 of 21 (`tasks/browser_real.py`). NOT yet tried: his own browser, a login his browser keeps, a real website, the real model.
+Tried 12-26 with a real Chromium against made-up websites, 22 of 22 (`tasks/browser_real.py`). NOT yet tried: his own browser, a login his browser keeps, a real website, the real model.
 
 ## Results
 Practice window without a model: 13 of 13 in each of the three ways (12-25). Real model filling in a form: 4 of 5 (it took "the red square" for the red X).

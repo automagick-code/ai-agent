@@ -57,3 +57,12 @@ Bigger models on the internet answer in TEXT; the local model does the work. Pag
 - Reading again is what costs: about 600 tokens a second, 1,200 with the settings above. Switching between chats is cheap.
 - This kind of model can only go back to certain points, so text that was sent must not change. One deep clearing is better than many small ones.
 - Changing the list of tools in the middle of a chat makes it read everything again.
+
+## Contacts: whom the agent can ask, and how (12-26, his wish; page "Outside help")
+A list he makes himself (`core/contacts.py`). Each contact takes anything: a model with a key, or plain instructions of his ("open this website, paste the text there, bring the whole answer back") that the local model carries out with its own tools.
+- Used in three ways: as the helper, as the architect, or by name in a chat ("ask NAME ..."; tool `ask_contact`, only there when a contact is ready).
+- "Said first": his text in front of every question to that contact. He changes it as he sees how the answers are.
+- He sees the exact text before it goes out (a project can be set to "send without asking"). For a contact with instructions his yes also counts for pressing "send" on that contact's own website, once, and only while exactly that text is all that is filled in there.
+- An architect with instructions can not be asked before the plan: the plan is made as always, and the first thing the local model does is ask it and mend the plan.
+- Many AI websites forbid programs in their terms (Perplexity does); the page says so, a key is the way that is allowed. He decides for each contact.
+Tested with pretend services and a pretend model only.

@@ -27,7 +27,7 @@ def is_browser(program: str) -> bool:
 
 
 def say(on: bool) -> str:
-    return "This is the user's own browser. Mouse, keyboard and commands do not go there. " + (HOW if on else OFF)
+    return "This is the user's own browser. Commands do not open it, and mouse and keyboard work there only in the tab of your job, when the extension is connected. " + (HOW if on else OFF)
 
 
 def opened_by(text: str) -> str:

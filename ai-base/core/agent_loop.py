@@ -187,7 +187,8 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 if not isinstance(args, dict):
                     raise ValueError("Arguments must be a JSON object.")
                 hand = c["name"] in getattr(fit, "hands", ())     # the command desk: it asks for what really runs, also when it mended the command
-                question = gate(c["name"], args) if gate and not hand else None
+                asked = c["name"] == "ask_contact" and helper      # he sees its exact text there (outside_help.py)
+                question = gate(c["name"], args) if gate and not hand and not asked else None
                 if question:
                     answer = yield from approvals.wait(question)
                     if answer is not True:
@@ -200,7 +201,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 what = str(args.get("command") or args.get("path") or args.get("query") or args.get("url") or "")[:80]
                 usual = lambda: fit.hand(c, args) if hand else live.call(f"Running {c['name']} {what}".strip(), execute, c["name"], args)
                 asks = c["name"] == "ask_for_help" and helper and helper.can()
-                result = yield from (helper.hand(c, args, usual) if asks else usual())
+                result = yield from (helper.contact(args) if asked else helper.hand(c, args, usual) if asks else usual())
                 ok = True
                 if checks:
                     checks.after(c["name"], args)

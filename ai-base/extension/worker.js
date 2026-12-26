@@ -112,9 +112,9 @@ const DO = {
     return state(tab);
   },
   async allow({ tab, hosts }) { if (!known(tab).his) await fence(tab, hosts); return true; },
-  async front() {                                                          // the tab he has in front of him: only its address
+  async front() {                                                          // the tab he has in front of him: only its address and title
     const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    return t ? { tab: t.id, url: t.url || "", hidden: t.incognito } : null;
+    return t ? { tab: t.id, url: t.url || "", title: t.title || "", hidden: t.incognito } : null;
   },
   async take({ tab, url }) {                                               // his own tab, after his yes; it is not fenced, he goes on using it
     const t = await chrome.tabs.get(tab);

@@ -96,6 +96,18 @@ def main() -> int:
             check("a question of the page gets a no", "Really?" in s and "answered with no" in s and "said false" in s, s)
             card, s = press(s, "Menu")
             check("the second time he is asked, then yes", "Really?" in card and "said true" in s, card + s)
+            tab = browse._tabs[(str(app.base), "c1")]
+            box = {}
+
+            def mouse():
+                rows = tab.run("places")
+                r = next(c["rect"] for c in rows if c["name"] == "Buy now")
+                box.update(at=tab.run("at", r[0] + 5, r[1] + 5), none=tab.run("at", 900, 5), focus=tab.run("focused"), enter=tab.run("enter"), bare=tab.run("bare"), size=tab.run("inner"))
+            t = threading.Thread(target=mouse)
+            t.start()
+            while t.is_alive():
+                mine.wait_for_timeout(50)
+            check("what is under the mouse", box.get("at", {}).get("name") == "Buy now" and box["none"] is None and box["bare"] is True and box["size"][0] > 100, box)
             card, _ = press(s, "Buy now")
             check("buying asks", "cost money" in card, card)
             _c, s = do("read")

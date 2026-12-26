@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import re
 
-from . import approvals, live, outside, outside_chain, outside_clean, outside_text, stack
+from . import approvals, contacts, live, outside, outside_chain, outside_clean, outside_text, stack
+
+from .policy import NotRun
 
 GO_ON = "{0}No outside help came for this step. "
 
@@ -62,7 +64,8 @@ class Helper:
 
     def _ask(self, node: dict, happened: str, given: dict | None = None):
         """Generator. What the local model gets to read, or "" when nobody answered or he said no."""
-        rows, text = outside.line(self.base, "helper"), self.text(node, happened, given)
+        rows = outside.line(self.base, "helper")
+        text = outside_text.begin(rows, self.text(node, happened, given))
         if not self.flags()["auto"]:
             yes = yield from approvals.wait({"summary": f"It is stuck. Ask {outside_chain.names(rows)} for advice? This text then LEAVES YOUR PC:", "detail": text, "wait": self.access.opt("answers.wait"), "tall": True})
             if yes is not True:
@@ -70,9 +73,16 @@ class Helper:
                 return ""
             still = outside.line(self.base, "helper")
             rows = [r for r in rows if r in still] if self.flags()["on"] else []      # he may have switched something off in the meantime
+        s = self.fit.s
+        at = f"You are still at step {s.number(node)}: {stack.cut(node['what'], 400)}" if node.get("id") else ""
+        by_way = next((r["contact"] for r in rows if r["service"]["kind"] == "way"), None)
+        if by_way and rows[0]["service"]["kind"] == "way":
+            return self._by_way(node, by_way, text, at)
         try:
             got = yield from live.call("Asking for outside help", outside_chain.ask, self.base, "helper", rows, text)
         except outside_chain.Nobody as exc:
+            if by_way:
+                return self._by_way(node, by_way, text, at)
             node["outside_no"] = True
             yield {"type": "tool", "name": "outside help", "detail": "nobody answered", "ok": False, "result": str(exc)[:1500]}
             return ""
@@ -82,9 +92,32 @@ class Helper:
         if past:
             past[-1]["report"] = outside_clean.secrets(self.base, happened)[:1500]
         past.append({"answer": got["text"][:4000], "who": f"{got['service']}, {got['model']}"})
-        s = self.fit.s
-        at = f"You are still at step {s.number(node)}: {stack.cut(node['what'], 400)}" if node.get("id") else ""
         return outside_text.helper(dict(got, text=answer), max(0, outside.load(self.base)["rounds"] - len(past)), at)
+
+    def _by_way(self, node: dict, contact: dict, text: str, at: str) -> str:
+        """A contact with instructions: the local model asks it itself."""
+        node.setdefault("outside", []).append({"answer": "(asked by the local model)", "who": contact["name"]})
+        return f"You were stuck. {contacts.way(self.access.chat_id, self.base, contact, text)}\n{at}"
+
+    def contact(self, args: dict):
+        """Generator, the tool ask_contact: he sees the text, says yes, and it is asked."""
+        c = contacts.find(self.base, args.get("name"))
+        question = str(args.get("question") or "").strip()
+        if not question:
+            raise ValueError("question: what is to be asked, understood alone.")
+        row = outside.row(outside.load(self.base), {"service": c["id"]})
+        text = outside_clean.secrets(self.base, outside_text.begin([row], question))[:outside_text.LONG]
+        if not self.flags()["auto"]:
+            yes = yield from approvals.wait({"summary": f"Ask {c['name']}? This text then LEAVES YOUR PC:", "detail": text, "wait": self.access.opt("answers.wait"), "tall": True})
+            if yes is not True:
+                raise NotRun("The user did not want this to be sent. Go on without it.")
+        if c["kind"] == "way":
+            return contacts.way(self.access.chat_id, self.base, c, text)
+        try:
+            got = yield from live.call(f"Asking {c['name']}", outside_chain.ask, self.base, "contact", [row], text)
+        except outside_chain.Nobody as exc:
+            raise ValueError(f"{c['name']} did not answer. {exc}") from None
+        return f"{c['name']} answered. {outside_text.OUTSIDE.format(who=c['name'])}\n{outside_text.advice(outside_clean.back(got['text']))}"
 
     def due(self):
         """Generator, before the next turn: (what the model is told, what he is told and the reply ends)."""

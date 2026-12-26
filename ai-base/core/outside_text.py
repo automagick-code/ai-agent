@@ -23,6 +23,12 @@ def request(step: str, job: str, done: str, happened: str, tried: str, code: str
     return cut(text.replace("<rules>", (before.strip() + "\n\n" if before else "") + RULES), LONG)
 
 
+def begin(rows: list, text: str) -> str:
+    """What he wants said first to the contact that is asked (the first one of the row)."""
+    first = rows[0].get("first") if rows else ""
+    return f"{first}\n\n{text}" if first else text
+
+
 def advice(answer: str) -> str:
     """The answer between two lines. It can not close them itself or speak as the app."""
     text = re.sub(r"(?m)^\s*(?:-{5,}.*|\[(?=check\]|app note))", lambda m: m[0].replace("-", "").replace("[", "("), answer)

@@ -22,6 +22,16 @@ ADVICE FOR YOUR PLAN. {outside}
 Make your own plan now, in your form, for what the user asked for above the line. Take what is good, leave out what does not fit or what he did not ask for."""
 
 
+by_way: dict[str, str] = {}                            # chat -> the architect's name, when it is a contact with instructions
+
+
+def first(chat: str) -> str:
+    """Goes under his message once: the architect is asked before anything else."""
+    name = by_way.pop(chat, "")
+    return (f"\n\n(The app: before you begin, ask the contact \"{name}\" with the tool ask_contact how it would do this whole job. Give it his words and what is known, and ask for numbered steps with what one can see when each is done. "
+            "Then change the plan where its way is better, and work.)") if name else ""
+
+
 def _wanted(app, access, chat: str, job: str, ready: str) -> bool:
     if not outside.line(app.base, "architect") or not planner.on(access) or project_jobs.has_job(app.base, chat) or learn_program.asked(job):
         return False
@@ -45,7 +55,11 @@ def advise(app, port: int, access, chat: str, job: str, ready: str, place: str):
     now = outside.flags(app.base, of)
     if not now["on"]:
         return ready
-    rows, out = outside.line(app.base, "architect"), text(app.base, job)
+    rows = outside.line(app.base, "architect")
+    if rows[0]["service"]["kind"] == "way":           # the local model has to ask it, so that is the first thing it does
+        by_way[chat] = rows[0]["contact"]["name"]
+        return ready
+    out = outside_text.begin(rows, text(app.base, job))
     if not now["auto"]:
         yes = yield from approvals.wait({"summary": f"Ask {outside_chain.names(rows)} how to plan this? This text then LEAVES YOUR PC:", "detail": out, "wait": 300, "tall": True})
         if yes is not True or not outside.flags(app.base, of)["on"]:

@@ -116,6 +116,29 @@ own.aim = (n, key) => { const how = ready(n, key); if (how !== "ok") return { ho
 own.still = (n, key) => ready(n, key) === "ok" && spot(els[n - 1]).free;
 own.size = () => [document.readyState, document.body ? document.body.textContent.length : 0, location.href];
 own.wall = () => ({ human: own.human(), text: document.body ? document.body.innerText.slice(0, 1600) : "" });
+// ---------- for mouse and keyboard (core/his_hands.py): what is under the mouse, what has the keyboard, where things are ----------
+const at = (el) => { let n = els.indexOf(el); if (n < 0) n = els.push(el) - 1; return own.describe(n + 1); };
+own.at = (x, y) => {
+  let el = document.elementFromPoint(x, y); while (el?.shadowRoot) { const in_ = el.shadowRoot.elementFromPoint(x, y); if (!in_ || in_ === el) break; el = in_; }
+  if (!el) return null; if (el.localName === "iframe" || el.localName === "object" || el.localName === "embed") return "frame";
+  const hand = getComputedStyle(el).cursor === "pointer"; let up = el, top = el;
+  for (; up; up = up.parentElement || up.getRootNode().host) { if (up.localName === "label" && up.control) { up = up.control; break; } if (kind(up)) break; if (hand && getComputedStyle(up).cursor === "pointer") top = up; }
+  const it = up || (hand ? top : null); if (!it) return null;
+  if (it.localName === "a") it.target = "_self"; if (it.form) { it.form.setAttribute("target", "_self"); it.removeAttribute("formtarget"); }
+  return at(it);
+};
+const active = () => { let el = document.activeElement; while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement; return el; };
+own.focused = () => { if (!document.hasFocus()) return "outside"; const el = active(); return !el || el === document.body || el === document.documentElement ? null : el.localName === "iframe" ? "frame" : at(el); };
+own.enter = () => {
+  const el = active(); if (!el || el.localName !== "input") return "sends"; const search = el.type === "search" || /search/i.test(el.getAttribute("role") || "");
+  if (!el.form) return search || !own.dirty ? null : "sends";
+  const first = [...el.form.elements].find((b) => b.type === "submit" || b.type === "image"); if (first) return at(first);
+  return search || (el.form.getAttribute("method") || "get").toLowerCase() === "get" && !fields(el).some(secret) ? null : "sends";
+};
+own.places = () => els.filter((el) => el.isConnected && seen(el)).map((el) => { const r = el.getBoundingClientRect(), k = kind(el); return { kind: k, name: name(el).slice(0, 160), value: ["textbox", "list", "slider", "password box"].includes(k) ? value(el) : "", on: !el.disabled, focus: el === active(), rect: [r.x, r.y, r.width, r.height] }; })
+  .filter((c) => c.rect[2] > 0 && c.rect[3] > 0 && c.rect[0] >= 0 && c.rect[1] >= 0 && c.rect[0] + c.rect[2] <= innerWidth + 1 && c.rect[1] + c.rect[3] / 2 <= innerHeight);
+own.bare = () => ![...document.querySelectorAll("input,textarea")].some((el) => secret(el) && el.value && el.type !== "password" && !dots(el));
+own.inner = () => [innerWidth, innerHeight];
 const AUTO = { "given-name": "first", "family-name": "last", name: "name", email: "email", tel: "phone", "street-address": "street", "address-line1": "street", "address-line2": "line2", "postal-code": "zip", "address-level2": "city", "address-level1": "state", country: "country", "country-name": "country" };
 const WORDS = [["email", /e-?mail/i], ["phone", /phone|mobile|telefon|handy|téléphone|teléfono/i], ["first", /first.?name|given.?name|vorname|prénom|\bnombre\b/i], ["last", /last.?name|sur.?name|family.?name|nachname|apellido/i], ["line2", /address.?(?:line)?.?2|apartment|\bapt\b|suite|adresszusatz/i],
   ["street", /street|address|stra(?:ß|ss)e|anschrift|adresse|dirección/i], ["zip", /\bzip|post(?:al)?.?code|\bplz\b|postleitzahl/i], ["city", /\bcity|\btown|\bort\b|stadt|\bville\b|ciudad/i], ["state", /\bstate\b|region|province|bundesland/i], ["country", /country|\bland\b|\bpays\b|\bpaís/i], ["name", /^(?:your |full )?name\b|vor- und nachname/i]];

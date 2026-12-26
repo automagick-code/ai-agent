@@ -16,6 +16,7 @@ def _view(app) -> dict:
         roles.append({"id": id_, "title": title, "on": r["on"], "ready": bool(outside.line(app.base, id_)),
                       "line": [dict(x, why=outside.why_not(app.base, now, x), free=any(s["id"] == x["service"] and outside.free(s, x["model"]) for s in now["services"])) for x in r["line"]]})
     return {"services": [dict(s, key=s["id"] in last, last4=last.get(s["id"], ""), local=outside.local(s["url"]), own=s["id"] not in outside.FIXED) for s in now["services"]], "roles": roles,
+            "contacts": [dict(c, why=outside.why_not(app.base, now, {"service": c["id"], "model": "", "paid": False}), free=any(s["id"] == c["service"] and outside.free(s, c["model"]) for s in now["services"])) for c in now["contacts"]],
             "projects": [{**p, **{f: now["projects"].get(p["id"], {}).get(f, False) for f in outside.FLAGS}} for p in have],
             "numbers": {k: {"value": now[k], "min": low, "max": high} for k, (_u, low, high) in outside.NUMBERS.items()}, "sent": outside_chain.sent(app.base)}
 
@@ -42,7 +43,7 @@ def post(app, req):
             got = outside_chain.ask(app.base, b["role"], rows, TRY)
             said = f"It answered: {outside_clean.secrets(app.base, got['text'])[:200]}  ({got['said']})" + (f". Refused before: {'; '.join(got['before'])}" if got["before"] else "")
         except outside_chain.Nobody as exc:
-            said = f"No answer. {exc}"
+            said = "This one is asked by the local model, in the way you wrote down. Try it in a chat: ask it something by name." if rows[0]["service"]["kind"] == "way" else f"No answer. {exc}"
     else:
         outside.change(app.base, b)
     return {**_view(app), "said": said}

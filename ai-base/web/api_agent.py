@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, cards, chat, chat_folder, checks, context_budget, guard, hands, home, lastsent, learn_program, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack_chat, steer,
+from core import (agent_loop, agent_tools, appdb, approvals, asked, cards, chat, chat_folder, checks, contacts, context_budget, guard, hands, home, lastsent, learn_program, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack_chat, steer,
                   summarize, thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun
@@ -47,6 +47,8 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         ready = yield from outside_plan.advise(app, port, access, chat_id, job, ready, place)
         done = planner.keep(app.base, place, access.trial, job)
         told = [*messages[:-1], dict(messages[-1], content=f"{job}\n\n(The app has done it already: {done} Just tell him so.)")] if done else messages
+        if (more := outside_plan.first(chat_id)) and not done:
+            told = [*messages[:-1], dict(messages[-1], content=job + more)]
         yield from _run(app, port, told, max_tokens, chat_id, ready, place, road)
 
     return turns.take(chat_id, job, whole)
@@ -64,7 +66,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     access.roots += [f for f in project_also.folders(app.base, chat_id) if f not in access.roots]      # projects he uses beside it
     hands.port_of[0] = port
     ctx = usage.context_size(port) or app.server.status().get("ctx")
-    specs = agent_tools.specs(access.modes, access.opt) + mcp.for_chat(access)      # with the tools of the MCP servers that are on
+    specs = agent_tools.specs(access.modes, access.opt) + contacts.specs(app.base) + mcp.for_chat(access)      # with the tools of the MCP servers that are on
     specs = toolkit.tools(settings, specs)
     job = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")
 

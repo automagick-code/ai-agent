@@ -26,13 +26,13 @@ def price(got: dict) -> str:
 
 
 def names(rows: list) -> str:
-    return ", and if that one refuses ".join(f"{r['service']['name']} ({r['model']})" for r in rows)
+    return ", and if that one refuses ".join(r["contact"]["name"] if r.get("contact") else f"{r['service']['name']} ({r['model']})" for r in rows)
 
 
 def ask(base, role: str, rows: list, text: str) -> dict:
     """rows: of outside.line(). text goes out exactly as it is. {"text", "service", "model", "cost", "tokens", "said" (for him), "before" (who refused, and why)}"""
     wrong, seconds = [], outside.load(base)["seconds"]
-    for row in rows:
+    for row in (r for r in rows if r["service"]["kind"] != "way"):      # those with instructions are asked by the local model (contacts.py)
         s, at = row["service"], (row["service"]["url"], row["model"])
         if live.stopped():
             raise Nobody("you stopped it")

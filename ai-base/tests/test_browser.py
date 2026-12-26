@@ -186,7 +186,7 @@ class Permission(Folder):
             desk.program = lambda i: r"C:\B\brave.exe" if i == 3 else r"C:\Windows\explorer.exe"
             h = hands.Hands(desk, "c", sleep=lambda s: None, access=self.access(**{"browser.on": on}))
             for args in ({"op": "look"}, {"op": "click", "x": 5, "y": 5}, {"op": "type", "text": "x"}, {"op": "key", "keys": "enter"}, {"op": "see"}, {"op": "focus"}, {"op": "scroll"}):
-                with self.assertRaisesRegex(ValueError, "do not go there"):
+                with self.assertRaisesRegex(ValueError, "only in the tab of your job"):
                     h.do({**args, "window": "Notes for me"})
             self.assertNotIn("for me", h.do({"op": "windows"}))
             with self.assertRaisesRegex(ValueError, "user's own browser"):      # the Run box of Windows
@@ -278,6 +278,43 @@ class Permission(Folder):
         self.tab(button("Next"), url="https://bank.test/x")
         with self.assertRaisesRegex(NotRun, "not on the list"):            # he went there himself in that tab
             agent_tools.gate(access, "browser", {"op": "click", "number": 1})
+
+    def test_mouse_and_keyboard_in_the_tab_of_the_job(self):
+        """With the extension: only that tab, only what the tool browser may too."""
+        access, desk = self.access(**{"browser.on": True}), Fake()
+        desk.rows[2]["title"] = "Shop - Brave"
+        desk.program = lambda i: r"C:\\B\\brave.exe" if i == 3 else r"C:\Windows\\explorer.exe"
+        desk.controls = lambda i: [{"type": "Document", "name": "", "rect": [100, 100, 1100, 800], "on": True}]
+        desk.under = lambda x, y: 3
+        tab, state = self.tab(button("Next")), {"at": button("Show more"), "focused": button("Search", kind="textbox"), "enter": None, "inner": [1000, 700], "wall": {"human": "", "text": "x" * 2000}, "bare": True, "places": [], "read": {}}
+        tab.id, tab.show, tab.read, tab.run = 7, lambda: None, lambda: {}, lambda op, *a: state[op]
+        front = {"tab": 7, "url": "https://good.test/", "title": "Shop", "hidden": False}
+        h = hands.Hands(desk, "c1", sleep=lambda s: None, access=access)
+        with mock.patch.object(bridge, "there", return_value=True), mock.patch.object(bridge, "call", side_effect=lambda do, *a, **k: front):
+            click = {"op": "click", "window": "Shop", "x": 500, "y": 400}
+            self.assertIn("Shop", h.do({"op": "windows"}))
+            h.do(click)
+            self.assertTrue(desk.log)
+            desk.log.clear()
+            for name, word in (("Buy now", "cost money"), ("I'm not a robot", "human")):
+                state["at"] = button(name)
+                with self.assertRaisesRegex(NotRun, word):
+                    h.do(click)
+            state["at"] = button("Log in", secrets=1, login=True)
+            with self.assertRaisesRegex(NotRun, "Signing in needs"):
+                h.do(click)
+            with self.assertRaisesRegex(NotRun, "outside of the page"):    # the address bar
+                h.do({**click, "y": 60})
+            state["focused"] = button("Password", kind="password box")
+            with self.assertRaisesRegex(NotRun, "password box"):
+                h.do({"op": "type", "window": "Shop", "text": "x"})
+            state["bare"] = False
+            with self.assertRaisesRegex(NotRun, "password can be seen"):
+                h.do({"op": "see", "window": "Shop"})
+            front["tab"] = 8                                               # he went to another tab
+            with self.assertRaisesRegex(NotRun, "another page in front"):
+                h.do(click)
+            self.assertEqual(desk.log, [])
 
     def test_the_page_in_front_of_him(self):
         access = self.access(**{"browser.on": True})

@@ -31,13 +31,15 @@ def load(base) -> dict:
     d = _store(base).load()
     on = _dict(d.get("on"))
     own = [{"id": str(s["id"]), "kind": "openai", "name": str(s.get("name") or s["id"]), "url": str(s["url"])} for s in d.get("own") or [] if isinstance(s, dict) and s.get("id") and s.get("url")] if isinstance(d.get("own"), list) else []
+    from . import contacts
+    people = [c for c in map(contacts.clean, d.get("contacts") if isinstance(d.get("contacts"), list) else []) if c]
     services = [{"id": k, "kind": k, "name": n, "url": u} for k, (n, u) in FIXED.items()] + own
     roles = {}
     for role in ROLES:
         r = _dict(_dict(d.get("roles")).get(role))
         rows = r.get("line") if isinstance(r.get("line"), list) else []
         roles[role] = {"on": r.get("on") is True, "line": [{"service": str(x.get("service") or ""), "model": str(x.get("model") or ""), "paid": x.get("paid") is True} for x in rows if isinstance(x, dict)][:MOST_ROWS]}
-    out = {"services": [dict(s, on=on.get(s["id"]) is True) for s in services], "roles": roles,
+    out = {"services": [dict(s, on=on.get(s["id"]) is True) for s in services], "roles": roles, "contacts": people,
            "projects": {str(k): {f: _dict(v).get(f) is True for f in FLAGS} for k, v in _dict(d.get("projects")).items()}}
     for key, (usual, low, high) in NUMBERS.items():
         out[key] = d[key] if type(d.get(key)) is int and low <= d[key] <= high else usual
@@ -61,6 +63,8 @@ def free(service: dict, model: str) -> bool:
 
 def why_not(base, now: dict, row: dict) -> str:
     """What keeps this row from being asked; "" = it can be."""
+    if (c := next((c for c in now["contacts"] if c["id"] == row["service"]), None)):
+        return ("" if c["way"] else "write down how it is asked") if c["kind"] == "way" else why_not(base, now, c)
     s = next((s for s in now["services"] if s["id"] == row["service"]), None)
     if not s:
         return "choose a service"
@@ -78,7 +82,17 @@ def line(base, role: str) -> list[dict]:
     now = load(base)
     if not now["roles"][role]["on"]:
         return []
-    return [{"service": next(s for s in now["services"] if s["id"] == r["service"]), "model": r["model"]} for r in now["roles"][role]["line"] if not why_not(base, now, r)]
+    return [row(now, r) for r in now["roles"][role]["line"] if not why_not(base, now, r)]
+
+
+def row(now: dict, r: dict) -> dict:
+    """What is asked behind a row: {service, model}, for a contact (contacts.py) also contact and first, the text he wants in front."""
+    c = next((c for c in now["contacts"] if c["id"] == r["service"]), None)
+    if c and c["kind"] == "way":
+        return {"service": {"id": c["id"], "kind": "way", "name": c["name"], "url": ""}, "model": "in the way you wrote down", "contact": c, "first": c["first"]}
+    more = {"contact": c, "first": c["first"]} if c else {}
+    r = c or r
+    return {"service": next(s for s in now["services"] if s["id"] == r["service"]), "model": r["model"], **more}
 
 
 def flags(base, projects) -> dict:
@@ -98,12 +112,17 @@ def _address(text: str) -> str:
     return url
 
 
+def model_name(text) -> str:
+    model = str(text or "").strip()
+    if not re.fullmatch(r"[\w.:/@~+-]{0,150}", model, re.A) or ".." in model:
+        raise ValueError("That is no name of a model. Copy it from the page of the service, for example maker/model:free.")
+    return model
+
+
 def _rows(rows, services: set) -> list[dict]:
     out = []
     for x in rows if isinstance(rows, list) else []:
-        model = str(_dict(x).get("model") or "").strip()
-        if not re.fullmatch(r"[\w.:/@~+-]{0,150}", model, re.A) or ".." in model:
-            raise ValueError("That is no name of a model. Copy it from the page of the service, for example maker/model:free.")
+        model = model_name(_dict(x).get("model"))
         if _dict(x).get("service") in services:
             out.append({"service": x["service"], "model": model, "paid": x.get("paid") is True})
     return out[:MOST_ROWS]
@@ -128,8 +147,14 @@ def change(base, b: dict) -> None:
         store.change(lambda d: {"own": [s for s in d.get("own") or [] if s.get("id") != b["service"]], "on": {k: v for k, v in _dict(d.get("on")).items() if k != b["service"]},
                                 "roles": {k: {**_dict(r), "line": [x for x in _dict(r).get("line") or [] if x.get("service") != b["service"]]} for k, r in _dict(d.get("roles")).items()}})
     elif op == "role" and b.get("role") in ROLES:
-        new = {**({"on": b["on"] is True} if "on" in b else {}), **({"line": _rows(b["line"], ids)} if "line" in b else {})}
+        new = {**({"on": b["on"] is True} if "on" in b else {}), **({"line": _rows(b["line"], ids | {c["id"] for c in now["contacts"]})} if "line" in b else {})}
         store.change(lambda d: {"roles": {**_dict(d.get("roles")), b["role"]: {**_dict(_dict(d.get("roles")).get(b["role"])), **new}}})
+    elif op == "contact":
+        from . import contacts
+        store.change(lambda d: {"contacts": contacts.put(base, b.get("contact") or {})})
+    elif op == "contact_drop":
+        store.change(lambda d: {"contacts": [c for c in now["contacts"] if c["id"] != b.get("id")],
+                                "roles": {k: {**_dict(r), "line": [x for x in _dict(r).get("line") or [] if x.get("service") != b.get("id")]} for k, r in _dict(d.get("roles")).items()}})
     elif op == "project" and re.fullmatch(r"\d{1,9}|none", str(b.get("project"))) and b.get("flag") in FLAGS:
         key, on = str(b["project"]), b.get("on") is True
         new = {f: False for f in FLAGS} if b["flag"] == "on" and not on else {b["flag"]: on}      # off = all of it off: on again begins with asking
