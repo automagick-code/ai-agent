@@ -20,6 +20,20 @@ class Walk:
         self.sync()
         s.go_to(s.open_under(s.get(self.top)))
 
+    @classmethod
+    def back(cls, s, kept: dict, ask, known: str = "", gates=None):
+        """After a restart: the tree is there already, the plan is laid beside it again."""
+        w = cls.__new__(cls)
+        w.s, w.plan, w.ask, w.known, w.gates, w.looked, w.calls, w.top = s, kept["plan"], ask, known, gates, bool(kept.get("looked")), int(kept.get("calls") or 0), kept["top"]
+        if s.get(w.top) is None:
+            return None
+        s.walk = w
+        return w
+
+    def state(self) -> dict:
+        self.read()
+        return {"plan": self.plan, "looked": self.looked, "calls": self.calls, "top": self.top}
+
     # ---------- the plan and the tree are one ----------
     def sync(self) -> None:
         """New goals and cards get their nodes, dropped ones are closed, the order is that of the plan. What the worker made under a card stays."""

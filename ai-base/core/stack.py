@@ -51,6 +51,7 @@ def word(args: dict, key: str) -> str:
 
 
 NAMES = {"step_finished", "add_steps", "need_first", "look_again"}
+LONG_STEP = 30             # with a plan: so many commands and changes in one step, then it is asked what is still missing
 LONG_LOOK = 40             # so many calls in one step without a change: the app says once more, in other words, to close it
 
 
@@ -139,7 +140,7 @@ class Stack:
             self.news = "The user has answered, the work goes on."
             return
         if not self.nodes or self.over:               # the job before is over: a new one beside it, its result stays to be seen
-            self.over, self.missed = False, 0
+            self.over, self.missed, self.walk = False, 0, None      # a plan belongs to one whole job
             self.go_to(self.add(0, text, "him"))
         else:
             self.here["said"].append(str(text).strip())
@@ -532,7 +533,10 @@ class Stack:
         node = self.here
         if not node or not node["parent"] or name not in ("edit_file", "write_file", "delete", "run"):
             return ""
-        quiet = node.get("quiet", 0)
+        quiet, node["used"] = node.get("quiet", 0), node.get("used", 0) + 1
+        if self.walk and node["used"] % LONG_STEP == 0:                   # 12-25, fake_again: the step was done after 16 calls, then 90 more went into understanding every detail
+            return (f"\n[{node['used']} commands and changes at step {self.number(node)}, that is a lot for one step. It is complete when: {cut(node.get('done_when') or node['what'], 200)}. Is that there? step_finished now, do not go deeper. "
+                    "Is it not there: step_finished with found no, and say what stands in the way; then the plan is changed.]")
         if quiet and quiet % LONG_LOOK == 0:                              # 12-25, 031645: 170 harmless calls in the first of five steps, until the time was over
             return (f"\n[{quiet} calls in a row at step {self.number(node)} ({cut(node['what'], 70)}) and nothing was written. You know enough for this step: call step_finished now with what you found out, "
                     "what is still unclear goes into the result. Only when it can not be closed: add_steps, or need_first.]")

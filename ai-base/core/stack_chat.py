@@ -8,7 +8,7 @@ import re
 import zlib
 from pathlib import Path
 
-from . import approvals, change_where, desk_run, find_text, live, options, plan_view, record, runner, stack, stack_check, stack_kinds, stack_view, steer
+from . import approvals, change_where, desk_run, find_text, live, options, plan_cards, plan_view, record, runner, stack, stack_check, stack_kinds, stack_view, steer
 from .agent_loop import refused
 from .chat_desk import ChatDesk
 from .policy import NotRun
@@ -94,8 +94,9 @@ class Checks(stack_check.Checks):
 class Fit(ChatDesk):
     own = stack.NAMES                             # tools of the app itself: no switch, nobody is asked
 
-    def __init__(self, base, chat: str, window: int, start: float = .7, down: float = .35, root: str = "", desk=None, project=None) -> None:
+    def __init__(self, base, chat: str, window: int, start: float = .7, down: float = .35, root: str = "", desk=None, project=None, planner=None) -> None:
         super().__init__(root, desk, project)
+        self.planner = planner                        # core/planner.py, only in a test run
         self.base, self.id = Path(base), chat
         self.chat, self.taken, self.extra, self.turn, self.said = [], 0, 0, 0, {}      # chat: as the worker sees it; taken: so many of the loop's messages are in it; extra: tokens of the tools; turn: of the answers since it was sent
         self.folder = plan_view.folder(base, chat)
@@ -107,11 +108,15 @@ class Fit(ChatDesk):
             self.hands = {*self.hands, change_where.NAME}      # it asks file by file, so the loop's own gate does not
         self.new_checks, self.opened = lambda: Checks(root or ".", desk, chat) if desk else None, None      # opened: the job the checks were told of last
         self.checks = self.new_checks()
+        if planner:
+            planner.keep = self.folder
         self.count = self.noted = self.off = 0        # tool answers in the loop's history; the last one written down; what is added to its number after the history was lost
         self.names, self.begun = [], False
         got = plan_view.load(self.file, {}) if chat else {}      # without a name nobody can come back to it
         try:
             self.s.back(got.get("stack") or {})
+            if planner and not self.s.over:
+                planner.again(self.s, got.get("plan"))
             self.noted, self.off = int(got.get("noted") or 0), int(got.get("off") or 0)
         except (ValueError, TypeError, AttributeError):       # a file that can not be read is no reason not to work
             self.s = self.make()
@@ -155,6 +160,9 @@ class Fit(ChatDesk):
         return f"{said}\n{self.s.brief()}" if said else ""
 
     def how(self, node: dict) -> str:
+        return plan_cards.how(node, self.usual) if self.planner else self.usual(node)
+
+    def usual(self, node: dict) -> str:
         return stack_kinds.how(node, int(self.opt("web.deep_pages")), int(self.opt("web.deep_minutes")), str(self.opt("web.research")))
 
     def late(self, name: str) -> str:
@@ -235,6 +243,7 @@ class Fit(ChatDesk):
 
     def hand(self, call: dict, args: dict):
         self.words()
+        self.held_back(call["name"], args)
         if call["name"] == change_where.NAME:
             return (yield from self.change(call, args))
         name, given, said = call["name"], json.loads(json.dumps(args)), None
@@ -250,7 +259,13 @@ class Fit(ChatDesk):
                 self.note(said.call, said.for_note(got), said.all(got))
                 if not said.whole.startswith("NOT RUN"):
                     yield from live.call("Looking which files it changed", self.checks.call, name, given, said.got, said.ok)
-        return got + self.tag("run")
+        return got + self.tag("run") + (self.planner.after(self.s, name, given, str(got)) if self.planner else "")
+
+    def held_back(self, name: str, args: dict) -> None:
+        """A gate of the planner: said once, the same call again is done."""
+        if self.planner and (why := self.planner.before(self.s, name, args)):
+            self.note({"name": name, "arguments": json.dumps(args, ensure_ascii=False, default=str)}, f"error: {why}")
+            raise NotRun(why.removeprefix("NOT RUN: "))
 
     def execute(self, inner):
         def run(name: str, args: dict) -> str:
@@ -264,6 +279,7 @@ class Fit(ChatDesk):
                 return got
             if name in READS and self.turn and self.s.full(self.chat, self.extra + self.turn):
                 raise NotRun("Your chat is full, so this was not read. It is cleared before your next turn: ask for it again then.")
+            self.held_back(name, args)
             call = {"name": name, "arguments": json.dumps(args, ensure_ascii=False, default=str)}
             if self.checks:
                 self.checks.before(name, args)
@@ -312,6 +328,8 @@ class Fit(ChatDesk):
         fresh = self.begin(messages) if not self.begun else None
         self.pick_up()
         self.take(messages, fresh)
+        if self.planner and self.chat and self.chat[-1].get("role") == "user" and (told := self.planner.begin(self.s)):
+            self.chat[-1] = {**self.chat[-1], "content": f"{self.chat[-1]['content']}\n\n{told}"}
         self.place()
         before = record.size(self.chat) + self.extra
         self.chat = self.s.fit(self.chat, self.extra)
@@ -337,7 +355,7 @@ class Fit(ChatDesk):
         if more:
             self.s.news = ""                          # the place stands in it already
         self.show(running=bool(more))
-        if more or self.s.over or not node or text.strip().endswith("?"):
+        if more or self.s.over or not node or text.strip().endswith("?") or node.get("pick"):
             return more, ""
         return "", f"\n\n(It stopped at step {self.s.number(node)}: {record.cut(node['what'], 120)}. Write \"go on\" and it takes up the work there.)"
 
@@ -440,7 +458,7 @@ class Fit(ChatDesk):
 
     def show(self, running: bool = True) -> None:
         try:
-            plan_view.save(self.file, {"stack": self.s.state(), "noted": self.noted, "off": self.off})
+            plan_view.save(self.file, {"stack": self.s.state(), "noted": self.noted, "off": self.off, **({"plan": self.s.walk.state()} if self.s.walk else {})})
             v = stack_view.view(self.s, record.size(self.chat) + self.extra + self.turn, running and not live.stopped())
             if v:                                     # an ordinary talk has no plan
                 plan_view.save(plan_view.place(self.base, self.id), v)

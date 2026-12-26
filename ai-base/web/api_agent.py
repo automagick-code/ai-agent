@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, cards, chat, checks, context_budget, hands, home, lastsent, mcp, notes, permissions, projects, roles, runlog, runner, sheet, shell, stack_chat, steer,
+from core import (agent_loop, agent_tools, appdb, approvals, cards, chat, checks, context_budget, hands, home, lastsent, mcp, notes, permissions, planner, projects, roles, runlog, runner, sheet, shell, stack_chat, steer,
                   summarize, thinking, today, toolkit, transcript, undo, usage)
 from core.code import tool as code_tool
 
@@ -54,7 +54,8 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     changes = undo.Changes(app.base, chat_id)
     desk = runner.Runner(app.base, access, changes, project=project.number, folder=project.folder, calls=sum(m.get("role") == "tool" for m in messages))
     desk.checker = checker = checks.Checker(app.base, access, project.folder() or None, on=permissions.check_edits(settings))
-    fit = stack_chat.Fit(app.base, chat_id, ctx or 32000, _part(settings, "trim_at", 70, 30, 95), root=str(access.roots[0]), desk=desk, project=project.number)
+    fit = stack_chat.Fit(app.base, chat_id, ctx or 32000, _part(settings, "trim_at", 70, 30, 95), root=str(access.roots[0]), desk=desk, project=project.number,
+                         planner=planner.Planner(port, str(access.roots[0])) if access.trial else None)
     specs = fit.specs(cards.describe(specs, project.number()))
 
     def tool(name: str, args: dict) -> str:
