@@ -7,7 +7,8 @@ import urllib.request
 from pathlib import Path
 
 from core import plan_cards, plan_change
-from tasks import plan_cases, plan_story
+from tasks import plan_cases, plan_story, stack_try, step_cases, worker
+from core import stack, today
 
 GHIDRA = ("i want to be able to reverse engineer programs. research how to do this, present me the options, install the necessary programs, work out a good workflow, and then make a project out of that with all the top level steps")
 ASKS = {
@@ -71,32 +72,59 @@ def make(port: int, asked: str, stop, plan=None, think: int = -1, examples: bool
     return new, thought
 
 
-def case(port: int, name: str, out: Path, stop, think: int) -> str:
+def case(port: int, name: str, out: Path, stop, think: int, way: str = "") -> str:
     """One situation: the plan as it stands and what happened go in, only what it changes comes out."""
     plan, happened, tests = plan_cases.CASES[name]
-    talk = [{"role": "system", "content": plan_change.system(KNOWN)}, {"role": "user", "content": f"THE PLAN AS IT STANDS\n{plan_change.view(plan)}\n\nWHAT HAPPENED\n{happened}"}]
+    talk = [{"role": "system", "content": plan_change.system(KNOWN, way)}, {"role": "user", "content": f"THE PLAN AS IT STANDS\n{plan_change.view(plan)}\n\nWHAT HAPPENED\n{happened}"}]
     begun, wrong, new, thought = time.time(), [], plan, ""
     try:
-        got = ask(port, talk, plan_change.shape(), think, stop)
+        got = ask(port, talk, plan_change.shape(way), think, stop)
         said, thought = json.loads(got["text"]), got["think"]
         new, wrong = plan_change.put_in(plan, said)
         shown = plan_change.shown(said)
         right = {k: bool(t(said, new)) for k, t in tests.items()}
     except (OSError, ValueError, KeyError) as exc:
         shown, right = f"NO ANSWER: {type(exc).__name__}: {exc}", dict.fromkeys(tests, False)
-    head = f"## {name}: {sum(right.values())} of {len(right)} ({time.time() - begun:.0f} s, thought {len(thought)})" + (f"  NOT: {', '.join(k for k, v in right.items() if not v)}" if not all(right.values()) else "") + (f"\nCOULD NOT PUT IN: {wrong}" if wrong else "")
+    head = f"## {name}{f' ({way})' if way else ''}: {sum(right.values())} of {len(right)} ({time.time() - begun:.0f} s, thought {len(thought)})" + (f"  NOT: {', '.join(k for k, v in right.items() if not v)}" if not all(right.values()) else "") + (f"\nCOULD NOT PUT IN: {wrong}" if wrong else "")
     with (out / f"{name}.md").open("a", encoding="utf-8") as f:
         f.write(f"{head}\n\n{talk[1]['content']}\n\n## It thought\n{thought}\n\n## It says\n{shown}\n\n## The plan after that\n{plan_change.view(new)}\n\n")
     return f"{head}\nHAPPENED: {happened[:220]}\n{shown}"
 
 
-def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -> None:
-    use, port, lines = use or {}, app.server.status().get("port"), []
-    cases = [n for n in plan_cases.CASES if n in only or "cases" in only]
-    for name in cases * times:
+def compare(port: int, names: list, out: Path, stop, use: dict, times: int) -> None:
+    """The worker's next move, the same situations shown in different ways: a table, and every move in words."""
+    ways = use.get("ways") or ["all+none", "only+none", "all+old", "all+steps", "only+steps", "all+rule", "all+tool"]
+    system = "\n".join([worker.SYSTEM.format(root="C:\\work"), worker.ASK, stack.RULES, today.say(), *worker.house()]).replace("search_files", "find").replace("find_files", "find").replace("run_command", "run")
+    tools = stack_try.tools_of(None) + stack_try.fake_pc.SEARCH
+    got = {(n, w): [] for n in names for w in ways}
+    said = []
+    for name, way in [(n, w) for _ in range(times) for w in ways for n in names]:
         if stop():
             return
-        lines.append(case(port, name, out, stop, int(use.get("think", -1))))
+        chat, has = step_cases.talk(step_cases.CASES[name], way, system, tools)
+        try:
+            answer = worker.answer(port, chat, has, time.time() + 120, stop, int(use.get("think", 512)))
+            right, move = step_cases.judge(step_cases.CASES[name], answer)
+        except (OSError, ValueError, worker.OutOfTime) as exc:
+            answer, right, move = {"think": ""}, {"answer": False}, f"NO ANSWER {type(exc).__name__}: {exc}"
+        got[name, way].append(all(right.values()))
+        said.append(f"- {name} ({way}): {'good' if all(right.values()) else 'NOT: ' + ', '.join(k for k, v in right.items() if not v)} | {move[:260]!r}")
+        with (out / f"{name}.md").open("a", encoding="utf-8") as f:
+            f.write(f"## {way}: {right}\n\n{chat[1]['content']}\n\nTHINKS: {answer['think']}\n\nDOES: {move}\n\n")
+        table = ["| situation | " + " | ".join(ways) + " |", "|---" * (len(ways) + 1) + "|"] + [f"| {n} | " + " | ".join(f"{sum(got[n, w])} of {len(got[n, w])}" for w in ways) + " |" for n in names] + ["| ALL | " + " | ".join(f"{sum(sum(got[n, w]) for n in names)} of {sum(len(got[n, w]) for n in names)}" for w in ways) + " |"]
+        (out / "moves.md").write_text("\n".join(table) + "\n\n" + "\n".join(said), encoding="utf-8")
+
+
+def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -> None:
+    use, port, lines = use or {}, app.server.status().get("port"), []
+    cases = [n for n in plan_cases.CASES if n in only or "cases" in only or "poor" in only and n in plan_cases.POOR]
+    moves = [n for n in step_cases.CASES if n in only or "moves" in only]
+    if moves:
+        compare(port, moves, out, stop, use, times)
+    for name, way in [(n, w) for _ in range(times) for w in use.get("ways") or [""] for n in cases]:
+        if stop():
+            return
+        lines.append(case(port, name, out, stop, int(use.get("think", -1)), way))
         (out / "summary.md").write_text(f"# Situations for the planner, {json.dumps(use)}\n\n" + "\n\n".join(lines), encoding="utf-8")
     for name in [n for n in plan_story.STORIES if n in only] * times:
         plan_story.play(port, name, out, stop, use, ask, make, KNOWN)

@@ -39,11 +39,16 @@ Example, after "Step 2.2 failed: the converter does not know .heic files, the fr
 """
 
 
-def system(known: str = "") -> str:
-    return ROLE.replace("{kinds}", "\n".join(f"- {k}: {v}" for k, v in KINDS.items())).replace("{cards}", pc.told()) + (f"\nKnown already: {known}\n" if known else "")
+# ways of asking, to be compared (tasks/plan_try.py): "" = as it is
+MORE = {"": "", "rules": """- Poor decisions to look for in every piece of news, also when the step "worked": something is made or installed though it is there already; a program of its own was made for what a known program does; a program is used without its help having been read; one step holds the work of weeks; a fix was made but stands in no workflow. Such a thing is changed now.
+""", "doubt": ""}
 
 
-def shape() -> dict:
+def system(known: str = "", way: str = "") -> str:
+    return ROLE.replace("- Think at most ten", MORE[way] + "- Think at most ten").replace('"wishes": what the user', ('"doubt": the poorest decision you see in the plan or in this news, in one sentence: made or installed though it is there, an own program where a known one exists, help not read, a step far too big, a fix that stands in no workflow. None: "none". What you name here is changed below.\n"wishes": what the user' if way == "doubt" else '"wishes": what the user')).replace("{kinds}", "\n".join(f"- {k}: {v}" for k, v in KINDS.items())).replace("{cards}", pc.told()) + (f"\nKnown already: {known}\n" if known else "")
+
+
+def shape(way: str = "") -> dict:
     line, cards = {"type": "string", "minLength": 3}, {"type": "array", "items": {"anyOf": pc.card_shapes()}, "minItems": 1, "maxItems": 8}
 
     def thing(**has) -> dict:
@@ -51,7 +56,7 @@ def shape() -> dict:
     at = {"type": "string", "pattern": "^[0-9]{1,3}(\\.[0-9]{1,3})?$"}
     ways = [thing(do={"type": "string", "enum": ["add_before", "add_after", "instead", "fill"]}, at=at, why=line, cards=cards), thing(do={"type": "string", "enum": ["again", "drop"]}, at=at, why=line),
             thing(do={"const": "new_goal"}, at=at, why=line, goal={"type": "string", "minLength": 3, "maxLength": 120}, cards=cards)]
-    return thing(means=line, wishes={"type": "array", "items": line, "maxItems": 6}, notes={"type": "array", "items": thing(at=at, note=line), "maxItems": 8}, changes={"type": "array", "items": {"anyOf": ways}, "maxItems": 10})
+    return thing(means=line, **({"doubt": line} if way == "doubt" else {}), wishes={"type": "array", "items": line, "maxItems": 6}, notes={"type": "array", "items": thing(at=at, note=line), "maxItems": 8}, changes={"type": "array", "items": {"anyOf": ways}, "maxItems": 10})
 
 
 TRIES = 4                                             # so often one thing may fail, however its cards are called
@@ -181,7 +186,7 @@ def put_in(plan: dict, said: dict) -> tuple[dict, list[str]]:
 
 
 def shown(said: dict) -> str:
-    out = [f"IT MEANS: {said.get('means')}"] + [f"NEW WISH: {w}" for w in said.get("wishes") or []] + [f"NOTE for {x['at']}: {x['note']}" for x in said.get("notes") or []]
+    out = [f"IT MEANS: {said.get('means')}"] + ([f"DOUBT: {said['doubt']}"] if said.get("doubt") else []) + [f"NEW WISH: {w}" for w in said.get("wishes") or []] + [f"NOTE for {x['at']}: {x['note']}" for x in said.get("notes") or []]
     for c in said.get("changes") or []:
         out.append(f"* {c['do']} at {c['at']}" + (f" \"{c['goal']}\"" if c.get("goal") else "") + f", because {c['why']}")
         out += [f"     {x['card'].upper()}: {pc.words(x)}" + ("  [HE PICKS]" if pc.picks(x) else "") for x in c.get("cards") or []]
