@@ -5,7 +5,7 @@ import logging
 import threading
 import time
 
-from core import appdb, chatstore, home, plan_view, projects, timers, waits
+from core import appdb, chatstore, home, plan_view, project_jobs, projects, timers, waits
 
 log = logging.getLogger("web")
 _seen = [0.0]                                         # when a page asked for news last: then the page sends "go on" itself
@@ -48,6 +48,7 @@ def go(app, chat: str, why: str) -> None:
         try:
             from . import api_timers
             talk = [{"role": m["role"], "content": str(m.get("content") or "")} for m in (old or {}).get("messages") or [] if m.get("role") in ("user", "assistant") and str(m.get("content") or "").strip()]
+            project_jobs.stays(app.base, chat)
             api_timers._ready(app)()
             text = api_timers._work(app)(chat, GO, talk)
             if old:                                   # a chat no page has (a test, a timer): nobody to tell

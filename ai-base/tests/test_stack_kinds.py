@@ -20,6 +20,10 @@ class Kinds(unittest.TestCase):
         self.assertNotIn("report-2.md", said)
         self.assertIn("only a part of it", said)
 
+    def test_how_much_in_words(self):
+        for text, want in (("do a little research on x", (3, 15)), ("research x", (10, 60)), ("do extensive in depth research on x", (25, 120)), ("research x in depth, 40 pages", (40, 120)), ("do some research on deep learning", (10, 60))):
+            self.assertEqual(k.wanted(text, 10, 60), want, text)
+
     def test_the_count(self):
         n = {"id": 4, "what": "research java versions", "log": ["call 1: looked at https://a.b/c", "call 2: looked at https://a.b/c"]}
         self.assertIn("-notes.md", k.how(n))

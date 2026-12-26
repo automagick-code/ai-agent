@@ -159,20 +159,27 @@ class Fit(ChatDesk):
             one = todo.pop()
             logs += one["log"]
             todo += self.s.kids(one)
-        said = stack_kinds.short({**node, "log": logs}, int(self.opt("web.deep_pages")))
+        said = stack_kinds.short({**node, "log": logs}, self.much(node)[0])
         node["told_pages"] = node.get("told_pages") or bool(said)
         return f"{said}\n{self.s.brief()}" if said else ""
 
     def how(self, node: dict) -> str:
         return plan_cards.how(node, self.usual) if self.planner else self.usual(node)
 
+    def much(self, node: dict) -> tuple[int, int]:
+        """Pages and minutes of a research. He said how much in his wish ("a little research"), not in this step of it: it counts here too."""
+        pages, minutes, top = int(self.opt("web.deep_pages")), int(self.opt("web.deep_minutes")), self.s.path(node)[0]
+        own = node is top or stack_kinds.DEEP.search(node["what"]) or stack_kinds.LITTLE.search(node["what"])
+        return (pages, minutes) if own else stack_kinds.wanted(top["what"], pages, minutes)
+
     def usual(self, node: dict) -> str:
-        return stack_kinds.how(node, int(self.opt("web.deep_pages")), int(self.opt("web.deep_minutes")), str(self.opt("web.research")))
+        pages, minutes = self.much(node)
+        return stack_kinds.how(node, pages, minutes, str(self.opt("web.research")))
 
     def late(self, name: str) -> str:
         """Behind the answer of a web tool, once: the time he gives research is over."""
         node = next((n for n in reversed(self.s.path()) if stack_kinds.is_research(n["what"])), None) if name in stack_kinds.WEB and not self.s.over else None
-        return stack_kinds.late(node, int(self.opt("web.deep_minutes"))) if node else ""
+        return stack_kinds.late(node, self.much(node)[1]) if node else ""
 
     # ---------- the tools ----------
     def specs(self, specs: list) -> list:

@@ -96,6 +96,20 @@ class New(base.PlannerInTheChat):
         self.look(), self.look()
         self.assertEqual(self.went[0][0], "c1")
 
+    def test_the_app_goes_on_without_a_page(self):
+        import threading
+        from web import api_timers, api_waits
+        self.say(base.WISH, end("1.1", "a.py"), "Shall I go on?")
+        self.server.script[:] = [end("1.2", "is there"), "Shall I go on?"]
+        api_waits._seen[0] = 0
+        self.app.server.status = lambda: {"port": self.server.server_port, "ctx": self.ctx, "state": "ready"}
+        with mock.patch.object(api_timers, "_ready", lambda app: lambda: None):
+            api_waits.go(self.app, "c1", "it is so")
+            for t in threading.enumerate():
+                if t is not threading.current_thread() and "work" in t.name:
+                    t.join(20)
+        self.assertEqual(self.item("1.2")["stands"], "done")
+
     # ---------- skip and move ----------
     def test_skip_to_a_step(self):
         self.say(base.WISH, end("1.1", "a.py"), "Shall I go on?")

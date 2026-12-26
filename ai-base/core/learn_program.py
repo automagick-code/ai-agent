@@ -20,7 +20,7 @@ How the agent learns to use a program. {program} is its name, {manual} the file 
 2. Read its own help, all of it that matters: the help switch, README and docs in its folder, examples it brings along. Is there a way to use it without its window? Note exact names and switches.
 3. Read the maker's own pages on the web (three to six pages): how to use it from the command line, the usual jobs, the usual errors. Note the addresses.
 4. Try the main things on a SMALL example of your own in this job's folder: the two or three jobs people use it for. Keep each command that worked, word for word, and each that failed with its error.
-5. Write the manual {manual}. First line: "# {program}: what it is for". Second line: "Commands: " and the names of its command files, with commas. Then: where it is and its version; how to start it with and without its window; each job as an exact command with blanks, and what comes out; what goes wrong and what helps; what was not tried; addresses. Only what you saw or tried. About 100 to 300 lines.
+5. Write the manual {manual}. First line: "# {program}: " and in a few words what it is good for. Second line: "Commands: " and every name it is started by, with commas ({program} itself too). Then: where it is and its version; how to start it with and without its window; each job as an exact command with blanks, and what comes out; what goes wrong and what helps; what was not tried; addresses. Only what you saw or tried. About 100 to 300 lines.
 6. Follow the manual on another small example, word by word, as if you knew nothing else. Mend in the manual what did not fit.
 """
 

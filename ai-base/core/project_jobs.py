@@ -56,6 +56,13 @@ def take(base, old: str, new: str) -> None:
     plan_view.save(plan_view.place(base, old), {**v, "moved": new, "open": False, "running": False, "where": "This job goes on in another chat."})
 
 
+def stays(base, chat: str) -> None:
+    """The next message comes from the app and may be the only one it knows: that is no new chat, the job stays (a job was lost that way in a test, 12-25 22:23)."""
+    state = plan_view.load(_state(base, chat), {})
+    if state:
+        plan_view.save(_state(base, chat), {**state, "came": True})
+
+
 def go_on(base, chat: str, said: str) -> bool:
     """"go on" in a chat that has no job, but its project has an open one."""
     id_ = projects._chats(base).get(chat)

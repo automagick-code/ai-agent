@@ -12,7 +12,7 @@ export function openMore(data, send, said, chosen) {
   function draw() {
     const d = data(), me = d.projects.find((p) => p.id === d.now), others = d.projects.filter((p) => p.id !== d.now);
     const only = d.also.filter((id) => !d.uses.includes(id)).map((id) => d.projects.find((p) => p.id === id)?.name).filter(Boolean);
-    box.replaceChildren(h("h3", {}, me ? me.name : "This chat has no project"),
+    box.replaceChildren(...[h("h3", {}, me ? me.name : "This chat has no project"),
       me ? h("p", { class: "muted small" }, me.folder || "No folder", me.test ? " (made in a test run)" : "") : "",
       me?.test ? h("div", {}, h("button", { type: "button", class: "btn small", onclick: () => act({ real: me.id }) }, "Keep for real"),
         h("p", { class: "muted small" }, "Copies it, and the workflows and manuals for all projects, out of the test folder to your real projects.")) : "",
@@ -29,7 +29,7 @@ export function openMore(data, send, said, chosen) {
       me && others.length ? [h("h4", {}, "Merge"), h("p", { class: "muted small" }, `Puts all of ${me.name} into another project: files, workflows, chats and notes. The old folder stays until you delete it.`),
         h("div", { class: "row" }, h("select", { "aria-label": "Into which project", onchange: (e) => { into = e.target.value; } }, h("option", { value: "" }, "Into…"), others.map((p) => h("option", { value: String(p.id), selected: String(p.id) === into }, p.name))),
           h("button", { type: "button", class: "btn small", onclick: () => { const to = others.find((p) => String(p.id) === into); if (to && confirm(`Put ${me.name} into ${to.name}?`)) act({ merge: { from: me.id, into: to.id } }); } }, "Merge"))] : "",
-      line, h("div", { class: "row" }, h("button", { type: "button", class: "btn small primary", onclick: close }, "Close")));
+      line, h("div", { class: "row" }, h("button", { type: "button", class: "btn small primary", onclick: close }, "Close"))].flat(3).filter(Boolean));
   }
   draw();
   document.body.append(box);

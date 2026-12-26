@@ -132,7 +132,7 @@ def is_so(base, e: dict, now: float | None = None) -> tuple[bool, str]:
         return e.get("size") == size, f"{size} bytes"
     if e["kind"] == "command":
         ok, said = command(base, e["command"], e.get("folder") or "")
-        return ok, said[-300:]
+        return ok and said.strip().lower() not in ("false", "0"), said[-300:]      # PowerShell's Test-Path says False and is content with itself
     found = _step(base, e["of"], e["step"])
     if not found:
         return False, "that step is not there any more"

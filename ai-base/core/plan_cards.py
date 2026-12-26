@@ -120,9 +120,12 @@ def picks(card: dict) -> bool:
 
 def words(card: dict) -> str:
     """A card as the text of a step: understood alone, by one who does not see the plan."""
+    more = card.get("blanks") or {}
+    if str(more.get("what") or "").startswith(card["title"].rstrip(".")):      # the same words twice
+        card = {**card, "title": str(more["what"]).rstrip("."), "blanks": {k: v for k, v in more.items() if k != "what"}}
     blanks = "; ".join(f"{k.replace('_', ' ')}: {v}" for k, v in (card.get("blanks") or {}).items() if v and k != "who")
     know = "".join(f" Known already: {k}" for k in card.get("know") or [])
-    return f"{'Research: ' if card['card'] == 'research' else ''}{card['title']}. {blanks}. Complete when: {card['done_when']}{know}"
+    return f"{'Research: ' if card['card'] == 'research' else ''}{card['title']}. {blanks + '. ' if blanks else ''}Complete when: {card['done_when']}{know}"
 
 
 def start(s) -> str:

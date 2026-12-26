@@ -23,8 +23,16 @@ def is_research(what: str) -> bool:
     return bool(RESEARCH.search(str(what)))
 
 
+LITTLE = re.compile(r"\b(?:a (?:little|bit)(?: of)?|some quick|quick(?:ly)?|short|brief(?:ly)?|small|light)\b.{0,20}\bresearch|\bresearch\b.{0,60}\b(?:quickly|briefly|just a little)\b", re.I)
+DEEP = re.compile(r"\b(?:extensive|in[- ]depth|deep|thorough|exhaustive|comprehensive|very detailed)\b.{0,25}\b(?:research|answer|look)|\bresearch\b.{0,60}\b(?:in depth|in-depth|thoroughly|extensively|deeply)\b", re.I)
+
+
 def wanted(what: str, pages: int, minutes: int) -> tuple[int, int]:
-    """He may say in the message itself how much: "read 25 pages", "at most 90 minutes"."""
+    """He may say in the message itself how much: "read 25 pages", "at most 90 minutes"; or in words (12-25 22:15): "a little research" = a third, "in-depth research" = two and a half times as much."""
+    if DEEP.search(str(what)):
+        pages, minutes = round(pages * 2.5), minutes * 2
+    elif LITTLE.search(str(what)):
+        pages, minutes = max(2, round(pages / 3)), max(5, minutes // 4)
     said = lambda word, usual: max(1, min(int(m[1]), 600)) if (m := re.search(rf"\b(\d{{1,3}}) (?:different )?{word}", str(what), re.I)) else usual      # noqa: E731
     return said("pages?", pages), said("min(?:ute)?s?", minutes)
 

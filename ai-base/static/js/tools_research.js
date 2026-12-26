@@ -29,7 +29,7 @@ export function researchTab(redraw, tell, settings) {
     form = { ...form, about: "", more: "" };
     written = null;
   };
-  return [h("p", { class: "muted small" }, "Fill this in and the app writes the request. You can also just say \"do research on …\" in a chat; add \"read 25 pages\" or \"at most 30 minutes\" when you want more or less than usual."),
+  return [h("p", { class: "muted small" }, "Fill this in and the app writes the request. You can also just say \"do research on …\" in a chat; add \"a little\", \"in-depth\", \"read 25 pages\" or \"at most 30 minutes\" when you want more or less than usual."),
     h("div", { class: "perm-card" },
       h("label", { class: "small" }, "What should it find out?"), h("textarea", { rows: 2, class: "note-box", placeholder: "For example: what do the best coding helpers do so that a small model makes fewer mistakes", oninput: change("about") }, form.about),
       h("div", { class: "row" }, h("select", { "aria-label": "For which project", onchange: change("project") }, h("option", { value: "" }, "For no project"),

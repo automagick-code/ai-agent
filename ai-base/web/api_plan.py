@@ -1,7 +1,7 @@
 """The Plan panel beside the chat: shows how the job stands, takes his clicks."""
 from __future__ import annotations
 
-from core import plan_view, waits
+from core import plan_view, turns, waits
 
 
 def plan_get(app, req):
@@ -14,6 +14,9 @@ def plan_get(app, req):
                 i["until"] = until[i["id"]]
                 if plan.get("held") and i["path"]:
                     plan["where"] = f"It waits until {until[i['id']]['says']}. Then it goes on by itself."
+        line = turns.line()
+        if chat in line[1:]:
+            plan["where"] = f"Waiting for its turn: the model works in another chat ({line.index(chat)} before it)."
     return {"plan": plan}
 
 
