@@ -37,6 +37,10 @@ class New(base.PlannerInTheChat):
         many = [("edit_file", {"path": "a.py", "old_text": f"nowhere {n}", "new_text": "x"}) for n in range(40)]
         self.assertLess(len(self.say("blue", *many, "Which one?")), 35)       # not for ever
 
+    def test_go_on_to_a_question_means_choose_yourself(self):
+        self.say(base.WISH, end("1.1", "I am waiting for your answer: which program?"), "I am waiting for your answer: which program?")
+        self.assertIn("leaves the choice to you", str(self.say("go on", "Which one?")))
+
     # ---------- stop here until ----------
     def test_a_step_waits_for_a_file(self):
         self.say(base.WISH, end("1.1", "a.py"), "Shall I go on?")

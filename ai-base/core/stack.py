@@ -152,6 +152,8 @@ class Stack:
             if red and not str(text).strip().endswith("?"):      # a question of his is answered, the step stays red
                 red["hold"] = False
                 self.news = "The user has looked and answered, the work goes on."
+            if GO.match(str(text)) and (self.here.get("pick") or WAITS.search(f"{self.here['what']} {self.words}")):
+                self.news = "The user leaves the choice to you: take what you would recommend, with what is on this PC when that will do, say in one sentence what you took, and go on. Do not ask that again."      # "go on" to a question, and it answered that it will not choose for him (12-26)
             if self.walk and not self.here.get("pick") and not (red and GO.match(str(text))):
                 self.walk.said(str(text).strip())
             self.event(f"he says, at {self.number(self.here)}: {cut(text, 100)}")

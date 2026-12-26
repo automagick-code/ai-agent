@@ -41,6 +41,10 @@ A Windows app in Python (standard library only) with its own web page. It starts
 | Speaking to the model | voice (whisper.cpp on the processor, all on this PC, no sound is kept; the microphone in the chat downloads it on his click into `runtime/voice`) |
 | Rest | notes, timers, projects, project_jobs, sheet, mcp/, chatstore, app, appdb |
 
+## The page
+Left the chats and the model server's numbers (a click opens them large), in the middle the chat, right the project and the plan. The bars between can be dragged and fold to a thin strip. A step of the plan is a thin row; a click opens its card, where all of it can be changed. In a small window the plan is one line over the chat. The button "Testing / Live" under the message box says where files and chats go.
+Files in `static/js`: bars, plan_panel, plan_steps, plan_card, plan_drag, plan_until, project_pick, project_more, api_page, chat, reply, voice.
+
 ## Data
 `config/settings.json` (switches), `model_settings.json` (settings of each model), `chats.json` and `transcripts/` (chats), `thinking/` (what the model thought, for each chat), `stack/` (the steps of each chat), `memory.db` (projects, project sheets, tool cards; the name is older than what is in it), `notes.json`, `timers.json`, `speed.sqlite`, `undo/`, `trash/`, `prompts/` (what was sent).
 

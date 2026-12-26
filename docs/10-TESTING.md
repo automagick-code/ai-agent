@@ -15,6 +15,9 @@ Tools page, tab Bench, or a request file `config/bench_inbox/NNN.json`:
 `use` also takes `without` (tools left out), `check` (false: no checks), `from` (go on with an old run). `status.json` in the same folder shows what runs. Results: `logs/compose/<time>/summary.md`.
 Jobs: twelve (a deep bug in item 5), forty (small items, a trap in 23), trips, shop, score, till, school, dry_ghidra (a pretend program and pretend tools).
 
+## Jobs through the page (the way of the night 12-26)
+Ordinary messages like his, one after the other, with the switch on Testing: files go to `trials/work`, chat and steps to `trials/runs`. Afterwards look at every call that failed or was refused, not only at the end of the job. What was found stands as a test in `tests/test_night_faults.py`. 24 jobs, about 10 minutes each: sorting photos, a log report, conflicting rules, a program that does not exist, a change of mind, a project over two chats, learning a program, a household money program (20 steps, 22 minutes, 21 tests, worked).
+
 ## Rules
 1. Judge a run by the place first, then by what is right.
 2. Read what the model thought, not only the score. Say what was asked, what broke, what was changed, was it lost, why slower.

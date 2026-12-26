@@ -138,6 +138,17 @@ class Going(unittest.TestCase):
         with self.assertRaises(ValueError):
             shell.run("robocopy 16", folder, path=[str(folder)])
 
+    def test_a_drawing_that_is_not_saved_is_not_thrown_away(self):
+        from unittest import mock
+        from core import procs, shell
+        job = {"command": "mspaint", "started": 0, "out": Path("x")}
+        with mock.patch.dict(shell._jobs, {77: job}), mock.patch.object(shell, "_alive", side_effect=[{1: "a"}, {1: "a"}, {1: "a"}, {}]), mock.patch.object(procs, "windows", return_value=["Untitled - Paint"]), mock.patch.object(procs, "stop") as stop:
+            with self.assertRaisesRegex(ValueError, "not saved"):
+                shell.program("stop", 77)
+            stop.assert_not_called()
+            self.assertIn("Stopped", shell.program("stop", 77))
+        self.assertFalse(shell.UNSAVED.match("drawing - Paint"))
+
     def test_a_script_that_moves_his_files_is_the_work(self):
         from core import gates
         gate = gates.Gates(lambda name: "")

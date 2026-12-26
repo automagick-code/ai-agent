@@ -3,6 +3,10 @@ What broke, why, and the rule from it. Newest first. Read before building anythi
 
 | Date | What broke | Why | Rule | Agreed |
 |---|---|---|---|---|
+| 12-26 | A tool was refused every time for two days and nobody saw it | It had a new name the permission list did not know; the model just took another way | Count refusals and failures by tool after each round, not only the results | told |
+| 12-26 | "Waiting for your answer" was written, and the next steps went on | The step was closed with that sentence | A question to him holds the step | told |
+| 12-26 | Three jobs of eight stopped for a choice like a file format | Every "decide" was his | Technical choices are the model's; money, taste, his data and "ask me" are his | told |
+| 12-26 | A second message was held against the first ("build only the questions") | The planner read the first message as law | His newest words count more | told |
 | 12-25 | A side question closed the whole job | The app asked "is all of it there?" and took "no" for the end | An answer without work never closes a job that has open wishes | told |
 | 12-25 | A wish said in the middle was gone when that step closed | It belonged to the step only | What he says goes up and is shown once more at the end | told |
 | 12-25 | Three reports for one research | Every small step got the whole instructions | Instructions belong to the highest step that has them | told |

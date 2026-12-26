@@ -245,6 +245,9 @@ def started(pid: int) -> bool:
     return any(pid in _alive(job) for job in _jobs.values())
 
 
+UNSAVED = re.compile(r"\W*(?:\*|untitled\b|unbenannt\b)", re.I)
+
+
 def program(op: str, number=None, seconds=None) -> Said:
     """The program tool."""
     op = str(op or "list").lower()
@@ -256,6 +259,10 @@ def program(op: str, number=None, seconds=None) -> Said:
     except (KeyError, ValueError):
         raise ValueError("There is no such program. op list shows them.") from None
     if op == "stop":
+        open_ = next((w for w in procs.windows(_alive(job)) if UNSAVED.match(w)), "")
+        if open_ and not job.get("told"):             # 12-26: Paint was stopped with the drawing still in it
+            job["told"] = True
+            raise ValueError(f"Not stopped: its window \"{open_[:60]}\" holds work that is not saved. Save it first, or close the window. Is it really not needed: stop once more.")
         procs.stop(_alive(job))
         time.sleep(0.3)
         left = _alive(job)

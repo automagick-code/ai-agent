@@ -28,6 +28,8 @@ The human way is for watching along and for old programs that can not keep up. I
 ## Results
 Practice window without a model: 13 of 13 in each of the three ways (12-25). Real model filling in a form: 4 of 5 (it took "the red square" for the red X).
 
+Real programs, with the mouse (12-26): Calculator 1234 x 56 right at the first try, 2 minutes. Paint: a rectangle and a line drawn and saved as a picture, 10 minutes; it drew ahead of its steps and began again once. A program with unsaved work is no longer stopped at the first word.
+
 ## Later
 - Teaching: he does a task once, the app keeps which buttons and what was typed (never places on the screen, never passwords), the model makes a working plan with blanks out of it.
 - A button "type my clipboard into the window I click next".
