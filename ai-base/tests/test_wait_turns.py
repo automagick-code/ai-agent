@@ -37,6 +37,12 @@ class New(base.PlannerInTheChat):
         many = [("edit_file", {"path": "a.py", "old_text": f"nowhere {n}", "new_text": "x"}) for n in range(40)]
         self.assertLess(len(self.say("blue", *many, "Which one?")), 35)       # not for ever
 
+    def test_a_question_reported_as_not_found_goes_to_him_not_to_the_planner(self):
+        name, args = end("1.1", "Still blocked, waiting for the user to name a program")
+        said = str(self.say(base.WISH, (name, {**args, "found": "no"}), "Which program?"))
+        self.assertIn("the user picks here", said)
+        self.assertTrue(self.item("1.1")["stands"] in ("open", "waiting"))
+
     def test_go_on_to_a_question_means_choose_yourself(self):
         self.say(base.WISH, end("1.1", "I am waiting for your answer: which program?"), "I am waiting for your answer: which program?")
         self.assertIn("leaves the choice to you", str(self.say("go on", "Which one?")))

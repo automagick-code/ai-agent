@@ -391,7 +391,7 @@ def named(access, folder: Path, name: str) -> str:
             rows.append(f"{short(access, p)}/" if p.is_dir() else f"{short(access, p)}  ({p.stat().st_size:,} bytes)")
         except OSError:
             rows.append(short(access, p))
-    tail = f"\n[{len(out)} found" + (f", the first {SHOWN} shown" if len(out) > SHOWN else "") + ("; stopped early, NOT everything was searched" if stopped else "") + ".]"
+    tail = f"\n[{len(out)} found" + (f", the first {SHOWN} shown" if len(out) > SHOWN else "") + ("; stopped early, NOT everything was searched" if stopped else "") + "." + (f" These names begin in {access.roots[0]}" if any(not Path(r).is_absolute() for r in rows) else "") + "]"
     return ("\n".join(rows) or f'Nothing is called "{name}" under {short(access, folder)}.') + tail
 
 

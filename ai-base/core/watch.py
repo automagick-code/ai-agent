@@ -202,7 +202,7 @@ class Watch:
             names = [textfile.short(self.access, Path(p)) for p in paths[:8]]
             return f"{len(paths)} ({', '.join(names)}{', ...' if len(paths) > 8 else ''})" if paths else "0"
 
-        where = ", ".join(str(a) for a in self.before)
+        where = ", ".join(str(a) for a in self.before) if made or changed or gone or not self.before else "the folders around it"      # a folder's name here was taken for the place it works in (12-26)
         said = f"Files in {where}: created {few(made)}, changed {few(changed)}, deleted {few(gone)}." if where else ""
         if lost:
             said += " Cannot be undone for: " + ", ".join(Path(p).name for p in lost[:6]) + ("..." if len(lost) > 6 else "") + "."

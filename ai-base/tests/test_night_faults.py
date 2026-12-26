@@ -83,7 +83,8 @@ class Answers(unittest.TestCase):
 
     def test_who_waits_for_him_does_not_close_the_step(self):
         from core import stack
-        for said in ("wrote the question to the user asking what to use", "Could not start any program (waiting on user).", "I'm blocked on your reply", "pending the user's decision"):
+        for said in ("wrote the question to the user asking what to use", "Could not start any program (waiting on user).", "I'm blocked on your reply", "pending the user's decision",
+                     "Still blocked on HE's choice. Need HE to name a program"):
             self.assertTrue(stack.WAITS.search(said), said)
         for said in ("User said 'go on', chose option 1", "it waits 3 seconds between two pages", "the program waits for input"):
             self.assertFalse(stack.WAITS.search(said), said)
@@ -155,6 +156,10 @@ class Going(unittest.TestCase):
         many = "\n".join("Move-Item a b" for _ in range(40))
         self.assertEqual(gate.before("write_file", {"path": "sort.ps1", "content": many}, "other"), "")
         self.assertTrue(gate.before("write_file", {"path": "sort.py", "content": "x = 1\n" * 40}, "other"))
+        for wish, held in (("Build a small diary for the command line, a program with tags", False), ("convert these films to mp3", True)):
+            gate = gates.Gates(lambda name: "")
+            gate.wish = wish
+            self.assertEqual(bool(gate.before("write_file", {"path": "a.py", "content": "x = 1\n" * 40}, "other")), held, wish)
 
     def test_powershell_says_it_in_words(self):
         root = Path(tempfile.mkdtemp())
@@ -191,7 +196,9 @@ class Switches(Base):
     def test_a_list_says_of_which_folder(self):
         self.put("in/a.txt")
         self.assertRegex(self.do("list_folder", path=str(self.root / "in")), r"^In .*in: 1\na.txt$")
-        self.assertIn("a.txt", self.do("find_files", name="*", path=str(self.root / "in")))
+        said = self.do("find_files", name="*", path=str(self.root / "in"))
+        self.assertIn("a.txt", said)
+        self.assertIn(f"These names begin in {self.root}", said)
 
     def test_a_file_that_is_not_what_its_name_says(self):
         good, bad = self.put("a.zip"), self.put("b.zip")
