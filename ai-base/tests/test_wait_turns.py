@@ -3,7 +3,7 @@ import unittest
 from datetime import datetime
 from unittest import mock
 
-from core import appdb, home, learn_program, plan_view, project_also, project_shelf, projects, timers, turns, waits
+from core import appdb, home, learn_program, plan_view, project_also, project_shelf, project_tools, projects, timers, turns, waits
 from tests import test_planner as base
 
 end = base.end
@@ -211,6 +211,21 @@ class New(base.PlannerInTheChat):
             self.assertRaises(ValueError, project_also.for_real, self.app.base, id_)
         self.assertTrue((real / "Ghidra" / "docs" / "a.md").is_file() and (real / "_manuals" / "ghidra.md").is_file())
         self.assertEqual(projects.get(id_)["root_path"], str(real / "Ghidra"))
+
+    def test_a_tool_only_in_one_project(self):
+        one, two = self.two()
+        self.agent.update({"keep.trial": False, "tool.web_search": "off"})
+        project_tools.put(self.app.base, one, "web_search", "on")
+        project_tools.put(self.app.base, one, "note", "off")
+        self.assertRaises(ValueError, project_tools.put, self.app.base, one, "note", "maybe")
+        for chat, there in (("c1", True), ("c2", False)):
+            projects.OfChat(self.app.base, chat, None)._keep(one if there else two)
+            first = len(self.server.seen)
+            self.server.script[:] = ["Hello."]
+            from web import api_agent
+            list(api_agent.run(self.app, self.server.server_port, [{"role": "user", "content": "hi"}], None, chat))
+            names = [t["function"]["name"] for t in self.server.seen[first]["tools"]]
+            self.assertEqual(("web_search" in names, "note" in names), (there, not there))
 
     def test_merge(self):
         one, two = self.two()

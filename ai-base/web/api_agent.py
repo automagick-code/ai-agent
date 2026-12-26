@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, cards, chat, checks, context_budget, hands, home, lastsent, learn_program, mcp, notes, permissions, planner, project_also, project_jobs, project_shelf, projects, roles, runlog, runner, sheet, shell, stack_chat, steer,
+from core import (agent_loop, agent_tools, appdb, approvals, cards, chat, checks, context_budget, hands, home, lastsent, learn_program, mcp, notes, permissions, planner, project_also, project_jobs, project_shelf, project_tools, projects, roles, runlog, runner, sheet, shell, stack_chat, steer,
                   summarize, thinking, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 
@@ -48,6 +48,9 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
 def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "", ready: str = "", place: str = ""):
     """Events for one reply. messages: the chat as the browser knows it, his new message last."""
     access, settings = permissions.Access(app, chat_id), app.settings.load()
+    appdb.open_db(app.base)
+    if chat_id:
+        project_tools.apply(app.base, projects._chats(app.base).get(chat_id), access)
     if place:                                         # the project's own folder comes first
         access.roots = [Path(place), *(r for r in access.roots if r != Path(place))]
     access.roots += [f for f in project_also.folders(app.base, chat_id) if f not in access.roots]      # projects he uses beside it

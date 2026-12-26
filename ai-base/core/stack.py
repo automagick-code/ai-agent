@@ -153,6 +153,8 @@ class Stack:
                 self.walk.said(str(text).strip())
             self.event(f"he says, at {self.number(self.here)}: {cut(text, 100)}")
 
+    until = staticmethod(lambda: "")                  # what the app itself waits for at the red step, in words (core/waits.py)
+
     def held(self) -> dict | None:
         """The step he switched to red: it, or one above it. Nothing is done there before he has said something."""
         return next((n for n in self.path() if n.get("hold")), None) if self.here and not self.over else None
@@ -451,7 +453,7 @@ class Stack:
         out = ["YOU ARE HERE: " + " > ".join(f"{self.number(n)} {cut(n['what'], 70)}" for n in way[:-1]) + (" > " if len(way) > 1 else "") + f"step {no}"]
         kids = self.kids(node)
         if self.held():
-            return "\n".join([*out, f"Step {no}: {cut(node['what'], min(4000, most))}", "THIS STEP IS RED: the user wants to look before it begins. Call no tool. Write him in a few plain lines what came out so far and what you would do in this step, and that he says \"go on\"."])
+            return "\n".join([*out, f"Step {no}: {cut(node['what'], min(4000, most))}", "THIS STEP IS RED: the user wants to look before it begins. Call no tool. Write him in a few plain lines what came out so far and what you would do in this step, " + (f"and that it goes on by itself when {self.until()}." if self.until() else "and that he says \"go on\".")])
         if kids:
             out.append(f"You are back at step {no}: {cut(node['what'], min(1500, most))}{self.his(node, min(6000, most))}\nWhat came out below it:\n" + "\n".join(self.lines(node, min(3000, most))))
             if node.get("heard"):                     # only here, at the end: the steps after it do not carry his old words along

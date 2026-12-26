@@ -106,6 +106,7 @@ class Fit(ChatDesk):
         self.opt = desk.opt if desk else options.Options({})
         self.make = lambda: stack.Stack(window=window or 32000, check=self.check if desk else None, keep=self.folder, start=start, down=min(down, start / 2), how=self.how)
         self.s, self.reading, self.loop = self.make(), Reading(), []
+        self.until = lambda: next((w["says"] for i, w in waits.of_chat(self.base, self.id).items() if (h := self.s.held()) and h["id"] == i), "")
         if desk:
             self.hands = {*self.hands, change_where.NAME}      # it asks file by file, so the loop's own gate does not
         self.new_checks, self.opened = lambda: Checks(root or ".", desk, chat) if desk else None, None      # opened: the job the checks were told of last
@@ -343,6 +344,7 @@ class Fit(ChatDesk):
         self.loop, self.extra, self.turn = messages, len(json.dumps(specs)) // 3, 0
         fresh = self.begin(messages) if not self.begun else None
         self.pick_up()
+        self.s.until = self.until
         self.take(messages, fresh)
         if self.chat and self.chat[-1].get("role") == "user" and (told := (learn_program.begin(self.base, self.trial, self.s) or self.planner and self.planner.begin(self.s))):
             self.chat[-1] = {**self.chat[-1], "content": f"{self.chat[-1]['content']}\n\n{told}"}

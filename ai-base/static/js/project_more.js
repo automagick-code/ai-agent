@@ -5,7 +5,7 @@ import { h } from "./api.js";
 export function openMore(data, send, said, chosen) {
   const box = h("dialog", { class: "dialog project-dialog", "aria-label": "Project" }), line = h("div", { class: "small", role: "status" });
   const close = () => { box.close(); box.remove(); };
-  let into = "";
+  let into = "", toolsOpen = false;
   const act = async (body) => { line.textContent = "Working…"; await send(body); line.textContent = said(); draw(); };
   const day = (at) => new Date(at * 1000).toLocaleDateString([], { day: "numeric", month: "short" });
 
@@ -22,6 +22,10 @@ export function openMore(data, send, said, chosen) {
       h("p", { class: "muted small" }, "Their workflows, documents and results are at hand here. For example a Ghidra project, for every project that takes a program apart." + (only.length ? ` Comes along through them: ${only.join(", ")}.` : "")),
       others.length ? others.map((p) => h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: d.uses.includes(p.id),
         onchange: (e) => act({ also: e.target.checked ? [...d.uses, p.id] : d.uses.filter((x) => x !== p.id) }) }), h("span", {}, p.name))) : h("p", { class: "muted small" }, "There are no others yet."),
+      me ? h("details", { open: toolsOpen, ontoggle: (e) => { toolsOpen = e.target.open; } }, h("summary", {}, `Tools in this project${d.tools.some((t) => t.here) ? ` (${d.tools.filter((t) => t.here).length} different here)` : ""}`),
+        h("p", { class: "muted small" }, "Counts from the next new chat of this project. A tool that is off on the Tools page and on here exists only in this project."),
+        d.tools.map((t) => h("label", { class: "project-tool" }, h("span", {}, t.name), h("select", { "aria-label": t.name, onchange: (e) => act({ tool: { name: t.name, state: e.target.value } }) },
+          [["", `as usual (${t.usual})`], ["on", "on"], ["ask", "ask me"], ["off", "off"]].map(([v, x]) => h("option", { value: v, selected: v === t.here }, x)))))) : "",
       me && others.length ? [h("h4", {}, "Merge"), h("p", { class: "muted small" }, `Puts all of ${me.name} into another project: files, workflows, chats and notes. The old folder stays until you delete it.`),
         h("div", { class: "row" }, h("select", { "aria-label": "Into which project", onchange: (e) => { into = e.target.value; } }, h("option", { value: "" }, "Into…"), others.map((p) => h("option", { value: String(p.id), selected: String(p.id) === into }, p.name))),
           h("button", { type: "button", class: "btn small", onclick: () => { const to = others.find((p) => String(p.id) === into); if (to && confirm(`Put ${me.name} into ${to.name}?`)) act({ merge: { from: me.id, into: to.id } }); } }, "Merge"))] : "",

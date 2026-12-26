@@ -3,17 +3,18 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import appdb, home, permissions, planner, project_also, project_jobs, project_shelf, projects, steer
+from core import appdb, cards, home, permissions, planner, project_also, project_jobs, project_shelf, project_tools, projects, steer
 
 
 def _view(app, chat: str) -> dict:
     now, test = projects._chats(app.base).get(chat), home.work(app.base, True)
     return {"projects": [{"id": p["id"], "name": p["name"], "folder": p["root_path"] or "", "test": bool(p["root_path"] and test and test.resolve() in Path(p["root_path"]).resolve().parents)} for p in projects.listing()], "now": now if projects.get(now) else None,
-            "jobs": project_jobs.jobs(app.base, now, chat) if projects.get(now) else [], "kept": [{k: r[k] for k in ("name", "kind", "about", "at")} for r in project_shelf.rows(projects.get(now)["root_path"])] if projects.get(now) else [], "also": project_also.of(app.base, chat), "uses": project_also.own(app.base, chat), "can_make": bool(home.work(app.base)), "own": project_jobs.has_job(app.base, chat)}
+            "jobs": project_jobs.jobs(app.base, now, chat) if projects.get(now) else [], "kept": [{k: r[k] for k in ("name", "kind", "about", "at")} for r in project_shelf.rows(projects.get(now)["root_path"])] if projects.get(now) else [], "also": project_also.of(app.base, chat), "uses": project_also.own(app.base, chat), "tools": [{**t, "here": (mine or {}).get(t["name"], "")} for t in project_tools.names(permissions.Access(app).opt)] if projects.get(now) and (mine := project_tools.of(app.base, now)) is not None else [], "can_make": bool(home.work(app.base)), "own": project_jobs.has_job(app.base, chat)}
 
 
 def get(app, req):
     appdb.open_db(app.base)
+    cards.open_db(app.base)
     return _view(app, str(req["query"].get("chat", ""))[:40])
 
 
@@ -39,6 +40,8 @@ def post(app, req):
             raise ValueError("The model is working. Wait until it is done, then merge.")
         said = project_also.merge(app.base, b["merge"].get("from"), b["merge"].get("into"))
         return {**_view(app, chat), "said": said}
+    elif isinstance(b.get("tool"), dict):
+        project_tools.put(app.base, projects._chats(app.base).get(chat), str(b["tool"].get("name")), b["tool"].get("state") or None)
     elif "real" in b:
         said = project_also.for_real(app.base, b["real"])
         return {**_view(app, chat), "said": said}

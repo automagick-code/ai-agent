@@ -40,17 +40,18 @@ def post(app, req):
 
 def go(app, chat: str, why: str) -> None:
     """The chat goes on: by the page when one is open, else by the app."""
-    if time.time() - _seen[0] < 45:
+    old = next((c for c in chatstore.load(app.base) if c.get("id") == chat), None)
+    if old and time.time() - _seen[0] < 45:
         return timers.tell(app.base, chat, f"The wait is over: {why}.", "It goes on", go=GO)
 
     def work():
         try:
             from . import api_timers
-            old = next((c for c in chatstore.load(app.base) if c.get("id") == chat), {})
-            talk = [{"role": m["role"], "content": str(m.get("content") or "")} for m in old.get("messages") or [] if m.get("role") in ("user", "assistant") and str(m.get("content") or "").strip()]
+            talk = [{"role": m["role"], "content": str(m.get("content") or "")} for m in (old or {}).get("messages") or [] if m.get("role") in ("user", "assistant") and str(m.get("content") or "").strip()]
             api_timers._ready(app)()
             text = api_timers._work(app)(chat, GO, talk)
-            timers.tell(app.base, chat, f"(The wait is over: {why}. It went on by itself.)\n\n{text}", "It went on", said=GO)
+            if old:                                   # a chat no page has (a test, a timer): nobody to tell
+                timers.tell(app.base, chat, f"(The wait is over: {why}. It went on by itself.)\n\n{text}", "It went on", said=GO)
         except Exception as exc:
             log.exception("going on in %s", chat)
             timers.tell(app.base, chat, f"The wait is over: {why}. But it could not go on: {exc}. Write \"go on\".", "It could not go on")
@@ -59,7 +60,8 @@ def go(app, chat: str, why: str) -> None:
 
 def start(app) -> None:
     def tell(chat: str, text: str) -> None:
-        timers.tell(app.base, chat, text, "A step waits")
+        if any(c.get("id") == chat for c in chatstore.load(app.base)):
+            timers.tell(app.base, chat, text, "A step waits")
 
     def loop():
         try:
