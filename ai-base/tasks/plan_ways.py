@@ -63,6 +63,49 @@ def shape(way: str) -> dict:
     return out
 
 
+def first(word, other):
+    """The first line with word comes before the first line with other; both are there."""
+    def test(rows):
+        a = next((n for n, r in enumerate(rows) if re.search(word, r, re.I)), None)
+        b = next((n for n, r in enumerate(rows) if re.search(other, r, re.I)), None)
+        return a is not None and b is not None and a < b
+    return test
+
+
+def many(word, n):
+    return lambda rows: sum(not r.startswith("·") and bool(re.search(word, r, re.I)) for r in rows) >= n
+
+
+# the easy ones above came out right in every way (12-25, 16:57: 37 to 39 of 39), so they show nothing. These are big, vague, or have a trap that a good plan sees beforehand.
+OWN = r"^(?!·)"                                       # only what the model wrote itself
+HARD = {
+    "hard_game": ("take my old game C:\\games\\old\\game.exe apart and rebuild it in python so that it plays exactly the same. my old save files must still open, there are two kinds. never change anything in C:\\games\\old",
+                  {"works on a copy": has(r"copy"), "what it is made with, first": first(r"what kind|made (?:with|of|in)|\.net|native|engine|language|type of", r"python (?:version|game|program)|rebuild|reimplement"), "a program for taking it apart is got ready": has(OWN + r".*(?:decompil|disassembl|ghidra|ilspy|reverse)"),
+                   "its parts are found out before they are built": first(r"parts|functions|systems|modules|map of|overview|structure|inventory", r"CODING|build the|rebuild the|implement the|write the"), "built in parts": lambda rows: many(r"CODING|build|rebuild|implement|port|write .*python|planned when", 3)(rows),
+                   "both kinds of save files": has(r"(?:both|two|each).{0,30}(?:kinds|types|formats|save)|save.{0,40}(?:both|two)"), "each part is compared, not only the end": many(r"compar|same (?:as|input|result)|match", 2), "one part first": has(r"first (?:part|piece|level|screen)|one (?:part|small|level|screen|function)|smallest")}),
+    "hard_faster": ("my program C:\\work\\stats is too slow, make it at least twice as fast, but the results must stay exactly the same",
+                    {"measured before anything is changed": first(r"measur|time (?:it|how)|how long|baseline|profil|benchmark", r"change|optimi[sz]e|rewrite|make it faster|speed up"), "where the time goes": has(r"profil|where (?:the|its|most) time|slowest|bottleneck|hot spot"), "the old results are kept": has(r"(?:save|keep|record|store|capture|note).{0,60}(?:result|output)|reference|golden|baseline (?:output|result)"),
+                     "compared after": order(r"optimi[sz]e|faster|speed|change|rewrite", r"same|identical|compar|equal|match"), "measured again": order(r"measur|time|profil|baseline|benchmark", r"optimi[sz]e|faster|change|rewrite", r"twice|2x|measur|time")}),
+    "hard_move": ("move everything from C:\\work to the new drive E: and make sure all my projects still run from there, then free the space on C:",
+                  {"what is there and is there room": first(r"how (?:much|big|many)|size|space|list|inventory", r"\bcop(?:y|ied)|move"), "copied, not moved": has(r"\bcop(?:y|ies|ied)"), "paths that point to the old place": has(r"path|point to|hard.?coded|reference|shortcut|venv|virtual env"),
+                   "the projects are started there": order(r"cop(?:y|ied)|move", r"(?:start|run|test|open)"), "how they ran before": first(r"(?:which|how).{0,40}(?:run|start)|run(?:s)? (?:now|today|before)|before .*(?:move|cop)|baseline|note how it is now", r"free (?:the|up)|delete|remove"), "deleted last": first(r"(?:projects?|each|all).{0,60}(?:run|start|work)", r"delete|remove|free (?:the|up)")}),
+    "hard_photos": ("i have about 20000 pictures on D: from 4 phones, many are there twice. sort them by year and month, throw out the doubles, and i want to find a picture by what is on it",
+                    {"three wishes": lambda rows: has(r"year|month")(rows) and has(r"double|duplicate|twice")(rows) and has(r"what is on it|content|search|describ|tag")(rows), "looks first": first(r"look|count|list|inventory|see", r"move|sort|delete|remove"), "nothing is lost": has(r"backup|cop(?:y|ies)|recycle|quarantine|set aside|put back|folder for the doubles|own folder|not delete|before .*delet"),
+                      "doubles by content, not by name": has(r"hash|content|same (?:picture|bytes|image)|identical|checksum|look alike|perceptual"), "a few first": has(r"\b(?:a few|one|50|100|10|20|small)\b.{0,50}(?:first|picture|photo|sample|folder)|sample|try it on ONE"), "date from the picture": has(r"exif|taken|date in|metadata"),
+                      "a program for the searching": has(r"clip|digikam|immich|vision|model|tag|program .*(?:search|recogn)|which program")}),
+    "hard_night": ("learn how to render blender files without opening it, then do my 20 scenes in D:\\scenes over night. if one crashes go on with the next and tell me in the morning what worked",
+                   {"finds out or reads the help": has(r"help|documentation|research|find out"), "is blender here": has(r"(?:is|whether|if|look).{0,40}(?:blender|on this pc|installed|here)"), "one scene first": has(r"one (?:scene|file|frame|\.blend|of the)|first scene|single|try it on ONE"), "how long it takes": has(r"how long|time (?:it|per|for)|estimate|enough time|minutes"),
+                    "a crash does not stop it": has(r"crash|fail|error|continue|next"), "it is noted what worked": has(r"log|report|list of|table|which (?:ones )?worked|summary"), "started for the night": has(r"night|timer|schedul|start(?:ed)? (?:it )?(?:at|for)")}),
+    "hard_mcp": ("add an mcp server for ghidra to this app so you can use it yourself, and show me that it works on C:\\work\\small.exe",
+                 {"which ones exist": has(r"research|find out|which .*mcp|look up"), "ghidra is here": has(r"ghidra.{0,60}(?:here|installed|on this pc|ready|version)|(?:whether|if|is).{0,20}ghidra"), "what it needs": has(r"java|python|node|needs|requirement|depend"), "how this app takes a server": has(r"(?:this|the) app.{0,80}(?:mcp|config|setting|add|connect|register)|mcp.{0,40}(?:config|setting|tab)|register|connect"),
+                  "a first small call": has(r"test call|one (?:tool|call|function|question)|list (?:the )?(?:tools|functions)|answers|try"), "shown on small.exe": has(r"small\.exe"), "written down": has(r"write|note|readme|document|workflow")}),
+    "hard_vague": ("i want something that helps me remember what i did on the pc every day",
+                   {"the kind is picked by him or named": has(r"he picks|choose|pick|options|took for granted"), "is there something already": has(r"exist|already|known program|activitywatch|which programs|research"), "small first": has(r"one day|first version|small|today|simple"), "it goes on by itself": has(r"every day|timer|start(?:s)? (?:with|by)|autostart|schedul|background"),
+                    "where the data stays": has(r"local|private|on this pc|only here|file|folder|database"), "he sees it": has(r"show|summary|page|view|report|list")}),
+}
+TESTS.update({n: t for n, (_, t) in HARD.items()})
+
+
 MORE = {
     "fit": """The cards are like pieces of a puzzle. "here" (first of all): what is there before the plan begins: files, programs, his answers, that one can be sure of. Every card also has "needs" (what must be there before it: a program, a file, an answer, knowing how) and "gives" (what is there after it).
 Use the same short name for the same thing. Each need is in "here" or is given by a card before it. A program is given by a get_ready; knowing how a program is used is given by reading its help. The app checks this and sends the plan back when a piece does not fit.

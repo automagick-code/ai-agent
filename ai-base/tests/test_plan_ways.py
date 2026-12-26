@@ -45,7 +45,9 @@ class Ways(unittest.TestCase):
             self.assertTrue(pw.shape(way)["required"])
         self.assertIn("- other:", pw.system("pieces+free", ""))
         self.assertNotIn("other", pc.CARDS)
-        self.assertTrue(set(pw.TESTS) <= set(plan_try.ASKS))
+        self.assertTrue(set(pw.TESTS) - set(pw.HARD) <= set(plan_try.ASKS))
+        for name, (_, tests) in pw.HARD.items():
+            self.assertFalse(any(t(["do it", "done"]) for t in tests.values()), name)
         card = {"card": "other", "title": "feed the cat", "blanks": {"what": "feed it"}, "done_when": "it is fed"}
         self.assertEqual(len(pw.lines("pieces+free", {"goals": [{"goal": "g", "cards": [card]}]})), 1)
 

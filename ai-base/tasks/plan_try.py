@@ -138,7 +138,7 @@ def ways_side_by_side(port: int, names: list, out: Path, stop, use: dict, times:
             return
         t = time.time()
         try:
-            plan, notes = plan_ways.make(call, ASKS[name][0], KNOWN, lambda talk, shape: ask(port, talk, shape, int(use.get("think", 512)), stop))
+            plan, notes = plan_ways.make(call, plan_ways.HARD[name][0] if name in plan_ways.HARD else ASKS[name][0], KNOWN, lambda talk, shape: ask(port, talk, shape, int(use.get("think", 512)), stop))
             answer = {"think": notes}
         except (OSError, ValueError, KeyError) as exc:
             answer, plan = {"think": f"NO ANSWER {type(exc).__name__}: {exc}"}, None
@@ -160,7 +160,7 @@ def ways_side_by_side(port: int, names: list, out: Path, stop, use: dict, times:
 def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -> None:
     use, port, lines = use or {}, app.server.status().get("port"), []
     cases = [n for n in plan_cases.CASES if n in only or "cases" in only or "poor" in only and n in plan_cases.POOR]
-    if plans := [n for n in plan_ways.TESTS if f"way_{n}" in only or "ways" in only]:
+    if plans := [n for n in plan_ways.TESTS if f"way_{n}" in only or "ways" in only or "hard" in only and n in plan_ways.HARD]:
         ways_side_by_side(port, plans, out, stop, use, times)
     moves = [n for n in step_cases.CASES if n in only or "moves" in only]
     if moves:
