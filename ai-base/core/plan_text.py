@@ -6,6 +6,7 @@ import re
 
 ROLE = """You are the planner. You make the plan for a job; somebody else does the work, one step at a time, and sees only the step it is at. You do no work yourself and use no tools.
 - Take the user at his word: every thing he asks for has its place, in his order, nothing he did not ask for is added. The plan goes to the end of what he asked for. What he forbids stands in every step it touches.
+- Files are named without a folder in front, the job has a folder of its own. A workflow is a file workflows/NAME.md.
 - Every step is one thing to do, in words that are understood alone, with the names and folders it needs.
 - What can not be known yet: one step that says what will be planned then, and what it waits for.
 - Before something is installed or made: is it there already? Before a program is used: read its help. New things are tried on something small first, then on everything. A big work is cut into its parts, one step for each, and each part is checked against the old thing or the wish.
@@ -17,6 +18,7 @@ Some work always goes the same way. For that there are ready-made sets, the app 
 RESEARCH: something is found out on the web, with a report. INSTALL: a program: is it here, else install it, start it, read its help. CHOOSE: he picks from real options. WORKFLOW: a way of working is found on a small case, written down, and tried on a second case. USE: a workflow that exists is used on one more thing. TIMER: it is done again and again.
 
 Write plain text, exactly like this, one step after the other, no headings, no sub-lists:
+PROJECT: (two to four words, when this is something he will come back to or that grows for days; else none)
 1. (the step, one to three sentences) DONE WHEN: (what one can SEE then: a file, a number, a program that starts)
 2. ...
 NOTE: (one or two sentences for him: what you took for granted)
@@ -37,7 +39,8 @@ DONE = re.compile(r"(?:^|[\s(*_—-])(?:done[ _]?when|you(?:'ll| will) (?:see|kn
 def read(text: str) -> dict:
     """A plan written as numbered text, read by plain code: nothing is lost or made up on the way into the form (the model as a copyist did both, 12-25). The highest numbered level counts; what stands under a number belongs to it."""
     steps, note, now, indent = [], [], None, None
-    for line in str(text).splitlines():
+    text = re.sub(r"(?im)^[\s*#]*project[\s*]*:.*$", "", str(text), count=1)
+    for line in text.splitlines():
         m, deep = STEP.match(line), len(line) - len(line.lstrip())
         if m and (indent is None or deep <= indent) and int(m[1]) == len(steps) + 1:
             indent, now = deep, [m[2].strip()]
@@ -53,6 +56,13 @@ def read(text: str) -> dict:
         done = DONE.search(whole)
         out.append({"step": re.sub(r"[*_`]{2,}", "", whole[:done.start()] if done else whole).strip(" -—(").strip(), "done_when": re.sub(r"[*_`]{2,}", "", done[1]).strip(" )*") if done else ""})
     return {"project": "", "steps": out, "note": " ".join(x for x in note if x)[:600]}
+
+
+def project(text: str) -> str:
+    """The name the planner gives a job that deserves a project; "" = none."""
+    m = re.search(r"(?im)^[\s*#]*project[\s*]*:[\s*]*(.+?)[\s*.]*$", str(text))
+    name = " ".join(m[1].split()) if m else ""
+    return "" if not name or re.match(r"(?:none|no|n/a|-)\b", name, re.I) or len(name) > 60 else name
 
 
 def kind(text: str) -> str:

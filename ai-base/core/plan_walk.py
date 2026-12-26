@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from . import plan_cards as pc
 from . import plan_change as change
+from . import plan_parts
 from . import stack as st
 
 TO = {"": st.WAITING, "open": st.OPEN, "done": st.DONE, "not done": st.MISSED, "dropped": st.SKIPPED}
@@ -11,20 +12,22 @@ BACK = {v: k for k, v in TO.items()}
 
 
 class Walk:
-    def __init__(self, s, plan: dict, ask, known: str = "", gates=None) -> None:
+    def __init__(self, s, plan: dict, ask, known: str = "", gates=None, small: bool = False) -> None:
+        self.small = small                            # small steps put in by the app (core/plan_parts.py)
         self.gates = gates                            # core/gates.py, asked by the caller before each tool
         self.s, self.plan, self.ask, self.known, self.looked, self.calls = s, plan, ask, known, False, 0
         self.top = s.here["id"]
         s.here.update(planned=True, rules=list(plan.get("rules") or []))
         s.walk = self
         self.sync()
-        s.go_to(s.open_under(s.get(self.top)))
+        self.enter(s.open_under(s.get(self.top)))
 
     @classmethod
-    def back(cls, s, kept: dict, ask, known: str = "", gates=None):
+    def back(cls, s, kept: dict, ask, known: str = "", gates=None, small: bool = False):
         """After a restart: the tree is there already, the plan is laid beside it again."""
         w = cls.__new__(cls)
         w.s, w.plan, w.ask, w.known, w.gates, w.looked, w.calls, w.top = s, kept["plan"], ask, known, gates, bool(kept.get("looked")), int(kept.get("calls") or 0), kept["top"]
+        w.small = small
         if s.get(w.top) is None:
             return None
         s.walk = w
@@ -84,6 +87,12 @@ class Walk:
                         return f"{n}.{m}", c
         return None
 
+    def kind(self, node: dict | None) -> str:
+        """What kind of step it is: that of the card, or of what the app put in between."""
+        put = next((n for n in reversed(self.s.path(node) if node else []) if n.get("put_in")), None)
+        at = self.card(node)
+        return put["card"] if put else at[1]["card"] if at else ""
+
     # ---------- the six moments ----------
     def tell(self, happened: str) -> dict | None:
         self.read()
@@ -102,8 +111,9 @@ class Walk:
 
     def finished(self, node: dict) -> None:
         """A card was closed by the worker, the app's checks were fine."""
-        at, more = self.card(node), self.gates.closing() if self.gates else ""
+        at = self.card(node)
         if at and at[1]["node"] == node["id"] and node["state"] in (st.DONE, st.SKIPPED):
+            more = self.gates.closing() if self.gates else ""
             if more:                                  # what was mended on the way is not left to the worker's memory
                 node["result"] = f"{node['result']} {more}"
             self.tell(f"Step {at[0]} is finished{'' if node['state'] == st.DONE else ', it was not needed'}. Result: {node['result']}")
@@ -111,7 +121,7 @@ class Walk:
     def failed(self, node: dict, why: str) -> str:
         """A step does not work after the worker's own tries. "" = the worker goes on as usual, else what it is told."""
         at = self.card(node)
-        if not at or at[1]["node"] != node["id"] and not (node["opened_by"] == "check" and at[1]["node"] == node["parent"]):
+        if not at or at[1]["node"] != node["id"] and not ((node["opened_by"] == "check" or node.get("part")) and at[1]["node"] in [n["id"] for n in self.s.path(node)[-3:]]):
             return ""                                 # a piece the worker made itself: that is its own business
         number, card = at
         card.setdefault("tried", []).append(st.cut(" ".join(why.split()), 300))
@@ -123,14 +133,14 @@ class Walk:
         now = self.s.get(card["node"])
         if not over and not (said and said["changes"]) and now["state"] == st.OPEN:
             return ""
-        self.s.go_to(self.s.open_under(self.s.get(self.top))) if self.waiting() else None
+        self.enter(self.s.open_under(self.s.get(self.top))) if self.waiting() else None
         return f"Noted: that way does not work. The plan was changed: {said['means'] if said else 'this step is given up.'}\n{self.s.brief() if self.waiting() else self.after(None)}"
 
     def said(self, text: str) -> None:
         """He said something in the middle: the planner looks whether it changes the plan. The worker sees his words too and answers him."""
         said = self.tell(f"The user says: \"{text}\"")
         if said and said["changes"] and self.s.here["state"] not in (st.WAITING, st.OPEN) and self.waiting():
-            self.s.go_to(self.s.open_under(self.s.get(self.top)))
+            self.enter(self.s.open_under(self.s.get(self.top)))
 
     def waiting(self) -> bool:
         return any(k["state"] in (st.WAITING, st.OPEN) for k in self.s.kids(self.s.get(self.top)))
@@ -138,6 +148,18 @@ class Walk:
     def after(self, node: dict | None) -> str:
         """A step of the plan is closed: the next place, in the order of the plan. Goals are closed by the app, nobody has to say it twice."""
         s, top = self.s, self.s.get(self.top)
+        if node and node.get("part"):                 # the next small one; the last one closes what they belong to
+            up = s.get(node["parent"])
+            nxt = next((k for k in s.kids(up) if k["state"] in (st.WAITING, st.OPEN)), None)
+            if nxt:
+                s.go_to(nxt)
+                return s.brief()
+            done = [k for k in s.kids(up) if k["state"] == st.DONE and k["result"]]
+            s.shut(up, st.DONE if done else st.SKIPPED, st.cut(" ".join(k["result"] for k in done), st.RESULT) or "not needed")
+            if up.get("put_in"):                      # it was put in between: back to where he was
+                s.go_to(s.get(up["parent"]))
+                return s.brief()
+            self.finished(up)
         while True:
             for g in s.kids(top):
                 cards = s.kids(g)
@@ -161,8 +183,29 @@ class Walk:
                         continue
             if self.sized(s.open_under(nxt)):
                 continue                              # it was cut into parts: the first of them is looked at now
-            s.go_to(s.open_under(nxt))
+            self.enter(s.open_under(nxt))
             return s.brief()
+
+    def enter(self, node: dict) -> None:
+        """To a step; when it is one that always goes the same way, its small steps are put in first."""
+        at = self.card(node)
+        if self.small and at and at[1]["node"] == node["id"] and not node.get("parted") and not self.s.kids(node):
+            node["parted"] = True
+            node = self.put_parts(node, plan_parts.parts(node.get("card") or "", node["what"])) or node
+        self.s.go_to(node)
+
+    def put_parts(self, node: dict, words: list) -> dict | None:
+        made = [self.s.add(node["id"], w, "app", part=True) for w in words]
+        if made:
+            node["parted"] = True
+            self.s.event(f"THE APP put {len(made)} small steps under {self.s.number(node)}")
+        return made[0] if made else None
+
+    def between(self, what: str, kind: str) -> str:
+        """The worker is about to do something that has steps of its own (an install on the way): they are put in here, then it goes back."""
+        up = self.s.add(self.s.here["id"], what, "app", put_in=True, card=kind)
+        self.s.go_to(self.put_parts(up, plan_parts.parts(kind, what)))
+        return self.s.brief()
 
     def sized(self, node: dict) -> bool:
         """The planner leaves a giant step standing when it only gets news (4 of 6 times, 12-25); asked for the size alone it cut it every time and left small ones alone. True = the plan is another one now."""

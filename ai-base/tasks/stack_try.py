@@ -120,7 +120,9 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
         plan, _ = (plan_try.make_text if use.get("planner", "text") == "text" else plan_try.make)(port, job["say"], stop, think=int(use.get("think") or -1), log=log)
         ask = lambda system, text, shape: json.loads(plan_try.ask(port, [{"role": "system", "content": system}, {"role": "user", "content": text}], shape, 512, stop)["text"])      # noqa: E731
         gate = gates.Gates(lambda n: shutil.which(n) or (f"it was installed in this job ({n})" if fake and n in fake.has else "")) if use.get("gates", True) else None
-        plan_walk.Walk(s, plan, ask, plan_try.KNOWN, gate)
+        plan_walk.Walk(s, plan, ask, plan_try.KNOWN, gate, use.get("parts", True))
+        if gate:
+            gate.put_in = use.get("parts", True)
         r["plan"] = plan_cards.shown(plan)
         chat[-1]["content"] += f"\n\n{plan_cards.start(s)}"
     coming, said_all, opened = list(job.get("between", ())), [], None
@@ -153,8 +155,9 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
                 opened = s.at
                 check.begin(s.here)
             return got
-        card = s.walk.card(s.here) if s.walk and s.here else None
-        if gate and (stop_it := gate.before(name_, args, card[1]["card"] if card else "")):
+        if gate and (stop_it := gate.before(name_, args, s.walk.kind(s.here))):
+            if stop_it.startswith("STEPS: "):
+                stop_it = "NOT RUN yet. The app put its small steps in first, then you come back here.\n" + s.walk.between(f"Get {stop_it[7:]} ready", "get_ready")
             s.event(f"GATE: {stop_it[:160]}")
             return stop_it
         note, want = c, str(args.pop("want", "") or "")

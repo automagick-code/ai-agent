@@ -19,7 +19,7 @@ CARDS = {
     "run": {"when": "something that exists already is done with files, programs or the PC: convert, sort, rename, take apart, set up", "blanks": {"what": "what is done", "on": "which files or things", "with": "which program, if known"},
             "steps": ["note how it is now, so that it can be put back", "try it on ONE and look at the result", "then on all the others", "check the count and a few results"]},
     "workflow": {"when": "a way of working is to be found once and used again and again", "blanks": {"for": "which kind of job", "example": "a small real case to try it on"},
-                 "steps": ["do the small case by hand, step by step, and note each step that worked", "write the steps down as a plan with blanks", "run that plan once on another small case", "mend what did not fit"]},
+                 "steps": ["do the small case by hand, step by step, and note each step that worked", "write the steps down in workflows/NAME.md: what it is for, what it needs, the exact commands with blanks, what to do when it fails", "run that plan once on another small case", "mend what did not fit"]},
     "use": {"when": "a workflow that is there already is used on one more thing", "blanks": {"workflow": "its name", "on": "the thing it is used on"},
             "steps": ["go through the workflow in its order, one step after the other", "a step does not fit this thing: mend it, and note what was different", "at the end: what came out, and what the workflow should learn from it"]},
     "other": {"when": "none of the others fits: said in your own words", "blanks": {"what": "what is done, understood alone"}, "steps": ["look what is there already", "do it, small things first", "look at the result yourself"]},
@@ -133,7 +133,7 @@ def start(s) -> str:
 def how(node: dict, usual) -> str:
     """What the app says about a step of a plan; every other step gets the usual (core/stack_kinds.py)."""
     card = node.get("card")
-    if node.get("planned") or card == "goal":
+    if node.get("planned") or node.get("parted") or card == "goal":
         return ""                                     # his whole wish may say "research": that is a card now, not the way for every step
     if card == "later":
         return f"This part was left open until now ({node.get('waits_for')}). Look at what came out before it. It takes several things: add_steps, in their order, up to the point where the user has what he asked for. It takes one thing: just do it."

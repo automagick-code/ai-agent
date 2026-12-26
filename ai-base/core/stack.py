@@ -243,7 +243,7 @@ class Stack:
     def move_on(self, node: dict) -> str:
         """The next one beside it, else those that were not done once more, else up."""
         up = self.get(node["parent"])
-        if self.walk and up and node.get("card"):
+        if self.walk and up and (node.get("card") or node.get("part")):
             return self.walk.after(node)
         if not up and self.other():
             self.go_to(self.open_under(self.other()))

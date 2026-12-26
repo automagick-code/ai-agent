@@ -26,8 +26,28 @@ def _plain(app, port: int, messages: list, max_tokens: int | None, ctx: int | No
 
 
 def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = ""):
+    """What comes before the work: is it a project (his word, or the planner asks him), the plan of a test run, and "keep it" for a workflow."""
+    job = str(messages[-1].get("content", "")) if messages and messages[-1].get("role") == "user" else ""
+    access = permissions.Access(app, chat_id)
+    if not chat_id or not job or not home.work(app.base, access.trial):
+        return _run(app, port, messages, max_tokens, chat_id)
+
+    def whole():
+        appdb.open_db(app.base)
+        ready = yield from planner.begin_with(app, port, access, chat_id, job)
+        place = planner.root_of(app.base, chat_id, access)
+        done = planner.keep(app.base, place, access.trial, job)
+        told = [*messages[:-1], dict(messages[-1], content=f"{job}\n\n(The app has done it already: {done} Just tell him so.)")] if done else messages
+        yield from _run(app, port, told, max_tokens, chat_id, ready, place)
+
+    return whole()
+
+
+def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "", ready: str = "", place: str = ""):
     """Events for one reply. messages: the chat as the browser knows it, his new message last."""
     access, settings = permissions.Access(app, chat_id), app.settings.load()
+    if place:                                         # the project's own folder comes first
+        access.roots = [Path(place), *(r for r in access.roots if r != Path(place))]
     hands.port_of[0] = port
     ctx = usage.context_size(port) or app.server.status().get("ctx")
     specs = agent_tools.specs(access.modes, access.opt) + mcp.for_chat(access)      # with the tools of the MCP servers that are on
@@ -55,7 +75,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     desk = runner.Runner(app.base, access, changes, project=project.number, folder=project.folder, calls=sum(m.get("role") == "tool" for m in messages))
     desk.checker = checker = checks.Checker(app.base, access, project.folder() or None, on=permissions.check_edits(settings))
     fit = stack_chat.Fit(app.base, chat_id, ctx or 32000, _part(settings, "trim_at", 70, 30, 95), root=str(access.roots[0]), desk=desk, project=project.number,
-                         planner=planner.Planner(port, str(access.roots[0])) if access.trial else None)
+                         planner=planner.Planner(port, str(access.roots[0]), shared=planner.shared(app.base, True), small=bool(access.opt("plan.parts")), ready=ready) if access.trial else None)
     specs = fit.specs(cards.describe(specs, project.number()))
 
     def tool(name: str, args: dict) -> str:
@@ -98,6 +118,9 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
                 yield ev
                 if ev.get("type") == "tool" and ev.get("name") in agent_loop.CHANGES | {"run_command", "tool", "undo"} and changes.event():
                     yield changes.event()
+            if fit.planner and (more := fit.planner.offer(fit.s)):
+                said += more
+                yield {"type": "content", "text": more}
         finally:
             thought.flush()
             steer.close(chat_id, inbox)

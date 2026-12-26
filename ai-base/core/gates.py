@@ -29,7 +29,9 @@ def wanted(command: str) -> list[str]:
 class Gates:
     """here(name) -> where it stands on this PC, or "". One for each whole job."""
 
+
     def __init__(self, here) -> None:
+        self.put_in = False                           # True: an install on the way gets its small steps (core/plan_walk.py between)
         self.here, self.told, self.looked, self.bad, self.fixes = here, set(), False, {}, []
 
     def before(self, name: str, args: dict, card: str = "") -> str:
@@ -42,6 +44,9 @@ class Gates:
             if place:
                 self.told.add(("install", what))
                 return f"NOT RUN: {what} is on this PC already: {place}. Use that one: read its help first. Is it really not good enough (say why), then run the same command again."
+        if wanted(command) and card != "get_ready" and ("steps", command) not in self.told and self.put_in:
+            self.told.add(("steps", command))
+            return f"STEPS: {wanted(command)[0]}"
         text = str(args.get("content") or "")
         if name == "write_file" and CODE.search(str(args.get("path") or "")) and text.count("\n") >= LONG and card not in ("coding", "workflow") and not self.looked and ("own", "") not in self.told:
             self.told.add(("own", ""))

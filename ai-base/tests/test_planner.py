@@ -3,7 +3,7 @@ import json
 import unittest
 from unittest import mock
 
-from core import appdb, planner, projects
+from core import appdb, approvals, home, planner, projects
 from tests import test_stack_chat as base
 
 WISH = "look what is in the folder, then write a small report about it, and then make a plan for later"
@@ -21,7 +21,8 @@ def nothing(**more):
 class PlannerInTheChat(base.Chat):
     def setUp(self):
         super().setUp()
-        self.agent["keep.trial"], self.asked, self.answers = True, [], {}
+        self.agent.update({"keep.trial": True, "plan.parts": False})      # the small steps: tests/test_plan_parts.py
+        self.asked, self.answers = [], {}
 
         def ask(port, system, text, shape=None, think=0, stop=None):
             self.asked.append(text)
@@ -63,6 +64,38 @@ class PlannerInTheChat(base.Chat):
         self.assertIsNone(projects.of_path(work / "x.py"))
         projects.find_or_make("shop", str(work / "shop"))
         self.assertEqual(projects.of_path(work / "shop" / "x.py")["name"], "shop")
+
+    def big(self, answer=None):
+        """A job the planner calls a project; answer: what he clicks."""
+        work = self.root.parent / "jobs"
+        self.enterContext(mock.patch.object(home, "work", lambda base, trial=False: work))
+        self.enterContext(mock.patch(f"{__name__}.PLAN", "PROJECT: Folder Notes\n" + PLAN))
+
+        def click(ev):
+            if ev["type"] == "approve":
+                self.questions = [*getattr(self, "questions", []), ev["summary"]]
+                approvals.answer(ev["id"], answer)
+        self.say(WISH, ("write_file", {"path": "a.txt", "content": "x"}), "Shall I go on?", at=click)
+        return work
+
+    def test_a_big_job_becomes_a_project_when_he_says_yes(self):
+        work = self.big(True)
+        self.assertEqual(self.questions, ['Make this a project called "Folder Notes"?'])
+        self.assertTrue((work / "Folder-Notes" / "a.txt").is_file())
+        self.assertEqual(sum("THE PLAN AS IT STANDS" not in a for a in self.asked), 1)      # the plan was asked for once
+        self.say("yes go on", ("write_file", {"path": "b.txt", "content": "x"}), "Shall I go on?")
+        self.assertTrue((work / "Folder-Notes" / "b.txt").is_file())
+
+    def test_he_says_no_to_a_project(self):
+        self.assertTrue((self.big(False) / "a.txt").is_file())
+
+    def test_he_names_the_project_himself(self):
+        self.agent["keep.trial"] = False              # in a real run too, nobody is asked
+        work = self.root.parent / "jobs"
+        self.enterContext(mock.patch.object(home, "work", lambda base, trial=False: work))
+        self.say("new project called Songs, write a.txt", ("write_file", {"path": "a.txt", "content": "x"}), "Done.")
+        self.assertTrue((work / "Songs" / "a.txt").is_file())
+        self.assertEqual(self.asked, [])
 
     def test_what_needs_no_plan(self):
         self.say("what is the capital of peru, and what is its plan for the river?", "Lima.")

@@ -9,11 +9,16 @@ import shutil
 import urllib.request
 from pathlib import Path
 
-from . import gates, live, plan_cards, plan_text, plan_walk, stack
+from . import approvals, gates, home, live, plan_cards, plan_text, plan_view, plan_walk, projects, stack
 
 THINK, MOST = 512, 12000
 WORD = re.compile(r"\bplan(?:s|ne|ned|ning)?\b|\bstep[- ]by[- ]step\b|\bworkflow\b", re.I)
 PARTS = re.compile(r"[,;\n]|\.\s|\b(?:and then|then|after that|afterwards|and also|and)\b", re.I)
+SAID_NEW = re.compile(r"\b(?:(?:a |the )?new project|(?:make|turn) (?:this|it) (?:into )?(?:a|its own) (?:new )?project|(?:make|create|start|begin) a (?:new )?project)\b", re.I)
+NAMED = re.compile(r"\s*(?:(?:called|named|with the name)\s+|:\s*|(?=[\"'\u201c]))[\"'\u201c]?(\w[\w .-]{0,38}?)(?=[\"'\u201d,;:!?\n]|\.(?:\s|$)|\s*$|\s(?:and|to|that|where|with|in|for|which|then)\b)", re.I)
+SAID_IN = re.compile(r"\b(?:in|for|to|use|open|on) (?:the |my )?project [\"'\u201c]?([\w][\w .-]{1,38})", re.I)
+KEEP = re.compile(r"^\W*(?:yes\W+|ok(?:ay)?\W+|please\W+)*(?:keep|save) (?:it|this|that|the workflow|this workflow|the workflows|them)\b.{0,60}$", re.I | re.S)
+SHARED = "_workflows"
 HERE = ("C:/Tools", os.environ.get("ProgramFiles", "C:/Program Files"), os.environ.get("LOCALAPPDATA", "") + "/Programs")
 
 
@@ -58,13 +63,103 @@ def here(name: str) -> str:
     return ""
 
 
+def flows(root, shared) -> str:
+    """The workflows that are there, for the planner: their names and what they are for."""
+    out = []
+    for folder in (Path(root or ".") / "workflows", Path(shared) if shared else None):
+        for p in sorted(folder.glob("*.md")) if folder and folder.is_dir() else ():
+            try:
+                first = next((x.strip("# ").strip() for x in p.read_text(encoding="utf-8", errors="replace").splitlines() if x.strip("# ").strip()), "")
+            except OSError:
+                continue
+            out.append(f"- {p}: {first[:120]}")
+    return "\nWorkflows that are there already (USE them, do not work them out again):\n" + "\n".join(out[:30]) if out else ""
+
+
+def folder_for(base, name: str, chat: str, trial: bool) -> str:
+    """The project of this name with its folder; the chat belongs to it from now on."""
+    known = next((p for p in projects.listing() if p["name"].lower() == name.lower()), None)
+    folder = known["root_path"] if known and known["root_path"] else home.project(base, name, trial)
+    if not folder:
+        return ""
+    id_ = projects.find_or_make(name, str(folder))
+    projects.OfChat(base, chat, None)._keep(id_)
+    return str(folder)
+
+
+def said_new(text: str) -> tuple[bool, str]:
+    """He says that it is a new project, and its name when he gives one."""
+    m = SAID_NEW.search(text)
+    name = NAMED.match(text, m.end()) if m else None
+    return bool(m), name[1].strip() if name else ""
+
+
+def begin_with(app, port: int, access, chat: str, job: str):
+    """Before the work begins, a generator: is it a project, his or one the planner thinks of, and what is the plan? Returns the plan's text or ""."""
+    kept = plan_view.load(plan_view.folder(app.base, chat).with_name(f"{plan_view.folder(app.base, chat).name}.state.json"), {}).get("stack") or {}
+    if kept.get("nodes") and not kept.get("over") or projects.get(projects._chats(app.base).get(chat)):
+        return ""                                     # a job is open, or the chat has its project
+    (new, called), old = said_new(job), SAID_IN.search(job)
+    if old and (p := max((p for p in projects.listing() if old[1].lower().startswith(p["name"].lower())), key=lambda p: len(p["name"]), default=None)):
+        projects.OfChat(app.base, chat, None)._keep(p["id"])
+        return ""
+    if called:                                        # he said it: nobody asks
+        folder_for(app.base, called, chat, access.trial)
+        return ""
+    if not access.trial or not (new or wanted(job)):  # the planner itself: only in a test run
+        return ""
+    try:
+        got = yield from live.call("Making a plan", ask, port, plan_text.system(f"The PC runs {'Windows' if os.name == 'nt' else 'Linux'}. The worker can read and write files, run commands and Python, search and read the web, and has a clock for timers."
+                                                                               + flows(access.roots[0], shared(app.base, access.trial))), job)
+    except (OSError, ValueError):
+        return ""
+    name, way = plan_text.project(got["text"]), access.opt("plan.project")
+    if new and not name:
+        name = " ".join(job.split()[:4])
+    if name and (new or way == "make"):
+        folder_for(app.base, name, chat, access.trial)
+    elif name and way == "ask":
+        yes = yield from approvals.wait({"summary": f"Make this a project called \"{name}\"?", "detail": f"It gets a folder of its own ({home.work(app.base, access.trial)}{os.sep}{name}), and its files and workflows stay together there.\n"
+                                         "Deny: the job is done without a project. You can always say \"new project called ...\" yourself.", "wait": 120})
+        if yes is True:
+            folder_for(app.base, name, chat, access.trial)
+    return got["text"]
+
+
+def shared(base, trial: bool):
+    place = home.work(base, trial)
+    return place / SHARED if place else None
+
+
+def root_of(base, chat: str, access) -> str:
+    """The folder a chat works in: that of its project, when it is one of the agent's own (not a folder of his somewhere else)."""
+    folder, place = (projects.get(projects._chats(base).get(chat)) or {}).get("root_path"), home.work(base, access.trial)
+    ok = folder and place and place.resolve() in Path(folder).resolve().parents and Path(folder).is_dir()
+    return str(Path(folder).resolve() if ok else access.roots[0])
+
+
+def keep(base, root, trial: bool, job: str) -> str:
+    """"keep it", said after a job: its workflows count for every project from now on. "" = he meant something else."""
+    source, there = Path(root) / "workflows", shared(base, trial)
+    if not KEEP.match(job) or not there or not source.is_dir():
+        return ""
+    done = []
+    for p in sorted(source.glob("*.md")):
+        there.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(p, there / p.name)
+        done.append(p.name)
+    return f"Kept for all projects: {', '.join(done)} (in {there})." if done else ""
+
+
 class Planner:
     """One for each chat. port: of the loaded model."""
 
-    def __init__(self, port: int, root: str, keep=None) -> None:
-        self.port, self.root, self.keep = port, root, keep
+    def __init__(self, port: int, root: str, keep=None, shared=None, small: bool = True, ready: str = "") -> None:
+        """shared: the folder of the workflows that count for every project. ready: the plan's text, when it was asked for before the work began (begin_with)."""
+        self.port, self.root, self.keep, self.shared, self.small, self.ready = port, root, keep, Path(shared) if shared else None, small, ready
         self.gates = gates.Gates(here)
-        self.known = f"The PC runs {'Windows' if os.name == 'nt' else 'Linux'}. The worker can read and write files, run commands and Python, search and read the web, and has a clock for timers. Files of this job go to {root}."
+        self.gates.put_in = small
+        self.known = f"The PC runs {'Windows' if os.name == 'nt' else 'Linux'}. The worker can read and write files, run commands and Python, search and read the web, and has a clock for timers. The job has a folder of its own.{flows(root, shared)}"
 
     def _ask(self, system: str, text: str, shape: dict) -> dict:
         live.say("Looking whether the plan still fits")
@@ -85,12 +180,13 @@ class Planner:
     def begin(self, s) -> str:
         """A new wish of his: "" = it goes without a plan, else what is written under his message for the worker."""
         node = s.here
-        if s.walk or s.over or not node or node["parent"] or s.kids(node) or node.get("asked_plan") or not wanted(node["what"]):
+        if s.walk or s.over or not node or node["parent"] or s.kids(node) or node.get("asked_plan") or not (self.ready or wanted(node["what"])):
             return ""
         node["asked_plan"] = True
         live.say("Making a plan")
         try:
-            got = ask(self.port, plan_text.system(self.known), node["what"])
+            got = {"text": self.ready, "think": "(asked before the work began)"} if self.ready else ask(self.port, plan_text.system(self.known), node["what"])
+            self.ready = ""
         except (OSError, ValueError) as exc:          # no plan is no reason not to work
             s.event(f"PLANNER: no plan ({type(exc).__name__}: {exc})")
             return ""
@@ -100,18 +196,21 @@ class Planner:
         plan = plan_text.plan(got["text"], node["what"])
         if sum(len(g["cards"]) for g in plan["goals"]) < 2:
             return ""                                 # NO PLAN, or one step: the job itself
-        plan_walk.Walk(s, plan, self._ask, self.known, self.gates)
+        plan_walk.Walk(s, plan, self._ask, self.known, self.gates, self.small)
         return plan_cards.start(s)
 
     def again(self, s, kept: dict | None) -> None:
         """The app was started again: the plan goes on where it stood."""
         if kept and s.nodes:
-            plan_walk.Walk.back(s, kept, self._ask, self.known, self.gates)
+            plan_walk.Walk.back(s, kept, self._ask, self.known, self.gates, self.small)
 
     # ---------- the gates ----------
     def before(self, s, name: str, args: dict) -> str:
-        at = s.walk.card(s.here) if s.walk and s.here else None
-        said = self.gates.before(name, args, at[1]["card"] if at else "") if s.walk else ""
+        said = self.gates.before(name, args, s.walk.kind(s.here)) if s.walk else ""
+        if said.startswith("STEPS: "):                # an install on the way: is it here, install, read its help
+            what = said[7:]
+            s.event(f"GATE: small steps for {what}")
+            return f"NOT RUN yet. The app put its small steps in first, then you come back here.\n{s.walk.between(f'Get {what} ready', 'get_ready')}"
         if said:
             s.event(f"GATE: {stack.cut(said, 200)}")
         return said
@@ -127,3 +226,13 @@ class Planner:
             said, fixes[-1] = fixes[-1], "(told) " + fixes[-1]
             return f"\n[That worked after it had failed. Does it belong to a workflow (workflows/{', '.join(flows)})? Then write it in there now, before anything else: {said}]"
         return ""
+
+    def offer(self, s) -> str:
+        """At the end of a job: a workflow that was made here, or used, and is not kept for all projects yet. Said once, he decides."""
+        if not s.over or not s.walk or not self.root or not self.shared:
+            return ""
+        new = [p for p in sorted((Path(self.root) / "workflows").glob("*.md")) if not (self.shared / p.name).is_file() or (self.shared / p.name).read_bytes() != p.read_bytes()]
+        used = sum(1 for g in s.walk.plan["goals"] for c in g.get("cards") or [] if c.get("state") == "done" and (c["card"] in ("use", "workflow") or "workflow" in plan_cards.words(c).lower()))
+        if not new or used < 2:
+            return ""
+        return f"\n\nThe workflow {', '.join(p.name for p in new)} worked here. Write \"keep it\" and it is there for all your projects."

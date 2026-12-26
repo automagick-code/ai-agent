@@ -87,6 +87,11 @@ GROUPS = [
            ("any", "The fastest that works"), ("hands", "Mouse and keyboard only"), ("human", "Mouse and keyboard, like a human")),
         _n("input.quiet", "Pause while you use the PC", "When you touch the mouse or the keyboard, the model stops using them and goes on this long after your last input. Holding Esc stops it for good.", 15, 2, 600, "seconds"),
     ]),
+    ("plan", "Plans (only while Test run is on)", [
+        _b("plan.parts", "Small steps you can see", "The app puts them in for what always goes the same way: an install (is it here, install, read its help), many files (a way back, one first, then all, count), a program (make it, then run it). Off: the same advice stands inside of the step.", True),
+        _c("plan.project", "A project for a big job", "You can always say it yourself: \"new project called X\" or \"in project X\". When you do not, and the planner thinks the job is one you will come back to:", "ask",
+           ("ask", "Ask me"), ("make", "Make one"), ("never", "Never")),
+    ]),
     ("mcp", "MCP servers", [
         _n("mcp.seconds", "Time limit of a call", "How long a tool of an MCP server (tools made by others, tab MCP) may be silent. A server and a single tool can have their own limit there. "
            "A tool that reports progress may go on, up to the longest call.", 120, 1, 86400, "seconds"),
