@@ -32,7 +32,7 @@ class Words(unittest.TestCase):
     def test_which_item_he_means(self):
         rows = [{"id": 1, "name": "Login by mail"}, {"id": 2, "name": "Tests for the browser"}, {"id": 3, "name": "Browser"}]
         for text, id_ in (("let's do the login one", 1), ("ok, let's start with the login by mail", 1), ("Let's do \"Browser\" from the roadmap", 3), ("work on the tests from the roadmap", 2), ("do the tests", None), ("let's do the browser one", 3), ("can we do the login one?", 1),
-                          ("start the login page with a red button and test it", None), ("let's do the shop one", None), ("what about the login one?", None)):
+                          ("start the login page with a red button and test it", None), ("let's do the shop one", None), ("what about the login one?", None), ("ok let's do the login one. just a small page with name and password, nothing else", 1), ("let's do something else. the login one is nice", None)):
             self.assertEqual((rw.which(text, rows) or {}).get("id"), id_, text)
 
     def test_many_big_things(self):

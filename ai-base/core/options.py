@@ -71,9 +71,9 @@ GROUPS = [
                 "Kept in config/settings.json on this PC; the model never sees it.", ""), secret=True),
         dict(_t("web.brave", "Your Brave Search key (optional)", "From api-dashboard.search.brave.com. Tried right after Tavily.", ""), secret=True),
     ]),
-    ("browser", "The agent's own browser", [
-        _b("browser.on", "Let the model use a browser of its own", "Off: it has none. On: it can open websites in a separate, empty browser window that has nothing of yours in it, fill in forms and press buttons. It asks you in the chat before each new website, and always "
-           "before it pays, sends or posts something, makes or deletes an account, or accepts terms. It never does a check for humans; that is yours. Reading and searching the web work without this. Your own browser is never used, on or off.", False),
+    ("browser", "Working in your browser", [
+        _b("browser.on", "Let the model work in your browser", "It works in tabs of its own in the browser you use every day, with your logins and extensions, through a small extension of this app. Only on websites you said yes to, in the chat or in the list below. It always asks before it pays, "
+           "sends or posts something, makes or deletes an account, or accepts terms. It never sees a password and never does a check for humans. Reading and searching the web work without this.", False),
     ]),
     ("run", "Running commands", [
         _c("run.shell", "Which command window", "Windows has two languages for commands. Auto looks at how the command is written and takes the one that fits. Leave it on Auto unless something goes wrong.", "auto",
@@ -123,7 +123,7 @@ GROUPS = [
         _n("keep.files", "Most files to watch", "A folder with more files than this is not looked at before and after a command, because that would take too long. Then what a command did there cannot be undone.", 60000, 100, 1000000, "files"),
         _n("keep.mine", "Its own files stay its own for", "What the model made itself it may change freely (Permissions, Files it made itself). After this long such a file counts as one of yours.", 7, 0, 3650, "days"),
         _t("keep.skip", "Folders not watched", "One name per line. Folders that programs fill by themselves and can make again; what happens in them cannot be undone.",
-           ".git\nnode_modules\n__pycache__\n.venv\nvenv\n.trash\npython3152\nruntime\n.mypy_cache\n.pytest_cache\nagent-browser", True),
+           ".git\nnode_modules\n__pycache__\n.venv\nvenv\n.trash\npython3152\nruntime\n.mypy_cache\n.pytest_cache", True),
         _t("keep.quiet", "Changes not mentioned", "One per line. Files that other programs write to all the time (downloads, logs). The model is not told when they change, only when one is deleted.",
            "*.log\n*.incomplete\n*.part\n*.crdownload\n*.tmp\n*.lock", True),
     ]),

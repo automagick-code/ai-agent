@@ -50,6 +50,13 @@ def ends(text: str) -> bool:
 
 def which(text: str, rows: list) -> dict | None:
     """"let's do the login one": the one open item he means. Only when it is said clearly; else the model finds out (op begin)."""
+    if hit := _which(text, rows):
+        return hit
+    first = re.split(r"(?<=[^\W\d_])[.!;:\n]\s*|\s+(?=(?:and )?just\b)", text.strip(), maxsplit=1)      # "let's do the labels one. just a text file with ..." (12-26, d2-road): how he wants it stands behind it
+    return _which(first[0], rows) if len(first) > 1 else None
+
+
+def _which(text: str, rows: list) -> dict | None:
     m = BEGIN.match(" ".join(text.split())) if len(text) <= 160 else None
     if not m or text.strip().endswith("?") and not re.search(r"\b(?:can|could)\b", text, re.I):
         return None

@@ -42,7 +42,7 @@ The app chooses by what happened, never the model: the project's tests are not w
 - What was found is the answer, and it goes into the file in place of the name (`FACTS` in `core/roles.py`). The planner (`plan_text.py`) never makes "one name" the end of a step that finds out. `found` = yes also means: looked, and it is otherwise.
 - No check and no extra step. The file still has to be there; what stands in it is the model's word.
 - The sentence before it was put into the prompt file again at every reading, twenty times in one afternoon. A replaced line must not stand inside its own replacement; the file mends itself at the next start.
-- NOT tried with the real model yet.
+- Tried 12-26: with that prompt the model did not write the wrong name, but counted the same thing for 18 minutes in new ways ("I can not justify ann"). So a small job without steps is told every 10 commands: when the last ones say the same, that is the answer, write it and stop (`CIRCLING` in `stack.py`).
 
 ## Stuck and too big
 - The same failure three times, or "it can not be done": the choices are another way, smaller pieces, something else first, ask the user. After that "not done", go on, one more try at the end. Three steps in a row not done: stop and tell him.

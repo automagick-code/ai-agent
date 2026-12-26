@@ -58,6 +58,10 @@ REFUSES = re.compile(r"\b(?:(?:was|were|is|are)(?:n't| not|n\u2019t| never) (?:p
 WAITS = re.compile(r"\bneeds? (?:the user|him|he) to (?:name|choose|pick|decide|say|allow)\b|\b(?:wait(?:ing|s)?|blocked)\b[^.;]{0,30}\b(?:user|you|your|his|him|he)\b|\b(?:needs?|until|pending) (?:the user|his|your)(?:['\u2019]s)? (?:answer|reply|decision|choice|word)|\bwrote (?:him |the user |you )?(?:the|a|my) question\b", re.I)
 SHALL = re.compile(r"\b(?:want me to|shall i|should i|would you like me to|ready for me to|may i|can i)\s+(?:now\s+)?(?:continue|go on|proceed|carry on|keep going|move on|start with (?:step|the next))\b[^?\n]*\?\W*$", re.I)
 LONG_STEP = 30             # with a plan: so many commands and changes in one step, then it is asked what is still missing
+LONG_JOB = 10              # a job without steps: so many commands and changes, then it is asked whether it goes in circles
+# 12-26, d1-wrong1: 33 calls in 18 minutes for "which one of them was it"; from the 8th on every count said the same (all four), and it looked for a hidden meaning
+CIRCLING = ("\n[{} commands and changes in this small job. Do the last ones say the same as those before? Then that is the answer, also when it is otherwise than the user thinks: "
+            "do not count it again another way and do not look for a hidden meaning. Write it where he asked for it, tell him, and stop.]")
 LONG_LOOK = 40             # so many calls in one step without a change: the app says once more, in other words, to close it
 
 
@@ -611,8 +615,11 @@ class Stack:
     def tag(self, name: str) -> str:
         """Behind the answer of what changes or runs something: where it is. In the first real run the worker had step 1 done and went on with step 2 without a word (12-24)."""
         node = self.here
-        if not node or not node["parent"] or name not in ("edit_file", "write_file", "delete", "run"):
+        if not node or name not in ("edit_file", "write_file", "delete", "run"):
             return ""
+        if not node["parent"]:                                            # a small job without steps
+            node["used"] = node.get("used", 0) + 1
+            return CIRCLING.format(node["used"]) if node["used"] % LONG_JOB == 0 and not any(n["parent"] == node["id"] for n in self.nodes) else ""
         quiet, node["used"] = node.get("quiet", 0), node.get("used", 0) + 1
         if self.walk and node["used"] % LONG_STEP == 0:                   # 12-25, fake_again: the step was done after 16 calls, then 90 more went into understanding every detail
             return (f"\n[{node['used']} commands and changes at step {self.number(node)}, that is a lot for one step. It is complete when: {cut(node.get('done_when') or node['what'], 200)}. Is that there? step_finished now, do not go deeper. "

@@ -1,8 +1,6 @@
-"""What runs inside a page of the agent's browser, in a world of its own that the page's scripts can not reach: reading, numbering, pressing, filling.
-
-Only the page itself is read, never a frame in it. The content of a password box never leaves this file: read() and describe() say only filled or empty."""
-
-LIB = r"""(() => {
+// What runs inside a page, in a world of its own that the page's scripts can not reach: reading, numbering, pressing, filling. Put there by worker.js, only on websites he said yes to.
+// Only the page itself is read, never a frame in it. What stands in a password or card box never leaves this file: read() and describe() say only filled or empty.
+(() => {
 if (globalThis.__own) return true;
 const els = [], was = new WeakSet(), own = globalThis.__own = { dirty: false };
 const PASS = /passw|passwd|\bpwd|passcode|passphrase|kennwort|contrase|mot.?de.?passe|wachtwoord|senha/i, CARD = /^cc-|card.?(?:num|no\b)|cardnumber|\bcvc|\bcvv|security.?code|\biban\b/i;
@@ -41,7 +39,9 @@ const name = (el) => {
   const all = [inside, by, said, label].filter(Boolean).filter((x, i, a) => a.findIndex((y) => y.toLowerCase().includes(x.toLowerCase())) === i || a.indexOf(x) === i && !a.some((y, j) => j < i && y.toLowerCase().includes(x.toLowerCase())));
   return (all.join(" / ") || flat(el.title || el.placeholder || el.getAttribute("aria-placeholder") || (field ? el.name : ""))).slice(0, 300);
 };
-const value = (el) => secret(el) || card(el) ? (el.value ? "filled, not shown" : "empty") : el.localName === "select" ? flat([...el.selectedOptions].map((o) => o.text).join(", ")) : el.isContentEditable ? words(el) : String(el.value ?? "");
+const auto = (el) => { try { return el.matches(":autofill"); } catch { return false; } };          // the browser put its kept login there; the page itself sees it only after a real press
+const full = (el) => Boolean(el.value) || auto(el);
+const value = (el) => secret(el) || card(el) ? (full(el) ? "filled, not shown" : "empty") : !el.value && auto(el) ? "filled in by the browser" : el.localName === "select" ? flat([...el.selectedOptions].map((o) => o.text).join(", ")) : el.isContentEditable ? words(el) : String(el.value ?? "");
 const near = (el) => { let box = el.closest("form,[role=dialog],dialog") || el; if (box === el || words(box).length < 40) for (let i = 0; i < 4 && box.parentElement && words(box).length < 400; i++) box = box.parentElement; return words(box).slice(0, 6000); };
 const fields = (el) => { const root = el.form || el.closest("form,[role=dialog],dialog") || document; return [...root.querySelectorAll("input,textarea,select,[contenteditable]")].filter((f) => ["textbox", "password box", "list", "checkbox", "radio"].includes(kind(f)) && seen(f)); };
 own.describe = (n) => {
@@ -49,7 +49,7 @@ own.describe = (n) => {
   const k = kind(el) || "button", form = el.form || (el.localName !== "a" ? el.closest("form") : null), all = fields(el);
   const d = { kind: k, name: name(el), href: el.localName === "a" ? el.href : "", type: el.type || "", off: !!el.disabled || el.getAttribute("aria-disabled") === "true", seen: seen(el), checked: !!el.checked || el.getAttribute("aria-checked") === "true",
     submits: !!form && (el.type === "submit" || el.type === "image"), method: form ? (el.getAttribute("formmethod") || form.getAttribute("method") || "get").toLowerCase() : "", action: form ? String(el.getAttribute("formaction") || form.getAttribute("action") || "") : "",
-    secrets: all.filter((f) => secret(f)).length, card: all.some(card), dirty: own.dirty, around: near(el), own_card: card(el), most: el.maxLength > 0 ? el.maxLength : 0, box: el.localName === "input" && el.type === "password",
+    secrets: all.filter((f) => secret(f)).length, login: all.some((f) => secret(f) && full(f)), card: all.some(card), dirty: own.dirty, around: near(el), own_card: card(el), most: el.maxLength > 0 ? el.maxLength : 0, box: el.localName === "input" && el.type === "password",
     fields: all.filter((f) => f.type !== "radio" || f.checked).slice(0, 40).map((f) => [name(f).slice(0, 80), f.type === "checkbox" || f.type === "radio" ? (f.checked ? "ticked" : "not ticked") : value(f).slice(0, 2000)]) };
   d.here = d.href && d.href.split("#")[0] === location.href.split("#")[0] && d.href.includes("#");
   if (["textbox", "password box", "list"].includes(k)) d.around = "";
@@ -109,27 +109,13 @@ own.fill = (n, text) => {
   else put(el, el.localName === "input" ? text.replace(/[\r\n]+/g, " ") : text);
   return ["ok", secret(el) ? "" : value(el)];
 };
-const at = (el) => { let n = els.indexOf(el); if (n < 0) n = els.push(el) - 1; return own.describe(n + 1); };
-own.at = (x, y) => {
-  let el = document.elementFromPoint(x, y); while (el?.shadowRoot) { const in_ = el.shadowRoot.elementFromPoint(x, y); if (!in_ || in_ === el) break; el = in_; }
-  if (!el) return null; if (el.localName === "iframe" || el.localName === "object" || el.localName === "embed") return "frame";
-  const hand = getComputedStyle(el).cursor === "pointer"; let up = el, top = el;
-  for (; up; up = up.parentElement || up.getRootNode().host) { if (up.localName === "label" && up.control) { up = up.control; break; } if (kind(up)) break; if (hand && getComputedStyle(up).cursor === "pointer") top = up; }
-  const it = up || (hand ? top : null); if (!it) return null;
-  if (it.localName === "a") it.target = "_self"; if (it.form) { it.form.setAttribute("target", "_self"); it.removeAttribute("formtarget"); }
-  return at(it);
-};
-const active = () => { let el = document.activeElement; while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement; return el; };
-own.focused = () => { if (!document.hasFocus()) return "outside"; const el = active(); return !el || el === document.body || el === document.documentElement ? null : el.localName === "iframe" ? "frame" : at(el); };
-own.enter = () => {
-  const el = active(); if (!el || el.localName !== "input") return "sends"; const search = el.type === "search" || /search/i.test(el.getAttribute("role") || "");
-  if (!el.form) return search || !own.dirty ? null : "sends";
-  const first = [...el.form.elements].find((b) => b.type === "submit" || b.type === "image"); if (first) return at(first);
-  return search || (el.form.getAttribute("method") || "get").toLowerCase() === "get" && !fields(el).some(secret) ? null : "sends";
-};
-own.places = () => els.filter((el) => el.isConnected && seen(el)).map((el) => { const r = el.getBoundingClientRect(), k = kind(el); return { kind: k, name: name(el).slice(0, 160), value: ["textbox", "list", "slider", "password box"].includes(k) ? value(el) : "", on: !el.disabled, focus: el === active(), rect: [r.x, r.y, r.width, r.height] }; })
-  .filter((c) => c.rect[2] > 0 && c.rect[3] > 0 && c.rect[0] >= 0 && c.rect[1] >= 0 && c.rect[0] + c.rect[2] <= innerWidth + 1 && c.rect[1] + c.rect[3] / 2 <= innerHeight);
-own.bare = () => { const all = [...document.querySelectorAll("input,textarea")]; return all.some((el) => secret(el) && el.value && el.type !== "password" && !dots(el)) ? null : [document.body?.innerText || "", document.title, ...all.filter((el) => !secret(el)).map((el) => el.value)].join("\n"); };
+const ready = (n, key) => { const d = own.describe(n); return !d ? "gone" : key !== d.key ? "changed" : d.off ? "grey" : !d.seen ? "hidden" : "ok"; };
+const alone = (el) => { if (el.localName === "a") el.target = "_self"; if (el.form) { el.form.setAttribute("target", "_self"); el.removeAttribute("formtarget"); } };       // no second window
+const spot = (el) => { const r = el.getClientRects()[0] || el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; let top = document.elementFromPoint(x, y); while (top?.shadowRoot) { const in_ = top.shadowRoot.elementFromPoint(x, y); if (!in_ || in_ === top) break; top = in_; } return { x, y, free: Boolean(top) && (top === el || el.contains(top) || top.control === el) }; };
+own.aim = (n, key) => { const how = ready(n, key); if (how !== "ok") return { how }; const el = els[n - 1]; alone(el); el.scrollIntoView({ block: "center", behavior: "instant" }); return { how, ...spot(el) }; };
+own.still = (n, key) => ready(n, key) === "ok" && spot(els[n - 1]).free;
+own.size = () => [document.readyState, document.body ? document.body.textContent.length : 0, location.href];
+own.wall = () => ({ human: own.human(), text: document.body ? document.body.innerText.slice(0, 1600) : "" });
 const AUTO = { "given-name": "first", "family-name": "last", name: "name", email: "email", tel: "phone", "street-address": "street", "address-line1": "street", "address-line2": "line2", "postal-code": "zip", "address-level2": "city", "address-level1": "state", country: "country", "country-name": "country" };
 const WORDS = [["email", /e-?mail/i], ["phone", /phone|mobile|telefon|handy|téléphone|teléfono/i], ["first", /first.?name|given.?name|vorname|prénom|\bnombre\b/i], ["last", /last.?name|sur.?name|family.?name|nachname|apellido/i], ["line2", /address.?(?:line)?.?2|apartment|\bapt\b|suite|adresszusatz/i],
   ["street", /street|address|stra(?:ß|ss)e|anschrift|adresse|dirección/i], ["zip", /\bzip|post(?:al)?.?code|\bplz\b|postleitzahl/i], ["city", /\bcity|\btown|\bort\b|stadt|\bville\b|ciudad/i], ["state", /\bstate\b|region|province|bundesland/i], ["country", /country|\bland\b|\bpays\b|\bpaís/i], ["name", /^(?:your |full )?name\b|vor- und nachname/i]];
@@ -143,11 +129,5 @@ own.details = (n, d) => {
   }
   return done;
 };
-own.type = (n, host, text) => {
-  const el = els[n - 1], wrong = () => window.top !== window ? "frame" : location.protocol !== "https:" || location.port !== "" ? "https" : location.hostname !== host ? "host" : !el || !el.isConnected || el.ownerDocument !== document ? "gone" : !(el instanceof HTMLInputElement) || el.type !== "password" ? "box"
-    : el.disabled || el.readOnly ? "grey" : !seen(el) || el.getBoundingClientRect().width < 20 || el.getBoundingClientRect().height < 8 ? "hidden" : el.form && new URL(el.form.getAttribute("action") || "", location.href).protocol !== "https:" ? "action" : "";
-  let bad = wrong(); if (bad) return bad; el.focus(); bad = wrong(); if (bad) return bad;          // the page may have done something when it got the focus
-  if (el.maxLength > 0 && text.length > el.maxLength) return "long"; was.add(el); own.dirty = true; put(el, text); return el.value === text ? "ok" : "lost";
-};
 return true;
-})()"""
+})();

@@ -36,7 +36,7 @@ A Windows app in Python (standard library only) with its own web page. It starts
 | Undo | undo, trash, recycle, mine |
 | Code help | code/ (map, who calls whom, live trace), checks, runtests |
 | Windows programs | hands, desktop, uia, his_browser |
-| The agent's browser | browse_gate, browse, own_browser, own_page, own_page_js, own_hands, site_rules, click_rules, pass_store, pass_import, my_details, job_pages, browser_yes, by_hand |
+| Working in his browser | bridge, his_tab, browse_gate, browse, site_rules, click_rules, browser_yes, my_details, job_pages, and the folder `extension` |
 | Web | agent_web, search_chain, search_sources, headless, webguard |
 | Models | scanner, hf, hubview, model_config, catalog, launch, server, flagcheck, llama_builds, updates, updates_flags, updates_switch, modelpage, pagebook, speed/ |
 | Speaking to the model | voice (whisper.cpp on the processor, all on this PC, no sound is kept; the microphone in the chat downloads it on his click into `runtime/voice`) |

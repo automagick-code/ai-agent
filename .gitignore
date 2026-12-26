@@ -41,3 +41,6 @@ ai-base/cache/
 
 # backups made before each deploy (this PC only)
 ai-base/_night_backup/
+
+# the key of the extension in the user's browser
+ai-base/extension/key.js

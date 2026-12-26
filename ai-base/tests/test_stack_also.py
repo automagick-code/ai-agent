@@ -38,6 +38,16 @@ class Several(unittest.TestCase):
         self.assertIn("step 0", self.done(s, ("2", "six tests, all pass")))
         self.assertEqual(self.states(s), "DD")
 
+    def test_a_small_job_without_steps_is_told_when_it_goes_in_circles(self):
+        s = Stack()
+        s.say("who used it at night?")
+        said = [s.tag("run") for _ in range(20)]
+        self.assertEqual([bool(x) for x in said], ([False] * 9 + [True]) * 2)
+        self.assertIn("that is the answer", said[9])
+        self.assertEqual(s.tag("read_file"), "")
+        s = self.job("write the reader", "write the tests")      # a job with steps has its own words for it
+        self.assertNotIn("small job", "".join(s.tag("run") for _ in range(20)))
+
     def test_only_a_real_open_step_of_this_job(self):
         s = self.job("write the reader", "write the tests", "write the readme")
         self.done(s)

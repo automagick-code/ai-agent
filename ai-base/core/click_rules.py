@@ -45,16 +45,16 @@ def address(url: str) -> list[str]:
 def forbidden(d: dict) -> str:
     """Never, not even with his yes on a card."""
     if HUMAN.search(d["name"]):
-        return "This checks whether a human is there. Only the user does that, by hand, in the window of the agent's browser. Stop here and ask him."
+        return "This checks whether a human is there. Only the user does that, by hand, in that tab. Stop here and ask him."
     if REVEAL.search(d["name"]):
-        return "Passwords are not made visible in this browser, and you do not need to see them."
+        return "Passwords are not made visible, and you do not need to see them."
     if d["kind"] == "link" and not re.match(r"https?:", d.get("href") or "", re.I) and re.match(r"(?!javascript:|#|$)[a-z][a-z0-9+.-]*:", d.get("href") or "", re.I):
         return "This link leaves the browser (it opens a program or a file). It is not pressed."
     return ""
 
 
 def reasons(d: dict) -> list[str]:
-    """Why he has to be asked before this is pressed. Empty = go on. d: what own_page_js says about the control."""
+    """Why he has to be asked before this is pressed. Empty = go on. d: what extension/page.js says about the control."""
     name, out = " ".join(d["name"].split()), []
     if d["kind"] in ("checkbox", "radio", "switch"):
         return ["this accepts terms"] if TERMS.search(name) else [why for why, words in HEAVY if words.search(name) and len(name) < 80]

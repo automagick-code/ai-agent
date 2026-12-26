@@ -1,4 +1,4 @@
-"""Web pages the job made itself, in the agent's own browser: never as file:, but from a tiny server of the app on 127.0.0.1 that knows one folder and nothing outside of it.
+"""Web pages the job made itself, in a tab of his browser that does not come to the front: never as file:, but from a tiny server of the app on 127.0.0.1 that knows one folder and nothing outside of it.
 
 Its name (job-....localhost) can not be guessed by other pages. http://localhost only when a program that this app started for the model listens there (program tool, run_command in the background)."""
 from __future__ import annotations
@@ -7,7 +7,6 @@ import mimetypes
 import os
 import re
 import secrets
-import socket
 import subprocess
 import threading
 import time
@@ -64,7 +63,7 @@ def address(access, text: str) -> str:
         text = re.sub(r"^/+(?=[A-Za-z]:)", "", urllib.parse.unquote(urllib.parse.urlsplit(text).path))
     file = access.resolve(text)
     if not any(root in file.parents for root in access.roots) or access.own(file) or places.secret(file) or not PAGE.search(file.name):
-        raise NotRun("Only a page (.html, .svg) inside the folders of this job is opened in your browser, no other file of this PC.")
+        raise NotRun("Only a page (.html, .svg) inside the folders of this job is opened in the browser, no other file of this PC.")
     if not file.is_file():
         raise ValueError(f"There is no file {file}.")
     with _lock:
@@ -76,7 +75,7 @@ def address(access, text: str) -> str:
         name = next((n for n, f in _folders.items() if f == file.parent), None)
         if not name:
             _folders[name := f"job-{secrets.token_hex(12)}.localhost"] = file.parent
-    return f"http://{name}/{urllib.parse.quote(file.name)}"
+    return f"http://{name}:{_server[0].server_address[1]}/{urllib.parse.quote(file.name)}"
 
 
 def wish(access, text: str) -> str:
@@ -123,7 +122,7 @@ def mine(url: str) -> bool:
         host, port = parts.hostname or "", parts.port or 80
     except ValueError:
         return False
-    return parts.scheme == "http" and "@" not in parts.netloc and (host in _folders and port == 80 or host in OWN and port in servers())
+    return parts.scheme == "http" and "@" not in parts.netloc and (host in _folders and bool(_server) and port == _server[0].server_address[1] or host in OWN and port in servers())
 
 
 def local(url: str) -> bool:
@@ -131,17 +130,8 @@ def local(url: str) -> bool:
     return bool(re.match(r"https?://(?:localhost|127\.0\.0\.1)(?=[:/?#]|$)", str(url or "").strip(), re.I))
 
 
-def connect(host: str, port: int) -> socket.socket | None:
-    """For the guard every connection of the browser goes through."""
-    if host in _folders and port == 80 and _server:
-        return socket.create_connection(_server[0].server_address, timeout=10)
-    if host in OWN and port in servers():
-        return socket.create_connection(("127.0.0.1", port), timeout=10)
-    return None
-
-
 def read(access, text: str) -> str:
-    """Such a page as text, its scripts run, in the hidden browser: also when the agent's own browser is off."""
+    """Such a page as text, its scripts run, in the hidden browser: also when working in his browser is off."""
     from . import agent_web, headless
     url = address(access, text)
-    return agent_web.to_text(headless.page(url.replace(".localhost/", f".localhost:{_server[0].server_address[1]}/", 1), access.base)) or "(the page has no text)"
+    return agent_web.to_text(headless.page(url, access.base)) or "(the page has no text)"

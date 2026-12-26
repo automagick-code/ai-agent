@@ -1,4 +1,4 @@
-"""The agent's own browser without a browser: the protocol against a stand-in, websites, buttons, the kept passwords, his own browser, his yes in the chat, and the page. The real thing: test_browser_real.py."""
+"""Working in his browser, without a browser: the line to the extension, websites, buttons, his browser for mouse and commands, his yes in the chat, the page. With a real browser: tasks/browser_real.py."""
 import json
 import tempfile
 import threading
@@ -9,15 +9,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from core import (agent_tools, approvals, browse, browser_yes, by_hand, click_rules, devtools, guard, hands, his_browser, my_details, options, own_browser, own_page, pass_import, pass_store, permissions, places, policy, secret_box, site_rules)
+from core import agent_tools, approvals, bridge, browse, browser_yes, click_rules, guard, hands, his_browser, his_tab, my_details, options, permissions, places, policy, site_rules
 from core.app import App
 from core.policy import NotRun
 from tests.helpers import FAKE_PREFIX
 from tests.test_hands import Fake
-from tests.test_hubview import FakeBrowser
 from web.server import make_server
-
-LOCK = mock.patch.object(secret_box, "_crypt", lambda d, lock: bytes(b ^ 90 for b in d))
 
 
 def button(name, **more):
@@ -30,63 +27,64 @@ class Folder(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name) / "base"
         self.app = App(self.base, launcher=lambda: (FAKE_PREFIX, None))
-        LOCK.start()
-        self.addCleanup(LOCK.stop)
-        self.addCleanup(pass_store._typed.clear)
 
     def access(self, **more):
         self.app.settings.update(agent=more)
         return permissions.Access(self.app, "c1")
 
 
-class Protocol(unittest.TestCase):
-    """The tab against a stand-in for the DevTools socket."""
+class Line(Folder):
+    """The app and the extension: orders go out, answers come back, only with the key."""
 
     def setUp(self):
-        self.fake = FakeBrowser()
-        self.cdp = devtools.Browser(self.fake.url)
-        self.addCleanup(self.cdp.close)
-        self.fake.answers |= {"Page.createIsolatedWorld": {"executionContextId": 5}, "Runtime.callFunctionOn": {"result": {"value": "ok"}},
-                              "Page.getFrameTree": {"frameTree": {"frame": {"id": "T", "loaderId": "L", "url": "https://good.test/x"}}}}
-        browser = SimpleNamespace(start=lambda: self.cdp, tab=lambda: ("T", "S"), guard=None, pages={"T"}, closed_popups=0)
-        self.tab = own_page.Tab(browser, lambda: ["good.test"])
+        super().setUp()
+        bridge._seen.update(at=0.0, browser="", version="")
+        bridge._orders.clear()
+        self.addCleanup(bridge._seen.update, at=0.0)
 
-    def paused(self, url, frame="T", kind="Document"):
-        self.fake.event("Fetch.requestPaused", requestId=url, frameId=frame, resourceType=kind, request={"url": url})
-        for _ in range(100):
-            for how in ("continueRequest", "failRequest"):
-                if any(p["requestId"] == url for p in self.fake.said("Fetch." + how)):
-                    return how
-            threading.Event().wait(.02)
-        self.fail("no answer")
+    def test_an_order_and_its_answer(self):
+        def extension():
+            job = bridge.poll(self.base, "Brave", "", hold=5)
+            bridge.answer(job["id"], {"ok": True, "value": [job["do"], job["args"]]})
+        threading.Thread(target=extension, daemon=True).start()
+        self.assertEqual(bridge.call("state", tab=3), ["state", {"tab": 3}])
+        self.assertEqual((bridge.status(), bridge._orders, bridge._answers), ({"there": True, "browser": "Brave"}, [], {}))
+        bridge.answer("nobody", {"ok": True})
+        self.assertEqual(bridge._answers, {})
 
-    def test_every_new_address_is_looked_at_first(self):
-        self.assertEqual(self.paused("https://good.test/a"), "continueRequest")
-        self.assertEqual(self.paused("https://mail.good.test/a"), "continueRequest")
-        for bad in ("https://evil.test/", "https://good.test.evil.test/", "https://notgood.test/", "https://good.test@evil.test/", "file:///C:/x", "http://127.0.0.1:8765/", "data:text/html,x"):
-            self.assertEqual(self.paused(bad), "failRequest", bad)
-            self.assertEqual(self.tab.held, bad)
-        self.assertEqual(self.paused("https://ads.test/", frame="F"), "continueRequest")      # a frame in the page: never read
+    def test_errors_in_words(self):
+        for said, kind, word in (("closed", bridge.Gone, "op open"), ("No tab with id: 5.", bridge.Gone, "op open"), ("Cannot access a chrome:// URL", ValueError, "closed to extensions")):
+            threading.Thread(target=lambda s=said: bridge.answer(bridge.poll(self.base, "x", "", 5)["id"], {"ok": False, "error": s}), daemon=True).start()
+            with self.assertRaisesRegex(kind, word):
+                bridge.call("state", tab=5)
+        bridge._seen["at"] = -1000.0
+        with mock.patch.object(bridge.time, "monotonic", side_effect=iter(range(100, 10000, 10))), self.assertRaisesRegex(bridge.Gone, "Tools > Browser"):
+            bridge.call("state", tab=5)
 
-    def test_a_password_goes_only_into_the_typing_and_no_error_repeats_it(self):
-        self.tab.type_secret(3, "good.test", "s3cret-word")
-        call = self.fake.said("Runtime.callFunctionOn")[-1]
-        self.assertEqual([a["value"] for a in call["arguments"]], [3, "good.test", "s3cret-word"])
-        self.assertEqual(call["executionContextId"], 5)                    # in the world the page can not reach
-        self.fake.answers["Runtime.callFunctionOn"] = {"exceptionDetails": {"text": "boom s3cret-word"}}
-        with self.assertRaises(ValueError) as caught:
-            self.tab.type_secret(3, "good.test", "s3cret-word")
-        self.assertNotIn("s3cret", str(caught.exception))
+    def test_only_the_extension_with_the_key(self):
+        (self.base / "extension").mkdir(parents=True)
+        (self.base / "extension" / "manifest.json").write_text('{"version": "2.0"}')
+        srv = make_server(self.app)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        port, key = srv.server_address[1], bridge.key(self.base)
+        self.assertIn(key, (self.base / "extension" / "key.js").read_text())
 
-    def test_a_question_of_the_page_gets_a_no(self):
-        for kind, yes_until, want in (("confirm", 0, False), ("confirm", 1e12, True), ("prompt", 1e12, False), ("alert", 0, True)):
-            self.tab.yes_until, n = yes_until, len(self.fake.said("Page.handleJavaScriptDialog"))
-            self.fake.event("Page.javascriptDialogOpening", type=kind, message="Sure?")
-            for _ in range(100):
-                if len(self.fake.said("Page.handleJavaScriptDialog")) > n:
-                    break
-                threading.Event().wait(.02)
-            self.assertIs(self.fake.said("Page.handleJavaScriptDialog")[-1]["accept"], want, kind)
+        def post(headers, path="poll", body=None, method="POST"):
+            r = urllib.request.Request(f"http://127.0.0.1:{port}/ext/{path}", headers=headers, data=json.dumps(body or {"version": "1.0"}).encode() if method == "POST" else None, method=method)
+            try:
+                with urllib.request.urlopen(r, timeout=10) as got:
+                    return got.status, json.loads(got.read())
+            except urllib.error.HTTPError as exc:
+                return exc.code, {}
+        good = {"X-Ext-Key": key, "Origin": "chrome-extension://abc"}
+        for bad in ({}, {"X-Ext-Key": key}, {**good, "Origin": "https://evil.test"}, {**good, "X-Ext-Key": "x"}, {**good, "X-Ext-Key": self.app.token}):
+            self.assertEqual(post(bad)[0], 403, bad)
+        self.assertEqual(post(good, method="GET")[0], 403)
+        self.assertEqual(post(good), (200, {"reload": True}))              # the app has a newer one
+        self.assertEqual(post(good, "answer", {"id": "x"})[0], 200)
+        self.assertEqual(post(good, "other")[0], 400)
 
 
 class Rules(unittest.TestCase):
@@ -117,6 +115,27 @@ class Rules(unittest.TestCase):
         self.assertTrue(click_rules.forbidden(button("Show password")))
         self.assertTrue(click_rules.forbidden(button("mail", kind="link", href="mailto:a@b.c")))
 
+    def test_his_own_list(self):
+        with tempfile.TemporaryDirectory() as base:
+            for name, what in (("https://www.mail.test/inbox", "login"), ("news.test", "use"), ("bank.test", "never"), ("open.bank.test", "use")):
+                site_rules.rule(base, name, what)
+            site_rules.allow(base, "c", "shop.test")
+            site_rules.allow(base, "c", "login shop.test")
+            self.assertEqual(site_rules.listed(base, "c"), ["shop.test", "mail.test", "news.test", "open.bank.test"])
+            self.assertEqual(site_rules.listed(base, "other"), ["mail.test", "news.test", "open.bank.test"])
+            self.assertEqual([site_rules.may_sign_in(base, "c", x) for x in ("shop.test", "a.shop.test", "mail.test", "a.mail.test", "news.test")], [True, False, True, True, False])
+            self.assertEqual([site_rules.never(base, x) for x in ("bank.test", "my.bank.test", "open.bank.test", "news.test")], [True, True, False, False])
+            site_rules.rule(base, "bank.test", "")
+            self.assertFalse(site_rules.never(base, "bank.test"))
+            self.assertRaises(ValueError, site_rules.rule, base, "127.0.0.1", "use")
+
+    def test_details_take_no_card_and_no_identity_number(self):
+        with tempfile.TemporaryDirectory() as base:
+            for bad in ({"street": "4111 1111 1111 1111"}, {"last": "123-45-6789"}, {"email": "x"}):
+                self.assertRaises(ValueError, my_details.save, base, bad)
+            my_details.save(base, {"first": "Ann", "last": "Lee"})
+            self.assertEqual(my_details.ready(base)["name"], "Ann Lee")
+
     def test_his_browser_is_known_by_its_program(self):
         for yes in (r"C:\Program Files\Google\Chrome\Application\chrome.exe", "msedge.exe", "FIREFOX.EXE", r"C:\x\brave.exe", "vivaldi.exe"):
             self.assertTrue(his_browser.is_browser(yes))
@@ -126,74 +145,6 @@ class Rules(unittest.TestCase):
             self.assertTrue(his_browser.opened_by(bad), bad)
         for fine in ("curl https://x.com", "type k.html", "start notepad k.html", "taskkill /im chrome.exe", "Get-Process chrome", "copy a.html b.html", "python -m http.server", "chrome --headless --dump-dom a.html", "git add k.html"):
             self.assertEqual(his_browser.opened_by(fine), "", fine)
-
-
-class Store(Folder):
-    def test_locked_on_disk_and_only_names_come_out(self):
-        pass_store.add(self.base, "forum", "https://good.test/login", "ann", "Pa55-word!")
-        self.assertNotIn("Pa55", (self.base / "config" / "browser_passwords.json").read_text())
-        self.assertNotIn("Pa55", json.dumps(pass_store.listing(self.base)))
-        self.assertNotIn("sealed", json.dumps(pass_store.listing(self.base)))
-        row = pass_store.find(self.base, "FORUM")
-        with self.assertRaisesRegex(ValueError, "not ticked"):
-            pass_store.take(self.base, row)
-        pass_store.tick(self.base, row["id"], True)
-        self.assertEqual(pass_store.take(self.base, row), "Pa55-word!")
-        with self.assertRaises(ValueError):
-            pass_store.add(self.base, "Forum", "a.test", "", "another1")
-
-    def test_a_broken_file_is_never_written_over(self):
-        file = self.base / "config" / "browser_passwords.json"
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text("{half")
-        for work in (lambda: pass_store.add(self.base, "a", "a.test", "", "secret12"), lambda: pass_store.tick(self.base, "x", True), lambda: pass_store.remove(self.base, "x")):
-            with self.assertRaises(ValueError):
-                work()
-        self.assertEqual(file.read_text(), "{half")
-
-    def test_blotted_out_in_every_way_of_writing(self):
-        secret = 'a&"ü <b>/9'
-        pass_store.add(self.base, "x", "good.test", "", secret)
-        import base64
-        import html
-        import urllib.parse
-        for way in (secret, secret.upper(), html.escape(secret), urllib.parse.quote(secret), urllib.parse.quote_plus(secret), json.dumps(secret), base64.b64encode(secret.encode()).decode()):
-            self.assertIn(pass_store.BLOT, pass_store.hide(self.base, f"x {way} y", "good.test"), way)
-
-    def test_new_ones_are_strong(self):
-        made = {pass_store.fresh() for _ in range(50)}
-        self.assertEqual((len(made), {len(x) for x in made}, len(pass_store.fresh(12))), (50, {20}, 12))
-
-    def test_files_of_three_browsers(self):
-        self.base.mkdir(parents=True, exist_ok=True)
-        for n, text in enumerate(('name,url,username,password,note\ngood,https://good.test/login,ann,"a,b""c",\napp,android://x@y/,ann,secret12,\n', "\ufeffname,url,username,password\r\nmail,https://mail.test/,bob,secret34\r\n",
-                                  '"url","username","password","httpRealm","formActionOrigin","guid","timeCreated","timeLastUsed","timePasswordChanged"\n"https://fox.test","eve","secret56",,"https://fox.test","{1}","1","2","3"\n')):
-            file = self.base / f"p{n}.csv"
-            file.write_text(text, encoding="utf-8")
-            said = pass_import.take(self.base, str(file))
-            self.assertIn("1 taken in", said)
-            self.assertIn("plain text", said)
-            self.assertNotIn("secret", said)
-        rows = {r["host"]: r for r in pass_store.listing(self.base)}
-        self.assertEqual(set(rows), {"good.test", "mail.test", "fox.test"})
-        self.assertFalse(any(r["tick"] for r in rows.values()))
-        pass_store.tick(self.base, rows["good.test"]["id"], True)
-        self.assertEqual(pass_store.take(self.base, rows["good.test"]), 'a,b"c')
-        self.assertIn("1 were here already", pass_import.take(self.base, str(file)))
-        self.assertIn("deleted", pass_import.delete(self.base))
-        self.assertFalse(file.exists())
-        with self.assertRaises(ValueError):
-            pass_import.delete(self.base)
-        (self.base / "other.csv").write_text("a,b\n1,2\n")
-        with self.assertRaises(ValueError):
-            pass_import.take(self.base, str(self.base / "other.csv"))
-
-    def test_details_take_no_card_and_no_identity_number(self):
-        my_details.save(self.base, {"first": "Ann", "last": "Lee", "phone": "+43 660 1234567", "zip": "1010", "street": "Main St 5"})
-        self.assertEqual(my_details.ready(self.base)["name"], "Ann Lee")
-        for key, bad in (("phone", "4111 1111 1111 1111"), ("street", "4111111111111111"), ("zip", "078-05-1120"), ("phone", "078-05-1120"), ("city", "DE89 3704 0044 0532 0130 00")):
-            with self.assertRaises(ValueError, msg=bad):
-                my_details.save(self.base, {key: bad})
 
 
 class Permission(Folder):
@@ -222,11 +173,11 @@ class Permission(Folder):
 
     def test_no_way_around_the_app(self):
         access = self.access()
-        for bad in ("type config\\browser_passwords.json", 'python -c "from core.secret_box import open_"', "curl http://127.0.0.1:8765/api/browser", "Get-Content config/agent-browser/DevToolsActivePort"):
+        for bad in ("type config\\browser_extension_key", "type extension\\key.js", "curl http://127.0.0.1:8765/ext/poll", 'python -c "from core.secret_box import open_"', "curl http://127.0.0.1:8765/api/browser"):
             with self.assertRaises(NotRun, msg=bad):
                 agent_tools.gate(access, "run_command", {"command": bad})
-        self.assertTrue(places.secret("C:/x/config/browser_passwords.json") and places.secret("C:/x/config/agent-browser/Default/Cookies2"))
-        self.assertFalse(own_browser.leftover("python -m unittest tests.test_secret_box") or own_browser.leftover("git add core/secret_box.py"))
+        self.assertTrue(places.secret("C:/x/config/browser_extension_key"))
+        self.assertFalse(his_browser.around("python -m unittest tests.test_secret_box") or his_browser.around("git add core/secret_box.py"))
 
     def test_mouse_and_keyboard_refuse_his_browser(self):
         for on in (False, True):
@@ -235,7 +186,7 @@ class Permission(Folder):
             desk.program = lambda i: r"C:\B\brave.exe" if i == 3 else r"C:\Windows\explorer.exe"
             h = hands.Hands(desk, "c", sleep=lambda s: None, access=self.access(**{"browser.on": on}))
             for args in ({"op": "look"}, {"op": "click", "x": 5, "y": 5}, {"op": "type", "text": "x"}, {"op": "key", "keys": "enter"}, {"op": "see"}, {"op": "focus"}, {"op": "scroll"}):
-                with self.assertRaisesRegex(ValueError, "his alone"):
+                with self.assertRaisesRegex(ValueError, "do not go there"):
                     h.do({**args, "window": "Notes for me"})
             self.assertNotIn("for me", h.do({"op": "windows"}))
             with self.assertRaisesRegex(ValueError, "user's own browser"):      # the Run box of Windows
@@ -289,16 +240,62 @@ class Permission(Folder):
         guard.heard("c1", [{"role": "user", "content": "please log in at good.test"}], access)
         self.assertEqual(self.ask(**{"answers.smart": True})[0], "box")    # no model is loaded
 
+    def tab(self, d, url="https://good.test/", text="x" * 2000):
+        tab = SimpleNamespace(passed=None, wants={}, url=lambda: url, describe=lambda n: d, human_ok="", document=lambda: "L", run=lambda op, *a: {"human": "", "text": text}, state=lambda: None)
+        browse._tabs[(str(self.base), "c1")] = tab
+        self.addCleanup(browse._tabs.clear)
+        site_rules.allow(self.base, "c1", "good.test")
+        return tab
+
     def test_settings_do_not_take_the_questions_away(self):
         self.app.settings.update(permissions={"web": "allow"}, any_folder=True)
         access = self.access(**{"browser.on": True, "tool.browser": "on", "do.send": "yes", "answers.smart": True})
-        d = dict(button("Buy now"), key="k", fields=[["Name", "Ann"]], seen=True, off=False)
-        tab = SimpleNamespace(passed=None, wants={}, url=lambda: "https://good.test/", allowed=lambda: ["good.test"], describe=lambda n: d, human_ok="", document=lambda: "L", js=lambda b: {"human": "", "text": "x" * 2000})
-        with mock.patch.object(browse, "_tab", lambda a, new=False: tab):
-            card = agent_tools.gate(access, "browser", {"op": "click", "number": 1})
-            self.assertIn("cost money", card["summary"])
-            self.assertIn("Name: Ann", card["detail"])
-            self.assertFalse({"guard", "hold"} & set(card))                # neither the bot nor "My list" answers this one
+        self.tab(dict(button("Buy now"), key="k", fields=[["Name", "Ann"]], seen=True, off=False))
+        site_rules.rule(self.base, "good.test", "login")
+        card = agent_tools.gate(access, "browser", {"op": "click", "number": 1})
+        self.assertIn("cost money", card["summary"])
+        self.assertIn("Name: Ann", card["detail"])
+        self.assertFalse({"guard", "hold"} & set(card))                    # neither the bot nor "My list" answers this one
+
+    def test_signing_in_needs_a_yes_once(self):
+        access = self.access(**{"browser.on": True})
+        self.tab(dict(button("Log in", secrets=1, submits=True, method="post"), key="k", fields=[], login=True))
+        go = lambda: agent_tools.gate(access, "browser", {"op": "click", "number": 1})      # noqa: E731
+        self.assertIn("sign in on good.test", go()["summary"])
+        self.assertTrue(browse._tabs[(str(self.base), "c1")].passed[5])
+        site_rules.allow(self.base, "c1", "login good.test")
+        self.assertIsNone(go())
+        site_rules.remove(self.base, "c1", "login good.test")
+        site_rules.rule(self.base, "good.test", "login")
+        self.assertIsNone(go())
+
+    def test_never_and_another_website(self):
+        access = self.access(**{"browser.on": True})
+        site_rules.allow(self.base, "c1", "bank.test")
+        site_rules.rule(self.base, "bank.test", "never")
+        with self.assertRaisesRegex(NotRun, "never touch"):
+            agent_tools.gate(access, "browser", {"op": "open", "url": "https://bank.test"})
+        self.tab(button("Next"), url="https://bank.test/x")
+        with self.assertRaisesRegex(NotRun, "not on the list"):            # he went there himself in that tab
+            agent_tools.gate(access, "browser", {"op": "click", "number": 1})
+
+    def test_the_page_in_front_of_him(self):
+        access = self.access(**{"browser.on": True})
+        with mock.patch.object(bridge, "call", return_value={"tab": 7, "url": "https://good.test/a", "hidden": False}):
+            self.assertIn("work in your browser on good.test", agent_tools.gate(access, "browser", {"op": "here"})["summary"])
+        for bad in (None, {"tab": 7, "url": "chrome://settings", "hidden": False}, {"tab": 7, "url": "https://good.test/", "hidden": True}):
+            with mock.patch.object(bridge, "call", return_value=bad), self.assertRaisesRegex(ValueError, "no website in front"):
+                agent_tools.gate(access, "browser", {"op": "here"})
+
+    def test_a_page_of_the_job_needs_no_yes(self):
+        access = self.access(**{"browser.on": True})
+        file = access.roots[0] / "timer.html"
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("<title>Timer</title>")
+        self.addCleanup(file.unlink)
+        self.assertIsNone(agent_tools.gate(access, "browser", {"op": "open", "url": str(file)}))
+        url = browse._opens.pop((str(self.base), "c1"))[1]
+        self.assertRegex(url, r"^http://job-\w+\.localhost:\d+/timer.html$")
 
 
 class Page(Folder):
@@ -319,50 +316,17 @@ class Page(Folder):
         self.assertNotIn("hunter22", text)
         return json.loads(text)
 
-    def test_the_page_never_gets_a_password(self):
-        got = self.call({"add": {"name": "forum", "site": "good.test", "user": "ann", "password": "hunter22", "tick": True}})
-        self.assertEqual([(r["name"], r["host"], r["tick"]) for r in got["rows"]], [("forum", "good.test", True)])
-        id_ = got["rows"][0]["id"]
-        self.assertIn("error", self.call({"add": {"name": "forum", "site": "good.test", "password": "hunter22"}}))
-        self.assertFalse(self.call({"tick": {"id": id_, "on": False}})["rows"][0]["tick"])
-        self.assertIn(id_, browser_yes._back(self.base))
+    def test_his_page(self):
+        got = self.call({"rule": {"name": "https://www.good.test/x", "what": "login"}})
+        self.assertEqual(got["rules"], [{"name": "good.test", "what": "login"}])
+        self.assertFalse(got["there"])
         site_rules.allow(self.base, "c9", "good.test")
         self.assertEqual(self.call()["sites"][0]["sites"], ["good.test"])
         self.assertEqual(self.call({"site": {"chat": "c9", "name": "good.test"}})["sites"], [])
-        file = self.base / "export.csv"
-        file.write_text("name,url,username,password\nx,https://x.test,a,hunter22\n")
-        from web import api_hub
-        with mock.patch.object(api_hub, "hub_pick_file", lambda app, req: {"path": str(file)}):
-            got = self.call({"import": True})
-        self.assertEqual((got["csv"], len(got["rows"])), ("export.csv", 2))
-        self.assertEqual(self.call({"delete_csv": True})["csv"], "")
-        self.assertFalse(file.exists())
+        self.assertIn("good.test", browser_yes._back(self.base))
+        self.assertEqual(self.call({"rule": {"name": "good.test", "what": ""}})["rules"], [])
         self.assertEqual(self.call({"details": {"first": "Ann"}})["details"][0]["value"], "Ann")
-        self.assertEqual(len(self.call({"remove": id_})["rows"]), 1)
         self.assertIn("error", self.call({}))
-
-    def test_a_login_he_used_himself(self):
-        by_hand._offers.clear()
-        self.addCleanup(by_hand._offers.clear)
-        by_hand.offer(self.base, "good.test", "ann", "hunter22")
-        by_hand.offer(self.base, "good.test", "ann", "hunter22-b")         # the first try was wrong: the newest counts
-        with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{self.srv.server_address[1]}/api/browser/bar", headers={"X-Token": self.app.token}), timeout=10) as got:
-            text = got.read().decode()
-        self.assertNotIn("hunter22", text)
-        one, = json.loads(text)["offers"]
-        self.assertIn("hidden", pass_store.hide(self.base, "x hunter22-b"))
-        self.assertIn("Kept as good.test", self.call({"keep": {"id": one["id"], "yes": True, "user": "ann2"}})["said"])
-        row = pass_store.find(self.base, "good.test")
-        self.assertEqual((row["user"], row["tick"], pass_store.take(self.base, row)), ("ann2", True, "hunter22-b"))
-        by_hand.offer(self.base, "good.test", "ann2", "hunter22-b")
-        self.assertEqual(by_hand.view(self.base)["offers"], [])            # kept already
-        by_hand.offer(self.base, "b.test", "", "hunter22-c")
-        self.call({"keep": {"id": by_hand.view(self.base)["offers"][0]["id"], "yes": False}})
-        self.assertEqual((by_hand.view(self.base)["offers"], len(pass_store.listing(self.base))), ([], 1))
-        by_hand.offer(self.base, "c.test", "", "hunter22-d")
-        with mock.patch.object(by_hand, "LAST", -1):
-            self.assertEqual(by_hand.view(self.base)["offers"], [])
-        self.assertIn("error", self.call({"hand": "good.test"}))           # the browser is switched off
 
     def test_every_question_group_has_its_switch(self):
         group = next(g for g in options.page({})["groups"] if g["id"] == "browser")

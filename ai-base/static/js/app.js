@@ -10,7 +10,6 @@ import * as tools from "./tools.js";
 import * as outside from "./outside.js";
 import * as apiPage from "./api_page.js";
 import * as bars from "./bars.js";
-import * as browserBar from "./browser_bar.js";
 import { startLine } from "./updates.js";
 
 const views = { chat, models, settings, "model-settings": modelSettings, "chat-settings": chatSettings, tools, notes, outside };
@@ -88,7 +87,6 @@ async function restart() {
 }
 
 bars.init();
-browserBar.init();
 Object.values(views).forEach((v) => v.init?.(showView));
 
 async function hardware() {

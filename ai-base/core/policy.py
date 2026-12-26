@@ -11,7 +11,7 @@ import difflib
 import re
 from pathlib import Path
 
-from . import danger, guard, his_browser, kinds, options, own_browser, places
+from . import danger, guard, his_browser, kinds, options, places
 
 PLACE = {p[0]: p[1] for p in options.PLACES}
 ACT = {a[0]: a[1] for a in options.ACTS}
@@ -61,8 +61,8 @@ def command(access, text: str, cwd: Path) -> Verdict:
     if (line := next(filter(None, map(his_browser.opened_by, texts)), "")):
         verdict.add("no", "This would open the user's own browser", line)
         verdict.say = f"This would open the user's own browser: {line}. " + his_browser.say(access.opt("browser.on") is True)
-    if any(own_browser.leftover(t) for t in texts):
-        verdict.add("no", "This reaches for the agent's browser or the kept passwords past the app")
+    if any(his_browser.around(t) for t in texts):
+        verdict.add("no", "This reaches for the line to the user's browser past the app")
     acts, touched = kinds.look(text, cwd)
     verdict.add(access.opt("do.commands"), ACT["commands"])
     for act, line in acts.items():

@@ -1,6 +1,6 @@
-"""Which websites the agent's own browser may show: the exact name or a part of it (mail.example.com fits example.com), never a look-alike.
+"""On which websites the agent may work in his browser: the exact name or a part of it (mail.example.com fits example.com), never a look-alike.
 
-A list for each job (chat) in config/browser_sites.json; a website comes on it only by his yes in that chat. Reading and searching the web are not touched by this list."""
+A list for each job (chat) in config/browser_sites.json; a website comes on it only by his yes in that chat. And his own list for all chats (config/browser_rules.json): use, login (use it and sign in) or never. Reading and searching the web are not touched by this list."""
 from __future__ import annotations
 
 import ipaddress
@@ -123,5 +123,46 @@ def remove(base, chat: str, name: str) -> None:
 
 
 def listed(base, chat: str) -> list[str]:
-    """The websites of this job."""
-    return load(base).get(chat, [])
+    """The websites of this job, with those he allowed for all."""
+    own = rules(base)
+    return [x for x in load(base).get(chat, []) if " " not in x] + [name for name, what in own.items() if what in ("use", "login")]
+
+
+# ---------- his own list, for all chats ----------
+WHAT = ("use", "login", "never")
+
+
+def _rules(base) -> Path:
+    return Path(base) / "config" / "browser_rules.json"
+
+
+def rules(base) -> dict:
+    """{website: use, login or never}. A file that can not be read allows nothing, and he is told on the page by the empty list."""
+    try:
+        return {str(k): v for k, v in json.loads(_rules(base).read_text(encoding="utf-8")).items() if v in WHAT}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def rule(base, name: str, what: str) -> None:
+    """what "" takes the website off the list."""
+    name = entry(typed(name))
+    with _lock:
+        data = {k: v for k, v in rules(base).items() if k != name}
+        if what in WHAT:
+            data[name] = what
+        file = _rules(base)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        temp = file.with_suffix(".tmp")
+        temp.write_text(json.dumps(dict(sorted(data.items())), ensure_ascii=False, indent=1), encoding="utf-8")
+        temp.replace(file)
+
+
+def never(base, name: str) -> bool:
+    """A no counts for all of the website, unless he allowed a part of it by name."""
+    own = rules(base)
+    return any(what == "never" and (name == one or name.endswith("." + one)) for one, what in own.items()) and own.get(entry(name)) not in ("use", "login")
+
+
+def may_sign_in(base, chat: str, name: str) -> bool:
+    return f"login {name}" in load(base).get(chat, []) or fits(name, [one for one, what in rules(base).items() if what == "login"])

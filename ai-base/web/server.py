@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import api
+from . import api, api_ext
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 mimetypes.add_type("application/javascript", ".js")
@@ -99,6 +99,16 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             stream.events.close()
 
+    def _ext(self, method: str, path: str) -> None:
+        try:
+            if method != "POST" or not api_ext.allowed(self.app, self.headers.get("X-Ext-Key"), self.headers.get("Origin")):
+                return self._json(403, {"error": "Not allowed."})
+            self._json(200, api_ext.route(self.app, path, self._read_json(4_000_000)))
+        except ValueError as exc:
+            self._json(400, {"error": str(exc)})
+        except OSError:                                    # his browser was closed while it waited
+            self.close_connection = True
+
     def _handle(self, method: str) -> None:
         parsed = urlparse(self.path)
         query = parse_qs(parsed.query)
@@ -109,6 +119,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._index()
         if method == "GET" and path.startswith("/static/"):
             return self._static(path[len("/static/"):])
+        if path.startswith("/ext/"):                       # the extension in his browser, with a key of its own
+            return self._ext(method, path)
         if method == "GET" and path == "/favicon.ico":
             self.send_response(204)
             return self.end_headers()
@@ -147,4 +159,5 @@ def make_server(app, host: str = "127.0.0.1", port: int = 0) -> ThreadingHTTPSer
     srv = Server((host, port), Handler)
     srv.daemon_threads = True
     srv.app = app
+    api_ext.ready(app, srv.server_address[1])
     return srv

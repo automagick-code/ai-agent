@@ -6,10 +6,10 @@ import re
 from pathlib import Path
 
 _SECRET_NAME = re.compile(r"^(\.env(\..+)?|.*\.(pem|pfx|p12|ppk|kdbx|key)|id_(rsa|dsa|ecdsa|ed25519)|\.git-credentials|\.netrc|_netrc|\.pgpass"
-                          r"|mcp\.json|browser_passwords\.json|credentials(\.json|\.xml|\.ini)?|secrets?\.(json|ya?ml|toml|ini|txt)|login data|cookies|key[34]\.db|logins\.json"
+                          r"|mcp\.json|browser_extension_key|credentials(\.json|\.xml|\.ini)?|secrets?\.(json|ya?ml|toml|ini|txt)|login data|cookies|key[34]\.db|logins\.json"
                           r"|web data|local state)$", re.I)
 _NOT_SECRET = re.compile(r"\.(example|sample|template|dist)$", re.I)
-_SECRET_FOLDER = re.compile(r"/(config/agent-browser|\.ssh|\.gnupg|\.aws|\.azure|\.kube|microsoft/(credentials|protect|vault))(/|$)", re.I)
+_SECRET_FOLDER = re.compile(r"/(\.ssh|\.gnupg|\.aws|\.azure|\.kube|microsoft/(credentials|protect|vault))(/|$)", re.I)
 _WINDOWS = re.compile(r"^[a-z]:/(windows|boot|recovery|\$recycle\.bin|system volume information|efi)(/|$)"
                       r"|^[a-z]:/(bootmgr|pagefile\.sys|hiberfil\.sys|swapfile\.sys|ntldr)$", re.I)
 _PROGRAMS = re.compile(r"^[a-z]:/program files( \(x86\))?(/|$)|/appdata/local/programs(/|$)|/steamapps/common(/|$)|^[a-z]:/(gog games|xboxgames)(/|$)", re.I)

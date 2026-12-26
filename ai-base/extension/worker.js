@@ -1,0 +1,151 @@
+// The agent's hands in his own browser. It asks the app on this PC (127.0.0.1) what to do and does exactly that one thing, only in tabs the app opened or he pointed to.
+// The app decides what is allowed (core/browse_gate.py). Nothing here reads a password, a cookie or the history.
+try { importScripts("key.js"); } catch { self.APP = null; }                // written by the app: { key, port }
+
+const tabs = new Map();                                                    // tab -> { hosts, held, said, declined, yes }
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+let running = false;
+
+async function post(path, body) {
+  const r = await fetch(`http://127.0.0.1:${APP.port}/ext/${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-Ext-Key": APP.key }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+async function loop() {
+  if (running || !self.APP) return;
+  running = true;
+  const brand = (navigator.userAgentData?.brands || []).map((b) => b.brand).filter((b) => !/not.?a.?brand|chromium/i.test(b))[0] || "a browser";
+  for (let misses = 0; misses < 4;) {
+    try {
+      const job = await post("poll", { version: chrome.runtime.getManifest().version, browser: brand });
+      misses = 0;
+      await chrome.runtime.getPlatformInfo();                              // a sign of life, else the browser puts this script to sleep
+      if (job.reload) { chrome.runtime.reload(); return; }
+      if (job.id) work(job);
+    } catch { misses += 1; await wait(3000); }                             // the app is not running
+  }
+  running = false;
+}
+chrome.alarms.create("wake", { periodInMinutes: 0.5 });
+chrome.alarms.onAlarm.addListener(loop);
+chrome.runtime.onStartup.addListener(loop);
+chrome.runtime.onInstalled.addListener(loop);
+loop();
+
+async function work(job) {
+  let out;
+  try {
+    if (!Object.hasOwn(DO, job.do)) throw new Error("unknown");
+    out = { id: job.id, ok: true, value: await DO[job.do](job.args || {}) };
+  } catch (e) { out = { id: job.id, ok: false, error: String(e?.message || e).slice(0, 300) }; }
+  try { await post("answer", out); } catch { /* the app is gone, it will ask again */ }
+}
+
+// ---------- one tab ----------
+const known = (tab) => { if (!tabs.has(tab)) throw new Error("closed"); return tabs.get(tab); };
+
+/** The tab can only show the websites on the list: anything else is stopped before it loads, also when a page sends on to it. */
+async function fence(tab, hosts) {
+  known(tab).hosts = hosts;
+  await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tab], addRules: [{ id: tab, priority: 1, action: { type: "block" },
+    condition: { tabIds: [tab], resourceTypes: ["main_frame"], ...(hosts.length ? { excludedRequestDomains: hosts } : {}) } }] });
+}
+
+chrome.webNavigation.onErrorOccurred.addListener((e) => { if (e.frameId === 0 && tabs.has(e.tabId) && /BLOCKED_BY_CLIENT/.test(e.error)) tabs.get(e.tabId).held = e.url; });
+chrome.tabs.onRemoved.addListener((tab) => { if (tabs.delete(tab)) chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tab] }); });
+
+/** One of the functions of page.js, in a world of its own that the page's scripts can not reach. */
+async function run(tab, op, args = []) {
+  known(tab);
+  await chrome.scripting.executeScript({ target: { tabId: tab }, files: ["page.js"] });
+  const [got] = await chrome.scripting.executeScript({ target: { tabId: tab }, func: (o, a) => globalThis.__own[o](...a), args: [op, args] });
+  return got?.result ?? null;
+}
+
+async function state(tab) {
+  const t = await chrome.tabs.get(tab), f = await chrome.webNavigation.getFrame({ tabId: tab, frameId: 0 }).catch(() => null), k = known(tab);
+  const out = { tab, url: f?.url || t.url || "", doc: f?.documentId || "", failed: Boolean(f?.errorOccurred), held: k.held || "", said: k.said || [], declined: k.declined || "" };
+  k.held = ""; k.said = []; k.declined = "";
+  return out;
+}
+
+async function settle(tab, most = 12000) {
+  const end = Date.now() + most; let before = null;
+  await wait(300);
+  while (Date.now() < end) {
+    let now = null;
+    if ((await chrome.tabs.get(tab)).status === "complete") { try { now = JSON.stringify(await run(tab, "size")); } catch { if (known(tab).held) return; } }
+    if (now && now === before) return;
+    before = now;
+    await wait(400);
+  }
+}
+
+// ---------- a real press, as a hand does it: the browser only hands its kept password to a page after one ----------
+const say = (tab, method, params) => chrome.debugger.sendCommand({ tabId: tab }, method, params);
+chrome.debugger.onEvent.addListener((from, method, p) => {
+  const k = tabs.get(from.tabId);
+  if (!k || method !== "Page.javascriptDialogOpening") return;
+  const yes = p.type === "alert" || p.type === "beforeunload" || p.type === "confirm" && k.yes;
+  (k.said ||= []).push([p.type, String(p.message || "").slice(0, 300), yes]);
+  if (p.type === "confirm" && !yes) k.declined = String(p.message || "a question of the page").slice(0, 300);
+  say(from.tabId, "Page.handleJavaScriptDialog", { accept: yes }).catch(() => {});
+});
+
+const DO = {
+  async open({ tab, url, hosts }) {
+    if (!tab || !tabs.has(tab)) {
+      const windows = await chrome.windows.getAll({ windowTypes: ["normal"] });
+      const made = windows.length ? await chrome.tabs.create({ active: false, url: "about:blank", windowId: (windows.find((w) => w.focused && !w.incognito) || windows.find((w) => !w.incognito) || windows[0]).id }) : (await chrome.windows.create({ focused: false, url: "about:blank" })).tabs[0];
+      tab = made.id;
+      tabs.set(tab, {});
+      try {
+        const old = (await chrome.tabGroups.query({ title: "Agent", windowId: made.windowId }))[0];
+        const group = await chrome.tabs.group({ tabIds: tab, ...(old ? { groupId: old.id } : {}) });
+        if (!old) await chrome.tabGroups.update(group, { title: "Agent", color: "green" });
+      } catch { /* only for the eye */ }
+    }
+    await fence(tab, hosts);
+    await chrome.tabs.update(tab, { url });
+    await settle(tab);
+    return state(tab);
+  },
+  async allow({ tab, hosts }) { if (!known(tab).his) await fence(tab, hosts); return true; },
+  async front() {                                                          // the tab he has in front of him: only its address
+    const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    return t ? { tab: t.id, url: t.url || "", hidden: t.incognito } : null;
+  },
+  async take({ tab, url }) {                                               // his own tab, after his yes; it is not fenced, he goes on using it
+    const t = await chrome.tabs.get(tab);
+    if (t.url !== url || t.incognito) throw new Error("changed");
+    if (!tabs.has(tab)) tabs.set(tab, { his: true });
+    return state(tab);
+  },
+  async state({ tab }) { return state(tab); },
+  async run({ tab, op, args }) { return run(tab, op, args); },
+  async click({ tab, number, key, asked }) {
+    const at = await run(tab, "aim", [number, key]), k = known(tab);
+    if (at.how !== "ok") return { how: at.how };
+    k.yes = Boolean(asked);
+    let real = false;
+    try {
+      await chrome.debugger.attach({ tabId: tab }, "1.3");
+      await say(tab, "Page.enable");
+      const spot = { x: at.x, y: at.y, button: "left", clickCount: 1 };
+      if (at.free && await run(tab, "still", [number, key])) {             // nothing slid over it meanwhile
+        real = true;
+        await say(tab, "Input.dispatchMouseEvent", { ...spot, type: "mousePressed" });
+        say(tab, "Input.dispatchMouseEvent", { ...spot, type: "mouseReleased" }).catch(() => {});
+      }
+    } catch { /* another program is looking at this tab: pressed the plain way */ }
+    const how = real ? "ok" : await run(tab, "click", [number, key, asked]);
+    if (how === "ok") await settle(tab);
+    try { await chrome.debugger.detach({ tabId: tab }); } catch { /* gone already */ }
+    k.yes = false;
+    return { how, ...(await state(tab)) };
+  },
+  async back({ tab }) { await chrome.tabs.goBack(tab); await settle(tab); return state(tab); },
+  async show({ tab }) { const t = await chrome.tabs.update(tab, { active: true }); await chrome.windows.update(t.windowId, { drawAttention: true }); return true; },
+  async close({ tab }) { const k = tabs.get(tab); if (!k) return true; tabs.delete(tab); await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tab] }); if (!k.his) await chrome.tabs.remove(tab); return true; },
+};

@@ -24,38 +24,36 @@ Typing can be slow and a little uneven, like a person (`slow`).
 | "like a human", with the computer, a window or typing in the same message | human | the mouse moves slowly enough to watch, typing at a person's speed |
 The app reads his words itself (`hands.heard`); they count for that chat until he says something else. Without words the setting `input.way` counts (Settings, "Using programs with a window").
 Files, commands and web pages have their own faster tools; the model takes those unless he asks for the mouse.
-A filled field is read back; when the text is not there, it is typed instead. Password boxes stay refused in every way. The one exception is the tool `browser` with a kept password (below); mouse and keyboard never type there.
+A filled field is read back; when the text is not there, it is typed instead. Password boxes stay refused in every way. Signing in goes through the tool `browser` (below).
 The human way is for watching along and for old programs that can not keep up. It is not built to get past websites that check for bots.
 
-## The agent's own browser (built 12-26, OFF until he switches it on: Tools > Browser)
-A visible window of the Chrome, Edge or Brave of this PC, with an empty profile of its own in `config/agent-browser`. It says that a program steers it; nothing hides that. Reading and searching (6-RESEARCH) do not need it and are not limited by its list.
+## Working in his browser (12-26, his word 15:21; OFF until he switches it on: Tools > Browser)
+"I want to do everything in my normal browser and have the agent get some of that carryover, but not all of it." So: no second browser. A small extension of the app (`ai-base/extension`, loaded once by hand) lets the model work in tabs of his everyday Chrome, Edge or Brave, with his logins and extensions. Chrome does not let programs steer the normal profile from outside, so an extension is the way. (A separate browser with a locked password store was built the same day and taken out again, f3531b3.)
 
-| File in `core` | Job |
+| File | Job |
 |---|---|
-| own_browser, devtools | starts it; random port on 127.0.0.1; every connection through `webguard` (no address of this PC or the home network) |
-| own_page, own_page_js | one tab for each chat: read, press, fill. Runs beside the page's scripts, which can not reach it |
-| browse_gate, browse | the tool `browser`: what he is asked, then exactly that one step |
-| site_rules | the websites of this chat; exact name or a part of it, no look-alikes; a page that sends on to another website is stopped before it loads |
-| click_rules | what a button does, from its words and what stands around it (seven languages; when it can not tell, he is asked) |
-| pass_store, pass_import | the locked passwords; taking them over from a CSV file he exported himself |
-| my_details | name, e-mail, phone, address for forms |
-| own_hands | mouse and keyboard in this window (`computer`), with the same rules |
-| job_pages | pages the job made itself, and servers it started |
-| browser_yes | his yes in the chat, through the security bot (`guard.clearly_allowed`) |
+| extension/worker.js | asks the app every 20 seconds or sooner for an order (127.0.0.1, key of its own), does it in the job's tab |
+| extension/page.js | inside the page, in a world the page can not reach: read, number, press, fill. Password and card boxes: only "filled" or "empty" |
+| core/bridge, web/api_ext | orders out, answers back; only from an extension and with the key (`config/browser_extension_key`, `extension/key.js`, not in git) |
+| core/his_tab | one tab for each chat |
+| core/browse_gate, browse | the tool `browser`: what he is asked, then exactly that one step |
+| core/site_rules | the websites: of this chat, and his own list for all chats (may work there / and sign in / never) |
+| core/click_rules | what a button does, from its words and what stands around it (seven languages; when it can not tell, he is asked) |
+| core/browser_yes | his yes in the chat, through the security bot |
+| core/my_details, job_pages | name and address for forms; pages the job made itself |
 
 Rules
-1. A new website: a box in the chat, or no box when the security bot finds his clear yes in his own messages. It counts for that chat. The page Tools > Browser shows what was given and takes it back; after that he is asked in the box again.
-2. Paying, sending, posting, an account, terms, deleting, confirming: always the box, whatever the settings and the bot say. A yes is for one press of one button as it stood there. No answer = not done; nothing goes on "My list".
-3. A kept password: the app types it, only on its own website (exact name, https, checked in the page in the moment of typing), only into a password box, never in a frame, only with a tick. The tick comes from the page or from his yes in the chat. The model knows only the name. Page texts, errors, titles and boxes are searched for the password (also as it stands in an address or in code) and it is blotted out. A picture of the window is refused while a password can be seen.
-   The usual way: he signs up or signs in himself in the agent's browser (Tools > Browser, or "open your browser at ..." in the chat; `core/by_hand.py`). The profile stays signed in. When he sends off a password there, a bar on the app's page asks "Keep this login for the agent?"; yes = locked, with the tick. Until then it is only in memory, ten minutes at most. While he works there the model can do nothing in that browser; "I am done", or closing the tab, ends it. Logins in a second window (sign in with ...) or in a frame are not noticed: the small form "Add a login" is for those. The file with the passwords of his own browser is an extra.
-4. A new account: the app makes the password, keeps it, and types it; his yes in the box is the tick.
-5. A check for humans: never solved, never got around. The job stops, the window comes to the front and he does it himself.
-6. Cards and identity numbers are not kept and not filled in. No files are sent, nothing is downloaded.
-7. Pages the job made (.html, .svg inside its folders) and http://localhost of a server it started open without asking and all their buttons may be tried. They come from a small server of the app that knows only that folder; there is no file:. With the browser off `web_fetch` reads such a page with its path.
+1. A new website: his words in the chat (security bot on) or the box. It counts for that chat. On his list: not asked. "Never" wins over everything.
+2. The job's tabs stand in a green group "Agent" and do not come to the front. Such a tab can only show websites on the list: any other address is stopped before it loads, also when a page sends on to it. `here` = the page he has in front of him; that tab is not fenced, its address is looked at before each step.
+3. Signing in: his browser puts its kept login into the form, the model presses the button. Asked once for each website (his words, the box, or his list). The press is a real one (`chrome.debugger`, the browser shows a bar for that moment), because browsers hand a kept password to a page only after one.
+4. Paying, sending, posting, an account, terms, deleting, confirming: always the box, whatever the settings, the list and the bot say. A yes is for one press of one button as it stood there.
+5. A check for humans: never solved, never got around. The job stops and he does it himself. A new account he makes himself, as always; after that the agent can sign in.
+6. Cards, identity numbers and passwords are never typed. No files are sent. Private windows are not touched.
+7. Mouse, keyboard and commands (`hands`, `run_command`) never go to a browser window: they would go around all of this.
+8. Pages the job made and http://localhost of a server it started open without asking, in a tab that does not come to the front.
 
-What this does not do: the lock is the one of Windows for this user, so a program running as him could open it. The app refuses commands and scripts that name the store or the browser's port, but that catches mistakes, not every trick.
-
-Tried 12-26: with a real Chromium on Linux against made-up websites (`tests/test_browser_real.py`), without a window and with a stand-in for the lock. NOT yet tried on Windows: the lock itself, the window, Edge and Brave, mouse and keyboard in it, a real website, the real model.
+Not possible: the small windows of other extensions, frames inside a page, PDF files, the browser's own pages.
+Tried 12-26 with a real Chromium against made-up websites, 21 of 21 (`tasks/browser_real.py`). NOT yet tried: his own browser, a login his browser keeps, a real website, the real model.
 
 ## Results
 Practice window without a model: 13 of 13 in each of the three ways (12-25). Real model filling in a form: 4 of 5 (it took "the red square" for the red X).
@@ -65,5 +63,4 @@ Real programs, with the mouse (12-26): Calculator 1234 x 56 right at the first t
 ## Later
 - Teaching: he does a task once, the app keeps which buttons and what was typed (never places on the screen, never passwords), the model makes a working plan with blanks out of it.
 - A button "type my clipboard into the window I click next".
-- The agent's browser: recorded ways of working (macros). A copy of his own browser was left out on purpose.
-- He can not read a password the app made; he uses "forgot password" on the website. Showing it to him once would be possible. OPEN.
+- Recorded ways of working for websites (macros).
