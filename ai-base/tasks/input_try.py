@@ -27,6 +27,15 @@ def saved(file: Path) -> dict:
 
 def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -> None:
     from core.desktop import Desktop
+    if (use or {}).get("watch"):                      # touches nothing: does it notice him, also through a remote control?
+        d, seen = Desktop(), []
+        for _ in range(int(use["watch"])):
+            seen.append(f"{time.strftime('%H:%M:%S')} last input of somebody else {min(d.idle(), 9999):.1f} s ago, mouse at {d.cursor()}")
+            (out / "summary.md").write_text("\n".join(seen), encoding="utf-8")
+            time.sleep(1)
+            if stop():
+                break
+        return
     file, rows, d = out / "saved.json", [], Desktop()
     hands.port_of[0] = app.server.status().get("port")
     h, program = hands.Hands(d, "input-try", way=(use or {}).get("way", "hands")), start(file)

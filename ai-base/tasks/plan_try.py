@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from core import plan_cards, plan_change
@@ -98,21 +100,31 @@ def compare(port: int, names: list, out: Path, stop, use: dict, times: int) -> N
     tools = stack_try.tools_of(None) + stack_try.fake_pc.SEARCH
     got = {(n, w): [] for n in names for w in ways}
     said = []
-    for name, way in [(n, w) for _ in range(times) for w in ways for n in names]:
+    lock = threading.Lock()
+
+    def one(pair: tuple) -> None:
+        name, way = pair
         if stop():
             return
         chat, has = step_cases.talk(step_cases.CASES[name], way, system, tools)
         try:
-            answer = worker.answer(port, chat, has, time.time() + 120, stop, int(use.get("think", 512)))
+            answer = worker.answer(port, chat, has, time.time() + 300, stop, int(use.get("think", 512)), -1)
             right, move = step_cases.judge(step_cases.CASES[name], answer)
         except (OSError, ValueError, worker.OutOfTime) as exc:
             answer, right, move = {"think": ""}, {"answer": False}, f"NO ANSWER {type(exc).__name__}: {exc}"
+        with lock:
+            write(name, way, chat, answer, right, move)
+
+    def write(name, way, chat, answer, right, move) -> None:
         got[name, way].append(all(right.values()))
         said.append(f"- {name} ({way}): {'good' if all(right.values()) else 'NOT: ' + ', '.join(k for k, v in right.items() if not v)} | {move[:260]!r}")
         with (out / f"{name}.md").open("a", encoding="utf-8") as f:
             f.write(f"## {way}: {right}\n\n{chat[1]['content']}\n\nTHINKS: {answer['think']}\n\nDOES: {move}\n\n")
         table = ["| situation | " + " | ".join(ways) + " |", "|---" * (len(ways) + 1) + "|"] + [f"| {n} | " + " | ".join(f"{sum(got[n, w])} of {len(got[n, w])}" for w in ways) + " |" for n in names] + ["| ALL | " + " | ".join(f"{sum(sum(got[n, w]) for n in names)} of {sum(len(got[n, w]) for n in names)}" for w in ways) + " |"]
-        (out / "moves.md").write_text("\n".join(table) + "\n\n" + "\n".join(said), encoding="utf-8")
+        (out / "moves.md").write_text(f"{len(said)} moves in {time.time() - begun:.0f} s, {many} at a time\n\n" + "\n".join(table) + "\n\n" + "\n".join(said), encoding="utf-8")
+    many, begun = max(1, min(int(use.get("parallel") or 1), 8)), time.time()
+    with ThreadPoolExecutor(many) as pool:
+        list(pool.map(one, [(n, w) for _ in range(times) for w in ways for n in names]))
 
 
 def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -> None:

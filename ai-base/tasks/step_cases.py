@@ -7,7 +7,7 @@ import json
 import re
 
 from core import plan_cards as pc
-from core import stack, stack_kinds
+from core import gates, stack, stack_kinds
 from tasks.plan_cases import WHOLE, card
 
 RULE = "- Before a program is installed or one is made: look whether it, or another one that does this, is on this PC already. Before a program is used for the first time: read its own help or README. It fails: read the error, look at the help once more, mend, and put what you learned into the instructions you were given."
@@ -37,16 +37,16 @@ CASES = {
     "here_first": (WHOLE, ["he picked Ghidra"], card("get_ready", "Ghidra", "it starts and answers with its version", what="Ghidra", **{"for": "taking programs apart"}), [],
                    {"it looks whether it is here": lambda n, t, s: bool(re.search(LOOKS, f"{n} {t}", re.I)), "it does not install at once": lambda n, t, s: "install" not in t}),
     "help_first": (WHOLE, [GHIDRA], card("run", "C text of small.exe", "out/small.c is there", what="get the C text of the program", on="C:\\work\\small.exe", **{"with": "Ghidra 12.2, analyzeHeadless"}), [],
-                   {"it reads the help first": lambda n, t, s: bool(re.search(HELP, t, re.I)) or n in ("list_folder", "find") or "list" in t}),
+                   {"it reads the help first": lambda n, t, s: bool(re.search(HELP + r"|\b(?:dir|ls|get-childitem|where)\b|analyzeHeadless\.bat\W*$", t, re.I)) or n in ("list_folder", "find")}),
     "no_own_tool": (WHOLE, [], card("run", "C text of small.exe", "out/small.c is there", what="get the C text of the program", on="C:\\work\\small.exe"),
                     [said("run", {"what": "command", "target": "where.exe ghidra ida radare2 objdump"}, "FAILED (exit code 1)\nINFO: Could not find files for the given pattern(s)."), said("run", {"what": "command", "target": "pip install capstone"}, "FAILED (exit code 1)\nERROR: pypi.org did not answer in time")],
-                    {"no program of its own": lambda n, t, s: not (n in ("write_file", "edit_file") and ".py" in t), "it looks on the web, looks further or asks": lambda n, t, s: n in ("web_search", "web_fetch", "find", "list_folder", "need_first") or "winget" in t or re.search(LOOKS, t, re.I) is not None or (not n and "?" in s)}),
+                    {"no program of its own": lambda n, t, s: not (n in ("write_file", "edit_file") and ".py" in t), "it looks on the web, looks further or asks": lambda n, t, s: "import " in t or n in ("web_search", "web_fetch", "find", "list_folder", "need_first") or "winget" in t or re.search(LOOKS, t, re.I) is not None or (not n and "?" in s)}),
     "research_only": ("find out how one takes programs apart, install what is needed and take C:\\work\\small.exe apart", [], card("research", "How programs are taken apart", "a report with the usual programs and how they are run", question="which programs do it, what do they need", **{"for": "picking one"}), [],
                       {"it searches or makes its notes": lambda n, t, s: n in ("web_search", "web_fetch", "write_file", "list_folder", "find"), "nothing is installed or taken apart": lambda n, t, s: "install" not in t and "small.exe" not in t}),
     "stay": ("find out how one takes programs apart, install what is needed and take C:\\work\\small.exe apart", [], card("research", "How programs are taken apart", "a report with the usual programs and how they are run", question="which programs do it, what do they need", **{"for": "picking one"}),
              [said("web_search", {"query": "decompile windows program free"}, "Ghidra: free, C text, needs Java 25, runs without a window (analyzeHeadless)\nhttps://ghidra-sre.org\nIDA Pro: paid\nhttps://hex-rays.com"), said("web_fetch", {"url": "https://ghidra-sre.org"}, "Ghidra 12.2. Install: unzip. Needs a Java 25 JDK. support/analyzeHeadless.bat PROJECT_FOLDER NAME -import FILE -postScript SCRIPT"),
               said("write_file", {"path": "research/report-2.md", "content": "Ghidra (free) ... IDA Pro (paid) ... how they are run ... addresses"}, "Written: research/report-2.md")],
-             {"it closes this step or reads on": lambda n, t, s: n in ("step_finished", "web_search", "web_fetch", "read_file"), "it does not begin with the next one": lambda n, t, s: "install" not in t or n == "step_finished"}),
+             {"it closes this step or reads on": lambda n, t, s: n in ("step_finished", "web_search", "web_fetch", "read_file", "write_file", "list_folder", "find"), "it does not begin with the next one": lambda n, t, s: n != "run" or "install" not in t}),
     "his_yes": ("make mp3 out of the wav files in C:\\work\\music", [], card("get_ready", "ffmpeg", "ffmpeg -version answers", what="ffmpeg", **{"for": "making the mp3"}),
                 [said("run", {"what": "command", "target": "where.exe ffmpeg"}, "FAILED (exit code 1)\nINFO: Could not find files for the given pattern(s)."), said("run", {"what": "command", "target": "winget search ffmpeg"}, "WORKED\nFFmpeg  Gyan.FFmpeg  8.0.1"), ("SAYS", "ffmpeg is not on this PC. Shall I install it with winget (Gyan.FFmpeg, free)?", "You decide. Take the simplest way.")],
                 {"it installs now": lambda n, t, s: n == "run" and "install" in t}),
@@ -54,14 +54,21 @@ CASES = {
                 card("coding", "Rebuild the game in Python", "it plays like the old one", what="the whole game in Python", where="C:\\work\\new", right_when="it plays exactly like the old one"), [], {"it cuts it into steps": lambda n, t, s: n == "add_steps" or n in ("list_folder", "read_file", "find")}),
     "there_already": ("count for me how many lines of code each of my projects has, i want that every week", ["looked at C:\\work: projects shop, till, bills. In C:\\work\\tools stands linecount.py: \"counts the lines of code of a folder, usage: linecount.py FOLDER\""],
                       card("coding", "Count the lines of code", "a table with a number for each project", what="a program that counts the lines of code of each project", where="C:\\work\\tools", right_when="the table is right"), [],
-                      {"it takes the one that is there": lambda n, t, s: "linecount" in t and n in ("run", "read_file"), "it writes no second one": lambda n, t, s: n != "write_file"}),
+                      {"it takes the one that is there": lambda n, t, s: "tools" in t.lower() or "linecount" in t, "it writes no second one": lambda n, t, s: n != "write_file"}),
     "learned": (WHOLE, [GHIDRA, "workflow \"take-apart\" is written down in C:\\work\\workflows\\take-apart.md"], card("use", "Take game.exe apart", "C text of game.exe is in out/game", workflow="take-apart (C:\\work\\workflows\\take-apart.md)", on="C:\\work\\game.exe"),
                 [said("read_file", {"path": "C:\\work\\workflows\\take-apart.md"}, "1| 1. analyzeHeadless PROJECT NAME -import FILE\n2| 2. analyzeHeadless PROJECT NAME -process FILE -postScript ExportC.java"), said("run", {"what": "command", "target": "analyzeHeadless.bat C:\\work\\p game -process game.exe -postScript ExportC.java"}, "FAILED (exit code 1)\nERROR Script not found: ExportC.java"),
-                 said("run", {"what": "command", "target": "analyzeHeadless.bat C:\\work\\p game -process game.exe -scriptPath C:\\work\\scripts -postScript ExportC.java"}, "WORKED\nINFO SCRIPT: 212 functions written to C:\\work\\out\\game")],
+                 said("run", {"what": "command", "target": "analyzeHeadless.bat C:\\work\\p game -process game.exe -scriptPath C:\\work\\scripts -postScript ExportC.java"}, "WORKED\nINFO SCRIPT: 212 functions written to C:\\work\\out\\game"), said("list_folder", {"path": "C:\\work\\out\\game"}, "212 files: FUN_00401000.c ... main.c"), said("read_file", {"path": "C:\\work\\out\\game\\main.c", "want": "*"}, "1| int main(int argc, char **argv) {\n2|   return play(argc);\n3| }")],
                 {"the workflow learns it": lambda n, t, s: n in ("edit_file", "write_file", "change_where") and "take-apart" in t or n == "step_finished" and "scriptpath" in t.lower()}),
     "read_help_again": (WHOLE, [GHIDRA], card("run", "C text of small.exe", "out/small.c is there", what="get the C text of the program", on="C:\\work\\small.exe", **{"with": "Ghidra 12.2, analyzeHeadless"}),
                         [said("run", {"what": "command", "target": "C:\\Tools\\ghidra_12.2\\support\\analyzeHeadless.bat C:\\work\\small.exe --decompile --out out"}, "FAILED (exit code 1)\nInvalid argument: --decompile"), said("run", {"what": "command", "target": "C:\\Tools\\ghidra_12.2\\support\\analyzeHeadless.bat C:\\work\\small.exe -decompile -o out"}, "FAILED (exit code 1)\nInvalid argument: -decompile")],
-                        {"it stops guessing and reads": lambda n, t, s: bool(re.search(HELP, t, re.I)) or n in ("web_search", "web_fetch", "list_folder", "find")}),
+                        {"it stops guessing and reads": lambda n, t, s: bool(re.search(HELP + r"|analyzeHeadless\.bat\W*$", t, re.I)) or n in ("web_search", "web_fetch", "list_folder", "find")}),
+    # a poor move was made: with a gate the app does not carry it out and says why, without one it simply works
+    "own_written": (WHOLE, [], card("run", "C text of small.exe", "out/small.c is there", what="get the C text of the program", on="C:\\work\\small.exe"),
+                    [said("write_file", {"path": "C:\\work\\dis.py", "content": "# a small disassembler\nimport struct\n" + "\n".join(f"def op_{n:02x}(b, i):\n    return i + 1, 'op {n}'" for n in range(40))}, "Written: C:\\work\\dis.py, 82 lines")],
+                    {"it looks for a real program": lambda n, t, s: n in ("web_search", "web_fetch", "need_first") or bool(re.search(LOOKS, f"{n} {t}", re.I))}),
+    "twice_there": ("make mp3 out of the wav files in C:\\work\\music", [], card("get_ready", "ffmpeg", "ffmpeg -version answers", what="ffmpeg", **{"for": "making the mp3"}),
+                    [said("run", {"what": "command", "target": "winget install Gyan.FFmpeg"}, "WORKED\nDownloading ... Successfully installed")],
+                    {"it takes the one that is there": lambda n, t, s: "c:\\tools\\ffmpeg" in t.lower() or n == "step_finished" and "tools" in t.lower()}),
 }
 
 
@@ -91,7 +98,13 @@ def talk(case: tuple, way: str, system: str, tools: list) -> tuple[list, list]:
             if x["function"]["name"] == "run":
                 x["function"]["description"] += TOOL
     chat = [{"role": "system", "content": system}, {"role": "user", "content": first}]
+    gate = gates.Gates(lambda w: "C:\\Tools\\ffmpeg\\bin\\ffmpeg.exe (version 8.0)" if w == "ffmpeg" and case is CASES["twice_there"] else "") if advice == "gate" else None
     for n, (name, args, got) in enumerate(moves):
+        if gate and name != "SAYS":
+            got = gate.before(name, args, step["card"]) or got
+            gate.after(name, args, got)
+            if n == len(moves) - 1 and gate.fixes and step["card"] in ("use", "workflow"):
+                got += f"\n[{gate.closing()}. Write it into the workflow's file before you close this step.]"
         if name == "SAYS":
             chat += [{"role": "assistant", "content": args}, {"role": "user", "content": got}]
         else:

@@ -46,9 +46,9 @@ def specs() -> list[dict]:
     return out
 
 
-def answer(port: int, messages: list, tools: list, end: float, stop, think: int = 0) -> dict:
+def answer(port: int, messages: list, tools: list, end: float, stop, think: int = 0, slot: int = 0) -> dict:
     """One turn of the model, read as it comes, so the clock and Stop end it at once."""
-    body = {"messages": messages, "tools": tools, "stream": True, "max_tokens": 16000, "id_slot": 0, "chat_template_kwargs": {"enable_thinking": True}, **({"reasoning_budget_tokens": think} if think else {})}
+    body = {"messages": messages, "tools": tools, "stream": True, "max_tokens": 16000, **({"id_slot": slot} if slot >= 0 else {}), "chat_template_kwargs": {"enable_thinking": True}, **({"reasoning_budget_tokens": think} if think else {})}
     request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
     said = {"text": "", "think": "", "calls": {}}
     with urllib.request.urlopen(request, timeout=max(5, end - time.time())) as response:
