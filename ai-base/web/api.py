@@ -384,3 +384,5 @@ from . import api_hubview  # noqa: E402
 ROUTES.update(api_hubview.ROUTES)
 from . import api_plan  # noqa: E402
 ROUTES.update(api_plan.ROUTES)
+from . import api_projects  # noqa: E402
+ROUTES.update(api_projects.ROUTES)

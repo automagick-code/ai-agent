@@ -4,15 +4,16 @@ from __future__ import annotations
 import threading
 import time
 
-from core import approvals, steer, timers
+from core import appdb, approvals, planner, steer, timers
 
 
 def _view(app) -> dict:
     return {"rows": [{"id": e["id"], "what": e["what"], "do": e["do"], "says": timers.says(e), "next": e["next"], "on": e.get("on", True), "ran": e.get("ran", 0), "folder": e.get("folder", "")} for e in timers.rows(app.base)],
-            "days": list(timers.DAYS)}
+            "days": list(timers.DAYS), "workflows": planner.every_flow(app.base)}
 
 
 def get(app, req):
+    appdb.open_db(app.base)
     return _view(app)
 
 
@@ -20,7 +21,11 @@ def post(app, req):
     """{add: {what, do, date, time, in_minutes, every, number, weekdays}}, {remove: id}, {switch: {id, on}} or {now: id}."""
     b = req["body"]
     if isinstance(b.get("add"), dict):
-        timers.add(app.base, b["add"])
+        appdb.open_db(app.base)
+        flow = next((f for f in planner.every_flow(app.base) if f["path"] == b["add"].get("workflow")), None)
+        if b["add"].get("workflow") and not flow:
+            raise ValueError("That workflow is not there any more.")
+        timers.add(app.base, b["add"], folder=flow["folder"] if flow else "")
     elif "remove" in b:
         timers.remove(app.base, b["remove"])
     elif isinstance(b.get("switch"), dict):

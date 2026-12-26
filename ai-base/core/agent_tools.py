@@ -68,8 +68,8 @@ SPECS = [
           "Never for results or plans of your own. Say in the chat what you saved or removed.", "op", op="string", text="string", where="string", id="integer"),
     _spec("plan", "timer", "Something is done later, or again and again, by this PC's clock; the app reckons the times. Only when the user asks for it. op: add, list, remove (id). "
           "add: what = the reminder, or the whole job so that it is understood alone, with full paths; do = remind (he is only shown the text) or work (you do it then, with all tools, and he gets your answer in this chat). "
-          "When: in_minutes; or date (2027-01-31) and time (09:30); or again and again: every (minutes, hours, days, weeks, months) with number, or weekdays (Monday ...), with time.",
-          "op", op="string", what="string", do="string", in_minutes="integer", date="string", time="string", every="string", number="integer", weekdays="array", id="integer"),
+          "When: in_minutes; or date (2027-01-31) and time (09:30); or again and again: every (minutes, hours, days, weeks, months) with number, or weekdays (Monday ...), with time. workflow: the full path of a workflow file it is to follow.",
+          "op", op="string", what="string", do="string", in_minutes="integer", date="string", time="string", every="string", number="integer", weekdays="array", workflow="string", id="integer"),
     _spec("plan", "tool", "Your own tools. op: find (text: what for), look (name: its card, rules, versions, how often it works; built-in tools too), use (name, inputs), "
           "make (name, about, and command with {blanks}, or code = a Python program that reads --name value; test: values for the blanks, it is "
           "tried once; value: what it must always run with, such as {\"env\": {..}, \"path\": [..], \"cwd\": \"..\"}), change (name, what: rule, example, fix, setting or limit; text for the first two, value for the rest), undo (name). "

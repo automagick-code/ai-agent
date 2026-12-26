@@ -13,6 +13,10 @@ let trouble = "", asked = 0, timer = null;
 let folded = false, wholeJob = false;
 try { folded = localStorage.getItem("plan-panel") === "0"; } catch { /* not remembered */ }
 
+let speak = () => {};
+/** say(text) sends a message of his into the chat. */
+export const speaks = (say) => { speak = say; };
+
 /** Called by the chat page: another chat, or the work in this one began or ended. */
 export function show(id, working) {
   if (id !== chat) { plan = null; drawn = ""; picked = writing = seenNow = null; trouble = ""; wholeJob = false; steps.forget(); paint(); }
@@ -104,6 +108,7 @@ function full() {
         h("div", { class: "plan-said" + (long && !wholeJob ? " cut" : "") }, said),
         long ? h("button", { type: "button", class: "plan-link", "data-k": "job", onclick: () => { wholeJob = !wholeJob; again(); } }, wholeJob ? "Less" : "Show all") : "") : "",
       h("div", { class: "plan-where" + (plan.running ? " on" : ""), role: "status" }, plan.where),
+      plan.held && !busy ? h("button", { type: "button", class: "btn small primary plan-go", "data-k": "goon", onclick: () => speak("go on") }, "Go on") : "",
       h("div", { class: "plan-list" }, steps.list(plan, hands)),
       writing?.id === "add" ? editor("Add", (what) => send({ do: "add", what }))
         : h("button", { type: "button", class: "plan-link", "data-k": "add", onclick: () => write("add", "") }, "+ Add a step"),

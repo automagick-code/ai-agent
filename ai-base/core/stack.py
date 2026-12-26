@@ -51,6 +51,7 @@ def word(args: dict, key: str) -> str:
 
 
 NAMES = {"step_finished", "add_steps", "need_first", "look_again"}
+GO = re.compile(r"^\W*(?:yes|ok(?:ay)?|go|go on|go ahead|continue|do it|fine|good|sure|y)\b.{0,25}$", re.I | re.S)
 LONG_STEP = 30             # with a plan: so many commands and changes in one step, then it is asked what is still missing
 LONG_LOOK = 40             # so many calls in one step without a change: the app says once more, in other words, to close it
 
@@ -144,9 +145,17 @@ class Stack:
             self.go_to(self.add(0, text, "him"))
         else:
             self.here["said"].append(str(text).strip())
-            if self.walk and not self.here.get("pick"):
+            red = self.held()
+            if red and not str(text).strip().endswith("?"):      # a question of his is answered, the step stays red
+                red["hold"] = False
+                self.news = "The user has looked and answered, the work goes on."
+            if self.walk and not self.here.get("pick") and not (red and GO.match(str(text))):
                 self.walk.said(str(text).strip())
             self.event(f"he says, at {self.number(self.here)}: {cut(text, 100)}")
+
+    def held(self) -> dict | None:
+        """The step he switched to red: it, or one above it. Nothing is done there before he has said something."""
+        return next((n for n in self.path() if n.get("hold")), None) if self.here and not self.over else None
 
     def click(self, id_: int) -> bool:
         """He chooses a job in the plan. The one that was open keeps all it has."""
@@ -184,6 +193,8 @@ class Stack:
         args = args if isinstance(args, dict) else {}
         if name == "look_again":
             return self.look_again(args)
+        if self.held():
+            return f"error: {self.brief()}"
         if self.over or not self.here:
             return "error: there is no open job. Tell the user how it stands."
         return {"step_finished": self.finished, "add_steps": self.steps, "need_first": self.first}[name](args)
@@ -199,6 +210,8 @@ class Stack:
         node["looked_for"] = cut(word(args, "looked_for"), 200)
         found = word(args, "found").lower().replace("_", " ")
         found = NO if found in ("false", "not found") else found if found in (YES, NO, NEEDLESS) else YES
+        if found == NO and node.get("asks"):          # it was a question: no is an answer
+            found, result = YES, cut(result if re.match(r"\W*no", result, re.I) else f"No. {result}", RESULT)
         if found == NO:
             return self.trouble(node, f"You say it can not be done: {result}", result)
         if found == YES and node.get("pick") and not node["said"]:
@@ -243,7 +256,7 @@ class Stack:
     def move_on(self, node: dict) -> str:
         """The next one beside it, else those that were not done once more, else up."""
         up = self.get(node["parent"])
-        if self.walk and up and (node.get("card") or node.get("part")):
+        if self.walk and up and (node.get("card") or node.get("part") or node["opened_by"] == "him" and up.get("card") in ("goal", "later") or up.get("planned")):
             return self.walk.after(node)
         if not up and self.other():
             self.go_to(self.open_under(self.other()))
@@ -356,7 +369,7 @@ class Stack:
             node["said"][-1] += f" [you answered: {cut(' '.join(text.split()), 120)}]"
         if self.over or not node:
             return ""
-        if text.strip().endswith("?") or text.strip() and node.get("pick") and not node["said"]:
+        if text.strip().endswith("?") or text.strip() and (self.held() or node.get("pick") and not node["said"]):
             self.event("it asks the user")
             return ""
         alone = not node["parent"] and not self.kids(node)
@@ -406,6 +419,8 @@ class Stack:
         way, no = self.path(node), self.number(node)
         out = ["YOU ARE HERE: " + " > ".join(f"{self.number(n)} {cut(n['what'], 70)}" for n in way[:-1]) + (" > " if len(way) > 1 else "") + f"step {no}"]
         kids = self.kids(node)
+        if self.held():
+            return "\n".join([*out, f"Step {no}: {cut(node['what'], min(4000, most))}", "THIS STEP IS RED: the user wants to look before it begins. Call no tool. Write him in a few plain lines what came out so far and what you would do in this step, and that he says \"go on\"."])
         if kids:
             out.append(f"You are back at step {no}: {cut(node['what'], min(1500, most))}{self.his(node, min(6000, most))}\nWhat came out below it:\n" + "\n".join(self.lines(node, min(3000, most))))
             if node.get("heard"):                     # only here, at the end: the steps after it do not carry his old words along

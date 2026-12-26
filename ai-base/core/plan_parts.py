@@ -10,11 +10,19 @@ TAKES = re.compile(r"\b(?:over ?night|render|convert|scan|hash|download|encode|a
 PROGRAM = re.compile(r"\b(?:program|script|tool|app|function|page|bot|game|code|tests?)\b|\.(?:py|js|ts|html|cs|ps1|bat)\b", re.I)
 
 
+ASKS = re.compile(r"^\W*(?:is|are|does|check|look|see|find out|test)\b.{0,80}?\b(?:whether|if|already|on this pc|what is there)\b", re.I)
+
+
+def asks(words: str) -> bool:
+    """A step that only asks: "no, it is not here" is its answer, not a failure (fake_mp3, 12-25 20:29: three new plans for one missing program)."""
+    return bool(ASKS.search(words)) and not re.search(r"\b(?:install|download|set up|get it|otherwise|if not)\b", words[:300], re.I)
+
+
 def parts(kind: str, words: str) -> list[str]:
     """The small steps of one step of the plan; [] = it stays one piece."""
-    if kind == "get_ready":
-        return ["Is it on this PC already, or another program that does the same? Look, do not install. Say where it stands.",
-                "Install it. It is here already: this is not needed.",
+    if kind == "get_ready" and not asks(words):
+        return ["Is it on this PC already, or another program that does the same? Two or three looks are enough (where NAME, winget list NAME, the usual folder); known from an earlier step: say so. No is an answer too.",
+                "Get it and set it up, nothing more. It is here already: not needed.",
                 "Start it once and read its own help or README. Say where it stands and how it is called."]
     many = bool(MANY.search(words))
     if kind in ("run", "other") and many and TOUCHES.search(words):

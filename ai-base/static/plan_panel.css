@@ -62,3 +62,17 @@
 .plan-row.path .plan-what { font-weight: 600; }
 .plan-result { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .plan-fold { margin-left: calc(var(--level, 0) * 16px + 8px); padding: 4px 0; }
+.plan-row { position: relative; }
+.plan-row.goal .plan-what { font-weight: 600; }
+.plan-light { position: absolute; right: 6px; top: 9px; width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; background: #3fa45b; cursor: pointer; opacity: .55; }
+.plan-light::after { content: ""; position: absolute; inset: -7px; }
+.plan-light:hover, .plan-row.picked .plan-light { opacity: 1; }
+.plan-light.red { background: #d9483b; opacity: 1; }
+.plan-row:has(> .plan-light) .plan-step { padding-right: 26px; }
+.plan-go { align-self: flex-start; }
+.project-pick { max-width: 190px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--muted); font-size: var(--fs-small); padding: 3px 8px; }
+.project-pick.on { color: var(--text); }
+.project-jobs { width: min(560px, 100%); margin: 22px auto 0; text-align: left; font-size: var(--fs-body, 14px); }
+.project-job { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.project-job > div { min-width: 0; }
+.project-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

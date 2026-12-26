@@ -3,6 +3,7 @@ import { h } from "./api.js";
 
 const MARK = { done: "✓", "not done": "✕", "not needed": "–", waiting: "○", open: "▿" };
 const LAST = 2, NEXT = 8;            // so many finished ones stay to be seen before the place, so many waiting ones after it
+const KIND = { get_ready: "install", research: "research", choose: "choice", coding: "coding", write: "writing", run: "doing", workflow: "workflow", use: "workflow", timer: "timer", look: "look", later: "left open until then" };
 const LEFT = ["waiting", "open"];
 let unfolded = new Set();
 export const forget = () => { unfolded = new Set(); };
@@ -33,8 +34,11 @@ export function list(plan, hands) {
   function row(i) {
     const isOpen = hands.picked() === i.id, inside = (under.get(i.id) || []).length;
     const look = i.now ? "now" : { done: "done", "not needed": "dropped", "not done": "half", open: "path" }[i.stands] || "open";
-    const said = [i.now ? "now" : i.stands === "not done" ? "not done" : i.stands === "not needed" && !i.pending ? "not needed" : "", i.by === "check" ? "added by the app: a check found something to mend" : "", i.pending].filter(Boolean).join(" · ");
-    return h("div", { class: `plan-row ${look}${isOpen ? " picked" : ""}`, style: `--level:${Math.min(i.level, 4)}` },
+    const said = [i.now ? "now" : i.stands === "not done" ? "not done" : i.stands === "not needed" && !i.pending ? "not needed" : "", KIND[i.kind] || "", i.by === "app" ? "put in by the app" : i.by === "him" ? "yours" : "", i.by === "check" ? "added by the app: a check found something to mend" : "", i.pending].filter(Boolean).join(" · ");
+    const light = LEFT.includes(i.stands) && !i.small && i.kind !== "goal" && !String(i.id).startsWith("new-")
+      ? h("button", { type: "button", class: "plan-light" + (i.hold ? " red" : ""), role: "switch", "aria-checked": String(!i.hold), "data-k": "l" + i.id, onclick: () => hands.send({ do: i.hold ? "free" : "hold", item: i.id }),
+        title: i.hold ? "Red: it stops before this step and waits for you. Click for green." : "Green: it goes on by itself. Click for red: it stops before this step and waits for you.", "aria-label": `Step ${i.number}: ${i.hold ? "waits for you" : "goes on by itself"}` }) : "";
+    return h("div", { class: `plan-row ${look}${isOpen ? " picked" : ""}${i.kind === "goal" || i.kind === "later" ? " goal" : ""}`, style: `--level:${Math.min(i.level, 4)}` }, light,
       h("button", { type: "button", class: "plan-step", "data-k": "s" + i.id, "aria-expanded": String(isOpen), "aria-current": i.now ? "step" : null, onclick: () => hands.pick(isOpen ? null : i.id) },
         h("span", { class: "plan-mark", "aria-hidden": "true" }, i.now ? "▶" : MARK[i.stands]),
         h("span", { class: "plan-text" }, h("span", { class: "plan-what" }, h("span", { class: "plan-no" }, i.number), " ", isOpen ? i.what : i.short),

@@ -141,12 +141,17 @@ class OfChat:
                 self._keep(found and found["id"])
 
     def _keep(self, project_id) -> None:
+        if project_id is not None:
+            self._put(project_id)
+
+    def _put(self, project_id) -> None:
+        """None = to no project any more."""
         self.id = project_id
-        if project_id is None or not self.chat_id:
+        if not self.chat_id:
             return
         with _lock:
             path = home.kept(self.base) / "chat_projects.json"
-            rows = {**_chats(self.base), self.chat_id: project_id}
+            rows = {k: v for k, v in {**_chats(self.base), self.chat_id: project_id}.items() if v is not None}
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_suffix(".tmp")
             tmp.write_text(json.dumps(dict(list(rows.items())[-500:])), encoding="utf-8")

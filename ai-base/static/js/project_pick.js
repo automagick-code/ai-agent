@@ -1,0 +1,70 @@
+// Which project a chat belongs to: the list under the message box, and the project's jobs in an empty chat (web/api_projects.py, core/project_jobs.py).
+import { api, h, $ } from "./api.js";
+
+let data = null, chat = "", asked = 0, trouble = "";
+let current = () => "", redraw = () => {}, say = () => {};
+
+export function init(chatId, again, speak) {
+  current = chatId; redraw = again; say = speak;
+  $("projectPick").onchange = async (e) => {
+    const value = e.target.value;
+    if (value !== "new") return send({ project: value === "" ? null : Number(value) });
+    const name = prompt("Name of the new project");
+    paint();
+    if (name?.trim()) send({ make: name.trim() });
+  };
+}
+
+/** The chat on the screen. fresh: ask again, something may have changed. */
+export function show(id, fresh = false) {
+  if (id === chat && data && !fresh) return paint();
+  chat = id;
+  trouble = "";
+  read();
+}
+
+async function read() {
+  const mine = ++asked;
+  try {
+    const got = await api("/api/projects?chat=" + encodeURIComponent(chat));
+    if (mine !== asked) return;
+    const jobs = JSON.stringify([data?.jobs, data?.now]);
+    data = got;
+    paint();
+    if (jobs !== JSON.stringify([data.jobs, data.now])) redraw();
+  } catch { /* the list stays as it was */ }
+}
+
+async function send(body) {
+  const id = chat || current();
+  if (!id) { trouble = "Write something first, then choose the project."; paint(); return false; }
+  asked++;
+  let ok = false;
+  try { data = await api("/api/projects", { chat: id, ...body }); trouble = ""; ok = true; } catch (e) { trouble = e.message; }
+  paint();
+  redraw();
+  return ok;
+}
+
+function paint() {
+  const el = $("projectPick");
+  if (!data) return;
+  const now = data.now == null ? "" : String(data.now);
+  el.replaceChildren(h("option", { value: "", selected: !now }, "No project"),
+    ...data.projects.map((p) => h("option", { value: String(p.id), selected: String(p.id) === now }, p.name)),
+    data.can_make ? h("option", { value: "new" }, "New project\u2026") : "");
+  el.value = now;
+  el.classList.toggle("on", Boolean(now));
+  $("chatHint").textContent = trouble;
+}
+
+/** For an empty chat: what is open in this project, and what was done. */
+export function jobs() {
+  if (!data?.jobs?.length || data.own) return "";
+  const go = async (j) => { if (await send({ take: j.chat })) say("go on"); };
+  const day = (j) => new Date(j.at * 1000).toLocaleDateString([], { day: "numeric", month: "short" });
+  return h("div", { class: "project-jobs" }, h("h3", {}, "In this project"),
+    ...data.jobs.slice(0, 6).map((j) => h("div", { class: "project-job" },
+      h("div", {}, h("div", { class: "project-what" }, j.what), h("div", { class: "muted small" }, j.open ? `${j.done} of ${j.total} steps done \u00b7 next: ${j.next} \u00b7 ${day(j)}` : `finished \u00b7 ${day(j)}`)),
+      j.open ? h("button", { type: "button", class: "btn small", onclick: () => go(j) }, "Go on here") : "")));
+}

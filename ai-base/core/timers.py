@@ -58,6 +58,9 @@ def form(args: dict) -> dict:
     """What the model or the page filled in, as a timer. ValueError says in plain words what is missing."""
     text = lambda k: str(args.get(k) or "").strip()   # noqa: E731
     e = {"what": text("what")[:2000], "do": text("do").lower() or "work", "date": text("date"), "time": text("time"), "every": text("every").lower()}
+    if text("workflow"):                              # a workflow file (core/planner.py): what may be empty
+        e["workflow"] = text("workflow")[:500]
+        e["do"], e["what"] = "work", e["what"] or f"Workflow {Path(e['workflow']).stem}"
     if not e["what"]:
         raise ValueError("what is to be done? Fill in what.")
     if e["do"] not in ("remind", "work"):
@@ -288,7 +291,8 @@ def toast(title: str, text: str) -> None:
 # ---------- running ----------
 def order(e: dict) -> str:
     """The message the model gets when the time has come."""
-    return (f"{e['what']}\n\n(This was started by a timer the user set, {says(e)}. Nobody is at the PC: ask nothing, do what can be done, and say at the end in a few lines what you did or found."
+    flow = f"\n\nFollow the workflow in the file {e['workflow']}, one step after the other, as it stands there. A step fails: mend it, and write what worked into that file." if e.get("workflow") else ""
+    return (f"{e['what']}{flow}\n\n(This was started by a timer the user set, {says(e)}. Nobody is at the PC: ask nothing, do what can be done, and say at the end in a few lines what you did or found."
             + (f" Work in the folder {e['folder']}" if e.get("folder") else "") + ")")
 
 
@@ -298,7 +302,13 @@ def ring(base, e: dict, work) -> None:
     if e["do"] == "remind":
         return tell(base, e.get("chat") or "", f"{late}Reminder: {e['what']}", "Reminder")
     try:
-        text = work(f"{MARK}{e['id']}-{int(time.time())}", order(e))
+        chat = f"{MARK}{e['id']}-{int(time.time())}"
+        if e.get("folder"):                           # it works in its project
+            from . import appdb, projects
+            appdb.open_db(base)
+            found = next((p for p in projects.listing() if p["root_path"] and Path(p["root_path"]) == Path(e["folder"])), None)
+            projects.OfChat(base, chat, None)._keep(found and found["id"])
+        text = work(chat, order(e))
     except Exception as exc:
         log.exception("timer %s", e["id"])
         text = f"It did not work: {str(exc)[:300] or type(exc).__name__}"

@@ -12,6 +12,8 @@ BACK = {v: k for k, v in TO.items()}
 
 
 class Walk:
+    red = False                                       # steps that come later wait for him (Tools page: plan.added)
+
     def __init__(self, s, plan: dict, ask, known: str = "", gates=None, small: bool = False) -> None:
         self.small = small                            # small steps put in by the app (core/plan_parts.py)
         self.gates = gates                            # core/gates.py, asked by the caller before each tool
@@ -52,10 +54,10 @@ class Walk:
                 node = s.get(c.get("node"))
                 fresh = node is None
                 if fresh:
-                    node = s.add(up["id"], "", "steps")
+                    node = s.add(up["id"], "", "steps", hold=self.red)
                     c["node"] = node["id"]
                 order[node["id"]] = len(order)
-                node.update(what=pc.words(c), card=c["card"], pick=pc.picks(c), done_when=c["done_when"])
+                node.update(what=pc.words(c), card=c["card"], pick=pc.picks(c), done_when=c["done_when"], asks=plan_parts.asks(pc.words(c)))
                 want = TO[c.get("state") or ""]
                 if want == st.WAITING and node["state"] not in (st.WAITING, st.OPEN):      # once more
                     node.update(state=st.WAITING, result="", stuck=0, fails={}, said=[])
@@ -175,8 +177,8 @@ class Walk:
                 s.go_to(top)
                 return s.brief()
             if not s.kids(nxt):                       # it was left open until now
-                goal = next((n, g) for n, g in enumerate(self.plan["goals"], 1) if g["node"] == nxt["id"])
-                if not nxt.get("asked_for_steps"):
+                goal = next(((n, g) for n, g in enumerate(self.plan["goals"], 1) if g["node"] == nxt["id"]), None)
+                if goal and not nxt.get("asked_for_steps"):
                     nxt["asked_for_steps"] = True
                     self.tell(f"It is the turn of goal {goal[0]}, it was left open until now ({goal[1].get('later')}). Give it its steps.")
                     if s.kids(nxt) or s.get(nxt["id"])["state"] not in (st.WAITING, st.OPEN):
@@ -195,7 +197,7 @@ class Walk:
         self.s.go_to(node)
 
     def put_parts(self, node: dict, words: list) -> dict | None:
-        made = [self.s.add(node["id"], w, "app", part=True) for w in words]
+        made = [self.s.add(node["id"], w, "app", part=True, asks=n == 0 and words[0].startswith("Is it ")) for n, w in enumerate(words)]
         if made:
             node["parted"] = True
             self.s.event(f"THE APP put {len(made)} small steps under {self.s.number(node)}")

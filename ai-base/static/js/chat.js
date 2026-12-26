@@ -6,6 +6,7 @@ import { message, take } from "./reply.js";
 import { follow } from "./follow.js";
 import * as meter from "./ctxmeter.js";
 import * as plan from "./plan_panel.js";
+import * as project from "./project_pick.js";
 
 const KEY = "local-agent-chats-v1";
 let chats = [];
@@ -39,6 +40,8 @@ const active = () => chats.find((c) => c.id === activeId);
 export async function init(showView) {
   nav = showView;
   stick = follow($("messages"));
+  plan.speaks(say);
+  project.init(chatId, () => { renderMessages(); }, say);
   $("messages").tabIndex = 0;          // so the arrow keys work in it
   // while the model works: text in the box is sent to it; an empty box makes the button Stop
   $("composer").onsubmit = (e) => { e.preventDefault(); if (!busy) send(); else if ($("input").value.trim()) steer?.(); else abort?.abort(); };
@@ -212,11 +215,12 @@ const showPlan = () => plan.show(chatId(), busy && open?.chat === activeId);   /
 
 function renderMessages() {
   showPlan();
+  project.show(chatId());
   const box = $("messages");
   const c = active();
   if (!c || !c.messages.length) {
     box.replaceChildren(h("div", { class: "empty-chat" }, h("div", { class: "big" }, "How can I help?"),
-      h("div", {}, ready ? "Type a message below." : "Load a model first, then start typing.")));
+      h("div", {}, ready ? "Type a message below." : "Load a model first, then start typing."), project.jobs()));
     return;
   }
   // the reply that is being written keeps its element, also when you look at another chat in between
@@ -237,6 +241,13 @@ function show(text, busyNow) {
   };
   paint();
   ticker ||= setInterval(paint, 1000);
+}
+
+/** A click that says something for him. */
+function say(text) {
+  if (busy || !ready) return;
+  $("input").value = text;
+  send();
 }
 
 async function send() {
@@ -317,6 +328,7 @@ async function send() {
     else ended = "Stopped by you";
   } finally {
     busy = false;
+    project.show(chatId(), true);
     abort = null;
     steer = null;
     delete reply.ask;

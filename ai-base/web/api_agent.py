@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, cards, chat, checks, context_budget, hands, home, lastsent, mcp, notes, permissions, planner, projects, roles, runlog, runner, sheet, shell, stack_chat, steer,
+from core import (agent_loop, agent_tools, appdb, approvals, cards, chat, checks, context_budget, hands, home, lastsent, mcp, notes, permissions, planner, project_jobs, projects, roles, runlog, runner, sheet, shell, stack_chat, steer,
                   summarize, thinking, today, toolkit, transcript, undo, usage)
 from core.code import tool as code_tool
 
@@ -59,7 +59,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     projects.adopt(*access.roots, access.project)
     project = projects.OfChat(app.base, chat_id, access)
     project.heard(job)
-    system = f"{roles.render(app)}\n{notes.block(app.base, project.number())}{sheet.note(app.base, project.number())}".strip()
+    system = f"{roles.render(app)}\n{notes.block(app.base, project.number())}{sheet.note(app.base, project.number())}{project_jobs.note(app.base, project.id, chat_id)}".strip()
     if not specs:
         messages = ([{"role": "system", "content": system}] if system else []) + messages
         return runlog.record(app.base, messages, _plain(app, port, messages, max_tokens, ctx), access.trial)
@@ -75,7 +75,9 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     desk = runner.Runner(app.base, access, changes, project=project.number, folder=project.folder, calls=sum(m.get("role") == "tool" for m in messages))
     desk.checker = checker = checks.Checker(app.base, access, project.folder() or None, on=permissions.check_edits(settings))
     fit = stack_chat.Fit(app.base, chat_id, ctx or 32000, _part(settings, "trim_at", 70, 30, 95), root=str(access.roots[0]), desk=desk, project=project.number,
-                         planner=planner.Planner(port, str(access.roots[0]), shared=planner.shared(app.base, True), small=bool(access.opt("plan.parts")), ready=ready) if access.trial else None)
+                         planner=planner.Planner(port, str(access.roots[0]), shared=planner.shared(app.base, access.trial), small=bool(access.opt("plan.parts")), ready=ready,
+                                                 first_red=access.opt("plan.begin") == "wait" and not chat_id.startswith("timer-"), later_red=access.opt("plan.added") == "wait" and not chat_id.startswith("timer-"))
+                         if planner.on(access) else None)
     specs = fit.specs(cards.describe(specs, project.number()))
 
     def tool(name: str, args: dict) -> str:
@@ -125,6 +127,11 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
             thought.flush()
             steer.close(chat_id, inbox)
             fit.close()
+            if project.id is not None:
+                try:
+                    project_jobs.write(app.base, project.id)
+                except OSError:                       # a copy to read, nothing depends on it
+                    pass
             keep(said)
 
     def keep(said: str) -> None:

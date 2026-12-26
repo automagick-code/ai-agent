@@ -55,6 +55,9 @@ class World:
         rule, asks = self.rule(command), re.match(r"\s*(?:where(?:\.exe)?|(?:Get-Command|gcm)(?:\s+-Name)?)\s+['\"]?([\w.*-]+)", command, re.I)
         if re.match(r"\W*winget(?:\.exe)?\s+(?:--version|-v|--info)\b", command, re.I):
             got = "v1.12.420"
+        elif re.match(r"\W*winget(?:\.exe)?\s+list\b", command, re.I):      # it answered as if everything were installed: 20 calls to find a program that was not there (12-25 20:36)
+            have = [w for w in sorted(self.has) if w in command.lower() or not re.search(r"list\s+\S", command)]
+            got = "Name     Version\n" + "\n".join(f"{w}   (installed)" for w in have) if have else Bad("No installed package found matching input criteria.")
         elif asks and (word := asks[1].split(".")[0].strip("*").lower()):
             here = word in self.has | {"winget", "python", "powershell"}
             got = f"C:\\Program Files\\{word}\\{word}.exe" if here else Bad(f"INFO: Could not find files for the given pattern(s). ({word})")

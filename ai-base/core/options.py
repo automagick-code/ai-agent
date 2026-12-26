@@ -87,7 +87,12 @@ GROUPS = [
            ("any", "The fastest that works"), ("hands", "Mouse and keyboard only"), ("human", "Mouse and keyboard, like a human")),
         _n("input.quiet", "Pause while you use the PC", "When you touch the mouse or the keyboard, the model stops using them and goes on this long after your last input. Holding Esc stops it for good.", 15, 2, 600, "seconds"),
     ]),
-    ("plan", "Plans (only while Test run is on)", [
+    ("plan", "Plans", [
+        _c("plan.where", "Where the planner works", "It makes a plan when you say plan, step by step or workflow, or when a wish has several parts, and it repairs the plan on the way.", "test",
+           ("test", "Only in test runs"), ("always", "In every chat")),
+        _c("plan.begin", "When a plan is made", "Wait = its first step is red: you see the plan and say \"go on\". Each step in the Plan panel has a switch of its own.", "go", ("go", "Begin at once"), ("wait", "Wait for my go")),
+        _c("plan.added", "Steps that are added later", "By the planner, when something failed or was found out. Installing, deleting, sending and paying follow their own rows on the tab Permissions in any case.", "go",
+           ("go", "Just do them"), ("wait", "Wait for my go")),
         _b("plan.parts", "Small steps you can see", "The app puts them in for what always goes the same way: an install (is it here, install, read its help), many files (a way back, one first, then all, count), a program (make it, then run it). Off: the same advice stands inside of the step.", True),
         _c("plan.project", "A project for a big job", "You can always say it yourself: \"new project called X\" or \"in project X\". When you do not, and the planner thinks the job is one you will come back to:", "ask",
            ("ask", "Ask me"), ("make", "Make one"), ("never", "Never")),

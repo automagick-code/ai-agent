@@ -7,7 +7,7 @@ from . import stack
 
 WORDS = {stack.WAITING: "waiting", stack.OPEN: "open", stack.DONE: "done", stack.MISSED: "not done", stack.SKIPPED: "not needed"}
 LEFT = ("waiting", "open")
-DOES = ("go", "drop", "add")
+DOES = ("go", "drop", "add", "hold", "free")
 IDLE = "Not working right now. Write \"go on\" and it continues at the marked step."
 OUT = "the user took it out"
 WHERE = "All steps are finished. It is putting the answer together."
@@ -27,12 +27,14 @@ def view(s, tokens: int, running: bool = True) -> dict | None:
         for k, n in enumerate(under.get(node["id"], ()), 1):
             no = f"{number}{k}"
             rows.append({"id": n["id"], "parent": None if node is top else node["id"], "number": no, "level": level, "what": n["what"], "short": stack.cut(" ".join(n["what"].split()), 90), "stands": WORDS[n["state"]],
-                         "now": n is here, "path": n["id"] in way, "result": n["result"], "by": n["opened_by"], "alone": bool(n["alone"]), "said": list(n["said"]), "pending": ""})
+                         "now": n is here, "path": n["id"] in way, "result": n["result"], "by": n["opened_by"], "alone": bool(n["alone"]), "said": list(n["said"]), "pending": "", "hold": bool(n.get("hold")), "kind": n.get("card") or "", "small": bool(n.get("part"))})
             walk(n, no + ".", level + 1)
     walk(top, "", 0)
     mine = bool(here) and top["id"] in way
     where = ((WHERE if here is top else "Working") if running else IDLE) if mine else "The whole job is finished." if top["state"] == stack.DONE else "The work has ended. Steps marked ✕ were not done."
-    return count({"said": [top["what"], *top["said"]], "items": rows, "running": bool(running), "at": time.time(), "calls": s.rec.calls, "now": here["id"] if mine and here is not top else None, "where": where, "open": mine,
+    if mine and s.held():
+        where = f"It waits for you before step {s.number(here)}. Press Go on, or write what should be different."
+    return count({"said": [top["what"], *top["said"]], "items": rows, "running": bool(running), "at": time.time(), "calls": s.rec.calls, "now": here["id"] if mine and here is not top else None, "where": where, "held": bool(mine and s.held()), "open": mine,
                   "clears": s.clears,
                   "chat": {"tokens": tokens, "window": s.window, "part": min(1.0, round(tokens / s.window, 3)), "tidy_at": s.start}})
 
@@ -65,12 +67,16 @@ def shown(v: dict, fixes: list) -> dict:
                 for r in [row, *below(rows, row["id"])]:
                     if r["stands"] in LEFT:
                         r.update(stands="not needed", result=OUT, pending="you took it out")
+            elif f["do"] in ("hold", "free"):
+                row["hold"] = f["do"] == "hold"
+                if row["path"] and not row["hold"]:
+                    v["held"] = False
             elif f["do"] == "go":
                 going = row
     if going:
         going["pending"] = "it goes here next"
     v["waiting"] = len(fixes)
-    if v["open"] and not v["running"]:                # the app was shut hard: the picture still says it works
+    if v["open"] and not v["running"] and not v.get("held"):                # the app was shut hard: the picture still says it works
         v["where"] = IDLE
     return count(v)
 
@@ -84,7 +90,7 @@ def fix(v: dict, do: str, item, what: str) -> dict:
         if row and row["stands"] not in LEFT:
             raise ValueError("This step is closed already. Add it under another one, or go back to this one first.")
         return {"do": do, "item": f"new-{time.time_ns()}", "parent": item, "was": row["what"] if row else "", "what": what, "at": time.time()}
-    if do == "drop" and row["stands"] not in LEFT:
+    if do in ("drop", "hold", "free") and row["stands"] not in LEFT:
         raise ValueError("This step is closed already.")
     return {"do": do, "item": item, "was": row["what"], "what": "", "at": time.time()}
 
@@ -107,6 +113,9 @@ def apply(s, fixes: list) -> bool:
         elif do == "drop":
             if node["state"] not in (stack.WAITING, stack.OPEN) or not s.drop(node["id"]):
                 continue
+        elif do in ("hold", "free"):
+            node["hold"] = do == "hold"
+            s.event(f"he switched step {s.number(node)} to {'red' if do == 'hold' else 'green'}")
         elif not s.click(node["id"]):
             continue
         any_ = True

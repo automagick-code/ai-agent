@@ -113,6 +113,7 @@ class Fit(ChatDesk):
         self.count = self.noted = self.off = 0        # tool answers in the loop's history; the last one written down; what is added to its number after the history was lost
         self.names, self.begun = [], False
         got = plan_view.load(self.file, {}) if chat else {}      # without a name nobody can come back to it
+        self.came = bool(got.get("came"))                  # the job was brought here from another chat (core/project_jobs.py)
         try:
             self.s.back(got.get("stack") or {})
             if planner and not self.s.over:
@@ -262,7 +263,10 @@ class Fit(ChatDesk):
         return got + self.tag("run") + (self.planner.after(self.s, name, given, str(got)) if self.planner else "")
 
     def held_back(self, name: str, args: dict) -> None:
-        """A gate of the planner: said once, the same call again is done."""
+        """A red step, or a gate of the planner: that one is said once, the same call again is done."""
+        if self.s.held():
+            self.note({"name": name, "arguments": json.dumps(args, ensure_ascii=False, default=str)}, "error: this step is red")
+            raise NotRun(self.s.brief())
         if self.planner and (why := self.planner.before(self.s, name, args)):
             self.note({"name": name, "arguments": json.dumps(args, ensure_ascii=False, default=str)}, f"error: {why}")
             raise NotRun(why.removeprefix("NOT RUN: "))
@@ -355,7 +359,7 @@ class Fit(ChatDesk):
         if more:
             self.s.news = ""                          # the place stands in it already
         self.show(running=bool(more))
-        if more or self.s.over or not node or text.strip().endswith("?") or node.get("pick"):
+        if more or self.s.over or not node or text.strip().endswith("?") or node.get("pick") or self.s.held():
             return more, ""
         return "", f"\n\n(It stopped at step {self.s.number(node)}: {record.cut(node['what'], 120)}. Write \"go on\" and it takes up the work there.)"
 
@@ -373,7 +377,7 @@ class Fit(ChatDesk):
             return None
         count = sum(m.get("role") == "tool" for m in messages)
         text = self.his(str(messages[new].get("content") or "")) if his else ""
-        if self.s.nodes and len(his) < 2 and (self.s.over or self.s.path()[0]["what"] != text.strip()):      # the chat begins anew
+        if self.s.nodes and not self.came and len(his) < 2 and (self.s.over or self.s.path()[0]["what"] != text.strip()):      # the chat begins anew
             self.s, self.off, self.checks, self.opened = self.make(), 0, self.new_checks(), None
             if plan_view.place(self.base, self.id).is_file():
                 plan_view.save(plan_view.place(self.base, self.id), {})
@@ -382,10 +386,10 @@ class Fit(ChatDesk):
         self.noted = count
         if self.s.nodes and not self.s.over:          # the place says more than what is left of the chat
             self.chat = [{**m, "content": self.system(str(m.get("content") or ""))} for m in messages[:1] if m.get("role") == "system"]
-            self.chat.append({"role": "user", "content": self.s.block().replace("because it was full", "because the app was started again", 1)})
+            self.chat.append({"role": "user", "content": self.s.block().replace("because it was full", "because the work goes on in a new chat" if self.came else "because the app was started again", 1)})
             self.taken = max(new, 0)
             self.count = sum(m.get("role") == "tool" for m in messages[:self.taken])
-            return -1 if len(his) < 2 else new        # the very same message once more is no new one
+            return -1 if len(his) < 2 and not self.came else new        # the very same message once more is no new one
         return new
 
     def take(self, messages: list, only: int | None) -> None:

@@ -2,7 +2,7 @@
 import { api, h } from "./api.js";
 
 let list = null;
-let form = { what: "", do: "work", how: "once", date: "", time: "09:00", number: 1, every: "days", weekdays: [] };      // a half-filled form survives a redraw
+let form = { workflow: "", what: "", do: "work", how: "once", date: "", time: "09:00", number: 1, every: "days", weekdays: [] };      // a half-filled form survives a redraw
 
 export const forgetTimers = () => { list = null; };
 
@@ -30,7 +30,7 @@ export function timersTab(redraw, tell) {
 function addBox(redraw, send) {
   const input = (key, type, more = {}) => h("input", { type, value: form[key], oninput: (e) => { form[key] = e.target.value; }, ...more });
   const choose = (key, options, label) => h("select", { "aria-label": label, onchange: (e) => { form[key] = e.target.value; redraw(); } }, options.map(([v, t]) => h("option", { value: v, selected: v === form[key] }, t)));
-  const what = h("textarea", { rows: 2, class: "note-box", "aria-label": "What is to be done", placeholder: form.do === "remind" ? "For example: call the dentist" : "For example: look for news about llama.cpp and tell me what matters",
+  const what = h("textarea", { rows: 2, class: "note-box", "aria-label": "What is to be done", placeholder: form.do === "remind" ? "For example: call the dentist" : form.workflow ? "On what? For example: all new files in C:\\Music\\in" : "For example: look for news about llama.cpp and tell me what matters",
     oninput: (e) => { form.what = e.target.value; } }, form.what);
   const time = input("time", "time", { "aria-label": "Time" }), date = input("date", "date", { "aria-label": "Day" });
   const parts = { once: ["on", date, "at", time],
@@ -39,13 +39,15 @@ function addBox(redraw, send) {
     every: ["every", input("number", "number", { min: 1, "aria-label": "How many", style: "width:5em" }), choose("every", ["minutes", "hours", "days", "weeks", "months"].map((x) => [x, x]), "Unit"),
       ...(["minutes", "hours"].includes(form.every) ? [] : ["at", time])] }[form.how];
   const add = async () => {
-    const body = { what: form.what, do: form.do, ...(form.how === "once" ? { date: form.date, time: form.time } : form.how === "days" ? { weekdays: form.weekdays, time: form.time }
+    const body = { what: form.what, do: form.do, ...(form.do === "work" && form.workflow ? { workflow: form.workflow } : {}), ...(form.how === "once" ? { date: form.date, time: form.time } : form.how === "days" ? { weekdays: form.weekdays, time: form.time }
       : { every: form.every, number: form.number, ...(["minutes", "hours"].includes(form.every) ? {} : { time: form.time }) }) };
     const kept = form.what;
     form.what = "";
     if (!await send({ add: body })) { form.what = kept; redraw(); }
   };
-  return h("div", { class: "perm-card" }, what, h("div", { class: "row" }, choose("do", [["work", "The model does it"], ["remind", "Only remind me"]], "What happens"),
+  const flows = form.do === "work" && list.workflows?.length
+    ? h("div", { class: "row" }, choose("workflow", [["", "No workflow"], ...list.workflows.map((w) => [w.path, `Workflow: ${w.name} (${w.project})`])], "Which workflow")) : "";
+  return h("div", { class: "perm-card" }, what, flows, h("div", { class: "row" }, choose("do", [["work", "The model does it"], ["remind", "Only remind me"]], "What happens"),
     choose("how", [["once", "Once"], ["days", "On weekdays"], ["every", "Again and again"]], "How often"), ...parts),
   h("div", { class: "row" }, h("button", { type: "button", class: "btn small primary", onclick: add }, "Add timer")));
 }

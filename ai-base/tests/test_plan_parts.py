@@ -37,7 +37,9 @@ class Parts(unittest.TestCase):
 
     def test_a_small_step_that_fails_is_the_failure_of_its_step(self):
         self.s = self.start(card("get_ready", "pandoc", what="pandoc"), card("write", "report", what="report"))
-        self.done("1.1.1", "no winget here", found="no")
+        self.assertIn("step 1.1.2", self.done("1.1.1", "it is not here", found="no"))      # a question: no is its answer
+        self.assertEqual(self.heard, [])
+        self.done("1.1.2", "no winget here", found="no")
         self.assertTrue(any("Step 1.1 failed" in h for h in self.heard), self.heard)
 
     def test_an_install_on_the_way_comes_in_between_and_goes_back(self):
@@ -49,6 +51,11 @@ class Parts(unittest.TestCase):
         self.assertIn("step 1.1", said)
         self.assertEqual(s.walk.kind(s.here), "write")
         self.assertIn("step 1.2", self.done("1.1"))
+
+    def test_a_step_that_only_asks(self):
+        self.assertTrue(plan_parts.asks("Check whether ffmpeg is already installed. what: ffmpeg"))
+        self.assertFalse(plan_parts.asks("Check whether ffmpeg is there, install it if not"))
+        self.assertEqual(plan_parts.parts("get_ready", "Check whether ffmpeg is already installed"), [])
 
     def test_which_steps_get_them(self):
         self.assertEqual(len(plan_parts.parts("run", "rename all 400 photos")), 4)
