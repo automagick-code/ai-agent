@@ -8,7 +8,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from core import plan_cards, plan_change
+from core import plan_cards, plan_change, plan_text
 from tasks import plan_cases, plan_story, plan_ways, stack_try, step_cases, worker
 from core import stack, today
 
@@ -58,6 +58,13 @@ def ask(port: int, messages: list, shape: dict | None, think: int, stop) -> dict
                 delta = (json.loads(line[5:]).get("choices") or [{}])[0].get("delta") or {}
                 text, thought = text + (delta.get("content") or ""), thought + (delta.get("reasoning_content") or "")
     return {"text": text, "think": thought}
+
+
+def make_text(port: int, asked: str, stop, think: int = 512, log=lambda text: None) -> tuple[dict, str]:
+    got = ask(port, [{"role": "system", "content": plan_text.system(KNOWN)}, {"role": "user", "content": asked}], None, think, stop)
+    plan = plan_text.plan(got["text"], asked)
+    log(f"## The plan\nTHOUGHT: {got['think']}\n\nTEXT: {got['text']}\n\n{plan_cards.shown(plan)}\n")
+    return plan, got["think"]
 
 
 def make(port: int, asked: str, stop, plan=None, think: int = -1, examples: bool = True, log=lambda text: None) -> tuple[dict, str]:
@@ -179,7 +186,7 @@ def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -
     with ThreadPoolExecutor(max(1, min(int(use.get("parallel") or 1), 8))) as pool:
         list(pool.map(one, [(n, w) for _ in range(times) for w in use.get("ways") or [""] for n in cases]))
     for name in [n for n in plan_story.STORIES if n in only] * times:
-        plan_story.play(port, name, out, stop, use, ask, make, KNOWN)
+        plan_story.play(port, name, out, stop, use, ask, make_text if use.get("planner", "text") == "text" else make, KNOWN)
     if only and not [n for n in only if n in ASKS]:
         return
     free, names = use.get("free") is True, [n for n in only if n in ASKS] or ([] if cases else list(ASKS))

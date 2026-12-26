@@ -1,0 +1,78 @@
+"""A new plan in the model's own words (the winner of 12-25, tasks/plan_ways.py): it writes a numbered text, plain code reads it, the app sees what kind each step is and puts in its fixed steps. Ready-made sets for what always goes the same way (his idea, 17:40).
+Counted on hard requests: text read by code 89 of 100 points, free steps straight in a form 85, cards only 85. The model as a copyist from text to form lost the half of it."""
+from __future__ import annotations
+
+import re
+
+ROLE = """You are the planner. You make the plan for a job; somebody else does the work, one step at a time, and sees only the step it is at. You do no work yourself and use no tools.
+- Take the user at his word: every thing he asks for has its place, in his order, nothing he did not ask for is added. The plan goes to the end of what he asked for. What he forbids stands in every step it touches.
+- Every step is one thing to do, in words that are understood alone, with the names and folders it needs.
+- What can not be known yet: one step that says what will be planned then, and what it waits for.
+- Before something is installed or made: is it there already? Before a program is used: read its help. New things are tried on something small first, then on everything. A big work is cut into its parts, one step for each, and each part is checked against the old thing or the wish.
+- Many files or long work: time one of them first and work out how long all will take.
+- Nothing of his is lost: copy before you change, delete only at the very end when the new thing has been seen to work.
+- You ask him nothing. Think short, decide each thing once. A question that is answered in one go is no plan: write only NO PLAN.
+
+Some work always goes the same way. For that there are ready-made sets, the app knows their small steps. Take one by writing its name in capitals at the start of the step; everything else you write in your own words.
+RESEARCH: something is found out on the web, with a report. INSTALL: a program: is it here, else install it, start it, read its help. CHOOSE: he picks from real options. WORKFLOW: a way of working is found on a small case, written down, and tried on a second case. USE: a workflow that exists is used on one more thing. TIMER: it is done again and again.
+
+Write plain text, exactly like this, one step after the other, no headings, no sub-lists:
+1. (the step, one to three sentences) DONE WHEN: (what one can SEE then: a file, a number, a program that starts)
+2. ...
+NOTE: (one or two sentences for him: what you took for granted)
+"""
+
+# which kind a freely written step is, by its words; the first that fits
+KIND = [("research", r"^\W*(?:\d+\W+)?RESEARCH\b"), ("get_ready", r"^\W*(?:\d+\W+)?INSTALL\b"), ("choose", r"^\W*(?:\d+\W+)?CHOOSE\b"), ("workflow", r"^\W*(?:\d+\W+)?WORKFLOW\b"), ("use", r"^\W*(?:\d+\W+)?USE\b"), ("timer", r"^\W*(?:\d+\W+)?TIMER\b"),
+        ("timer", r"\b(?:every (?:day|week|morning|evening|friday|sunday|night)|schedul|timer|task scheduler|recurring)"), ("get_ready", r"\b(?:install|download|set up|get .{0,30} (?:ready|running))\b"),
+        ("research", r"\b(?:research|find out|look up|search (?:the web|online|for)|on the web)\b"), ("choose", r"\b(?:choose|pick|decide|recommend|options)\b"),
+        ("workflow", r"\b(?:workflow|procedure|repeatable|reusable|playbook)\b"), ("coding", r"\b(?:write|create|build|implement|develop|code|fix|repair|refactor|clean up)\b.{0,60}\b(?:program|script|app|bot|page|code|tests?|function|tool|module|button|\.py)\b|\bfix\b"),
+        ("write", r"\b(?:write|draft|translate|document|summari[sz]e|report)\b"), ("run", r"\b(?:run|convert|rename|sort|move|copy|render|apply|execute|decompile|take apart|back ?up|process)\b"), ("look", r"\b(?:look|inspect|check|read|open|examine|analy[sz]e|identify|list)\b")]
+
+
+STEP = re.compile(r"^(?:[#*_\s>-]*)(?:step\s*)?(\d{1,2})[.):]\s*[*_]*\s*(.*)$", re.I)
+DONE = re.compile(r"(?:^|[\s(*_—-])(?:done[ _]?when|you(?:'ll| will) (?:see|know)(?: it)?|finished when|complete when)[*_`]*\s*[:=—-]?\s*[*_`]*\s*(.+?)$", re.I | re.S)
+
+
+def read(text: str) -> dict:
+    """A plan written as numbered text, read by plain code: nothing is lost or made up on the way into the form (the model as a copyist did both, 12-25). The highest numbered level counts; what stands under a number belongs to it."""
+    steps, note, now, indent = [], [], None, None
+    for line in str(text).splitlines():
+        m, deep = STEP.match(line), len(line) - len(line.lstrip())
+        if m and (indent is None or deep <= indent) and int(m[1]) == len(steps) + 1:
+            indent, now = deep, [m[2].strip()]
+            steps.append(now)
+        elif now is None or re.match(r"^\s*(?:#{1,4}\s|\*\*(?:notes?|rules?|assumptions?)|notes?:)", line, re.I) and not m:
+            now = None
+            note.append(line.strip())
+        elif line.strip():
+            now.append(line.strip())
+    out = []
+    for s in steps:
+        whole = " ".join(s)
+        done = DONE.search(whole)
+        out.append({"step": re.sub(r"[*_`]{2,}", "", whole[:done.start()] if done else whole).strip(" -—(").strip(), "done_when": re.sub(r"[*_`]{2,}", "", done[1]).strip(" )*") if done else ""})
+    return {"project": "", "steps": out, "note": " ".join(x for x in note if x)[:600]}
+
+
+def kind(text: str) -> str:
+    return next((k for k, r in KIND[:6] if re.search(r, text)), "") or next((k for k, r in KIND[6:] if re.search(r, text, re.I)), "")
+
+
+def system(known: str = "") -> str:
+    return ROLE + (f"\nKnown already: {known}\n" if known else "")
+
+
+def plan(text: str, asked: str) -> dict:
+    """The text as the plan the app walks (core/plan_walk.py): one goal with all steps. Later parts become goals of their own when the planner cuts them."""
+    got, cards = read(text), []
+    for s in got["steps"]:
+        words = re.sub(r"^(?:RESEARCH|INSTALL|CHOOSE|WORKFLOW|USE|TIMER)\s*:?\s*", "", s["step"]).strip()
+        k = kind(s["step"]) or "other"
+        first = re.split(r"(?<=[a-z0-9)\"'])[.:;](?:\s|$)", words, maxsplit=1)[0]
+        first = first if len(first) <= 90 else first[:first.rfind(" ", 0, 90)]
+        blanks = {"what": words, **({"who": "he"} if k == "choose" else {})} if words != first else ({"who": "he"} if k == "choose" else {})
+        cards.append({"card": k, "title": first, "blanks": blanks, "done_when": s["done_when"] or "it is there and was looked at"})
+    note = re.sub(r"^\W*note\W+", "", got["note"], flags=re.I)
+    return {"project": " ".join(asked.split())[:60], "asked": [{"what": asked, "gives": "something done"}], "rules": [], "note": note,
+            "goals": [{"goal": " ".join(asked.split())[:90], "covers": [1], "cards": cards}] if cards else []}

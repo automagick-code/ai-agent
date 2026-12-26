@@ -3,6 +3,7 @@ import json
 import unittest
 
 from core import plan_cards as pc
+from core import plan_text
 from tasks import plan_try, plan_ways as pw
 
 
@@ -39,7 +40,7 @@ class Ways(unittest.TestCase):
                 need = shape["required"]
                 return {"think": "", "text": json.dumps({"why": "w", "plan": 2} if "plan" in need else {"means": "m", "wishes": [], "notes": [], "changes": [{"do": "add_before", "at": "1.1", "why": "w", "cards": [card]}]} if "changes" in need else plan)}
             got, notes = pw.make(way, "do it", "Windows", ask)
-            self.assertEqual(len(talks), {"fit": 2, "free+fit": 2, "draft": 2, "bundle": 2, "rehearse": 2, "best3": 4}.get(way, 1), way)
+            self.assertEqual(len(talks), {"fit": 2, "free+fit": 2, "best3": 4}.get(way, 1), way)
             self.assertTrue(pw.lines(way, got))
         self.assertIn("do not fit", pw.make("fit", "x", "", ask)[1])
 
@@ -47,13 +48,29 @@ class Ways(unittest.TestCase):
         for way in pw.WAYS + pw.MINE:
             self.assertIn("Windows", pw.system(way, "Windows"))
             self.assertTrue(pw.shape(way)["required"])
-        self.assertIn("- other:", pw.system("pieces+free", ""))
-        self.assertNotIn("other", pc.CARDS)
         self.assertTrue(set(pw.TESTS) - set(pw.HARD) <= set(plan_try.ASKS))
         for name, (_, tests) in pw.HARD.items():
             self.assertFalse(any(t(["do it", "done"]) for t in tests.values()), name)
         card = {"card": "other", "title": "feed the cat", "blanks": {"what": "feed it"}, "done_when": "it is fed"}
-        self.assertEqual(len(pw.lines("pieces+free", {"goals": [{"goal": "g", "cards": [card]}]})), 1)
+        self.assertEqual(pw.lines("pieces", {"goals": [{"goal": "g", "cards": [card]}]})[0][:5], "OTHER")
+
+    def test_a_text_is_read_whole(self):
+        text = """1. Copy C:\\old to C:\\work, so that the old one is never touched. DONE WHEN: both have the same number of files.
+2. **INSTALL: Ghidra 12.2**, with Java 25.
+   It must run without a window.
+   *Done when:* analyzeHeadless answers.
+3. CHOOSE: which game first
+NOTE: I took it that Windows 11 is there."""
+        got = plan_text.read(text)
+        self.assertEqual([len(got["steps"]), got["steps"][1]["done_when"], got["steps"][2]["done_when"]], [3, "analyzeHeadless answers.", ""])
+        self.assertIn("without a window", got["steps"][1]["step"])
+        plan = plan_text.plan(text, "take my game apart")
+        cards = plan["goals"][0]["cards"]
+        self.assertEqual([c["card"] for c in cards], ["run", "get_ready", "choose"])
+        self.assertEqual((cards[1]["title"], pc.picks(cards[2])), ("Ghidra 12.2, with Java 25", True))
+        self.assertIn("never touched", pc.words(cards[0]))
+        self.assertIn("Windows 11", plan["note"])
+        self.assertEqual(plan_text.plan("NO PLAN", "what is the capital of peru")["goals"], [])
 
 
 if __name__ == "__main__":

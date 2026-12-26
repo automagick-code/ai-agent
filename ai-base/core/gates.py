@@ -68,4 +68,4 @@ class Gates:
     def closing(self) -> str:
         """For the result of a step, and for the planner: what was mended on the way."""
         said, self.fixes, self.bad = self.fixes, [], {}
-        return "Mended on the way, keep it in the workflow: " + "; ".join(said) if said else ""
+        return "Mended on the way, keep it in the workflow: " + "; ".join(x.removeprefix("(told) ") for x in said) if said else ""

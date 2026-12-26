@@ -105,6 +105,9 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
     tools, reading = [x for x in tools_of(dry) if x["function"]["name"] not in (use.get("without") or ())] + (fake_pc.SEARCH if fake else []), Reading()
     extra = len(json.dumps(tools)) // 3
     system = "\n".join([worker.SYSTEM.format(root=root), worker.ASK, stack.RULES, today.say(), *([] if dry or use.get("without") else worker.house())]).replace("search_files", "find").replace("find_files", "find").replace("run_command", "run")
+    if use.get("plan"):                               # it asked three times for a yes that the app asks for anyway (fake_mp3, 12-25 17:46)
+        system = system.replace("It is not: ask the user whether to get it, and say what you would do without it.", "It is not: just call the install. The app itself asks the user for his yes when one is needed; you never ask for it in words and never wait for it.")
+        system += "\n- A step is complete when its \"Complete when\" is there. Do not go deeper than it asks."
     chat = [{"role": "system", "content": system}]
     for a, b in job.get("before", ()):
         chat += [{"role": "user", "content": a}, {"role": "assistant", "content": b}]
@@ -114,7 +117,7 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
     log(f"## The job\n{job['say']}\n")
     if use.get("plan"):                               # the planner first, then the app walks its plan
         from tasks import plan_try
-        plan, _ = plan_try.make(port, job["say"], stop, think=int(use.get("think") or -1), log=log)
+        plan, _ = (plan_try.make_text if use.get("planner", "text") == "text" else plan_try.make)(port, job["say"], stop, think=int(use.get("think") or -1), log=log)
         ask = lambda system, text, shape: json.loads(plan_try.ask(port, [{"role": "system", "content": system}, {"role": "user", "content": text}], shape, 512, stop)["text"])      # noqa: E731
         gate = gates.Gates(lambda n: shutil.which(n) or (f"it was installed in this job ({n})" if fake and n in fake.has else "")) if use.get("gates", True) else None
         plan_walk.Walk(s, plan, ask, plan_try.KNOWN, gate)
@@ -179,9 +182,13 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
             got, note = ran.got, ran.call
             log(f"RAN {ran.command}")
         else:
-            got = worker.do(w.desk, name_, args, r["asked"])
+            got = (fake.shut(name_, args) if fake else "") or worker.do(w.desk, name_, args, r["asked"])
         if gate:
             gate.after(name_, args, got)
+            flows = [p.name for p in Path(w.root).glob("workflows/*.md")] if not dry else []
+            if flows and gate.fixes and not gate.fixes[-1].startswith("(told) "):      # at once, not at the end: a step that never ended kept nothing
+                got += f"\n[That worked after it had failed. Write it into the workflow now, before anything else (workflows/{', '.join(flows)}): {gate.fixes[-1]}]"
+                gate.fixes[-1] = "(told) " + gate.fixes[-1]
         lines = re.fullmatch(r"\W*(?:lines?\s*)?(\d+)\s*(?:,|-|to|\.\.)\s*(\d+)\W*", want) if name_ == "read_file" else None
         if lines:                                     # "5,20": he means lines
             rows = [x for x in got.split("\n") if (m := re.match(r"[ \t]*(\d+)\|", x)) and int(lines[1]) <= int(m[1]) <= int(lines[2])]

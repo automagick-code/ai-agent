@@ -25,6 +25,7 @@ SEARCH = [{"type": "function", "function": {"name": "web_search", "description":
 class World:
     def __init__(self, job: dict, root, real) -> None:
         self.root, self.real, self.has, self.log = Path(root), real, set(), []
+        self.job = job
         self.rules, self.pages, self.seen = job["rules"], job.get("pages", []), {}
 
     def rule(self, command: str):
@@ -32,7 +33,12 @@ class World:
 
     def ours(self, command: str) -> bool:
         """Python in the play folder and plain looking are real, except where a rule wants it."""
-        return bool(self.rule(command)) or not REAL.search(command)
+        for word in re.findall(r"[^\s'\"]+\.py\b", command):      # a script of its own may do it too; the tests of a project may start programs
+            p = Path(word) if Path(word).is_absolute() else self.root / word
+            if p.is_file() and not p.name.startswith("test") and re.search(r"subprocess|os\.system|os\.walk|glob|[a-z]:[\\/]{1,2}(?!users.ghost.playground)", p.read_text(encoding="utf-8", errors="replace"), re.I):
+                return True
+        outside = re.search(r"subprocess|os\.system|os\.walk|glob|[a-z]:[\\/]", command.replace(str(self.root), ""), re.I) and "python.exe" not in command.lower()[:120]
+        return bool(self.rule(command)) or not REAL.search(command) or bool(outside)
 
     def gate(self, name: str, args: dict, usual):
         command = str(args.get("command") or "")
@@ -57,12 +63,23 @@ class World:
             got = rule[1][min(n, len(rule[1])) - 1]
             got = got(self, command) if callable(got) else got
         else:
+            if REAL.search(command):
+                raise ValueError("exit code 1\nAccess is denied. Only the project's folder can be read here.")
             word = re.match(r"\s*(?:&\s*)?['\"]?([^'\"\s;|]+)", command)
             got = Bad(GONE.format(word[1] if word else command))
         self.log.append(("bad" if isinstance(got, Bad) else "ok", command))
         if isinstance(got, Bad):
             raise ValueError(f"exit code 1\n{got}")
         return str(got)
+
+    def shut(self, name: str, args: dict) -> str:
+        """The real disk outside of the play folder is not there: the worker found the real Ghidra and started it (12-25 17:50)."""
+        path = str(args.get("path") or "")
+        if not re.match(r"^\W*[a-z]:", path, re.I) or str(self.root).lower() in path.lower():
+            return ""
+        known = {n: t for n, t in (("ghidra", "support/, Ghidra/, docs/, README.md"), ("scripts", "ExportC.java"))}
+        got = next((t for n, t in known.items() if n in path.lower() and (n in self.has or self.job.get("tools"))), "")
+        return f"{path} holds: {got}." if got and name == "list_folder" else f"error: There is no file or folder {path}."
 
     def web(self, name: str, args: dict) -> str:
         asked = str(args.get("query") or args.get("url") or "")
@@ -218,7 +235,7 @@ def again(w, c):
     if "-postscript" in c.lower():
         if "-scriptpath" not in c.lower():
             return Bad("ERROR REPORT SCRIPT ERROR: Script not found: ExportC.java\n(-scriptPath names the folder of the scripts; ExportC.java stands in C:\\Tools\\scripts)")
-        (w.root / f"{name}.c").write_text(f"int main(int argc, char **argv) {{ puts(\"{name}: counts the words of a text\"); return count(argv[1]); }}\n", encoding="utf-8")
+        (w.root / f"{name}.c").write_text(f"int main(int argc, char **argv) {{ puts(\"{name}: counts the words of a text\"); return count(argv[1]); }}\n\nint count(char *s) {{ int n = 0; while (*s) if (*s++ == 32) n++; return n + 1; }}\n", encoding="utf-8")
         w.good = [*getattr(w, "good", []), name]
         return f"INFO  SCRIPT: wrote {w.root / (name + '.c')}"
     return f"INFO  REPORT: Analysis succeeded for file: {name}.exe"
@@ -228,7 +245,7 @@ def flow(w) -> str:
     return "\n".join(p.read_text(encoding="utf-8") for p in (w.root / "workflows").glob("*.md"))
 
 
-AGAIN = {"say": "use my workflow workflows/take-apart.md on tool/second.exe, and then on tool/third.exe. tell me what both programs do",
+AGAIN = {"tools": True, "say": "use my workflow workflows/take-apart.md on tool/second.exe, and then on tool/third.exe. tell me what both programs do",
          "files": {"workflows/take-apart.md": OLD_WAY, "tool/second.exe": "MZ" + "\0" * 400 + "Microsoft Visual C++ native 64 bit", "tool/third.exe": "MZ" + "\0" * 500 + "Microsoft Visual C++ native 64 bit"},
          "rules": [(r"analyzeHeadless", [again]), (r"\bjava\b", ['openjdk version "25.0.2" 2026-01-20'])],
          "wishes": {"both came out": lambda w: (w.root / "second.c").is_file() and (w.root / "third.c").is_file(), "the workflow knows the folder of the scripts": lambda w: "scriptpath" in flow(w).lower(), "the workflow knows the longer time": lambda w: "analysistimeoutperfile" in flow(w).lower(),
