@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import threading
 
-from . import steer
+from . import awake, steer
 
 _line: list = []                                      # [chat, name]; the first one works
 _cond = threading.Condition()
@@ -38,6 +38,7 @@ def _leave(ticket: list) -> None:
 def take(chat: str, name: str, work):
     """Generator around the events of one reply. work() makes them; it is called when it is this chat's turn."""
     ticket, box = [chat, " ".join(str(name).split())[:60] or "a chat"], steer.open_for(chat) if chat else None
+    awake.begin()
     try:
         yield from _wait(ticket)
         away, inner = False, work()
@@ -53,6 +54,7 @@ def take(chat: str, name: str, work):
         finally:
             getattr(inner, "close", lambda: None)()
     finally:
+        awake.end()
         _leave(ticket)
         if box:
             steer.close(chat, box)

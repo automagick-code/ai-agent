@@ -41,14 +41,14 @@ class ChatStoreTests(unittest.TestCase):
         )
         self.assertEqual(chatstore.load(self.base), chats)
 
-    def test_load_trims_to_30(self):
+    def test_load_trims_to_60(self):
         (self.base / "config").mkdir(parents=True)
-        chats = [{"id": str(i), "title": str(i)} for i in range(40)]
+        chats = [{"id": str(i), "title": str(i)} for i in range(70)]
         (self.base / "config" / "chats.json").write_text(
             json.dumps(chats), encoding="utf-8"
         )
         loaded = chatstore.load(self.base)
-        self.assertEqual(len(loaded), 30)
+        self.assertEqual(len(loaded), 60)
 
     def test_save_and_load(self):
         chats = [{"id": "1", "title": "Test", "messages": []}]
@@ -56,8 +56,8 @@ class ChatStoreTests(unittest.TestCase):
         self.assertTrue((self.base / "config" / "chats.json").exists())
         self.assertEqual(chatstore.load(self.base), chats)
 
-    def test_save_trims_to_30(self):
-        chats = [{"id": str(i), "title": str(i)} for i in range(40)]
+    def test_save_trims_to_60(self):
+        chats = [{"id": str(i), "title": str(i)} for i in range(70)]
         chatstore.save(self.base, chats)
         loaded = chatstore.load(self.base)
-        self.assertEqual(len(loaded), 30)
+        self.assertEqual(len(loaded), 60)

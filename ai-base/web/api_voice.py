@@ -5,7 +5,7 @@ import base64
 import binascii
 import threading
 
-from core import options, voice
+from core import options, said_aloud, voice
 
 _state = {"running": False, "text": "", "error": "", "stop": False}
 _lock, _one = threading.Lock(), threading.Lock()
@@ -45,7 +45,10 @@ def hear(app, req):
     except (binascii.Error, ValueError):
         raise ValueError("The sound could not be read.") from None
     with _one:
-        return {"text": voice.hear(app.base, sound, str(options.Options(app.settings.load())("voice.model")))}
+        opt = options.Options(app.settings.load())
+        names = str(opt("voice.names") or "")
+        raw = voice.hear(app.base, sound, str(opt("voice.model")), names)
+        return {"text": said_aloud.write(raw, names, opt("voice.write") is True), "raw": raw}
 
 
 ROUTES = {("GET", "/api/voice"): status, ("POST", "/api/voice/get"): get, ("POST", "/api/voice"): hear}

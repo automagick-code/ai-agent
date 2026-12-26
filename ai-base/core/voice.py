@@ -19,6 +19,7 @@ FROM = "ggerganov/whisper.cpp"                        # the makers' own models o
 MODELS = {"small": ("ggml-small.en.bin", 488, "English. A few seconds for a sentence. Good for most."),
           "base": ("ggml-base.en.bin", 148, "English. Fastest, hears more wrong."),
           "best": ("ggml-large-v3-turbo-q5_0.bin", 574, "All languages. Hears best, slower.")}
+VAD_FROM = "ggml-org/whisper-vad"                     # Silero: hears where somebody speaks, so silence is not turned into invented words; under 1 MB, on the processor
 QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 LONGEST = 600                                         # seconds
 NOISE = re.compile(r"\[[^\]\n]{0,40}\]|\((?:[a-z ]{0,30}(?:music|noise|silence|sound|applause|laugh|cough|sigh|typing|click)[a-z ]{0,20})\)|\u266a+", re.I)
@@ -51,8 +52,12 @@ def models(base) -> list[str]:
     return [k for k, (name, _mb, _t) in MODELS.items() if (home(base) / name).is_file()]
 
 
+def vad(base) -> Path | None:
+    return next(iter(sorted(home(base).glob("ggml-silero-*.bin"), reverse=True)), None)
+
+
 def status(base) -> dict:
-    return {"ready": bool(program(base) and models(base)), "here": models(base), "program": bool(program(base)), "models": [{"id": k, "mb": mb, "text": t, "file": name} for k, (name, mb, t) in MODELS.items()],
+    return {"ready": bool(program(base) and models(base)), "here": models(base), "program": bool(program(base)), "vad": bool(vad(base)), "models": [{"id": k, "mb": mb, "text": t, "file": name} for k, (name, mb, t) in MODELS.items()],
             "from": {"program": "github.com/ggml-org/whisper.cpp", "model": f"huggingface.co/{FROM}"}}
 
 
@@ -119,6 +124,13 @@ def install(base, model: str, tell=lambda t: None, stop=lambda: False, get=build
             builds._download({"name": name, "url": f"https://huggingface.co/{FROM}/resolve/main/{name}", "size": int(row.get("size") or 0), "sha256": str((row.get("lfs") or {}).get("oid") or "")}, work / name, tell, stop, get,
                              hosts=("huggingface.co",))
             os.replace(work / name, top / name)
+        if not vad(base):
+            rows = [r for r in _json(f"https://huggingface.co/api/models/{VAD_FROM}/tree/main", get) if re.fullmatch(r"ggml-silero-v[\d.]+\.bin", str(r.get("path")))]
+            if rows:                                  # it works without it too
+                row = max(rows, key=lambda r: [int(n) for n in re.findall(r"\d+", r["path"])])
+                builds._download({"name": row["path"], "url": f"https://huggingface.co/{VAD_FROM}/resolve/main/{row['path']}", "size": int(row.get("size") or 0), "sha256": str((row.get("lfs") or {}).get("oid") or "")}, work / row["path"], tell, stop, get,
+                                 hosts=("huggingface.co",))
+                os.replace(work / row["path"], top / row["path"])
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -146,7 +158,21 @@ def helps(exe) -> str:
     return (done.stdout + done.stderr).decode("utf-8", "replace")
 
 
-def hear(base, sound: bytes, model: str = "") -> str:
+_vad_known: dict[str, bool] = {}
+
+
+def _more(base, exe, names: str) -> list[str]:
+    """Voice detection when it is here and this program knows it, and the names it should know."""
+    if str(exe) not in _vad_known:
+        try:
+            _vad_known[str(exe)] = "--vad-model" in helps(exe)
+        except (OSError, subprocess.SubprocessError):
+            _vad_known[str(exe)] = False
+    known = ", ".join(n.strip() for n in re.split(r"[,\n]", names) if n.strip())[:400]
+    return (["--vad", "--vad-model", str(vad(base))] if vad(base) and _vad_known[str(exe)] else []) + (["--prompt", f"{known}."] if known else [])
+
+
+def hear(base, sound: bytes, model: str = "", names: str = "") -> str:
     """sound: a WAV file, 16 kHz, one channel (the page makes it)."""
     exe, here = program(base), models(base)
     if not exe or not here:
@@ -166,4 +192,4 @@ def hear(base, sound: bytes, model: str = "") -> str:
         if seconds > LONGEST:
             raise ValueError(f"That was longer than {LONGEST // 60} minutes.")
         name = MODELS[model][0]
-        return clean(_run([str(exe), "-m", str(home(base) / name), "-f", str(file), "-nt", "-np", "-l", "en" if ".en." in name else "auto", "-t", str(max(2, min(8, (os.cpu_count() or 4) // 2)))], 60 + seconds * 4))
+        return clean(_run([str(exe), "-m", str(home(base) / name), "-f", str(file), "-nt", "-np", "-l", "en" if ".en." in name else "auto", "-t", str(max(2, min(8, (os.cpu_count() or 4) // 2))), *_more(base, exe, names)], 60 + seconds * 4))

@@ -130,7 +130,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._authorized(query):
             return self._json(401, {"error": "Missing or wrong token. Reload the page."})
         try:
-            body = self._read_json(30_000_000 if path == "/api/voice" else 2_000_000) if method == "POST" else {}
+            body = self._read_json(30_000_000 if path in ("/api/voice", "/api/chats", "/api/chats/old") else 2_000_000) if method == "POST" else {}
             result = route(self.app, {"query": {k: v[0] for k, v in query.items()}, "body": body})
         except api.ApiError as exc:
             return self._json(exc.status, {"error": str(exc)})

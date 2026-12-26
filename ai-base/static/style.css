@@ -314,3 +314,8 @@ select.answer.a-no { border-color: #ff6b6b99; }
 .md p { margin: 0 0 .6em; } .md ul, .md ol { margin: 0 0 .6em; padding-left: 1.6em; } .md h2, .md h3 { margin: .8em 0 .3em; font-size: var(--fs-title); }
 .md code { background: var(--panel2); border-radius: 4px; padding: 0 4px; font: var(--fs-code)/1.4 Consolas, "Cascadia Mono", monospace; overflow-wrap: anywhere; }
 .md pre { margin: 0 0 .6em; } .md table { border-collapse: collapse; margin: 0 0 .6em; } .md :is(th, td) { border: 1px solid var(--line); padding: 2px 8px; text-align: left; } .md-table { overflow-x: auto; }
+.chat-find { width: calc(100% - 12px); margin: 6px; font-size: .85em; background: transparent; color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; color-scheme: dark; }
+.chat-hits { max-height: 45vh; overflow: auto; margin: 0 6px 6px; }
+.chat-hit { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: inherit; font-size: .8em; padding: 6px 4px; cursor: pointer; }
+.chat-hit:hover, .chat-hit:focus-visible { background: #ffffff0d; }
+.chat-hit div { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }

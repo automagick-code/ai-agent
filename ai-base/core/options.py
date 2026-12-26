@@ -140,7 +140,12 @@ GROUPS = [
         _b("answers.smart", "Do not ask what I already allowed", "Before a box with Allow comes, the model gets a short question of its own: did you clearly say yes to exactly this? A clear order (\"delete temp.txt\") runs without the box. A wish, a question, \"not yet\" or anything unclear: you are asked. "
            "It also asks you when a switch here says Yes but the thing can not be undone and you did not order it. It never turns No, Off or Put on my list into a yes, never decides about money or security settings, and in timed work it says yes to nothing. New: not tried much yet.", False),
     ]),
+    ("notice", "Messages", [
+        _b("notice.on", "Tell me when it is done or needs me", "A small Windows message when a reply took longer than a minute, or when it waits for Allow, and you are looking at something else.", True),
+    ]),
     ("voice", "Speaking to the model", [
+        _b("voice.write", "Signs by name, no ums", "\"Comma\", \"period\", \"question mark\", \"quote ... end quote\", \"new line\" and \"new paragraph\" become signs, and um and uh are left out.", True),
+        _t("voice.names", "Names it should know", "One per line, spelled as you want them: people, programs, projects.", ""),
         _b("voice.send", "Send it at once", "What you said is sent as soon as it is written down. Off: it stands in the box first, so you can correct it.", False),
         _c("voice.model", "Which one listens", "Works for those that were downloaded; the microphone in the chat does that the first time.", "small", ("small", "Small, English"), ("base", "Fastest, English"), ("best", "Best, all languages")),
     ]),

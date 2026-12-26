@@ -6,7 +6,7 @@ from pathlib import Path
 
 from . import home
 
-_MAX_CHATS = 30
+_MAX_CHATS = 60                                       # the page keeps 30 and gives the rest to old_chats.py first
 _NAME = "chats.json"
 
 

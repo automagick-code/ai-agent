@@ -10,6 +10,7 @@ import * as project from "./project_pick.js";
 import * as roadmap from "./roadmap.js";
 import * as voice from "./voice.js";
 import { leaves } from "./chat_delete.js";
+import { chatSearch } from "./chat_search.js";
 
 const KEY = "local-agent-chats-v1";
 let chats = [];
@@ -27,12 +28,11 @@ function loadChats() {
 }
 
 async function saveChats() {
-  // Trim if server would refuse (> 1.5 MB)
-  let data = JSON.stringify(chats.slice(0, 30));
-  while (data.length > 1_500_000 && chats.length > 1) {
-    chats.pop();
-    data = JSON.stringify(chats);
-  }
+  // the list stays short (30 chats, 6 MB); what leaves it is kept by the app and found with the search (core/old_chats.py)
+  const size = (c) => JSON.stringify(c).length, gone = [];
+  let all = chats.reduce((n, c) => n + size(c), 0);
+  for (let i = chats.length - 1; i > 0 && (i >= 30 || all > 6_000_000); i--) if (chats[i].id !== activeId && !runs.has(chats[i].id)) { gone.push(chats[i]); all -= size(chats[i]); }
+  if (gone.length) try { await api("/api/chats/old", { keep: gone }); chats = chats.filter((c) => !gone.includes(c)); renderList(); } catch { /* they stay in the list */ }
   try { localStorage.setItem(KEY, JSON.stringify(chats)); } catch { /* */ }
   try { await api("/api/chats", { chats: chats }); } catch { /* server save optional */ }
 }
@@ -51,6 +51,10 @@ export async function init(showView) {
   }, (text) => { $("chatHint").textContent = text; });
   project.init(chatId, () => { renderMessages(); }, say);
   roadmap.init({ open: goTo, begin: beginIn });
+  chatSearch(async (hit) => {
+    if (hit.old) { chats.unshift((await api("/api/chats/old", { back: hit.chat })).chat); await saveChats(); await api("/api/chats/old", { forget: hit.chat }); }
+    goTo(hit.chat);
+  });
   $("messages").tabIndex = 0;          // so the arrow keys work in it
   // while the model works: text in the box is sent to it; an empty box makes the button Stop
   $("composer").onsubmit = (e) => { e.preventDefault(); const r = run(); if (!r) send(); else if ($("input").value.trim()) r.steer(); else r.abort.abort(); };
@@ -243,6 +247,9 @@ function askCard(m) {
   return card;
 }
 
+/** A Windows message, only when he looks at something else. */
+const notice = (title, text) => { if (document.hidden || !document.hasFocus()) api("/api/notice", { title: `Local Agent: ${title}`, text: text || "" }).catch(() => {}); };
+
 const extra = { ask: askCard, changed: changedLine };
 
 const showPlan = () => plan.show(chatId(), Boolean(run()));   // the panel beside the chat
@@ -336,6 +343,7 @@ async function send(chat = null, given = "") {
     saveChats();
   };
   let last = "Done";
+  const started = Date.now();
   try {
     for await (const ev of sse("/api/chat", { messages: history, chat: c.id }, r.abort.signal)) {
       if (ev.type === "ping") continue;
@@ -346,7 +354,7 @@ async function send(chat = null, given = "") {
       else if (ev.type === "finish" && ev.reason === "length") reply.error = "Stopped: the context is full. Type continue.";
       else if (ev.type === "error") reply.error = ev.message;
       else take(reply, ev);
-      if (ev.type === "approve") does(r, "Waiting for you: press Allow or Deny");
+      if (ev.type === "approve") { does(r, "Waiting for you: press Allow or Deny"); notice("It needs your yes", ev.summary); }
       else if (ev.type === "reasoning") does(r, "Thinking");
       else if (ev.type === "content") does(r, "Writing the reply");
       else if (ev.type === "tool") does(r, `Finished ${ev.name}`);
@@ -364,6 +372,7 @@ async function send(chat = null, given = "") {
     if (reply.error) last = "Stopped with an error";
     reply.ended = last;
     reply.done = Date.now();
+    if (reply.done - started > 60000 && last !== "Stopped by you") notice(last, c.title);
     if (!reply.parts.length && !reply.error) reply.content = "(no reply)", reply.parts.push({ kind: "text", text: reply.content });
     for (const p of reply.parts) if (p.kind === "cut" && !p.done) Object.assign(p, { done: true });
     r.view.update();

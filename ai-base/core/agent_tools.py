@@ -5,7 +5,7 @@ import re
 
 from pathlib import Path
 
-from . import agent_web, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, policy, recycle, roadmap_words, shell, textfile, trash
+from . import agent_web, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, old_chats, policy, recycle, roadmap_words, shell, textfile, trash
 from .permissions import Access
 
 LIMIT = 12_000          # most characters a web or list tool hands back (files: see textfile.py)
@@ -80,6 +80,7 @@ SPECS = [
           "where: project or always. make only when the user asked for a tool in this chat (else the user is asked first); mostly just do the job. Tools made earlier are off until the user names one.",
           "op", op="string", name="string", text="string", about="string", command="string", code="string", inputs="object", test="object",
           what="string", value="object", where="string", why="string"),
+    ("read", old_chats.SPEC),
     ("plan", roadmap_words.SPEC),                     # core/roadmap_chat.py
     _spec("plan", "ask_for_help", "Ask the user's helper model for help when stuck. Fill every field.", "step done happened tried code", step="string", done="string", happened="string", tried="string", code="string"),
 ]
@@ -181,6 +182,8 @@ def run(access: Access, name: str, args: dict) -> str:
             text = build(str(args["step"]), str(args["done"]), str(args["happened"]),
                          str(args["tried"]), str(args["code"]))
             return "HELP REQUEST - show this, then stop:\n\n```text\n" + text + "\n```"
+        if name == "search_chats":
+            return old_chats.tool(access, args)
         if name == "copy_to_clipboard":
             return clipboard.copy(str(args["text"]))
         if name == "read_clipboard":
