@@ -67,7 +67,7 @@ def shown(base, chat: str) -> dict | None:
     return stack_view.shown(v, fixes)
 
 
-def send_fix(base, chat: str, do: str, item=None, what: str = "", to=None, where: str = "") -> dict:
+def send_fix(base, chat: str, do: str, item=None, what: str = "", to=None, where: str = "", more: dict | None = None) -> dict:
     """One click of his. Waits in its file until the worker's side takes it up."""
     what = str(what or "").strip()
     if do not in stack_view.DOES:
@@ -80,5 +80,5 @@ def send_fix(base, chat: str, do: str, item=None, what: str = "", to=None, where
         v = shown(base, chat)
         if v is None:
             raise ValueError("This chat has no steps yet.")
-        save(fix_place(base, chat), [*load(fix_place(base, chat), []), stack_view.move(v, item, to, where) if do == "move" else stack_view.fix(v, do, item, what)])
+        save(fix_place(base, chat), [*load(fix_place(base, chat), []), stack_view.move(v, item, to, where) if do == "move" else stack_view.change(v, item, what, str((more or {}).get("done") or ""), str((more or {}).get("kind") or "")) if do == "edit" else stack_view.fix(v, do, item, what)])
         return shown(base, chat)

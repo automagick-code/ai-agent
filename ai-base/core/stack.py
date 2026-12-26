@@ -52,6 +52,7 @@ def word(args: dict, key: str) -> str:
 
 NAMES = {"step_finished", "add_steps", "need_first", "look_again"}
 GO = re.compile(r"^\W*(?:yes|ok(?:ay)?|go|go on|go ahead|continue|do it|fine|good|sure|y)\b.{0,25}$", re.I | re.S)
+REFUSES = re.compile(r"\b(?:(?:was|were|is|are)(?:n't| not|n\u2019t| never) (?:part of|in) (?:your|the|what you)|(?:you|the user)(?: have)? (?:never|did not|didn't|didn\u2019t) ask(?:ed)?|never asked for|not (?:something |what )you asked|(?:extra|added) steps? (?:that|which|about))\b", re.I)
 LONG_STEP = 30             # with a plan: so many commands and changes in one step, then it is asked what is still missing
 LONG_LOOK = 40             # so many calls in one step without a change: the app says once more, in other words, to close it
 
@@ -424,6 +425,14 @@ class Stack:
             self.nudges += 1
             self.go_to(self.open_under(self.other()))
             return f"{NOTE} The user has your answer. Another job was left open, go on with it.\n{self.brief()}"
+        if REFUSES.search(text) and node["parent"]:
+            if self.walk and not node.get("refused"):
+                node["refused"] = True
+                if self.walk.refused(node, text):
+                    return f"{NOTE} You are right, the plan was changed. {self.brief()}"
+            node["hold"] = True                       # it will not do it and the plan stands: he decides, nobody pushes on
+            self.event("it says that this step was not asked for: the user decides")
+            return ""
         self.nudges += 1
         if self.nudges > NUDGES:
             self.event(f"it stopped {NUDGES} times without a call: back to the user")

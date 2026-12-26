@@ -18,20 +18,21 @@ function inline(text) {
 
 const cells = (line) => line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
 
-export function render(source) {
-  const text = source.replace(/^---[\s\S]*?\n---\n/, "").replace(/\r/g, "")
+/** chat: a reply of the model: what looks like a tag stays, and a list keeps its numbers. */
+export function render(source, { chat = false } = {}) {
+  const text = chat ? source.replace(/\r/g, "") : source.replace(/^---[\s\S]*?\n---\n/, "").replace(/\r/g, "")
     .replace(/<!--[\s\S]*?-->/g, "").replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[\s*\]\([^)]*\)/g, "");
   const lines = text.split("\n");
   const out = [];
   let list = null;
   for (let i = 0; i < lines.length; i++) {
     let line = lines[i];
-    if (line.startsWith("```")) {
+    if (line.trimStart().startsWith("```")) {
       const code = [];
-      while (++i < lines.length && !lines[i].startsWith("```")) code.push(lines[i]);
+      while (++i < lines.length && !lines[i].trimStart().startsWith("```")) code.push(lines[i]);
       out.push(h("pre", {}, code.join("\n"))); list = null; continue;
     }
-    line = line.replace(/<\/?[a-zA-Z][^>]*>/g, "").trim();
+    line = (chat ? line : line.replace(/<\/?[a-zA-Z][^>]*>/g, "")).trim();
     if (line.startsWith("|") && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1] || "")) {
       const head = h("tr", {}, cells(line).map((c) => h("th", {}, inline(c))));
       const rows = [head];
@@ -41,9 +42,11 @@ export function render(source) {
     const title = line.match(/^(#{1,6})\s+(.*)/);
     const item = line.match(/^(?:[-*+]|\d+\.)\s+(.*)/);
     if (item) {
-      if (!list) { list = h("ul", {}); out.push(list); }
+      const ordered = chat && /^\d/.test(line);
+      if (!list || (list.tagName === "OL") !== ordered) { list = h(ordered ? "ol" : "ul", ordered ? { start: parseInt(line, 10) } : {}); out.push(list); }
       list.append(h("li", {}, inline(item[1]))); continue;
     }
+    if (chat && !line && list && /^\s*(?:[-*+]|\d+\.)\s/.test(lines[i + 1] || "")) continue;
     list = null;
     if (title) out.push(h(title[1].length < 3 ? "h2" : "h3", {}, inline(title[2])));
     else if (line && !/^[-*_]{3,}$/.test(line)) out.push(h("p", {}, inline(line.replace(/^>\s?/, ""))));

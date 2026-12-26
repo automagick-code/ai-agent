@@ -1,6 +1,6 @@
 // Page shell: navigation, status bar, heartbeat. Each view module exports init/onShow/onState.
 import * as notes from "./notes.js";
-import { api, beaconClosed, fmt, $ } from "./api.js";
+import { api, beaconClosed, fmt, h, $ } from "./api.js";
 import * as models from "./models.js";
 import * as chat from "./chat.js";
 import * as settings from "./settings.js";
@@ -8,6 +8,7 @@ import * as modelSettings from "./model_settings.js";
 import * as chatSettings from "./chat_settings.js";
 import * as tools from "./tools.js";
 import * as apiPage from "./api_page.js";
+import * as bars from "./bars.js";
 
 const views = { chat, models, settings, "model-settings": modelSettings, "chat-settings": chatSettings, tools, notes };
 let state = null;
@@ -83,7 +84,19 @@ async function restart() {
   $("statusMsg").textContent = "If no new window opened, start the app again.";
 }
 
+bars.init();
 Object.values(views).forEach((v) => v.init?.(showView));
+
+async function hardware() {
+  if (document.hidden) return;
+  let d;
+  try { d = await api("/api/hardware"); } catch { return; }
+  const part = (label, value, about) => h("span", { title: about }, label, " ", h("b", {}, value));
+  $("hwNow").replaceChildren(...[d.gpu && part("GPU", d.gpu.load == null ? "–" : d.gpu.load + "%", "How busy the graphics card is"), d.gpu && part("VRAM", `${d.gpu.used}/${d.gpu.total}`, "Memory of the graphics card, in GB"),
+    d.cpu != null && part("CPU", d.cpu + "%", "How busy the processor is"), d.ram && part("RAM", `${d.ram.used}/${d.ram.total}`, "Main memory, in GB")].filter(Boolean));
+}
+hardware();
+setInterval(hardware, 3000);
 apiPage.init();
 document.querySelectorAll(".nav-item").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
 // Apply saved zoom on first load.

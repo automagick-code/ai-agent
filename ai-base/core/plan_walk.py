@@ -71,6 +71,24 @@ class Walk:
             last[n["parent"]] = keys[n["id"]]
         s.nodes.sort(key=lambda n: keys[n["id"]])
 
+    def edited(self, node: dict, text: str, done: str, kind: str) -> None:
+        """He rewrote a step: its card says the same from now on."""
+        for g in self.plan["goals"]:
+            for c in g.get("cards") or []:
+                if c.get("node") == node["id"]:
+                    c.update(card=kind or c["card"], title=text.rstrip("."), blanks={"who": "he"} if (kind or c["card"]) == "choose" else {}, done_when=done.rstrip(".") or "it is there and was looked at")
+                    node.update(what=pc.words(c), card=c["card"], pick=pc.picks(c), done_when=c["done_when"], asks=plan_parts.asks(pc.words(c)))
+
+    def refused(self, node: dict, text: str) -> bool:
+        """The worker says that this step is nothing the user asked for (fish_check.py, 12-25 23:19: it was sent back to it five times). The planner looks once. True = the plan is another one now."""
+        said = self.tell(f"The worker stops at step {self.card(node)[0] if self.card(node) else self.s.number(node)} and says to the user: \"{st.cut(' '.join(text.split()), 700)}\"\nIs it right that this step, or the steps after it, are nothing the user asked for, or are done already? Then drop them. "
+                         "Does the user need them all the same? Then change nothing.")
+        if not said or not said["changes"]:
+            return False
+        if self.s.here["state"] not in (st.WAITING, st.OPEN) or not self.waiting():
+            self.after(None)
+        return True
+
     def moved(self, node: dict) -> None:
         """He dragged a step: the plan follows the tree. A card under another card is a step of that one from now on, a step beside the cards is his own."""
         s, cards = self.s, {c["node"]: c for g in self.plan["goals"] for c in g.get("cards") or []}

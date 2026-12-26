@@ -388,5 +388,7 @@ from . import api_projects  # noqa: E402
 ROUTES.update(api_projects.ROUTES)
 from . import api_voice  # noqa: E402
 ROUTES.update(api_voice.ROUTES)
+from core import hardware  # noqa: E402
 from . import api_waits  # noqa: E402
 ROUTES.update(api_waits.ROUTES)
+ROUTES[("GET", "/api/hardware")] = lambda app, req: hardware.read()

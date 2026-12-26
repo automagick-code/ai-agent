@@ -3,6 +3,7 @@
 // and nothing jumps.
 import { h } from "./api.js";
 import { copyButton } from "./copybtn.js";
+import { render } from "./md.js";
 
 export const clock = (t) => h("span", { class: "when" }, t ? new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" }) : "");
 
@@ -52,7 +53,7 @@ function view(p) {
   if (p.kind === "text") {
     const text = document.createTextNode(p.text.trimStart());
     const el = h("div", { class: "text" }, text);
-    return { el, update: () => add(text, p.text.trimStart()), close: () => { text.data = text.data.trimEnd(); } };
+    return { el, update: () => add(text, p.text.trimStart()), close: () => { if (!el.classList.contains("md")) { el.classList.add("md"); el.replaceChildren(...render(p.text.trim(), { chat: true })); } } };
   }
   if (p.kind === "think") {
     const text = document.createTextNode(p.text);
@@ -102,6 +103,7 @@ export function message(m, extra) {
         body.append(made.el);
       } else if (p === last({ parts: older(m) }) || p.kind === "cut") shown.get(p).update();
     }
+    if (m.done && m.role !== "user") newest?.close?.();      // finished: now with bold, lists and code
     speed.textContent = m.tps ? ` · ${m.tps.toFixed(1)} tok/s` : "";
     const now = JSON.stringify([m.ask?.id, m.error, m.changed?.id, m.undone, m.undoNote, m.done, !shown.size, m.role === "user" && m.content]);
     if (now === state) return;                       // what stands under it did not change

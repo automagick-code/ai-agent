@@ -23,7 +23,7 @@ def plan_get(app, req):
 def plan_post(app, req):
     b = req["body"]
     chat, do = str(b.get("chat", "")), str(b.get("do", ""))
-    plan_view.send_fix(app.base, chat, do, b.get("item"), b.get("what", ""), b.get("to"), str(b.get("where", "")))
+    plan_view.send_fix(app.base, chat, do, b.get("item"), b.get("what", ""), b.get("to"), str(b.get("where", "")), b)
     if do in ("free", "hold", "drop"):                # a plain red one waits for him only
         waits.drop(app.base, chat, b.get("item"))
     return plan_get(app, {"query": {"chat": chat}})

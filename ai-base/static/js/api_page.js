@@ -1,9 +1,10 @@
-// API panel on the right of the chat. Closed it shows live numbers; open it shows every request.
+// The model server: a few numbers under the chats; a click opens every request, nearly full screen.
 import { api, h, $ } from "./api.js";
+import * as meter from "./ctxmeter.js";
 
 const FILTERS = [["all", "All"], ["running", "In flight"], ["completed", "Completed"], ["error", "Errors"], ["cancelled", "Cancelled"]];
 let full = { sent: "", reply: "" };
-let items = [], filter = "all", query = "", selected = null, open = false, shown = "";
+let items = [], filter = "all", query = "", selected = null, shown = "";
 
 const num = (v, unit = "") => (v == null ? "–" : v.toLocaleString() + unit);
 const ago = (t) => { const s = Math.max(0, Math.round(Date.now() / 1000 - t)); return s < 90 ? s + "s ago" : Math.round(s / 60) + "m ago"; };
@@ -11,33 +12,26 @@ const tile = (label, value, sub) => h("div", { class: "tile" }, h("div", { class
   sub ? h("div", { class: "muted small" }, sub) : "");
 
 export function init() {
-  $("apiToggle").onclick = () => setOpen(!open);
+  $("apiMini").onclick = () => { $("apiPanel").showModal(); poll(); };
+  $("apiClose").onclick = () => $("apiPanel").close();
   $("apiSearchBox").oninput = () => { query = $("apiSearchBox").value.toLowerCase(); list(); };
   $("apiFilterPills").replaceChildren(...FILTERS.map(([id, label]) => h("button", {
     type: "button", class: "pill" + (id === filter ? " selected" : ""), "data-filter": id,
     onclick: () => { filter = id; document.querySelectorAll("#apiFilterPills .pill").forEach((b) => b.classList.toggle("selected", b.dataset.filter === id)); list(); },
   }, label)));
   $("apiCopyBtn").onclick = () => navigator.clipboard.writeText($("apiServerAddr").value).catch(() => {});
-  try { setOpen(localStorage.getItem("api-panel") === "1"); } catch { setOpen(false); }
   setInterval(poll, 2000);
   poll();
 }
 
-function setOpen(value) {
-  open = value;
-  $("apiPanel").classList.toggle("open", open);
-  $("apiToggle").textContent = open ? "» Hide API" : "«";
-  try { localStorage.setItem("api-panel", open ? "1" : "0"); } catch { /* not remembered */ }
-}
-
 async function poll() {
-  if ($("view-chat").classList.contains("hidden")) return;
+  if (document.hidden) return;
   let data;
   try {
     data = await api("/api/requests");
     $("apiServerAddr").value = data.url.replace(/\/$/, "") + "/v1";
     items = data.items;
-  } catch (e) { $("apiMini").replaceChildren(h("div", { class: "muted small" }, e.message)); return; }
+  } catch { return; }
   const speeds = items.filter((i) => i.tokens_per_second != null);
   const last = speeds[0]?.tokens_per_second;
   const flying = items.filter((i) => i.state === "running").length;
@@ -50,9 +44,12 @@ async function poll() {
   const sp = data.spec || {};
   const specTile = () => !sp.on ? tile("Spec", "off") : tile("Spec pass", sp.rate == null ? "–" : Math.round(sp.rate * 100) + "%",
     sp.drafted ? `${compact(sp.accepted)} of ${compact(sp.drafted)} drafted · ${(sp.types || []).join(", ")}` : (sp.types || []).join(", ") + " · nothing drafted yet");
-  $("apiMini").replaceChildren(tile("tok/s", num(last)), specTile(), tile("In flight", String(flying)), tile("Errors", String(errors)),
-    tile("Requests", String(items.length)), tile("Tokens", compact(tokens), `${compact(sum("prompt_tokens"))} in · ${compact(sum("output_tokens"))} out`),
-    tile("Avg time", avg));
+  const mini = (label, value, about, more = "") => h("span", { class: more, title: about }, h("b", {}, value), label && " " + label);
+  $("apiMini").replaceChildren(meter.line(mini), mini("t/s", last == null ? "–" : String(Math.round(last)), "Speed of the last reply, tokens a second"),
+    mini("Spec", sp.on && sp.rate != null ? Math.round(sp.rate * 100) + "%" : "–", "How many of the tokens guessed ahead were right"),
+    mini("Req", String(items.length), "Requests" + (flying ? `, ${flying} running` : "")), mini("Err", String(errors), "Errors", errors ? "bad" : ""),
+    mini("tok", compact(tokens), `Tokens: ${compact(sum("prompt_tokens"))} in, ${compact(sum("output_tokens"))} out`), mini("avg", avg.replace(" ", ""), "Time of a request, on average"));
+  if (!$("apiPanel").open) return;
   $("apiCounters").replaceChildren(tile("In flight", String(flying)), tile("Requests", String(items.length)), tile("Errors", String(errors)),
     tile("Avg time", times.length ? (times.reduce((a, b) => a + b) / times.length).toFixed(1) + " s" : "–"),
     tile("Speed", num(last, " tok/s")), specTile(), tile("Tokens", num(sum("prompt_tokens") + sum("output_tokens")), `${num(sum("prompt_tokens"))} in · ${num(sum("output_tokens"))} out`));

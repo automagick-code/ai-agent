@@ -1,4 +1,4 @@
-// Which project a chat belongs to: the list under the message box, and the project's jobs in an empty chat (web/api_projects.py, core/project_jobs.py).
+// Which project a chat belongs to: the list above the plan, and the project's jobs in an empty chat (web/api_projects.py, core/project_jobs.py).
 import { api, h, $ } from "./api.js";
 import { openMore } from "./project_more.js";
 

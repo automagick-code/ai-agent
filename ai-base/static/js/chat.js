@@ -152,9 +152,9 @@ function paintControls(s) {
   // model pill: name, and a dot that is green when the model is ready
   if (s && s.server) {
     const st = s.server.state;
-    $("modelName").textContent = (s.server.label || "Choose model") + " ▴";
+    $("modelName").textContent = (s.server.label || "Model").split(" · ")[0].split(":")[0] + " ▴";
     $("modelDot").className = "dot " + (st === "ready" ? "ready" : st === "starting" ? "starting" : "down");
-    $("modelPill").title = st === "ready" ? "Model loaded and ready" : st === "starting" ? "Model is loading…" : "No model loaded";
+    $("modelPill").title = (s.server.label ? s.server.label + ". " : "") + (st === "ready" ? "Model loaded and ready" : st === "starting" ? "Model is loading…" : "No model loaded");
   }
 }
 

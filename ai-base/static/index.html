@@ -14,9 +14,9 @@
 <body>
 <div id="offline" class="offline hidden">The app has stopped. You can close this window.</div>
 <div class="app">
-  <div id="hwBar" class="hwbar">GPU 7.1 / 12 GB   VRAM bw 41%   CPU 18%   RAM 14 / 32 GB</div>
-  <aside class="sidebar">
-    <div class="brand"><span class="logo">◈</span> Local Agent</div>
+  <div id="hwBar" class="hwbar"><span id="hwNow"></span><button id="portChip" type="button" class="hw-link hidden" title="The model server's address. Click for its log">127.0.0.1:<span id="portNum"></span> · logs</button></div>
+  <aside id="sidebar" class="sidebar">
+    <div class="brand" title="Local Agent"><span class="logo">◈</span> <span class="brand-name">Local Agent</span></div>
 
     <div id="sideChat" class="side-mode">
       <div class="nav-row">
@@ -40,20 +40,22 @@
       </nav>
     </div>
 
+    <button id="apiMini" class="api-mini" type="button" title="The model server: click for every request"></button>
     <div class="side-foot">
       <button id="gearBtn" class="icon-btn" type="button" title="Settings" aria-label="Settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
-      <button id="restartBtn" class="link" title="Close and reopen the app to pick up new code. The model reloads.">Restart</button>
-      <button id="quitBtn" class="link">Quit</button>
+      <button id="restartBtn" class="link" title="Close and reopen the app to pick up new code. The model reloads." aria-label="Restart">↻</button>
+      <button id="quitBtn" class="link" title="Quit: stop the model and close the app" aria-label="Quit">Q</button>
     </div>
   </aside>
+  <button id="sideGrip" class="grip" type="button"><span aria-hidden="true">‹</span></button>
 
   <main class="main">
     <div id="statusMsg" class="status-line"></div>
 
     <section id="view-chat" class="view">
-    <div class="chat-wrap">
+    <div id="chatWrap" class="chat-wrap">
     <div class="chat-main">
       <div id="messages" class="messages"></div>
       <div id="liveStatus" class="live"></div>
@@ -62,18 +64,15 @@
         <div class="composer-box">
           <div class="composer-top">
             <textarea id="input" rows="1" placeholder="Message the model…"></textarea>
+          </div>
+          <div class="bottom-row">
+            <button id="modeChip" type="button" class="chip mode hidden"></button>
+            <button id="modelPill" type="button" class="badge"><i id="modelDot" class="dot down"></i><span id="modelName">No model</span></button>
+            <span class="grow"></span>
             <button id="micBtn" class="mic idle" type="button" title="Speak" aria-label="Speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
             <button id="sendBtn" class="send-arrow" type="submit" title="Send">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
             </button>
-          </div>
-          <div class="bottom-row">
-            <span id="portChip" class="chip muted hidden">127.0.0.1:<span id="portNum"></span> · logs</span>
-            <button id="modeChip" type="button" class="chip mode hidden"></button>
-            <select id="projectPick" class="project-pick" aria-label="Project of this chat" title="Which project this chat belongs to"></select>
-            <div class="bottom-right">
-              <button id="modelPill" type="button" class="badge"><i id="modelDot" class="dot down"></i><span id="modelName">No model</span></button>
-            </div>
           </div>
         </div>
       </form>
@@ -82,19 +81,15 @@
         <button class="btn small" type="button" onclick="document.getElementById('logDialog').close()">Close</button>
       </dialog>
     </div>
-    <aside id="planPanel" class="plan hidden" aria-label="Plan"></aside>
-    <aside id="apiPanel" class="api-panel">
-      <button id="apiToggle" class="btn small" type="button" title="Show or hide the API panel">«</button>
-      <div id="ctxMeter" class="ctx-meter" title="How full the context is"></div>
-      <div id="apiMini"></div>
-      <div class="api-full">
-        <div class="card-box api-addr"><b>API</b><input id="apiServerAddr" readonly><button id="apiCopyBtn" class="btn small" type="button">Copy</button></div>
-        <div id="apiCounters" class="tiles"></div>
-        <div id="apiFilterPills" class="pill-group"></div>
-        <input id="apiSearchBox" type="text" placeholder="Search requests…">
-        <div class="api-layout"><div id="apiList" class="api-list"></div><div id="apiDetail" class="api-detail"></div></div>
+    <button id="planGrip" class="grip" type="button"><span aria-hidden="true">›</span></button>
+    <aside id="rightBar" class="right" aria-label="Project and plan">
+      <button id="planLine" type="button" aria-label="Show or hide the plan"></button>
+      <div class="right-in">
+        <select id="projectPick" class="project-pick" aria-label="Project of this chat" title="Which project this chat belongs to"></select>
+        <div id="planPanel"></div>
       </div>
     </aside>
+    <div id="planCard" class="plan-card hidden" role="dialog" aria-label="Step"></div>
     </div>
     </section>
 
@@ -206,5 +201,14 @@
 </div>
 
 <script type="module" src="/static/js/app.js"></script>
+<dialog id="apiPanel" class="api-dialog" aria-label="Model server">
+      <div class="api-full">
+        <div class="card-box api-addr"><b>Model server</b><input id="apiServerAddr" readonly><button id="apiCopyBtn" class="btn small" type="button">Copy</button><button id="apiClose" class="btn small" type="button">Close</button></div>
+        <div id="apiCounters" class="tiles"></div>
+        <div id="apiFilterPills" class="pill-group"></div>
+        <input id="apiSearchBox" type="text" placeholder="Search requests…">
+        <div class="api-layout"><div id="apiList" class="api-list"></div><div id="apiDetail" class="api-detail"></div></div>
+      </div>
+</dialog>
 </body>
 </html>

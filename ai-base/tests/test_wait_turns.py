@@ -133,6 +133,33 @@ class New(base.PlannerInTheChat):
         self.say("go on", ("write_file", {"path": "report.md", "content": "x"}), end("1.3.1", "report.md"), end("1.3", "roses"), end("0", "all"), "Done.")
         self.assertEqual(self.plan()["done"], self.plan()["total"])
 
+    def test_he_rewrites_a_step(self):
+        self.say(base.WISH, end("1.1", "a.py"), "Shall I go on?")
+        send = lambda number, **more: plan_view.send_fix(self.app.base, "c1", "edit", self.item(number)["id"], more.pop("what"), more=more)
+        self.assertRaises(ValueError, send, "1.1", what="x")
+        self.assertRaises(ValueError, send, "1.3", what=" ")
+        now = send("1.3", what="Write poem.md with four lines", done="poem.md is there", kind="write")["items"][3]
+        self.assertEqual((now["text"], now["done_when"], now["kind"], now["pending"]), ("Write poem.md with four lines.", "poem.md is there", "write", "you changed it"))
+        self.click("hold", "1.3")                     # a second click on the changed one still finds it
+        self.say("go on", end("1.2", "is there"), "So far. Say go on.")
+        self.assertIn("poem.md with four lines", self.item("1.3")["what"])
+        self.assertTrue(self.item("1.3")["hold"])
+        self.say("go on", ("write_file", {"path": "poem.md", "content": "a"}), end("1.3", "poem.md"), end("0", "all"), "Done.")
+        self.assertEqual(self.plan()["done"], self.plan()["total"])
+
+    def test_it_refuses_a_step(self):
+        no = "I did what you wanted. Writing report.md was never part of your request, so I stop here."
+        self.answers["The worker stops at step 1.3"] = base.nothing(changes=[{"do": "drop", "at": "1.3", "why": "not asked for", "cards": [], "goal": ""}])
+        self.say(base.WISH, end("1.1", "a.py"), end("1.2", "there"), no, end("0", "all"), "Done.")
+        self.assertEqual(self.item("1.3")["stands"], "not needed")
+        self.assertEqual(self.plan()["where"], "The whole job is finished.")
+
+    def test_it_refuses_and_the_plan_stands(self):
+        no = "Writing report.md was never part of your request, so I stop here."
+        self.say(base.WISH, end("1.1", "a.py"), end("1.2", "there"), no)
+        self.assertTrue(self.plan()["held"])          # he decides, and it was not pushed again
+        self.assertEqual(len(self.sent), 3)
+
     def test_the_step_it_is_at_is_moved(self):
         self.say(base.WISH, end("1.1", "a.py"), "Shall I go on?")
         self.assertEqual(self.item("1.2")["now"], True)

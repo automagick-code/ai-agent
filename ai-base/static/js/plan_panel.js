@@ -1,25 +1,19 @@
-// The Plan panel beside the chat: what the job is, its steps, where the work is now, and what he changes in it (core/plan_view.py, web/api_plan.py). It is there as soon as a chat has steps.
+// The plan beside the chat: thin rows, one for each step; a click opens the card of a step (plan_card.js). core/plan_view.py, web/api_plan.py.
 import { api, h, $ } from "./api.js";
 import * as steps from "./plan_steps.js";
+import * as card from "./plan_card.js";
+import * as meter from "./ctxmeter.js";
 
 const EVERY = 2000;
-const short = (n) => (n >= 1e3 ? (n / 1e3).toFixed(n >= 1e5 ? 0 : 1) + "k" : String(n));
-
 let chat = "", busy = false;         // which chat is on the screen, and is it being worked in
-let plan = null, drawn = "", seenNow = null;
-let picked = null;                   // the step that is open
-let writing = null;                  // { id, text }: the step whose words he changes; id "add" = a new one
-let trouble = "", asked = 0, timer = null;
-let folded = false, wholeJob = false;
-try { folded = localStorage.getItem("plan-panel") === "0"; } catch { /* not remembered */ }
-
+let plan = null, drawn = "", seenNow = null, picked = null, adding = null, trouble = "", asked = 0, timer = null;
 let speak = () => {};
 /** say(text) sends a message of his into the chat. */
 export const speaks = (say) => { speak = say; };
 
 /** Called by the chat page: another chat, or the work in this one began or ended. */
 export function show(id, working) {
-  if (id !== chat) { plan = null; drawn = ""; picked = writing = seenNow = null; trouble = ""; wholeJob = false; steps.forget(); paint(); }
+  if (id !== chat) { plan = null; drawn = ""; picked = adding = seenNow = null; trouble = ""; steps.forget(); card.close(); meter.chat(null); paint(); }
   chat = id;
   busy = working;
   read();
@@ -33,112 +27,76 @@ async function read() {
   if (id && onScreen()) {
     try {
       const got = (await api("/api/plan?chat=" + encodeURIComponent(id))).plan;
-      if (mine !== asked) return;                       // another chat, or a correction was sent meanwhile
+      if (mine !== asked) return;                       // another chat, or a change was sent meanwhile
       plan = got;
       paint();
     } catch { if (mine !== asked) return; /* what is on the screen stays, next time */ }
   }
-  if (busy || plan?.running) timer = setTimeout(read, EVERY);
+  if (busy || plan?.running || plan?.held) timer = setTimeout(read, busy || plan?.running ? EVERY : 5 * EVERY);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) read(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && picked && !document.querySelector("dialog[open]")) pick(picked); });
 
+/** One change of his. true = it was taken. */
 async function send(body) {
   const id = chat;
+  let ok = false;
   clearTimeout(timer);
   asked++;
   try {
     const got = (await api("/api/plan", { chat: id, ...body })).plan;
-    if (id !== chat) return;
-    plan = got;
-    writing = null;
-    trouble = "";
-  } catch (e) {
-    if (id !== chat) return;
-    trouble = e.message;
-  }
-  drawn = "";
-  paint();
-  read();
-}
-
-function fold(value) {
-  folded = value;
-  try { localStorage.setItem("plan-panel", value ? "0" : "1"); } catch { /* not remembered */ }
+    if (id !== chat) return false;
+    plan = got; trouble = ""; adding = null; ok = true;
+  } catch (e) { if (id !== chat) return false; trouble = e.message; }
   again();
-  if (!value) read();
+  read();
+  return ok;
 }
 const again = () => { drawn = ""; paint(); };
+const pick = (id) => { picked = picked === id ? null : id; trouble = ""; again(); };
+
+const hands = { send, pick, again, chat: () => chat, plan: () => plan, picked: () => picked, trouble: () => trouble, busy: () => busy, go: () => speak("go on"),
+  took: (got) => { plan = got; trouble = ""; again(); }, fail: (text) => { trouble = text; again(); } };
 
 function paint() {
-  const el = $("planPanel");
-  el.classList.toggle("hidden", !plan);
-  if (!plan) { el.replaceChildren(); return; }
-  if (writing && drawn) return;                 // he is typing: nothing moves under his hands
-  const { at, ...rest } = plan;
-  const key = JSON.stringify([rest, folded, picked, trouble]);
+  const el = $("planPanel"), now = plan?.items.find((i) => i.now) || plan?.items.find((i) => i.path);
+  $("planLine").replaceChildren(...(plan ? [h("span", { class: "plan-mark" }, plan.held ? "‖" : plan.running ? "▶" : "·"), h("span", { class: "plan-what" }, now ? steps.title(now) : plan.where), h("span", { class: "plan-count" }, `${plan.done}/${plan.total}`), h("span", { "aria-hidden": "true" }, "▾")]
+    : [h("span", { class: "plan-what" }, "Project and plan"), h("span", { "aria-hidden": "true" }, "▾")]));
+  $("planGrip").classList.toggle("held", Boolean(plan?.held));
+  meter.chat(plan?.chat || null);
+  if (!plan) { el.replaceChildren(); card.close(); return; }
+  if (picked && picked !== "job" && !plan.items.some((i) => i.id === picked)) picked = null;
+  card.paint(hands);
+  if (adding !== null && drawn) return;           // he is typing: nothing moves under his hands
+  const { at, chat: room, ...rest } = plan, key = JSON.stringify([rest, picked, trouble, adding !== null, busy]);
   if (key === drawn) return;
   drawn = key;
-  const focus = el.contains(document.activeElement) ? document.activeElement.dataset.k : null;
-  const top = el.querySelector(".plan-body")?.scrollTop || 0;
-  el.classList.toggle("folded", folded);
-  el.replaceChildren(...(folded ? strip() : full()));
-  const body = el.querySelector(".plan-body");
-  if (body) body.scrollTop = top;
-  if (writing) { el.querySelector(".plan-edit")?.scrollIntoView({ block: "nearest" }); const box = el.querySelector("textarea"); box?.focus(); box?.setSelectionRange(box.value.length, box.value.length); }
+  const focus = el.contains(document.activeElement) ? document.activeElement.dataset.k : null, top = el.querySelector(".plan-list")?.scrollTop || 0;
+  el.replaceChildren(...full().flat().filter(Boolean));
+  const list = el.querySelector(".plan-list");
+  list.scrollTop = top;
+  if (adding !== null) el.querySelector("textarea")?.focus();
   else if (focus) [...el.querySelectorAll("[data-k]")].find((x) => x.dataset.k === focus)?.focus({ preventScroll: true });
   if (plan.now !== seenNow) { seenNow = plan.now; el.querySelector(".plan-row.now")?.scrollIntoView({ block: "nearest" }); }
 }
 
-const count = () => `${plan.done} of ${plan.total} done`;
-
-function strip() {
-  return [h("button", { type: "button", class: "plan-strip", "data-k": "fold", title: "Show the plan", "aria-label": `Show the plan, ${count()}`, onclick: () => fold(false) },
-    h("span", { "aria-hidden": "true" }, "«"), h("b", {}, "Plan"), h("span", { class: "plan-count" }, `${plan.done}/${plan.total}`))];
-}
-
 function full() {
-  const said = plan.said.join("\n\n");
-  const long = said.length > 140 || said.includes("\n");
+  const wait = plan.held && !busy;
   return [
-    h("div", { class: "plan-head" }, h("h2", {}, "Plan"), h("span", { class: "plan-count" }, count()),
-      h("button", { type: "button", class: "icon-btn", "data-k": "fold", title: "Hide the plan", "aria-label": "Hide the plan", onclick: () => fold(true) }, "»")),
-    trouble ? h("div", { class: "warn", role: "alert" }, trouble) : "",
-    h("div", { class: "plan-body" },
-      said ? h("div", { class: "plan-job" }, h("div", { class: "plan-label" }, "You asked for"),
-        h("div", { class: "plan-said" + (long && !wholeJob ? " cut" : "") }, said),
-        long ? h("button", { type: "button", class: "plan-link", "data-k": "job", onclick: () => { wholeJob = !wholeJob; again(); } }, wholeJob ? "Less" : "Show all") : "") : "",
-      h("div", { class: "plan-where" + (plan.running ? " on" : ""), role: "status" }, plan.where),
-      plan.held && !busy ? h("button", { type: "button", class: "btn small primary plan-go", "data-k": "goon", onclick: () => speak("go on") }, "Go on") : "",
-      h("div", { class: "plan-list" }, steps.list(plan, hands)),
-      writing?.id === "add" ? editor("Add", (what) => send({ do: "add", what }))
-        : h("button", { type: "button", class: "plan-link", "data-k": "add", onclick: () => write("add", "") }, "+ Add a step"),
-      plan.waiting ? h("div", { class: "plan-quiet" }, plan.running ? "The model sees your change before its next move." : "Your change is kept. The model sees it with your next message.") : ""),
-    chatBar() || "",
+    h("button", { type: "button", class: "plan-head" + (picked === "job" ? " picked" : ""), "data-k": "job", title: `You asked for: ${plan.said.join("\n\n")}`, onclick: () => pick("job") },
+      h("b", {}, "Plan"), h("span", { class: "plan-where", role: "status" }, plan.held ? "waits" : plan.running ? "works" : plan.open ? "stands" : "ended"), h("span", { class: "plan-count" }, `${plan.done}/${plan.total}`)),
+    wait ? h("div", { class: "plan-wait", title: plan.where }, h("span", {}, plan.where), h("button", { type: "button", class: "btn small primary", "data-k": "goon", onclick: () => speak("go on") }, "Go on")) : "",
+    trouble && !picked ? h("div", { class: "warn small", role: "alert" }, trouble) : "",
+    h("div", { class: "plan-list" }, steps.list(plan, hands),
+      adding === null ? h("button", { type: "button", class: "plan-link", "data-k": "add", onclick: () => { adding = ""; again(); } }, "+ step") : addBox()),
+    plan.waiting && !plan.running ? h("div", { class: "plan-quiet" }, "Changed. Counts with your next message.") : "",
   ];
 }
 
-/** What the other list needs of this panel. */
-const hands = { chat: () => chat, until: { done: (got) => { plan = got; writing = null; trouble = ""; again(); }, again: () => again(), stop: () => { writing = null; trouble = ""; again(); }, fail: (text) => { trouble = text; again(); } },
-  send, write, editor, again, picked: () => picked, pick: (id) => { picked = id; writing = null; trouble = ""; again(); }, writing: () => writing };
-
-function write(id, text) { writing = { id, text }; trouble = ""; again(); }
-
-function editor(yes, act) {
-  const stop = () => { writing = null; trouble = ""; again(); };
-  const go = () => { if (writing.text.trim()) act(writing.text.trim()); };
-  const box = h("textarea", { rows: 2, "aria-label": "What is to be done", placeholder: "What is to be done?", oninput: (e) => { writing.text = e.target.value; },
-    onkeydown: (e) => { if (e.key === "Escape") stop(); else if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } } });
-  box.value = writing.text;
-  return h("div", { class: "plan-edit" }, box, h("div", { class: "plan-buttons" },
-    h("button", { type: "button", class: "btn small primary", onclick: go }, yes), h("button", { type: "button", class: "btn small", onclick: stop }, "Cancel")));
-}
-
-function chatBar() {
-  const c = plan.chat;
-  if (c?.tokens == null || !c.window) return "";
-  const full = Math.round(c.part * 100);
-  return h("div", { class: "plan-foot", title: `${c.tokens.toLocaleString()} of ${c.window.toLocaleString()} tokens. At ${Math.round(c.tidy_at * 100)}% the app clears it. The steps, their results and what you said stay, and the work goes on at the same step.` },
-    h("div", { class: "plan-foot-line" }, h("span", {}, "Room used in the model's memory"), h("span", {}, `${short(c.tokens)} of ${short(c.window)}`)),
-    h("div", { class: "plan-bar", role: "meter", "aria-label": "How full the model's memory is", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": full }, h("i", { style: `width:${full}%` })),
-    plan.clears ? h("div", { class: "plan-quiet" }, `Cleared ${plan.clears === 1 ? "once" : plan.clears + " times"}, the place was kept`) : "");
+function addBox() {
+  const stop = () => { adding = null; again(); }, go = () => { if (adding.trim()) send({ do: "add", what: adding.trim() }); };
+  const box = h("textarea", { rows: 2, "aria-label": "What is to be done", placeholder: "What is to be done? Enter adds it", oninput: (e) => { adding = e.target.value; },
+    onkeydown: (e) => { if (e.key === "Escape") stop(); else if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } }, onblur: () => { if (!adding?.trim()) stop(); } });
+  box.value = adding;
+  return h("div", { class: "plan-edit" }, box);
 }
