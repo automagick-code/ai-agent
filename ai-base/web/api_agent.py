@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, cards, chat, checks, context_budget, hands, lastsent, mcp, notes, permissions, projects, roles, runlog, runner, sheet, shell, stack_chat, steer,
+from core import (agent_loop, agent_tools, appdb, approvals, cards, chat, checks, context_budget, hands, home, lastsent, mcp, notes, permissions, projects, roles, runlog, runner, sheet, shell, stack_chat, steer,
                   summarize, thinking, today, toolkit, transcript, undo, usage)
 from core.code import tool as code_tool
 
@@ -42,7 +42,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     system = f"{roles.render(app)}\n{notes.block(app.base, project.number())}{sheet.note(app.base, project.number())}".strip()
     if not specs:
         messages = ([{"role": "system", "content": system}] if system else []) + messages
-        return runlog.record(app.base, messages, _plain(app, port, messages, max_tokens, ctx))
+        return runlog.record(app.base, messages, _plain(app, port, messages, max_tokens, ctx), access.trial)
 
     if access.roots[0] == (Path.home() / "AgentWork").resolve():
         access.roots[0].mkdir(parents=True, exist_ok=True)
@@ -111,10 +111,12 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         if chat_id:
             try:
                 transcript.save(app.base, chat_id, str(messages[0]["content"]), messages[1:], specs)
+                if access.trial:
+                    home.review(app.base, chat_id, job)
             except (OSError, TypeError, ValueError):
                 pass
 
-    return runlog.record(app.base, messages, listening())
+    return runlog.record(app.base, messages, listening(), access.trial)
 
 
 def last_sent(app, req):

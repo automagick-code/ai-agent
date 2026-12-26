@@ -5,14 +5,16 @@ import hashlib
 import re
 from pathlib import Path
 
+from . import home
+
 
 def _path(base: Path, key: str) -> Path:
     """key "" = the default prompt. Other keys are quant keys, which are not safe file names."""
     if not key:
-        return base / "config" / "prompts" / "default.txt"
+        return home.kept(base) / "prompts" / "default.txt"
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", key)[-60:]
     digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:8]
-    return base / "config" / "prompts" / f"{safe}-{digest}.txt"
+    return home.kept(base) / "prompts" / f"{safe}-{digest}.txt"
 
 
 def read_prompt(base: Path, key: str) -> dict:

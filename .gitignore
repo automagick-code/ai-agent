@@ -13,6 +13,7 @@ logs/
 work/
 archive/
 projects/
+trials/
 
 # --- Nested repo + downloaded content ---
 research/

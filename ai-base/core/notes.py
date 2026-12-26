@@ -13,6 +13,8 @@ import threading
 from datetime import date
 from pathlib import Path
 
+from . import home
+
 LONGEST = 2000          # characters of one note
 ROOM = 6000             # characters of all notes together at the start of a chat
 HEAD = "Notes the user wants you to keep in mind:"
@@ -20,7 +22,7 @@ _lock = threading.RLock()
 
 
 def file(base: Path) -> Path:
-    return base / "config" / "notes.json"
+    return home.kept(base) / "notes.json"
 
 
 # ---------- the file ----------
@@ -75,7 +77,7 @@ def _save(base: Path, data: dict) -> None:
 
 def broken(base: Path) -> list[str]:
     """The files that were put aside because they could not be understood."""
-    return sorted(p.name for p in (base / "config").glob("notes.broken-*.json"))
+    return sorted(p.name for p in (home.kept(base)).glob("notes.broken-*.json"))
 
 
 # ---------- the list ----------

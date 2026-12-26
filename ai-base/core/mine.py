@@ -6,12 +6,14 @@ import threading
 import time
 from pathlib import Path
 
+from . import home
+
 MOST = 5000
 _lock = threading.Lock()
 
 
 def _file(base: Path) -> Path:
-    return base / "config" / "made.json"
+    return home.kept(base) / "made.json"
 
 
 def load(base: Path) -> dict[str, float]:

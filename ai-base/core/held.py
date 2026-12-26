@@ -7,12 +7,14 @@ import threading
 import time
 from pathlib import Path
 
+from . import home
+
 MOST = 200
 _lock = threading.RLock()
 
 
 def _file(base: Path) -> Path:
-    return base / "config" / "held.json"
+    return home.kept(base) / "held.json"
 
 
 def _load(base: Path) -> dict:

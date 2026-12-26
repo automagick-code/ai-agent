@@ -4,13 +4,15 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from . import home
+
 _MAX_CHATS = 30
-_PATH = Path("config") / "chats.json"
+_NAME = "chats.json"
 
 
 def load(base: Path) -> list:
     """Return a list of chat dicts.  [] on missing or broken file."""
-    p = base / _PATH
+    p = home.kept(base) / _NAME
     try:
         raw = p.read_text(encoding="utf-8")
         data = json.loads(raw)
@@ -24,6 +26,6 @@ def load(base: Path) -> list:
 
 def save(base: Path, chats: list) -> None:
     """Write *chats* (truncated to _MAX_CHATS) to disk."""
-    p = base / _PATH
+    p = home.kept(base) / _NAME
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(chats[:_MAX_CHATS], ensure_ascii=False, indent=2), encoding="utf-8")

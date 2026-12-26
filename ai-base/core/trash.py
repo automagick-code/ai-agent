@@ -10,11 +10,13 @@ import threading
 import time
 from pathlib import Path
 
+from . import home
+
 _lock = threading.RLock()
 
 
 def _home(base: Path) -> Path:
-    return base / "config" / "trash"
+    return home.kept(base) / "trash"
 
 
 def _index(base: Path) -> Path:

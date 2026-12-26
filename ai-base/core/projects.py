@@ -9,6 +9,8 @@ from pathlib import Path
 
 from agent_memory import db
 
+from . import home
+
 NOT_REAL = ("memory", "default")     # rows that older versions made for themselves
 
 
@@ -108,7 +110,7 @@ _lock = threading.Lock()
 
 def _chats(base: Path) -> dict:
     try:
-        data = json.loads((base / "config" / "chat_projects.json").read_text(encoding="utf-8"))
+        data = json.loads((home.kept(base) / "chat_projects.json").read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -142,7 +144,7 @@ class OfChat:
         if project_id is None or not self.chat_id:
             return
         with _lock:
-            path = self.base / "config" / "chat_projects.json"
+            path = home.kept(self.base) / "chat_projects.json"
             rows = {**_chats(self.base), self.chat_id: project_id}
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_suffix(".tmp")

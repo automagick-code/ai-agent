@@ -12,6 +12,7 @@ from pathlib import Path
 
 from . import parse_js, parse_py
 from .links import Graph
+from .. import home
 
 VERSION = 2
 PY, JS = {".py", ".pyw"}, {".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"}
@@ -88,7 +89,7 @@ def read(path: Path, old: dict | None = None) -> dict:
 
 
 def _store(base: Path, root: Path) -> Path:
-    return base / "config" / "maps" / f"index-{hashlib.sha1(str(root).lower().encode()).hexdigest()[:12]}.json"
+    return home.kept(base) / "maps" / f"index-{hashlib.sha1(str(root).lower().encode()).hexdigest()[:12]}.json"
 
 
 def load(base: Path, root: Path) -> Graph:

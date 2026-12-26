@@ -14,6 +14,7 @@ import warnings
 from pathlib import Path
 
 from . import approvals, live, shell
+from . import home as own_home
 from .code import index
 from .code.live import python_for
 
@@ -189,7 +190,7 @@ class Checker:
         return next((r for r in self.access.roots if r in path.parents), path.parent)
 
     def _store(self, home: Path) -> Path:
-        return self.base / "config" / "checks" / f"{hashlib.sha1(str(home).lower().encode()).hexdigest()[:12]}.json"
+        return own_home.kept(self.base) / "checks" / f"{hashlib.sha1(str(home).lower().encode()).hexdigest()[:12]}.json"
 
     def _known(self, home: Path, stamp: str) -> dict | None:
         try:

@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from .code.index import CODE
+from . import home
 
 LIMIT = 24_000                  # most characters one answer holds
 SHOWN = 150                     # most matching lines one search shows
@@ -88,7 +89,7 @@ def files(folder: Path, skip=frozenset()):
 def own(access, folder: Path) -> set[Path]:
     """The app's own saved chats, settings and logs. Left out of a search unless it starts inside them."""
     base = access.protected.parent
-    mine = {access.protected, base / "logs"}
+    mine = {access.protected, base / "logs", home.kept(base)}
     return {m for m in mine if folder != m and m not in folder.parents}
 
 

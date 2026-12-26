@@ -5,9 +5,11 @@ from pathlib import Path
 
 from agent_memory import db
 
+from . import home
+
 
 def file(base: Path) -> Path:
-    return base / "config" / "memory.db"
+    return home.kept(base) / "memory.db"
 
 
 def open_db(base: Path) -> None:

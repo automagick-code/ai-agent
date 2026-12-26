@@ -33,7 +33,7 @@ def _user_msg(messages: list) -> str:
 
 # ---------- public API -----------------------------------------------------
 
-def record(base: Path, messages: list, events) -> any:
+def record(base: Path, messages: list, events, trial: bool = True) -> any:
     """Generator: yield every event, then write a summary when done."""
     tools: list[dict] = []
     finish_reason: str = ""
@@ -60,14 +60,14 @@ def record(base: Path, messages: list, events) -> any:
         errors.append(_safe(f"{type(exc).__name__}: {exc}"))
         raise               # the screen must still show the error
     finally:
-        _write(base, messages, tools, errors, finish_reason, final_reply)
+        _write(base, messages, tools, errors, finish_reason, final_reply, trial)
 
 
-def _write(base, messages, tools, errors, finish_reason, final_reply) -> None:
+def _write(base, messages, tools, errors, finish_reason, final_reply, trial=True) -> None:
     """Write the summary. Best effort."""
     try:
         logs = base / "logs"                          # not docs/: that goes to git, and this holds words of the chat
-        if not logs.is_dir():
+        if not logs.is_dir() or not trial:            # a real run leaves nothing in the agent's folder
             return
         md = logs / "last-run.md"
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")

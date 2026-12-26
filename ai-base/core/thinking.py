@@ -9,12 +9,14 @@ import re
 import time
 from pathlib import Path
 
+from . import home
+
 LIMIT = 20_000_000          # bytes per chat; past this, nothing more is written
 
 
 def _file(base: Path, chat_id: str) -> Path | None:
     name = re.sub(r"[^\w\-]", "", str(chat_id or ""))[:60]
-    return Path(base) / "config" / "thinking" / f"{name}.jsonl" if name else None
+    return home.kept(base) / "thinking" / f"{name}.jsonl" if name else None
 
 
 class Recorder:

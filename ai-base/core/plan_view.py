@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import stack_view
+from . import home, stack_view
 
 QUIET = 15 * 60              # says "running", but nothing was written for so long: it was cut off
 _lock = threading.RLock()
@@ -19,7 +19,7 @@ _lock = threading.RLock()
 # ---------- files ----------
 def folder(base, chat: str) -> Path:
     """config/stack/<chat>: what belongs to this chat. The files beside it have the same name."""
-    return Path(base) / "config" / "stack" / (re.sub(r"[^A-Za-z0-9_-]", "_", str(chat))[:80] or "_")
+    return home.kept(base) / "stack" / (re.sub(r"[^A-Za-z0-9_-]", "_", str(chat))[:80] or "_")
 
 
 def place(base, chat: str) -> Path:

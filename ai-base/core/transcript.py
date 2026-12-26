@@ -9,12 +9,12 @@ import json
 import re
 from pathlib import Path
 
-from . import steer
+from . import home, steer
 
 
 def _file(base: Path, chat_id: str) -> Path | None:
     name = re.sub(r"[^\w\-]", "", chat_id)[:60]
-    return base / "config" / "transcripts" / f"{name}.json" if name else None
+    return home.kept(base) / "transcripts" / f"{name}.json" if name else None
 
 
 def _said(messages: list) -> list[str]:

@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from . import held, important, mine, options, places
+from . import held, home, important, mine, options, places
 
 ACTIONS = ("read", "change", "delete", "run", "web", "input")
 MODES = ("allow", "ask", "off")
@@ -35,6 +35,11 @@ class Access:
         self.any = bool(settings.get("any_folder"))
         listed = [str(f) for f in settings.get("folders") or [] if str(f).strip()]
         self.roots = [Path(f).expanduser().resolve() for f in listed] or [default_folder(app.base).resolve()]
+        self.trial = bool(self.opt("keep.trial"))
+        place = home.work(app.base, self.trial)
+        if place:                            # real jobs have a folder of their own, test runs another one (core/home.py)
+            place.mkdir(parents=True, exist_ok=True)
+            self.roots = [place.resolve(), *(r for r in self.roots if r != place.resolve())]
         self.project = default_folder(app.base).resolve()
         self.protected = (app.base / "config").resolve()   # holds these permissions
         self.warned: set = set()             # what the model was told to think twice about in this reply
@@ -45,7 +50,7 @@ class Access:
     # ---------- what is known about a path ----------
     def own(self, path: Path) -> bool:
         """The app's own settings, memory and copies."""
-        return path == self.protected or self.protected in path.parents
+        return any(path == p or p in path.parents for p in (self.protected, home.kept(self.base).resolve()))
 
     def important(self) -> dict:
         return important.table(self.base, self.opt, self.roots)

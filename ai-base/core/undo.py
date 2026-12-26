@@ -13,13 +13,14 @@ import time
 from pathlib import Path
 
 from . import recycle, trash  # noqa: F401  (recycle: the Windows bin, see agent_tools)
+from . import home
 
 BIG = 100_000_000          # larger files are not read or copied here
 _lock = threading.RLock()
 
 
 def _home(base: Path, chat_id: str) -> Path:
-    return base / "config" / "undo" / (re.sub(r"[^\w\-]", "", str(chat_id))[:60] or "none")
+    return home.kept(base) / "undo" / (re.sub(r"[^\w\-]", "", str(chat_id))[:60] or "none")
 
 
 def _mark(path: Path) -> str:
@@ -271,7 +272,7 @@ def tidy(base: Path, opt=None) -> None:
     opt = opt or Options({})
     days, most, free = float(opt("keep.days")), float(opt("keep.gb")) * 1e9, float(opt("keep.free")) * 1e9
     trash.tidy(base, days, most, free)
-    top = base / "config" / "undo"
+    top = home.kept(base) / "undo"
     if not top.is_dir():
         return
     old = sorted((p for chat in top.iterdir() if chat.is_dir() and chat.name not in ("store", "links") for p in chat.iterdir() if p.is_dir()),

@@ -14,6 +14,8 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from . import home as own_home
+
 log = logging.getLogger(__name__)
 _lock = threading.RLock()
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -24,7 +26,7 @@ MARK = "timer-"                                       # chats of their own, in w
 
 
 def file(base) -> Path:
-    return Path(base) / "config" / "timers.json"
+    return own_home.kept(base) / "timers.json"
 
 
 def _load(base) -> dict:
@@ -306,7 +308,7 @@ def ring(base, e: dict, work) -> None:
 def tidy(base, days: int = 7) -> None:
     """The chats of old rings go."""
     for home in ("transcripts", "stack", "thinking"):
-        for p in (Path(base) / "config" / home).glob(MARK + "*"):
+        for p in (own_home.kept(base) / home).glob(MARK + "*"):
             try:
                 if p.stat().st_mtime < time.time() - days * 86400:
                     shutil.rmtree(p) if p.is_dir() else p.unlink()

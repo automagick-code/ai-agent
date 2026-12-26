@@ -16,7 +16,7 @@ if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 
 from core.app import App  # noqa: E402
-from core import mcp, notes, timers  # noqa: E402
+from core import home, mcp, notes, timers  # noqa: E402
 from web.server import make_server  # noqa: E402
 from web.api_control import autoload  # noqa: E402
 
@@ -83,6 +83,9 @@ def main() -> None:
         logging.info("already running: showing its window")
         open_window(f"http://127.0.0.1:{USUAL_PORT}/")
         return
+    settled = home.settle(BASE)           # once: his chats leave the agent's folder, before anything opens them
+    if settled:
+        logging.info("his things: %s", settled)
     app = App(BASE)
     notes.move_old(BASE)                  # once: what the old memory system still held
     srv, usual = serve(app, again)

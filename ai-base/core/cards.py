@@ -10,7 +10,7 @@ from pathlib import Path
 
 from agent_memory import db
 
-from . import alike, appdb
+from . import alike, appdb, home
 
 LISTS = ("rules", "examples", "fixes")
 MOST_CALLS = 3000
@@ -20,7 +20,7 @@ _ready: set[str] = set()
 
 
 def open_db(base: Path) -> None:
-    path, file = str(base), base / "config" / "memory.db"
+    path, file = str(base), home.kept(base) / "memory.db"
     if path in _ready and file.is_file() and file.stat().st_size:
         db.set_path(str(file))                        # made already: nothing is written, so nobody waits for a lock
         return

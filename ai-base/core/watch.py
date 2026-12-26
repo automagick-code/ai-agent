@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 from . import kinds, places, textfile
+from . import home as own_home
 
 SECONDS = 25                 # looking takes longer than this: the folder is too big to watch
 MOST_NEW = 3000
@@ -88,10 +89,10 @@ class Watch:
         self.links: dict[str, Path] = {}
 
     def _store(self, area: Path) -> Path:
-        return self.base / "config" / "undo" / "store" / _mark(str(area))
+        return own_home.kept(self.base) / "undo" / "store" / _mark(str(area))
 
     def _leave(self, area: Path) -> set[Path]:
-        return textfile.own(self.access, area) | {self.access.protected}
+        return textfile.own(self.access, area) | {self.access.protected, own_home.kept(self.base)}
 
     def _known(self, area: Path) -> dict:
         try:
@@ -134,7 +135,7 @@ class Watch:
                 temp.replace(store / "list.json")
 
     def _link(self, path: str) -> None:
-        for home in (self.base / "config" / "undo" / "links", Path(path).parent / ".trash"):
+        for home in (own_home.kept(self.base) / "undo" / "links", Path(path).parent / ".trash"):
             try:
                 home.mkdir(parents=True, exist_ok=True)
                 spot = home / _mark(path)
