@@ -65,7 +65,22 @@ class Walk:
                     s.shut(node, want, c.get("result") or "")
             if g.get("state") != "dropped" and any(s.get(c["node"])["state"] in (st.WAITING, st.OPEN) for c in g.get("cards") or []) and up["state"] not in (st.WAITING, st.OPEN):
                 up["state"] = st.WAITING
-        s.nodes.sort(key=lambda n: order.get(n["id"], n["id"]))
+        last, keys = {}, {}                           # what is not in the plan (his own steps, small ones) stays behind the one it stood behind
+        for n in s.nodes:
+            keys[n["id"]] = order.get(n["id"], last.get(n["parent"], -1) + .001)
+            last[n["parent"]] = keys[n["id"]]
+        s.nodes.sort(key=lambda n: keys[n["id"]])
+
+    def moved(self, node: dict) -> None:
+        """He dragged a step: the plan follows the tree. A card under another card is a step of that one from now on, a step beside the cards is his own."""
+        s, cards = self.s, {c["node"]: c for g in self.plan["goals"] for c in g.get("cards") or []}
+        goals = {g["node"]: g for g in self.plan["goals"]}
+        self.plan["goals"] = [goals[n["id"]] for n in s.kids(s.get(self.top)) if n["id"] in goals]
+        for id_, g in goals.items():
+            if g.get("cards"):
+                g["cards"] = [cards[n["id"]] for n in s.kids(s.get(id_)) if n["id"] in cards]
+        if node["id"] in cards and s.get(node["parent"])["id"] not in goals:
+            node.update(card="", opened_by="him")
 
     def read(self) -> None:
         """How the steps stand now, into the plan."""

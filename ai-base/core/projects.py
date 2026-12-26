@@ -17,9 +17,15 @@ NOT_REAL = ("memory", "default")     # rows that older versions made for themsel
 def listing() -> list[dict]:
     """Real projects, newest first. The database must already be open."""
     with db.conn() as c:
-        rows = c.execute("SELECT id, name, root_path FROM projects WHERE name NOT IN (?, ?) ORDER BY id DESC LIMIT 30",
+        rows = c.execute("SELECT id, name, root_path FROM projects WHERE name NOT IN (?, ?) AND name NOT LIKE '%(merged into %' ORDER BY id DESC LIMIT 30",
                          NOT_REAL).fetchall()
     return [dict(r) for r in rows]
+
+
+def retire(project_id: int, name: str) -> None:
+    """It went into another one: the row stays for old notes and cards, the lists do not show it."""
+    with db.conn() as c:
+        c.execute("UPDATE projects SET name=?, root_path=NULL, updated_at=? WHERE id=?", (name, db.now(), project_id))
 
 
 def get(project_id) -> dict | None:

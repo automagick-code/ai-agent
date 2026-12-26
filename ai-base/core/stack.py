@@ -184,6 +184,37 @@ class Stack:
             self.news = "The user took a step out."
         return True
 
+    def move(self, id_: int, to: int, where: str) -> str:
+        """He drags a step before, after or under another one, with all it holds. "" = done, else why not."""
+        node, at = self.get(id_), self.get(to)
+        if not node or not at or node is at or node in self.path(at):
+            return "It can not go there."
+        up = at if where == "under" else self.get(at["parent"])
+        if not node["parent"] or not up or node.get("part") or up.get("part") or at.get("part"):
+            return "The small steps of the app stay where they are."
+        if up["state"] not in (WAITING, OPEN) and node["state"] in (WAITING, OPEN):
+            return "That part is closed already."
+        if node.get("card") in ("goal", "later") and up["id"] != node["parent"]:
+            return "A goal can only change places with other goals."
+        kids = [k for k in self.kids(up) if k is not node]
+        place = len(kids) if where == "under" else kids.index(at) + (where == "after")
+        before = [n for n in self.path() if n is not node]
+        node["parent"] = up["id"]
+        kids.insert(place, node)
+        spots = sorted(n for n, x in enumerate(self.nodes) if x in kids)
+        for n, k in zip(spots, kids):
+            self.nodes[n] = k
+        if self.walk:
+            self.walk.moved(node)
+        if not self.over and node in self.path():      # the work stands in it: the way to it is another one now
+            for n in before:
+                if n not in self.path() and n["state"] == OPEN:
+                    n["state"] = WAITING
+            self.go_to(self.here)
+            self.news = f"The user moved the step you are at, it is step {self.number(self.here)} now. The work in it goes on."
+        self.event(f"he moves a step {where} another one, it is {self.number(node)} now: {cut(node['what'], 80)}")
+        return ""
+
     news = ""
     walk = None                                       # core/plan_walk.py: this job has a plan
 

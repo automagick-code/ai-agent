@@ -4,11 +4,11 @@ from __future__ import annotations
 import threading
 import time
 
-from core import appdb, approvals, planner, steer, timers
+from core import appdb, approvals, planner, timers
 
 
 def _view(app) -> dict:
-    return {"rows": [{"id": e["id"], "what": e["what"], "do": e["do"], "says": timers.says(e), "next": e["next"], "on": e.get("on", True), "ran": e.get("ran", 0), "folder": e.get("folder", "")} for e in timers.rows(app.base)],
+    return {"rows": [{"id": e["id"], "what": e["what"], "do": e["do"], "says": timers.says(e), "next": e["next"], "on": e.get("on", True), "ran": e.get("ran", 0), "command": e.get("command", ""), "tell": timers.TELLS.get(e.get("tell"), ""), "then": e.get("then", ""), "folder": e.get("folder", "")} for e in timers.rows(app.base)],
             "days": list(timers.DAYS), "workflows": planner.every_flow(app.base)}
 
 
@@ -37,18 +37,20 @@ def post(app, req):
 
 def news(app, req):
     """had = what the page has put into its chats."""
+    from . import api_waits
+    api_waits._seen[0] = time.time()
     had = req["body"].get("had")
     return {"news": timers.news(app.base, [n for n in had if isinstance(n, int)] if isinstance(had, list) else ())}
 
 
 def _work(app):
-    def work(chat: str, message: str) -> str:
+    def work(chat: str, message: str, before=()) -> str:
         from . import api_agent
         port = app.server.status().get("port")
         if not port:
             raise ValueError("no model is loaded")
         text, held = "", []
-        for ev in api_agent.run(app, port, [{"role": "user", "content": message}], None, chat):
+        for ev in api_agent.run(app, port, [*before, {"role": "user", "content": message}], None, chat):
             if ev.get("type") == "approve":           # nobody is there: no yes, no deed
                 held.append(str(ev.get("summary") or ev.get("title") or "something")[:200])
                 approvals.answer(str(ev.get("id")), False)
@@ -69,7 +71,7 @@ def _ready(app):
             api_control.wake(app)
         end = time.monotonic() + most
         while time.monotonic() < end:
-            if app.server.status().get("state") == "ready" and not steer.any_busy() and not api_bench._state["running"]:
+            if app.server.status().get("state") == "ready" and not api_bench._state["running"]:
                 return
             time.sleep(5)
         raise ValueError("no model was free for two hours")

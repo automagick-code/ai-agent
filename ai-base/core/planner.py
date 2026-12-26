@@ -9,7 +9,7 @@ import shutil
 import urllib.request
 from pathlib import Path
 
-from . import approvals, gates, home, live, plan_cards, plan_text, plan_walk, project_jobs, projects, stack
+from . import approvals, gates, home, learn_program, live, plan_cards, plan_text, plan_walk, project_also, project_jobs, projects, stack
 
 THINK, MOST = 512, 12000
 WORD = re.compile(r"\bplan(?:s|ne|ned|ning)?\b|\bstep[- ]by[- ]step\b|\bworkflow\b", re.I)
@@ -110,11 +110,12 @@ def said_new(text: str) -> tuple[bool, str]:
 
 def begin_with(app, port: int, access, chat: str, job: str):
     """Before the work begins, a generator: is it a project, his or one the planner thinks of, and what is the plan? Returns the plan's text or ""."""
+    beside = project_also.heard(app.base, chat, job)
     if project_jobs.has_job(app.base, chat):
         return ""
     (new, called), old = said_new(job), SAID_IN.search(job)
     known = projects.get(projects._chats(app.base).get(chat))
-    if not called and old and (p := max((p for p in projects.listing() if old[1].lower().startswith(p["name"].lower())), key=lambda p: len(p["name"]), default=None)):
+    if not called and old and not beside and (p := max((p for p in projects.listing() if old[1].lower().startswith(p["name"].lower())), key=lambda p: len(p["name"]), default=None)):
         projects.OfChat(app.base, chat, None)._keep(p["id"])
         known = p
     if known and not called:
@@ -122,6 +123,8 @@ def begin_with(app, port: int, access, chat: str, job: str):
         return ""                                     # the plan is made when the work begins (Planner.begin)
     if called:                                        # he said it: nobody asks
         folder_for(app.base, called, chat, access.trial)
+        return ""
+    if learn_program.asked(job):                      # its steps are fixed (core/learn_program.py)
         return ""
     if not on(access) or not (new or wanted(job)):  # the planner itself: only in a test run
         return ""

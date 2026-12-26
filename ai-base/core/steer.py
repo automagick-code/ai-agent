@@ -27,7 +27,7 @@ class Inbox:
 
 def open_for(chat_id: str) -> Inbox:
     with _lock:
-        box = _open[chat_id] = Inbox()
+        box = _open.setdefault(chat_id, Inbox())      # a chat that waits for its turn has one already (core/turns.py)
     return box
 
 

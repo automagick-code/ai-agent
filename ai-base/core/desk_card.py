@@ -7,7 +7,7 @@ import re
 import shutil
 from pathlib import Path
 
-from . import cards, desk_help as helps, shell
+from . import cards, desk_help as helps, learn_program, shell
 from .desk_build import words
 from . import signs
 
@@ -157,10 +157,16 @@ class Cards:
             asks = bool(call.args) and all(re.fullmatch(r"--?help|-h|-\?|/\?|help|--?version|-V", a) for a in call.args)
             if name not in self.told and not asks:    # who asked for the help himself has it already
                 out.append(helps.short(name, known, self.fixes(name)))
+                out.append(self.manual(name))
             self.told.add(name)
             if called_wrong:
                 out.append(helps.strange(name, known, call.args))
         return "\n".join(x for x in out if x)
+
+    def manual(self, name: str) -> str:
+        run = self.desk.runner
+        m = learn_program.of(run.base, run.access.trial, name) if run else None
+        return f"[There is a manual for {name}, you wrote it: {m['path']} ({m['lines']} lines). Read the part you need before you go on.]" if m else ""
 
     def for_question(self, built) -> str:
         """For the model that mends a command."""

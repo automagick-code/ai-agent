@@ -29,6 +29,14 @@ def wanted(what: str, pages: int, minutes: int) -> tuple[int, int]:
     return said("pages?", pages), said("min(?:ute)?s?", minutes)
 
 
+def papers(node: dict) -> str:
+    """The name of its files: from the question and the day, so that two chats of one project never write over each other."""
+    if not node.get("papers"):
+        words = [w for w in re.findall(r"[a-z0-9]+", re.sub(r"complete when.*", "", str(node.get("what", "")).lower())) if len(w) > 2 and w not in ("research", "about", "what", "the", "and", "for", "how", "please", "find", "out")]
+        node["papers"] = f"{'-'.join(words[:6])[:50] or 'research'}-{time.strftime('%Y-%m-%d')}"
+    return node["papers"]
+
+
 def how(node: dict, pages: int = PAGES, minutes: int = MINUTES, rules: str = "") -> str:
     """What is added to the job, "" for an ordinary one. rules: his own text of the Tools page."""
     what = node.get("what", "")
@@ -36,7 +44,7 @@ def how(node: dict, pages: int = PAGES, minutes: int = MINUTES, rules: str = "")
         return ""
     pages, minutes = wanted(what, pages, minutes)
     out = (rules or "").strip() or HOW
-    for k, v in (("pages", pages), ("minutes", minutes), ("file", f"research/notes-{node['id']}.md"), ("report", f"research/report-{node['id']}.md")):
+    for k, v in (("pages", pages), ("minutes", minutes), ("file", f"research/{papers(node)}-notes.md"), ("report", f"research/{papers(node)}.md")):
         out = out.replace("{" + k + "}", str(v))
     return out
 

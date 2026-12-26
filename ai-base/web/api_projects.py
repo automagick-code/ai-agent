@@ -1,13 +1,15 @@
 """Projects for the chat page: which one this chat belongs to, a new one, its jobs, and going on with a job in this chat (core/project_jobs.py)."""
 from __future__ import annotations
 
-from core import appdb, home, permissions, planner, project_jobs, projects, steer
+from pathlib import Path
+
+from core import appdb, home, permissions, planner, project_also, project_jobs, project_shelf, projects, steer
 
 
 def _view(app, chat: str) -> dict:
-    now = projects._chats(app.base).get(chat)
-    return {"projects": [{"id": p["id"], "name": p["name"], "folder": p["root_path"] or ""} for p in projects.listing()], "now": now if projects.get(now) else None,
-            "jobs": project_jobs.jobs(app.base, now, chat) if projects.get(now) else [], "can_make": bool(home.work(app.base)), "own": project_jobs.has_job(app.base, chat)}
+    now, test = projects._chats(app.base).get(chat), home.work(app.base, True)
+    return {"projects": [{"id": p["id"], "name": p["name"], "folder": p["root_path"] or "", "test": bool(p["root_path"] and test and test.resolve() in Path(p["root_path"]).resolve().parents)} for p in projects.listing()], "now": now if projects.get(now) else None,
+            "jobs": project_jobs.jobs(app.base, now, chat) if projects.get(now) else [], "kept": [{k: r[k] for k in ("name", "kind", "about", "at")} for r in project_shelf.rows(projects.get(now)["root_path"])] if projects.get(now) else [], "also": project_also.of(app.base, chat), "uses": project_also.own(app.base, chat), "can_make": bool(home.work(app.base)), "own": project_jobs.has_job(app.base, chat)}
 
 
 def get(app, req):
@@ -16,7 +18,7 @@ def get(app, req):
 
 
 def post(app, req):
-    """{chat, project: id or null}, {chat, make: name} or {chat, take: other chat}."""
+    """{chat, project: id or null}, {chat, make: name}, {chat, take: other chat}, {chat, also: [ids]} or {chat, merge: {from, into}}."""
     b = req["body"]
     chat = str(b.get("chat", ""))[:40]
     if not chat:
@@ -30,6 +32,16 @@ def post(app, req):
             raise ValueError("Give the project a name.")
         if not planner.folder_for(app.base, name, chat, permissions.Access(app, chat).trial):
             raise ValueError("No folder could be made with this name.")
+    elif "also" in b:
+        project_also.put(app.base, chat, [int(i) for i in b["also"] if isinstance(i, int)])
+    elif isinstance(b.get("merge"), dict):
+        if steer.any_busy():
+            raise ValueError("The model is working. Wait until it is done, then merge.")
+        said = project_also.merge(app.base, b["merge"].get("from"), b["merge"].get("into"))
+        return {**_view(app, chat), "said": said}
+    elif "real" in b:
+        said = project_also.for_real(app.base, b["real"])
+        return {**_view(app, chat), "said": said}
     elif "take" in b:
         project_jobs.take(app.base, str(b["take"])[:40], chat)
     else:

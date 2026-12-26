@@ -1,0 +1,35 @@
+// The window "Project": what it has, which other projects it uses, merging, and keeping a test project for real (web/api_projects.py).
+import { h } from "./api.js";
+
+/** data() = the newest state; send(body) -> true when it worked, said() = what the app answered. */
+export function openMore(data, send, said, chosen) {
+  const box = h("dialog", { class: "dialog project-dialog", "aria-label": "Project" }), line = h("div", { class: "small", role: "status" });
+  const close = () => { box.close(); box.remove(); };
+  let into = "";
+  const act = async (body) => { line.textContent = "Working…"; await send(body); line.textContent = said(); draw(); };
+  const day = (at) => new Date(at * 1000).toLocaleDateString([], { day: "numeric", month: "short" });
+
+  function draw() {
+    const d = data(), me = d.projects.find((p) => p.id === d.now), others = d.projects.filter((p) => p.id !== d.now);
+    const only = d.also.filter((id) => !d.uses.includes(id)).map((id) => d.projects.find((p) => p.id === id)?.name).filter(Boolean);
+    box.replaceChildren(h("h3", {}, me ? me.name : "This chat has no project"),
+      me ? h("p", { class: "muted small" }, me.folder || "No folder", me.test ? " (made in a test run)" : "") : "",
+      me?.test ? h("div", {}, h("button", { type: "button", class: "btn small", onclick: () => act({ real: me.id }) }, "Keep for real"),
+        h("p", { class: "muted small" }, "Copies it, and the workflows and manuals for all projects, out of the test folder to your real projects.")) : "",
+      me ? [h("h4", {}, "What it has"), d.kept.length ? h("ul", { class: "project-kept" }, d.kept.map((k) => h("li", {}, h("b", {}, k.name), k.about ? ` ${k.about}` : "", h("span", { class: "muted small" }, ` ${k.kind === "many" ? "" : k.kind + ", "}${day(k.at)}`))))
+        : h("p", { class: "muted small" }, "Nothing yet. Workflows, research and documents made in its chats stand here, and every new chat of it is told about them.")] : "",
+      h("h4", {}, me ? "Projects it uses" : "Projects this chat uses"),
+      h("p", { class: "muted small" }, "Their workflows, documents and results are at hand here. For example a Ghidra project, for every project that takes a program apart." + (only.length ? ` Comes along through them: ${only.join(", ")}.` : "")),
+      others.length ? others.map((p) => h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: d.uses.includes(p.id),
+        onchange: (e) => act({ also: e.target.checked ? [...d.uses, p.id] : d.uses.filter((x) => x !== p.id) }) }), h("span", {}, p.name))) : h("p", { class: "muted small" }, "There are no others yet."),
+      me && others.length ? [h("h4", {}, "Merge"), h("p", { class: "muted small" }, `Puts all of ${me.name} into another project: files, workflows, chats and notes. The old folder stays until you delete it.`),
+        h("div", { class: "row" }, h("select", { "aria-label": "Into which project", onchange: (e) => { into = e.target.value; } }, h("option", { value: "" }, "Into…"), others.map((p) => h("option", { value: String(p.id), selected: String(p.id) === into }, p.name))),
+          h("button", { type: "button", class: "btn small", onclick: () => { const to = others.find((p) => String(p.id) === into); if (to && confirm(`Put ${me.name} into ${to.name}?`)) act({ merge: { from: me.id, into: to.id } }); } }, "Merge"))] : "",
+      line, h("div", { class: "row" }, h("button", { type: "button", class: "btn small primary", onclick: close }, "Close")));
+  }
+  draw();
+  document.body.append(box);
+  box.addEventListener("cancel", close);
+  box.showModal();
+  chosen?.();
+}

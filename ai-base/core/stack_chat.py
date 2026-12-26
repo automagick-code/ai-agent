@@ -8,7 +8,7 @@ import re
 import zlib
 from pathlib import Path
 
-from . import approvals, change_where, desk_run, find_text, live, options, plan_cards, plan_view, record, runner, stack, stack_check, stack_kinds, stack_view, steer
+from . import approvals, change_where, desk_run, find_text, learn_program, live, options, plan_cards, plan_view, record, runner, stack, stack_check, stack_kinds, stack_view, waits, steer
 from .agent_loop import refused
 from .chat_desk import ChatDesk
 from .policy import NotRun
@@ -94,8 +94,10 @@ class Checks(stack_check.Checks):
 class Fit(ChatDesk):
     own = stack.NAMES                             # tools of the app itself: no switch, nobody is asked
 
-    def __init__(self, base, chat: str, window: int, start: float = .7, down: float = .35, root: str = "", desk=None, project=None, planner=None) -> None:
+    def __init__(self, base, chat: str, window: int, start: float = .7, down: float = .35, root: str = "", desk=None, project=None, planner=None, trial: bool = False) -> None:
+        self.trial = trial
         super().__init__(root, desk, project)
+        self.checks_root = root
         self.planner = planner                        # core/planner.py, only in a test run
         self.base, self.id = Path(base), chat
         self.chat, self.taken, self.extra, self.turn, self.said = [], 0, 0, 0, {}      # chat: as the worker sees it; taken: so many of the loop's messages are in it; extra: tokens of the tools; turn: of the answers since it was sent
@@ -284,6 +286,8 @@ class Fit(ChatDesk):
             if name in READS and self.turn and self.s.full(self.chat, self.extra + self.turn):
                 raise NotRun("Your chat is full, so this was not read. It is cleared before your next turn: ask for it again then.")
             self.held_back(name, args)
+            if name == "timer" and str(args.get("op") or "").lower() == "wait":
+                return self.wait(args)
             call = {"name": name, "arguments": json.dumps(args, ensure_ascii=False, default=str)}
             if self.checks:
                 self.checks.before(name, args)
@@ -300,6 +304,14 @@ class Fit(ChatDesk):
             self.turn += len(str(got)) // 3
             return f"{got}{self.tag(name)}{self.late(name)}"
         return run
+
+    def wait(self, args: dict) -> str:
+        """The model stops at its step until something is so (core/waits.py): the step is red until then."""
+        got = waits.tool(self.base, args, self.id, self.s.here["id"], self.checks_root)
+        self.s.here["hold"] = True
+        self.note({"name": "timer", "arguments": json.dumps(args, ensure_ascii=False, default=str)}, got)
+        self.show()
+        return got
 
     def tag(self, name: str) -> str:
         """Behind the answer of what changes or runs something: the step it is at."""
@@ -332,7 +344,7 @@ class Fit(ChatDesk):
         fresh = self.begin(messages) if not self.begun else None
         self.pick_up()
         self.take(messages, fresh)
-        if self.planner and self.chat and self.chat[-1].get("role") == "user" and (told := self.planner.begin(self.s)):
+        if self.chat and self.chat[-1].get("role") == "user" and (told := (learn_program.begin(self.base, self.trial, self.s) or self.planner and self.planner.begin(self.s))):
             self.chat[-1] = {**self.chat[-1], "content": f"{self.chat[-1]['content']}\n\n{told}"}
         self.place()
         before = record.size(self.chat) + self.extra

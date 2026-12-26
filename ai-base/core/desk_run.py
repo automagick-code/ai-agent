@@ -7,7 +7,7 @@ import re
 import time
 from pathlib import Path
 
-from . import desk_build as build
+from . import desk_build as build, learn_program
 from . import desk_card
 from . import desk_fix as fix
 from . import desk_say as say
@@ -263,6 +263,9 @@ class Desk:
             if not ok and not new.tests:              # it got further, but nothing shows that this was the right form
                 return self.answer(new, ok, output, now, corrected=corrected)
             kept = learn.keep(first.text, one, first.cwd, self.root, self.project, getattr(self.runner, "opt", None), ok) if self.runner else ""
+            if ok and self.runner:
+                word = learn_program.re.split(r"[\\/]", (new.text.strip().strip("&\"' ").split() or [""])[0])[-1]
+                learn_program.found_out(self.runner.base, self.runner.access.trial, word, f"\"{first.text}\" was wrong ({why.why}). Right is: {new.text}")
             self.log(f"DESK: fix kept for {kept}" if kept else "DESK: fix not written down")
         except Exception as exc:                      # book-keeping never stops the work
             self.log(f"DESK: the fix could not be kept: {type(exc).__name__}: {exc}")

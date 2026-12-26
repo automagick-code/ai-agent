@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, cards, chat, checks, context_budget, hands, home, lastsent, mcp, notes, permissions, planner, project_jobs, projects, roles, runlog, runner, sheet, shell, stack_chat, steer,
-                  summarize, thinking, today, toolkit, transcript, undo, usage)
+from core import (agent_loop, agent_tools, appdb, approvals, cards, chat, checks, context_budget, hands, home, lastsent, learn_program, mcp, notes, permissions, planner, project_also, project_jobs, project_shelf, projects, roles, runlog, runner, sheet, shell, stack_chat, steer,
+                  summarize, thinking, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 
 
@@ -29,8 +29,10 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     """What comes before the work: is it a project (his word, or the planner asks him), the plan of a test run, and "keep it" for a workflow."""
     job = str(messages[-1].get("content", "")) if messages and messages[-1].get("role") == "user" else ""
     access = permissions.Access(app, chat_id)
-    if not chat_id or not job or not home.work(app.base, access.trial):
-        return _run(app, port, messages, max_tokens, chat_id)
+    if not chat_id or not job:
+        return turns.take(chat_id, job, lambda: _run(app, port, messages, max_tokens, chat_id))
+    if not home.work(app.base, access.trial):
+        return turns.take(chat_id, job, lambda: _run(app, port, messages, max_tokens, chat_id))
 
     def whole():
         appdb.open_db(app.base)
@@ -40,7 +42,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         told = [*messages[:-1], dict(messages[-1], content=f"{job}\n\n(The app has done it already: {done} Just tell him so.)")] if done else messages
         yield from _run(app, port, told, max_tokens, chat_id, ready, place)
 
-    return whole()
+    return turns.take(chat_id, job, whole)
 
 
 def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "", ready: str = "", place: str = ""):
@@ -48,6 +50,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     access, settings = permissions.Access(app, chat_id), app.settings.load()
     if place:                                         # the project's own folder comes first
         access.roots = [Path(place), *(r for r in access.roots if r != Path(place))]
+    access.roots += [f for f in project_also.folders(app.base, chat_id) if f not in access.roots]      # projects he uses beside it
     hands.port_of[0] = port
     ctx = usage.context_size(port) or app.server.status().get("ctx")
     specs = agent_tools.specs(access.modes, access.opt) + mcp.for_chat(access)      # with the tools of the MCP servers that are on
@@ -59,7 +62,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     projects.adopt(*access.roots, access.project)
     project = projects.OfChat(app.base, chat_id, access)
     project.heard(job)
-    system = f"{roles.render(app, access=access)}\n{notes.block(app.base, project.number())}{sheet.note(app.base, project.number())}{project_jobs.note(app.base, project.id, chat_id)}".strip()
+    system = f"{roles.render(app, access=access)}\n{notes.block(app.base, project.number())}{sheet.note(app.base, project.number())}{project_jobs.note(app.base, project.id, chat_id)}{project_shelf.note(project.id)}{project_also.note(app.base, chat_id)}{learn_program.note(app.base, access.trial)}".strip()
     if not specs:
         messages = ([{"role": "system", "content": system}] if system else []) + messages
         return runlog.record(app.base, messages, _plain(app, port, messages, max_tokens, ctx), access.trial)
@@ -77,7 +80,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     fit = stack_chat.Fit(app.base, chat_id, ctx or 32000, _part(settings, "trim_at", 70, 30, 95), root=str(access.roots[0]), desk=desk, project=project.number,
                          planner=planner.Planner(port, str(access.roots[0]), shared=planner.shared(app.base, access.trial), small=bool(access.opt("plan.parts")), ready=ready,
                                                  first_red=access.opt("plan.begin") == "wait" and not chat_id.startswith("timer-"), later_red=access.opt("plan.added") == "wait" and not chat_id.startswith("timer-"))
-                         if planner.on(access) else None)
+                         if planner.on(access) else None, trial=access.trial)
     specs = fit.specs(cards.describe(specs, project.number()))
 
     def tool(name: str, args: dict) -> str:
@@ -107,6 +110,8 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
             return None
         if name == "code" and args.get("op") == "live":
             args = code_tool.live_args(access, args, project.folder())
+        if name == "timer" and str(args.get("command") or "").strip() and args.get("op") in ("add", "wait"):      # it will run without anybody looking: asked like the command itself
+            return desk.gate("run_command", {"command": str(args["command"])})
         return desk.gate(name, args)
 
     def listening():

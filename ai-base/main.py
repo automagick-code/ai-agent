@@ -95,8 +95,9 @@ def main() -> None:
     if not (again and usual):             # after a restart the old window reloads itself
         threading.Timer(0.4, open_window, [url]).start()
     threading.Thread(target=autoload, args=[app], daemon=True).start()
-    from web import api_control, api_timers, bench_inbox
+    from web import api_control, api_timers, api_waits, bench_inbox
     api_timers.start(app)
+    api_waits.start(app)
     threading.Thread(target=bench_inbox.loop, args=[app], daemon=True).start()
     if again:                             # 12-19 22:21: after a restart from the bench inbox no window came back and the app quit
         app.presence.first_wait = float("inf")   # mid-bench; a window that does come back and is closed still ends the app

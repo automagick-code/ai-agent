@@ -12,13 +12,11 @@ import * as voice from "./voice.js";
 const KEY = "local-agent-chats-v1";
 let chats = [];
 let activeId = null;
-let busy = false;
-let steer = null;             // while busy: sends a note to the working model
-let abort = null;
+const runs = new Map();       // chat id -> its reply that is being written: { reply, view, steer, abort, doing, since }. The model takes one after the other (core/turns.py)
+const run = () => runs.get(activeId);
 let ready = false;
 let nav = null;
 let stick = null;            // keeps the chat at its end (follow.js)
-let open = null;             // { chat, reply, view } of the reply being written
 let usage = null; // {used, ctx} from the last reply
 let currentServerState = { server: { key: "", state: "idle" } };
 
@@ -52,12 +50,12 @@ export async function init(showView) {
   project.init(chatId, () => { renderMessages(); }, say);
   $("messages").tabIndex = 0;          // so the arrow keys work in it
   // while the model works: text in the box is sent to it; an empty box makes the button Stop
-  $("composer").onsubmit = (e) => { e.preventDefault(); if (!busy) send(); else if ($("input").value.trim()) steer?.(); else abort?.abort(); };
+  $("composer").onsubmit = (e) => { e.preventDefault(); const r = run(); if (!r) send(); else if ($("input").value.trim()) r.steer(); else r.abort.abort(); };
   $("input").addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!busy || $("input").value.trim()) $("composer").requestSubmit(); }
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!run() || $("input").value.trim()) $("composer").requestSubmit(); }
   });
   $("input").addEventListener("input", () => {
-    if (busy) paintControls(currentServerState);
+    if (run()) paintControls(currentServerState);
     fitInput();
   });
   $("portChip").addEventListener("click", async () => {
@@ -104,26 +102,30 @@ export function newChat() {
 /** What timers brought (core/timers.py): it goes into the chat it came from, or into one called "Timers". */
 let had = [];
 export async function news() {
-  if (busy) return;                     // the list is redrawn when something comes: not in the middle of a reply
   let got = [];
   try { got = (await api("/api/timers/news", { had })).news || []; had = []; } catch { return; }
-  if (!got.length || busy) return;
+  if (!got.length) return;
+  const goes = [];
   for (const n of got) {
     let c = chats.find((x) => x.id === n.chat) || chats.find((x) => x.id === "timers");
     if (!c) { c = { id: "timers", title: "Timers", messages: [] }; chats.unshift(c); activeId ||= c.id; }
-    if (!c.messages.some((m) => m.news === n.id))
+    if (runs.has(c.id)) continue;       // not in the middle of a reply: it comes with the next look
+    if (!c.messages.some((m) => m.news === n.id)) {
+      if (n.said) c.messages.push({ role: "user", content: n.said, time: n.at * 1000 });
       c.messages.push({ role: "assistant", content: n.text, parts: [{ kind: "text", text: n.text }], time: n.at * 1000, done: n.at * 1000, news: n.id });
+      if (n.go && n.chat === c.id) goes.push([c, n.go]);
+    }
     had.push(n.id);
   }
   await saveChats();
   renderList();
   renderMessages();
+  for (const [c, text] of goes) send(c, text);      // what a step waited for is there (core/waits.py)
 }
 
-/** From another page: a new chat with this message. false = it is only typed in (no model is ready, or one is working). */
+/** From another page: a new chat with this message. false = it is only typed in (no model is ready). */
 export function start(text) {
   nav?.("chat");
-  if (busy) { $("input").value = text; fitInput(); return false; }
   newChat();
   $("input").value = text;
   fitInput();
@@ -133,6 +135,7 @@ export function start(text) {
 }
 
 function paintControls(s) {
+  const busy = Boolean(run());
   if (busy && !$("input").value.trim()) {
     $("sendBtn").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 5h14v14H5z"/></svg>';
   } else {
@@ -171,12 +174,13 @@ function fitInput() {
 }
 
 function renderList() {
-  $("chatList").replaceChildren(...chats.map((c) => h("div", { class: "chat-item" + (c.id === activeId ? " active" : "") },
-    h("button", { class: "title", onclick: () => { activeId = c.id; renderList(); renderMessages(); nav?.("chat"); } }, c.title),
+  $("chatList").replaceChildren(...chats.map((c) => h("div", { class: "chat-item" + (c.id === activeId ? " active" : "") + (runs.has(c.id) ? " works" : ""), title: runs.get(c.id)?.doing || null },
+    h("button", { class: "title", onclick: () => { activeId = c.id; renderList(); renderMessages(); paintControls(currentServerState); showDoing(); nav?.("chat"); } }, c.title),
     h("button", { class: "del", title: "Delete chat", onclick: () => deleteChat(c.id) }, "✕"))));
 }
 
 function deleteChat(id) {
+  runs.get(id)?.abort.abort();
   chats = chats.filter((c) => c.id !== id);
   if (activeId === id) activeId = chats[0]?.id || null;
   saveChats();
@@ -219,7 +223,7 @@ function askCard(m) {
 
 const extra = { ask: askCard, changed: changedLine };
 
-const showPlan = () => plan.show(chatId(), busy && open?.chat === activeId);   // the panel beside the chat
+const showPlan = () => plan.show(chatId(), Boolean(run()));   // the panel beside the chat
 
 function renderMessages() {
   showPlan();
@@ -232,57 +236,55 @@ function renderMessages() {
     return;
   }
   // the reply that is being written keeps its element, also when you look at another chat in between
-  box.replaceChildren(...c.messages.map((m) => (m === open?.reply ? open.view.el : message(m, extra).el)));
+  box.replaceChildren(...c.messages.map((m) => (m === run()?.reply ? run().view.el : message(m, extra).el)));
   stick.jump();
 }
 
 // What is happening right now, under the chat. Counts up so a silent wait is visible.
-let doing = "", since = 0, ticker = null;
-function show(text, busyNow) {
-  const line = $("liveStatus");
-  line.classList.toggle("busy", busyNow);
-  if (!busyNow) { clearInterval(ticker); ticker = null; doing = ""; line.textContent = text; return; }
-  if (text !== doing) { doing = text; since = Date.now(); }
-  const paint = () => {
-    const s = Math.round((Date.now() - since) / 1000);
-    line.textContent = doing + (s >= 2 ? ` · ${s}s` : "");
-  };
-  paint();
-  ticker ||= setInterval(paint, 1000);
+let ticker = null, ended = "";
+function showDoing() {
+  const r = run(), line = $("liveStatus");
+  line.classList.toggle("busy", Boolean(r));
+  if (!r) { clearInterval(ticker); ticker = null; line.textContent = ended; ended = ""; return; }
+  const s = Math.round((Date.now() - r.since) / 1000);
+  line.textContent = r.doing + (s >= 2 ? ` · ${s}s` : "");
+  ticker ||= setInterval(showDoing, 1000);
+}
+function does(r, text) {
+  if (text !== r.doing) { const turn = /turn/.test(text) !== /turn/.test(r.doing || ""); r.doing = text; r.since = Date.now(); if (turn) renderList(); }
+  if (run() === r) showDoing();
 }
 
 /** A click that says something for him. */
 function say(text) {
-  if (busy || !ready) return;
-  $("input").value = text;
-  send();
+  if (run() || !ready || !active()) return;
+  send(active(), text);
 }
 
-async function send() {
-  const text = $("input").value.trim();
+/** given: text for that chat instead of what stands in the box. */
+async function send(chat = null, given = "") {
+  const text = given || $("input").value.trim();
   if (!text || !ready) return;
-  if (!active()) newChat();
-  const c = active();
+  if (!chat && !active()) newChat();
+  const c = chat || active();
+  if (runs.has(c.id)) return;
   c.messages.push({ role: "user", content: text, time: Date.now() });
   if (c.title === "New chat") c.title = text.slice(0, 40);
   saveChats();
   let reply;
+  const r = { abort: new AbortController(), doing: "Sent to the app", since: Date.now() };
   const begin = () => {               // a fresh reply at the end of the chat
     reply = { role: "assistant", content: "", parts: [], time: Date.now() };
     c.messages.push(reply);
-    open = { chat: c.id, reply, view: message(reply, extra) };
-    if (active() === c) $("messages").append(open.view.el);
+    Object.assign(r, { reply, view: message(reply, extra) });
   };
-  $("input").value = "";
-  fitInput();
-  renderList();
-  busy = true;
-  abort = new AbortController();
+  if (!given) { $("input").value = ""; fitInput(); }
   const history = toHistory(c.messages);
   begin();
-  renderMessages();
-  paintControls();
-  steer = async () => {
+  runs.set(c.id, r);
+  renderList();
+  if (active() === c) { renderMessages(); paintControls(currentServerState); showDoing(); }
+  r.steer = async () => {
     const text = $("input").value.trim();
     let sent = false;
     try { sent = (await api("/api/chat/note", { chat: c.id, text })).ok; } catch { /* handled below */ }
@@ -291,67 +293,67 @@ async function send() {
     if (reply.parts.length || reply.ask) {
       reply.done = Date.now();
       reply.ended = "went on below";
-      open.view.update();
+      r.view.update();
     } else {
       c.messages.splice(c.messages.indexOf(reply), 1);
-      open.view.el.remove();
+      r.view.el.remove();
     }
     const note = { role: "user", content: text, time: Date.now() };
     c.messages.push(note);
     if (active() === c) $("messages").append(message(note, extra).el);
     const ask = reply.ask;
     delete reply.ask;
-    open.view.update();
+    r.view.update();
     begin();
-    if (ask) { reply.ask = ask; open.view.update(); }
+    if (active() === c) $("messages").append(r.view.el);
+    if (ask) { reply.ask = ask; r.view.update(); }
     $("input").value = "";
     fitInput();
     if (active() === c) stick.jump();
     paintControls(currentServerState);
     saveChats();
   };
-  let ended = "Done";
-  show("Sent to the app", true);
+  let last = "Done";
   try {
-    for await (const ev of sse("/api/chat", { messages: history, chat: c.id }, abort.signal)) {
+    for await (const ev of sse("/api/chat", { messages: history, chat: c.id }, r.abort.signal)) {
       if (ev.type === "ping") continue;
-      if (ev.type === "status") { show(ev.text, true); continue; }
-      if (ev.type === "usage") { showUsage(ev); if (ev.tps) reply.tps = ev.tps; continue; }
+      if (ev.type === "status") { does(r, ev.text); continue; }
+      if (ev.type === "usage") { if (active() === c) showUsage(ev); if (ev.tps) reply.tps = ev.tps; continue; }
       if (ev.type === "approve") reply.ask = ev;
       else if (ev.type === "changed") reply.changed = ev;
       else if (ev.type === "finish" && ev.reason === "length") reply.error = "Stopped: the context is full. Type continue.";
       else if (ev.type === "error") reply.error = ev.message;
       else take(reply, ev);
-      if (ev.type === "approve") show("Waiting for you: press Allow or Deny", true);
-      else if (ev.type === "reasoning") show("Thinking", true);
-      else if (ev.type === "content") show("Writing the reply", true);
-      else if (ev.type === "tool") show(`Finished ${ev.name}`, true);
-      else if (ev.type === "cut" && ev.state === "start") show("Clearing the chat, the place in the work is kept", true);
-      else if (ev.type === "cut") show("Going on with the work", true);
-      open.view.update();
+      if (ev.type === "approve") does(r, "Waiting for you: press Allow or Deny");
+      else if (ev.type === "reasoning") does(r, "Thinking");
+      else if (ev.type === "content") does(r, "Writing the reply");
+      else if (ev.type === "tool") does(r, `Finished ${ev.name}`);
+      else if (ev.type === "cut" && ev.state === "start") does(r, "Clearing the chat, the place in the work is kept");
+      else if (ev.type === "cut") does(r, "Going on with the work");
+      r.view.update();
       if (active() === c) stick.added();
     }
   } catch (e) {
     if (e.name !== "AbortError") reply.error = e.message;
-    else ended = "Stopped by you";
+    else last = "Stopped by you";
   } finally {
-    busy = false;
-    project.show(chatId(), true);
-    abort = null;
-    steer = null;
+    runs.delete(c.id);
     delete reply.ask;
-    if (reply.error) ended = "Stopped with an error";
-    reply.ended = ended;
-    show(ended, false);
+    if (reply.error) last = "Stopped with an error";
+    reply.ended = last;
     reply.done = Date.now();
     if (!reply.parts.length && !reply.error) reply.content = "(no reply)", reply.parts.push({ kind: "text", text: reply.content });
     for (const p of reply.parts) if (p.kind === "cut" && !p.done) Object.assign(p, { done: true });
-    open.view.update();
-    open = null;
-    showPlan();
-    if (active() === c) stick.added();
+    r.view.update();
+    if (active() === c) {
+      ended = last;
+      showDoing();
+      showPlan();
+      project.show(chatId(), true);
+      stick.added();
+    }
     saveChats();
-    paintControls();
+    renderList();
+    paintControls(currentServerState);
   }
 }
-

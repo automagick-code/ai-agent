@@ -16,13 +16,13 @@ class Kinds(unittest.TestCase):
         s = stack.Stack(how=k.how)
         s.say("do research on headless ghidra")
         said = s.tool("add_steps", {"steps": [{"what": "research the versions of java"}, {"what": "research the commands"}, {"what": "write the report"}]})
-        self.assertIn("report-1.md", said)
+        self.assertIn("headless-ghidra", said)
         self.assertNotIn("report-2.md", said)
         self.assertIn("only a part of it", said)
 
     def test_the_count(self):
         n = {"id": 4, "what": "research java versions", "log": ["call 1: looked at https://a.b/c", "call 2: looked at https://a.b/c"]}
-        self.assertIn("research/notes-4.md", k.how(n))
+        self.assertIn("-notes.md", k.how(n))
         self.assertIn("Only 1 page opened", k.short(n))
         self.assertEqual(k.short(n), "")               # said once, never again
 

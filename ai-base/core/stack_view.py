@@ -7,7 +7,7 @@ from . import stack
 
 WORDS = {stack.WAITING: "waiting", stack.OPEN: "open", stack.DONE: "done", stack.MISSED: "not done", stack.SKIPPED: "not needed"}
 LEFT = ("waiting", "open")
-DOES = ("go", "drop", "add", "hold", "free")
+DOES = ("go", "drop", "add", "hold", "free", "skip", "move")
 IDLE = "Not working right now. Write \"go on\" and it continues at the marked step."
 OUT = "the user took it out"
 WHERE = "All steps are finished. It is putting the answer together."
@@ -69,8 +69,20 @@ def shown(v: dict, fixes: list) -> dict:
                         r.update(stands="not needed", result=OUT, pending="you took it out")
             elif f["do"] in ("hold", "free"):
                 row["hold"] = f["do"] == "hold"
-                if row["path"] and not row["hold"]:
-                    v["held"] = False
+                if row["path"] and v["open"]:
+                    v["held"] = row["hold"]
+            elif f["do"] == "move":
+                to = next((r for r in rows if r["id"] == f["to"]), None)
+                if to and not _inside(rows, to, row):
+                    moved(rows, row, to, f["where"])
+            elif f["do"] == "skip":
+                way, up = {row["id"]}, row
+                while up := next((r for r in rows if r["id"] == up["parent"]), None):
+                    way.add(up["id"])
+                for r in rows[:rows.index(row)]:
+                    if r["id"] not in way and r["stands"] in LEFT:
+                        r.update(stands="not needed", result="the user skipped it", pending="skipped")
+                going = row
             elif f["do"] == "go":
                 going = row
     if going:
@@ -79,6 +91,49 @@ def shown(v: dict, fixes: list) -> dict:
     if v["open"] and not v["running"] and not v.get("held"):                # the app was shut hard: the picture still says it works
         v["where"] = IDLE
     return count(v)
+
+
+def _inside(rows: list, row: dict, of: dict) -> bool:
+    """Is row the same as of, or under it?"""
+    while row:
+        if row is of:
+            return True
+        row = next((r for r in rows if r["id"] == row["parent"]), None)
+    return False
+
+
+def moved(rows: list, row: dict, to: dict, where: str) -> None:
+    """The picture after a drag: the rows in their new order, with new numbers."""
+    group = [row, *below(rows, row["id"])]
+    rows[:] = [r for r in rows if r not in group]
+    end = [to, *below(rows, to["id"])][-1]
+    row.update(parent=to["id"] if where == "under" else to["parent"], pending="you moved it")
+    at = rows.index(to) if where == "before" else rows.index(end) + 1
+    rows[at:at] = group
+    count_, seen = {}, {}
+    for r in rows:
+        n = count_[r["parent"]] = count_.get(r["parent"], 0) + 1
+        up = seen.get(r["parent"])
+        r["number"], r["level"] = (f"{up['number']}.{n}", up["level"] + 1) if up else (str(n), 0)
+        seen[r["id"]] = r
+
+
+def move(v: dict, item, to, where: str) -> dict:
+    """A drag, checked against what he sees."""
+    rows = v["items"]
+    row, at = (next((r for r in rows if r["id"] == x), None) for x in (item, to))
+    if not row or not at or where not in ("before", "after", "under"):
+        raise ValueError("The plan has changed meanwhile. Please look again.")
+    up = at if where == "under" else next((r for r in rows if r["id"] == at["parent"]), None)
+    if _inside(rows, at, row):
+        raise ValueError("A step can not go into itself.")
+    if row.get("small") or at.get("small"):
+        raise ValueError("The small steps of the app stay where they are.")
+    if up and up["stands"] not in LEFT and row["stands"] in LEFT:
+        raise ValueError("That part is closed already.")
+    if row.get("kind") in ("goal", "later") and (up or {}).get("id") != row["parent"]:
+        raise ValueError("A goal can only change places with other goals.")
+    return {"do": "move", "item": item, "to": to, "where": where, "was": row["what"], "what": "", "at": time.time()}
 
 
 def fix(v: dict, do: str, item, what: str) -> dict:
@@ -90,9 +145,25 @@ def fix(v: dict, do: str, item, what: str) -> dict:
         if row and row["stands"] not in LEFT:
             raise ValueError("This step is closed already. Add it under another one, or go back to this one first.")
         return {"do": do, "item": f"new-{time.time_ns()}", "parent": item, "was": row["what"] if row else "", "what": what, "at": time.time()}
-    if do in ("drop", "hold", "free") and row["stands"] not in LEFT:
+    if do in ("drop", "hold", "free", "skip") and row["stands"] not in LEFT:
         raise ValueError("This step is closed already.")
     return {"do": do, "item": item, "was": row["what"], "what": "", "at": time.time()}
+
+
+def between(s, node: dict) -> list:
+    """The steps that come before this one, in the order he sees them."""
+    out = []
+
+    def walk(up) -> bool:
+        for n in s.kids(up):
+            if n is node:
+                return True
+            out.append(n)
+            if walk(n):
+                return True
+        return False
+    walk(s.path(node)[0])
+    return out
 
 
 # ---------- the runner's side ----------
@@ -105,7 +176,19 @@ def apply(s, fixes: list) -> bool:
         node = new.get(id_) or (top if do == "add" and id_ is None else s.get(id_))
         if not node or do not in DOES or node is not top and node["id"] not in {n["id"] for n in new.values()} and node["what"].strip() != str(f.get("was")).strip():
             continue
-        if do == "add":
+        if do == "move":
+            if s.move(node["id"], f.get("to"), f.get("where") or "after"):
+                continue
+        elif do == "skip":                            # everything before it that is still open is not needed: go on there
+            way = {n["id"] for n in s.path(node)}
+            for n in between(s, node):
+                if n["id"] not in way and n["state"] in (stack.WAITING, stack.OPEN):
+                    s.shut(n, stack.SKIPPED, "the user skipped it")
+            s.event(f"he skips to step {s.number(node)}")
+            if node is s.here:
+                continue
+            s.click(node["id"])
+        elif do == "add":
             made = new[f["item"]] = s.add(node["id"], f["what"], "him")
             s.event(f"he adds a step under {s.number(node)}: {stack.cut(f['what'], 100)}")
             if s.over or node["state"] not in (stack.WAITING, stack.OPEN) or node is s.here:      # nobody would come by there any more

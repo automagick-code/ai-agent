@@ -79,3 +79,15 @@
 #modelPill { max-width: 100%; min-width: 0; }
 #modelName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .composer .bottom-right { min-width: 0; max-width: 100%; }
+.plan-row.held { opacity: .4; }
+.plan-row[draggable="true"] > .plan-step { cursor: grab; }
+.plan-row[data-drop="before"] { box-shadow: 0 -2px 0 var(--accent); }
+.plan-row[data-drop="after"] { box-shadow: 0 2px 0 var(--accent); }
+.plan-row[data-drop="under"] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.plan-until { display: flex; flex-direction: column; gap: 6px; }
+.plan-until :is(input, select) { width: 100%; min-width: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line-hi); border-radius: var(--r-field); padding: 4px 6px; }
+.chat-item.works .title::before { content: "●"; color: var(--accent); margin-right: 6px; font-size: .7em; }
+.project-dialog { width: min(620px, 94vw); max-height: 86vh; overflow: auto; }
+.project-dialog h4 { margin: 16px 0 4px; }
+.project-kept { margin: 0; padding-left: 18px; }
+.project-kept li { margin: 2px 0; overflow-wrap: anywhere; }

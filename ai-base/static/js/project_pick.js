@@ -1,5 +1,6 @@
 // Which project a chat belongs to: the list under the message box, and the project's jobs in an empty chat (web/api_projects.py, core/project_jobs.py).
 import { api, h, $ } from "./api.js";
+import { openMore } from "./project_more.js";
 
 let data = null, chat = "", asked = 0, trouble = "";
 let current = () => "", redraw = () => {}, say = () => {};
@@ -8,6 +9,7 @@ export function init(chatId, again, speak) {
   current = chatId; redraw = again; say = speak;
   $("projectPick").onchange = async (e) => {
     const value = e.target.value;
+    if (value === "more") { paint(); return openMore(() => data, send, () => trouble || data.said || "Saved."); }
     if (value !== "new") return send({ project: value === "" ? null : Number(value) });
     const name = prompt("Name of the new project");
     paint();
@@ -52,7 +54,7 @@ function paint() {
   const now = data.now == null ? "" : String(data.now);
   el.replaceChildren(h("option", { value: "", selected: !now }, "No project"),
     ...data.projects.map((p) => h("option", { value: String(p.id), selected: String(p.id) === now }, p.name)),
-    data.can_make ? h("option", { value: "new" }, "New project\u2026") : "");
+    data.can_make ? h("option", { value: "new" }, "New project\u2026") : "", h("option", { value: "more" }, data.now == null ? "Use projects\u2026" : "About this project\u2026"));
   el.value = now;
   el.classList.toggle("on", Boolean(now));
   $("chatHint").textContent = trouble;

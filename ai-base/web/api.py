@@ -388,3 +388,5 @@ from . import api_projects  # noqa: E402
 ROUTES.update(api_projects.ROUTES)
 from . import api_voice  # noqa: E402
 ROUTES.update(api_voice.ROUTES)
+from . import api_waits  # noqa: E402
+ROUTES.update(api_waits.ROUTES)

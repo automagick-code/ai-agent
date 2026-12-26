@@ -118,7 +118,8 @@ function full() {
 }
 
 /** What the other list needs of this panel. */
-const hands = { send, write, editor, again, picked: () => picked, pick: (id) => { picked = id; writing = null; trouble = ""; again(); }, writing: () => writing };
+const hands = { chat: () => chat, until: { done: (got) => { plan = got; writing = null; trouble = ""; again(); }, again: () => again(), stop: () => { writing = null; trouble = ""; again(); }, fail: (text) => { trouble = text; again(); } },
+  send, write, editor, again, picked: () => picked, pick: (id) => { picked = id; writing = null; trouble = ""; again(); }, writing: () => writing };
 
 function write(id, text) { writing = { id, text }; trouble = ""; again(); }
 

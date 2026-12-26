@@ -21,6 +21,7 @@ _lock = threading.RLock()
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 UNITS = {"minutes": 1, "hours": 60, "days": 1440, "weeks": 10080, "months": 0}
 SHORTEST, MOST = 5, 60                                # minutes between two times; timers
+TELLS = {"change": "when its answer has changed", "works": "when it works (again)", "fails": "when it fails", "always": "each time"}
 LATE = 10                                             # minutes: later than that and he is told that it is late
 MARK = "timer-"                                       # chats of their own, in which the work is done
 
@@ -61,10 +62,17 @@ def form(args: dict) -> dict:
     if text("workflow"):                              # a workflow file (core/planner.py): what may be empty
         e["workflow"] = text("workflow")[:500]
         e["do"], e["what"] = "work", e["what"] or f"Workflow {Path(e['workflow']).stem}"
+    if e["do"] == "check":                            # a command by the app alone, the model is not asked
+        e["command"], e["tell"], e["then"] = text("command")[:2000], text("tell").lower() or "change", text("then")[:2000]
+        if not e["command"]:
+            raise ValueError("which command? Fill in command.")
+        if e["tell"] not in TELLS:
+            raise ValueError(f"tell is one of: {', '.join(TELLS)}.")
+        e["what"] = e["what"] or f"Check: {e['command'][:80]}"
     if not e["what"]:
         raise ValueError("what is to be done? Fill in what.")
-    if e["do"] not in ("remind", "work"):
-        raise ValueError("do is remind (only show the text) or work (do it).")
+    if e["do"] not in ("remind", "work", "check"):
+        raise ValueError("do is remind (only show the text), work (do it) or check (the app runs a command, without the model).")
     try:
         e["wait"], e["number"] = int(args.get("in_minutes") or 0), max(1, int(args.get("number") or 1))
     except (TypeError, ValueError):
@@ -151,7 +159,7 @@ def says(e: dict) -> str:
 
 def line(e: dict) -> str:
     when = f"next: {datetime.fromtimestamp(e['next']):%a %d %b %Y %H:%M}" if e.get("on", True) else "switched off"
-    return f"{e['id']}. {'Reminder' if e['do'] == 'remind' else 'Work'}: {e['what']} ({says(e)}, {when})"
+    return f"{e['id']}. {dict(remind='Reminder', check='Check').get(e['do'], 'Work')}: {e['what']} ({says(e)}, {when})"
 
 
 # ---------- the list ----------
@@ -249,13 +257,13 @@ def tool(base, args: dict, chat: str = "", folder: str = "") -> str:
 
 
 # ---------- news for him ----------
-def tell(base, chat: str, text: str, title: str) -> None:
+def tell(base, chat: str, text: str, title: str, **more) -> None:
     """Into the chat it came from (the page fetches it), into what the model of that chat is told next, and a note from Windows."""
     from . import undo
     chat = chat or "timers"                           # the page makes a chat of that name
     with _lock:
         d = _load(base)
-        d["news"].append({"id": max([time.time_ns() // 1000, *(n["id"] + 1 for n in d["news"])]), "chat": chat, "text": text, "at": time.time()})
+        d["news"].append({"id": max([time.time_ns() // 1000, *(n["id"] + 1 for n in d["news"])]), "chat": chat, "text": text, "at": time.time(), **more})
         d["news"] = d["news"][-100:]
         _save(base, d)
     undo.say(base, chat, f"A timer rang meanwhile, and the user was shown this: {text[:1500]}")
@@ -271,7 +279,10 @@ def news(base, had=()) -> list[dict]:
         if had:
             d["news"] = [n for n in d["news"] if n["id"] not in set(had)]
             _save(base, d)
-        return d["news"]
+        out = [dict(n) for n in d["news"]]
+        if any(n.pop("go", None) for n in d["news"]):      # "go on" is sent by one page, once
+            _save(base, d)
+        return out
 
 
 def toast(title: str, text: str) -> None:
@@ -296,9 +307,34 @@ def order(e: dict) -> str:
             + (f" Work in the folder {e['folder']}" if e.get("folder") else "") + ")")
 
 
+def check(base, e: dict, work) -> None:
+    """The app runs the command and tells him only when it matters. then = what the model does with it at that moment."""
+    from . import waits
+    ok, said = waits.command(base, e["command"], e.get("folder") or "")
+    now, before = {"ok": ok, "said": said[:20000]}, e.get("last")
+    with _lock:
+        d = _load(base)
+        row = next((r for r in d["rows"] if r["id"] == e["id"]), None)
+        if row:
+            row["last"] = now
+            _save(base, d)
+    first = before is None
+    if not {"change": not first and before != now, "works": ok and (first or not before["ok"]), "fails": not ok and (first or before["ok"]), "always": True}[e["tell"]]:
+        return
+    text = f"**Check: {e['what']}**\n\n{'It works' if ok else 'It FAILED'}. The command said:\n```\n{said[-1500:] or '(nothing)'}\n```"
+    if e.get("then"):
+        try:
+            text += "\n\n" + work(f"{MARK}{e['id']}-{int(time.time())}", order({**e, "what": f"{e['then']}\n\nThis check led to it: {e['command']}\nIt {'works' if ok else 'failed'} and said:\n{said[-4000:]}"}))
+        except Exception as exc:
+            text += f"\n\nWhat should follow did not work: {str(exc)[:300] or type(exc).__name__}"
+    tell(base, e.get("chat") or "", text, e["what"][:60])
+
+
 def ring(base, e: dict, work) -> None:
     """One timer whose time has come. work(chat, message) -> text runs the message in a chat of its own."""
     late = f"(This was due {e['late']} minutes ago; the app was not running or was busy.)\n\n" if e.get("late") else ""
+    if e["do"] == "check":
+        return check(base, e, work)
     if e["do"] == "remind":
         return tell(base, e.get("chat") or "", f"{late}Reminder: {e['what']}", "Reminder")
     try:
@@ -333,6 +369,9 @@ def loop(app, work, ready, every: float = 10) -> None:
         time.sleep(every)
         try:
             for e in sorted(due(app.base), key=lambda e: e["do"] != "remind"):      # a reminder never waits for work
+                if e["do"] == "check" and not e.get("then"):      # nobody has to wait for it
+                    threading.Thread(target=ring, args=(app.base, e, work), daemon=True).start()
+                    continue
                 app.ringing = True
                 if e["do"] == "work":
                     ready()
