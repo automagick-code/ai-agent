@@ -3,7 +3,7 @@ import json
 import unittest
 from unittest import mock
 
-from core import planner
+from core import appdb, planner, projects
 from tests import test_stack_chat as base
 
 WISH = "look what is in the folder, then write a small report about it, and then make a plan for later"
@@ -53,6 +53,16 @@ class PlannerInTheChat(base.Chat):
         self.assertIn("also name the biggest file", self.asked[before])
         self.assertTrue(any("Step 1.2 is finished" in a for a in self.asked[before:]))
         self.assertEqual(sum("THE PLAN AS IT STANDS" not in a for a in self.asked), 1)      # one plan, not two
+
+    def test_a_test_run_is_no_work_on_the_agent(self):
+        appdb.open_db(self.app.base)
+        projects.find_or_make("agent", str(self.root))
+        work = self.root / "trials" / "work"
+        (work / "shop").mkdir(parents=True)
+        self.assertEqual(projects.of_path(self.root / "a.py")["name"], "agent")
+        self.assertIsNone(projects.of_path(work / "x.py"))
+        projects.find_or_make("shop", str(work / "shop"))
+        self.assertEqual(projects.of_path(work / "shop" / "x.py")["name"], "shop")
 
     def test_what_needs_no_plan(self):
         self.say("what is the capital of peru, and what is its plan for the river?", "Lima.")

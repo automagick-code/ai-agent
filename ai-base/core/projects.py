@@ -102,6 +102,7 @@ def of_path(path) -> dict | None:
     """The project whose folder this path is in; the innermost one when folders lie in each other."""
     path = Path(path)
     fit = [p for p in listing() if p["root_path"] and (path == Path(p["root_path"]) or Path(p["root_path"]) in path.parents)]
+    fit = [p for p in fit if not (Path(p["root_path"]) / "trials" / "work" in (path, *path.parents))]      # a test run lies in the agent's folder, but it is no work on the agent: its tests ran twice for 4 minutes (12-25)
     return max(fit, key=lambda p: len(p["root_path"]), default=None)
 
 
