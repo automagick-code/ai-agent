@@ -142,6 +142,8 @@ def ways_side_by_side(port: int, names: list, out: Path, stop, use: dict, times:
             answer = {"think": notes}
         except (OSError, ValueError, KeyError) as exc:
             answer, plan = {"think": f"NO ANSWER {type(exc).__name__}: {exc}"}, None
+        if stop():
+            return                                    # what was cut off by Stop says nothing about the way
         with lock:
             for way in [w for w in ways if w == call or call == "free" and w.startswith("free")]:
                 rows = plan_ways.lines(way, plan) if plan else ["NO ANSWER"]
