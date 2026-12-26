@@ -85,6 +85,7 @@ GROUPS = [
         _c("input.way", "How it works in other programs", "What counts when you say nothing about it. In a message you can always say \"with the mouse and keyboard\", \"like a human\" or \"without the mouse\"; that counts for the chat. "
            "The fastest: buttons are pressed and boxes filled through Windows itself, the mouse only where that does not work. Like a human: slow enough to watch along, and for old programs that can not keep up.", "any",
            ("any", "The fastest that works"), ("hands", "Mouse and keyboard only"), ("human", "Mouse and keyboard, like a human")),
+        _n("input.quiet", "Pause while you use the PC", "When you touch the mouse or the keyboard, the model stops using them and goes on this long after your last input. Holding Esc stops it for good.", 15, 2, 600, "seconds"),
     ]),
     ("mcp", "MCP servers", [
         _n("mcp.seconds", "Time limit of a call", "How long a tool of an MCP server (tools made by others, tab MCP) may be silent. A server and a single tool can have their own limit there. "

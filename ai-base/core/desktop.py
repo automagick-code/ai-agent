@@ -123,7 +123,10 @@ class Desktop:
     # ---------- mouse and keys ----------
     def _send(self, *inputs) -> None:
         many = (_Input * len(inputs))(*inputs)
-        if self.u.SendInput(len(inputs), ctypes.byref(many), ctypes.sizeof(_Input)) != len(inputs):
+        self.idle()                                   # what he did until now is noted before our own input covers it
+        sent = self.u.SendInput(len(inputs), ctypes.byref(many), ctypes.sizeof(_Input))
+        self.own = self._now()
+        if sent != len(inputs):
             raise ValueError("Windows did not take the input: the window in front runs as administrator, or Windows shows a security question. Only the user can work there.")
 
     def cursor(self) -> tuple[int, int]:
@@ -134,7 +137,9 @@ class Desktop:
 
     def move(self, x: int, y: int) -> None:
         self.real()
+        self.idle()
         self.u.SetCursorPos(int(x), int(y))
+        self.own = self._now()
 
     def button(self, name: str, down: bool) -> None:
         self._send(_Input(0, _Union(mi=_Mouse(0, 0, 0, BUTTONS[name][0 if down else 1], 0, None))))
@@ -152,6 +157,24 @@ class Desktop:
         for n in range(0, len(data), 2):
             unit = int.from_bytes(data[n:n + 2], "little")
             self._send(_Input(1, _Union(ki=_Key(0, unit, 4, 0, None))), _Input(1, _Union(ki=_Key(0, unit, 6, 0, None))))
+
+    own = his = None                                  # when this app, and when anybody else, last touched mouse or keyboard (milliseconds of Windows' clock)
+
+    def _now(self) -> int:
+        return ctypes.windll.kernel32.GetTickCount() & 0xFFFFFFFF
+
+    def _last(self) -> int:
+        info = (ctypes.c_uint32 * 2)(8, 0)
+        self.u.GetLastInputInfo(ctypes.byref(info))
+        return info[1]
+
+    def idle(self) -> float:
+        """Seconds since somebody ELSE than this app used mouse or keyboard. Windows only knows the last input of all; what comes later than our own is not ours."""
+        last, now = self._last(), self._now()
+        ours = self.own is not None and ((last - self.own) & 0xFFFFFFFF) - (1 << 32 if (last - self.own) & 0x80000000 else 0) <= 40
+        if not ours:
+            self.his = last
+        return 1e9 if self.his is None else ((now - self.his) & 0xFFFFFFFF) / 1000
 
     def escape(self) -> bool:
         """Does the user hold Esc?"""

@@ -116,18 +116,70 @@ class HandsTest(unittest.TestCase):
         self.h.do({"op": "look", "window": "notes"})
         self.d.esc = True
         self.assertRaises(hands.Stopped, self.h.do, {"op": "click", "on": "Save"})
-        self.d.esc, real = False, self.d.move
-        self.d.move = lambda x, y: real(x, y) if self.d.moves < 3 else None
+        self.d.esc = False
+
+    def his(self, *times):
+        """His inputs: seconds since the last one, one value for each question of the app; then quiet for ever."""
+        left, slept = list(times), []
+        self.d.idle = lambda: left.pop(0) if left else 1e9
+        return hands.Hands(self.d, "c", sleep=slept.append), slept
+
+    def test_it_waits_until_he_is_quiet(self):
+        h, slept = self.his(3, 4, 5, 1, 14.5)                     # he types, then stops
+        said = h.do({"op": "click", "window": "notes", "x": 480, "y": 380})
+        self.assertIn("It waited", said)
+        self.assertGreater(sum(slept), 4)
+        self.assertEqual(len(self.d.log), 2)
+
+    def test_he_comes_in_between_and_the_click_is_done_once(self):
+        h, _ = self.his(99, 99, 99, 0, 0, 14)                     # quiet, then he touches something while the mouse is on its way
+        self.assertIn("Click", h.do({"op": "click", "window": "notes", "x": 480, "y": 380}))
+        self.assertEqual(self.d.log, [("left", True, (480, 380)), ("left", False, (480, 380))])
+
+    def test_he_moves_the_mouse(self):
         cursor, n = self.d.cursor, [0]
 
         def moved():
             n[0] += 1
-            return (999, n[0]) if n[0] > 6 else cursor()
+            return (999, n[0]) if 6 < n[0] < 12 else cursor()
         self.d.cursor = moved
+        slept = []
+        said = hands.Hands(self.d, "c", sleep=slept.append).do({"op": "click", "window": "notes", "x": 480, "y": 380})
+        self.assertIn("It waited", said)
+        self.assertGreaterEqual(sum(slept), 15)
+        self.assertEqual(len(self.d.log), 2)
+
+    def test_half_a_text_is_not_typed_twice(self):
+        h, _ = self.his(*[99] * 4, 0, 0, 14)
+        said = h.do({"op": "type", "window": "notes", "text": "abcdefghijklmnopqrstuvwxyz"})
+        self.assertIn("PAUSED in the middle", said)
+        typed = [x for x in self.d.log if isinstance(x, str)]
+        self.assertTrue(0 < len(typed) < 26)
+        self.assertIn(f"{len(typed)} clicks or keys", said)
+
+    def test_he_never_stops_and_esc(self):
+        self.d.idle = lambda: 0
         with self.assertRaises(hands.Stopped) as e:
-            hands.Hands(self.d, "c", sleep=lambda s: None).do({"op": "click", "x": 480, "y": 380})
-        self.assertIn("moved the mouse", str(e.exception))
+            hands.Hands(self.d, "c", sleep=lambda s: None).do({"op": "key", "window": "notes", "keys": "enter"})
+        self.assertIn("half an hour", str(e.exception))
+        self.d.esc = True
+        with self.assertRaises(hands.Stopped):
+            hands.Hands(self.d, "c", sleep=lambda s: None).do({"op": "key", "window": "notes", "keys": "enter"})
         self.assertEqual(self.d.log, [])
+
+    def test_whose_input_it_was(self):
+        d = desktop.Desktop.__new__(desktop.Desktop)
+        clock = {"now": 5000, "last": 4000}
+        d._now, d._last = lambda: clock["now"], lambda: clock["last"]
+        self.assertEqual(d.idle(), 1.0)                             # his, a second ago
+        d.own = 6000
+        clock.update(now=6500, last=6010)                           # ours
+        self.assertEqual(d.idle(), 2.5)                             # his last one is still that of 4000
+        clock.update(now=9000, last=8900)
+        self.assertEqual(d.idle(), 0.1)
+        d.own, d.his = 0xFFFFFFF0, None                             # the clock of Windows begins again after 49 days
+        clock.update(now=2000, last=1000)
+        self.assertEqual(d.idle(), 1.0)
 
     def test_typing_stops_when_another_window_comes(self):
         self.h.do({"op": "look", "window": "notes"})

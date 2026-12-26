@@ -1,6 +1,6 @@
 """The tool "computer": the model works in any Windows program with mouse and keyboard. Windows itself stands in core/desktop.py.
 Controls come first (Windows names them, each gets a number), a place on the screen second. A picture is looked at by one question beside the chat, so no picture ever fills the chat.
-The user always wins: when he moves the mouse or holds Esc, everything stops. Password boxes and this app's own window are never touched."""
+The user always wins: when he touches mouse or keyboard it waits until he has been quiet for a while and then goes on (his word, 12-25 16:20); when he holds Esc, everything stops. Password boxes and this app's own window are never touched."""
 from __future__ import annotations
 
 import base64
@@ -9,6 +9,8 @@ import random
 import re
 import time
 import urllib.request
+
+from . import live
 
 OWN = re.compile(r"^Local Agent\b")
 DULL = {"Pane", "Group", "Custom", "Thumb", "Separator", "ScrollBar", "TitleBar", "Window", "Image"}
@@ -50,8 +52,17 @@ def look_at(png: bytes, question: str) -> dict:
         return json.loads(json.loads(r.read())["choices"][0]["message"]["content"])
 
 
+class Paused(Exception):
+    """He used his PC in the middle of an action."""
+
+
+QUIET, LONGEST = 15, 1800                             # seconds without his input before it goes on; so long it waits for that at most
+TOUCH = {"focus", "look", "see", "click", "double", "right", "drag", "scroll", "type", "key"}      # these bring a window to the front or use mouse and keyboard
+
+
 class Hands:
-    def __init__(self, desk, chat: str = "", sleep=time.sleep, eyes=look_at, way: str = "hands") -> None:
+    def __init__(self, desk, chat: str = "", sleep=time.sleep, eyes=look_at, way: str = "hands", quiet: float = QUIET) -> None:
+        self.quiet, self.sent = quiet, 0              # sent: clicks and keys of this action that are out already
         self.d, self.chat, self.sleep, self.eyes, self.at = desk, chat, sleep, eyes, None
         self.way = _way.get(chat) or (way if way in WAYS else "any")
 
@@ -59,8 +70,29 @@ class Hands:
     def free(self) -> None:
         if self.d.escape():
             raise Stopped("STOPPED: the user holds Esc. Do nothing more on the screen; ask him how to go on.")
-        if self.at and self.d.cursor() != self.at:
-            raise Stopped("STOPPED: the user moved the mouse himself, so he needs his PC. Do nothing more on the screen; ask him how to go on.")
+        if self.at and self.d.cursor() != self.at or self.idle() < self.quiet:
+            raise Paused()
+
+    def idle(self) -> float:
+        asked = getattr(self.d, "idle", None)
+        return asked() if asked else 1e9
+
+    def wait(self) -> float:
+        """Until he has not touched mouse and keyboard for a while."""
+        waited, place = 0.0, self.d.cursor()
+        still = self.quiet if self.at and place != self.at else 0.0      # he moved the mouse: from now on
+        self.at = None
+        while (left := max(still, self.quiet - self.idle())) > 0:
+            if waited >= LONGEST:
+                raise Stopped("STOPPED: the user has been working at his PC for half an hour. Do nothing more on the screen; tell him how far it is.")
+            live.say(f"Waiting: you are using the PC. It goes on {self.quiet:.0f} seconds after your last input")
+            self.sleep(min(left, 1))
+            waited, still = waited + min(left, 1), max(0.0, still - 1)
+            if live.stopped() or self.d.escape():
+                raise Stopped("STOPPED: the user stopped it. Do nothing more on the screen; ask him how to go on.")
+            if (now := self.d.cursor()) != place:
+                place, still = now, self.quiet
+        return waited
 
     def go(self, x: int, y: int) -> None:
         """There in small steps: some programs miss a pointer that jumps."""
@@ -162,7 +194,20 @@ class Hands:
         run = getattr(self, f"op_{op}", None)
         if not run:
             raise ValueError("op is one of: " + ", ".join(n[3:] for n in dir(self) if n.startswith("op_")))
-        return run(args)
+        if op not in TOUCH:
+            return run(args)
+        waited, self.sent = self.wait() if self.way != "any" or op not in ("click", "type") else 0.0, 0
+        for _ in range(20):
+            try:
+                said = run(args)
+                return said + (f" (It waited {waited:.0f} seconds, the user was using his PC. Things may stand elsewhere now.)" if waited else "")
+            except Paused:
+                began = self.sent
+                waited += self.wait()
+                if began:                             # half of it is out: done once more it would be there twice
+                    return (f"PAUSED in the middle: the user used his PC, it waited {waited:.0f} seconds. {began} clicks or keys of this action were out already. He is quiet now. "
+                            "Look at the window first (op look), then do only what is still missing.")
+        raise Stopped("STOPPED: the user used his PC again and again in between. Ask him how to go on.")
 
     def op_windows(self, args: dict) -> str:
         front = self.d.active()
@@ -205,12 +250,14 @@ class Hands:
             c = self.control(w, args["on"])
             if self.direct(w, c):
                 return self.after(f"Pressed {c['type']} {c['name'] or c['value']!r} in {w['title'][:60]!r} directly, without the mouse.")
+        self.free()                                   # he may be working in another window while a button was tried without the mouse
         self.front(w)
         x, y, name = self.spot(w, args)
         self.go(x, y)
         if OWN.match(self.d.title(self.d.under(x, y))):
             raise ValueError("This app's own window lies over that place. Move one of the two first.")
         for _ in range(times):
+            self.sent += 1
             self.d.button(button, True)
             self.sleep(.04)
             self.d.button(button, False)
@@ -232,6 +279,7 @@ class Hands:
         x, y, name = self.spot(w, args)
         a, b, there = self.spot(w, args, "to_x", "to_y", "to")
         self.go(x, y)
+        self.sent += 1
         self.d.button("left", True)
         try:
             self.sleep(.1)
@@ -251,6 +299,7 @@ class Hands:
             self.go((r[0] + r[2]) // 2, (r[1] + r[3]) // 2)
         steps = max(-30, min(30, int(args.get("amount") or -3)))
         for _ in range(abs(steps)):
+            self.sent += 1
             self.d.wheel(1 if steps > 0 else -1)
             self.sleep(.03)
             self.free()
@@ -268,7 +317,9 @@ class Hands:
             if not c.get("value") and c["type"] in ("Edit", "ComboBox", "Document") and self.direct(box, c, text):
                 return self.after(f"Filled {len(text)} characters into {c['type']} {c['name']!r} directly, without the keyboard.")
             self.click(args)
+            self.sent = 0                             # the click may be done once more, the letters not
         w = self.window(args.get("window"))
+        self.free()
         self.front(w)
         done = self.write(text, w["id"], args.get("slow") is True or self.way == "human")
         return self.after(f"Typed {done} characters.")
@@ -281,6 +332,7 @@ class Hands:
                 self.free()
                 if self.d.active() != id_:
                     raise Stopped(f"STOPPED after {n} characters: another window came to the front ({self.d.title(self.d.active())[:80]!r}).")
+            self.sent += 1
             if c in "\n\t":
                 code = 13 if c == "\n" else 9
                 self.d.key(code, True)
@@ -304,6 +356,7 @@ class Hands:
             if {91, 76} <= set(codes) or {17, 18, 46} <= set(codes):
                 raise ValueError("That locks the PC; only the user does this.")
             self.free()
+            self.sent += 1
             for code in codes:
                 self.d.key(code, True)
             for code in reversed(codes):
@@ -336,9 +389,9 @@ class Hands:
 _desk = None
 
 
-def tool(args: dict, chat: str = "", way: str = "any") -> str:
+def tool(args: dict, chat: str = "", way: str = "any", quiet: float = QUIET) -> str:
     global _desk
     if _desk is None:
         from .desktop import Desktop
         _desk = Desktop()
-    return Hands(_desk, chat, way=way).do(args)
+    return Hands(_desk, chat, way=way, quiet=quiet).do(args)
