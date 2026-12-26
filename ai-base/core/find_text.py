@@ -135,8 +135,9 @@ def find(root, what: str, where: str = "", allowed=lambda path: not places_.secr
     root = Path(root).resolve()
     start = (Path(where) if Path(where).is_absolute() else root / where) if where else root
     note = ""
-    if start.exists() and not start.resolve().is_relative_to(root):
-        raise ValueError("That is outside of the project. For a file elsewhere: read_file.")
+    outside = start.exists() and not start.resolve().is_relative_to(root)
+    if outside and (not Path(where).is_absolute() or start.resolve() in (Path(start.anchor), Path.home()) or start.resolve() in Path.home().parents):
+        raise ValueError("That is outside of the project. For a file elsewhere: its full path, or the one folder it is in.")
     start = start.resolve()
     if not start.exists():
         note, start = f"[there is no {where}, so the whole project was searched]\n", root
@@ -147,7 +148,7 @@ def find(root, what: str, where: str = "", allowed=lambda path: not places_.secr
 
     def name(p: Path) -> str:
         try:
-            return p.relative_to(root).as_posix()
+            return p.relative_to(root).as_posix() if p.is_relative_to(root) else p.as_posix()
         except ValueError:
             return str(p)
     out, room = [], most

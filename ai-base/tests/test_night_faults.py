@@ -38,6 +38,28 @@ class Python(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertNotIn("desk_start", said)
 
+    def test_a_program_that_asks_gets_its_answers(self):
+        import base64
+        import os
+        from unittest import mock
+        from core import desk_run
+        (self.root / "ask.py").write_text("print('hello ' + input('name? ') + input())\n")
+        ran = {}
+
+        def execute(name, args):
+            ran.update(args)
+            return "ok"
+        desk = desk_run.Desk(self.root, execute, lambda *a: None, yes=lambda q: True, windows=True)
+        desk.call("run", {"what": "python file", "target": "ask.py", "typed": ["Tom", "!"]})
+        with mock.patch.dict(os.environ, AGENT_TYPED=ran["env"]["AGENT_TYPED"]):
+            self.assertEqual(self.start("ask.py"), (0, "name? hello Tom!\n"))
+            code = base64.b64encode(b'["python", "ask.py"]').decode()
+            self.assertEqual(self.start("--args", code), (0, "name? hello Tom!\n"))
+        desk.call("run", {"what": "command", "target": "powershell -", "typed": ["del x"]})
+        self.assertNotIn("AGENT_TYPED", ran["env"])
+        why = desk_sort.look("python ask.py", "exit code 1 [powershell]\nTraceback (most recent call last):\n  File \"ask.py\", line 1, in <module>\nEOFError: EOF when reading a line", self.root, self.root)
+        self.assertIn("typed", why.why)
+
     def test_it_is_started_that_way(self):
         self.assertIn('desk_start.py" -c "import shop"', desk_build.portable('cd C:\\x; if ($?) { python -c "import shop" }'))
         self.assertIn('desk_start.py" -m unittest', desk_build.portable("python -m unittest"))
@@ -205,6 +227,17 @@ class Switches(Base):
         good.write_bytes(b"PK\x03\x04rest"), bad.write_bytes(b"\x1f\x8b\x08\x00rest")
         self.assertEqual(runner._untrue([str(good), str(self.root / "gone.zip"), str(self.put("c.txt"))]), "")
         self.assertIn("inside it is a .gz", runner._untrue([str(good), str(bad)]))
+
+    def test_find_in_a_folder_he_named(self):
+        from core import find_text
+        self.put("far/a.txt", "a night long")
+        (self.root / "near").mkdir()
+        self.assertIn("night", find_text.find(self.root / "near", "night", str(self.root / "far")))
+        self.assertRaises(ValueError, find_text.find, self.root / "near", "night", "../far")
+
+    def test_a_question_that_rests_on_a_mistake(self):
+        from core import roles
+        self.assertIn("Never make the facts fit the question", Path(roles.__file__).read_text(encoding="utf-8"))
 
     def test_libraries_are_his_to_say(self):
         from core import agent_tools

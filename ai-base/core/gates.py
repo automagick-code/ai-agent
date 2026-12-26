@@ -7,6 +7,7 @@ import re
 INSTALL = re.compile(r"\b(?:winget(?:\.exe)?\s+install|choco\s+install|scoop\s+install|pip3?\s+install|npm\s+(?:install|i)\s+(?:-g|--global))\s+(.+?)(?:[;&|\n]|$)", re.I)
 CODE = re.compile(r"\.(?:py|js|ts|cs|ps1|bat|c|cpp|java|go|rs)$", re.I)
 MAKES = re.compile(r"\b(?:write|make|build|create|program|code|want|need|plan)\w*\b[^.!?]{0,60}\b(?:program|script|app|game|tool|web ?page|bot)\b|\bnew project\b", re.I)
+KNOWN = re.compile(r"\b(?:convert|render|compress|resiz|merg|encod|decod|decompil|disassembl|transcri|ocr|download|cut (?:a |the )?(?:film|video|sound)|take \w+ apart|back ?up)\w*", re.I)      # what finished programs do well. Elsewhere this gate was wrong nine times of nine (12-26)
 MOVES = re.compile(r"\b(?:move-item|copy-item|rename-item|new-item|robocopy|move|copy|ren)\b", re.I)
 LONG = 25                                             # lines: shorter ones are a quick look, not a program
 LOOKED = re.compile(r"\bwhere(?:\.exe)?\s|get-command|gcm\s|winget\s+(?:search|list)", re.I)
@@ -53,7 +54,7 @@ class Gates:
         text = str(args.get("content") or "")
         moves = re.search(r"\.(?:ps1|bat|cmd)$", str(args.get("path") or ""), re.I) and MOVES.search(text)      # a few lines that move his files are the work itself (12-26)
         moves = moves or MAKES.search(self.wish) or re.search(r"\bshutil\.|\bos\.(?:rename|replace)\b|\.rename\(", text)      # he asked for a program, or it moves his files
-        if not moves and name == "write_file" and CODE.search(str(args.get("path") or "")) and text.count("\n") >= LONG and card not in ("coding", "workflow") and not self.looked and ("own", "") not in self.told:
+        if not moves and (not self.wish or KNOWN.search(self.wish)) and name == "write_file" and CODE.search(str(args.get("path") or "")) and text.count("\n") >= LONG and card not in ("coding", "workflow") and not self.looked and ("own", "") not in self.told:
             self.told.add(("own", ""))
             return ("NOT WRITTEN: this step is not about making a program, and nobody has looked yet whether there is one that does this. First look: on this PC, then on the web how it is usually done and with which program. "
                     "There is one: use it, or need_first to get it. There is none: say so and write it again.")

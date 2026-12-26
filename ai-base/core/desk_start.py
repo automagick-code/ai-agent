@@ -2,6 +2,7 @@
 desk_start.py FILE args.. | desk_start.py -m MODULE args.. | desk_start.py --args BASE64 (a list as JSON: started exactly like that, for words PowerShell 5 would break: quotes, empty ones).
 Its own lines do not stand in an error. Runs alone: imports nothing of the app."""
 import base64
+import io
 import json
 import os
 import re
@@ -15,12 +16,21 @@ import traceback
 def exact(code):
     words = json.loads(base64.b64decode(code).decode("utf-8"))
     first = sys.executable if words[0].lower() in ("python", "python3", "py") else shutil.which(words[0]) or words[0]
-    return subprocess.run([first, *words[1:]], stdin=subprocess.DEVNULL).returncode
+    text = typed()
+    return subprocess.run([first, *words[1:]], **({"input": text} if text else {"stdin": subprocess.DEVNULL})).returncode
+
+
+def typed():
+    """What the model types into a program that asks (the tool run, "typed")."""
+    return base64.b64decode(os.environ.pop("AGENT_TYPED", ""))
 
 
 def main():
     if sys.argv[1] == "--args":
         return exact(sys.argv[2])
+    text = typed()
+    if text:
+        sys.stdin = io.TextIOWrapper(io.BytesIO(text), encoding="utf-8")
     more = [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]
     if sys.argv[1] == "-c":                       # code in the command: every normal Python finds the files of the folder it stands in
         code, sys.argv = sys.argv[2], ["-c", *sys.argv[3:]]

@@ -241,6 +241,8 @@ def _trace(at, text: str, output) -> Why | None:
         return _module(at, m[1] if m else "", own[-1] if own else "", said)
     if name == "ImportError" and "attempted relative import" in said:
         return Why(COMMAND, "this file belongs to a package: it starts with python -m PACKAGE.NAME from the folder above", "relative", at.script)
+    if name == "EOFError" and "reading a line" in said:
+        return Why(PROGRAM, "it asks for something to be typed, and nothing (more) came. Give the answers as typed: [\"first line\", \"second line\"], with what \"python file\"; in a test, replace input by a function that gives the answers")
     if not own and name == "ImportError" and "Start directory is not importable" in said:
         return Why(COMMAND, "there is no such folder with tests here", "no tests", (re.search(r"importable: '([^']+)'", said) or ["", ""])[1])
     if name == "FileNotFoundError" and own:

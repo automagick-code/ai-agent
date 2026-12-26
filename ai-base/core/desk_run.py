@@ -2,6 +2,7 @@
 desk_build.py builds, desk_sort.py says why it failed, desk_fix.py mends, learn.py keeps what helped, desk_say.py makes the answer short, desk_card.py gets to know programs nobody has used here yet. Every command, also a mended one, goes through the gate first."""
 from __future__ import annotations
 
+import base64
 import json
 import re
 import time
@@ -25,6 +26,7 @@ SPEC = {"type": "function", "function": {"name": "run", "description": "Runs som
         "what \"program\": starts a program of the project (target: its file, leave it out for the main one; args: its arguments, one entry each, no quotes around them). what \"python file\": one Python file, the same way. what \"command\": a command line of your own as target. "
         "The answer says WORKED or FAILED, the real command, and what matters of the output.",
         "parameters": {"type": "object", "required": ["what"], "properties": {"what": {"type": "string", "enum": list(build.KINDS)}, "target": {"type": "string"}, "args": {"type": "array", "items": {"type": "string"}},
+                                                                              "typed": {"type": "array", "items": {"type": "string"}, "description": "For a program that asks: what is typed into it, one entry for each line."},
                                                                               "seconds": {"type": "integer", "description": "How long it may take. Say more for long work (an analysis, a big build), or let it run in the background and look at it later."}}}}}
 
 
@@ -76,6 +78,7 @@ class Desk:
         yes may also answer with a text: why it did not run. strict: he sits there and his switches count to the letter (the real chat): "Think twice" goes back to the model, a no to a mended command ends the mending, his time limits hold. learn: tool cards for programs it does not know; False for commands whose answer the worker never sees."""
         self.root, self.execute, self.gate, self.yes, self.ask, self.runner, self.left, self.log, self.windows = Path(root).resolve(), execute, gate, yes, ask, runner, left, log, windows
         self._project = project if project is not None else getattr(runner, "project", None)
+        self.typed = ""
         self.strict, self.more = strict, {}           # more: what the model gave besides the command (env, path, background, why)
         self.cards = desk_card.Cards(self) if learn else None
         self.outputs, self.fixed = [], []             # every whole output; [(wrong command, folder, the mended one)] of this desk
@@ -90,6 +93,8 @@ class Desk:
         if not isinstance(args, dict):
             return self._no("the arguments are no JSON object")
         self.more = {k: args[k] for k in (("env", "path", "background", "why") if name == "run_command" else ("why",)) if args.get(k)} if self.strict else {}
+        lines = args.get("typed") if name != "run_command" and str(args.get("what") or "").strip().lower() in ("program", "python", "python file", "file", "script") else None      # never into a command line: a shell would run it, past the gate
+        self.typed = base64.b64encode(("\n".join(map(str, lines if isinstance(lines, list) else [lines])) + "\n").encode()).decode() if lines else ""
         if name == "run_command":
             return self.run("command", args.get("command"), (), args.get("seconds"), args.get("cwd"))
         return self.run(args.get("what"), args.get("target"), args.get("args"), args.get("seconds"))
@@ -166,7 +171,7 @@ class Desk:
     def _go(self, built, seconds: int) -> tuple[bool, str]:
         """Runs what was allowed."""
         env = self.more.get("env")
-        args = {**self.more, "command": build.real(built, self.windows), "cwd": str(built.cwd), "env": {"PYTHONDONTWRITEBYTECODE": "1", **(env if isinstance(env, dict) else {})}, "seconds": max(1, min(seconds, int(self.left()) + 1))}
+        args = {**self.more, "command": build.real(built, self.windows), "cwd": str(built.cwd), "env": {"PYTHONDONTWRITEBYTECODE": "1", **(env if isinstance(env, dict) else {}), **({"AGENT_TYPED": self.typed} if self.typed and built.words else {})}, "seconds": max(1, min(seconds, int(self.left()) + 1))}
         opt = getattr(self.runner, "opt", None)
         if opt is not None:
             self.runner.opt = _Wide(opt, built.words is not None)

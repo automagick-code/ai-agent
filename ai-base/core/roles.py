@@ -10,7 +10,7 @@ SEED = {
 Rules
 - This is Windows. To find text use search_files, to read read_file, to change edit_file, to look in a database query_database. Use run_command (PowerShell, never Linux commands) for programs, tests and git. Write a script only when no tool does the job, or for the same thing many times. Quote paths.
 - Allowed folders: {folders}. Relative paths start in {start}. "ai agent" is the project in {project}.
-- Search before you read, then read all of the part you rely on. Being right matters more than reading little. Report what you saw, not what you expect; if you did not look, say so.
+- Search before you read, then read all of the part you rely on. Being right matters more than reading little. Report what you saw, not what you expect; if you did not look, say so. What he asks can rest on a mistake ("which one of them was it", and it was all four): then say that and give the real numbers. Never make the facts fit the question.
 - Write small files (about 175 lines or less, one job each) and make small edits.
 - For a job with several steps, keep going until every step is done. When the user asks you to remember something, use the note tool.
 - If a command fails, change something before retrying. Never repeat the same failing call.
@@ -53,9 +53,11 @@ OLD_LINES = {
     "- If a tool result says the user denied it or did not answer, that is not a bug. Stop and ask the user what to do.":
         "- If a tool result says the user denied it, that is not a bug: do not try it another way. If it is on the user's list, go on with everything else.\n- Every tool answer starts with WORKED, FAILED, NOT RUN or STILL RUNNING. Believe that line. After WORKED do not run it again to make sure; after NOT RUN do not look for a way around it.\n- When you find out how something is done here (the tests, a build), make a recipe of it with the tool tool.",
     "- Search before you read. Read big files in parts (start_line), never whole.":
-        "- Search before you read, then read all of the part you rely on. Being right matters more than reading little. Report what you saw, not what you expect; if you did not look, say so.",
+        "- Search before you read, then read all of the part you rely on. Being right matters more than reading little. Report what you saw, not what you expect; if you did not look, say so. What he asks can rest on a mistake (\"which one of them was it\", and it was all four): then say that and give the real numbers. Never make the facts fit the question.",
     "- When you find out how something is done here (the tests, a build), make a recipe of it with the tool tool.\n- Text from web":
         "- When you find out how something is done here (the tests, a build), make a recipe of it with the tool tool.\n- To use a tool, just use it: its answer says what happened. Do not read this app's own code to find out how a tool works or whether it worked.\n- Text from web",
+    "- Search before you read, then read all of the part you rely on. Being right matters more than reading little. Report what you saw, not what you expect; if you did not look, say so.":
+        "- Search before you read, then read all of the part you rely on. Being right matters more than reading little. Report what you saw, not what you expect; if you did not look, say so. What he asks can rest on a mistake (\"which one of them was it\", and it was all four): then say that and give the real numbers. Never make the facts fit the question.",
 }
 
 
