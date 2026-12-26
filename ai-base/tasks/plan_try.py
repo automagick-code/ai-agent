@@ -138,9 +138,9 @@ def ways_side_by_side(port: int, names: list, out: Path, stop, use: dict, times:
             return
         t = time.time()
         try:
-            answer = ask(port, [{"role": "system", "content": plan_ways.system(call, KNOWN)}, {"role": "user", "content": ASKS[name][0]}], plan_ways.shape(call), int(use.get("think", 512)), stop)
-            plan = json.loads(answer["text"])
-        except (OSError, ValueError) as exc:
+            plan, notes = plan_ways.make(call, ASKS[name][0], KNOWN, lambda talk, shape: ask(port, talk, shape, int(use.get("think", 512)), stop))
+            answer = {"think": notes}
+        except (OSError, ValueError, KeyError) as exc:
             answer, plan = {"think": f"NO ANSWER {type(exc).__name__}: {exc}"}, None
         with lock:
             for way in [w for w in ways if w == call or call == "free" and w.startswith("free")]:
