@@ -3,7 +3,7 @@ Today a project is a name and a folder with notes, a project sheet and what was 
 
 ## The folder
 - (he) A folder for projects that the agent may use by default, or the app takes care of it.
-- (he, 12-25 19:39) Real projects and their files stand OUTSIDE of the agent's folder: `C:\Users\Ghost\AgentWork\<name>\`, full access without asking inside it. An existing folder elsewhere can be chosen instead. Test runs: `ai-agent/trials/work/<name>/`.
+- (he, 12-25 19:39) Real projects and their files stand OUTSIDE of the agent's folder: `C:\Users\Ghost\AI-Projects\<name>\`, full access without asking inside it. An existing folder elsewhere can be chosen instead. Test runs: `ai-agent/trials/work/<name>/`.
 - In it: `plan.md` (the plan as readable text, written by the app), `notes/`, `research/`, `work/`. The plan itself is kept by the app; the file is a copy to read. Chats and thinking never stand there, they are in `AgentChats` (`core/home.py`).
 
 ## Across chats

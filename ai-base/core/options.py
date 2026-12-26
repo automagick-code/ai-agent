@@ -96,7 +96,7 @@ GROUPS = [
     ]),
     ("keep", "Copies and undo", [
         _b("keep.trial", "Test run", "For trying things out: jobs work in the agent's folder (trials/work), and a copy of the chat, the thinking and the plan goes to trials/runs, to be looked at later. "
-           "Off: a real run. Its files go to the folder AgentWork in your user folder, the chat to AgentChats, and nothing of it is written in the agent's folder.", False),
+           "Off: a real run. Its files go to the folder AI-Projects in your user folder, the chat to AgentChats, and nothing of it is written in the agent's folder.", False),
         _b("keep.watch", "Check files before and after commands", "The app looks at the folder before and after each command of the model, so what the command changed or deleted can be undone. What you change yourself is not recorded.", True),
         _c("keep.delete", "Deleted files go to", "App's trash: the tab Trash here, with a button to put things back. Recycle Bin: the one of Windows.", "trash",
            ("trash", "App's trash"), ("bin", "Recycle Bin")),

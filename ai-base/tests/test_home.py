@@ -33,6 +33,20 @@ class Home(unittest.TestCase):
         chatstore.save(self.base, [{"id": 1}])
         self.assertEqual(json.loads((self.top / "AgentChats" / "chats.json").read_text()), [{"id": 1}])
 
+    def test_the_old_name_goes_and_a_project_gets_its_folder(self):
+        home.settle(self.base, self.top)
+        file = self.base / "config" / "home.json"
+        (self.top / "AI-Projects").rename(self.top / "AgentWork")
+        (self.top / "AgentWork" / "hello.txt").write_text("hello")
+        file.write_text(json.dumps({**json.loads(file.read_text()), "work": str(self.top / "AgentWork")}))
+        home._seen.clear()
+        self.assertIn("AI-Projects", home.settle(self.base, self.top))
+        self.assertTrue((self.top / "AI-Projects" / "hello.txt").is_file())
+        self.assertFalse((self.top / "AgentWork").exists())
+        self.assertEqual(home.settle(self.base, self.top), "")
+        self.assertEqual(home.project(self.base, "Take programs apart!"), self.top / "AI-Projects" / "Take-programs-apart")
+        self.assertEqual(home.project(self.base, "x", True), self.base.parent / "trials" / "work" / "x")
+
     def test_all_or_nothing(self):
         (self.top / "AgentChats").mkdir()
         (self.top / "AgentChats" / "transcripts").mkdir()
@@ -51,7 +65,7 @@ class Home(unittest.TestCase):
         for trial in (False, True):
             app = SimpleNamespace(base=self.base, settings=Settings(folders=[str(self.top / "agent")], agent={"keep.trial": trial}))
             access = permissions.Access(app, "c1")
-            self.assertEqual(access.roots[0], (self.top / "agent" / "trials" / "work" if trial else self.top / "AgentWork").resolve())
+            self.assertEqual(access.roots[0], (self.top / "agent" / "trials" / "work" if trial else self.top / "AI-Projects").resolve())
             self.assertTrue(access.own(self.top / "AgentChats" / "chats.json"))
             messages = [{"role": "user", "content": "secret words"}]
             list(runlog.record(self.base, messages, iter([{"type": "content", "text": "yes"}]), access.trial))
@@ -61,7 +75,7 @@ class Home(unittest.TestCase):
             rec.flush()
             if not trial:
                 self.assertEqual(self.files(), before)
-                self.assertEqual([p.name for p in (self.top / "AgentWork").rglob("*")], [])
+                self.assertEqual([p.name for p in (self.top / "AI-Projects").rglob("*")], [])
         out = home.review(self.base, "c1", "Secret words, please!")
         self.assertIn("secret-words", out.name)
         self.assertTrue((out / "chat.json").is_file())

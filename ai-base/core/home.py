@@ -1,6 +1,6 @@
 """WHERE HIS OWN THINGS ARE KEPT (his word, 12-25 19:21 and 19:23): nothing of his real chats and jobs stays in the agent's own folder.
 - AgentChats (beside the agent's folder, in his user folder): chats, thinking, plans, memory, undo copies.
-- AgentWork: the files of real jobs, and only those. No chat and no thinking is ever written there.
+- AI-Projects/<name of the project>: the files of real jobs, and only those (his word, 19:42). No chat and no thinking is ever written there. No blank in the name: commands of the model break on it.
 - The agent's folder: the program and TEST RUNS. While the switch "Test run" is on, a job works in <agent>/trials/work and a copy of the chat, the thinking and the plan goes to <agent>/trials/runs, to be reviewed.
 config/home.json says where; without it (tests, a copy of the app elsewhere) everything stands in config/ as before."""
 from __future__ import annotations
@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 NAMES = ("chats.json", "chat_projects.json", "transcripts", "thinking", "stack", "undo", "trash", "memory.db*", "notes.json", "notes.broken-*", "made.json", "maps", "timers.json", "held.json", "checks", "prompts")
-CHATS, WORK = "AgentChats", "AgentWork"
+CHATS, WORK, BEFORE = "AgentChats", "AI-Projects", "AgentWork"      # BEFORE: how it was called for an hour
 _seen: dict = {}
 
 
@@ -45,12 +45,38 @@ def work(base, trial: bool = False) -> Path | None:
     return Path(base).parent / "trials" / "work" if trial else Path(_told(base)["work"])
 
 
+def project(base, name: str, trial: bool = False) -> Path | None:
+    """The folder of one project; it is made when it is not there."""
+    place, plain = work(base, trial), re.sub(r"[^\w.-]+", "-", str(name)).strip("-.")[:60]
+    if not place or not plain:
+        return None
+    (place / plain).mkdir(parents=True, exist_ok=True)
+    return place / plain
+
+
+def _renamed(file: Path) -> str:
+    told = _told(file.parent.parent)
+    old = Path(told.get("work") or "")
+    if old.name != BEFORE:
+        return ""
+    new = old.with_name(WORK)
+    try:
+        if old.is_dir() and not new.exists():
+            os.rename(old, new)
+        new.mkdir(parents=True, exist_ok=True)
+        file.write_text(json.dumps({**told, "work": str(new)}, indent=1), encoding="utf-8")
+        _seen.clear()
+    except OSError as exc:
+        return f"the folder for projects keeps its name: {exc}"
+    return f"projects are in {new}"
+
+
 def settle(base, top: Path | None = None) -> str:
     """Once, at the start, before anything is opened: his things move out of the agent's folder. All or nothing: goes one of them wrong, they all go back and everything is as before. The text says what was done."""
     base, top = Path(base), Path(top or Path.home())
     file, chats = base / "config" / "home.json", top / CHATS
     if file.is_file():
-        return ""
+        return _renamed(file)
     moved = []
     try:
         chats.mkdir(parents=True, exist_ok=True)
