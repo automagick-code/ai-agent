@@ -27,6 +27,7 @@ Ordinary messages like his, one after the other, with the switch on Testing: fil
 6. New code only goes on the PC when no test runs. Every replaced file is in git.
 
 ## With and without the special tools (12-25, 20 minutes each, one run)
+The special tools are two of the app's own: `find` (searches the project and shows the place with the lines around it) and `change_where` (finds, compares and changes many places in one request). "Without" = the model had only the plain ones: read, search, edit. The rows are practice jobs in coding; the numbers are how many of the job's hidden checks passed.
 | Job | With | Without |
 |---|---|---|
 | shop | 14 of 14, 15 min | 13 of 14, out of time |
