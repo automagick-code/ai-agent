@@ -177,7 +177,7 @@ class Planner:
         self.first_red, self.later_red = first_red, later_red      # he wants to look: at the plan, at steps that come later
         self.gates = gates.Gates(here)
         self.gates.put_in = small
-        self.known = f"The PC runs {'Windows' if os.name == 'nt' else 'Linux'}. The worker can read and write files, run commands and Python, search and read the web, and has a clock for timers. The job has a folder of its own.{flows(root, shared)}"
+        self.known = f"The PC runs {'Windows' if os.name == 'nt' else 'Linux'}. The worker can read and write files, run commands and Python, search and read the web, and has a clock for timers. The job's folder is made already and the worker is in it: no step for that.{flows(root, shared)}"
 
     def _ask(self, system: str, text: str, shape: dict) -> dict:
         live.say("Looking whether the plan still fits")

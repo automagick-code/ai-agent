@@ -38,7 +38,8 @@ A Windows app in Python (standard library only) with its own web page. It starts
 | Windows programs | hands, desktop, uia |
 | Web | agent_web, search_chain, search_sources, headless, webguard |
 | Models | scanner, hf, hubview, model_config, catalog, launch, server, flagcheck, llama_builds, modelpage, pagebook, speed/ |
-| Rest | notes, timers, projects, sheet, mcp/, chatstore, app, appdb |
+| Speaking to the model | voice (whisper.cpp on the processor, all on this PC, no sound is kept; the microphone in the chat downloads it on his click into `runtime/voice`) |
+| Rest | notes, timers, projects, project_jobs, sheet, mcp/, chatstore, app, appdb |
 
 ## Data
 `config/settings.json` (switches), `model_settings.json` (settings of each model), `chats.json` and `transcripts/` (chats), `thinking/` (what the model thought, for each chat), `stack/` (the steps of each chat), `memory.db` (projects, project sheets, tool cards; the name is older than what is in it), `notes.json`, `timers.json`, `speed.sqlite`, `undo/`, `trash/`, `prompts/` (what was sent).

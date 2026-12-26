@@ -1,5 +1,12 @@
 # 8. The planner: goals, cards, steps, healing
-State 12-25, 14:00: works on paper with the real model, tested with made-up situations and stories. NOT in the real chat yet.
+State 12-25, 21:20: in the chat, by default only while "Test run" is on (Tools, Settings, Plans: "In every chat"). NEWEST, it replaces what differs below:
+- A NEW PLAN is numbered plain text by the model, read by plain code (`core/plan_text.py`); the app sees each step's kind. The form with blanks (`plan_cards.make`) is only in tests.
+- SMALL STEPS the app puts in, seen by him, each reported as done by the model (his word 20:25: visible, a little time lost does not matter): `core/plan_parts.py`. Install: is it here, get it, read its help. Many files: a way back, one first, time it when it is long, all, count. Program: make it, run it. Workflow: by hand, write it down, follow it on another case. An install on the way gets them too. A step that only asks ("is it here?") counts "no" as its answer.
+- GATES (`core/gates.py`): what is here is not installed again; no own program without a look for a finished one; what was mended goes into the workflow at once.
+- GREEN / RED: each step in the Plan panel has a light. Red = nothing is done there before he says something (a question of his is no go). Settings: begin at once or wait after planning; steps added later run or wait.
+- PROJECT: the planner names one when the job is worth it, the app asks him; "new project called X" makes it without asking. WORKFLOWS stand in the project's `workflows/`; after one was made and followed he is offered "keep it" = for all projects (`_workflows` in the work folder). The planner is told which exist. A timer can run one.
+- Two real jobs in the app went through with it (recipes, renaming files), pretend jobs mp3 and take-apart 6 of 6.
+Older state, 14:00: works on paper with the real model, tested with made-up situations and stories.
 His idea of 2026-12-25 10:15: project, road map, workflows, kinds of jobs and healing become ONE thing. "It's just a case of giving the model the guidance at the correct time." The project around it: 9.
 
 ## Four levels, one tree
@@ -34,7 +41,7 @@ The planner sees the plan (what is done far back only as one line; what comes la
 The app gives a thing up after four tries, also when each try has another name (a story went in circles from 3.4 to 3.9 because each new card began at zero). Then only a choice for him is possible, or going on without it. His FIX IT idea: a "fix it" is a step of its own that looks for the cause; what helped is kept.
 
 ## The planner in the place-keeper (`core/plan_walk.py`)
-Plan and steps are one tree, the app walks it. The planner is asked at five moments only: a card is finished; a card does not work after the worker's own tries; he says something; a goal that was left open has its turn; everything is done. Without an answer the work goes on as planned. Goals are closed by the app. Used in tests (use {"plan": true}), not in the real chat.
+Plan and steps are one tree, the app walks it. The planner is asked at five moments only: a card is finished; a card does not work after the worker's own tries; he says something; a goal that was left open has its turn; everything is done. Without an answer the work goes on as planned. Goals are closed by the app. A sixth: a coding or doing step begins ("is this one sitting's work?"), which cuts giants.
 
 ## How it is tested: on paper, no tool runs (his idea, 12-25 12:33 and 12:38)
 | Test | What | Inbox |
@@ -67,5 +74,5 @@ All with use {"think": 512}.
 - The way: let it plan, READ WHAT IT THOUGHT, look at the steps, then let it follow them, then healing. The big Ghidra job comes after that.
 
 ## Next
-1. Stories until they end well. 2. The planner in the place-keeper on the pretend programs (built, first runs 12-25). 3. The real chat, projects that last, the page. 4. Ghidra for real.
+1. He uses it in test runs and says what is wrong. 2. "In every chat". 3. Ghidra for real, on one small program. 4. A card filled in on a form. 5. What healed is kept for other projects.
 STOP RULE: the Ghidra practice, `school` and `till`, with and without a plan. No better: out again.
