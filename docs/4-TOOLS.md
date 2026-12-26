@@ -34,7 +34,7 @@ The model says WHAT it wants run (tests, a program, a Python file, a command lin
 A map of the project ranked by use, who calls whom, what a change may break, and a live trace of what really ran. Python fully, JavaScript roughly. It made the model cheaper and faster in a first comparison, not clearly more right.
 
 ## Timers (`core/timers.py`)
-Once or again and again: remind, or do a piece of work in a chat of its own. The model has the tool `timer`; the user has the tab Timers. In timed work nobody can say yes, so what needs a yes is held.
+Once or again and again: remind, or do a piece of work in a chat of its own. The model has the tool `timer`; the user has the tab Timers. In timed work nobody can say yes, so what needs a yes is held. A timer can also be a CHECK: the app runs a command without the model and tells him when the answer changed, when it works, when it fails, or each time; then the model may do something with it. Or a workflow.
 
 ## Notes (`core/notes.py`)
 Short texts of the user, for all projects or for one, that go along with every new chat. The model saves one only when asked to remember.
@@ -51,3 +51,6 @@ Tests with the real model: see 10.
 ## Later
 - Ways: a card holds a first way, a second way and how to see that it worked (example: Ghidra from the command line, again with a longer time limit, then by its window). When one fails the app takes the next.
 - Undo for installs. Secrets by name, never seen by the model. Permissions for one project.
+
+## Research, how much
+"a little research" = a third of the pages and a quarter of the time, "in-depth" or "extensive" = two and a half times the pages and twice the time; "read 25 pages", "at most 90 minutes" always win. It counts for the research steps of a plan too. The report's name comes from the question and the day, in `research/` of the project.

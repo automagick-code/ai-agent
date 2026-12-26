@@ -23,6 +23,8 @@ def _about(path: Path) -> str:
             lines = [ln.strip() for _, ln in zip(range(12), f)]
     except OSError:
         return ""
+    if path.suffix.lower() in CODE:                   # only what a comment says about it, no code
+        lines = [ln for ln in lines if re.match(r"(?:#(?!!)|\"\"\"|'''|//|/\*|rem\b|::|<#)", ln, re.I)]
     text = next((ln for ln in lines if re.search(r"[A-Za-z]{3}", ln) and not ln.startswith(("import ", "from ", "#!", "@echo", "---"))), "")
     return text.strip("#\"'*_ `").strip()[:110]
 
