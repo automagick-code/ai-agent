@@ -84,3 +84,11 @@ textarea.prompt-box { min-height: 7em; max-height: 60vh; }
 .mcp-error { white-space: pre-wrap; overflow-wrap: anywhere; }
 .mcp-state.ok { color: var(--v-set); }
 .mcp-state.bad { color: var(--warn); }
+.mic { flex: none; width: 28px; height: 28px; margin-right: 6px; padding: 0; display: grid; place-items: center; background: none; border: 0; border-radius: 50%; color: var(--muted); cursor: pointer; }
+.mic svg { width: 17px; height: 17px; }
+.mic:hover { color: var(--text); background: var(--panel2); }
+.mic:focus-visible { outline: 2px solid var(--accent); }
+.mic.on { color: #fff; background: #d9483b; animation: live-pulse 1s infinite alternate; }
+.mic.busy { opacity: .5; cursor: progress; }
+.voice-model { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; }
+@media (prefers-reduced-motion: reduce) { .mic.on { animation: none; } }

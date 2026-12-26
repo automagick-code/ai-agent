@@ -51,9 +51,9 @@ class Handler(BaseHTTPRequestHandler):
         token = self.headers.get("X-Token") or (query.get("t") or [""])[0]  # query form is for sendBeacon
         return secrets.compare_digest(token.encode("utf-8"), self.app.token.encode("utf-8"))
 
-    def _read_json(self) -> dict:
+    def _read_json(self, most: int = 2_000_000) -> dict:
         length = int(self.headers.get("Content-Length") or 0)
-        if length > 2_000_000:
+        if length > most:
             raise ValueError("Request is too large.")
         if not length:
             return {}
@@ -118,7 +118,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._authorized(query):
             return self._json(401, {"error": "Missing or wrong token. Reload the page."})
         try:
-            body = self._read_json() if method == "POST" else {}
+            body = self._read_json(30_000_000 if path == "/api/voice" else 2_000_000) if method == "POST" else {}
             result = route(self.app, {"query": {k: v[0] for k, v in query.items()}, "body": body})
         except api.ApiError as exc:
             return self._json(exc.status, {"error": str(exc)})

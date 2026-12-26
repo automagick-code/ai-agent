@@ -7,6 +7,7 @@ import { follow } from "./follow.js";
 import * as meter from "./ctxmeter.js";
 import * as plan from "./plan_panel.js";
 import * as project from "./project_pick.js";
+import * as voice from "./voice.js";
 
 const KEY = "local-agent-chats-v1";
 let chats = [];
@@ -41,6 +42,13 @@ export async function init(showView) {
   nav = showView;
   stick = follow($("messages"));
   plan.speaks(say);
+  voice.init((text, now) => {
+    const box = $("input"), before = box.value.trimEnd();
+    box.value = before ? `${before} ${text}` : text;
+    box.dispatchEvent(new Event("input"));
+    box.focus();
+    if (now && ready) $("composer").requestSubmit();
+  }, (text) => { $("chatHint").textContent = text; });
   project.init(chatId, () => { renderMessages(); }, say);
   $("messages").tabIndex = 0;          // so the arrow keys work in it
   // while the model works: text in the box is sent to it; an empty box makes the button Stop

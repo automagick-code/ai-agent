@@ -102,9 +102,9 @@ def newest(source: str, get=None) -> dict:
     raise ValueError(f"None of the last releases of {repo} has the Windows files for an NVIDIA card.")
 
 
-def _download(file: dict, to: Path, tell, stop, get=None) -> None:
-    if not re.match(r"https://github\.com/", file["url"]):
-        raise ValueError(f"Not from GitHub: {file['url']}")
+def _download(file: dict, to: Path, tell, stop, get=None, hosts=("github.com",)) -> None:
+    if not any(file["url"].startswith(f"https://{h}/") for h in hosts):
+        raise ValueError(f"Not from {hosts[0]}: {file['url']}")
     seen, mark = 0, hashlib.sha256()
     with (get or _get)(file["url"]) as r, to.open("wb") as out:
         while True:

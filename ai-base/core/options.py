@@ -132,6 +132,10 @@ GROUPS = [
     ("answers", "When it asks you", [
         _n("answers.wait", "Wait for your answer", "How long the model waits for your click on a card in the chat. After that the question goes on the tab My list and it carries on without it.", 600, 5, 86400, "seconds"),
     ]),
+    ("voice", "Speaking to the model", [
+        _b("voice.send", "Send it at once", "What you said is sent as soon as it is written down. Off: it stands in the box first, so you can correct it.", False),
+        _c("voice.model", "Which one listens", "Works for those that were downloaded; the microphone in the chat does that the first time.", "small", ("small", "Small, English"), ("base", "Fastest, English"), ("best", "Best, all languages")),
+    ]),
     ("learn", "Learning from mistakes", [
         _b("learn.on", "Learn from wrong commands", "When a command was wrong and the app found the form that works, it writes that down with the program and knows it the next time. It costs no time: the model is not asked. "
            "First it counts in this project, and everywhere once it helped in a second one. See, correct or remove it on the tab Tools, under What it learned. Off: nothing new is written down, what it knows is still used.", True),

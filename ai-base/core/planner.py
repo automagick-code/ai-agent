@@ -140,7 +140,7 @@ def begin_with(app, port: int, access, chat: str, job: str):
                                          "Deny: the job is done without a project. You can always say \"new project called ...\" yourself.", "wait": 120})
         if yes is True:
             folder_for(app.base, name, chat, access.trial)
-    return got["text"]
+    return re.sub(re.escape(str(access.roots[0])) + r"[\\/]", "", got["text"], flags=re.I)      # the job may have a folder of its own now: names without the old one before them
 
 
 def shared(base, trial: bool):
@@ -254,7 +254,7 @@ class Planner:
         if not s.over or not s.walk or not self.root or not self.shared:
             return ""
         new = [p for p in sorted((Path(self.root) / "workflows").glob("*.md")) if not (self.shared / p.name).is_file() or (self.shared / p.name).read_bytes() != p.read_bytes()]
-        used = sum(1 for g in s.walk.plan["goals"] for c in g.get("cards") or [] if c.get("state") == "done" and (c["card"] in ("use", "workflow") or "workflow" in plan_cards.words(c).lower()))
-        if not new or used < 2:
+        done = [c for g in s.walk.plan["goals"] for c in g.get("cards") or [] if c.get("state") == "done"]
+        if not new or not (any(c["card"] == "workflow" for c in done) or sum("workflow" in f"{c['card']} {plan_cards.words(c)}".lower() for c in done) >= 2):      # a workflow step ends with following it on a second thing
             return ""
         return f"\n\nThe workflow {', '.join(p.name for p in new)} worked here. Write \"keep it\" and it is there for all your projects."

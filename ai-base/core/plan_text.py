@@ -66,6 +66,7 @@ def project(text: str) -> str:
 
 
 def kind(text: str) -> str:
+    text = re.sub(r"^\W*RESEARCH\W+(?=(?:run|count|make|write|test)\b)", "", text, flags=re.I)      # it wrote "RESEARCH: Run the script" (12-25 20:58)
     return next((k for k, r in KIND[:6] if re.search(r, text)), "") or next((k for k, r in KIND[6:] if re.search(r, text, re.I)), "")
 
 
@@ -85,4 +86,4 @@ def plan(text: str, asked: str) -> dict:
         cards.append({"card": k, "title": first, "blanks": blanks, "done_when": s["done_when"] or "it is there and was looked at"})
     note = re.sub(r"^\W*note\W+", "", got["note"], flags=re.I)
     return {"project": " ".join(asked.split())[:60], "asked": [{"what": asked, "gives": "something done"}], "rules": [], "note": note,
-            "goals": [{"goal": " ".join(asked.split())[:90], "covers": [1], "cards": cards}] if cards else []}
+            "goals": [{"goal": project(text) or (" ".join(asked.split()[:8]) + (" ..." if len(asked.split()) > 8 else "")), "covers": [1], "cards": cards}] if cards else []}

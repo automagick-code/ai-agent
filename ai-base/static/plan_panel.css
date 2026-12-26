@@ -76,3 +76,6 @@
 .project-job { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .project-job > div { min-width: 0; }
 .project-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#modelPill { max-width: 100%; min-width: 0; }
+#modelName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer .bottom-right { min-width: 0; max-width: 100%; }

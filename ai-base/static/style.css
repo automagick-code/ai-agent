@@ -111,7 +111,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .error { color: var(--err); background: #ff6b6b14; border: 1px solid #ff6b6b44; border-radius: var(--r-field); padding: 6px 10px; margin-top: 6px; white-space: pre-wrap; }
 .hint { color: var(--muted); font-size: var(--fs-small); padding: 0 max(20px, calc((100% - 760px) / 2)) 4px; min-height: 16px; }
 .composer { display: flex; gap: 8px; align-items: flex-end; padding: 0 max(20px, calc((100% - 760px) / 2)) 16px; }
-.composer-box { flex: 1; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; min-height: 44px; }
+.composer-box { flex: 1; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; min-height: 44px; }
 .composer-top { display: flex; align-items: flex-start; gap: 0; padding: 6px 8px 2px; position: relative; }
 .composer textarea { flex: 1; resize: none; max-height: 200px; background: transparent; border: 0; outline: none;
   padding: 4px 8px; font: inherit; color: inherit; line-height: 1.45; }
