@@ -110,6 +110,22 @@ class PlannerInTheChat(base.Chat):
         self.assertEqual(self.asked, [])
         self.assertIsNone(self.plan())
 
+    def test_live(self):
+        """Test run off, everything else as it comes out of the box: the planner works, in the real place, and a test project of the same name stays apart."""
+        real, test = self.root.parent / "real", self.app.base.parent / "trials" / "work"
+        (test / "Songs").mkdir(parents=True)
+        appdb.open_db(self.app.base)
+        old = projects.find_or_make("Songs", str(test / "Songs"))
+        self.agent.update({"keep.trial": False})
+        self.agent.pop("plan.where")
+        self.enterContext(mock.patch.object(home, "work", lambda base, trial=False: test if trial else real))
+        self.say("new project called Songs. " + WISH, end("1.1", "a.py"), ("write_file", {"path": "a.txt", "content": "x"}), "Shall I go on?")
+        self.assertEqual(self.plan()["done"], 1)
+        self.assertTrue((real / "Songs" / "a.txt").is_file())
+        self.assertEqual(list((test / "Songs").iterdir()), [])
+        self.assertEqual(projects.get(old)["name"], "Songs test")
+        self.assertFalse((self.app.base.parent / "trials" / "runs").exists())
+
     def test_when_a_plan_is_worth_it(self):
         for text, is_ in ((WISH, True), ("research what is good about ddr5 ram", False), ("fix the bug in a.py", False), ("make a plan for my holidays", True), ("hello", False),
                           ("copy my photos to D, sort them by year, throw out the doubles, then write me a list of what is there", True)):

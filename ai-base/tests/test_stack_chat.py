@@ -38,7 +38,7 @@ class Chat(unittest.TestCase):
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
-        self.agent, self.ctx, self.browser = {"learn.on": False}, 32000, []
+        self.agent, self.ctx, self.browser = {"learn.on": False, "plan.where": "test"}, 32000, []
         self.app = SimpleNamespace(base=top / "app", settings=SimpleNamespace(load=lambda: {"folders": [str(self.root)], "check_edits": False, "agent": self.agent}),
                                    server=SimpleNamespace(status=lambda: {"port": self.server.server_port, "ctx": self.ctx}), model_config=None)
         (self.app.base / "config").mkdir(parents=True)

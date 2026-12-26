@@ -7,6 +7,13 @@ let current = () => "", redraw = () => {}, say = () => {};
 
 export function init(chatId, again, speak) {
   current = chatId; redraw = again; say = speak;
+  $("modeChip").onclick = async () => {
+    const live = data?.trial;
+    if (!confirm(live ? "Go live?\n\nFrom your next message on, jobs work in your real folder AI-Projects, with the planner and all that was built. Chats that began in a test keep their test folder."
+      : "Back to testing?\n\nFrom your next message on, jobs work in the test folder, and a copy of the chat is kept there to be looked at.")) return;
+    try { await api("/api/tools", { set: { "keep.trial": !live } }); trouble = ""; } catch (e) { trouble = e.message; }
+    read();
+  };
   $("projectPick").onchange = async (e) => {
     const value = e.target.value;
     if (value === "more") { paint(); return openMore(() => data, send, () => trouble || data.said || "Saved."); }
@@ -51,7 +58,11 @@ async function send(body) {
 function paint() {
   const el = $("projectPick");
   if (!data) return;
-  const now = data.now == null ? "" : String(data.now);
+  const now = data.now == null ? "" : String(data.now), mode = $("modeChip");
+  mode.classList.toggle("hidden", !data.can_make);
+  mode.classList.toggle("test", data.trial);
+  mode.textContent = data.trial ? "Testing" : "Live";
+  mode.title = data.trial ? "Jobs work in the test folder. Click to go live." : "Jobs work in your real folder. Click to go back to testing.";
   el.replaceChildren(h("option", { value: "", selected: !now }, "No project"),
     ...data.projects.map((p) => h("option", { value: String(p.id), selected: String(p.id) === now }, p.name)),
     data.can_make ? h("option", { value: "new" }, "New project\u2026") : "", h("option", { value: "more" }, data.now == null ? "Use projects\u2026" : "About this project\u2026"));

@@ -45,6 +45,12 @@ def work(base, trial: bool = False) -> Path | None:
     return Path(base).parent / "trials" / "work" if trial else Path(_told(base)["work"])
 
 
+def is_test(base, path) -> bool:
+    """Does this folder belong to a test run?"""
+    top = Path(base).parent / "trials" / "work"
+    return bool(path) and top.resolve() in Path(path).resolve().parents
+
+
 def project(base, name: str, trial: bool = False) -> Path | None:
     """The folder of one project; it is made when it is not there."""
     place, plain = work(base, trial), re.sub(r"[^\w.-]+", "-", str(name)).strip("-.")[:60]

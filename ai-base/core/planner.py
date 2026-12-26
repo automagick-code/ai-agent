@@ -89,6 +89,13 @@ def flows(root, shared) -> str:
 def folder_for(base, name: str, chat: str, trial: bool) -> str:
     """The project of this name with its folder; the chat belongs to it from now on."""
     known = next((p for p in projects.listing() if p["name"].lower() == name.lower()), None)
+    if known and known["root_path"] and home.is_test(base, known["root_path"]) != bool(trial):      # one of a test run and a real one never share a folder
+        if trial:
+            name = f"{name} test"
+            known = next((p for p in projects.listing() if p["name"].lower() == name.lower()), None)
+        else:
+            projects.rename(known["id"], f"{known['name']} test")
+            known = None
     folder = known["root_path"] if known and known["root_path"] else home.project(base, name, trial)
     if not folder:
         return ""
@@ -115,7 +122,7 @@ def begin_with(app, port: int, access, chat: str, job: str):
         return ""
     (new, called), old = said_new(job), SAID_IN.search(job)
     known = projects.get(projects._chats(app.base).get(chat))
-    if not called and old and not beside and (p := max((p for p in projects.listing() if old[1].lower().startswith(p["name"].lower())), key=lambda p: len(p["name"]), default=None)):
+    if not called and old and not beside and (p := max((p for p in projects.listing() if (access.trial or not home.is_test(app.base, p["root_path"])) and old[1].lower().startswith(p["name"].lower())), key=lambda p: len(p["name"]), default=None)):
         projects.OfChat(app.base, chat, None)._keep(p["id"])
         known = p
     if known and not called:
@@ -153,8 +160,8 @@ def shared(base, trial: bool):
 
 def root_of(base, chat: str, access) -> str:
     """The folder a chat works in: that of its project, when it is one of the agent's own (not a folder of his somewhere else)."""
-    folder, place = (projects.get(projects._chats(base).get(chat)) or {}).get("root_path"), home.work(base, access.trial)
-    ok = folder and place and place.resolve() in Path(folder).resolve().parents and Path(folder).is_dir()
+    folder, place = (projects.get(projects._chats(base).get(chat)) or {}).get("root_path"), [w for w in (home.work(base), home.work(base, True)) if w]      # a chat that began in a test run stays in its test folder, also when he has gone live
+    ok = folder and any(w.resolve() in Path(folder).resolve().parents for w in place) and Path(folder).is_dir()
     return str(Path(folder).resolve() if ok else access.roots[0])
 
 

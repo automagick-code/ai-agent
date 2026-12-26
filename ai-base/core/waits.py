@@ -58,7 +58,8 @@ def add(base, chat: str, item, args: dict, folder: str = "", now: datetime | Non
             raise ValueError("That step is not there any more.")
         if e["of"] == chat and e["step"] in (item, None):
             raise ValueError("A step can not wait for itself.")
-        e["says"] = f"step {found['number']} is done: {found['short']}" if found["number"] else f"this job is finished: {found['short']}"
+        job = "" if e["of"] == chat else ((projects.get(projects._chats(base).get(e["of"])) or {}).get("name") or (_step(base, e["of"], None) or {}).get("short") or "another chat")
+        e["says"] = f"step {found['number']}{f' of {job}' if job else ''} is done: {found['short']}" if found["number"] else f"the job {job} is finished"
     elif kind == "file":
         name = str(args.get("file") or "").strip().strip('"')
         if not name:
@@ -178,7 +179,7 @@ def look(base, go, tell, now: float | None = None) -> list[dict]:
     return ready
 
 
-def targets(base) -> list[dict]:
+def targets(base, trial: bool = True) -> list[dict]:
     """What a step can wait for: every open job with its open steps."""
     out = []
     for path in (home.kept(base) / "stack").glob("*.plan.json"):
@@ -187,6 +188,8 @@ def targets(base) -> list[dict]:
             continue
         chat = path.name.removesuffix(".plan.json")
         project = projects.get(projects._chats(base).get(chat))
+        if not trial and project and home.is_test(base, project["root_path"]):
+            continue
         out.append({"chat": chat, "what": " ".join(v["said"][0].split())[:80], "project": project["name"] if project else "", "at": v["at"],
                     "steps": [{"id": i["id"], "number": i["number"], "short": i["short"]} for i in v["items"] if i["stands"] in ("waiting", "open")]})
     return sorted(out, key=lambda t: -t["at"])[:20]

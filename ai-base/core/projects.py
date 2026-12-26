@@ -22,6 +22,11 @@ def listing() -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def rename(project_id: int, name: str) -> None:
+    with db.conn() as c:
+        c.execute("UPDATE projects SET name=?, updated_at=? WHERE id=?", (name, db.now(), project_id))
+
+
 def retire(project_id: int, name: str) -> None:
     """It went into another one: the row stays for old notes and cards, the lists do not show it."""
     with db.conn() as c:

@@ -14,7 +14,7 @@ def _test(p: dict, test) -> bool:
 def _view(app, chat: str) -> dict:
     trial = permissions.Access(app).trial
     now, test = projects._chats(app.base).get(chat), home.work(app.base, True)
-    return {"projects": [{"id": p["id"], "name": p["name"], "folder": p["root_path"] or "", "test": _test(p, test)} for p in projects.listing() if trial or p["id"] == now or not _test(p, test)], "now": now if projects.get(now) else None,
+    return {"trial": trial, "projects": [{"id": p["id"], "name": p["name"], "folder": p["root_path"] or "", "test": _test(p, test)} for p in projects.listing() if trial or p["id"] == now or not _test(p, test)], "now": now if projects.get(now) else None,
             "jobs": project_jobs.jobs(app.base, now, chat) if projects.get(now) else [], "kept": [{k: r[k] for k in ("name", "kind", "about", "at")} for r in project_shelf.rows(projects.get(now)["root_path"])] if projects.get(now) else [], "also": project_also.of(app.base, chat), "uses": project_also.own(app.base, chat), "tools": [{**t, "here": (mine or {}).get(t["name"], "")} for t in project_tools.names(permissions.Access(app).opt)] if projects.get(now) and (mine := project_tools.of(app.base, now)) is not None else [], "can_make": bool(home.work(app.base)), "own": project_jobs.has_job(app.base, chat)}
 
 

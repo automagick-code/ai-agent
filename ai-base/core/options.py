@@ -88,8 +88,8 @@ GROUPS = [
         _n("input.quiet", "Pause while you use the PC", "When you touch the mouse or the keyboard, the model stops using them and goes on this long after your last input. Holding Esc stops it for good.", 15, 2, 600, "seconds"),
     ]),
     ("plan", "Plans", [
-        _c("plan.where", "Where the planner works", "It makes a plan when you say plan, step by step or workflow, or when a wish has several parts, and it repairs the plan on the way.", "test",
-           ("test", "Only in test runs"), ("always", "In every chat")),
+        _c("plan.where", "Where the planner works", "It makes a plan when you say plan, step by step or workflow, or when a wish has several parts, and it repairs the plan on the way.", "always",
+           ("always", "In every chat"), ("test", "Only in test runs")),
         _c("plan.begin", "When a plan is made", "Wait = its first step is red: you see the plan and say \"go on\". Each step in the Plan panel has a switch of its own.", "go", ("go", "Begin at once"), ("wait", "Wait for my go")),
         _c("plan.added", "Steps that are added later", "By the planner, when something failed or was found out. Installing, deleting, sending and paying follow their own rows on the tab Permissions in any case.", "go",
            ("go", "Just do them"), ("wait", "Wait for my go")),
@@ -106,7 +106,7 @@ GROUPS = [
     ]),
     ("keep", "Copies and undo", [
         _b("keep.trial", "Test run", "For trying things out: jobs work in the agent's folder (trials/work), and a copy of the chat, the thinking and the plan goes to trials/runs, to be looked at later. "
-           "Off: a real run. Its files go to the folder AI-Projects in your user folder, the chat to AgentChats, and nothing of it is written in the agent's folder.", False),
+           "Off = live: the same planner and tools in your real chats. The files go to the folder AI-Projects in your user folder, the chat to AgentChats, and nothing of it is written in the agent's folder.", False),
         _b("keep.watch", "Check files before and after commands", "The app looks at the folder before and after each command of the model, so what the command changed or deleted can be undone. What you change yourself is not recorded.", True),
         _c("keep.delete", "Deleted files go to", "App's trash: the tab Trash here, with a button to put things back. Recycle Bin: the one of Windows.", "trash",
            ("trash", "App's trash"), ("bin", "Recycle Bin")),
