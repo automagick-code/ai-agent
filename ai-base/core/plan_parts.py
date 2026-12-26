@@ -3,6 +3,7 @@ Switch: "Small steps you can see" (plan.parts). Compared with and without: docs/
 from __future__ import annotations
 
 import re
+import shutil
 
 MANY = re.compile(r"\b(?:all|every|each|\d{2,}|hundreds|thousands|many|the rest|whole folder)\b", re.I)
 TOUCHES = re.compile(r"\b(?:delete|remove|throw (?:out|away)|rename|move|overwrite|replace|sort|convert|clean ?up|resize|merge)\w*\b", re.I)
@@ -26,7 +27,7 @@ def parts(kind: str, words: str) -> list[str]:
     """The small steps of one step of the plan; [] = it stays one piece."""
     words = re.split(r"\s(?:DONE WHEN|Complete when|Known already)\b", words)[0]      # what else stands there is not the work (12-26: "make that ONE change" got the small steps for hundreds)
     if kind == "get_ready" and not asks(words):
-        return ["Is it on this PC already, or another program that does the same? Two or three looks are enough (where NAME, winget list NAME, the usual folder); known from an earlier step: say so. No is an answer too. HE named this program and it is nowhere, here or on the web: ask him what to take in its place, do not choose for him.",
+        return ["Is it on this PC already, or another program that does the same? Two or three looks are enough (Get-Command NAME, " + ("winget list NAME, " if shutil.which("winget") else "") + "the usual folder); known from an earlier step: say so. No is an answer too. HE named this program and it is nowhere, here or on the web: ask him what to take in its place, do not choose for him.",
                 "Get it and set it up, nothing more. It is here already: not needed. HE named it and it can not be had: write him the question, set up no other in its place.",
                 "Start it once and read its own help or README. Say where it stands and how it is called."]
     many = bool(MANY.search(words)) and not ONE.search(words)

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core import desk_build, desk_sort, errors, plan_parts, policy
+from core import desk_build, desk_sort, errors, plan_parts, policy, runner
 from tests.test_tools3 import Base
 
 
@@ -94,6 +94,27 @@ class Answers(unittest.TestCase):
         self.assertEqual(why.kind, desk_sort.PROGRAM)
 
 
+class Sent(unittest.TestCase):
+    def test_half_signs_never_reach_the_server(self):
+        import json
+        from core import sendable
+        value = {"a": "night3\udd0d", "b": "\U0001f600 fine", "c": "C:\\udd0d\\x", "d": "\ud83d end"}
+        got = json.loads(sendable.body(value))
+        self.assertEqual(got, {"a": "night3\ufffd", "b": "\U0001f600 fine", "c": "C:\\udd0d\\x", "d": "\ufffd end"})
+
+    def test_paths_that_lost_their_backslash(self):
+        from core import sendable
+        self.assertEqual(sendable.mended({"x": ["C:\\work\trials\\night3\x0cile"]}), {"x": ["C:\\work\\trials\\night3\\file"]})
+        self.assertEqual(sendable.mended("a\tb"), "a\tb")
+
+    def test_who_chooses(self):
+        from core import plan_cards, plan_text
+        text = "PROJECT: Quiz\n\n1. Decide how the questions file will be written. DONE WHEN: it is written down.\n\n2. Build it. DONE WHEN: it runs."
+        card = plan_text.plan(text, "a small quiz program")["goals"][0]["cards"][0]
+        self.assertEqual((card["card"], plan_cards.picks(card)), ("choose", False))
+        self.assertTrue(plan_cards.picks(plan_text.plan(text, "a small quiz program, but show me the options first")["goals"][0]["cards"][0]))
+
+
 class Going(unittest.TestCase):
     def test_shall_i_go_on_is_no_question(self):
         from core import stack
@@ -160,6 +181,12 @@ class Switches(Base):
         self.put("in/a.txt")
         self.assertRegex(self.do("list_folder", path=str(self.root / "in")), r"^In .*in: 1\na.txt$")
         self.assertIn("a.txt", self.do("find_files", name="*", path=str(self.root / "in")))
+
+    def test_a_file_that_is_not_what_its_name_says(self):
+        good, bad = self.put("a.zip"), self.put("b.zip")
+        good.write_bytes(b"PK\x03\x04rest"), bad.write_bytes(b"\x1f\x8b\x08\x00rest")
+        self.assertEqual(runner._untrue([str(good), str(self.root / "gone.zip"), str(self.put("c.txt"))]), "")
+        self.assertIn("inside it is a .gz", runner._untrue([str(good), str(bad)]))
 
     def test_libraries_are_his_to_say(self):
         from core import agent_tools

@@ -70,6 +70,9 @@ def kind(text: str) -> str:
     return next((k for k, r in KIND[:6] if re.search(r, text)), "") or next((k for k, r in KIND[6:] if re.search(r, text, re.I)), "")
 
 
+HIS = re.compile(r"\b(?:ask (?:him|the user|me)|let (?:him|the user|me)\b|(?:he|the user|i)(?:'ll| will| can| wants? to| want to)? (?:choose|chooses|decide|decides|pick|picks)|show me (?:the |some |a few )?(?:options|ways|choices)|which (?:do|would) (?:you|he)|(?:his|the user's|my) (?:choice|taste|decision))\b", re.I)      # a file format is not his to choose (12-26: three jobs of eight stopped for one)
+
+
 def system(known: str = "") -> str:
     return ROLE + (f"\nKnown already: {known}\n" if known else "")
 
@@ -82,7 +85,8 @@ def plan(text: str, asked: str) -> dict:
         k = kind(s["step"]) or "other"
         first = re.split(r"(?<=[a-z0-9)\"'])[.:;](?:\s|$)", words, maxsplit=1)[0]
         first = first if len(first) <= 90 else first[:first.rfind(" ", 0, 90)]
-        blanks = {"what": words, **({"who": "he"} if k == "choose" else {})} if words != first else ({"who": "he"} if k == "choose" else {})
+        who = {"who": "he" if re.match(r"\W*(?:\d+\W+)?CHOOSE\b", s["step"]) or HIS.search(s["step"]) or HIS.search(asked) else "you"} if k == "choose" else {}
+        blanks = {"what": words, **who} if words != first else who
         cards.append({"card": k, "title": first, "blanks": blanks, "done_when": s["done_when"] or "it is there and was looked at"})
     note = re.sub(r"^\W*note\W+", "", got["note"], flags=re.I)
     return {"project": " ".join(asked.split())[:60], "asked": [{"what": asked, "gives": "something done"}], "rules": [], "note": note,

@@ -132,7 +132,9 @@ class Walk:
     def tell(self, happened: str) -> dict | None:
         self.read()
         self.calls += 1
-        text = f"THE PLAN AS IT STANDS\n{change.view(self.plan)}\n\nWHAT HAPPENED\n{happened}"
+        newer = self.plan.get("newer") or []
+        since = "\n\nWHAT THE USER SAID SINCE THE FIRST MESSAGE. The newest counts: where it goes further or says something else than the first message, it takes its place\n" + "\n".join(f"- {t}" for t in newer) if newer else ""
+        text = f"THE PLAN AS IT STANDS\n{change.view(self.plan)}{since}\n\nWHAT HAPPENED\n{happened}"
         try:
             said = self.ask(change.system(self.known), text, change.shape())
             new, wrong = change.put_in(self.plan, said)
@@ -174,6 +176,8 @@ class Walk:
     def said(self, text: str) -> None:
         """He said something in the middle: the planner looks whether it changes the plan. The worker sees his words too and answers him."""
         said = self.tell(f"The user says: \"{text}\"")
+        if not st.GO.match(text):                     # "Build only the questions now, and stop there" still counted a day later, against "now the points" (12-26)
+            self.plan["newer"] = [*(self.plan.get("newer") or []), st.cut(" ".join(text.split()), 400)][-6:]
         if said and said["changes"] and self.s.here["state"] not in (st.WAITING, st.OPEN) and self.waiting():
             self.enter(self.s.open_under(self.s.get(self.top)))
 

@@ -26,6 +26,25 @@ def _ago(seconds: float) -> str:
 _MOVES = re.compile(r"\b(?:move(?:-item)?|mv|mi|copy(?:-item)?|cp|robocopy|shutil|rename)\b|\.ps1\b|\.py\b", re.I)
 
 
+_INSIDE = {".zip": (b"PK",), ".docx": (b"PK",), ".xlsx": (b"PK",), ".pptx": (b"PK",), ".png": (b"\x89PNG",), ".jpg": (b"\xff\xd8",), ".jpeg": (b"\xff\xd8",), ".pdf": (b"%PDF",), ".gif": (b"GIF8",), ".7z": (b"7z",),
+           ".gz": (b"\x1f\x8b",), ".mp4": None, ".exe": (b"MZ",)}
+
+
+def _untrue(paths: list) -> str:
+    """A new file that is not what its name says: "tar -czvf logs.zip" makes a gz with a wrong name, and tar opens it all the same (12-26)."""
+    for path in paths[:50]:
+        want = _INSIDE.get(Path(path).suffix.lower())
+        try:
+            with open(path, "rb") as f:
+                head = f.read(8)
+        except OSError:
+            continue
+        if want and head and not head.startswith(want):
+            real = next((ext for ext, signs in _INSIDE.items() if signs and head.startswith(signs)), "")
+            return f" CAREFUL: {Path(path).name} is no real {Path(path).suffix} file" + (f", inside it is a {real}" if real else "") + ". Other programs will not open it"
+    return ""
+
+
 class Runner:
     """project: a function, because a chat can move to another project in the middle. folder too."""
 
@@ -147,6 +166,8 @@ class Runner:
                 files, lists = looking.finish(self.changes)
         if lists.get("gone"):
             important.forget()
+        if files:
+            files += _untrue([*lists.get("made", []), *lists.get("changed", [])])
         flat = [p for p in map(Path, lists.get("made", [])) if not p.suffix and p.is_file()]
         if files and flat and _MOVES.search(command) and any(Path(p).suffix for p in lists.get("gone", [])):
             files += f" CAREFUL: {flat[0].name} is a FILE now, no folder: there was no folder of that name, so the file that was moved got this name. Make the folder, then move it in under its old name"

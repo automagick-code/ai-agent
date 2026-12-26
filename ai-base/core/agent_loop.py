@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Iterator
 
-from . import approvals, errors, help_request, lastsent, live, textcalls, usage
+from . import approvals, errors, help_request, lastsent, live, sendable, textcalls, usage
 from .policy import NotRun
 
 MAX_REPEATS = 3     # the same failing call or error this many times = stuck
@@ -20,7 +20,7 @@ MAX_TEXT_CALLS = 3  # tool calls written as text: told so at most this many time
 
 def _turn(port: int, body: dict, calls: dict) -> Iterator[dict[str, Any]]:
     """One model reply. Yields text events and collects tool requests into *calls*."""
-    req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(),
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=sendable.body(body),
                                  headers={"Content-Type": "application/json"}, method="POST")
     heard, started = False, time.monotonic()
     said = started

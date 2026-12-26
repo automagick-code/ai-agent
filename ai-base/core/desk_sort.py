@@ -132,7 +132,7 @@ def _before_anything(at, text: str, output) -> Why | None:
     for said, file, id_ in _ps(text):
         if id_.startswith("ParserError") or re.search(r"is not a valid statement separator|Missing (?:expression|closing|statement block|'\(')|Unexpected token|missing the terminator|operator is reserved for future use|\(&\) character is not allowed", said):
             if not OURS.search(file):
-                return Why(PROGRAM, f"{file} has a mistake in its own lines")
+                return Why(PROGRAM, f"{file} has a mistake in its own lines" + (". Before a colon the name stands in brackets: \"${name}: text\"" if "Variable reference is not valid" in said else ""))
             bash = re.search(r"'&&'|'\|\|'|'<'|<<|after keyword|Missing '\('|\$\{?\w+%", said + at.command) and not re.search(r"-c\s+[\"']", at.command)
             start = re.search(r"Unexpected token '([^']+)' in expression or statement", said)
             return Why(COMMAND, "PowerShell does not understand this line: " + _short(said), "start" if start and re.match(r"\s*[\"']", at.command) else "bash" if bash else "quoting", start[1] if start else "")
