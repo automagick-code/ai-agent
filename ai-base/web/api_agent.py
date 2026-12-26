@@ -59,7 +59,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     projects.adopt(*access.roots, access.project)
     project = projects.OfChat(app.base, chat_id, access)
     project.heard(job)
-    system = f"{roles.render(app)}\n{notes.block(app.base, project.number())}{sheet.note(app.base, project.number())}{project_jobs.note(app.base, project.id, chat_id)}".strip()
+    system = f"{roles.render(app, access=access)}\n{notes.block(app.base, project.number())}{sheet.note(app.base, project.number())}{project_jobs.note(app.base, project.id, chat_id)}".strip()
     if not specs:
         messages = ([{"role": "system", "content": system}] if system else []) + messages
         return runlog.record(app.base, messages, _plain(app, port, messages, max_tokens, ctx), access.trial)
@@ -97,7 +97,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
         first = transcript.tools(app.base, chat_id)
         shape = lambda rows: {x["function"]["name"]: x["function"]["parameters"] if mcp.looks_mcp(x["function"]["name"]) else None for x in rows}
         if shape(first) == shape(specs):              # the same tools, perhaps in other words: the start of the prompt stays as it was, so the server's cache holds
-            system, specs = saved[0] or system, first
+            system, specs = saved[0] if saved[0] and (project.id is None or not place or str(access.roots[0]) in saved[0]) else system, first      # another project: its folder has to stand there
     if messages and messages[-1].get("role") == "user":
         messages = [*messages[:-1], dict(messages[-1], content=today.under(str(messages[-1].get("content", ""))))]
     messages = [{"role": "system", "content": fit.system(system)}, *messages]

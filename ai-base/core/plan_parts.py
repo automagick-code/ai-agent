@@ -34,7 +34,7 @@ def parts(kind: str, words: str) -> list[str]:
     if kind in ("run", "other") and many and TAKES.search(words):
         return ["Do ONE, look at the result and take the time.", "Work out how long all will take. Longer than ten minutes: let it run in the background.", "Now all the others.", "Count, and look at a few of them."]
     if kind == "workflow":
-        return ["Do the small case by hand and note each step that worked.",
+        return ["One small case by hand: note each step that worked. It was done in this job already: say which steps worked, do not write the file yet.",
                 "Write it down in workflows/NAME.md: what it is for, what it needs, the exact commands with blanks, what to do when it fails.",
                 "Follow what is written there on ANOTHER small case, word by word. Mend in the file what did not fit."]
     if kind == "coding" and PROGRAM.search(words):

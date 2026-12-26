@@ -110,9 +110,9 @@ def current(app) -> str:
     return chosen if chosen in names(app.base) else "Do it all"
 
 
-def render(app, name: str | None = None) -> str:
+def render(app, name: str | None = None, access=None) -> str:
     from .permissions import Access
-    access = Access(app)
+    access = access or Access(app)                    # with the folder of the chat's project first
     where = "any folder" if access.any else ", ".join(str(r) for r in access.roots)
     text = read(app.base, name or current(app))
     for key, value in (("{folders}", where), ("{start}", str(access.roots[0])), ("{project}", str(access.project))):

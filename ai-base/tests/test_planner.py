@@ -82,6 +82,7 @@ class PlannerInTheChat(base.Chat):
         work = self.big(True)
         self.assertEqual(self.questions, ['Make this a project called "Folder Notes"?'])
         self.assertTrue((work / "Folder-Notes" / "a.txt").is_file())
+        self.assertIn(f"start in {work / 'Folder-Notes'}", self.sent[0][0]["content"])
         self.assertEqual(sum("THE PLAN AS IT STANDS" not in a for a in self.asked), 1)      # the plan was asked for once
         self.say("yes go on", ("write_file", {"path": "b.txt", "content": "x"}), "Shall I go on?")
         self.assertTrue((work / "Folder-Notes" / "b.txt").is_file())
