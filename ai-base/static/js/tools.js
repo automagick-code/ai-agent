@@ -8,6 +8,7 @@ import { benchTab } from "./tools_bench.js";
 import { researchTab } from "./tools_research.js";
 import { timersTab, forgetTimers } from "./tools_timers.js";
 import { mcpTab, forgetMcp } from "./tools_mcp.js";
+import { openSetup } from "./voice.js";
 
 const TABS = [["rules", "Permissions"], ["tools", "Tools"], ["mcp", "MCP"], ["settings", "Settings"], ["list", "My list"], ["trash", "Trash"], ["research", "Research"], ["timers", "Timers"], ["projects", "Project sheets"], ["bench", "Bench"]];
 const GROUPS = [["read", "Reading and searching"], ["change", "Changing files"], ["delete", "Deleting"], ["run", "Commands and programs"], ["web", "Web"], ["input", "Mouse and keyboard"]];
@@ -165,7 +166,7 @@ function control(s) {
 }
 function settingsTab() {
   return data.groups.map((g) => [head(g.title, h("button", { type: "button", class: "link", onclick: () => save(Object.fromEntries(g.items.map((s) => [s.id, null]))) }, "Defaults")),
-    h("div", { class: "perm-card" }, g.items.map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, control(s), s.value !== s.default ? reset(s.id) : ""))))]).flat();
+    h("div", { class: "perm-card" }, g.id === "voice" ? row("Download", "What turns your voice into text, all on this PC. Once; then use the microphone in the message box.", h("button", { type: "button", class: "btn small primary", onclick: () => openSetup().catch((e) => tell(e.message, true)) }, "Download…")) : "", g.items.map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, control(s), s.value !== s.default ? reset(s.id) : ""))))]).flat();
 }
 
 // ---------- the page ----------

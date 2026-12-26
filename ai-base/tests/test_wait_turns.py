@@ -168,6 +168,13 @@ class New(base.PlannerInTheChat):
         self.assertIn("Check", timers.line(e))
         self.assertRaises(ValueError, timers.add, self.app.base, {"do": "check", "every": "hours"})
 
+    def test_go_on_is_for_the_window_that_has_the_chat(self):
+        with mock.patch.object(timers, "toast"):
+            timers.tell(self.app.base, "c1", "it is so", "x", go="go on")
+        self.assertEqual(timers.news(self.app.base, (), ["c2"]), [])
+        self.assertEqual([n.get("go") for n in timers.news(self.app.base, (), ["c1"])], ["go on"])
+        self.assertEqual([n.get("go") for n in timers.news(self.app.base, (), ["c1"])], [None])      # once
+
     # ---------- learn a program ----------
     def test_learn(self):
         for text, want in (("learn Ghidra", "Ghidra"), ("please learn how to use ffmpeg from the web", "ffmpeg"), ("learn the program Paint.NET and use it", "Paint.NET"), ("learn to use Resource Hacker", "Resource Hacker"),

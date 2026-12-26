@@ -62,6 +62,7 @@ class Parts(unittest.TestCase):
         self.assertEqual(len(plan_parts.parts("run", "convert all videos over night")), 5)
         self.assertEqual(plan_parts.parts("run", "start the server"), [])
         self.assertEqual(len(plan_parts.parts("coding", "a script that sorts")), 2)
+        self.assertEqual(plan_parts.parts("coding", "Write test.txt with the word one"), [])
 
 
 class Names(unittest.TestCase):

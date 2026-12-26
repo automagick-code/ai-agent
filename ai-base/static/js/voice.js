@@ -78,6 +78,9 @@ async function toWav(blob) {
   } finally { ctx.close(); }
 }
 
+/** From the Tools page: the same window, also to get another one later. */
+export const openSetup = async () => setup(await api("/api/voice"));
+
 /** The first time: what would be downloaded, and from where. Nothing starts before his click. */
 function setup(v) {
   let model = "small", timer = null;
@@ -96,7 +99,7 @@ function setup(v) {
     h("p", {}, "Your voice is turned into text on this PC. Nothing is sent out and no sound is kept. For that, two things are downloaded once:"),
     h("p", { class: "muted small" }, `1. The program whisper.cpp, under 10 MB, from ${v.from.program}`, h("br"), `2. A listening model, from ${v.from.model}:`),
     ...v.models.map((m) => h("label", { class: "voice-model" }, h("input", { type: "radio", name: "voice", value: m.id, checked: m.id === model, onchange: () => { model = m.id; } }),
-      h("span", {}, `${m.mb} MB. ${m.text}`))),
+      h("span", {}, `${m.mb} MB. ${m.text}${v.here.includes(m.id) ? " (is here)" : ""}`))),
     line, h("div", { class: "row" }, go, h("button", { type: "button", class: "btn small", onclick: close }, "Close")));
   document.body.append(box);
   box.addEventListener("cancel", close);

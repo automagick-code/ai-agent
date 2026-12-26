@@ -40,7 +40,7 @@ def news(app, req):
     from . import api_waits
     api_waits._seen[0] = time.time()
     had = req["body"].get("had")
-    return {"news": timers.news(app.base, [n for n in had if isinstance(n, int)] if isinstance(had, list) else ())}
+    return {"news": timers.news(app.base, [n for n in had if isinstance(n, int)] if isinstance(had, list) else (), req["body"].get("chats") if isinstance(req["body"].get("chats"), list) else None)}
 
 
 def _work(app):

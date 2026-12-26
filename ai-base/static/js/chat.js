@@ -103,7 +103,7 @@ export function newChat() {
 let had = [];
 export async function news() {
   let got = [];
-  try { got = (await api("/api/timers/news", { had })).news || []; had = []; } catch { return; }
+  try { got = (await api("/api/timers/news", { had, chats: chats.map((c) => c.id) })).news || []; had = []; } catch { return; }
   if (!got.length) return;
   const goes = [];
   for (const n of got) {

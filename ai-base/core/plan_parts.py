@@ -7,7 +7,7 @@ import re
 MANY = re.compile(r"\b(?:all|every|each|\d{2,}|hundreds|thousands|many|the rest|whole folder)\b", re.I)
 TOUCHES = re.compile(r"\b(?:delete|remove|throw (?:out|away)|rename|move|overwrite|replace|sort|convert|clean ?up|resize|merge)\w*\b", re.I)
 TAKES = re.compile(r"\b(?:over ?night|render|convert|scan|hash|download|encode|analy[sz]e|train|index|copy)\w*\b", re.I)
-PROGRAM = re.compile(r"\b(?:program|script|tool|app|function|page|bot|game|code|tests?)\b|\.(?:py|js|ts|html|cs|ps1|bat)\b", re.I)
+PROGRAM = re.compile(r"\b(?:program|script|tool|app|function|page|bot|game|code|tests?(?!\.))\b|\.(?:py|js|ts|html|cs|ps1|bat)\b", re.I)
 
 
 ASKS = re.compile(r"^\W*(?:is|are|does|check|look|see|find out|test)\b.{0,80}?\b(?:whether|if|already|on this pc|what is there)\b", re.I)

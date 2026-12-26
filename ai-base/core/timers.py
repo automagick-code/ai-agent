@@ -270,7 +270,7 @@ def tell(base, chat: str, text: str, title: str, **more) -> None:
     toast(title, text)
 
 
-def news(base, had=()) -> list[dict]:
+def news(base, had=(), chats=None) -> list[dict]:
     """What the page did not show yet. had = the ones it has now, they go from the list."""
     with _lock:
         if not file(base).is_file():
@@ -279,8 +279,9 @@ def news(base, had=()) -> list[dict]:
         if had:
             d["news"] = [n for n in d["news"] if n["id"] not in set(had)]
             _save(base, d)
-        out = [dict(n) for n in d["news"]]
-        if any(n.pop("go", None) for n in d["news"]):      # "go on" is sent by one page, once
+        out = [dict(n) for n in d["news"] if chats is None or not n.get("go") or n["chat"] in chats]      # two windows: "go on" is for the one that has the chat
+        mine = {n["id"] for n in out}
+        if any([n.pop("go", None) for n in d["news"] if n["id"] in mine]):      # "go on" is sent by one page, once
             _save(base, d)
         return out
 
