@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import wave
 from pathlib import Path
 
@@ -41,11 +42,14 @@ def status(base) -> dict:
 
 
 def _json(url: str, get):
-    try:
-        with get(url, {"Accept": "application/json"}) as r:
-            return json.loads(r.read())
-    except OSError as exc:
-        raise ValueError(f"{url.split('/')[2]} could not be reached: {exc}") from exc
+    for n in range(builds.TRIES):
+        try:
+            with get(url, {"Accept": "application/json"}) as r:
+                return json.loads(r.read())
+        except OSError as exc:                        # hung up: once more
+            if n == builds.TRIES - 1:
+                raise ValueError(f"{url.split('/')[2]} could not be reached: {exc}") from exc
+            time.sleep(builds.PAUSE)
 
 
 def install(base, model: str, tell=lambda t: None, stop=lambda: False, get=builds._get) -> None:

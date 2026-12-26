@@ -56,6 +56,32 @@ class Voice(unittest.TestCase):
                 self.assertRaises(ValueError, voice.hear, self.base, bad)
         self.assertEqual([p for p in os.listdir(voice.home(self.base)) if p.startswith(".")], [])
 
+    def test_a_broken_connection_goes_on_where_it_stopped(self):
+        asked = []
+
+        class Half(io.BytesIO):
+            def read(self, n=-1):
+                if self.tell() >= 40:
+                    raise ConnectionResetError(10054, "forcibly closed")
+                return super().read(40)
+
+        class Rest(io.BytesIO):
+            status = 206
+
+        def web(url, headers=None):
+            if url.endswith("ggml-small.en.bin"):
+                asked.append((headers or {}).get("Range"))
+                return Half(self.model) if len(asked) == 1 else Rest(self.model[40:])
+            if "api.github" in url and not self.once:
+                self.once.append(1)
+                raise ConnectionResetError(10054, "forcibly closed")
+            return self.web(url, headers)
+        self.once = []
+        with mock.patch.object(voice, "_run", lambda c, w: ""), mock.patch.object(voice.builds, "PAUSE", 0):
+            voice.install(self.base, "small", get=web)
+        self.assertEqual(asked, [None, "bytes=40-"])
+        self.assertTrue(voice.status(self.base)["ready"])
+
     def test_a_wrong_file_is_thrown_away(self):
         self.wrong = "0" * 64
         with mock.patch.object(voice, "_run", lambda c, w: ""):

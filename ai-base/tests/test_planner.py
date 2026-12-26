@@ -128,6 +128,7 @@ class PlannerInTheChat(base.Chat):
 
     def test_when_a_plan_is_worth_it(self):
         for text, is_ in ((WISH, True), ("research what is good about ddr5 ram", False), ("fix the bug in a.py", False), ("make a plan for my holidays", True), ("hello", False),
+                          ("remind me in 20 minutes to take the pizza out, and to turn off the oven, and to call Ann, and to eat", False), ("every monday at 9 look for news about x, read them, and write a short report, then tell me", False),
                           ("copy my photos to D, sort them by year, throw out the doubles, then write me a list of what is there", True)):
             self.assertEqual(planner.wanted(text), is_, text)
 

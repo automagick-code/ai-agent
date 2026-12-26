@@ -18,6 +18,7 @@ SAID_NEW = re.compile(r"\b(?:(?:a |the )?new project|(?:make|turn) (?:this|it) (
 NAMED = re.compile(r"\s*(?:(?:called|named|with the name)\s+|:\s*|(?=[\"'\u201c]))[\"'\u201c]?(\w[\w .-]{0,38}?)(?=[\"'\u201d,;:!?\n]|\.(?:\s|$)|\s*$|\s(?:and|to|that|where|with|in|for|which|then)\b)", re.I)
 SAID_IN = re.compile(r"\b(?:(?:in|for|to|use|open|on|with|of|continue|resume) (?:the |my )?project|(?:go on|continue|carry on|resume|keep going)(?: with| in| on)?(?: the| my)?(?: project)?) [\"'\u201c]?([\w][\w .-]{1,38})", re.I)
 KEEP = re.compile(r"^\W*(?:yes\W+|ok(?:ay)?\W+|please\W+)*(?:keep|save) (?:it|this|that|the workflow|this workflow|the workflows|them)\b.{0,60}$", re.I | re.S)
+CLOCK = re.compile(r"^\W*(?:(?:please|test|ok(?:ay)?|now|can you|could you)\W+)*(?:remind me|set (?:me )?(?:up )?(?:a |an )?(?:timer|reminder|alarm|check)|(?:in|after) (?:\d+|an?|one|two|five|ten) (?:minutes?|hours?)|every (?:\d+ )?(?:day|week|month|hour|minutes?|hours?|days?|morning|evening|night|monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b", re.I)
 SHARED = "_workflows"
 HERE = ("C:/Tools", os.environ.get("ProgramFiles", "C:/Program Files"), os.environ.get("LOCALAPPDATA", "") + "/Programs")
 
@@ -25,6 +26,8 @@ HERE = ("C:/Tools", os.environ.get("ProgramFiles", "C:/Program Files"), os.envir
 def wanted(text: str) -> bool:
     """Is it worth a plan? He says so, or the wish has many parts. Research alone is no plan (his word, 14:44). The planner itself may still answer NO PLAN."""
     text = " ".join(str(text).split())
+    if CLOCK.match(text) and len(text) < 400 and not WORD.search(text):      # the timer tool does it in one call (12-25 23:15: a plan with a program of its own came out)
+        return False
     return bool(WORD.search(text)) or len(PARTS.findall(text)) >= 3 and len(text) > 80 or len(text) > 400
 
 

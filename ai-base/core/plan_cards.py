@@ -23,7 +23,7 @@ CARDS = {
     "use": {"when": "a workflow that is there already is used on one more thing", "blanks": {"workflow": "its name", "on": "the thing it is used on"},
             "steps": ["go through the workflow in its order, one step after the other", "a step does not fit this thing: mend it, and note what was different", "at the end: what came out, and what the workflow should learn from it"]},
     "other": {"when": "none of the others fits: said in your own words", "blanks": {"what": "what is done, understood alone"}, "steps": ["look what is there already", "do it, small things first", "look at the result yourself"]},
-    "timer": {"when": "something is done later or again and again. This app has the clock: a program that is made for it does the thing ONCE each time it is started, it needs no clock of its own", "blanks": {"what": "what is done each time", "when": "when or how often", "tell": "when the user is told"}, "steps": ["do it once now and show the result", "set the timer"]},
+    "timer": {"when": "something is done later or again and again. This app has the clock (the tool timer): it reminds him, runs a plain command by itself, or has the worker do a job then. Make no program just for that; one that is needed anyway does the thing ONCE each time it is started, without a clock of its own", "blanks": {"what": "what is done each time", "when": "when or how often", "tell": "when the user is told"}, "steps": ["do it once now and show the result", "set the timer"]},
 }
 
 ROLE = """You are the planner. You make the plan for a job; somebody else does the work, one step at a time, and sees only the step it is at. You do no work yourself and use no tools.

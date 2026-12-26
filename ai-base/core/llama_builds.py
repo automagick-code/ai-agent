@@ -7,6 +7,7 @@ import json
 import re
 import shutil
 import subprocess
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -17,6 +18,7 @@ from . import flagcheck
 SOURCES = {"official": ("ggml-org/llama.cpp", "the official build"), "unsloth": ("unslothai/llama.cpp", "Unsloth's build (their newest changes, sometimes before the official one)")}
 _QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 MAX_BYTES = 3_000_000_000
+TRIES, PAUSE = 5, 2                                 # so often it goes on after a broken connection; seconds before that
 
 
 def home(base) -> Path:
@@ -105,20 +107,37 @@ def newest(source: str, get=None) -> dict:
 def _download(file: dict, to: Path, tell, stop, get=None, hosts=("github.com",)) -> None:
     if not any(file["url"].startswith(f"https://{h}/") for h in hosts):
         raise ValueError(f"Not from {hosts[0]}: {file['url']}")
-    seen, mark = 0, hashlib.sha256()
-    with (get or _get)(file["url"]) as r, to.open("wb") as out:
+    seen, mark, tries = 0, hashlib.sha256(), 0
+    with to.open("wb") as out:
         while True:
-            if stop():
-                raise ValueError("Stopped. Nothing was changed.")
-            part = r.read(1 << 20)
-            if not part:
-                break
-            seen += len(part)
-            if seen > MAX_BYTES:
-                raise ValueError(f"{file['name']} is far bigger than expected.")
-            mark.update(part)
-            out.write(part)
-            tell(f"Downloading {file['name']}: {seen // 1_000_000} of {file['size'] // 1_000_000} MB")
+            try:                                      # a site hangs up now and then (his voice download, 12-25 23:12): go on where it stopped
+                with (get or _get)(file["url"], {"Range": f"bytes={seen}-"} if seen else None) as r:
+                    if seen and getattr(r, "status", 200) != 206:      # it can not go on in the middle: from the beginning
+                        seen, mark = 0, hashlib.sha256()
+                        out.seek(0)
+                        out.truncate()
+                    while True:
+                        if stop():
+                            raise ValueError("Stopped. Nothing was changed.")
+                        part = r.read(1 << 20)
+                        if not part:
+                            break
+                        seen += len(part)
+                        if seen > MAX_BYTES:
+                            raise ValueError(f"{file['name']} is far bigger than expected.")
+                        mark.update(part)
+                        out.write(part)
+                        tell(f"Downloading {file['name']}: {seen // 1_000_000} of {file['size'] // 1_000_000} MB")
+                if not file["size"] or seen >= file["size"] or tries >= TRIES:
+                    break
+            except urllib.error.HTTPError:
+                raise
+            except OSError as exc:
+                if tries >= TRIES:
+                    raise ValueError(f"The connection broke {tries + 1} times ({exc}). Try again later.") from exc
+            tries += 1
+            tell(f"The connection broke, trying again ({tries} of {TRIES})")
+            time.sleep(PAUSE * tries)
     if file["size"] and seen != file["size"]:
         raise ValueError(f"{file['name']} came only in part ({seen} of {file['size']} bytes). Try again.")
     if file["sha256"] and mark.hexdigest() != file["sha256"]:

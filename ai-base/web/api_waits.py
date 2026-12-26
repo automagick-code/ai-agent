@@ -5,7 +5,7 @@ import logging
 import threading
 import time
 
-from core import appdb, chatstore, home, permissions, plan_view, project_jobs, projects, timers, waits
+from core import appdb, chatstore, permissions, plan_view, project_jobs, projects, timers, waits
 
 log = logging.getLogger("web")
 _seen = [0.0]                                         # when a page asked for news last: then the page sends "go on" itself
@@ -13,8 +13,9 @@ GO = "go on"
 
 
 def folder_of(app, chat: str) -> str:
+    """Where this chat works: names without a folder are meant there."""
     p = projects.get(projects._chats(app.base).get(chat))
-    return (p or {}).get("root_path") or str(home.work(app.base) or "")
+    return (p or {}).get("root_path") or str(permissions.Access(app).roots[0])
 
 
 def targets(app, req):
