@@ -54,7 +54,7 @@ class ModelServer:
     @staticmethod
     def _blank():
         return {"state": "idle", "message": "No model loaded", "error": "", "key": None,
-                "label": None, "port": None, "pid": None, "ctx": None, "gpu_layers": None}
+                "label": None, "port": None, "pid": None, "exe": "", "ctx": None, "gpu_layers": None}
 
     def status(self) -> dict[str, Any]:
         with self._lock:
@@ -122,7 +122,7 @@ class ModelServer:
             self._gen += 1
             self._s = dict(self._blank(), state="starting",
                            message=f"Loading {label or Path(model_path).name}…",
-                           key=key, label=label, port=port, ctx=ctx_val, gpu_layers=ngl_val)
+                           key=key, label=label, port=port, exe=str(prefix[-1]), ctx=ctx_val, gpu_layers=ngl_val)
             threading.Thread(target=self._wait_ready, args=(self._gen, self._proc, port), daemon=True).start()
 
     def _wait_ready(self, gen: int, proc: subprocess.Popen, port: int) -> None:

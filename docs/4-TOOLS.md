@@ -30,6 +30,9 @@ The model says WHAT it wants run (tests, a program, a Python file, a command lin
 - Tests: only the count and the failing ones are shown. Long output is cut in the middle; the whole of it is on disk.
 - Time limit 120 seconds, the model can ask for up to 900 (both in the settings) or let it go on in the background. Programs with a window are not waited for.
 
+## His browser and the agent's
+No command opens a web address or an .html in the user's browser; the refusal says which way to take. The tool `browser` (off by default) is the agent's own: see 5-COMPUTER. Its questions come from the page itself (`core/browse_gate.py`), not from the rows above; those can only make it stricter (group Web, or the tool on Ask or Off).
+
 ## Tool cards (`core/cards.py`, `desk_card.py`)
 - A program the app does not know is asked for its own help once, before it is used. What it can do goes on its card.
 - What went wrong and what helped goes on the card too (`learn.py`): first for this project, everywhere once it helped in a second one. He sees every line and can change or remove it.

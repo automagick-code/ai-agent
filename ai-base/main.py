@@ -18,7 +18,7 @@ if str(BASE) not in sys.path:
 from core.app import App  # noqa: E402
 from core import home, mcp, notes, timers  # noqa: E402
 from web.server import make_server  # noqa: E402
-from web.api_control import autoload  # noqa: E402
+from web import api_updates  # noqa: E402
 
 
 def find_browser() -> str | None:
@@ -94,7 +94,7 @@ def main() -> None:
     logging.info("serving %s (models: %s, server: %s)", url, app.models_dir(), app.server_path() or "not found")
     if not (again and usual):             # after a restart the old window reloads itself
         threading.Timer(0.4, open_window, [url]).start()
-    threading.Thread(target=autoload, args=[app], daemon=True).start()
+    threading.Thread(target=api_updates.loop, args=[app], daemon=True).start()
     from web import api_control, api_timers, api_waits, bench_inbox
     api_timers.start(app)
     api_waits.start(app)

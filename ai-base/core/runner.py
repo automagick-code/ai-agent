@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from . import agent_tools, asked, cards, errors, guard, hands, important, mcp, notes, policy, recipes, shell, textfile, timers, toolbox, undo, watch
+from . import agent_tools, asked, browse, cards, errors, guard, hands, important, mcp, notes, policy, recipes, shell, textfile, timers, toolbox, undo, watch
 from .policy import NotRun
 
 _ran: dict[str, dict] = {}           # chat -> command -> what happened then
@@ -120,7 +120,9 @@ class Runner:
             return self._undo(args)
         if name == "computer":
             self.access.hands = True              # it came as far as here: he allowed it
-            return hands.tool(args, self.access.chat_id, self.access.opt("input.way"), float(self.access.opt("input.quiet")))
+            return hands.tool(args, self.access.chat_id, self.access.opt("input.way"), float(self.access.opt("input.quiet")), self.access)
+        if name == "browser":
+            return browse.run(self.access, args)
         if name == "timer":
             return timers.tool(self.base, args, self.access.chat_id, self.folder())
         if name == "note":

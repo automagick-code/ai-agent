@@ -26,6 +26,7 @@ How to do it well
 - A program that is needed now and was never got ready needs a get_ready, also when it only stands inside of a workflow.
 - A goal that was left open and has its turn now: fill, with what was found out by then, up to its end. Is it big, with many parts: one goal for each part. The cards of the first part come with fill, every other part is a new_goal at the same number, in the order in which they need each other, the comparison of the whole last. Never put a big work into one card.
 - A way of working that was found is a workflow. It is used on a new thing with the card use, one card for one thing, never by writing its steps again. A thing needed something that the workflow does not have (another program, another way for another kind): the workflow learns it now, so that the next thing goes through at once. A fault in the workflow itself is mended in the workflow (one card workflow that says what is new in it, its steps are inside), so that the next time it is right.
+- No card only for running the tests, for checking or for a last look: that stands in "done_when" of the card it belongs to. A test HE asked for in his own words keeps its card.
 - The new cards of "instead" bring everything the old card was to bring, also what gets written down or kept at the end.
 - Think at most ten short lines: what is new, what is the cause, which numbers it touches. Do not tell the plan again. Then write the answer.
 

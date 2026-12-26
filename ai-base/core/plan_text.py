@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import re
 
+from . import plan_fold
+
 ROLE = """You are the planner. You make the plan for a job; somebody else does the work, one step at a time, and sees only the step it is at. You do no work yourself and use no tools.
 - Take the user at his word: every thing he asks for has its place, in his order, nothing he did not ask for is added. The plan goes to the end of what he asked for. What he forbids stands in every step it touches.
 - Files are named without a folder in front, the job has a folder of its own. A workflow is a file workflows/NAME.md.
 - Every step is one thing to do, in words that are understood alone, with the names and folders it needs.
 - What can not be known yet: one step that says what will be planned then, and what it waits for.
-- Before something is installed or made: is it there already? Before a program is used: read its help. New things are tried on something small first, then on everything. A big work is cut into its parts, one step for each, and each part is checked against the old thing or the wish.
+- Before something is installed or made: is it there already? Before a program is used: read its help. New things are tried on something small first, then on everything. A big work is cut into its parts, one step for each, and what shows that a part is right stands in its DONE WHEN.
+- No step only for running the tests, for checking, for a last look, or for whether Python is there (it is): that stands in the DONE WHEN of the step it belongs to. Only a try or test HE asked for in his own words is a step, in his words.
 - What he says about the facts can turn out wrong. A step that finds out who, which or how many is DONE WHEN it is known what is really so, never "one name" or "one number". The step that writes it down writes what was found, also when it is not what he expected.
 - Many files or long work: time one of them first and work out how long all will take.
 - Nothing of his is lost: copy before you change, delete only at the very end when the new thing has been seen to work.
@@ -66,9 +69,12 @@ def project(text: str) -> str:
     return "" if not name or re.match(r"(?:none|no|n/a|-)\b", name, re.I) or len(name) > 60 else name
 
 
+TEXT = re.compile(r"^\W*(?:write|draft|update|create|add|make)\s+(?:(?:a|an|the|up|short|clear|its|new)\s+)*[`'\"]?(?:readme\b|(?:notes?|manual|guide|letter|summary)\b(?! (?:\w+ )?(?:program|script|app|tool|function|page|module|class)\b))", re.I)      # a README that says how to install something is no install (12-26)
+
+
 def kind(text: str) -> str:
     text = re.sub(r"^\W*RESEARCH\W+(?=(?:run|count|make|write|test)\b)", "", text, flags=re.I)      # it wrote "RESEARCH: Run the script" (12-25 20:58)
-    return next((k for k, r in KIND[:6] if re.search(r, text)), "") or next((k for k, r in KIND[6:] if re.search(r, text, re.I)), "")
+    return next((k for k, r in KIND[:6] if re.search(r, text)), "") or ("write" if TEXT.search(text) else "") or next((k for k, r in KIND[6:] if re.search(r, text, re.I)), "")
 
 
 HIS = re.compile(r"\b(?:ask (?:him|the user|me)|let (?:him|the user|me)\b|(?:he|the user|i)(?:'ll| will| can| wants? to| want to)? (?:choose|chooses|decide|decides|pick|picks)|show me (?:the |some |a few )?(?:options|ways|choices)|which (?:do|would) (?:you|he)|(?:his|the user's|my) (?:choice|taste|decision))\b", re.I)      # a file format is not his to choose (12-26: three jobs of eight stopped for one)
@@ -89,6 +95,7 @@ def plan(text: str, asked: str) -> dict:
         who = {"who": "he" if re.match(r"\W*(?:\d+\W+)?CHOOSE\b", s["step"]) or HIS.search(s["step"]) or HIS.search(asked) else "you"} if k == "choose" else {}
         blanks = {"what": words, **who} if words != first else who
         cards.append({"card": k, "title": first, "blanks": blanks, "done_when": s["done_when"] or "it is there and was looked at"})
+    cards = plan_fold.fold(cards, asked)
     note = re.sub(r"^\W*note\W+", "", got["note"], flags=re.I)
     return {"project": " ".join(asked.split())[:60], "asked": [{"what": asked, "gives": "something done"}], "rules": [], "note": note,
             "goals": [{"goal": project(text) or (" ".join(asked.split()[:8]) + (" ..." if len(asked.split()) > 8 else "")), "covers": [1], "cards": cards}] if cards else []}

@@ -8,9 +8,10 @@ import { benchTab } from "./tools_bench.js";
 import { researchTab } from "./tools_research.js";
 import { timersTab, forgetTimers } from "./tools_timers.js";
 import { mcpTab, forgetMcp } from "./tools_mcp.js";
+import { browserTab, forgetBrowser } from "./tools_browser.js";
 import { openSetup } from "./voice.js";
 
-const TABS = [["rules", "Permissions"], ["tools", "Tools"], ["mcp", "MCP"], ["settings", "Settings"], ["list", "My list"], ["trash", "Trash"], ["research", "Research"], ["timers", "Timers"], ["projects", "Project sheets"], ["bench", "Bench"]];
+const TABS = [["rules", "Permissions"], ["tools", "Tools"], ["mcp", "MCP"], ["browser", "Browser"], ["settings", "Settings"], ["list", "My list"], ["trash", "Trash"], ["research", "Research"], ["timers", "Timers"], ["projects", "Project sheets"], ["bench", "Bench"]];
 const GROUPS = [["read", "Reading and searching"], ["change", "Changing files"], ["delete", "Deleting"], ["run", "Commands and programs"], ["web", "Web"], ["input", "Mouse and keyboard"]];
 const MODES = [["allow", "On"], ["ask", "Ask"], ["off", "Off"]];
 const SMART = "answers.smart";                        // stands on the tab Permissions, not under Settings
@@ -21,6 +22,7 @@ export function init() {}
 export async function onShow() {
   forgetMcp();
   forgetTimers();
+  forgetBrowser();
   if (!data) said = "Loading…";
   draw();                                             // what was there last time stands there at once
   try { [data, old] = await Promise.all([api("/api/tools"), api("/api/agent/options")]); said = ""; bad = false; } catch (e) { said = e.message; bad = true; }
@@ -173,7 +175,7 @@ function control(s) {
   return h("span", { class: "answer-wrap" + (s.type === "lines" ? " wide" : "") }, box, ...(s.pick || []).map(pick), s.unit ? h("span", { class: "muted small" }, s.unit) : "");
 }
 function settingsTab() {
-  return data.groups.map((g) => ({ ...g, items: g.items.filter((s) => s.id !== SMART) })).map((g) => [head(g.title, h("button", { type: "button", class: "link", onclick: () => save(Object.fromEntries(g.items.map((s) => [s.id, null]))) }, "Defaults")),
+  return data.groups.filter((g) => g.id !== "browser").map((g) => ({ ...g, items: g.items.filter((s) => s.id !== SMART) })).map((g) => [head(g.title, h("button", { type: "button", class: "link", onclick: () => save(Object.fromEntries(g.items.map((s) => [s.id, null]))) }, "Defaults")),
     h("div", { class: "perm-card" }, g.id === "voice" ? row("Download", "What turns your voice into text, all on this PC. Once; then use the microphone in the message box.", h("button", { type: "button", class: "btn small primary", onclick: () => openSetup().catch((e) => tell(e.message, true)) }, "Download…")) : "", g.items.map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, control(s), s.value !== s.default ? reset(s.id) : ""))))]).flat();
 }
 
@@ -186,7 +188,8 @@ function draw() {
   const tabs = h("div", { class: "pill-group tools-tabs" }, TABS.map(([id, label]) => h("button", { type: "button", class: "pill" + (id === tab ? " selected" : ""),
     onclick: () => { const changed = tab !== id; tab = id; said = ""; draw(); if (changed) box.scrollTop = 0; } }, id === "list" && open ? `${label} (${open})` : label)));
   const body = { rules: rulesTab, tools: toolsTab, settings: settingsTab, list: () => listTab(data.held, (held) => { data.held = held; draw(); }, tell),
-    trash: () => trashTab(tell), timers: () => timersTab(draw, tell), research: () => researchTab(draw, tell, () => { tab = "settings"; draw(); }), projects: () => projectTab(tell), bench: () => benchTab(draw, tell), mcp: () => mcpTab(draw, tell, pills) }[tab]();
+    trash: () => trashTab(tell), timers: () => timersTab(draw, tell), research: () => researchTab(draw, tell, () => { tab = "settings"; draw(); }), projects: () => projectTab(tell), bench: () => benchTab(draw, tell), mcp: () => mcpTab(draw, tell, pills),
+    browser: () => browserTab(draw, tell, data.groups.find((g) => g.id === "browser").items.map((s) => row(s.label, s.help, control(s)))) }[tab]();
   page().replaceChildren(tabs, note, ...[body].flat());
   box.scrollTop = top;
 }

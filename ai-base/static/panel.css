@@ -89,3 +89,7 @@ textarea.prompt-box { min-height: 7em; max-height: 60vh; }
 .mic.busy { opacity: .5; cursor: progress; }
 .voice-model { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; }
 @media (prefers-reduced-motion: reduce) { .mic.on { animation: none; } }
+#browserBar { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 60; display: grid; gap: 6px; max-width: calc(100vw - 16px); }
+#browserBar .card-box { box-shadow: 0 4px 18px #0008; flex-wrap: wrap; align-items: center; }
+.update-line { padding: 4px 16px; border-bottom: 1px solid var(--line); align-items: center; }
+.update-line .grow { flex: 1; }

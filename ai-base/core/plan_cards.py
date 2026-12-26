@@ -136,6 +136,8 @@ def start(s) -> str:
 def how(node: dict, usual) -> str:
     """What the app says about a step of a plan; every other step gets the usual (core/stack_kinds.py)."""
     card = node.get("card")
+    if node.get("short"):
+        return node["short"]                          # its small steps came in this job already (core/plan_parts.py)
     if node.get("planned") or node.get("parted") or card == "goal":
         return ""                                     # his whole wish may say "research": that is a card now, not the way for every step
     if card == "later":

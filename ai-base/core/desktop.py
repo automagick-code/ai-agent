@@ -88,6 +88,26 @@ class Desktop:
         self.u.GetWindowTextW(id_, text, 300)
         return text.value
 
+    def owner(self, id_: int) -> int:
+        """The number of the program a window belongs to."""
+        pid = ctypes.c_ulong(0)
+        self.u.GetWindowThreadProcessId(id_, ctypes.byref(pid))
+        return pid.value
+
+    def program(self, id_: int) -> str:
+        """The full path of the program a window belongs to, "" when Windows does not say."""
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.OpenProcess.restype, k.OpenProcess.argtypes = ctypes.c_void_p, [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+        k.QueryFullProcessImageNameW.argtypes, k.CloseHandle.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_wchar_p, ctypes.c_void_p], [ctypes.c_void_p]
+        process = k.OpenProcess(0x1000, 0, self.owner(id_))      # only to ask its name
+        if not process:
+            return ""
+        try:
+            text, size = ctypes.create_unicode_buffer(1024), ctypes.c_ulong(1024)
+            return text.value if k.QueryFullProcessImageNameW(process, 0, text, ctypes.byref(size)) else ""
+        finally:
+            k.CloseHandle(process)
+
     def rect(self, id_: int) -> tuple[int, int, int, int]:
         r = _Rect()
         self.u.GetWindowRect(id_, ctypes.byref(r))

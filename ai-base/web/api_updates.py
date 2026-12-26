@@ -1,0 +1,104 @@
+"""Updates: the clock (once a day look and fetch, at the start of the app use what waits), the part on the App page, and the line on top of every page. The work is done in core/updates*.py."""
+from __future__ import annotations
+
+import logging
+import threading
+import time
+
+from core import updates, updates_switch
+
+log = logging.getLogger("web")
+EVERY, DAY = 10, 86400                                # seconds between two looks at the clock; a day. Also on a new PC nothing goes by itself in the first day
+_now = {"text": ""}
+_one = threading.Lock()                               # one download at a time
+
+
+def fetch(app, id_: str) -> bool:
+    with _one:
+        try:
+            return updates.fetch(app, id_, lambda t: _now.update(text=t))
+        finally:
+            _now["text"] = ""
+            updates_switch.tidy(app)
+
+
+def tick(app) -> None:
+    from . import api
+    key = updates_switch.watch(app)
+    if key:
+        api.load(app, {"body": {"quant": key}})
+    box, now = updates.store(app), time.time()
+    d = box.load()
+    if not d["first"]:
+        return box.change(lambda d: {"first": now}) and None
+    if now < d["first"] + DAY:
+        return
+    if now > d["looked"] + DAY:
+        updates.look(app)
+        d = box.load()
+    for p in updates.parts(app):
+        if updates.alone(d, p) and updates.open_(d, p) and now > d["later"].get(p["id"], 0):
+            fetch(app, p["id"])
+
+
+def first(app) -> None:
+    """What waits is used, which takes seconds; then his model is loaded as always, whatever happened."""
+    from . import api, api_control
+    try:
+        updates_switch.at_start(app, api.ALL_CATALOG)
+    except Exception:
+        log.exception("updates at the start")
+    api_control.autoload(app)
+
+
+def loop(app) -> None:
+    """The app's own thread, from its start on."""
+    first(app)
+    while True:
+        time.sleep(EVERY)
+        try:
+            tick(app)
+        except Exception:
+            log.exception("updates")
+
+
+# ---------- the page ----------
+def status(app, req):
+    d, rows = updates.store(app).load(), []
+    for p in updates.parts(app):
+        new, back = d["found"].get(p["id"]), updates_switch.can_back(app, p["id"], d)
+        rows.append({"id": p["id"], "name": p["name"], "now": p["tag"], "newest": new["tag"] if new else "", "date": new["date"] if new else "", "mb": sum(f["size"] for f in new["files"]) // 1_000_000 if new else 0,
+                     "newer": bool(new and updates.newer(new, p)), "open": bool(updates.open_(d, p)), "alone": updates.alone(d, p), "ready": (d["ready"].get(p["id"]) or {}).get("tag", ""),
+                     "bad": d["bad"].get(p["id"], {}).get(new["tag"], "") if new else "", "error": d["error"].get(p["id"], ""), "back": back["tag"] if back else ""})
+    return {"parts": rows, "shown": updates.shown(app), "looked": d["looked"], "text": _now["text"]}
+
+
+def news(app, req):
+    """For the line on the page: small, it is asked for all the time."""
+    return {"news": [n for n in updates.store(app).load()["news"] if not n["seen"]][-3:]}
+
+
+def post(app, req):
+    """{alone: {id, on}}, {check: true}, {get: id}, {back: id} or {seen: number}."""
+    b, box = req["body"], updates.store(app)
+    if isinstance(b.get("alone"), dict):
+        id_, on = updates.part(app, str(b["alone"].get("id")))["id"], b["alone"].get("on") is True
+        box.change(lambda d: {"alone": {**d["alone"], id_: on}, "ready": d["ready"] if on else {k: v for k, v in d["ready"].items() if k != id_}})
+    elif b.get("check") is True:
+        updates.look(app)
+    elif "get" in b:
+        id_ = updates.part(app, str(b["get"]))["id"]
+        if _now["text"]:
+            raise ValueError("Another download is running. Please try again in a moment.")
+        _now["text"] = "Starting"
+        threading.Thread(target=fetch, args=(app, id_), daemon=True).start()
+        box.change(lambda d: {"news": [{**n, "seen": n["seen"] or n.get("part") == id_} for n in d["news"]]})
+    elif "back" in b:
+        kept = updates_switch.go_back(app, str(b["back"]))
+        return {**status(app, req), "said": f"Back to {kept['tag']}, with your settings from before. " + ("It counts at once." if b["back"] == "whisper" else "It counts from the next time a model is loaded.")}
+    elif "seen" in b:
+        box.change(lambda d: {"news": [{**n, "seen": n["seen"] or n["id"] == b["seen"]} for n in d["news"]]})
+    return status(app, req)
+
+
+ROUTES = {("GET", "/api/updates"): status, ("POST", "/api/updates"): post, ("GET", "/api/updates/news"): news}

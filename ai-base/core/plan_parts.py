@@ -20,7 +20,19 @@ def asks(words: str) -> bool:
 
 
 LOOKS = re.compile(r"^\W*(?:look|read|find out|check|see|report|confirm|verify|run the tests?|count|compare|decide|tell|show|list)\b", re.I)
+TELLS = re.compile(r"^\W*(?:report|tell|say|show|count|list|make (?:a|the) list|write (?:down|up|out|the names)|note|name|summari[sz]e|(?:write|draft|update|create|add|make)\b[^.:;]{0,60}?\b(?:readme|report|notes?|summary|document|letter|list|table|index|overview|text|\w+\.(?:md|txt))\b(?![^.:;]{0,25}\b(?:program|script|tool|command)))", re.I)      # a report, a count or a text goes in one piece
+THEN = re.compile(r"(?:\band|\bthen|,|;)\s+(?:then\s+)?(?:delete|remove|rename|move|overwrite|replace|sort|convert|clean ?up|resize|merge)\b", re.I)      # "count the words in all files and rename them" does touch them
 ONE = re.compile(r"\b(?:that|this|the|a|only|just) (?:one|single)\b|\bone (?:change|edit|line|file)\b", re.I)
+
+
+# one set only once in a job: the workflow set came three times in one (12-26). When its turn comes again this line stands there instead: his files keep their way back
+AGAIN = {"many": "Many files again: keep a way back first (a copy, or a list of the old names), try it with ONE, then all, then count.", "get_ready": "Is it on this PC already? Else get it, start it once and read its own help.",
+         "workflow": "The way was worked out in this job already: only what is new goes into workflows/, no second file for the same thing."}
+
+
+def name(kind: str) -> str:
+    """Which set a kind of step gets."""
+    return "many" if kind in ("run", "other") else kind
 
 
 def parts(kind: str, words: str) -> list[str]:
@@ -30,6 +42,8 @@ def parts(kind: str, words: str) -> list[str]:
         return ["Is it on this PC already, or another program that does the same? Two or three looks are enough (Get-Command NAME, " + ("winget list NAME, " if shutil.which("winget") else "") + "the usual folder); known from an earlier step: say so. No is an answer too. HE named this program and it is nowhere, here or on the web: ask him what to take in its place, do not choose for him.",
                 "Get it and set it up, nothing more. It is here already: not needed. HE named it and it can not be had: write him the question, set up no other in its place.",
                 "Start it once and read its own help or README. Say where it stands and how it is called."]
+    if kind in ("run", "other", "coding") and TELLS.search(words) and not THEN.search(words):
+        return []
     many = bool(MANY.search(words)) and not ONE.search(words)
     if kind in ("run", "other") and many and TOUCHES.search(words):
         return ["Make sure it can be put back: a copy, or a list of the old names and places.",

@@ -58,6 +58,7 @@ class Walk:
                     node = s.add(up["id"], "", "steps", hold=self.red)
                     c["node"] = node["id"]
                 order[node["id"]] = len(order)
+                node["source"] = c.get("his") or node.get("source") or ""      # a test he asked for: his words stand beside it
                 node.update(what=pc.words(c), card=c["card"], pick=pc.picks(c), done_when=c["done_when"], asks=plan_parts.asks(pc.words(c)))
                 want = TO[c.get("state") or ""]
                 if want == st.WAITING and node["state"] not in (st.WAITING, st.OPEN):      # once more
@@ -242,14 +243,22 @@ class Walk:
         """To a step; when it is one that always goes the same way, its small steps are put in first."""
         at = self.card(node)
         if self.small and at and at[1]["node"] == node["id"] and not node.get("parted") and not self.s.kids(node):
-            node["parted"] = True
-            node = self.put_parts(node, plan_parts.parts(node.get("card") or "", node["what"])) or node
+            node["parted"], small = True, plan_parts.parts(node.get("card") or "", node["what"])
+            if small and self.had(plan_parts.name(node["card"])):
+                node["short"], small = plan_parts.AGAIN.get(plan_parts.name(node["card"]), ""), []
+            elif small and node["card"] == "coding" and any(c.get("his") and not c.get("state") for g in self.plan["goals"] for c in g.get("cards") or []):
+                small = []                            # his own test is a step that comes: no "run it" of the app before it
+            node = self.put_parts(node, small) or node
         self.s.go_to(node)
+
+    def had(self, name: str) -> bool:
+        """Did this set of small steps come in this job already?"""
+        return any(n.get("set") == name for n in self.s.nodes if self.s.path(n)[0]["id"] == self.top)
 
     def put_parts(self, node: dict, words: list) -> dict | None:
         made = [self.s.add(node["id"], w, "app", part=True, asks=n == 0 and words[0].startswith("Is it ")) for n, w in enumerate(words)]
         if made:
-            node["parted"] = True
+            node["parted"], node["set"] = True, plan_parts.name(node.get("card") or "")
             self.s.event(f"THE APP put {len(made)} small steps under {self.s.number(node)}")
         return made[0] if made else None
 

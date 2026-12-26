@@ -1,5 +1,5 @@
 """llama.cpp from inside the app: which builds are here, what is new, download one next to the others, check our saved settings against it, switch, go
-back. The official builds (ggml-org) and Unsloth's fork. Nothing is overwritten; nothing is switched without the user's click."""
+back. The official builds (ggml-org) and Unsloth's fork. Nothing is overwritten; nothing here switches by itself (that is core/updates.py)."""
 from __future__ import annotations
 
 import hashlib
@@ -18,6 +18,12 @@ from . import flagcheck
 SOURCES = {"official": ("ggml-org/llama.cpp", "the official build"), "unsloth": ("unslothai/llama.cpp", "Unsloth's build (their newest changes, sometimes before the official one)")}
 _QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 MAX_BYTES = 3_000_000_000
+
+
+class Faulty(ValueError):
+    """The download itself is no good (not: no net, no room). The same version is not fetched again by itself."""
+
+
 TRIES, PAUSE = 5, 2                                 # so often it goes on after a broken connection; seconds before that
 
 
@@ -46,7 +52,7 @@ def installed(base, current: str = "") -> list[dict]:
                 info = {"tag": hit[1], "source": "official"} if hit else {}
             except OSError:
                 pass
-        out.append({"folder": str(folder), "exe": str(exe), "tag": info.get("tag", "unknown"), "source": info.get("source", ""), "used": bool(current) and Path(current).resolve() == exe.resolve()})
+        out.append({"folder": str(folder), "exe": str(exe), "tag": info.get("tag", "unknown"), "source": info.get("source", ""), "at": info.get("at") or info.get("date") or "", "files": info.get("files") or [], "used": bool(current) and Path(current).resolve() == exe.resolve()})
     return out
 
 
@@ -69,7 +75,11 @@ def who_has(base, current: str, flags: list[str]) -> str:
 
 
 def _get(url: str, headers=None):
-    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "local-agent", **(headers or {})}), timeout=60)
+    got = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "local-agent", **(headers or {})}), timeout=60)
+    if url.startswith("https:") and not got.url.startswith("https:"):      # sent on to an open connection
+        got.close()
+        raise ValueError(f"{url.split('/')[2]} sent it on to an address without https. Not taken.")
+    return got
 
 
 def pick(assets: list[dict], cuda: str = "12") -> list[dict]:
@@ -86,8 +96,15 @@ def pick(assets: list[dict], cuda: str = "12") -> list[dict]:
     return [main[0], *same[:1]]
 
 
-def newest(source: str, get=None) -> dict:
-    """{tag, date, files: [{name, url, size, sha256}], page}: the newest release that has the Windows CUDA files."""
+def like(assets: list[dict], tag: str, build: dict) -> list[dict]:
+    """The same kind of file as the build that is here ("...-cuda12-newer.zip"), else the usual choice."""
+    names = [f["name"].replace(build["tag"], tag) for f in build.get("files") or []]
+    same = [a for n in names for a in assets if a.get("name") == n]
+    return same if names and len(same) == len(names) else pick(assets)
+
+
+def newest(source: str, get=None, build: dict | None = None) -> dict:
+    """{tag, date, at, files: [{name, url, size, sha256}], page}: the newest release that has the Windows CUDA files. build: the one here, whose kind of file is wanted."""
     repo = SOURCES[source][0]
     try:
         with (get or _get)(f"https://api.github.com/repos/{repo}/releases?per_page=15", {"Accept": "application/vnd.github+json"}) as r:
@@ -97,9 +114,9 @@ def newest(source: str, get=None) -> dict:
     except OSError as exc:
         raise ValueError(f"GitHub could not be reached: {exc}") from exc
     for r in rows:
-        files = pick(r.get("assets") or [])
+        files = like(r.get("assets") or [], r["tag_name"], build or {})
         if files and not r.get("draft"):
-            return {"source": source, "tag": r["tag_name"], "date": str(r.get("published_at") or "")[:10], "page": r.get("html_url", ""),
+            return {"source": source, "tag": r["tag_name"], "date": str(r.get("published_at") or "")[:10], "at": str(r.get("published_at") or ""), "page": r.get("html_url", ""),
                     "files": [{"name": a["name"], "url": a["browser_download_url"], "size": int(a.get("size") or 0), "sha256": str(a.get("digest") or "").removeprefix("sha256:")} for a in files]}
     raise ValueError(f"None of the last releases of {repo} has the Windows files for an NVIDIA card.")
 
@@ -141,15 +158,18 @@ def _download(file: dict, to: Path, tell, stop, get=None, hosts=("github.com",))
     if file["size"] and seen != file["size"]:
         raise ValueError(f"{file['name']} came only in part ({seen} of {file['size']} bytes). Try again.")
     if file["sha256"] and mark.hexdigest() != file["sha256"]:
-        raise ValueError(f"{file['name']} is not the file GitHub lists (its fingerprint differs). It was thrown away.")
+        raise Faulty(f"{file['name']} is not the file GitHub lists (its fingerprint differs). It was thrown away.")
 
 
 def _unpack(zip_path: Path, to: Path) -> None:
-    with zipfile.ZipFile(zip_path) as z:
-        for name in z.namelist():                     # nothing may land outside the folder
-            if (to / name).resolve() != to.resolve() and to.resolve() not in (to / name).resolve().parents:
-                raise ValueError(f"{zip_path.name} holds a path that leads outside: {name}")
-        z.extractall(to)
+    try:
+        with zipfile.ZipFile(zip_path) as z:
+            for name in z.namelist():                 # nothing may land outside the folder
+                if (to / name).resolve() != to.resolve() and to.resolve() not in (to / name).resolve().parents:
+                    raise Faulty(f"{zip_path.name} holds a path that leads outside: {name}")
+            z.extractall(to)
+    except zipfile.BadZipFile as exc:
+        raise Faulty(f"{zip_path.name} can not be unpacked: {exc}") from exc
 
 
 def starts(exe: Path) -> str:
@@ -157,10 +177,10 @@ def starts(exe: Path) -> str:
     try:
         done = subprocess.run([str(exe), "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, cwd=str(exe.parent), creationflags=_QUIET)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise ValueError(f"The new llama-server does not start: {exc}") from exc
+        raise Faulty(f"The new llama-server does not start: {exc}") from exc
     said = (done.stdout + done.stderr).strip()
     if done.returncode or not re.search(r"version|build", said, re.I):
-        raise ValueError(f"The new llama-server does not start (exit code {done.returncode}): {said[-300:]}")
+        raise Faulty(f"The new llama-server does not start (exit code {done.returncode}): {said[-300:]}")
     return next((l.strip() for l in said.splitlines() if re.search(r"version", l, re.I)), said.splitlines()[0])[:200]
 
 
@@ -185,12 +205,12 @@ def install(base, release: dict, tell=lambda t: None, stop=lambda: False, get=No
             _unpack(work / file["name"], work / "files")
         exe = exe_in(work / "files")
         if not exe:
-            raise ValueError("There is no llama-server in the download.")
+            raise Faulty("There is no llama-server in the download.")
         for dll in [p for p in (work / "files").rglob("*.dll") if p.parent != exe.parent and not (exe.parent / p.name).exists()]:
             shutil.copy2(dll, exe.parent / dll.name)  # the CUDA files must stand next to the program
         tell("Trying it")
         said = check(exe)
-        (work / "files" / "build.json").write_text(json.dumps({"tag": release["tag"], "source": release["source"], "page": release["page"], "date": release["date"], "says": said,
+        (work / "files" / "build.json").write_text(json.dumps({"tag": release["tag"], "source": release["source"], "page": release["page"], "date": release["date"], "at": release.get("at", ""), "says": said,
                                                                  "files": [{k: f[k] for k in ("name", "sha256")} for f in release["files"]],
                                                                  "checked": all(f["sha256"] for f in release["files"])}, indent=1), encoding="utf-8")
         (work / "files").replace(folder)

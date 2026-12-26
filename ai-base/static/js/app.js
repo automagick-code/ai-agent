@@ -10,6 +10,8 @@ import * as tools from "./tools.js";
 import * as outside from "./outside.js";
 import * as apiPage from "./api_page.js";
 import * as bars from "./bars.js";
+import * as browserBar from "./browser_bar.js";
+import { startLine } from "./updates.js";
 
 const views = { chat, models, settings, "model-settings": modelSettings, "chat-settings": chatSettings, tools, notes, outside };
 let state = null;
@@ -86,6 +88,7 @@ async function restart() {
 }
 
 bars.init();
+browserBar.init();
 Object.values(views).forEach((v) => v.init?.(showView));
 
 async function hardware() {
@@ -99,6 +102,7 @@ async function hardware() {
 hardware();
 setInterval(hardware, 3000);
 apiPage.init();
+startLine();
 document.querySelectorAll(".nav-item").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
 // Apply saved zoom on first load.
 api("/api/settings").then((d) => {

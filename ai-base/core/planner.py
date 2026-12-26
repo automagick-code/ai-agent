@@ -243,6 +243,7 @@ class Planner:
     # ---------- the gates ----------
     def before(self, s, name: str, args: dict) -> str:
         self.gates.wish = f"{s.nodes[0]['what']} {(s.here or {}).get('what') or ''}" if s.nodes else ""
+        self.gates.put_in = self.small and not (s.walk and s.walk.had("get_ready"))      # the steps of an install come once in a job
         said = self.gates.before(name, args, s.walk.kind(s.here)) if s.walk else ""
         if said.startswith("STEPS: "):                # an install on the way: is it here, install, read its help
             what = said[7:]

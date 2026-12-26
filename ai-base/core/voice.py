@@ -28,8 +28,23 @@ def home(base) -> Path:
     return builds.home(base) / "voice"
 
 
+def folder(base) -> Path:
+    """The version in use. The first one is in "program"; an update stands beside it, and use.json names the one that counts (core/updates.py)."""
+    try:
+        name = str(json.loads((home(base) / "use.json").read_text(encoding="utf-8"))["folder"])
+        if re.fullmatch(r"program[\w.-]*", name) and (home(base) / name).is_dir():
+            return home(base) / name
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return home(base) / "program"
+
+
+def exe_in(top: Path) -> Path | None:
+    return next((p for n in ("whisper-cli.exe", "whisper-cli") for p in sorted(top.glob(f"**/{n}"))), None)
+
+
 def program(base) -> Path | None:
-    return next((p for n in ("whisper-cli.exe", "whisper-cli") for p in sorted(home(base).glob(f"program/**/{n}"))), None)
+    return exe_in(folder(base))
 
 
 def models(base) -> list[str]:
@@ -52,6 +67,38 @@ def _json(url: str, get):
             time.sleep(builds.PAUSE)
 
 
+def newest(get=builds._get) -> dict:
+    """The newest release that holds the program for Windows. The files are at the releases called b1234, which GitHub calls "pre-release"; the ones called v1.9 have none (seen 12-26)."""
+    rows = _json("https://api.github.com/repos/ggml-org/whisper.cpp/releases?per_page=15", get)
+    found = next(((r, a) for r in rows if not r.get("draft") for a in r.get("assets") or [] if a.get("name") == PROGRAM), None)
+    if not found:
+        raise ValueError("The last releases of whisper.cpp have no program for Windows.")
+    r, a = found
+    return {"tag": str(r.get("tag_name")), "at": str(r.get("published_at") or ""), "date": str(r.get("published_at") or "")[:10], "page": r.get("html_url") or "",
+            "files": [{"name": PROGRAM, "url": a["browser_download_url"], "size": int(a.get("size") or 0), "sha256": str(a.get("digest") or "").removeprefix("sha256:")}]}
+
+
+def fetch(base, release: dict, to: str = "program", tell=lambda t: None, stop=lambda: False, get=builds._get) -> Path:
+    """One release into a folder of its own; a bad one leaves nothing behind."""
+    top = home(base)
+    work = Path(tempfile.mkdtemp(dir=top, prefix=".new-"))
+    try:
+        builds._download(release["files"][0], work / PROGRAM, tell, stop, get)
+        builds._unpack(work / PROGRAM, work / "program")
+        exe = exe_in(work / "program")
+        if not exe:
+            raise builds.Faulty("There is no whisper-cli in the download.")
+        try:
+            _run([str(exe), "--help"], 60)
+        except ValueError as exc:
+            raise builds.Faulty(str(exc)) from exc
+        (work / "program" / "from.json").write_text(json.dumps({k: release[k] for k in ("tag", "page", "at")}), encoding="utf-8")
+        os.replace(work / "program", top / to)
+        return top / to
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def install(base, model: str, tell=lambda t: None, stop=lambda: False, get=builds._get) -> None:
     """The program from GitHub, the model from Hugging Face; both are checked against the fingerprints these sites list."""
     if model not in MODELS:
@@ -64,19 +111,7 @@ def install(base, model: str, tell=lambda t: None, stop=lambda: False, get=build
     try:
         if not program(base):
             tell("Looking for the newest whisper.cpp")
-            rows = _json("https://api.github.com/repos/ggml-org/whisper.cpp/releases?per_page=15", get)
-            found = next(((r, a) for r in rows if not r.get("draft") and not r.get("prerelease") for a in r.get("assets") or [] if a.get("name") == PROGRAM), None)
-            if not found:
-                raise ValueError("The last releases of whisper.cpp have no program for Windows.")
-            release, a = found
-            builds._download({"name": PROGRAM, "url": a["browser_download_url"], "size": int(a.get("size") or 0), "sha256": str(a.get("digest") or "").removeprefix("sha256:")}, work / PROGRAM, tell, stop, get)
-            builds._unpack(work / PROGRAM, work / "program")
-            exe = next((p for p in (work / "program").rglob("whisper-cli*") if p.is_file()), None)
-            if not exe:
-                raise ValueError("There is no whisper-cli in the download.")
-            _run([str(exe), "--help"], 60)
-            (work / "program" / "from.json").write_text(json.dumps({"tag": release.get("tag_name"), "page": release.get("html_url")}), encoding="utf-8")
-            os.replace(work / "program", top / "program")
+            fetch(base, newest(get), "program", tell, stop, get)
         if not (top / name).is_file():
             row = next((r for r in _json(f"https://huggingface.co/api/models/{FROM}/tree/main", get) if r.get("path") == name), None)
             if not row:
@@ -103,6 +138,12 @@ def _run(command: list, wait: float) -> str:
 def clean(text: str) -> str:
     """Only what was said: no [BLANK_AUDIO], (music) and the like."""
     return " ".join(NOISE.sub(" ", text).split())
+
+
+def helps(exe) -> str:
+    """What the program says about its own flags; it says it on the stream for errors."""
+    done = subprocess.run([str(exe), "--help"], capture_output=True, timeout=60, cwd=str(Path(exe).parent), stdin=subprocess.DEVNULL, creationflags=QUIET)
+    return (done.stdout + done.stderr).decode("utf-8", "replace")
 
 
 def hear(base, sound: bytes, model: str = "") -> str:

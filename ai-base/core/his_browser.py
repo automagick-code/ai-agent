@@ -1,0 +1,43 @@
+"""The user's own browser is his alone: no mouse, no keys, no command of the model goes there (his word, 12-26). It is known by its program, not by its title.
+
+Reading and searching the web are not touched by this (agent_web.py, search_chain.py). Forms and logins go through the agent's own browser (browse.py)."""
+from __future__ import annotations
+
+import re
+
+NAMES = ("chrome", "msedge", "firefox", "brave", "opera", "opera_gx", "vivaldi", "iexplore", "chromium", "librewolf", "waterfox", "floorp", "thorium", "palemoon", "seamonkey", "duckduckgo")
+MORE = ("arc", "zen", "tor", "browser", "launcher")   # programs too, but in a command these are mostly other words
+_ANY, _WEB = "|".join(NAMES), r"(?:https?:|www\.|microsoft-edge:|ftp:)"
+_FILE = r"[^\n;|]*?\.(?:x?html?|svg|mht(?:ml)?|url)(?=[\"'\s)]|$)"      # Windows gives these to his browser too (12-26: a page it had made itself came up in his Brave)
+_AT = r"(?:(?<=[\"'])[^\"'\n]*[\\/]|[^\s\"'\n;|]*[\\/])?"      # its folder; with blanks in it only inside quotes
+OPENS = re.compile(rf"\b(?:start|start-process|saps|invoke-item|ii|explorer(?:\.exe)?|xdg-open)\b[^\n;|]*?{_WEB}|url\.dll|FileProtocolHandler|\bprocess\]?::start\([^\n]*{_WEB}|-m\s+[\"']?webbrowser\b|\bwebbrowser\s*\.\s*(?:open|get)|\bstartfile\([^)\n]*{_WEB}"
+                   rf"|\bshellexecute\w*\([^\n]*{_WEB}|(?:^|[&;|]\s*)[\"']?{_WEB}//|\bstartfile\({_FILE}|\bprocess\]?::start\({_FILE}", re.I)
+# a file opened by itself: the page is the first thing after the word, not an input of another program ("start notepad a.html")
+FILE = re.compile(rf"(?:\b(?:start|start-process|saps|invoke-item|ii|explorer(?:\.exe)?|xdg-open|open)\s+(?:[\"']{{2}}\s+|-(?:filepath|path|literalpath|wait|passthru)\s+|/(?!select)\w+\s+)*|(?:^|[&;|]\s*)(?:cmd(?:\.exe)?\s+/[ck]\s+)?)(?!/select)(?:[\"'][^\"'\n]+|[^\s\"'|;&<>]+)\.(?:x?html?|svg|mht(?:ml)?|url)[\"']?\s*(?:$|[;|&)]|-w)", re.I)
+RUNS = re.compile(rf"\b(?:start|start-process|saps)\s+(?:[\"']{{2}}\s+|-\w+\s+)*[\"']?{_AT}(?:{_ANY})(?:\.exe)?(?=[\"'\s;|&]|$)|(?:^|[&;|(\[]\s*|(?:Popen|run|call)\(\[?\s*)\s*[\"']?{_AT}(?:{_ANY})(?:\.exe)?(?=[\"'\s]|$)(?![\"']?\s*[=:.)\]])", re.I)
+HOW = ("Websites that need clicking, forms or a login go through your own browser: the tool browser (op open with the address). Reading a page is web_fetch, searching is web_search. "
+       "A page you made yourself in this job opens there too: op open with its path; a server you started: http://localhost with its port. If the user should see something himself, write its address or path in the chat.")
+OFF = ("Your own browser is switched off now, so say what you need it for and that he can switch it on under Tools > Browser. Reading a page is web_fetch, searching is web_search; both work as always. "
+       "How a page you made yourself comes out: web_fetch with its path. If he should see something himself, write its address or path in the chat.")
+
+
+def is_browser(program: str) -> bool:
+    name = re.split(r"[\\/]", str(program or "").strip().lower())[-1].removesuffix(".exe")
+    return name in NAMES or name in MORE
+
+
+def say(on: bool) -> str:
+    return "This is the user's own browser. It is his alone and is never used by you, in no way. " + (HOW if on else OFF)
+
+
+def opened_by(text: str) -> str:
+    """The line of a command or script that would open his browser, or ""."""
+    for line in str(text).splitlines():
+        if OPENS.search(line) or FILE.search(line.strip()) or (RUNS.search(line) and "--headless" not in line and "winget" not in line.lower()):
+            return line.strip()[:200]
+    return ""
+
+
+def address(text: str) -> bool:
+    """A web address or a page as the whole text: typed into the Run box or the start menu it would open his browser."""
+    return bool(re.match(r"\s*(?:(?:https?://|www\.|microsoft-edge:|file:)\S+|.*\.(?:x?html?|svg|url)\"?)\s*$", str(text or ""), re.I))

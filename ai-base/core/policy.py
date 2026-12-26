@@ -11,7 +11,7 @@ import difflib
 import re
 from pathlib import Path
 
-from . import guard, kinds, options, places
+from . import danger, guard, his_browser, kinds, options, own_browser, places
 
 PLACE = {p[0]: p[1] for p in options.PLACES}
 ACT = {a[0]: a[1] for a in options.ACTS}
@@ -26,6 +26,7 @@ class Verdict:
 
     def __init__(self) -> None:
         self.answer, self.why, self.lines = "yes", [], []
+        self.say = ""                                  # a refusal in words of its own
 
     def add(self, answer: str, why: str, line: str = "") -> None:
         if answer == "yes":
@@ -56,6 +57,12 @@ def place(access, verdict: Verdict, path: Path, way: str, line: str = "") -> str
 
 def command(access, text: str, cwd: Path) -> Verdict:
     verdict = Verdict()
+    texts = [text, *(t for _n, t in danger.scripts(text, cwd))]
+    if (line := next(filter(None, map(his_browser.opened_by, texts)), "")):
+        verdict.add("no", "This would open the user's own browser", line)
+        verdict.say = f"This would open the user's own browser: {line}. " + his_browser.say(access.opt("browser.on") is True)
+    if any(own_browser.leftover(t) for t in texts):
+        verdict.add("no", "This reaches for the agent's browser or the kept passwords past the app")
     acts, touched = kinds.look(text, cwd)
     verdict.add(access.opt("do.commands"), ACT["commands"])
     for act, line in acts.items():
@@ -121,6 +128,8 @@ def settle(access, name: str, args: dict, verdict: Verdict) -> dict | None:
         return guard.doubt(access, name, args, verdict)      # None, or a question when it can not be undone and the security bot is on
     why = "; ".join(verdict.why[:4])
     shown = "\n".join(verdict.lines[:6]) or str(args.get("command") or args.get("path") or "")[:800]
+    if verdict.answer == "no" and verdict.say:
+        raise NotRun(verdict.say)
     if verdict.answer == "no":
         raise NotRun(f"{why}. The user has switched this off on the Tools page. This is not an error, and another way to do the same is "
                      "not allowed either. Do what you can without it, and say in your report what you left out and why.")

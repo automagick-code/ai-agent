@@ -341,6 +341,8 @@ def build(what: str, target: str, args, root, windows: bool = WINDOWS) -> Built:
     if windows:
         text = unwrap(text)
     opened = OPENS.match(text)
+    if opened and re.search(r"\.(?:html?|svg)$", opened[2], re.I):
+        raise ValueError(f"{opened[2]} alone as a command would open the user's own browser. To read it: read_file. To try the page out: the tool browser, op open with its path (web_fetch with its path when that is off).")
     if opened and " -" not in opened[2] and (opened[1] or " " not in opened[2]):
         raise ValueError(f"{opened[2]} alone as a command would open it on the user's screen. To read it: read_file. He wants to see it opened: Start-Process.")
     return Built(" ".join([text, *(quote(a, windows) for a in args)]), root)
