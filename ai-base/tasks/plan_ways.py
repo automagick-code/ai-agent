@@ -11,7 +11,7 @@ from core import plan_cards as pc
 from core import plan_change
 
 WAYS = ["free", "free+app", "pieces", "pieces+free"]
-MINE = ["fit", "rehearse", "backward", "questions", "best3"]
+MINE = ["free+fit", "draft", "fit", "rehearse", "backward", "questions", "best3"]
 FREE = """You are the planner. You make the plan for a job; somebody else does the work, one step at a time, and sees only the step it is at. You do no work yourself and use no tools.
 - Take the user at his word: every thing he asks for has its place, in his order, nothing he did not ask for is added. The plan goes to the end of what he asked for.
 - Every step is one thing to do, in words that are understood alone, and "done_when": something one can SEE.
@@ -36,6 +36,10 @@ def kind(text: str) -> str:
 
 
 def system(way: str, known: str) -> str:
+    if way == "draft":
+        return FREE[:FREE.index("THE ANSWER")] + f"Write the plan as plain text, numbered, as you would write it down for a good colleague. No JSON.\n\nKnown already: {known}\n"
+    if way == "free+fit":
+        return FREE.replace("THE ANSWER is JSON:", FITS + "THE ANSWER is JSON: \"here\",").replace('{"step", "done_when"}', '{"step", "done_when", "needs", "gives"}') + f"\nKnown already: {known}\n"
     if way.startswith("free"):
         return FREE + f"\nKnown already: {known}\n"
     text = pc.system(True, known)
@@ -45,7 +49,12 @@ def system(way: str, known: str) -> str:
 
 
 def shape(way: str) -> dict:
-    if way.startswith("free"):
+    if way == "free+fit":
+        names = {"type": "array", "items": LINE, "maxItems": 6}
+        step = SHAPE["properties"]["steps"]["items"]
+        step = {**step, "required": [*step["required"], "needs", "gives"], "properties": {**step["properties"], "needs": names, "gives": names}}
+        return {**SHAPE, "required": ["here", *SHAPE["required"]], "properties": {"here": names, **SHAPE["properties"], "steps": {**SHAPE["properties"]["steps"], "items": step}}}
+    if way.startswith("free") or way == "draft":
         return SHAPE
     out = pc.shape()
     names = {"type": "array", "items": LINE, "maxItems": 6}
@@ -63,6 +72,9 @@ def shape(way: str) -> dict:
     return out
 
 
+FITS = """The steps are like pieces of a puzzle. "here" (first of all): what is there before the plan begins, that one can be sure of. Every step has "needs" (what must be there before it: a program, a file, an answer, knowing how) and "gives" (what is there after it). The same short name for the same thing. Each need is in "here" or given by a step before it; the app checks this.
+"""
+INTO = "Put this plan into the form, step by step, word for word; leave nothing out and add nothing. \"done_when\": what one can see when the step is done."
 MORE = {
     "fit": """The cards are like pieces of a puzzle. "here" (first of all): what is there before the plan begins: files, programs, his answers, that one can be sure of. Every card also has "needs" (what must be there before it: a program, a file, an answer, knowing how) and "gives" (what is there after it).
 Use the same short name for the same thing. Each need is in "here" or is given by a card before it. A program is given by a get_ready; knowing how a program is used is given by reading its help. The app checks this and sends the plan back when a piece does not fit.
@@ -81,7 +93,8 @@ def loose(plan: dict) -> list[str]:
     """Needs that nobody gives before: counted by the app."""
     words = lambda t: {w[:6] for w in re.findall(r"[a-z0-9]{3,}", t.lower())} - {"the", "progra", "file", "files", "and", "for"}      # noqa: E731
     have, out = [words(x) for x in plan.get("here") or []], []
-    for n, g in enumerate(plan.get("goals") or [], 1):
+    goals = plan.get("goals") or [{"cards": [{**s, "title": s["step"]}]} for s in plan.get("steps") or []]
+    for n, g in enumerate(goals, 1):
         for m, c in enumerate(g.get("cards") or [], 1):
             for need in c.get("needs") or []:
                 w = words(need)
@@ -93,12 +106,16 @@ def loose(plan: dict) -> list[str]:
 
 def make(way: str, asked: str, known: str, ask) -> tuple[dict, str]:
     """(the plan, what it thought and what was sent back). ask(messages, shape) -> {"text", "think"}."""
+    if way == "draft":                                # first in its own words, then into the form: the form does not get in the way of the thinking
+        text = ask([{"role": "system", "content": system(way, known)}, {"role": "user", "content": asked}], None)
+        got = ask([{"role": "system", "content": INTO}, {"role": "user", "content": text["text"]}], SHAPE, 0)
+        return json.loads(got["text"]), f"{text['think']}\n\nDRAFT\n{text['text']}"
     base = "pieces" if way in ("rehearse", "best3") else way
     talk = [{"role": "system", "content": system(base, known)}, {"role": "user", "content": asked}]
     got = ask(talk, shape(base))
     plan, notes = json.loads(got["text"]), got["think"]
     back = pc.wrong(plan) if not way.startswith("free") else ""
-    if way == "fit" and (holes := loose(plan)):
+    if way in ("fit", "free+fit") and (holes := loose(plan)):
         back = (back + " " if back else "") + "These pieces do not fit, nothing before them gives what they need: " + "; ".join(holes[:8]) + ". Put in the card that brings it, or take the need out if it is not real. Give the whole plan again."
     if back:
         got = ask([*talk, {"role": "assistant", "content": got["text"]}, {"role": "user", "content": back}], shape(base))
@@ -123,10 +140,10 @@ def make(way: str, asked: str, known: str, ask) -> tuple[dict, str]:
 def lines(way: str, plan: dict) -> list[str]:
     """The plan as the worker would meet it, step after step, with what the app puts in (marked ·)."""
     out = []
-    if way.startswith("free"):
+    if way.startswith("free") or way == "draft":
         for x in plan.get("steps") or []:
             out.append(f"{x['step']} [{x['done_when']}]")
-            if way == "free+app" and (k := kind(x["step"])):
+            if way in ("free+app", "free+fit", "draft") and (k := kind(x["step"])):
                 out += [f"· {s}" for s in pc.CARDS[k]["steps"]]
         return out
     for g in plan.get("goals") or []:

@@ -1,4 +1,4 @@
-"""THE PLANNER AT WORK: a plan and the place-keeper (core/stack.py) are one tree. The app walks it; the planner is asked only at five moments: a step is finished, a step does not work, he says something, a goal that was left open has its turn, everything is done.
+"""THE PLANNER AT WORK: a plan and the place-keeper (core/stack.py) are one tree. The app walks it; the planner is asked only at six moments: a coding or run step begins (is it one sitting's work?), a step is finished, a step does not work, he says something, a goal that was left open has its turn, everything is done.
 It answers with changes (core/plan_change.py), they are put in here. ask(system, text, shape) -> dict: one question to the model with an empty chat, short thinking. Without an answer the work simply goes on as planned."""
 from __future__ import annotations
 
@@ -11,7 +11,8 @@ BACK = {v: k for k, v in TO.items()}
 
 
 class Walk:
-    def __init__(self, s, plan: dict, ask, known: str = "") -> None:
+    def __init__(self, s, plan: dict, ask, known: str = "", gates=None) -> None:
+        self.gates = gates                            # core/gates.py, asked by the caller before each tool
         self.s, self.plan, self.ask, self.known, self.looked, self.calls = s, plan, ask, known, False, 0
         self.top = s.here["id"]
         s.here.update(planned=True, rules=list(plan.get("rules") or []))
@@ -69,7 +70,7 @@ class Walk:
                         return f"{n}.{m}", c
         return None
 
-    # ---------- the five moments ----------
+    # ---------- the six moments ----------
     def tell(self, happened: str) -> dict | None:
         self.read()
         self.calls += 1
@@ -87,8 +88,10 @@ class Walk:
 
     def finished(self, node: dict) -> None:
         """A card was closed by the worker, the app's checks were fine."""
-        at = self.card(node)
+        at, more = self.card(node), self.gates.closing() if self.gates else ""
         if at and at[1]["node"] == node["id"] and node["state"] in (st.DONE, st.SKIPPED):
+            if more:                                  # what was mended on the way is not left to the worker's memory
+                node["result"] = f"{node['result']} {more}"
             self.tell(f"Step {at[0]} is finished{'' if node['state'] == st.DONE else ', it was not needed'}. Result: {node['result']}")
 
     def failed(self, node: dict, why: str) -> str:
@@ -142,5 +145,16 @@ class Walk:
                     self.tell(f"It is the turn of goal {goal[0]}, it was left open until now ({goal[1].get('later')}). Give it its steps.")
                     if s.kids(nxt) or s.get(nxt["id"])["state"] not in (st.WAITING, st.OPEN):
                         continue
+            if self.sized(s.open_under(nxt)):
+                continue                              # it was cut into parts: the first of them is looked at now
             s.go_to(s.open_under(nxt))
             return s.brief()
+
+    def sized(self, node: dict) -> bool:
+        """The planner leaves a giant step standing when it only gets news (4 of 6 times, 12-25); asked for the size alone it cut it every time and left small ones alone. True = the plan is another one now."""
+        at = self.card(node)
+        if not at or at[1]["node"] != node["id"] or at[1]["card"] not in ("coding", "run") or at[1].get("sized"):
+            return False
+        at[1]["sized"] = True
+        said = self.tell(change.TURN.format(at=at[0]))
+        return bool(said and said["changes"])

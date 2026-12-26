@@ -130,7 +130,7 @@ def compare(port: int, names: list, out: Path, stop, use: dict, times: int) -> N
 def ways_side_by_side(port: int, names: list, out: Path, stop, use: dict, times: int) -> None:
     """The same requests planned in different ways, all counted against the same list."""
     ways, lock, got, begun = use.get("ways") or plan_ways.WAYS, threading.Lock(), {}, time.time()
-    calls = list(dict.fromkeys("free" if w.startswith("free") else w for w in ways))
+    calls = list(dict.fromkeys("free" if w in ("free", "free+app") else w for w in ways))
 
     def one(pair) -> None:
         name, call = pair
@@ -138,14 +138,14 @@ def ways_side_by_side(port: int, names: list, out: Path, stop, use: dict, times:
             return
         t = time.time()
         try:
-            plan, notes = plan_ways.make(call, plan_ways.HARD[name][0] if name in plan_ways.HARD else ASKS[name][0], KNOWN, lambda talk, shape: ask(port, talk, shape, int(use.get("think", 512)), stop))
+            plan, notes = plan_ways.make(call, plan_ways.HARD[name][0] if name in plan_ways.HARD else ASKS[name][0], KNOWN, lambda talk, shape, think=None: ask(port, talk, shape, int(use.get("think", 512)) if think is None else think, stop))
             answer = {"think": notes}
         except (OSError, ValueError, KeyError) as exc:
             answer, plan = {"think": f"NO ANSWER {type(exc).__name__}: {exc}"}, None
         if stop():
             return                                    # what was cut off by Stop says nothing about the way
         with lock:
-            for way in [w for w in ways if w == call or call == "free" and w.startswith("free")]:
+            for way in [w for w in ways if w == call or call == "free" and w == "free+app"]:
                 rows = plan_ways.lines(way, plan) if plan else ["NO ANSWER"]
                 right = {k: bool(f(rows)) for k, f in plan_ways.TESTS[name].items()} if plan else dict.fromkeys(plan_ways.TESTS[name], False)
                 got.setdefault((name, way), []).append(right)

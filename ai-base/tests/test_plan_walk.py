@@ -79,6 +79,14 @@ class Walk(unittest.TestCase):
         states = [k["state"] for k in s.kids(s.kids(s.get(1))[0])]
         self.assertEqual(states[:4], [SKIPPED] * 3 + [MISSED])
 
+    def test_a_giant_is_cut_when_it_begins(self):
+        s = self.start(("Step 2.1 is about to begin", change({"do": "instead", "at": "2.1", "cards": [card("run", "part one")]}, {"do": "new_goal", "at": "2", "goal": "part two", "cards": [card("run", "part two")]})))
+        self.done("1.1")
+        s.say("B")
+        self.assertIn("part one", self.done("1.2"))
+        self.assertEqual(sum("about to begin" in h for h in self.heard), 2)      # the giant, and the first part once
+        self.assertIn("part two", self.done(s.number(s.here)))
+
     def test_his_wish_in_the_middle_and_a_planner_that_is_silent(self):
         s = self.start(("also mp4", change({"do": "add_after", "at": "2.1", "cards": [card("run", "mp4 too")]})), ("Step 1.1 is finished", OSError("away")))
         s.say("also mp4 please")

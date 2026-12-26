@@ -14,7 +14,7 @@ import shutil
 import time
 from pathlib import Path
 
-from core import change_where, desk_run, plan_cards, plan_walk, stack, stack_check, stack_kinds, today
+from core import change_where, desk_run, gates, plan_cards, plan_walk, stack, stack_check, stack_kinds, today
 from core import find_text, record
 from tasks import fake_pc, long_jobs, long_look, playroom, worker
 
@@ -110,12 +110,14 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
         chat += [{"role": "user", "content": a}, {"role": "assistant", "content": b}]
     chat.append({"role": "user", "content": job["say"]})
     s.say(job["say"])
+    gate = None
     log(f"## The job\n{job['say']}\n")
     if use.get("plan"):                               # the planner first, then the app walks its plan
         from tasks import plan_try
         plan, _ = plan_try.make(port, job["say"], stop, think=int(use.get("think") or -1), log=log)
         ask = lambda system, text, shape: json.loads(plan_try.ask(port, [{"role": "system", "content": system}, {"role": "user", "content": text}], shape, 512, stop)["text"])      # noqa: E731
-        plan_walk.Walk(s, plan, ask, plan_try.KNOWN)
+        gate = gates.Gates(lambda n: shutil.which(n) or (f"it was installed in this job ({n})" if fake and n in fake.has else "")) if use.get("gates", True) else None
+        plan_walk.Walk(s, plan, ask, plan_try.KNOWN, gate)
         r["plan"] = plan_cards.shown(plan)
         chat[-1]["content"] += f"\n\n{plan_cards.start(s)}"
     coming, said_all, opened = list(job.get("between", ())), [], None
@@ -148,6 +150,10 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
                 opened = s.at
                 check.begin(s.here)
             return got
+        card = s.walk.card(s.here) if s.walk and s.here else None
+        if gate and (stop_it := gate.before(name_, args, card[1]["card"] if card else "")):
+            s.event(f"GATE: {stop_it[:160]}")
+            return stop_it
         note, want = c, str(args.pop("want", "") or "")
         if check and name_ != change_where.NAME:      # which files it changes is known only after it has looked
             check.before(name_, args)
@@ -174,6 +180,8 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
             log(f"RAN {ran.command}")
         else:
             got = worker.do(w.desk, name_, args, r["asked"])
+        if gate:
+            gate.after(name_, args, got)
         lines = re.fullmatch(r"\W*(?:lines?\s*)?(\d+)\s*(?:,|-|to|\.\.)\s*(\d+)\W*", want) if name_ == "read_file" else None
         if lines:                                     # "5,20": he means lines
             rows = [x for x in got.split("\n") if (m := re.match(r"[ \t]*(\d+)\|", x)) and int(lines[1]) <= int(m[1]) <= int(lines[2])]

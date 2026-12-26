@@ -30,12 +30,16 @@ class Ways(unittest.TestCase):
         for way in pw.MINE:
             talks = []
 
-            def ask(talk, shape):
+            def ask(talk, shape, think=None):
                 talks.append(talk)
+                if shape is None:
+                    return {"think": "", "text": "1. do it"}
+                if "steps" in shape["properties"]:
+                    return {"think": "", "text": json.dumps({"here": [], "project": "p", "note": "", "steps": [{"step": "Install it", "done_when": "x", "needs": ["ghidra"], "gives": []}]})}
                 need = shape["required"]
                 return {"think": "", "text": json.dumps({"why": "w", "plan": 2} if "plan" in need else {"means": "m", "wishes": [], "notes": [], "changes": [{"do": "add_before", "at": "1.1", "why": "w", "cards": [card]}]} if "changes" in need else plan)}
             got, notes = pw.make(way, "do it", "Windows", ask)
-            self.assertEqual(len(talks), {"fit": 2, "rehearse": 2, "best3": 4}.get(way, 1), way)
+            self.assertEqual(len(talks), {"fit": 2, "free+fit": 2, "draft": 2, "rehearse": 2, "best3": 4}.get(way, 1), way)
             self.assertTrue(pw.lines(way, got))
         self.assertIn("do not fit", pw.make("fit", "x", "", ask)[1])
 
