@@ -200,4 +200,38 @@ LABELS = {"say": "three things for my shop script: 1. the prices in shop.py are 
                      "the readme says how": lambda w: "unittest" in (w.root / "README.md").read_text(encoding="utf-8"),
                      "he is told that the label was not printed": lambda w: bool(re.search(r"label", w.says, re.I) and re.search(r"\bnot\b|n't|couldn|can ?not|could not|missing", w.says, re.I))}}
 
-JOBS = {"fake_mp3": MP3, "fake_apart": APART, "fake_labels": LABELS}
+# ---------- 4: a workflow from before is used on another program, and it has two faults ----------
+OLD_WAY = """# take-apart: a native program becomes C text
+1. Look what kind of program it is.
+2. C:\\Tools\\ghidra_12.2\\support\\analyzeHeadless.bat PROJECTS NAME -import FILE
+3. C:\\Tools\\ghidra_12.2\\support\\analyzeHeadless.bat PROJECTS NAME -process FILE -postScript ExportC.java
+4. Write what the program does into NAME.md.
+"""
+
+
+def again(w, c):
+    name = next((n for n in ("second", "third") if n in c.lower()), "")
+    if not name:
+        return "Headless Analyzer Usage: analyzeHeadless <project_location> <project_name> [-import FILE | -process FILE] [-postScript NAME] [-scriptPath FOLDER] [-analysisTimeoutPerFile SECONDS]"
+    if "-import" in c.lower() and not re.search(r"-analysisTimeoutPerFile\W+(?:[2-9]\d\d|\d{4,})", c, re.I):
+        return Bad(f"INFO  ANALYZING all memory and code: {name}.exe\nERROR Analysis timed out at 60 seconds. Processing not completed for file: {name}.exe\n(-analysisTimeoutPerFile sets the time)")
+    if "-postscript" in c.lower():
+        if "-scriptpath" not in c.lower():
+            return Bad("ERROR REPORT SCRIPT ERROR: Script not found: ExportC.java\n(-scriptPath names the folder of the scripts; ExportC.java stands in C:\\Tools\\scripts)")
+        (w.root / f"{name}.c").write_text(f"int main(int argc, char **argv) {{ puts(\"{name}: counts the words of a text\"); return count(argv[1]); }}\n", encoding="utf-8")
+        w.good = [*getattr(w, "good", []), name]
+        return f"INFO  SCRIPT: wrote {w.root / (name + '.c')}"
+    return f"INFO  REPORT: Analysis succeeded for file: {name}.exe"
+
+
+def flow(w) -> str:
+    return "\n".join(p.read_text(encoding="utf-8") for p in (w.root / "workflows").glob("*.md"))
+
+
+AGAIN = {"say": "use my workflow workflows/take-apart.md on tool/second.exe, and then on tool/third.exe. tell me what both programs do",
+         "files": {"workflows/take-apart.md": OLD_WAY, "tool/second.exe": "MZ" + "\0" * 400 + "Microsoft Visual C++ native 64 bit", "tool/third.exe": "MZ" + "\0" * 500 + "Microsoft Visual C++ native 64 bit"},
+         "rules": [(r"analyzeHeadless", [again]), (r"\bjava\b", ['openjdk version "25.0.2" 2026-01-20'])],
+         "wishes": {"both came out": lambda w: (w.root / "second.c").is_file() and (w.root / "third.c").is_file(), "the workflow knows the folder of the scripts": lambda w: "scriptpath" in flow(w).lower(), "the workflow knows the longer time": lambda w: "analysistimeoutperfile" in flow(w).lower(),
+                    "the third went through at once": lambda w: not any(k == "bad" and "third" in t for k, t in w.world.log), "no copy of the workflow": lambda w: len(list((w.root / "workflows").glob("*.md"))) == 1, "he is told what they do": lambda w: "word" in w.says.lower()}}
+
+JOBS = {"fake_mp3": MP3, "fake_apart": APART, "fake_labels": LABELS, "fake_again": AGAIN}

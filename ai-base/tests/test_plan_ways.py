@@ -9,7 +9,7 @@ from tasks import plan_try, plan_ways as pw
 class Ways(unittest.TestCase):
     def test_the_app_sees_the_kind(self):
         for text, k in (("Install Ghidra with winget", "get_ready"), ("Research which decompiler fits", "research"), ("Write a script that copies the folder", "coding"), ("Run the script every friday evening", "timer"),
-                        ("Rename all pictures", "run"), ("Write the long explanation", "write"), ("Pick the best one", "choose"), ("Have a nice day", "")):
+                        ("Rename all pictures", "run"), ("Write the long explanation", "write"), ("Pick the best one", "choose"), ("Have a nice day", ""), ("USE: take-apart on game.exe", "use"), ("3. INSTALL: Ghidra", "get_ready"), ("Use the old file", "")):
             self.assertEqual(pw.kind(text), k, text)
 
     def test_what_the_app_puts_in_counts(self):
@@ -39,7 +39,7 @@ class Ways(unittest.TestCase):
                 need = shape["required"]
                 return {"think": "", "text": json.dumps({"why": "w", "plan": 2} if "plan" in need else {"means": "m", "wishes": [], "notes": [], "changes": [{"do": "add_before", "at": "1.1", "why": "w", "cards": [card]}]} if "changes" in need else plan)}
             got, notes = pw.make(way, "do it", "Windows", ask)
-            self.assertEqual(len(talks), {"fit": 2, "free+fit": 2, "draft": 2, "rehearse": 2, "best3": 4}.get(way, 1), way)
+            self.assertEqual(len(talks), {"fit": 2, "free+fit": 2, "draft": 2, "bundle": 2, "rehearse": 2, "best3": 4}.get(way, 1), way)
             self.assertTrue(pw.lines(way, got))
         self.assertIn("do not fit", pw.make("fit", "x", "", ask)[1])
 

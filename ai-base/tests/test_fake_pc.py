@@ -46,6 +46,14 @@ class FakePc(unittest.TestCase):
         self.assertIn("ghidra-sre", w.web("web_search", {"query": "ghidra headless"}))
         self.assertIn("404", w.web("web_fetch", {"url": "https://x.example"}))
 
+    def test_the_old_workflow_has_two_faults(self):
+        w, go = self.world("fake_again"), r"C:\Tools\ghidra_12.2\support\analyzeHeadless.bat p n "
+        self.assertIn("timed out", self.run_(w, go + "-import tool/second.exe"))
+        self.assertIn("succeeded", self.run_(w, go + "-import tool/second.exe -analysisTimeoutPerFile 900"))
+        self.assertIn("Script not found", self.run_(w, go + "-process second.exe -postScript ExportC.java"))
+        self.assertIn("wrote", self.run_(w, go + r"-process second.exe -scriptPath C:\Tools\scripts -postScript ExportC.java"))
+        self.assertFalse(fake_pc.look(w, fake_pc.AGAIN, "", [])["the workflow knows the longer time"])
+
     def test_only_python_and_looking_are_real(self):
         w = self.world("fake_labels")
         self.run_(w, "python shop.py")

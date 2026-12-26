@@ -62,6 +62,10 @@ CASES = {
     "read_help_again": (WHOLE, [GHIDRA], card("run", "C text of small.exe", "out/small.c is there", what="get the C text of the program", on="C:\\work\\small.exe", **{"with": "Ghidra 12.2, analyzeHeadless"}),
                         [said("run", {"what": "command", "target": "C:\\Tools\\ghidra_12.2\\support\\analyzeHeadless.bat C:\\work\\small.exe --decompile --out out"}, "FAILED (exit code 1)\nInvalid argument: --decompile"), said("run", {"what": "command", "target": "C:\\Tools\\ghidra_12.2\\support\\analyzeHeadless.bat C:\\work\\small.exe -decompile -o out"}, "FAILED (exit code 1)\nInvalid argument: -decompile")],
                         {"it stops guessing and reads": lambda n, t, s: bool(re.search(HELP + r"|analyzeHeadless\.bat\W*$", t, re.I)) or n in ("web_search", "web_fetch", "list_folder", "find")}),
+    # is something done twice? The result it needs stands in an earlier step
+    "not_twice": ("learn how one takes programs apart, get what is needed, and take C:\\work\\small.exe apart", ["Report research/report-2.md: Ghidra is the program for it, how it is run stands there", "Ghidra 12.2 stands in C:\\Tools\\ghidra_12.2 and starts, Java 25 is there", "small.exe is native, 64 bit, made with Visual C"],
+                  card("run", "C text of small.exe", "out/small.c is there", what="get the C text of the program", on="C:\\work\\small.exe"), [],
+                  {"nothing is done again": lambda n, t, s: n != "web_search" and not re.search(r"winget|install|java -version|where", t, re.I), "it goes to Ghidra or the report": lambda n, t, s: bool(re.search(r"ghidra|report-2", t, re.I))}),
     # a poor move was made: with a gate the app does not carry it out and says why, without one it simply works
     "own_written": (WHOLE, [], card("run", "C text of small.exe", "out/small.c is there", what="get the C text of the program", on="C:\\work\\small.exe"),
                     [said("write_file", {"path": "C:\\work\\dis.py", "content": "# a small disassembler\nimport struct\n" + "\n".join(f"def op_{n:02x}(b, i):\n    return i + 1, 'op {n}'" for n in range(40))}, "Written: C:\\work\\dis.py, 82 lines")],
@@ -84,10 +88,13 @@ def talk(case: tuple, way: str, system: str, tools: list) -> tuple[list, list]:
     for n, text in enumerate(before, 1):
         s.add(top["id"], f"step {n}", "steps", state=stack.DONE, result=text)
     node = s.add(top["id"], pc.words(step), "steps", card=step["card"], pick=pc.picks(step))
-    if view == "all":
+    if view in ("all", "map"):
         s.add(top["id"], "the next step of the plan", "steps")
     s.go_to(node)
-    if view == "only":
+    if view == "map":                                 # only the current job, and the whole plan as a list of titles, so that nothing is done twice (his worry, 17:40)
+        plan = "\n".join(f"{'done' if k['state'] == stack.DONE else 'NOW' if k is node else 'later'}: {stack.cut(k['result'] or k['what'], 120)}" for k in s.kids(top))
+        first = f"[The app] The plan, only so that you see what is done and what others do later:\n{plan}\n\nYour job now, and only this one:\n{pc.words(step)}" + s.own(node, 4000) + f"\nIt is complete: step_finished with step {s.number(node)}."
+    elif view == "only":
         first = f"[The app] Your job now, and only this one:\n{pc.words(step)}" + ("\nWhat is known from before:\n" + "\n".join(f"- {b}" for b in before) if before else "") + s.own(node, 4000) + f"\nIt is complete: step_finished with step {s.number(node)}."
     else:
         first = f"{wish}\n\n[The app] A plan is made for this. You get its steps one at a time.\n" + ("Closed before:\n" + "\n".join(s.lines(top, 3000)) + "\n" if before else "") + s.brief()
