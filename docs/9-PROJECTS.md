@@ -3,8 +3,8 @@ Today a project is a name and a folder with notes, a project sheet and what was 
 
 ## The folder
 - (he) A folder for projects that the agent may use by default, or the app takes care of it.
-- (C) `projects/<name>/` in the agent's folder (never in git), full access without asking inside it. An existing folder elsewhere can be chosen instead.
-- In it: `plan.md` (the plan as readable text, written by the app), `notes/`, `research/`, `work/`. The plan itself is kept by the app; the file is a copy to read.
+- (he, 12-25 19:39) Real projects and their files stand OUTSIDE of the agent's folder: `C:\Users\Ghost\AgentWork\<name>\`, full access without asking inside it. An existing folder elsewhere can be chosen instead. Test runs: `ai-agent/trials/work/<name>/`.
+- In it: `plan.md` (the plan as readable text, written by the app), `notes/`, `research/`, `work/`. The plan itself is kept by the app; the file is a copy to read. Chats and thinking never stand there, they are in `AgentChats` (`core/home.py`).
 
 ## Across chats
 - A project is selected at the top of a chat. From then on what he asks belongs to it.
@@ -28,4 +28,4 @@ To be measured with and without: searches, tokens read, time.
 - Nothing is kept without a source; "tool X does not work" never without the failed call; old things carry their date.
 
 ## Decided 12-25
-The folder `projects/<name>/` as proposed, with full access inside. Several projects active at once. It goes on by itself, with a switch at each step. Still to be tried: when the app offers to make a project.
+The folder for each project as above, with full access inside. Several projects active at once. It goes on by itself, with a switch at each step. Still to be tried: when the app offers to make a project.
