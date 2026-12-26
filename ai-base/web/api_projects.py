@@ -6,9 +6,15 @@ from pathlib import Path
 from core import appdb, cards, home, permissions, planner, project_also, project_jobs, project_shelf, project_tools, projects, steer
 
 
+def _test(p: dict, test) -> bool:
+    """Made in a test run: only shown while "Test run" is on."""
+    return bool(p["root_path"] and test and test.resolve() in Path(p["root_path"]).resolve().parents)
+
+
 def _view(app, chat: str) -> dict:
+    trial = permissions.Access(app).trial
     now, test = projects._chats(app.base).get(chat), home.work(app.base, True)
-    return {"projects": [{"id": p["id"], "name": p["name"], "folder": p["root_path"] or "", "test": bool(p["root_path"] and test and test.resolve() in Path(p["root_path"]).resolve().parents)} for p in projects.listing()], "now": now if projects.get(now) else None,
+    return {"projects": [{"id": p["id"], "name": p["name"], "folder": p["root_path"] or "", "test": _test(p, test)} for p in projects.listing() if trial or p["id"] == now or not _test(p, test)], "now": now if projects.get(now) else None,
             "jobs": project_jobs.jobs(app.base, now, chat) if projects.get(now) else [], "kept": [{k: r[k] for k in ("name", "kind", "about", "at")} for r in project_shelf.rows(projects.get(now)["root_path"])] if projects.get(now) else [], "also": project_also.of(app.base, chat), "uses": project_also.own(app.base, chat), "tools": [{**t, "here": (mine or {}).get(t["name"], "")} for t in project_tools.names(permissions.Access(app).opt)] if projects.get(now) and (mine := project_tools.of(app.base, now)) is not None else [], "can_make": bool(home.work(app.base)), "own": project_jobs.has_job(app.base, chat)}
 
 
