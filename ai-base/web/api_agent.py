@@ -138,7 +138,7 @@ def undo_post(app, req):
 
 def options_get(app, req):
     access = permissions.Access(app)
-    return {"permissions": access.modes, "any_folder": access.any, "folders": [str(r) for r in access.roots],
+    return {"permissions": access.modes, "any_folder": access.any, "folders": [str(r) for r in access.listed],
             "coding_help": toolkit.mode(app.settings.load()),
             "check_edits": permissions.check_edits(app.settings.load())}
 

@@ -35,6 +35,7 @@ class Access:
         self.any = bool(settings.get("any_folder"))
         listed = [str(f) for f in settings.get("folders") or [] if str(f).strip()]
         self.roots = [Path(f).expanduser().resolve() for f in listed] or [default_folder(app.base).resolve()]
+        self.listed = list(self.roots)       # as he set them, for the Tools page
         self.trial = bool(self.opt("keep.trial"))
         place = home.work(app.base, self.trial)
         if place:                            # real jobs have a folder of their own, test runs another one (core/home.py)
