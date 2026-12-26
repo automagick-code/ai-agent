@@ -29,7 +29,7 @@ PROMPT = ("[check] This is an automatic note from the app, NOT the user. The too
 
 def harmless(name: str, args: dict, result: str) -> bool:
     """A command that only says a file is not there (after a clean-up, or a look around) is an answer, not a fault."""
-    if str(result).startswith(("There is no file or folder ", "ERROR: There is no file or folder ")):
+    if name != "edit_file" and str(result).startswith(("There is no file or folder ", "ERROR: There is no file or folder ")):
         return True             # it was told what is there instead
     if str(result).startswith(("NOT RUN", "ERROR: NOT RUN")):
         return True             # held back by the user's own switches

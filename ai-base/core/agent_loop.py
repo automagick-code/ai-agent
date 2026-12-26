@@ -177,6 +177,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
         messages.append({"role": "assistant", "content": text, "tool_calls": [
             {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["arguments"] or "{}"}}
             for c in asked]})
+        kick = ""
         for c in asked:
             args: dict = {}
             try:
@@ -238,6 +239,12 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 for key in keys:
                     failures[key] = failures.get(key, 0) + 1
                 if give_up or max(failures[key] for key in keys) >= MAX_REPEATS:
+                    other_way = "" if kick else fit.kept_failing(c["name"], result) if hasattr(fit, "kept_failing") else ""
+                    if kick or other_way:
+                        kick = kick or other_way
+                        failures.clear()
+                        watch.clear()
+                        continue
                     yield {"type": "content", "text": "\n\n" + stuck(messages, c, result)}
                     return
-        messages += watch.messages()
+        messages += [{"role": "user", "content": kick}] if kick else watch.messages()

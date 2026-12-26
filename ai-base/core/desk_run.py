@@ -131,6 +131,8 @@ class Desk:
         text = sort.clean(output)
         if not ok and not text.strip() and harmless("run_command", {"command": built.text}, output):
             ok, output = True, "(it searched and found nothing)"
+        if not ok and "DirectoryExist,Microsoft.PowerShell.Commands.NewItemCommand" in output and not re.search(r"[;|\n]", built.text.strip()):
+            ok, output = True, "The folder is there already, nothing to do."
         if ok and built.tests and (sort.NONE.search(text) or re.search(r"^FAILED \((?:failures|errors)=|^=+ .*\b\d+ failed\b", text, re.M)):
             ok = False                                # "; echo done" hides it, and Python before 3.12 ends well with no test at all
         self.outputs.append(output)

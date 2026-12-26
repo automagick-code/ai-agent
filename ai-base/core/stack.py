@@ -53,6 +53,8 @@ def word(args: dict, key: str) -> str:
 NAMES = {"step_finished", "add_steps", "need_first", "look_again"}
 GO = re.compile(r"^\W*(?:yes|ok(?:ay)?|go|go on|go ahead|continue|do it|fine|good|sure|y)\b.{0,25}$", re.I | re.S)
 REFUSES = re.compile(r"\b(?:(?:was|were|is|are)(?:n't| not|n\u2019t| never) (?:part of|in) (?:your|the|what you)|(?:you|the user)(?: have)? (?:never|did not|didn't|didn\u2019t) ask(?:ed)?|never asked for|not (?:something |what )you asked|(?:extra|added) steps? (?:that|which|about))\b", re.I)
+WAITS = re.compile(r"\b(?:wait(?:ing|s)?|blocked)\b[^.;]{0,30}\b(?:user|you|your|his|him)\b|\b(?:needs?|until|pending) (?:the user|his|your)(?:['\u2019]s)? (?:answer|reply|decision|choice|word)|\bwrote (?:him |the user |you )?(?:the|a|my) question\b", re.I)
+SHALL = re.compile(r"\b(?:want me to|shall i|should i|would you like me to|ready for me to|may i|can i)\s+(?:now\s+)?(?:continue|go on|proceed|carry on|keep going|move on|start with (?:step|the next))\b[^?\n]*\?\W*$", re.I)
 LONG_STEP = 30             # with a plan: so many commands and changes in one step, then it is asked what is still missing
 LONG_LOOK = 40             # so many calls in one step without a change: the app says once more, in other words, to close it
 
@@ -248,6 +250,9 @@ class Stack:
             found, result = YES, cut(result if re.match(r"\W*no", result, re.I) else f"No. {result}", RESULT)
         if found == NO:
             return self.trouble(node, f"You say it can not be done: {result}", result)
+        if found != NEEDLESS and not node["said"] and WAITS.search(f"{node['looked_for']} {result}"):
+            node["pick"] = True                       # "waiting for your answer" and closed in one breath: the next steps went on without him (12-26)
+            self.event("it waits for his answer")
         if found == YES and node.get("pick") and not node["said"]:
             return "error: the user picks here. Write him the options with your recommendation and ask which one, without calling a tool. Close the step when he has answered."
         if found == YES and self.check:
@@ -403,6 +408,9 @@ class Stack:
             node["said"][-1] += f" [you answered: {cut(' '.join(text.split()), 120)}]"
         if self.over or not node:
             return ""
+        if (ends := SHALL.search(text)) and not re.search(r"\b(?:delet|remov|install|download|buy|pay|send|overwrit|replac|publish)", ends[0], re.I) and not self.held() and not node.get("pick") and node["parent"] and not node.get("shall"):
+            node["shall"] = True                      # "want me to continue?" is no question: that is what the plan is for (12-26). Once for each step
+            return f"{NOTE} Yes, go on, you need not ask for that. {self.brief()}"
         if text.strip().endswith("?") or text.strip() and (self.held() or node.get("pick") and not node["said"]):
             self.event("it asks the user")
             return ""

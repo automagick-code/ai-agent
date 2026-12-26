@@ -212,7 +212,8 @@ def run(access: Access, name: str, args: dict) -> str:
         if name == "list_folder":
             if path.is_file():
                 raise ValueError(f"{path} is a file. Use read_file.")
-            return "\n".join(p.name + ("/" if p.is_dir() else "") for p in sorted(path.iterdir()))[:LIMIT] or "(empty)"
+            inside = sorted(path.iterdir())           # with its name on top: without it the model took the list for the folder above (12-26)
+            return f"In {path}: {len(inside)}" + "\n" + ("\n".join(p.name + ("/" if p.is_dir() else "") for p in inside)[:LIMIT] or "(empty)")
         if path.is_dir():
             raise ValueError(f"{path} is a folder. Use list_folder.")
         if name == "read_file":

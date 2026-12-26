@@ -104,12 +104,12 @@ class Look:
         return "named", named
 
     def name(self, path: Path) -> str:
-        return path.relative_to(self.root).as_posix()
+        return path.relative_to(self.root).as_posix() if path.is_relative_to(self.root) else path.as_posix()
 
     def _read(self, where: str) -> None:
         start = (self.root / where).resolve() if where.strip() else self.root
-        if not start.is_relative_to(self.root):
-            raise ValueError("That is outside of the project. For a file elsewhere: read_file and edit_file.")
+        if not start.is_relative_to(self.root) and (not Path(where.strip()).is_absolute() or start in (Path(start.anchor), Path.home()) or start in Path.home().parents):
+            raise ValueError("That is outside of the project. For a file elsewhere: its full path, or the one folder it is in.")
         if not start.exists():
             raise ValueError(f"There is no {where} in the project. Leave where out: then all files are searched.")
         self.one_file = start.is_file()

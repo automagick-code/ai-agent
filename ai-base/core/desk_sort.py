@@ -123,6 +123,12 @@ def _ps(text: str) -> list[tuple[str, str, str]]:
 
 def _before_anything(at, text: str, output) -> Why | None:
     """The shell did not understand the line at all, or the first cd went nowhere: what came after says nothing."""
+    m = re.search(r"The argument '([^']+)' to the -File parameter does not exist", text)
+    if m:
+        return Why(COMMAND, f"there is no file {m[1]}", "script", m[1])
+    m = re.search(r"Cannot bind argument to parameter '(\w+)' because it is (null|an empty string)", text)
+    if m and at.command:
+        return Why(PROGRAM, f"a variable in it is empty: nothing arrived for {m[1]}. Look which $name was never filled")
     for said, file, id_ in _ps(text):
         if id_.startswith("ParserError") or re.search(r"is not a valid statement separator|Missing (?:expression|closing|statement block|'\(')|Unexpected token|missing the terminator|operator is reserved for future use|\(&\) character is not allowed", said):
             if not OURS.search(file):
@@ -409,6 +415,9 @@ def _usage(at, text: str, output) -> Why | None:
 
 
 def _own(at, text: str, output) -> Why | None:
+    last = text.strip().split("\n")[-1][:160]
+    if at.script and last.lower().startswith(Path(at.script.replace("\\", "/")).name.lower() + ": "):
+        return Why(PROGRAM, f"the program says no: {last}")
     if at.own_program():
         said = text.strip().split("\n")[-1][:160]
         return Why(PROGRAM, "the program ends with an error" + (f": {said}" if said else " and says nothing"))

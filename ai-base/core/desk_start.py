@@ -43,7 +43,7 @@ def main():
                 return 2
             runpy.run_path(target, run_name="__main__")
     except ImportError as exc:
-        if module and (exc.name is None and re.match(r"No module named [^'\"]", str(exc))) or module and exc.name is None and not os.path.exists(target) and "runpy" in str(exc.__traceback__.tb_next.tb_frame.f_code.co_filename) and exc.__traceback__.tb_next.tb_next.tb_next is None:
+        if module and re.match(r"No module named [^'\"]", str(exc)) or module and exc.name is None and not os.path.exists(target) and "runpy" in str(exc.__traceback__.tb_next.tb_frame.f_code.co_filename) and exc.__traceback__.tb_next.tb_next.tb_next is None:
             print(f"python: {exc}", file=sys.stderr)      # the module itself is not there
             return 1
         return told(exc)

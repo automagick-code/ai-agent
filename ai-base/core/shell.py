@@ -48,6 +48,9 @@ def _kill(process: subprocess.Popen) -> None:
         pass
 
 
+ROBOCOPY = re.compile(r"(?:^|[;&|\n{]\s*)(?:&\s*)?[\"']?robocopy(?:\.exe)?[\"']?\s[^;&|\n]*$", re.I)      # the last thing that runs
+
+
 def choose(command: str, wanted: str = "auto") -> str:
     """powershell or cmd. Auto looks at how the command is written, so both ways of writing work."""
     if wanted in ("powershell", "cmd"):
@@ -194,6 +197,8 @@ def run(command: str, cwd: Path, timeout: float | None = None, opt=None, env: di
         text = f"{said}\n{text}"
     else:
         shutil.rmtree(folder, ignore_errors=True)
+    if code and code < 8 and ROBOCOPY.search(command):      # up to 7 it only says what it did (12-26: four good copies taken for failures)
+        return Said(f"{text}\n(robocopy ends with {code}: that is no error. 1 = copied, 2 = more files there than here, 3 = both)")
     if code:
         raise ValueError(f"exit code {code}{ran}\n{text}")
     return Said(text or "(done, no output)")

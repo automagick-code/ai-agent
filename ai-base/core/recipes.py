@@ -20,6 +20,8 @@ def blanks(command: str) -> list[str]:
 
 def check_name(name: str, builtin) -> str:
     name = re.sub(r"[^a-z0-9]+", "_", str(name or "").lower()).strip("_")        # never two _ in a row: that marks a tool of an MCP server
+    if not name:
+        raise ValueError("It has no name yet: send name too, short, with letters, numbers and _ (3 to 40).")
     if not NAME.fullmatch(name):
         raise ValueError("Give it a short name with letters, numbers and _ (3 to 40).")
     if name in builtin:

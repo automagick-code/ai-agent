@@ -384,6 +384,18 @@ class Fit(ChatDesk):
             return more, ""
         return "", f"\n\n(It stopped at step {self.s.number(node)}: {record.cut(node['what'], 120)}. Write \"go on\" and it takes up the work there.)"
 
+    def kept_failing(self, name: str, error: str) -> str:
+        """The same tool failed five times: with a plan the step gets another way first (once for each step), before he has to come."""
+        node = self.s.here
+        self.kicks = getattr(self, "kicks", 0) + 1    # and three times in one reply: a new plan makes new steps
+        if not node or self.s.over or not node["parent"] or node.get("again") or self.kicks > 3:
+            return ""
+        node["again"] = True
+        said = self.s.trouble(node, f"{name} kept failing: {record.cut(' '.join(error.split()), 300)}", f"{name} kept failing")
+        self.place()
+        self.show()
+        return "" if self.s.held() else f"[check] This is an automatic note from the app, NOT the user. Stop trying variations of that call. {said}"
+
     # ---------- the chat as the worker sees it ----------
     def begin(self, messages: list):
         """The first turn of a reply. The chat as it was sent last is taken up again, so nothing is cleared twice and the server's cache holds. Returns the number of his message that is new; None = all that comes is new."""

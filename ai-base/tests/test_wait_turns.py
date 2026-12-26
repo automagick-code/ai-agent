@@ -28,6 +28,15 @@ class New(base.PlannerInTheChat):
         from web import api_waits
         return api_waits.post(self.app, {"body": {"chat": "c1", "item": self.item(number)["id"], **more}})["plan"]
 
+    def test_five_failures_give_the_step_another_way_before_he_has_to_come(self):
+        """12-26, the plants: the whole job stopped with "paste this to a helper AI", and "go on" was all it needed."""
+        (self.jobs / "a.py").write_text("one = 1\n")
+        miss = [("edit_file", {"path": "a.py", "old_text": f"nowhere {n}", "new_text": "x"}) for n in range(5)]
+        self.assertIn("Stop trying variations", str(self.say(base.WISH, *miss, end("1.1", "a.py"), "Which colour do you want?")))
+        self.assertEqual(self.item("1.1")["stands"], "done")
+        many = [("edit_file", {"path": "a.py", "old_text": f"nowhere {n}", "new_text": "x"}) for n in range(40)]
+        self.assertLess(len(self.say("blue", *many, "Which one?")), 35)       # not for ever
+
     # ---------- stop here until ----------
     def test_a_step_waits_for_a_file(self):
         self.say(base.WISH, end("1.1", "a.py"), "Shall I go on?")

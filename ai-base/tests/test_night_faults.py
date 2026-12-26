@@ -62,17 +62,104 @@ class Answers(unittest.TestCase):
             self.assertTrue(errors.harmless("run_command", {"command": command}, "exit code 1 [powershell]\n"))
         self.assertFalse(errors.harmless("run_command", {"command": "python x.py"}, "exit code 1 [powershell]\n"))
 
+    def test_a_folder_that_is_there_already(self):
+        from tests.test_desk_run import Fake, project
+        root = project(Path(tempfile.mkdtemp()))
+        fake = Fake(said={"New-Item -ItemType Directory -Path x": "exit code 1 [powershell]\nNew-Item : An item with the specified name x already exists.\n    + FullyQualifiedErrorId : DirectoryExist,Microsoft.PowerShell.Commands.NewItemCommand"})
+        from core import desk_run
+        said = desk_run.Desk(root, fake, lambda *a: None, yes=lambda q: True, windows=True).run("command", "New-Item -ItemType Directory -Path x")
+        self.assertTrue(said.ok, said)
+        self.assertIn("there already", said)
+
     def test_his_program_is_not_swapped_in_silence(self):
         self.assertIn("ask him", plan_parts.parts("get_ready", "Get frobnicate")[0])
 
+    def test_small_steps_only_where_they_fit(self):
+        self.assertEqual(plan_parts.parts("other", "Make that one change in the non-test source code only, copying the file first. Complete when: all of it is there"), [])
+        self.assertEqual(plan_parts.parts("coding", "Look at what is in shop and find the tests and the code they check."), [])
+        self.assertEqual(plan_parts.parts("other", "Write the report. DONE WHEN: all files are converted"), [])
+        self.assertTrue(plan_parts.parts("other", "Move all the photos into their folders."))
+        self.assertTrue(plan_parts.parts("coding", "Write roll.py, a program that rolls dice."))
+
+    def test_who_waits_for_him_does_not_close_the_step(self):
+        from core import stack
+        for said in ("wrote the question to the user asking what to use", "Could not start any program (waiting on user).", "I'm blocked on your reply", "pending the user's decision"):
+            self.assertTrue(stack.WAITS.search(said), said)
+        for said in ("User said 'go on', chose option 1", "it waits 3 seconds between two pages", "the program waits for input"):
+            self.assertFalse(stack.WAITS.search(said), said)
+
+    def test_a_program_that_says_no(self):
+        root = Path(tempfile.mkdtemp())
+        why = desk_sort.look("python C:\\x\\night2\\dice.py 3d", "exit code 1 [powershell]\ndice.py: bad dice spec '3d': use e.g. '3d6'", root, root)
+        self.assertEqual(why.kind, desk_sort.PROGRAM)
+
+
+class Going(unittest.TestCase):
+    def test_shall_i_go_on_is_no_question(self):
+        from core import stack
+        for said in ("All right. Want me to continue to the next step, or is there something you'd like me to change?", "Done.\nShall I go on?", "Should I proceed with step 1.3?"):
+            self.assertTrue(stack.SHALL.search(said), said)
+        for said in ("Which do you prefer, A or B?", "Shall I delete the old ones?", "Should I continue? I think so."):
+            self.assertFalse(stack.SHALL.search(said), said)
+
+    def test_robocopy_is_content(self):
+        from core import shell
+        for command in ("robocopy a b /E", "cd x; robocopy 'a b' c /E", "& robocopy.exe a b"):
+            self.assertTrue(shell.ROBOCOPY.search(command), command)
+        for command in ("robocopy a b; python x.py", "echo robocopy", "robocopy_log.exe x"):
+            self.assertFalse(shell.ROBOCOPY.search(command), command)
+        if shell.WINDOWS:
+            return
+        folder = Path(tempfile.mkdtemp())
+        (folder / "robocopy").write_text("#!/bin/sh\necho copied\nexit $1\n")
+        (folder / "robocopy").chmod(0o755)
+        self.assertIn("no error", shell.run("robocopy 3", folder, path=[str(folder)]))
+        with self.assertRaises(ValueError):
+            shell.run("robocopy 16", folder, path=[str(folder)])
+
+    def test_a_script_that_moves_his_files_is_the_work(self):
+        from core import gates
+        gate = gates.Gates(lambda name: "")
+        many = "\n".join("Move-Item a b" for _ in range(40))
+        self.assertEqual(gate.before("write_file", {"path": "sort.ps1", "content": many}, "other"), "")
+        self.assertTrue(gate.before("write_file", {"path": "sort.py", "content": "x = 1\n" * 40}, "other"))
+
+    def test_powershell_says_it_in_words(self):
+        root = Path(tempfile.mkdtemp())
+        why = desk_sort.look("powershell -File C:\\x\\verify.ps1", "exit code 1 [powershell]\nThe argument 'C:\\x\\verify.ps1' to the -File parameter does not exist. Provide", root, root)
+        self.assertEqual(why.kind, desk_sort.COMMAND)
+        why = desk_sort.look("Get-Content $f.FullName", "exit code 1 [powershell]\nGet-Content : Cannot bind argument to parameter 'Path' because it is null.", root, root)
+        self.assertIn("empty", why.why)
+
 
 class Switches(Base):
+    def test_its_own_helper_is_not_important(self):
+        from unittest import mock
+        from core import important, mine
+        path, old = self.put("verify.py"), self.put("old.py")
+        mine.note(self.base, [path], ())
+        with mock.patch.object(important, "table", return_value={path: "one of the most used code files", old: "one of the most used code files"}):
+            self.assertEqual(self.access.important(), {old: "one of the most used code files"})
+
+    def test_change_where_in_a_folder_he_named(self):
+        from core import change_where
+        path = self.put("far/test_dice.py", "import dice\n")
+        look = change_where.Look(self.root / "near", {"what": "dice", "new": "roll", "where": str(path)}, self.access)
+        self.assertEqual([p.name for p in look.paths()], ["test_dice.py"])
+        with self.assertRaises(ValueError):
+            change_where.Look(self.root / "near", {"what": "dice", "new": "roll", "where": "../far"}, self.access)
+
     def test_find_goes_by_the_switch_of_searching(self):
         from core import agent_tools
         self.assertIsNone(agent_tools.gate(self.access, "find", {"what": "x", "where": "."}))
         self.new(**{"tool.search_files": "off"})
         with self.assertRaises(policy.NotRun):
             agent_tools.gate(self.access, "find", {"what": "x"})
+
+    def test_a_list_says_of_which_folder(self):
+        self.put("in/a.txt")
+        self.assertRegex(self.do("list_folder", path=str(self.root / "in")), r"^In .*in: 1\na.txt$")
+        self.assertIn("a.txt", self.do("find_files", name="*", path=str(self.root / "in")))
 
     def test_libraries_are_his_to_say(self):
         from core import agent_tools
