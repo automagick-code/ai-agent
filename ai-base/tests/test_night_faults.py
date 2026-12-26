@@ -23,6 +23,18 @@ class Wrapped(unittest.TestCase):
         self.assertEqual(desk_build.unwrap('powershell -Command "dir C:\\work\\"'), "dir C:\\work\\")
 
 
+class Opens(unittest.TestCase):
+    def test_a_table_is_not_started(self):
+        root = Path(tempfile.mkdtemp())
+        (root / "use.csv").write_text("a,b")
+        (root / "go.py").write_text("print(1)")
+        for what, target in (("python file", "use.csv"), ("program", str(root / "use.csv")), ("command", "use.csv"), ("command", "& 'C:\\a b\\use.csv' -c 'x'"), ("command", '"notes.txt"')):
+            with self.assertRaisesRegex(ValueError, "screen", msg=target):
+                desk_build.build(what, target, (), root, True)
+        for what, target in (("python file", "go.py"), ("command", "python go.py use.csv"), ("command", "type use.csv"), ("command", "Get-Content use.csv"), ("command", "git add notes.txt"), ("command", "Start-Process use.csv")):
+            desk_build.build(what, target, (), root, True)
+
+
 class Python(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())

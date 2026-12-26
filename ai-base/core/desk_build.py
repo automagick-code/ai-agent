@@ -255,6 +255,10 @@ def _others(root: Path, target: str, windows: bool) -> Built:
     return Built(line(parts, windows), root, parts, tests=True)
 
 
+STARTED = {".py", ".pyw", ".js", ".mjs", ".cjs", ".ts", ".ps1", ".bat", ".cmd", ".exe", ".com", ".sh", ".jar", ".rb", ".pl", ".php", ".r", ".lua", ".go", ".vbs", ".msc", ""}
+OPENS = re.compile(r"""^\s*(?:&\s*)?(["']?)([^"'|;&<>\n]+?\.(?:csv|tsv|txt|md|json|xml|html?|pdf|png|jpe?g|gif|bmp|docx?|xlsx?|pptx?|log|ini|zip|mp3|mp4|wav))\1(?:\s|$)""", re.I)
+
+
 def program(root: Path, target: str, args: list, windows: bool = WINDOWS) -> Built:
     root, target, have = Path(root), str(target or "").strip(), files(root)
     folder = root / target if target else None
@@ -285,6 +289,8 @@ def program(root: Path, target: str, args: list, windows: bool = WINDOWS) -> Bui
         if len(hit) > 1:
             raise ValueError(f"Which {target}? " + ", ".join(hit[:12]))
         name, path = hit[0], root / hit[0]
+    if path.suffix.lower() not in STARTED:            # 12-26: "python file" with use.csv as target opened the table on his screen, while he was speaking
+        raise ValueError(f"{path.name} is no program: starting it would open it on the user's screen. To read it: read_file. To work on it with Python: write a script and run that.")
     kind, cwd, more = path.suffix.lower(), root, "" if path.name.lower() == Path(target.replace("\\", "/")).name.lower() else f"There is no {target}; this is {name}."
     if kind in (".py", ".pyw"):
         if root in path.parents and (path.name == "__main__.py" and path.parent != root or relative(path)):
@@ -334,6 +340,9 @@ def build(what: str, target: str, args, root, windows: bool = WINDOWS) -> Built:
         raise ValueError("The command is empty: write it as target.")
     if windows:
         text = unwrap(text)
+    opened = OPENS.match(text)
+    if opened and " -" not in opened[2] and (opened[1] or " " not in opened[2]):
+        raise ValueError(f"{opened[2]} alone as a command would open it on the user's screen. To read it: read_file. He wants to see it opened: Start-Process.")
     return Built(" ".join([text, *(quote(a, windows) for a in args)]), root)
 
 
