@@ -4,6 +4,7 @@ Its own lines do not stand in an error. Runs alone: imports nothing of the app."
 import base64
 import json
 import os
+import re
 import runpy
 import shutil
 import subprocess
@@ -21,6 +22,14 @@ def main():
     if sys.argv[1] == "--args":
         return exact(sys.argv[2])
     more = [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]
+    if sys.argv[1] == "-c":                       # code in the command: every normal Python finds the files of the folder it stands in
+        code, sys.argv = sys.argv[2], ["-c", *sys.argv[3:]]
+        sys.path[:0] = [os.getcwd(), *map(os.path.abspath, more)]
+        try:
+            exec(compile(code, "<string>", "exec"), {"__name__": "__main__", "__builtins__": __builtins__})
+        except Exception as exc:
+            return told(exc)
+        return 0
     module = sys.argv[1] == "-m"
     target = sys.argv[2 if module else 1]
     sys.argv = sys.argv[2:] if module else sys.argv[1:]
@@ -34,7 +43,7 @@ def main():
                 return 2
             runpy.run_path(target, run_name="__main__")
     except ImportError as exc:
-        if module and exc.name is None and not os.path.exists(target) and "runpy" in str(exc.__traceback__.tb_next.tb_frame.f_code.co_filename) and exc.__traceback__.tb_next.tb_next.tb_next is None:
+        if module and (exc.name is None and re.match(r"No module named [^'\"]", str(exc))) or module and exc.name is None and not os.path.exists(target) and "runpy" in str(exc.__traceback__.tb_next.tb_frame.f_code.co_filename) and exc.__traceback__.tb_next.tb_next.tb_next is None:
             print(f"python: {exc}", file=sys.stderr)      # the module itself is not there
             return 1
         return told(exc)

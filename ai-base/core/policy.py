@@ -7,6 +7,7 @@ later  it goes on the user's list and the model carries on with other work.
 no     refused, with the reason and what is allowed instead."""
 from __future__ import annotations
 
+import difflib
 import re
 from pathlib import Path
 
@@ -127,7 +128,7 @@ def settle(access, name: str, args: dict, verdict: Verdict) -> dict | None:
     if verdict.answer == "think":
         key = (name, str(args.get("command") or args.get("path") or ""))
         reason = " ".join(str(args.get("why") or "").split())
-        if key in access.warned and reason:
+        if reason and any(k == key or k[0] == name == "run_command" and difflib.SequenceMatcher(None, k[1], key[1]).ratio() > 0.6 for k in access.warned):      # the same thing in other words is the second time too (12-26: three times for one pip install)
             access.log(name, args, why, reason)
             return None
         access.warned.add(key)

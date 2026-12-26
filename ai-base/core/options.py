@@ -17,7 +17,7 @@ ACTS = [
     ("discard", "Git: throw work away", "reset --hard, clean, restore, force push, deleting a branch.", "think"),
     ("send", "Send out", "git push, upload, post, mail: something leaves this PC. Searching and downloading do not count.", "later"),
     ("download", "Download files", "curl, wget, git clone, Invoke-WebRequest.", "yes"),
-    ("packages", "Add or remove code libraries", "With pip (Python), npm (JavaScript) or cargo (Rust).", "think"),
+    ("packages", "Add or remove code libraries", "With pip (Python), npm (JavaScript) or cargo (Rust).", "ask"),
     ("install", "Install or uninstall programs", "winget, msiexec, setup files.", "no"),
     ("admin", "Admin commands", "Services, users, scheduled tasks, drivers, run as administrator.", "no"),
     ("registry", "Change the Windows registry", "reg add or delete, regedit.", "no"),

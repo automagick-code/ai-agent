@@ -364,8 +364,9 @@ def _everywhere(text: str, old: str, new: str) -> tuple[str, str]:
 def named(access, folder: Path, name: str) -> str:
     """Files and folders with this name, or fitting a * pattern."""
     mask = name.strip().strip("\"'").replace("\\", "/").lower()
-    if not mask.strip("*?/"):
+    if not mask.strip("*?/") and folder == Path(folder.anchor):      # * in a folder is a fair wish: everything in it (12-26)
         raise ValueError("name is too general. Give part of the name, or something like *.py.")
+    mask = mask if mask.strip("?/") else "*"
     whole = any(c in mask for c in "*?")
     skip, out, started, stopped = own(access, folder), [], time.monotonic(), False
     todo = [folder]

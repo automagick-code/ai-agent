@@ -70,14 +70,14 @@ def portable(command: str) -> str:
     if "desk_start.py" in command or "unittest_here.py" in command:
         return command
     command = STARTS.sub(lambda m: f'{m[1]}"{START}" ', command)
-    return re.sub(r"((?:^|[;&|\n(]|\bthen\b)\s*(?:&\s*)?(?:python3?|py)(?:\.exe)?\s+)-m\s+(?=[\w.]+)", lambda m: f'{m[1]}"{START}" -m ', command, flags=re.I)
+    return re.sub(r"((?:^|[;&|\n({]|\bthen\b)\s*(?:&\s*)?(?:python3?|py)(?:\.exe)?\s+)-([mc])\s+(?=[\w.\"'@$])", lambda m: f'{m[1]}"{START}" -{m[2]} ', command, flags=re.I)
 
 
 def real(built: Built, windows: bool = WINDOWS, carried: bool = PORTABLE) -> str:
     """What is handed to the shell. The gate has read built.text, which says the same."""
     parts = built.words
     if parts and windows and hard(parts):
-        if carried and parts[0] == "python" and (parts[1] == "-m" or not parts[1].startswith("-")):
+        if carried and parts[0] == "python" and (parts[1] in ("-m", "-c") or not parts[1].startswith("-")):
             parts = ["python", str(START), *parts[1:]]
         code = base64.b64encode(json.dumps(parts).encode()).decode()
         return f"python '{str(START).replace(chr(39), chr(39) * 2)}' --args {code}"
@@ -322,7 +322,8 @@ def build(what: str, target: str, args, root, windows: bool = WINDOWS) -> Built:
         return tests(root, " ".join([str(target or ""), *args]), windows)
     if what in ("python", "python file", "file", "script") and re.match(r"(?:.*[\\/])?test_\w+\.py$", str(target or "").strip()):
         file = nearest(target, root)
-        if file and "__main__" not in (root / file[0]).read_text(encoding="utf-8", errors="replace"):
+        said = (root / file[0]).read_text(encoding="utf-8", errors="replace") if file else ""
+        if file and "__main__" not in said and re.search(r"TestCase|^\s*(?:async )?def test_|^class Test", said, re.M):      # test_one.py that only tries something is a program (12-26)
             return tests(root, " ".join([target, *args]), windows)      # alone it would only be read, and nothing run
     if what in ("program", "python", "python file", "file", "script"):
         return program(root, target, args, windows)
@@ -331,7 +332,26 @@ def build(what: str, target: str, args, root, windows: bool = WINDOWS) -> Built:
     text = str(target or "").strip()
     if not text:
         raise ValueError("The command is empty: write it as target.")
+    if windows:
+        text = unwrap(text)
     return Built(" ".join([text, *(quote(a, windows) for a in args)]), root)
+
+
+WRAPPED = re.compile(r"""^\s*(?:&\s*)?(?:powershell|pwsh)(?:\.exe)?(?:\s+-(?:NoProfile|NoLogo|NonInteractive|(?:ExecutionPolicy|ep|ex)\s+\w+))*\s+-(?:Command|c)\s+(["'])(.*)\1\s*$""", re.S | re.I)
+
+
+def unwrap(text: str) -> str:
+    """powershell -Command "...": the desk runs PowerShell already, and inside the quotes the outer one fills in every $name before the inner one starts (n2 and n5, 12-26: failed again and again). The inside alone means the same."""
+    m = WRAPPED.match(text)
+    if not m:
+        return text
+    sign, body = m[1], m[2]
+    loose = re.sub(r"\\.|`.|" + sign * 2, "", body)
+    if sign in loose:                                 # more than one text in quotes: not one wrapped command
+        return text
+    if sign == "'":
+        return body.replace("''", "'").strip()
+    return re.sub(r'\\(["$])|`(["$])|"(")', lambda m: m[1] or m[2] or m[3], body).strip()
 
 
 # ---------- Python typed into a command ----------

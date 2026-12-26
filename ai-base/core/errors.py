@@ -8,6 +8,7 @@ _SEARCH = re.compile(r"^\s*(findstr|find|where)\b", re.IGNORECASE)      # "nothi
 
 _LOOKS = re.compile(r"(?:^|[&|(]\s*|\s)(del|erase|dir|where|findstr|find|if\s+exist|ls|rm|type|cat|get-childitem|get-item|get-content|remove-item|test-path)\b", re.IGNORECASE)
 _LAST = re.compile(r"(?:^|[|;&]\s*)(findstr|find|where|fc|grep|select-string)\b[^|;&]*$", re.IGNORECASE)      # ends in a search: exit code 1 = no match
+_QUIET = re.compile(r"\b(?:get-command|gcm|get-process|get-service|get-package|get-childitem|get-item|get-itemproperty|resolve-path)\b[^;\n]*silentlycontinue", re.IGNORECASE)      # told to keep still: nothing said = nothing there
 _ABSENT = ("file not found", "could not find ", "cannot find the file specified", "because it does not exist", "no such file or directory")
 _REAL = ("traceback", "error:", "not recognized", "access is denied", "syntax", "failed")
 STREAK = 3                      # programs that failed in a row, with or without edits in between
@@ -37,7 +38,7 @@ def harmless(name: str, args: dict, result: str) -> bool:
     command, said = str(args.get("command") or ""), str(result).lower()
     said, ended = re.subn(r"^(error: )?exit code 1\b( \[\w+\])?", "", said)
     said = re.sub(r"\n\[[^\n]*\]", "", said)          # the app's own remarks
-    if name == "run_command" and ended and not said.strip() and _LAST.search(command.strip()):
+    if name == "run_command" and ended and not said.strip() and (_LAST.search(command.strip()) or _QUIET.search(command)):
         return True             # it searched, and there was no match
     return (name == "run_command" and bool(_LOOKS.search(command)) and any(a in said for a in _ABSENT)
             and not any(r in said for r in _REAL))

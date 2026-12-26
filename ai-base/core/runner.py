@@ -1,6 +1,7 @@
 """Runs the agent's tool calls for one reply: what the cards say, permissions, copies for Undo, a clear answer, and how often each tool works."""
 from __future__ import annotations
 
+import re
 import time
 from pathlib import Path
 
@@ -20,6 +21,9 @@ def _proof(path: Path) -> str:
 
 def _ago(seconds: float) -> str:
     return f"{int(seconds)} seconds" if seconds < 90 else f"{int(seconds / 60)} minutes" if seconds < 5400 else f"{int(seconds / 3600)} hours"
+
+
+_MOVES = re.compile(r"\b(?:move(?:-item)?|mv|mi|copy(?:-item)?|cp|robocopy|shutil|rename)\b|\.ps1\b|\.py\b", re.I)
 
 
 class Runner:
@@ -143,6 +147,9 @@ class Runner:
                 files, lists = looking.finish(self.changes)
         if lists.get("gone"):
             important.forget()
+        flat = [p for p in map(Path, lists.get("made", [])) if not p.suffix and p.is_file()]
+        if files and flat and _MOVES.search(command) and any(Path(p).suffix for p in lists.get("gone", [])):
+            files += f" CAREFUL: {flat[0].name} is a FILE now, no folder: there was no folder of that name, so the file that was moved got this name. Make the folder, then move it in under its old name"
         if self.checker:
             for path in [*lists.get("made", []), *lists.get("changed", [])][:200]:
                 self.checker.by_command(Path(path))

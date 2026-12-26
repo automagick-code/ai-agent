@@ -344,6 +344,8 @@ def _shell(at, text: str, output) -> Why | None:
     m = re.search(r"^\S*(?:python[\d.]*|py)(?:\.exe)?: (?:Error while finding module specification for '([^']+)'|No module named ([\w.\-/\\]+))", text, re.M | re.I)
     if m:
         name = (m[1] or m[2]).rstrip(".")
+        if name == "pytest":
+            return Why(MISSING, "pytest is not installed here. Run the tests with what: tests; without pytest that takes python -m unittest discover", "package", name)
         if not at.says(name.replace(".__main__", "")):
             return Why(PROGRAM, f"the program starts the module {name}, which is not there")
         if name.endswith(".py") or "/" in name or "\\" in name:

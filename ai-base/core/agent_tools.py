@@ -98,6 +98,8 @@ def gate(access: Access, name: str, args: dict) -> dict | None:
         if state == "ask":
             verdict.add("ask", f"use {name}", str(args)[:800])
         return policy.settle(access, name, args, verdict)
+    if name == "find":                                # the plan chat's name for it, same switch (12-26: refused every time)
+        return gate(access, "search_files", {"path": args.get("where") or ".", "query": args.get("what"), "why": args.get("why")})
     action = ACTION.get(name)
     if name == "code" and args.get("op") == "live" and action:       # it runs a program: same rules as a command
         return gate(access, "run_command", {"command": f'python "{args.get("path") or ""}" {args.get("args") or ""}'.strip(), "why": args.get("why")})
