@@ -1,6 +1,7 @@
 // Which project a chat belongs to: the list above the plan, and the project's jobs in an empty chat (web/api_projects.py, core/project_jobs.py).
 import { api, h, $ } from "./api.js";
 import { openMore } from "./project_more.js";
+import * as roadmap from "./roadmap.js";
 
 let data = null, chat = "", asked = 0, trouble = "";
 let current = () => "", redraw = () => {}, say = () => {};
@@ -69,6 +70,7 @@ function paint() {
   el.value = now;
   el.classList.toggle("on", Boolean(now));
   $("chatHint").textContent = trouble;
+  roadmap.show(chat, data.now, data.roadmap);
 }
 
 /** For an empty chat: what is open in this project, and what was done. */

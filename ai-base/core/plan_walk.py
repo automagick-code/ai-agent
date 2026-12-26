@@ -12,6 +12,7 @@ BACK = {v: k for k, v in TO.items()}
 
 
 class Walk:
+    beside = ()                                       # steps closed along with the one that is closed now (core/stack_also.py): the planner hears of all of them at once
     red = False                                       # steps that come later wait for him (Tools page: plan.added)
 
     def __init__(self, s, plan: dict, ask, known: str = "", gates=None, small: bool = False) -> None:
@@ -153,12 +154,24 @@ class Walk:
             more = self.gates.closing() if self.gates else ""
             if more:                                  # what was mended on the way is not left to the worker's memory
                 node["result"] = f"{node['result']} {more}"
-            self.tell(f"Step {at[0]} is finished{'' if node['state'] == st.DONE else ', it was not needed'}. Result: {node['result']}")
+            also, self.beside = [(self.card(n), n) for n in self.beside], ()
+            also = "".join(f"\nDone along with it: step {a[0]}. Result: {n['result']}" for a, n in also if a and a[1]["node"] == n["id"])
+            self.tell(f"Step {at[0]} is finished{'' if node['state'] == st.DONE else ', it was not needed'}. Result: {node['result']}{also}")
+
+    def last(self, node: dict) -> bool:
+        """Would the plan give this step up now?"""
+        at = self.card(node)
+        if not at or at[1]["node"] != node["id"] and not self._mends(node, at[1]):
+            return False
+        return len(at[1].get("tried") or []) + 1 >= change.TRIES
+
+    def _mends(self, node: dict, card: dict) -> bool:
+        return (node["opened_by"] == "check" or bool(node.get("part"))) and card["node"] in [n["id"] for n in self.s.path(node)[-3:]]
 
     def failed(self, node: dict, why: str) -> str:
         """A step does not work after the worker's own tries. "" = the worker goes on as usual, else what it is told."""
         at = self.card(node)
-        if not at or at[1]["node"] != node["id"] and not ((node["opened_by"] == "check" or node.get("part")) and at[1]["node"] in [n["id"] for n in self.s.path(node)[-3:]]):
+        if not at or at[1]["node"] != node["id"] and not self._mends(node, at[1]):
             return ""                                 # a piece the worker made itself: that is its own business
         number, card = at
         card.setdefault("tried", []).append(st.cut(" ".join(why.split()), 300))

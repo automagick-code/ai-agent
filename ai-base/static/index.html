@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="/static/panel.css">
 <link rel="stylesheet" href="/static/hub_view.css">
 <link rel="stylesheet" href="/static/plan_panel.css">
+<link rel="stylesheet" href="/static/roadmap.css">
+<link rel="stylesheet" href="/static/small_window.css">
 </head>
 <body>
 <div id="offline" class="offline hidden">The app has stopped. You can close this window.</div>
@@ -36,6 +38,7 @@
         <button class="nav-item" data-view="chat-settings">Roles &amp; prompts</button>
         <button class="nav-item" data-view="notes">Notes</button>
         <button class="nav-item" data-view="tools">Tools</button>
+        <button class="nav-item" data-view="outside">Outside help</button>
         <button class="nav-item" data-view="settings">App</button>
       </nav>
     </div>
@@ -67,8 +70,8 @@
           </div>
           <div class="bottom-row">
             <button id="modeChip" type="button" class="chip mode hidden"></button>
-            <button id="modelPill" type="button" class="badge"><i id="modelDot" class="dot down"></i><span id="modelName">No model</span></button>
             <span class="grow"></span>
+            <button id="modelPill" type="button" class="badge"><i id="modelDot" class="dot down"></i><span id="modelName">No model</span></button>
             <button id="micBtn" class="mic idle" type="button" title="Speak" aria-label="Speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
             <button id="sendBtn" class="send-arrow" type="submit" title="Send">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -86,6 +89,7 @@
       <button id="planLine" type="button" aria-label="Show or hide the plan"></button>
       <div class="right-in">
         <select id="projectPick" class="project-pick" aria-label="Project of this chat" title="Which project this chat belongs to"></select>
+        <div id="roadmap"></div>
         <div id="planPanel"></div>
       </div>
     </aside>
@@ -191,6 +195,8 @@
     </section>
 
     <section id="view-notes" class="view hidden scroll"><div class="page"></div></section>
+
+    <section id="view-outside" class="view hidden scroll"><div class="page"></div></section>
 
     <section id="view-tools" class="view hidden scroll">
       <div class="page">

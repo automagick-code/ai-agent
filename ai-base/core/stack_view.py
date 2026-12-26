@@ -50,8 +50,8 @@ def view(s, tokens: int, running: bool = True) -> dict | None:
     walk(top, "", 0)
     mine = bool(here) and top["id"] in way
     where = ((WHERE if here is top else "Working") if running else IDLE) if mine else "The whole job is finished." if top["state"] == stack.DONE else "The work has ended. Steps marked ✕ were not done."
-    if mine and s.held():
-        where = f"It waits for you before step {s.number(here)}. Press Go on, or write what should be different."
+    if mine and (red := s.held()):                    # its words: the panel shows no numbers
+        where = f"It waits for you before \"{stack.cut(parts(red['what'])[0].rstrip('.'), 70)}\". Press Go on, or write what should be different."
     return count({"said": [top["what"], *top["said"]], "items": rows, "running": bool(running), "at": time.time(), "calls": s.rec.calls, "now": here["id"] if mine and here is not top else None, "where": where, "held": bool(mine and s.held()), "open": mine,
                   "clears": s.clears,
                   "chat": {"tokens": tokens, "window": s.window, "part": min(1.0, round(tokens / s.window, 3)), "tidy_at": s.start}})

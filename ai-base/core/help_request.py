@@ -17,15 +17,18 @@ project, that prints a short result. Wait for that result before the next. Edit 
 not by retyping whole files. Say in one line what result means success."""
 
 
-def build(step, done, happened, tried, code, about_app=True):
+def build(step, done, happened, tried, code, about_app=True, rules="", most=60, keep=True):
+    """rules: other reply rules. keep=False: nothing is written down (core/outside_help.py)."""
     t = TEXT
     if not about_app:       # 12-20: the template describes this app; for any other job those lines are wrong and confuse the helper
         t = re.sub(r"PROJECT:.*?(?=CURRENT STEP:)", "", t, flags=re.S)
-        t = re.sub(r"REPLY RULES:.*", "REPLY RULES: Answer in short, plain steps. Say in one line what result means success.", t, flags=re.S)
+        t = re.sub(r"REPLY RULES:.*", lambda _m: rules or "REPLY RULES: Answer in short, plain steps. Say in one line what result means success.", t, flags=re.S)
     pairs = (("<step>", step), ("<done>", done), ("<happened>", happened), ("<tried>", tried), ("<code>", code))
     for old, new in pairs:
         t = t.replace(old, str(new))
-    t = "\n".join(t.splitlines()[:60])
+    t = "\n".join(t.splitlines()[:most])
+    if not keep:
+        return t
     KEPT.parent.mkdir(parents=True, exist_ok=True)
     KEPT.write_text(t + "\n", encoding="utf-8")
     return t

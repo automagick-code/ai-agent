@@ -2,8 +2,12 @@
 State 12-25, 21:20: in every chat. ONE SWITCH (12-25 22:52): "Testing / Live" under the message box = "Test run" on the Tools page. Testing works in trials/work, live in AI-Projects; the planner and all the rest are the same (Tools, Settings, Plans can still limit the planner to test runs). A plain wish for a timer or reminder gets no plan. NEWEST, it replaces what differs below:
 - A NEW PLAN is numbered plain text by the model, read by plain code (`core/plan_text.py`); the app sees each step's kind. The form with blanks (`plan_cards.make`) is only in tests.
 - SMALL STEPS the app puts in, seen by him, each reported as done by the model (his word 20:25: visible, a little time lost does not matter): `core/plan_parts.py`. Install: is it here, get it, read its help. Many files: a way back, one first, time it when it is long, all, count. Program: make it, run it. Workflow: by hand, write it down, follow it on another case. An install on the way gets them too. A step that only asks ("is it here?") counts "no" as its answer.
+- ARCHITECT (12-26, `core/outside_plan.py`), only when he switched it on (7): for a wish that gets a plan, an outside model is asked first how it would do it. It gets his message, nothing of his files. The LOCAL planner then makes the plan itself, with that advice beside his words. No answer or his no: the plan is made as always. Tried with a pretend service and a pretend planner only.
+- PLANNED, not built (12-26, counted over 52 jobs of the trials, 345 closed steps): 135 of them were small steps of the app, and more than half of the steps that were done already when they opened were such ones. (1) A set only once in a job: the workflow set came three times in one job. (2) No set for a step that only reports, counts or writes a text: a report of counts got the five steps for many files, a README the three for an install. (3) The planner makes no step of its own for "run the tests", "check", "final look" (about 41 of 210): that belongs into DONE WHEN of the step before.
 - GATES (`core/gates.py`): what is here is not installed again; no own program without a look for a finished one; what was mended goes into the workflow at once.
-- GREEN / RED: each step in the Plan panel has a light. Red = nothing is done there before he says something (a question of his is no go). Settings: begin at once or wait after planning; steps added later run or wait.
+- GREEN / RED: the TEXT of a step is green when it will go, red when it will not (12-26; no light of its own any more, `static/js/plan_go.js`). Red = nothing is done there before he says something (a question of his is no go); also red: what stands under a red step, and what is left when the work has ended. A green step behind a red one stays green, its hover text says that the red one comes first. The mouse over a step says why in words, its card too. ONE CLICK on the sign at its left (○ or ‖) switches a step that has not begun; a click on the text opens the card, which can switch it too ("Stop before it", "Let it go"). Finished steps and goals have no color. Settings: begin at once or wait after planning; steps added later run or wait.
+- SIGNS at the left, they say where the work is (a switch only for steps that have not begun): ▶ here now, ‖ it stops here, ● begun, ○ waiting, ✓ done, ✕ not done, – not needed. ◷ at the right = it waits until something is so.
+- FOLDING: what stands under a step is open, also when it is finished, until he folds it with ▾; that is kept for each chat in the browser (`plan_folds.js`). By themselves only the outermost steps fold: "5 finished", "4 more".
 - STOP HERE UNTIL (12-25 22:00, `core/waits.py`): a red step can wait for a step or job of any chat, a file, a command that works, or a time. The app looks once a minute without the model; then the step turns green and the chat goes on by itself (the open page sends "go on", without a page the app does it). The model can set it too (tool timer, op wait). A step that was NOT done is told once.
 - SKIP TO HERE and MOVING: steps are dragged above, below or onto another one (or moved with buttons), also the one it is at. The small steps of the app stay.
 - TURNS (`core/turns.py`): chats wait in line for the model; one that waits for Allow or at a red step lets the next one work.
@@ -12,6 +16,17 @@ State 12-25, 21:20: in every chat. ONE SWITCH (12-25 22:52): "Testing / Live" un
 - Two real jobs in the app went through with it (recipes, renaming files), pretend jobs mp3 and take-apart 6 of 6.
 Older state, 14:00: works on paper with the real model, tested with made-up situations and stories.
 His idea of 2026-12-25 10:15: project, road map, workflows, kinds of jobs and healing become ONE thing. "It's just a case of giving the model the guidance at the correct time." The project around it: 9.
+
+## A plan is not a roadmap (built 12-26, the roadmap itself: 9)
+| | Roadmap | Plan |
+|---|---|---|
+| What | Big things you want one day, a rough sketch | How ONE of them gets done, step by step |
+| Belongs to | The project, all its chats see it | One chat |
+| Written by | You, in your own words | The planner |
+| Work | None. It only waits | Begins at once, or at your go |
+| Ends | When you say an item is done | When its steps are through |
+
+"Let's build a roadmap" starts the first, "make a plan" the second. "Let's do the login one" turns one item into an ordinary plan, made from your words about it and the notes since. When that plan is through, the app asks whether the item is done.
 
 ## Four levels, one tree
 | Level | Example | Who makes it |
@@ -71,7 +86,7 @@ All with use {"think": 512}.
 - A page with 30 pieces was chaotic for him: few cards, plain sentences.
 
 ## Decided by him 12-25 11:43
-- After a step it goes on by itself; each step has a switch: green = go, red = wait.
+- After a step it goes on by itself; each step can be switched: green = go, red = wait.
 - A card can be filled in on a form or by talking; both make the same card. A workflow can be put in a timer.
 - What helped in healing is kept for this project first; for the card itself when it helped in a second project. He sees it and can take it back.
 - Planning starts by his words ("plan", "research") or by hand in the page. Several projects can be active at once. Plans and workflows stand in the project's folder.

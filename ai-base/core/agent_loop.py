@@ -83,6 +83,8 @@ def stuck(messages: list, call: dict, error: str) -> str:
 def refused(question: dict, answer: bool | None) -> str:
     """What the model is told when the user did not say yes."""
     reason = "The user did not answer in time" if answer is None else "The user denied this"
+    if question.get("no"):                            # what a no means for this one (a new tool: go on without it)
+        return f"NOT RUN: {reason}. {question['no']}"
     if answer is None and question.get("hold"):
         return (f"NOT RUN: {reason}. It is on their list now (number {question['hold']()}). This is not an error. Do not wait and do "
                 "not try another way: go on with everything that does not depend on it, and mention it in your report.")
@@ -91,11 +93,11 @@ def refused(question: dict, answer: bool | None) -> str:
 
 def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], str],
         max_tokens: int | None = None, gate: Callable | None = None, ctx: int | None = None,
-        fit=None, inbox=None, checks=None, desk=None) -> Iterator[dict[str, Any]]:
+        fit=None, inbox=None, checks=None, desk=None, helper=None) -> Iterator[dict[str, Any]]:
     """messages: the whole history; what happens is added to it, so the caller has it afterwards (see transcript.py).
     fit: the chat as the model sees it, made anew from the history before each turn, and what happens when it wants to stop (see stack_chat.py).
     checks: looks after changed files and runs the project's tests (see checks.py).
-    desk: labels every answer (see runner.py)."""
+    desk: labels every answer (see runner.py). helper: asks an outside model when it is stuck (see outside_help.py)."""
     failures: dict[str, int] = {}
     same: dict[tuple, int] = {}
     watch = errors.Watch()
@@ -196,7 +198,9 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 if checks:
                     yield from checks.before(c["name"], args)
                 what = str(args.get("command") or args.get("path") or args.get("query") or args.get("url") or "")[:80]
-                result = yield from (fit.hand(c, args) if hand else live.call(f"Running {c['name']} {what}".strip(), execute, c["name"], args))
+                usual = lambda: fit.hand(c, args) if hand else live.call(f"Running {c['name']} {what}".strip(), execute, c["name"], args)
+                asks = c["name"] == "ask_for_help" and helper and helper.can()
+                result = yield from (helper.hand(c, args, usual) if asks else usual())
                 ok = True
                 if checks:
                     checks.after(c["name"], args)
@@ -222,10 +226,13 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
             again = (c["name"], c["arguments"], result)
             same[again] = same.get(again, 0) + 1
             if not fault and same[again] >= MAX_SAME:
-                yield {"type": "content", "text": f"\n\nI stopped: I was repeating {c['name']} and getting the same answer. "
-                       "Tell me what to change."}
+                halt = f"\n\nI stopped: I was repeating {c['name']} and getting the same answer. Tell me what to change."
+                if helper and helper.want(f"It repeats {c['name']} {c['arguments'][:300]} and gets the same answer each time: {result}", end=lambda halt=halt: halt):
+                    same.clear()
+                    continue
+                yield {"type": "content", "text": halt}
                 return
-            if c["name"] == "ask_for_help" and ok:
+            if c["name"] == "ask_for_help" and ok and not (asks and helper.answered):
                 yield {"type": "content", "text": result}
                 return
             if ok and c["name"] in CHANGES and args.get("files") != []:     # something was fixed: earlier failures no longer count
@@ -245,6 +252,17 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                         failures.clear()
                         watch.clear()
                         continue
+                    if helper and helper.want(f"{c['name']} kept failing: {result}", end=lambda c=c, result=result: "\n\n" + stuck(messages, c, result)):
+                        failures.clear()
+                        watch.clear()
+                        continue
                     yield {"type": "content", "text": "\n\n" + stuck(messages, c, result)}
                     return
         messages += [{"role": "user", "content": kick}] if kick else watch.messages()
+        if helper and helper.waiting:
+            more, last = yield from helper.due()
+            if last:
+                yield {"type": "content", "text": last}
+                return
+            earlier = messages.pop()["content"] + "\n\n" if messages[-1].get("role") == "user" else ""      # the kick just above
+            messages.append({"role": "user", "content": earlier + more})

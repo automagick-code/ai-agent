@@ -13,6 +13,7 @@ import { openSetup } from "./voice.js";
 const TABS = [["rules", "Permissions"], ["tools", "Tools"], ["mcp", "MCP"], ["settings", "Settings"], ["list", "My list"], ["trash", "Trash"], ["research", "Research"], ["timers", "Timers"], ["projects", "Project sheets"], ["bench", "Bench"]];
 const GROUPS = [["read", "Reading and searching"], ["change", "Changing files"], ["delete", "Deleting"], ["run", "Commands and programs"], ["web", "Web"], ["input", "Mouse and keyboard"]];
 const MODES = [["allow", "On"], ["ask", "Ask"], ["off", "Off"]];
+const SMART = "answers.smart";                        // stands on the tab Permissions, not under Settings
 let tab = "rules", data = null, old = null, said = "", bad = false;
 
 export function init() {}
@@ -92,13 +93,20 @@ function rulesTab() {
       ...p.cells.map((c, i) => h("div", {}, answer(c, `${p.label}: ${["read", "change", "delete"][i]}`)))]).flat());
   const mix = h("p", { class: "muted small" }, h("b", {}, "When several rules fit, the strictest one wins"), ", also between this page and a tool's own switch. A folder you opened counts as \"Your opened folders\", even inside AppData or Program Files. "
     + "Important files, keys and Windows' own files keep their own row there. Opening a folder does not switch on an action that is set to No.");
-  return [legend, mix, tryBox(),
+  return [legend, mix, smartBox(), tryBox(),
     head("Whole groups", ""), h("div", { class: "perm-card" }, GROUPS.map(([id, title]) => row(title, "", pills(MODES, old.permissions[id], (v) => saveOld({ permissions: { [id]: v } }))))),
     head("What it may do", setAll(data.acts.map((a) => a.id))), h("div", { class: "perm-card" }, data.acts.map((a) => row(a.label, a.help, answer(a, a.label)))),
     head("Files, by where they are", setAll(cells)), h("div", { class: "perm-card" }, table),
     h("p", { class: "muted small" }, "The app reads commands and the scripts they start to see what they do. That catches mistakes, not every trick."),
     head("Your opened folders", ""), folders(),
     head("Important files", ""), h("div", { class: "perm-card" }, importantList())];
+}
+/** The security bot (core/guard.py): its switch, and everything it decided. */
+function smartBox() {
+  const s = data.groups.flatMap((g) => g.items).find((x) => x.id === SMART), log = data.guard || [];
+  const one = (x) => h("div", { class: "perm-row" }, h("div", { class: "perm-text small" }, h("b", {}, x.go ? "Ran without asking you" : "You were asked"), h("span", { class: "muted" }, `  ${new Date(x.time * 1000).toLocaleString()} · decided by ${x.by}`),
+    h("div", {}, `${x.name}: ${x.what}`), x.quote ? h("div", {}, `Your words: "${x.quote}"`) : "", h("div", { class: "muted" }, "Why: " + x.why)));
+  return h("div", { class: "perm-card" }, row(s.label, s.help, control(s)), log.length ? h("details", {}, h("summary", {}, `What it decided (${log.length})`), log.map(one)) : "");
 }
 function tryBox() {
   const text = h("input", { class: "try-text", placeholder: "Try it: type a command or a full path. Nothing is run.", "aria-label": "Try a command or path" }), out = h("div", { class: "small" });
@@ -132,19 +140,19 @@ function folders() {
 
 // ---------- Tools ----------
 function toolsTab() {
-  const state = [["on", "On"], ["ask", "Ask"], ["off", "Off"]];
+  const state = [["on", "On"], ["ask", "Ask"], ["off", "Off"]], made = [["named", "When I name it"], ...state];
   const one = (t) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, t.name), h("span", { class: "muted small" }, t.calls ? `  works ${t.works}% of the last ${t.calls}` : "", t.name === "code" ? "  part of Coding help above" + (old.coding_help === "off" ? ": off now" : "") : ""),
     h("div", { class: "muted small clamp", title: t.about }, t.about),
     t.cards.length ? h("div", { class: "row card-links" }, t.cards.map((c) => h("button", { type: "button", class: "btn small", onclick: () => openCard(c.id, onShow) },
       `Card v${c.version} · ${c.where}` + (c.status === "trial" ? ` · on trial ${c.good}/${c.good + c.bad}` : "")))) : ""),
-  pills(state, t.state, (v) => save({ ["tool." + t.name]: v })));
+  pills(t.kind === "built in" ? state : made, t.state, (v) => save({ ["tool." + t.name]: v })));
   const own = data.tools.filter((t) => t.kind !== "built in");
   return [h("p", { class: "muted small" }, "Off = not in the prompt at all. A card holds what is known about a tool: rules, corrections, settings. Open it to see every version and go back to an older one."),
     head("Extra help", ""), h("div", { class: "perm-card" },
       row("Coding help", "Instructions for code work, plus the tool called code (below). Auto: the tool is there, the instructions only come along when the work is code. Off: both are off.", pills([["auto", "Auto"], ["on", "Always"], ["off", "Off"]], old.coding_help, (v) => saveOld({ coding_help: v }))),
       row("Run the tests after changes", "Only where a project already has Python tests: runs them before and after the model changes code, and what it broke it has to fix. It makes no tests itself.", pills([[true, "On"], [false, "Off"]], old.check_edits, (v) => saveOld({ check_edits: v })))),
     head(`What it learned (${data.learned.length})`, ""), h("div", { class: "perm-card" }, learnedRows(data.learned, draw, onShow, tell), data.programs.length ? programList(data.programs, onShow) : ""),
-    head(`Made by the agent (${own.length})`, ""), h("div", { class: "perm-card" }, own.length ? own.map(one) : h("div", { class: "muted small" }, "No recipes or scripts yet.")),
+    head(`Made by the agent (${own.length})`, ""), h("div", { class: "perm-card" }, h("div", { class: "muted small" }, "It makes one when you ask for a tool in the chat, else it has to ask you there first. When I name it = off, except in a chat where you write its name, and in the chat it was made for."), own.map(one)),
     head("Built in", ""), h("div", { class: "perm-card" }, data.tools.filter((t) => t.kind === "built in").map(one)),
     head("Add to a card yourself", ""), h("div", { class: "perm-card" }, addForm(data.tools, async (body) => {
       try { const out = await api("/api/tools/add", body); data = await api("/api/tools"); tell(out.said); } catch (e) { tell(e.message, true); }
@@ -165,7 +173,7 @@ function control(s) {
   return h("span", { class: "answer-wrap" + (s.type === "lines" ? " wide" : "") }, box, ...(s.pick || []).map(pick), s.unit ? h("span", { class: "muted small" }, s.unit) : "");
 }
 function settingsTab() {
-  return data.groups.map((g) => [head(g.title, h("button", { type: "button", class: "link", onclick: () => save(Object.fromEntries(g.items.map((s) => [s.id, null]))) }, "Defaults")),
+  return data.groups.map((g) => ({ ...g, items: g.items.filter((s) => s.id !== SMART) })).map((g) => [head(g.title, h("button", { type: "button", class: "link", onclick: () => save(Object.fromEntries(g.items.map((s) => [s.id, null]))) }, "Defaults")),
     h("div", { class: "perm-card" }, g.id === "voice" ? row("Download", "What turns your voice into text, all on this PC. Once; then use the microphone in the message box.", h("button", { type: "button", class: "btn small primary", onclick: () => openSetup().catch((e) => tell(e.message, true)) }, "Download…")) : "", g.items.map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, control(s), s.value !== s.default ? reset(s.id) : ""))))]).flat();
 }
 

@@ -90,10 +90,12 @@ GROUPS = [
     ("plan", "Plans", [
         _c("plan.where", "Where the planner works", "It makes a plan when you say plan, step by step or workflow, or when a wish has several parts, and it repairs the plan on the way.", "always",
            ("always", "In every chat"), ("test", "Only in test runs")),
-        _c("plan.begin", "When a plan is made", "Wait = its first step is red: you see the plan and say \"go on\". Each step in the Plan panel has a switch of its own.", "go", ("go", "Begin at once"), ("wait", "Wait for my go")),
+        _c("plan.begin", "When a plan is made", "Wait = its first step is red: you see the plan and say \"go on\". In the Plan panel green steps go by themselves, red ones wait; click the sign at the left of a step to switch it.", "go", ("go", "Begin at once"), ("wait", "Wait for my go")),
         _c("plan.added", "Steps that are added later", "By the planner, when something failed or was found out. Installing, deleting, sending and paying follow their own rows on the tab Permissions in any case.", "go",
            ("go", "Just do them"), ("wait", "Wait for my go")),
         _b("plan.parts", "Small steps you can see", "The app puts them in for what always goes the same way: an install (is it here, install, read its help), many files (a way back, one first, then all, count), a program (make it, then run it). Off: the same advice stands inside of the step.", True),
+        _b("plan.chat_folder", "A folder for every chat", "Each new chat gets a project with a folder of its own in AI-Projects, named like the chat. What you asked for lies in it; the small scripts and tries the model makes for itself lie in its folder _helpers. "
+           "When you delete the chat, the app asks: the folder goes to the app's trash (tab Trash) or it stays. Under \"About this project\" you can save it, then it always stays, and clear out the helper files.", False),
         _c("plan.project", "A project for a big job", "You can always say it yourself: \"new project called X\" or \"in project X\". When you do not, and the planner thinks the job is one you will come back to:", "ask",
            ("ask", "Ask me"), ("make", "Make one"), ("never", "Never")),
     ]),
@@ -131,6 +133,8 @@ GROUPS = [
     ]),
     ("answers", "When it asks you", [
         _n("answers.wait", "Wait for your answer", "How long the model waits for your click on a card in the chat. After that the question goes on the tab My list and it carries on without it.", 600, 5, 86400, "seconds"),
+        _b("answers.smart", "Do not ask what I already allowed", "Before a box with Allow comes, the model gets a short question of its own: did you clearly say yes to exactly this? A clear order (\"delete temp.txt\") runs without the box. A wish, a question, \"not yet\" or anything unclear: you are asked. "
+           "It also asks you when a switch here says Yes but the thing can not be undone and you did not order it. It never turns No, Off or Put on my list into a yes, never decides about money or security settings, and in timed work it says yes to nothing. New: not tried much yet.", False),
     ]),
     ("voice", "Speaking to the model", [
         _b("voice.send", "Send it at once", "What you said is sent as soon as it is written down. Off: it stands in the box first, so you can correct it.", False),
@@ -143,6 +147,13 @@ GROUPS = [
 ]
 SETTINGS = {s["id"]: s for _g, _t2, items in GROUPS for s in items}
 TOOL_STATES = ("on", "ask", "off")
+NAMED = "named"                                       # a tool the model made: off, except in a chat where he names it
+
+
+def own_tool(name: str) -> bool:
+    """Made by the model or by him, neither built in nor of an MCP server."""
+    from .agent_tools import ACTION
+    return "__" not in name and name not in ACTION
 
 
 def default(id_: str):
@@ -155,7 +166,9 @@ def default(id_: str):
         return next((d[WAYS.index(part[2])] for a, _l, _h, d in PLACES if a == part[1] and part[2] in WAYS), "yes")
     if part[0] == "tool" and "__" in id_:       # a tool of an MCP server (see core/mcp): somebody else's program, so it asks until the user says otherwise
         return "ask"
-    return "on" if part[0] == "tool" else None
+    if part[0] == "tool":
+        return NAMED if own_tool(id_.split(".", 1)[1]) else "on"
+    return None
 
 
 def known(id_: str) -> bool:
@@ -170,7 +183,7 @@ def clean(id_: str, value):
         raise ValueError(f"There is no setting called {id_}.")
     rule = SETTINGS.get(id_)
     if rule is None:
-        allowed = TOOL_STATES if id_.startswith("tool.") else ANSWERS
+        allowed = ((*TOOL_STATES, NAMED) if own_tool(id_[5:]) else TOOL_STATES) if id_.startswith("tool.") else ANSWERS
         if value not in allowed:
             raise ValueError(f"{id_}: choose one of {', '.join(allowed)}.")
         return value

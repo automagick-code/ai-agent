@@ -1,11 +1,14 @@
 // The plan beside the chat: thin rows, one for each step; a click opens the card of a step (plan_card.js). core/plan_view.py, web/api_plan.py.
 import { api, h, $ } from "./api.js";
+import { addBox } from "./plan_add.js";
+import { single, title } from "./plan_go.js";
 import * as steps from "./plan_steps.js";
 import * as card from "./plan_card.js";
 import * as meter from "./ctxmeter.js";
 
 const EVERY = 2000;
 let chat = "", busy = false;         // which chat is on the screen, and is it being worked in
+let looked = false;                  // has the app said whether this chat has a plan
 let plan = null, drawn = "", seenNow = null, picked = null, adding = null, trouble = "", asked = 0, timer = null;
 let speak = () => {};
 /** say(text) sends a message of his into the chat. */
@@ -13,7 +16,7 @@ export const speaks = (say) => { speak = say; };
 
 /** Called by the chat page: another chat, or the work in this one began or ended. */
 export function show(id, working) {
-  if (id !== chat) { plan = null; drawn = ""; picked = adding = seenNow = null; trouble = ""; steps.forget(); card.close(); meter.chat(null); paint(); }
+  if (id !== chat) { plan = null; drawn = ""; picked = adding = seenNow = null; trouble = ""; looked = !id; steps.forget(); card.close(); meter.chat(null); paint(); }
   chat = id;
   busy = working;
   read();
@@ -29,6 +32,7 @@ async function read() {
       const got = (await api("/api/plan?chat=" + encodeURIComponent(id))).plan;
       if (mine !== asked) return;                       // another chat, or a change was sent meanwhile
       plan = got;
+      looked = true;
       paint();
     } catch { if (mine !== asked) return; /* what is on the screen stays, next time */ }
   }
@@ -60,11 +64,11 @@ const hands = { send, pick, again, chat: () => chat, plan: () => plan, picked: (
 
 function paint() {
   const el = $("planPanel"), now = plan?.items.find((i) => i.now) || plan?.items.find((i) => i.path);
-  $("planLine").replaceChildren(...(plan ? [h("span", { class: "plan-mark" }, plan.held ? "‖" : plan.running ? "▶" : "·"), h("span", { class: "plan-what" }, now ? steps.title(now) : plan.where), h("span", { class: "plan-count" }, `${plan.done}/${plan.total}`), h("span", { "aria-hidden": "true" }, "▾")]
+  $("planLine").replaceChildren(...(plan ? [h("span", { class: "plan-mark" }, plan.held ? "‖" : plan.running ? "▶" : "·"), h("span", { class: "plan-what" }, now ? title(now) : plan.where), h("span", { class: "plan-count" }, `${plan.done}/${plan.total}`), h("span", { "aria-hidden": "true" }, "▾")]
     : [h("span", { class: "plan-what" }, "Project and plan"), h("span", { "aria-hidden": "true" }, "▾")]));
   $("planGrip").classList.toggle("held", Boolean(plan?.held));
   meter.chat(plan?.chat || null);
-  if (!plan) { el.replaceChildren(); card.close(); return; }
+  if (!plan) { el.replaceChildren(looked ? h("div", { class: "plan-quiet plan-none" }, busy ? "No steps so far." : "No plan yet. To get one, write in the chat what you want and add the word \"plan\". Its steps then show here.") : ""); card.close(); return; }
   if (picked && picked !== "job" && !plan.items.some((i) => i.id === picked)) picked = null;
   card.paint(hands);
   if (adding !== null && drawn) return;           // he is typing: nothing moves under his hands
@@ -84,19 +88,17 @@ function full() {
   const wait = plan.held && !busy;
   return [
     h("button", { type: "button", class: "plan-head" + (picked === "job" ? " picked" : ""), "data-k": "job", title: `You asked for: ${plan.said.join("\n\n")}`, onclick: () => pick("job") },
-      h("b", {}, "Plan"), h("span", { class: "plan-where", role: "status" }, plan.held ? "waits" : plan.running ? "works" : plan.open ? "stands" : "ended"), h("span", { class: "plan-count" }, `${plan.done}/${plan.total}`)),
+      h("b", {}, "Plan"), h("span", { class: "plan-where", role: "status" }, plan.held ? "waiting" : plan.running ? "working" : plan.open ? "paused" : "ended"), h("span", { class: "plan-count" }, `${plan.done}/${plan.total}`)),
     wait ? h("div", { class: "plan-wait", title: plan.where }, h("span", {}, plan.where), h("button", { type: "button", class: "btn small primary", "data-k": "goon", onclick: () => speak("go on") }, "Go on")) : "",
     trouble && !picked ? h("div", { class: "warn small", role: "alert" }, trouble) : "",
     h("div", { class: "plan-list" }, steps.list(plan, hands),
-      adding === null ? h("button", { type: "button", class: "plan-link", "data-k": "add", onclick: () => { adding = ""; again(); } }, "+ step") : addBox()),
-    plan.waiting && !plan.running ? h("div", { class: "plan-quiet" }, "Changed. Counts with your next message.") : "",
+      adding === null ? h("button", { type: "button", class: "plan-link", "data-k": "add", onclick: () => { adding = ""; again(); } }, "+ Add a step") : newStep()),
+    plan.waiting && !plan.running ? h("div", { class: "plan-quiet" }, "Changed. It counts from your next message on.") : "",
   ];
 }
 
-function addBox() {
-  const stop = () => { adding = null; again(); }, go = () => { if (adding.trim()) send({ do: "add", what: adding.trim() }); };
-  const box = h("textarea", { rows: 2, "aria-label": "What is to be done", placeholder: "What is to be done? Enter adds it", oninput: (e) => { adding = e.target.value; },
-    onkeydown: (e) => { if (e.key === "Escape") stop(); else if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } }, onblur: () => { if (!adding?.trim()) stop(); } });
-  box.value = adding;
-  return h("div", { class: "plan-edit" }, box);
+/** At the end of the plan. With one goal only, which is not shown, it goes under that one: beside it the goal would appear and every number change. */
+function newStep() {
+  const goal = single(plan), item = goal && steps.LEFT.includes(goal.stands) ? goal.id : undefined;
+  return addBox({ ask: "What is to be done?", value: adding, typed: (text) => { adding = text; }, add: (what) => send({ do: "add", item, what }), stop: () => { adding = null; again(); } });
 }

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import appdb, cards, home, permissions, planner, project_also, project_jobs, project_shelf, project_tools, projects, steer
+from core import appdb, cards, chat_folder, chatstore, home, permissions, planner, project_also, project_jobs, project_shelf, project_tools, projects, roadmap, steer
 
 
 def _test(p: dict, test) -> bool:
@@ -14,8 +14,10 @@ def _test(p: dict, test) -> bool:
 def _view(app, chat: str) -> dict:
     trial = permissions.Access(app).trial
     now, test = projects._chats(app.base).get(chat), home.work(app.base, True)
-    return {"trial": trial, "projects": [{"id": p["id"], "name": p["name"], "folder": p["root_path"] or "", "test": _test(p, test)} for p in projects.listing() if trial or p["id"] == now or not _test(p, test)], "now": now if projects.get(now) else None,
-            "jobs": project_jobs.jobs(app.base, now, chat) if projects.get(now) else [], "kept": [{k: r[k] for k in ("name", "kind", "about", "at")} for r in project_shelf.rows(projects.get(now)["root_path"])] if projects.get(now) else [], "also": project_also.of(app.base, chat), "uses": project_also.own(app.base, chat), "tools": [{**t, "here": (mine or {}).get(t["name"], "")} for t in project_tools.names(permissions.Access(app).opt)] if projects.get(now) and (mine := project_tools.of(app.base, now)) is not None else [], "can_make": bool(home.work(app.base)), "own": project_jobs.has_job(app.base, chat)}
+    others = chat_folder.hidden(app.base, {c.get("id") for c in chatstore.load(app.base)}, chat)
+    own = chat_folder.of(app.base, chat)
+    return {"chat": chat, "trial": trial, "chat_folder": {"saved": bool(own.get("saved"))} if own and own["project"] == now else None, "helpers": chat_folder.helpers(app.base, now, permissions.Access(app)), "projects": [{"id": p["id"], "name": p["name"], "folder": p["root_path"] or "", "test": _test(p, test)} for p in projects.listing() if p["id"] not in others and (trial or p["id"] == now or not _test(p, test))], "now": now if projects.get(now) else None,
+            "jobs": project_jobs.jobs(app.base, now, chat) if projects.get(now) else [], "kept": [{k: r[k] for k in ("name", "kind", "about", "at")} for r in project_shelf.rows(projects.get(now)["root_path"])] if projects.get(now) else [], "also": project_also.of(app.base, chat), "uses": project_also.own(app.base, chat), "tools": [{**t, "here": (mine or {}).get(t["name"], "")} for t in project_tools.names(permissions.Access(app).opt)] if projects.get(now) and (mine := project_tools.of(app.base, now)) is not None else [], "can_make": bool(home.work(app.base)), "own": project_jobs.has_job(app.base, chat), "roadmap": roadmap.view(app.base, now if projects.get(now) else None, chat)}
 
 
 def get(app, req):
@@ -33,7 +35,9 @@ def post(app, req):
     if steer.busy(chat):
         raise ValueError("The model is working in this chat. Wait until it is done, or stop it.")
     appdb.open_db(app.base)
-    if "make" in b:
+    if "look" in b:
+        pass                                          # only the newest state
+    elif "make" in b:
         name = " ".join(str(b["make"] or "").split())[:60]
         if not name:
             raise ValueError("Give the project a name.")

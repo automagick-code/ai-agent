@@ -12,7 +12,7 @@ from pathlib import Path
 
 from agent_memory import db
 
-from . import appdb, cards, checks, textfile, toolbox
+from . import appdb, cards, checks, textfile
 from .code.live import python_for
 
 WORDS, FILES = 900, 15        # size of a sheet, and how many important files it may name
@@ -183,15 +183,6 @@ def make(base: Path, project: dict, ask, opt, ctx: int | None = None, run=None) 
     for x in suites(root):
         worked, said = run(x["one"].replace("{file}", x["try"]), x["folder"]) if run else (None, "")
         data["tests"].append(dict(x, works=worked, said="" if worked or worked is None else " ".join(str(said).split())[:200]))
-        if worked:
-            try:
-                name = "tests_" + (re.sub(r"[^a-z0-9]+", "_", x["name"].lower()).strip("_") or "project")[:30]
-                if not any(r["name"] == name and r["card"].get("command") == x["one"] for r in cards.find(name, project["id"])):
-                    toolbox.change(base, opt, {"op": "make", "name": name, "about": f"Runs the tests of {x['name']}: one file, or all.", "command": x["one"], "why": "project sheet",
-                                               "inputs": {"file": f"test*.py for all of them, or one file such as {x['try']}"}}, project["id"], str(root), {"cwd": x["folder"]})
-                data["tests"][-1]["recipe"] = name
-            except ValueError:
-                pass
     if data["tests"]:
         data["test"] = ""
     elif str(data.get("test") or "").strip() and run:              # tests the app does not know (not Python)
@@ -210,7 +201,7 @@ def _text(data: dict, words: int) -> str:
             lines.append(f"{title}: {data[key]}{extra}")
     for x in data.get("tests") or []:
         state = "works" if x.get("works") else "not tried" if x.get("works") is None else f"did not work: {x.get('said', '')}"
-        lines.append(f"Tests of {x['name']}: in {x['folder']} run {x['all']} ({state}); one file: {x['one']}" + (f"; or your own tool {x['recipe']} with file" if x.get("recipe") else ""))
+        lines.append(f"Tests of {x['name']}: in {x['folder']} run {x['all']} ({state}); one file: {x['one']}")
     for key, title in (("careful", "Be careful"), ("parts", "Parts")):
         rows = [str(x).strip() for x in data.get(key) or [] if str(x).strip()]
         if rows:

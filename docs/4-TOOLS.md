@@ -11,6 +11,19 @@ Three layers, the strictest answer wins. The model can change none of it.
 - Out of the box: installing, admin, registry and power are "no", sending out goes on his list.
 - Every refusal says at once that nothing ran, and why.
 
+### The security bot (`core/guard*.py`; switch "Do not ask what I already allowed", OFF until it is tried with the real model)
+Before the box with Allow comes, the model gets a short question in a chat of its own, the way the planner asks (no slot named; with only one slot it is not asked). It sees the messages the user typed and the request, marked as data; beside a short "yes" also what the model had asked just before, marked as not his. A clear order: it runs, and a line in the chat says which words counted. Anything else: the box, with the reason in it.
+- It is heard only where the rules say "ask", and where they say yes to a command that cannot be undone (send, git throw away, install, admin, registry, power, a delete without a copy): there it can make a question of it. "No", off and "my list" never reach it.
+- The code decides before and after the model (`guard_limits.py`). Never without him: admin, registry, power, security settings, money, typing passwords or keys, code straight from the web, hidden or very long commands, a script that deletes or sends. Deleting, installing, sending, git throw away, reading key files: only when one of his last 6 messages plainly orders it and names every single thing. An order to send or throw away counts once.
+- His quoted words must really stand in his messages, must be no question and no "don't", and nothing after them may take them back. Code blocks, lines with > and long quotations are not his words. "Ask me first", said anywhere in the chat, always counts.
+- Mouse and keyboard: a yes of the bot covers ordinary steps. Buttons that pay, send or delete, terminals, and blind clicks or Enter in a browser or mail program show the box.
+- Slot busy, 45 seconds over, odd answer, decision not written down: the box. Timed work: it says yes to nothing.
+- Permission by talking (`guard_yes.py`): "okay, yeah, that's fine" counts for exactly what the model had asked just before, when it was one question. For running, changing, mouse, websites, one login and making a tool. To delete, install, send or throw away, a bare "yes" is not enough: his own words have to name it ("yes, delete old.txt").
+- For other parts: `guard.clearly_allowed(request, chat_id, kind)` gives ("yes" or "ask", reason). kind: `site`, `login` (the request names the full address; a yes to the site is no yes to the login; "github" means github.com, not github.xyz) or `tool`. It takes seconds, so through `live.call`. Switch off = always "ask".
+- Known limit: short text pasted without any mark is only caught by the model, not by the code.
+- What it decided, with the reason: tab Permissions, under the switch (`config/guard.json`, the newest 200).
+- Test: `tests/test_guard.py` (pretend model). With the real one: tab Bench "The security bot", or the inbox `{"do":"compose","set":"lang","part":"guard"}`, or `python -m tasks.guard_try --port PORT`. WRONG GO has to be 0 before it is switched on.
+
 ## Commands: the command desk (`core/desk_*.py`)
 The model says WHAT it wants run (tests, a program, a Python file, a command line). The app builds the command, chooses PowerShell or cmd, runs it and mends it when the COMMAND was wrong. When the program or its tests fail, that is the model's work and the desk touches nothing.
 - The first word of every answer: WORKED, FAILED, NOT RUN or STILL RUNNING.
@@ -20,7 +33,8 @@ The model says WHAT it wants run (tests, a program, a Python file, a command lin
 ## Tool cards (`core/cards.py`, `desk_card.py`)
 - A program the app does not know is asked for its own help once, before it is used. What it can do goes on its card.
 - What went wrong and what helped goes on the card too (`learn.py`): first for this project, everywhere once it helped in a second one. He sees every line and can change or remove it.
-- The model can keep a command with blanks (recipe) or a small script as a tool of its own, through the tool `tool`.
+- The model can keep a command with blanks (recipe) or a small script as a tool of its own, through the tool `tool`. He asks for a tool in his own words in this chat: it is made (`core/asked.py`, his word 12-26; `may_make` is the one place that decides). He said nothing about it: Allow or Deny in the chat, once in a reply. He said no, or it is timed work: not made. Web pages, files, answers of tools, what he quotes and work started by a timer never count, his newest word does. After a no the model is told that nothing was made and to do the job itself. Plain word patterns, no model: unusual wording means he is asked. A page he pastes as plain text can not be told from his own words.
+- A tool it made is off ("When I name it"), except in the chat it was made for and in a chat where he writes its name. On, Ask or Off on the Tools page or for one project win over that. The project sheet makes no tool any more. The list of tools sent to the model is the same either way, so nothing is read again.
 
 ## Files
 - `read_file` gives numbered lines. A long file comes as a list of what is in it, unless the model says what it wants.

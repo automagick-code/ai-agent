@@ -35,7 +35,9 @@ async function toggle(anchor, upward) {
   const r = anchor.getBoundingClientRect();
   if (upward) {
     box.style.bottom = (window.innerHeight - r.top) / zoom + 4 + "px";
-    box.style.left = r.left / zoom + "px";
+    // its right edge under the name's right edge, moved over when the window is too small for that
+    const room = window.innerWidth / zoom - box.offsetWidth - 4;
+    box.style.right = Math.max(4, Math.min((window.innerWidth - r.right) / zoom, room)) + "px";
   } else {
     box.style.top = r.bottom / zoom + 4 + "px";
     box.style.left = r.left / zoom + "px";

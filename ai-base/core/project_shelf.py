@@ -10,7 +10,7 @@ from pathlib import Path
 from . import projects
 
 TEXT, OTHER, CODE = {".md", ".txt"}, {".pdf", ".docx", ".xlsx", ".csv", ".pptx", ".html"}, {".py", ".ps1", ".bat", ".js", ".sh"}
-SKIP = re.compile(r"^(?:\.|_backup|backup|node_modules|__pycache__|venv|env|build|dist|PLAN\.md$)", re.I)
+SKIP = re.compile(r"^(?:\.|_backup|backup|node_modules|__pycache__|venv|env|build|dist|_helpers$|PLAN\.md$)", re.I)
 DEEP, LOOKED, MOST, ONE_KIND = 3, 4000, 40, 25        # folders down; files looked at; rows told; more of one kind in a folder are only counted (hundreds of decompiled files)
 KINDS = {"workflows": "workflow", "research": "research"}
 

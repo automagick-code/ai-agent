@@ -3,7 +3,7 @@ Requests are files in config/bench_inbox/*.json, taken in name order, one at a t
     {"do": "restart"}                                 restarts the app (same model comes back); waits until nothing runs
     {"do": "stop"}                                    stops the test or the speed test that runs now (works while busy)
     {"do": "compose", "set": "lang", "part": "stack", "only": ["twelve"], "use": {"window": 100000, "minutes": 25}, "times": 1}
-                                                      a test with the real model: part "stack" = tasks/stack_try.py, part "chat" = tasks/chat_try.py; result in logs/compose/<time>/
+                                                      a test with the real model: part "stack" = tasks/stack_try.py, part "chat" = tasks/chat_try.py, part "guard" = tasks/guard_try.py; result in logs/compose/<time>/
     {"do": "speed", "quant": "", "ctx": "", "kv": "", "full": false} the speed test, quick or full; result in logs/speed/
 A taken request moves to config/bench_inbox/done/ with its outcome added. Every 20 s the app writes config/bench_inbox/status.json:
 when it started, the model's state, what runs now, the newest result folder. The model's own tools cannot write in config/,

@@ -7,7 +7,7 @@ import json
 import re
 from pathlib import Path
 
-from . import own_words
+from . import own_words, stack_also, step_before
 from .record import NOTE, Record, by_him, cut, size
 
 WAITING, OPEN, DONE, MISSED, SKIPPED = "waiting", "open", "done", "not done", "skipped"
@@ -17,7 +17,7 @@ SAME, STUCK, ROW, NUDGES = 3, 3, 3, 3                 # same failure so often = 
 MANY, DEEP = 200, 20                                  # steps in one call; levels under the whole job
 RULES = ("How to work here: you always have ONE job, the app keeps your place and tells you where you are. Inside of a job you are free: look, change, try, mend what comes in the way.\n"
          "- The work has several parts, or is a list: call add_steps first, then do only the step you are at. A thing that is done in one go needs no steps.\n"
-         "- A step is complete: call step_finished with what you found or made. That moves you on. Never do two steps in one.\n"
+         "- A step is complete: call step_finished with what you found or made. That moves you on. Do only the step you are at. Your work has done other open steps along with it all the same: name each of them in \"also\" with what was done for it, they are closed together and never done a second time.\n"
          "- Something else must be done before you can go on, and it is a job of its own: need_first.\n"
          "- Look only at what THIS step needs; the other steps have their own turn.\n"
          "- Your chat is cleared from time to time. Nothing is lost: your place, the results and what you did are shown again.\n"
@@ -37,7 +37,9 @@ def specs() -> list[dict]:
     return [
         spec("step_finished", "The step you are at is complete. The app notes the result and gives you the next step.", step={**text, "description": "The number of the step you are at, for example 4.2 (0 = the whole job)"},
              looked_for={**text, "description": "What this step had to bring, in a few words"}, result={**text, "description": "What you found or made: names, numbers, files, commands that work. Later steps see only this."},
-             found={"type": "string", "enum": [YES, NO, NEEDLESS], "description": "yes = it is there. no = you can not do it. not needed = it turned out that nobody needs it (say why in result)"}),
+             found={"type": "string", "enum": [YES, NO, NEEDLESS], "description": "yes = it is there, or you looked and it is otherwise than the step says (say in result what is so). no = you can not do it. not needed = it turned out that nobody needs it (say why in result)"},
+             also={"type": "array", "free": True, "description": "Only when this work has really done other open steps too: each of them, so that nothing is done twice. Not a step that asks the user or waits for something", "items": {"type": "object", "required": ["step", "result"], "properties": {
+                 "step": {**text, "description": "Its number"}, "result": {**text, "description": "In a few words what was done for it, also what the user wished there"}}}}),
         spec("add_steps", "Splits the job you are at into steps, in the order they are to be done. Small things in the same file belong together in ONE step (name each of them, with its number). You begin with the first.", steps={"type": "array", "items": {"type": "object", "required": ["what"], "properties": {
             "what": {**text, "description": "One thing to do, so that it is understood alone"}, "alone": {"type": "boolean", "description": "true = it does not depend on the other steps"}}}}),
         spec("need_first", "Something else must be done before the step you are at can go on, and it is a job of its own. You do that one, then the app brings you back here.", what=dict(text)),
@@ -62,13 +64,15 @@ LONG_LOOK = 40             # so many calls in one step without a change: the app
 class Stack:
     """check(node) -> (fine, name, error text) or None. keep: a folder for whole answers and results, None = only in memory. how(node) -> own instructions for a kind of job, or ""."""
 
-    def __init__(self, window: int = 100000, check=None, keep=None, start: float = .7, down: float = .35, log=lambda text: None, how=lambda node: "", look_back: bool = False) -> None:
+    def __init__(self, window: int = 100000, check=None, keep=None, start: float = .7, down: float = .35, log=lambda text: None, how=lambda node: "", look_back: bool = False, outside=lambda node, why, result: False) -> None:
         self.look_back = look_back
+        self.outside = outside                        # core/outside_help.py: True = an outside model is asked before the step is given up
         self.how, self.window, self.check, self.keep, self.start, self.down, self.log = how, window, check, Path(keep) if keep else None, start, down, log
         self.nodes, self.at, self.events, self.clears, self.nudges, self.asked, self.over = [], 0, [], 0, 0, False, False
         self.rec, self.words = Record(), ""        # rec: writes down what was done, asks nobody
         self.lists: list = []                         # lines of the lists it has read, word for word (core/own_words.py)
         self.missed = 0                               # jobs in a row that were not done
+        self.made: list = []                          # which call changed which files, and how the tests ran (core/step_before.py)
 
     def event(self, text: str) -> None:
         self.events.append({"after_call": self.rec.calls, "at": self.at, "what": text})
@@ -235,7 +239,9 @@ class Stack:
             return f"error: {self.brief()}"
         if self.over or not self.here:
             return "error: there is no open job. Tell the user how it stands."
-        return {"step_finished": self.finished, "add_steps": self.steps, "need_first": self.first}[name](args)
+        node = self.here
+        got = {"step_finished": self.finished, "add_steps": self.steps, "need_first": self.first}[name](args)
+        return f"{got}\nThe other steps you named stay open too: name them again when this one is closed." if name == "step_finished" and args.get("also") and node["state"] in (WAITING, OPEN) else got
 
     def finished(self, args: dict) -> str:
         node, said = self.here, re.match(r"(?:step|number|no\b|\W)*(\d+(?:\.\d+)*)", word(args, "step").lower())
@@ -271,9 +277,10 @@ class Stack:
             self.note_too = str(got[2] or "") if got else ""
         self.shut(node, SKIPPED if found == NEEDLESS else DONE, result)
         self.missed = 0 if found == YES else self.missed
+        beside = stack_also.close(self, node, args.get("also"))
         if self.walk:
             self.walk.finished(node)
-        return f"Noted: step {mine} is {'not needed' if found == NEEDLESS else 'finished'}.\n{self.also()}{self.move_on(node)}"
+        return f"Noted: step {mine} is {'not needed' if found == NEEDLESS else 'finished'}.\n{beside}{self.also()}{self.move_on(node)}"
 
     def also(self) -> str:
         """What the check saw beside: said, never a reason to send back."""
@@ -384,9 +391,14 @@ class Stack:
 
     def trouble(self, node: dict, why: str, result: str) -> str:
         node["stuck"] += 1
+        asked = f"Noted: step {self.number(node)} does not work yet. The app asks an outside helper about it now, its advice comes next. You stay at this step."
+        if self.walk and self.walk.last(node) and self.outside(node, why, result):      # before the plan gives it up
+            return asked
         planned = self.walk.failed(node, why) if self.walk else ""
         if planned:
             return planned
+        if node["stuck"] >= STUCK and self.outside(node, why, result):
+            return asked
         self.event(f"STUCK at {self.number(node)}, {node['stuck']}. time: {cut(why, 120)}")
         if node["stuck"] >= STUCK:
             self.missed += node["opened_by"] != "check"      # mending one step three times is not three jobs
@@ -484,7 +496,7 @@ class Stack:
             told = f"\nThe list it comes from says, word for word (this counts):\n{cut(node['source'], most)}" if node.get("source") else ""
             out.append(f"Step {no}: {cut(node['what'], min(4000, most))}{told}{self.his(node, min(6000, most))}")
             left = self.after(node)
-            out.append((f"{left} more steps come after it, the app gives them to you one by one. " if left else "") + f"Do only this one, then step_finished with step {no}.")
+            out.append((f"{left} more steps come after it, the app gives them to you one by one. " if left else "") + f"Do only this one, then step_finished with step {no}.{step_before.told(self, node)}")
         return "\n".join(out) + self.own(node, most)
 
     def own(self, node: dict, most: int) -> str:
@@ -577,6 +589,7 @@ class Stack:
         if call.get("name") == "read_file":
             self.lists = list(dict.fromkeys([*self.lists, *own_words.lines_of(got)]))[-400:]
         self.rec.note(call, got, root)
+        self.made = step_before.note(self.made, call, got, root, self.rec.calls, self.at)
         if self.here:
             self.here["log"] += [cut(r, 900) for r in self.rec.rows[before:]]
             self.here["log"] = self.here["log"][-400:]
@@ -700,10 +713,10 @@ class Stack:
 
     # ---------- kept ----------
     def state(self) -> dict:
-        return {k: getattr(self, k) for k in ("nodes", "at", "clears", "nudges", "asked", "over", "missed", "words", "news", "lists")} | {"events": self.events[-300:], "calls": self.rec.calls}
+        return {k: getattr(self, k) for k in ("nodes", "at", "clears", "nudges", "asked", "over", "missed", "words", "news", "lists", "made")} | {"events": self.events[-300:], "calls": self.rec.calls}
 
     def back(self, d: dict) -> None:
-        for k in ("nodes", "at", "clears", "nudges", "asked", "over", "missed", "words", "news", "events", "lists"):
+        for k in ("nodes", "at", "clears", "nudges", "asked", "over", "missed", "words", "news", "events", "lists", "made"):
             if k in d:
                 setattr(self, k, d[k])
         self.rec.calls = int(d.get("calls") or 0)

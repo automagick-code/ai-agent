@@ -4,7 +4,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import alike, cards, recipes
+from . import alike, asked, cards, options, recipes
+
+NOT_MADE = ("Nothing was made: the user does not want a tool here. This is no fault and nothing is missing. "
+             "Do the job itself, with the tools and commands you have, and do not ask for one again.")
 
 
 def builtin() -> dict[str, str]:
@@ -12,19 +15,29 @@ def builtin() -> dict[str, str]:
     return {s["function"]["name"]: s["function"]["description"] for _a, s in SPECS}
 
 
-def find(opt, project_id, text: str) -> str:
+def state(opt, name: str, project_id=None, said=(), chat: str = "") -> str:
+    """on, ask or off. What the model made is off, unless he switched it on, names it in this chat (said = his messages), or had it made here."""
+    now = opt(f"tool.{name}")
+    if now != options.NAMED:
+        return now
+    here = chat and any(r["card"].get("chat") == chat for r in cards.find(name, project_id))
+    return "on" if here or asked.names(name, said) else "off"
+
+
+def find(opt, project_id, text: str, said=(), chat: str = "") -> str:
     words, out = alike.words(text), []
-    rows = recipes.listing(project_id, opt)
-    for row in rows:
-        line = recipes.line(row)
-        if not words or words & alike.words(line.replace("_", " ")):
-            out.append("- " + line)
+    every = recipes.listing(project_id)
+    rows = [r for r in every if state(opt, r["name"], project_id, said, chat) != "off"]
+    fits = lambda r: not words or words & alike.words(recipes.line(r).replace("_", " "))      # noqa: E731
+    out += ["- " + recipes.line(r) for r in rows if fits(r)]
+    off = [r["name"] for r in every if r not in rows and fits(r)][:20]
+    more = f"\nSwitched off, only the user can say that one of these is to be used: {', '.join(off)}." if off else ""
     for name, about in builtin().items():
         if words and words & alike.words(f"{name.replace('_', ' ')} {about}"):
             out.append(f"- {name} [built in]: {about[:160]}" + (" (switched off by the user)" if opt(f"tool.{name}") == "off" else ""))
     if not out:
-        return ("Nothing fits. " if words else "No recipes or scripts yet. ") + ("All of your own: " + ", ".join(r["name"] for r in rows) if rows else "You can make one with op make.")
-    return "\n".join(out[:40]) + "\nRun your own tools with op use, name and inputs."
+        return ("Nothing fits. " if words else "No recipes or scripts yet. ") + ("All of your own: " + ", ".join(r["name"] for r in rows) if rows else "Do the job with the built-in tools.") + more
+    return "\n".join(out[:40]) + "\nRun your own tools with op use, name and inputs." + more
 
 
 def look(opt, project_id, name: str) -> str:
@@ -48,7 +61,7 @@ def mine(name: str, project_id) -> dict:
     return rows[-1]
 
 
-def change(base: Path, opt, args: dict, project_id, folder: str = "", worked: dict | None = None, who: str = "agent") -> str:
+def change(base: Path, opt, args: dict, project_id, folder: str = "", worked: dict | None = None, who: str = "agent", chat: str = "") -> str:
     """op make and op change. worked: the call that just worked (then a recipe needs no test)."""
     op, where, why = args.get("op"), str(args.get("where") or "project"), str(args.get("why") or "")
     project = None if where == "always" or not project_id else project_id
@@ -85,7 +98,7 @@ def change(base: Path, opt, args: dict, project_id, folder: str = "", worked: di
         card["command"] = command
         for blank in recipes.blanks(command):
             card["inputs"].setdefault(blank, "")
-        for other in recipes.listing(project_id, opt):
+        for other in recipes.listing(project_id):
             if other["card"].get("command") == command and other["name"] != name:
                 return f"That is already there as {other['name']}."
     use = {k: worked[k] for k in ("env", "path", "seconds") if (worked or {}).get(k)}
@@ -93,10 +106,21 @@ def change(base: Path, opt, args: dict, project_id, folder: str = "", worked: di
         use["cwd"] = str(worked["cwd"])
     if use:
         card["with"] = use
+    if chat:
+        card["chat"] = chat                           # it is on in the chat it was made for, off in the others
     old = cards.find(name, project_id)
     row = cards.save(name, "script" if script else "recipe", card, "changed" if old else "made", why, who, project)
     return f"{name} (version {row['version']}, {'this project' if project else 'every project'}): {about} Use it with the tool tool: op use, name {name}" + (
         f", inputs {json.dumps({k: '...' for k in card['inputs']})}." if card["inputs"] else ".")
+
+
+def question(args: dict, more: dict | None, wait) -> dict:
+    """Allow or Deny for a tool he did not ask for. more: the question his switches have about its command; one box is enough. No answer = it is not made."""
+    name, about = recipes.check_name(args.get("name"), builtin()), " ".join(str(args.get("about") or "").split())[:300]
+    if not about or not (args.get("code") or args.get("command")):
+        raise ValueError("Give about (one sentence: what it does) and command or code.")
+    return {"summary": f"The model wants to make a tool called {name}: {about}" + (f" ({more['summary']})" if more else ""), "detail": str(args.get("code") or args.get("command"))[:3000],
+            "wait": wait, "no": NOT_MADE}
 
 
 def under(base: Path, opt, args: dict, project_id, folder: str) -> dict | None:

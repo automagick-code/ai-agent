@@ -7,7 +7,9 @@ import { follow } from "./follow.js";
 import * as meter from "./ctxmeter.js";
 import * as plan from "./plan_panel.js";
 import * as project from "./project_pick.js";
+import * as roadmap from "./roadmap.js";
 import * as voice from "./voice.js";
+import { leaves } from "./chat_delete.js";
 
 const KEY = "local-agent-chats-v1";
 let chats = [];
@@ -48,6 +50,7 @@ export async function init(showView) {
     if (now && ready) $("composer").requestSubmit();
   }, (text) => { $("chatHint").textContent = text; });
   project.init(chatId, () => { renderMessages(); }, say);
+  roadmap.init({ open: goTo, begin: beginIn });
   $("messages").tabIndex = 0;          // so the arrow keys work in it
   // while the model works: text in the box is sent to it; an empty box makes the button Stop
   $("composer").onsubmit = (e) => { e.preventDefault(); const r = run(); if (!r) send(); else if ($("input").value.trim()) r.steer(); else r.abort.abort(); };
@@ -173,13 +176,32 @@ function fitInput() {
   stick.added();
 }
 
+/** Shows a chat. false = it is not there any more. */
+function goTo(id) {
+  if (!chats.some((c) => c.id === id)) return false;
+  activeId = id;
+  renderList(); renderMessages(); paintControls(currentServerState); showDoing();
+  nav?.("chat");
+  return true;
+}
+
+/** A chat of this project with his first message (roadmap.js): this one when it is empty, else a new one. */
+async function beginIn(projectId, text) {
+  if (!ready) throw new Error("Choose a model and press play first.");
+  newChat();
+  await api("/api/projects", { chat: activeId, project: projectId });
+  project.show(chatId(), true);
+  send(active(), text);
+}
+
 function renderList() {
-  $("chatList").replaceChildren(...chats.map((c) => h("div", { class: "chat-item" + (c.id === activeId ? " active" : "") + (runs.has(c.id) ? " works" : ""), title: runs.get(c.id)?.doing || null },
-    h("button", { class: "title", onclick: () => { activeId = c.id; renderList(); renderMessages(); paintControls(currentServerState); showDoing(); nav?.("chat"); } }, c.title),
+  $("chatList").replaceChildren(...chats.map((c) => h("div", { class: "chat-item" + (c.id === activeId ? " active" : "") + (runs.has(c.id) ? " works" : "") },
+    h("button", { class: "title", title: [c.title, runs.get(c.id)?.doing].filter(Boolean).join("\n"), onclick: () => goTo(c.id) }, c.title),
     h("button", { class: "del", title: "Delete chat", onclick: () => deleteChat(c.id) }, "✕"))));
 }
 
-function deleteChat(id) {
+async function deleteChat(id) {
+  if (!await leaves(id, chats.find((c) => c.id === id)?.title || "", () => runs.get(id)?.abort.abort())) return;
   runs.get(id)?.abort.abort();
   chats = chats.filter((c) => c.id !== id);
   if (activeId === id) activeId = chats[0]?.id || null;
@@ -215,7 +237,7 @@ function askCard(m) {
     delete m.ask;
     try { await api("/api/agent/approve", { id, ok }); } catch (e) { m.error = e.message; }
   };
-  const card = h("div", { class: "ask-card" }, h("b", {}, m.ask.summary), h("pre", {}, m.ask.detail),
+  const card = h("div", { class: "ask-card" }, h("b", {}, m.ask.summary), h("pre", { class: m.ask.tall ? "tall" : "" }, m.ask.detail),
     h("button", { type: "button", class: "btn primary small", onclick: () => { card.remove(); reply(true); } }, "Allow"),
     h("button", { type: "button", class: "btn small", onclick: () => { card.remove(); reply(false); } }, "Deny"));
   return card;

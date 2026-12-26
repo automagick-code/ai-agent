@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, cards, chat, checks, context_budget, hands, home, lastsent, learn_program, mcp, notes, permissions, planner, project_also, project_jobs, project_shelf, project_tools, projects, roles, runlog, runner, sheet, shell, stack_chat, steer,
-                  summarize, thinking, today, toolkit, transcript, turns, undo, usage)
+from core import (agent_loop, agent_tools, appdb, approvals, asked, cards, chat, chat_folder, checks, context_budget, guard, hands, home, lastsent, learn_program, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack_chat, steer,
+                  summarize, thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
+from core.policy import NotRun
 
 
 def _part(settings: dict, name: str, usual: int, low: int, high: int) -> float:
@@ -29,25 +30,32 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     """What comes before the work: is it a project (his word, or the planner asks him), the plan of a test run, and "keep it" for a workflow."""
     job = str(messages[-1].get("content", "")) if messages and messages[-1].get("role") == "user" else ""
     access = permissions.Access(app, chat_id)
+    guard.heard(chat_id, messages, access)                    # his own words, before the app adds anything to them
     if not chat_id or not job:
         return turns.take(chat_id, job, lambda: _run(app, port, messages, max_tokens, chat_id))
     if not home.work(app.base, access.trial):
-        return turns.take(chat_id, job, lambda: _run(app, port, messages, max_tokens, chat_id))
+        return turns.take(chat_id, job, lambda: _run(app, port, messages, max_tokens, chat_id, road=roadmap_chat.Road(app.base, chat_id, access.opt("tool.roadmap") != "off")))
 
     def whole():
         appdb.open_db(app.base)
-        ready = yield from planner.begin_with(app, port, access, chat_id, job)
+        road = roadmap_chat.Road(app.base, chat_id, access.opt("tool.roadmap") != "off")
+        kind = yield from road.before(access, job)
+        ready = "" if kind == "keep out" else (yield from planner.begin_with(app, port, access, chat_id, job, kind == "collect"))
+        if agent_tools.specs(access.modes, access.opt):
+            chat_folder.begin(app.base, access, chat_id, job, first=len(messages) == 1)
         place = planner.root_of(app.base, chat_id, access)
+        ready = yield from outside_plan.advise(app, port, access, chat_id, job, ready, place)
         done = planner.keep(app.base, place, access.trial, job)
         told = [*messages[:-1], dict(messages[-1], content=f"{job}\n\n(The app has done it already: {done} Just tell him so.)")] if done else messages
-        yield from _run(app, port, told, max_tokens, chat_id, ready, place)
+        yield from _run(app, port, told, max_tokens, chat_id, ready, place, road)
 
     return turns.take(chat_id, job, whole)
 
 
-def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "", ready: str = "", place: str = ""):
+def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "", ready: str = "", place: str = "", road=None):
     """Events for one reply. messages: the chat as the browser knows it, his new message last."""
     access, settings = permissions.Access(app, chat_id), app.settings.load()
+    typed = [] if chat_id.startswith(timers.MARK) else asked.by_him(messages)      # his own words; what a timer says was written by the model
     appdb.open_db(app.base)
     if chat_id:
         project_tools.apply(app.base, projects._chats(app.base).get(chat_id), access)
@@ -65,7 +73,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     projects.adopt(*access.roots, access.project)
     project = projects.OfChat(app.base, chat_id, access)
     project.heard(job)
-    system = f"{roles.render(app, access=access)}\n{notes.block(app.base, project.number())}{sheet.note(app.base, project.number())}{project_jobs.note(app.base, project.id, chat_id)}{project_shelf.note(project.id)}{project_also.note(app.base, chat_id)}{learn_program.note(app.base, access.trial)}".strip()
+    system = f"{roles.render(app, access=access)}\n{notes.block(app.base, project.number())}{sheet.note(app.base, project.number())}{chat_folder.note(app.base, chat_id)}{project_jobs.note(app.base, project.id, chat_id)}{roadmap.told(app.base, project.id)}{project_shelf.note(project.id)}{project_also.note(app.base, chat_id)}{learn_program.note(app.base, access.trial)}".strip()
     if not specs:
         messages = ([{"role": "system", "content": system}] if system else []) + messages
         return runlog.record(app.base, messages, _plain(app, port, messages, max_tokens, ctx), access.trial)
@@ -78,13 +86,16 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
         except OSError:                               # cleaning up must never stop a reply
             pass
     changes = undo.Changes(app.base, chat_id)
-    desk = runner.Runner(app.base, access, changes, project=project.number, folder=project.folder, calls=sum(m.get("role") == "tool" for m in messages))
+    desk = runner.Runner(app.base, access, changes, project=project.number, folder=project.folder, calls=sum(m.get("role") == "tool" for m in messages),
+                         said=lambda: [*typed, *asked.on_the_way(messages[begun:])])
     desk.checker = checker = checks.Checker(app.base, access, project.folder() or None, on=permissions.check_edits(settings))
     fit = stack_chat.Fit(app.base, chat_id, ctx or 32000, _part(settings, "trim_at", 70, 30, 95), root=str(access.roots[0]), desk=desk, project=project.number,
                          planner=planner.Planner(port, str(access.roots[0]), shared=planner.shared(app.base, access.trial), small=bool(access.opt("plan.parts")), ready=ready,
                                                  first_red=access.opt("plan.begin") == "wait" and not chat_id.startswith("timer-"), later_red=access.opt("plan.added") == "wait" and not chat_id.startswith("timer-"))
-                         if planner.on(access) else None, trial=access.trial)
+                         if planner.on(access) else None, trial=access.trial, road=road)
     specs = fit.specs(cards.describe(specs, project.number()))
+
+    helper = fit.outside = outside_help.Helper(app.base, access, fit, lambda: [project.number(), *project_also.of(app.base, chat_id)])
 
     def tool(name: str, args: dict) -> str:
         if name == "code":
@@ -107,10 +118,13 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     if messages and messages[-1].get("role") == "user":
         messages = [*messages[:-1], dict(messages[-1], content=today.under(str(messages[-1].get("content", ""))))]
     messages = [{"role": "system", "content": fit.system(system)}, *messages]
+    begun = len(messages)                             # what comes after this is of this reply
 
     def gate(name: str, args: dict):
         if name in fit.own:
             return None
+        if why := fit.road.holds(name):
+            raise NotRun(why)
         if name == "code" and args.get("op") == "live":
             args = code_tool.live_args(access, args, project.folder())
         if name == "timer" and str(args.get("command") or "").strip() and args.get("op") in ("add", "wait"):      # it will run without anybody looking: asked like the command itself
@@ -122,13 +136,16 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
         said = ""                                     # the reply's text after its last tool step
         thought = thinking.Recorder(app.base, chat_id, messages)
         try:
-            for ev in agent_loop.run(port, messages, specs, fit.execute(tool), max_tokens, gate=gate, ctx=ctx, fit=fit, inbox=inbox, checks=checker, desk=desk):
+            for ev in agent_loop.run(port, messages, specs, fit.execute(tool), max_tokens, gate=gate, ctx=ctx, fit=fit, inbox=inbox, checks=checker, desk=desk, helper=helper):
                 thought.feed(ev)
                 said = "" if ev.get("type") == "tool" else said + ev.get("text", "") if ev.get("type") == "content" else said
                 yield ev
                 if ev.get("type") == "tool" and ev.get("name") in agent_loop.CHANGES | {"run_command", "tool", "undo"} and changes.event():
                     yield changes.event()
             if fit.planner and (more := fit.planner.offer(fit.s)):
+                said += more
+                yield {"type": "content", "text": more}
+            if more := fit.road.offer(fit.s):
                 said += more
                 yield {"type": "content", "text": more}
         finally:

@@ -1,0 +1,16 @@
+/* The roadmap over the plan, and the window of one item (static/js/roadmap.js, roadmap_card.js). Colors come from :root in style.css. */
+#roadmap { flex: none; max-height: 45%; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+#roadmap > * { flex: none; }
+.slim #roadmap { max-height: 26vh; }
+#roadmap > .road-list { flex: 0 1 auto; min-height: 0; overflow: hidden auto; }
+.road-row { width: 100%; display: flex; gap: 4px; align-items: center; padding: 1px 4px; background: none; border: 0; border-radius: var(--r-field); color: var(--text); text-align: left; cursor: pointer; line-height: 1.5; font-size: inherit; }
+.road-row:hover { background: var(--panel); }
+.road-row.working .plan-mark { color: var(--accent); }
+.road-row:is(.done, .dropped) { color: var(--muted); }
+.road-row.dropped .plan-what { text-decoration: line-through; }
+.road-state { flex: none; color: var(--muted); }
+.road-ask { flex: none; color: var(--warn); }
+.road-dialog { width: min(620px, 94vw); max-height: 86vh; overflow: auto; }
+.road-dialog h4 { margin: 14px 0 4px; }
+.road-words { white-space: pre-wrap; overflow-wrap: anywhere; padding: 4px 8px; margin: 4px 0; border-left: 2px solid var(--line-hi); }
+.road-buttons { margin-top: 14px; }

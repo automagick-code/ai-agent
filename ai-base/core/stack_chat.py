@@ -8,7 +8,7 @@ import re
 import zlib
 from pathlib import Path
 
-from . import approvals, change_where, desk_run, find_text, learn_program, live, options, plan_cards, plan_view, record, runner, stack, stack_check, stack_kinds, stack_view, waits, steer
+from . import approvals, change_where, desk_run, find_text, learn_program, live, options, plan_cards, plan_view, record, roadmap_chat, runner, stack, stack_check, stack_kinds, stack_view, waits, steer
 from .agent_loop import refused
 from .chat_desk import ChatDesk
 from .policy import NotRun
@@ -94,8 +94,9 @@ class Checks(stack_check.Checks):
 class Fit(ChatDesk):
     own = stack.NAMES                             # tools of the app itself: no switch, nobody is asked
 
-    def __init__(self, base, chat: str, window: int, start: float = .7, down: float = .35, root: str = "", desk=None, project=None, planner=None, trial: bool = False) -> None:
-        self.trial = trial
+    def __init__(self, base, chat: str, window: int, start: float = .7, down: float = .35, root: str = "", desk=None, project=None, planner=None, trial: bool = False, road=None) -> None:
+        self.trial, self.road = trial, road or roadmap_chat.Road(base, chat, False)      # core/roadmap_chat.py
+        self.outside = None                           # core/outside_help.py, set by web/api_agent.py
         super().__init__(root, desk, project)
         self.checks_root = root
         self.planner = planner                        # core/planner.py, only in a test run
@@ -104,7 +105,7 @@ class Fit(ChatDesk):
         self.folder = plan_view.folder(base, chat)
         self.file = self.folder.with_name(f"{self.folder.name}.state.json")
         self.opt = desk.opt if desk else options.Options({})
-        self.make = lambda: stack.Stack(window=window or 32000, check=self.check if desk else None, keep=self.folder, start=start, down=min(down, start / 2), how=self.how)
+        self.make = lambda: stack.Stack(window=window or 32000, check=self.check if desk else None, keep=self.folder, start=start, down=min(down, start / 2), how=self.how, outside=lambda *a: bool(self.outside) and self.outside.want(a[1], a[0], a[2]))
         self.s, self.reading, self.loop = self.make(), Reading(), []
         self.until = lambda: next((w["says"] for i, w in waits.of_chat(self.base, self.id).items() if (h := self.s.held()) and h["id"] == i), "")
         if desk:
@@ -152,7 +153,7 @@ class Fit(ChatDesk):
     def few_pages(self, args: dict) -> str:
         """Research that is said to be finished, with hardly a page opened: told once. Pages of the steps under it count too."""
         node, step = self.s.here, re.search(r"\d+(?:\.\d+)*", stack.word(args, "step"))
-        if self.s.over or not node or not step or step[0] != self.s.number(node) or not stack.word(args, "result") or stack.word(args, "found").lower().replace("_", " ") in ("no", "false", "not found", stack.NEEDLESS):
+        if self.s.over or self.road.only or not node or not step or step[0] != self.s.number(node) or not stack.word(args, "result") or stack.word(args, "found").lower().replace("_", " ") in ("no", "false", "not found", stack.NEEDLESS):
             return ""
         logs, todo = [], [node]
         while todo:
@@ -173,6 +174,8 @@ class Fit(ChatDesk):
         return (pages, minutes) if own else stack_kinds.wanted(top["what"], pages, minutes)
 
     def usual(self, node: dict) -> str:
+        if self.road.only:                            # he lists things, nobody researches them now
+            return ""
         pages, minutes = self.much(node)
         return stack_kinds.how(node, pages, minutes, str(self.opt("web.research")))
 
@@ -274,6 +277,8 @@ class Fit(ChatDesk):
 
     def held_back(self, name: str, args: dict) -> None:
         """A red step, or a gate of the planner: that one is said once, the same call again is done."""
+        if why := self.road.holds(name):
+            raise NotRun(why)
         if self.s.held():
             self.note({"name": name, "arguments": json.dumps(args, ensure_ascii=False, default=str)}, "error: this step is red")
             raise NotRun(self.s.brief())
@@ -286,11 +291,13 @@ class Fit(ChatDesk):
             self.words()
             if name in stack.NAMES:
                 self.noted = self.number() - self.off
-                got = (self.few_pages(args) if name == "step_finished" else "") or self.s.tool(name, args)
+                got = (self.few_pages(args) if name == "step_finished" else "") or self.road.holds(name) or self.s.tool(name, args)
                 self.place()
                 self.show()
                 self.keep_checks()
                 return got
+            if name == "roadmap":
+                return self.on_the_road(args)
             if name in READS and self.turn and self.s.full(self.chat, self.extra + self.turn):
                 raise NotRun("Your chat is full, so this was not read. It is cleared before your next turn: ask for it again then.")
             self.held_back(name, args)
@@ -312,6 +319,19 @@ class Fit(ChatDesk):
             self.turn += len(str(got)) // 3
             return f"{got}{self.tag(name)}{self.late(name)}"
         return run
+
+    def on_the_road(self, args: dict) -> str:
+        """The tool roadmap. op begin: this chat has a job now, and the planner is asked for it."""
+        call = {"name": "roadmap", "arguments": json.dumps(args, ensure_ascii=False, default=str)}
+        try:
+            got = self.road.tool(args, self.s, self.planner and self.planner.begin)
+        except ValueError as exc:
+            self.note(call, f"error: {exc}")
+            raise
+        self.note(call, got)
+        self.place()
+        self.show()
+        return got
 
     def wait(self, args: dict) -> str:
         """The model stops at its step until something is so (core/waits.py): the step is red until then."""
@@ -353,7 +373,7 @@ class Fit(ChatDesk):
         self.pick_up()
         self.s.until = self.until
         self.take(messages, fresh)
-        if self.chat and self.chat[-1].get("role") == "user" and (told := (learn_program.begin(self.base, self.trial, self.s) or self.planner and self.planner.begin(self.s))):
+        if self.chat and self.chat[-1].get("role") == "user" and (told := "\n\n".join(x for x in (self.road.told(), "" if self.road.quiet else learn_program.begin(self.base, self.trial, self.s) or self.planner and self.planner.begin(self.s)) if x)):
             self.chat[-1] = {**self.chat[-1], "content": f"{self.chat[-1]['content']}\n\n{told}"}
         self.place()
         before = record.size(self.chat) + self.extra
@@ -375,6 +395,9 @@ class Fit(ChatDesk):
 
     def ending(self, text: str) -> tuple[str, str]:
         self.pick_up()
+        if self.road.rest(text, self.s):
+            self.show(running=False)
+            return "", ""
         more, node = self.s.stopped(text), self.s.here
         self.place()
         if more:
@@ -395,6 +418,13 @@ class Fit(ChatDesk):
         self.place()
         self.show()
         return "" if self.s.held() else f"[check] This is an automatic note from the app, NOT the user. Stop trying variations of that call. {said}"
+
+    def give_up(self, node: dict, why: str, result: str) -> str:
+        """No outside help came: it goes on as it would have without asking."""
+        said = self.s.trouble(node, why, result) if node["state"] == stack.OPEN and not self.s.over else self.s.brief()
+        self.place()
+        self.show()
+        return said
 
     # ---------- the chat as the worker sees it ----------
     def begin(self, messages: list):
@@ -427,6 +457,7 @@ class Fit(ChatDesk):
 
     def take(self, messages: list, only: int | None) -> None:
         """What is new in the loop's history. only: the number of the one message of his that is news (-1 = none), None = every one."""
+        self.road.his = [self.his(str(m["content"])) for m in messages if record.by_him(m)]
         for n in range(self.taken, len(messages)):
             m, role = dict(messages[n]), messages[n].get("role")
             if role == "tool":
@@ -451,7 +482,9 @@ class Fit(ChatDesk):
                 if role == "system":
                     m["content"] = self.system(str(m.get("content") or ""))
                 elif record.by_him(m) and only in (None, n):
-                    self.s.say(self.his(str(m["content"])))
+                    said = self.road.hear(self.his(str(m["content"])), self.s)
+                    if said is not None:
+                        self.s.say(said)
             self.chat.append(m)
         self.taken = len(messages)
 
@@ -492,6 +525,10 @@ class Fit(ChatDesk):
     def close(self) -> None:
         self.show(running=False)
         self.keep_checks()
+        try:
+            self.road.seen(self.s)
+        except (OSError, ValueError):                 # showing never stops the work
+            pass
 
     def show(self, running: bool = True) -> None:
         try:

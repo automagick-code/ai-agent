@@ -4,7 +4,7 @@ from __future__ import annotations
 import threading
 import time
 
-from core import appdb, approvals, planner, timers
+from core import appdb, approvals, guard, planner, timers
 
 
 def _view(app) -> dict:
@@ -50,16 +50,20 @@ def _work(app):
         if not port:
             raise ValueError("no model is loaded")
         text, held = "", []
-        for ev in api_agent.run(app, port, [*before, {"role": "user", "content": message}], None, chat):
-            if ev.get("type") == "approve":           # nobody is there: no yes, no deed
-                held.append(str(ev.get("summary") or ev.get("title") or "something")[:200])
-                approvals.answer(str(ev.get("id")), False)
-            elif ev.get("type") == "tool":
-                text = ""
-            elif ev.get("type") == "content":
-                text += ev.get("text", "")
-            elif ev.get("type") == "error":
-                raise ValueError(ev.get("message") or "the model stopped")
+        guard.away(chat)                              # nobody is there: the security bot says yes to nothing
+        try:
+            for ev in api_agent.run(app, port, [*before, {"role": "user", "content": message}], None, chat):
+                if ev.get("type") == "approve":           # nobody is there: no yes, no deed
+                    held.append(str(ev.get("summary") or ev.get("title") or "something")[:200])
+                    approvals.answer(str(ev.get("id")), False)
+                elif ev.get("type") == "tool":
+                    text = ""
+                elif ev.get("type") == "content":
+                    text += ev.get("text", "")
+                elif ev.get("type") == "error":
+                    raise ValueError(ev.get("message") or "the model stopped")
+        finally:
+            guard.away(chat, False)
         return (text.strip() or "It ended without a result.") + ("\n\nThis needed your yes, so it was not done: " + "; ".join(held) if held else "")
     return work
 

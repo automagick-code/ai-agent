@@ -17,7 +17,7 @@ NOT_REAL = ("memory", "default")     # rows that older versions made for themsel
 def listing() -> list[dict]:
     """Real projects, newest first. The database must already be open."""
     with db.conn() as c:
-        rows = c.execute("SELECT id, name, root_path FROM projects WHERE name NOT IN (?, ?) AND name NOT LIKE '%(merged into %' ORDER BY id DESC LIMIT 30",
+        rows = c.execute("SELECT id, name, root_path FROM projects WHERE name NOT IN (?, ?) AND name NOT LIKE '%(merged into %' AND name NOT LIKE '%(went with its chat)' ORDER BY id DESC LIMIT 500",
                          NOT_REAL).fetchall()
     return [dict(r) for r in rows]
 
@@ -31,6 +31,13 @@ def retire(project_id: int, name: str) -> None:
     """It went into another one: the row stays for old notes and cards, the lists do not show it."""
     with db.conn() as c:
         c.execute("UPDATE projects SET name=?, root_path=NULL, updated_at=? WHERE id=?", (name, db.now(), project_id))
+
+
+def forget(project_id: int) -> None:
+    """Its chat was deleted and its folder is in the trash (core/chat_folder.py)."""
+    p = get(project_id)
+    if p:
+        retire(project_id, f"{p['name']} (went with its chat)")
 
 
 def get(project_id) -> dict | None:
@@ -75,8 +82,8 @@ def adopt(*folders) -> None:
                     c.execute("UPDATE projects SET root_path=?, updated_at=? WHERE id=?", (str(folder), db.now(), p["id"]))
 
 
-def named_in(message: str) -> int | None:
-    """The one project whose folder holds a file or folder the message names, or None."""
+def named_in(message: str, but=()) -> int | None:
+    """The one project whose folder holds a file or folder the message names, or None. but: projects that do not count."""
     message = str(message)[:8000]
     names = re.findall(r"(?:[A-Za-z]:)?[\w.\-]*(?:[\\/][\w.\-]+)+|\b[\w\-]+\.[A-Za-z]\w{0,4}\b", message)
     names = [re.sub(r"^(?:\.{1,2}[\\/])+", "", n) for n in names]          # "..\\x" is meant from some folder inside
@@ -84,7 +91,7 @@ def named_in(message: str) -> int | None:
     found = set()
     for p in listing():
         root = Path(p["root_path"]) if p["root_path"] else None
-        if not root or not root.is_dir():
+        if p["id"] in but or not root or not root.is_dir():
             continue
         try:
             inside = [x for x in root.iterdir() if x.is_dir() and not x.name.startswith((".", "_"))][:60]

@@ -31,7 +31,7 @@ def wanted(text: str) -> bool:
     return bool(WORD.search(text)) or len(PARTS.findall(text)) >= 3 and len(text) > 80 or len(text) > 400
 
 
-def ask(port: int, system: str, text: str, shape: dict | None = None, think: int = THINK, stop=live.stopped) -> dict:
+def ask(port: int, system: str, text: str, shape: dict | None = None, think: int = THINK, stop=live.stopped, seconds: float = 300) -> dict:
     """{"text", "think"}. No slot is named, so the server takes a free one and the worker's stays filled."""
     body = {"messages": [{"role": "system", "content": system}, {"role": "user", "content": text}], "stream": True, "max_tokens": MOST, "chat_template_kwargs": {"enable_thinking": True},
             "reasoning_budget_tokens": think, "reasoning_budget_message": "\n\nEnough. I write the answer now, with what I found out so far.\n"}
@@ -39,7 +39,7 @@ def ask(port: int, system: str, text: str, shape: dict | None = None, think: int
         body["response_format"] = {"type": "json_schema", "json_schema": {"name": "plan", "schema": shape}}
     request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=sendable.body(body), headers={"Content-Type": "application/json"}, method="POST")
     said = {"text": "", "think": ""}
-    with urllib.request.urlopen(request, timeout=300) as response:
+    with urllib.request.urlopen(request, timeout=seconds) as response:
         for raw in response:
             if stop():
                 raise ValueError("stopped")
@@ -118,8 +118,8 @@ def said_new(text: str) -> tuple[bool, str]:
     return bool(m), name[1].strip() if name else ""
 
 
-def begin_with(app, port: int, access, chat: str, job: str):
-    """Before the work begins, a generator: is it a project, his or one the planner thinks of, and what is the plan? Returns the plan's text or ""."""
+def begin_with(app, port: int, access, chat: str, job: str, collecting: bool = False):
+    """Before the work begins, a generator: is it a project, his or one the planner thinks of, and what is the plan? Returns the plan's text or "". collecting: he fills the roadmap, only the project counts (core/roadmap_chat.py)."""
     beside = project_also.heard(app.base, chat, job)
     if project_jobs.has_job(app.base, chat):
         return ""
@@ -129,12 +129,13 @@ def begin_with(app, port: int, access, chat: str, job: str):
         projects.OfChat(app.base, chat, None)._keep(p["id"])
         known = p
     if known and not called:
-        project_jobs.go_on(app.base, chat, job)
+        if not collecting:
+            project_jobs.go_on(app.base, chat, job)
         return ""                                     # the plan is made when the work begins (Planner.begin)
     if called:                                        # he said it: nobody asks
         folder_for(app.base, called, chat, access.trial)
         return ""
-    if learn_program.asked(job):                      # its steps are fixed (core/learn_program.py)
+    if collecting or learn_program.asked(job):                      # its steps are fixed (core/learn_program.py)
         return ""
     if not on(access) or not (new or wanted(job)):  # the planner itself: only in a test run
         return ""

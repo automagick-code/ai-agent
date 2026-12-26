@@ -29,10 +29,10 @@ class Ref:
     """The place as nested lists. A node: [words, state, kids, up, by, tries]"""
 
     def __init__(self):
-        self.tops, self.at, self.over, self.missed = [], None, False, 0
+        self.tops, self.at, self.over, self.missed, self.asked = [], None, False, 0, False
 
     def new(self, what, up, by):
-        n = {"what": what, "state": "waiting", "kids": [], "up": up, "by": by, "stuck": 0, "fails": Counter(), "again": False, "halted": False}
+        n = {"what": what, "state": "waiting", "kids": [], "up": up, "by": by, "stuck": 0, "fails": Counter(), "again": False, "halted": False, "said": [], "heard": []}
         (up["kids"] if up else self.tops).append(n)
         return n
 
@@ -62,6 +62,29 @@ class Ref:
             if k["state"] in ON:
                 self.shut(k, "skipped")
         n["state"] = state
+        if n["up"]:
+            n["up"]["heard"] = [*n["up"]["heard"], *n["heard"], *n["said"]][-12:]
+
+    def find(self, no):
+        n = self.way()[0]
+        for i in [int(x) for x in no.split(".")] if no != "0" else []:
+            if not 0 < i <= len(n["kids"]):
+                return None
+            n = n["kids"][i - 1]
+        return n
+
+    def beside(self, here, named, looks):
+        """One report for several: only open ones, not above the place, with nothing open under them, with a report that says what was done and speaks of his words there."""
+        for no, text in sorted(named, key=lambda x: -x[0].count(".")):
+            n = self.find(no)
+            if not n or n is here or any(n is u for u in self.way(here)) or n["state"] not in ON or any(k["state"] in ON for k in n["kids"]):
+                continue
+            wish = [w for w in [*n["said"], *n["heard"]] if w not in ("", "go on", "ANSWERED")]
+            if text != FULL and (text != GOOD or wish) or any(w.startswith(("what is", "now something")) for w in wish):
+                continue
+            if looks is not None and not looks[no]:
+                continue
+            self.shut(n, "done")
 
     def left(self):
         return [t for t in self.tops if t["state"] == "open" and not t["halted"]]
@@ -93,7 +116,7 @@ class Ref:
             self.shut(n, "not done")
             self.onward(n)
 
-    def finish(self, found, check):
+    def finish(self, found, check, named=(), looks=None):
         n = self.at
         if found == "no":
             return self.trouble(n)
@@ -105,6 +128,7 @@ class Ref:
                 self.go(self.new("Mend this", n, "check"))
             return
         self.shut(n, "skipped" if found == "not needed" else "done")
+        self.beside(n, named, looks)
         if found == "yes":
             self.missed = 0
         self.onward(n)
@@ -133,9 +157,11 @@ class Ref:
                 self.revive(k)
 
     def say(self, text):
+        self.asked = True
         if self.over and self.tops and self.tops[-1]["halted"]:      # stopped after three in a row: his word goes on with it
             top = self.tops[-1]
             self.over, self.missed, top["halted"] = False, 0, False
+            top["said"].append(text.strip())
             self.revive(top)
             for u in self.way(self.down(top)):
                 u["state"] = "open"
@@ -144,6 +170,8 @@ class Ref:
         if not self.tops or self.over:
             self.over, self.missed = False, 0
             self.go(self.new(text, None, "him"))
+        else:
+            self.at["said"].append(text.strip())
 
     def click(self, n):
         n = self.down(n)
@@ -178,6 +206,9 @@ class Ref:
 GARBAGE = [None, 0, 7, -1, 3.5, True, "", " ", [], {}, [[]], ["x"], {"a": 1}, "\x00\x01", "ä" * 50, "9" * 400, "((((", "\\", "\ud800", "шаг", "x" * 50000, float("inf")]
 
 
+GOOD, FULL = "written and tried on a small case", "written and tried; it is blue, long, hhhhhhhhh"      # FULL speaks of what he said
+
+
 class Run:
     def __init__(self, seed, most=None):
         self.r = r = random.Random(seed)
@@ -192,7 +223,7 @@ class Run:
         self.last, self.n, self.names, self.ran = None, 0, 0, None
         self.s, self.ref = self.stack(), Ref()
         self.chat, self.sent, self.after = [{"role": "system", "content": "SYSTEM " + "s" * r.randint(0, self.window // 4)}], None, None
-        self.trace, self.quiet, self.calls = [], 0, 0
+        self.trace, self.quiet, self.calls, self.looks = [], 0, 0, {}
 
     def stack(self):
         return Stack(keep=self.keep, window=self.window, how=lambda node: "Own instructions. " * 30 if node["id"] % 7 == 0 else "", check=None if self.checks == "none" else self.check)
@@ -202,8 +233,10 @@ class Run:
         self.n += 1
         text = {"same": "Traceback\nKeyError: 'id'", "always": f"Traceback\nKeyError: {r.randint(1, 2)}", "changing": f"Error number {self.n} in part {self.n * 7}", "random": "Error: " + "z" * r.choice([5, 9000])}[self.checks]
         fine = self.checks == "random" and r.random() < .6
-        self.last = (fine, "the tests", text)
-        return self.last
+        said = (fine, "the tests", text)
+        self.last = self.last or said
+        self.looks[self.s.number(node)] = fine
+        return said
 
     # ---------- comparing ----------
     def bad(self, why):
@@ -286,7 +319,7 @@ class Run:
         """One call: (name, arguments). What the reference has to do comes with it."""
         r, s, f, kind = self.r, self.s, self.ref, self.kind
         mine, x = f.no() if f.at else "0", r.random()
-        finish = lambda found="yes", step=None: ("step_finished", {"step": step or mine, "looked_for": "it", "result": r.choice(["there", "7", "r" * 900, "a \"b\" \\ c"]), "found": found})
+        finish = lambda found="yes", step=None: ("step_finished", {"step": step or mine, "looked_for": "it", "result": r.choice(["there", "7", "r" * 900, "a \"b\" \\ c"]), "found": found, **self.more(found)})
         if self.plan and not f.over and len(f.way()) == 1 and not f.at["kids"]:
             return "add_steps", {"steps": [{"what": self.name(), "alone": r.random() < .3} for _ in range(self.plan)]}
         if kind == "yes":
@@ -314,10 +347,26 @@ class Run:
             return "look_again", r.choice([{"call": r.randint(0, 50)}, {"step": mine}, {"step": "1.1"}, {}, {"call": "x"}, {"call": True}])
         if x < .74:
             name = r.choice(["step_finished", "add_steps", "need_first", "look_again"])
-            return name, r.choice([None, [], "x", 5, {k: r.choice(GARBAGE) for k in ("step", "result", "found", "looked_for", "steps", "what", "call")}, {"steps": [r.choice(GARBAGE) for _ in range(5)]}, {**finish()[1], "result": r.choice(GARBAGE)}])
+            return name, r.choice([None, [], "x", 5, {k: r.choice(GARBAGE) for k in ("step", "result", "found", "looked_for", "steps", "what", "call", "also")}, {"steps": [r.choice(GARBAGE) for _ in range(5)]}, {**finish()[1], "result": r.choice(GARBAGE)}])
         return "run", r.choice([{"command": "ls"}, {"command": "w" * r.choice([10, 100000])}, {str(i): i for i in range(r.choice([1, 300]))}, {"path": None, "x": "\x00" * 5000}])
 
-    def follow(self, name, args):
+    def more(self, found):
+        """Other steps in the same report, in the forms a model writes them."""
+        r, f = self.r, self.ref
+        if f.over or not f.at or r.random() > .4:
+            return {}
+        top = f.way()[0]
+        near = [f.no(n) for n in f.all()[:400] if f.way(n)[0] is top]
+        named = list({no: r.choice([GOOD, GOOD, FULL, "", "done", "is done already"]) for no in [*r.sample(near, min(len(near), r.randint(1, 6))), *r.sample(["0", "77", "1.1.1.9", "2"], r.randint(0, 2))]}.items())
+        return {"also": r.choice([[{"step": a, "result": b} for a, b in named], {a: b for a, b in named}, [f"{a}: {b}" for a, b in named]])}
+
+    @staticmethod
+    def pairs(also):
+        if isinstance(also, dict):
+            return [(a, b) for a, b in also.items() if a[:1].isdigit()]
+        return [(x["step"], x["result"]) if isinstance(x, dict) else tuple(x.split(": ", 1)) for x in also if isinstance(x, dict) and "step" in x or isinstance(x, str) and ": " in x] if isinstance(also, list) else []
+
+    def follow(self, name, args, named=()):
         """The reference does what STACK.md says about this call."""
         f, a = self.ref, args if isinstance(args, dict) else {}
         if f.over or not f.at:
@@ -328,7 +377,7 @@ class Run:
             got = got[1] if got else None
             if (got == mine or (mine == "0" and got == "1" and not f.at["kids"])) and text("result"):
                 said = text("found").lower()
-                f.finish("no" if said in ("no", "false") else said if said == "not needed" else "yes", self.last)
+                f.finish("no" if said in ("no", "false") else said if said == "not needed" else "yes", self.last, named, self.looks if self.checks != "none" else None)
         elif name == "add_steps":
             rows = a.get("steps") if isinstance(a.get("steps"), list) else []
             rows = [x.get("what") if isinstance(x, dict) else x for x in rows]
@@ -337,7 +386,8 @@ class Run:
             f.first(" ".join(text("what").split()))
 
     def call(self, name, args):
-        s, self.last = self.s, None
+        s, self.last, self.looks = self.s, None, {}
+        named = self.pairs(args["also"]) if name == "step_finished" and isinstance(args, dict) and "also" in args else ()
         self.trace.append((name, str(args)[:150], self.ref.no() if self.ref.at else ""))
         if name == "run":
             got = "g" * int(self.window * 3 * self.r.choice([.3, 1, 1.5])) if self.r.random() < self.big * .3 else self.r.choice(["error: x", "ok", "\"\\\n" * 900, "\x00" * 3000, "l" * 5000])
@@ -346,7 +396,7 @@ class Run:
         got = s.tool(name, args)
         if name != "look_again":
             at = self.ref.at
-            self.follow(name, args)
+            self.follow(name, args, named)
             if self.ref.at and self.ref.at["what"] == "Mend this" and s.here:
                 self.ref.at["what"] = s.here["what"]
             self.same(len(s.nodes) < 80 or self.r.random() < .1)
@@ -416,13 +466,17 @@ class Run:
                 alone = not was and len(f.way()) == 1 and not f.at["kids"] and not self.s.here["clears"] and not words.endswith("?")
                 back = alone and self.s.asked and self.s.here["said"] and self.s.here["log"]
                 ready = not was and len(f.way()) == 1 and f.at["kids"] and words.strip() and not words.endswith("?") and not self.s.asked and not any(k["state"] in ON for k in f.at["kids"]) and not [t for t in f.left() if t is not f.at]
+                if f.asked and f.at["said"] and words.strip():
+                    f.at["said"][-1] = "ANSWERED"
+                f.asked = False
                 more = self.s.stopped(words)
                 if ready:                             # every step is closed and it tells him so
                     f.shut(f.at, "done")
                     f.over = True
                 if back and "Now go on with" not in more:
                     self.bad("his question in the middle of the work ended it")
-                if alone and not back:
+                once = alone and not back and not self.s.over and more and "Is something of what the user asked for still to do" in more      # asked once whether something is left: it stays open
+                if alone and not back and not once:
                     f.shut(f.at, "done")
                     f.over = not f.left()
                     if not f.over:

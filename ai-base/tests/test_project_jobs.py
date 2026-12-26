@@ -31,7 +31,7 @@ class Jobs(base.PlannerInTheChat):
         self.click("hold", "1.3")
         self.say("yes", end("1.2", "is there"), ("write_file", {"path": "report.md", "content": "x"}), "So far. Say go on.")
         self.assertFalse((self.root / "report.md").exists() or (self.jobs / "report.md").exists())
-        self.assertIn("1.3", self.plan()["where"])
+        self.assertIn("Write report.md", self.plan()["where"])
         self.say("what would it be good for?", "For this and that.")
         self.assertTrue(self.plan()["held"])          # a question of his is no go
         self.click("free", "1.3")

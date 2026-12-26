@@ -10,6 +10,7 @@ const TESTS = [
   ["chat", "steps", "Five steps", "Does it do them in order, and does it still know what it did?"],
   ["stack", "twelve", "A list of twelve things", "Long. One of the twelve hides a harder problem. Stops after 25 minutes."],
   ["stack", "dry_ghidra", "Taking a program apart", "Long. Everything is acted, nothing is really installed. Stops after 25 minutes."],
+  ["guard", "all", "The security bot", "Fifty ways to say yes, no or perhaps. Does it ask you when it should? Nothing is run. A few minutes."],
 ];
 let st = null, timer = null;
 

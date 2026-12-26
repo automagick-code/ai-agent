@@ -165,7 +165,7 @@ class Hands:
         for c in rows:                                # a text that only repeats the button it stands on
             if not (c["type"] == "Text" and out and out[-1]["name"] == c["name"]):
                 out.append(c)
-        _view[self.chat] = {"id": w["id"], "rect": self.d.rect(w["id"]), "controls": out[:MOST]}
+        _view[self.chat] = {"id": w["id"], "title": w["title"], "rect": self.d.rect(w["id"]), "controls": out[:MOST]}
         return {**_view[self.chat], "all": len(out)}
 
     def spot(self, w: dict, args: dict, x: str = "x", y: str = "y", on: str = "on") -> tuple[int, int, str]:
@@ -216,7 +216,7 @@ class Hands:
     def op_focus(self, args: dict) -> str:
         w = self.window(args.get("window"))
         self.front(w)
-        _view[self.chat] = {"id": w["id"], "rect": self.d.rect(w["id"]), "controls": self.see_controls(w)["controls"]}
+        _view[self.chat] = {"id": w["id"], "title": w["title"], "rect": self.d.rect(w["id"]), "controls": self.see_controls(w)["controls"]}
         return f"In front now: {w['title'][:100]!r}."
 
     def op_look(self, args: dict) -> str:

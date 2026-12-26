@@ -7,7 +7,7 @@ import shutil
 import time
 from pathlib import Path
 
-from . import home, plan_view, projects
+from . import home, plan_view, projects, roadmap
 
 GO_ON = re.compile(r"^\W*(?:please\W+|ok(?:ay)?\W+|let'?s\W+|now\W+)*(?:go on|continue|carry on|resume|keep going|pick (?:it )?up|where (?:are|were) we|what(?:'s| is) (?:next|left|open))\b", re.I)
 MOST = 12
@@ -90,7 +90,7 @@ def write(base, project_id) -> None:
     folder = Path(p["root_path"]) if p and p["root_path"] else None
     if not folder or not folder.is_dir() or not any(w and w.resolve() in folder.resolve().parents for w in (home.work(base), home.work(base, True))):
         return
-    out = [f"# {p['name']}", "", "Written by the app after each reply. Changes made here are not read: use the Plan panel.", ""]
+    out = [f"# {p['name']}", "", "Written by the app after each reply. Changes made here are not read: use the Plan panel.", "", *roadmap.text(base, project_id)]
     sign = {"done": "[x]", "not needed": "[-]", "not done": "[!]"}
     for j in jobs(base, project_id)[:MOST]:
         v = plan_view.load(plan_view.place(base, j["chat"]), {})

@@ -89,9 +89,10 @@ def line(row: dict) -> str:
             + (f" Worked {round(100 * (1 - total[1]))}% of the last {total[0]}." if total[0] else ""))
 
 
-def listing(project_id, opt) -> list[dict]:
-    return [r for r in cards.every(project_id) if r["kind"] in ("recipe", "script") and opt(f"tool.{r['name']}") != "off"]
+def listing(project_id) -> list[dict]:
+    """All of them, also what is switched off (toolbox.state)."""
+    return [r for r in cards.every(project_id) if r["kind"] in ("recipe", "script")]
 
 
 def as_text(row: dict) -> str:
-    return json.dumps({k: v for k, v in row["card"].items()}, ensure_ascii=False, indent=1)
+    return json.dumps({k: v for k, v in row["card"].items() if k != "chat"}, ensure_ascii=False, indent=1)

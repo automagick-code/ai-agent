@@ -6,7 +6,7 @@ import re
 import shutil
 from pathlib import Path
 
-from . import home, notes, plan_view, project_jobs, project_shelf, projects
+from . import home, notes, plan_view, project_jobs, project_shelf, projects, roadmap
 
 SAID = re.compile(r"\b(?:also use|use also|(?:this (?:project )?|it )?(?:uses|needs|depends on)|also look (?:in|into|at)|together with|along with) (?:the |my )?projects? [\"'\u201c]?([\w][\w .,&-]{1,80})", re.I)
 MOST_BYTES = 5_000_000_000
@@ -137,6 +137,7 @@ def merge(base, source: int, into: int) -> str:
         uses = _uses(base)
         uses[str(into)] = [*(uses.get(str(into)) or []), *(uses.pop(str(source), None) or [])]
         plan_view.save(home.kept(base) / "project_uses.json", {k: v for k, ids in uses.items() if (v := [i for i in dict.fromkeys(into if i == source else i for i in ids) if str(i) != k])})
+    roadmap.merge(base, source, into)
     projects.retire(source, f"{a['name']} (merged into {b['name']})")
     project_jobs.write(base, into)
     return f"{a['name']} is now part of {b['name']}: {files} files, {flows} workflows, {len(chats)} chats. Its old folder is still there: {old}" if old else f"{a['name']} is now part of {b['name']}: {len(chats)} chats."

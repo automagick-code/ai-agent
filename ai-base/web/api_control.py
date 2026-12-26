@@ -5,7 +5,7 @@ import json
 import logging
 import threading
 
-from core import steer
+from core import guard, steer
 from . import api
 
 log = logging.getLogger("web")
@@ -13,7 +13,10 @@ log = logging.getLogger("web")
 
 def note(app, req):
     text = str(req["body"].get("text", "")).strip()[:20000]
-    return {"ok": bool(text) and steer.add(str(req["body"].get("chat", ""))[:40], text)}
+    chat = str(req["body"].get("chat", ""))[:40]
+    if ok := bool(text) and steer.add(chat, text):
+        guard.adds(chat, text)
+    return {"ok": ok}
 
 
 def _keep(app):

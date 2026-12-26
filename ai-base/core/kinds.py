@@ -55,6 +55,8 @@ _WRITES = re.compile(r"(?<![\w.\-])(?:copy|xcopy|robocopy|move|ren|rename|mkdir|
                      r"|Rename-Item|Set-Item|Clear-Content|Expand-Archive|Compress-Archive|tar|7z)(?![\w\-])|(?<![\d&=\-])>{1,2}(?!\s*(?:nul\b|\$null|&))"
                      r"|\bopen\([^)\n]*[\"'][wax]b?\+?[\"']|\.write_(?:text|bytes)\(|shutil\.(?:copy|move)", re.I)
 
+_KEYS = re.compile(r"\bsecret_box\b[^\n]*\bopen_|CryptUnprotectData|\boutside_keys\b[^\n]*\bkey\b|\bcredentials\.json\b", re.I)      # the app's own keys for outside services (core/outside_keys.py)
+
 
 def _flat(line: str) -> str:
     """["git", "push"] reads like git push."""
@@ -112,6 +114,8 @@ def look(command: str, cwd: Path) -> tuple[dict[str, str], list[tuple[str, str, 
         code = name.lower().endswith((".py", ".pyw"))
         seen = "\n".join(_flat(x) for x in text.splitlines() if _RUNS.search(x)) if code else text
         label = f"{name}: " if name else ""
+        if _KEYS.search(text):
+            touched.append(("credentials.json", "read", label + _line(text, _KEYS)))
         for kind, pattern in SHELL.items():
             if pattern.search(seen):
                 acts.setdefault(kind, label + _line(seen, pattern))

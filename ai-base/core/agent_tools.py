@@ -5,7 +5,7 @@ import re
 
 from pathlib import Path
 
-from . import agent_web, checks, clipboard, dbview, policy, recycle, shell, textfile, trash
+from . import agent_web, checks, clipboard, dbview, guard_steps, policy, recycle, roadmap_words, shell, textfile, trash
 from .permissions import Access
 
 LIMIT = 12_000          # most characters a web or list tool hands back (files: see textfile.py)
@@ -74,9 +74,10 @@ SPECS = [
     _spec("plan", "tool", "Your own tools. op: find (text: what for), look (name: its card, rules, versions, how often it works; built-in tools too), use (name, inputs), "
           "make (name, about, and command with {blanks}, or code = a Python program that reads --name value; test: values for the blanks, it is "
           "tried once; value: what it must always run with, such as {\"env\": {..}, \"path\": [..], \"cwd\": \"..\"}), change (name, what: rule, example, fix, setting or limit; text for the first two, value for the rest), undo (name). "
-          "where: project or always. Make a recipe of a command you will need again, such as how to run the tests.",
+          "where: project or always. make only when the user asked for a tool in this chat (else the user is asked first); mostly just do the job. Tools made earlier are off until the user names one.",
           "op", op="string", name="string", text="string", about="string", command="string", code="string", inputs="object", test="object",
           what="string", value="object", where="string", why="string"),
+    ("plan", roadmap_words.SPEC),                     # core/roadmap_chat.py
     _spec("plan", "ask_for_help", "Ask the user's helper model for help when stuck. Fill every field.", "step done happened tried code", step="string", done="string", happened="string", tried="string", code="string"),
 ]
 ACTION = {s["function"]["name"]: a for a, s in SPECS}
@@ -91,7 +92,7 @@ def specs(modes: dict, opt=None) -> list[dict]:
 
 def gate(access: Access, name: str, args: dict) -> dict | None:
     """None = go ahead. A dict = ask the user first. NotRun = refused or held back, with the reason (see policy.py)."""
-    if name in ("note", "timer", "ask_for_help", "tool"):
+    if name in ("note", "timer", "ask_for_help", "tool", "roadmap"):
         verdict, state = policy.Verdict(), access.opt(f"tool.{name}")
         if state == "off":
             raise policy.NotRun(f"The tool {name} is not available: the user has switched it off on the Tools page.")
@@ -112,6 +113,8 @@ def gate(access: Access, name: str, args: dict) -> dict | None:
         verdict = policy.Verdict()
         if ask and not access.hands:
             verdict.add("ask", "use the mouse and the keyboard until this reply is finished (moving the mouse or holding Esc stops it)", str(args)[:300])
+        elif ask and getattr(access, "by_guard", False) and (special := guard_steps.window(access, args)):      # his own click counts for the reply, a yes of the bot only for ordinary steps
+            verdict.add("ask", f"do this with mouse and keyboard ({special})", str(args)[:300])
         return policy.settle(access, name, args, verdict)
     try:
         if name == "run_command":

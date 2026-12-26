@@ -5,7 +5,7 @@ import logging
 import threading
 import time
 
-from core import appdb, chatstore, permissions, plan_view, project_jobs, projects, timers, waits
+from core import appdb, chatstore, guard, permissions, plan_view, project_jobs, projects, timers, waits
 
 log = logging.getLogger("web")
 _seen = [0.0]                                         # when a page asked for news last: then the page sends "go on" itself
@@ -43,6 +43,7 @@ def go(app, chat: str, why: str) -> None:
     """The chat goes on: by the page when one is open, else by the app."""
     old = next((c for c in chatstore.load(app.base) if c.get("id") == chat), None)
     if old and time.time() - _seen[0] < 45:
+        guard.woken(chat)
         return timers.tell(app.base, chat, f"The wait is over: {why}.", "It goes on", go=GO)
 
     def work():

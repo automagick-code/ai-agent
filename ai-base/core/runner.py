@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from . import agent_tools, cards, errors, hands, important, mcp, notes, policy, recipes, shell, textfile, timers, toolbox, undo, watch
+from . import agent_tools, asked, cards, errors, guard, hands, important, mcp, notes, policy, recipes, shell, textfile, timers, toolbox, undo, watch
 from .policy import NotRun
 
 _ran: dict[str, dict] = {}           # chat -> command -> what happened then
@@ -48,7 +48,9 @@ def _untrue(paths: list) -> str:
 class Runner:
     """project: a function, because a chat can move to another project in the middle. folder too."""
 
-    def __init__(self, base: Path, access, changes, project=None, folder=None, calls: int = 0) -> None:
+    def __init__(self, base: Path, access, changes, project=None, folder=None, calls: int = 0, said=None) -> None:
+        """said: a function, his own messages of this chat. tool_asked: he was asked about a new tool in this reply and has not said yes."""
+        self.said, self.tool_asked = said or (lambda: []), False
         self.base, self.access, self.changes, self.opt = base, access, changes, access.opt
         self.project, self.folder = project or (lambda: None), folder or (lambda: "")
         self.number, self.state, self.notes = calls, "", []
@@ -75,9 +77,25 @@ class Runner:
 
     def gate(self, name: str, args: dict):
         if name == "tool":
+            op, own = str(args.get("op") or "find").lower(), str(args.get("name") or "")
+            args = dict(args, op=op)
+            may = asked.may_make(self.said(), self.access.chat_id.startswith(timers.MARK)) if op == "make" else ""
+            said_before = may == "yes" and asked.used_up(self.access.chat_id, self.said(), own)      # his word was for one tool, and that one is made
+            may = "ask" if said_before else may
+            if may == "no" or may == "ask" and self.tool_asked:      # one box in a reply, not one for every idea
+                raise NotRun(toolbox.NOT_MADE)
+            state = toolbox.state(self.opt, own, self.project(), self.said(), self.access.chat_id) if op == "use" else ""
+            if state == "off" and cards.find(own, self.project()):
+                raise NotRun(f"{own} is switched off: a tool made earlier is only used when the user names it, or switched it on on the Tools page. Do the job with the built-in tools.")
             call = toolbox.under(self.base, self.opt, args, self.project(), self.folder())
             question = self.gate("run_command", call) if call else None
-            if not question and "ask" in (self.opt("tool.tool"), self.opt(f"tool.{args.get('name')}") if args.get("op") == "use" else ""):
+            if may == "ask":
+                question = toolbox.question(args, question, self.opt("answers.wait"))
+                self.tool_asked = True
+                if not said_before and guard.on(self.access):      # "yes, that is fine" to the model's own question counts too
+                    question["guard"] = lambda: guard.tool_word(own, self.access.chat_id)
+                return question
+            if not question and "ask" in (self.opt("tool.tool"), state):
                 verdict = policy.Verdict()
                 verdict.add("ask", f"use its own tool {args.get('name') or ''}", str((call or args).get("command") or args)[:800])
                 return policy.settle(self.access, name, args, verdict)
@@ -195,7 +213,7 @@ class Runner:
         op, project, folder = str(args.get("op") or "find").lower(), self.project(), self.folder()
         args = dict(args, op=op)
         if op == "find":
-            return toolbox.find(self.opt, project, str(args.get("text") or args.get("name") or ""))
+            return toolbox.find(self.opt, project, str(args.get("text") or args.get("name") or ""), self.said(), self.access.chat_id)
         if op == "look":
             return toolbox.look(self.opt, project, str(args.get("name") or ""))
         if op == "undo":
@@ -213,6 +231,7 @@ class Runner:
             return toolbox.change(self.base, self.opt, args, project, folder)
         if op != "make":
             raise ValueError("op is find, look, use, make, change or undo.")
+        self.tool_asked = False
         recipes.check_name(args.get("name"), toolbox.builtin())
         tried, worked = "", None
         if not args.get("code"):             # a recipe: it must work once before it is kept
@@ -221,7 +240,8 @@ class Runner:
                 tried, worked = self._command(call), call
             except ValueError as exc:
                 raise ValueError(f"Not saved, because it does not work yet (test: the values for its blanks). {exc}") from None
-        said = toolbox.change(self.base, self.opt, args, project, folder, worked)
+        said = toolbox.change(self.base, self.opt, args, project, folder, worked, chat=self.access.chat_id)
+        asked.was_made(self.access.chat_id, self.said(), str(args.get("name") or ""))
         return said + (f"\nTried once, its answer:\n{tried[:2000]}" if tried else "\nNow run it once with op use.")
 
     def _undo(self, args: dict) -> str:
@@ -267,7 +287,7 @@ class Runner:
     # ---------- after ----------
     def after(self, name: str, args: dict, ok: bool, result: str, fault: bool) -> str:
         """Writes the call down. Returns what the model should know about that, mostly nothing."""
-        if name in ("note", "timer", "ask_for_help", "tool") or str(result).startswith("NOT RUN"):
+        if name in ("note", "timer", "ask_for_help", "tool", "roadmap") or str(result).startswith("NOT RUN"):
             notes, self.notes = self.notes, []
             return "\n".join(notes)
         try:

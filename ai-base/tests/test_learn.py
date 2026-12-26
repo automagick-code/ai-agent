@@ -191,7 +191,7 @@ class Sheet(Base):
             self.assertIn(part, self.question)
         self.assertIn("discover -s tests (works)", made["text"])   # 12-21: plain unittest or the unittest_here runner
         self.assertNotIn("gone.py", made["text"])
-        self.assertEqual(cards.find("tests_work", self.project["id"])[0]["kind"], "recipe")
+        self.assertEqual(cards.find("tests_work", self.project["id"]), [])      # 12-26: no tool is made by the way
         self.assertIn("A small calculator", sheet.note(self.base, self.project["id"], Options({})))
         self.assertEqual(sheet.note(self.base, None), "")
         self.assertEqual(sheet.important(self.base), {self.root / "calc.py": "does the work"})

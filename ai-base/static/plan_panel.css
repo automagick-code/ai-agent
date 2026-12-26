@@ -31,15 +31,20 @@
 .plan-row.dropped .plan-what { text-decoration: line-through; }
 .plan-row.done { font-size: inherit; text-align: left; }
 .plan-row.goal .plan-what { font-weight: 600; }
-.plan-row.changed .plan-what { color: var(--accent); }
+.plan-row.changed .plan-what { font-style: italic; }
+.plan-row.goes .plan-what, .plan-card .goes { color: var(--go); }
+.plan-row.stops :is(.plan-what, .plan-mark), .plan-card .stops { color: var(--no-go); }
 .plan-step { flex: 1; min-width: 0; display: flex; gap: 4px; align-items: center; padding: 1px 4px; background: none; border: 0; text-align: left; cursor: pointer; line-height: 1.5; }
 .plan-mark { flex: none; width: 10px; text-align: center; color: var(--muted); font-size: 9px; }
 .plan-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plan-clock { color: var(--warn); }
-.plan-light { position: relative; flex: none; width: 7px; height: 7px; margin: 0 5px; padding: 0; border: 0; border-radius: 50%; background: #3fa45b; cursor: pointer; opacity: .6; }
-.plan-light::after { content: ""; position: absolute; inset: -6px; }
-.plan-light:hover { opacity: 1; }
-.plan-light.red { background: #d9483b; opacity: 1; }
+.plan-sign { flex: none; width: 18px; padding: 1px 4px; background: none; border: 0; border-radius: var(--r-field); cursor: pointer; line-height: 1.5; }
+.plan-sign:hover { background: var(--line-hi); }
+.plan-sign + .plan-step { padding-left: 0; }
+.plan-row.goes .plan-sign .plan-mark { color: var(--go); }
+.plan-fold { flex: none; min-width: 18px; padding: 1px 4px; background: none; border: 0; border-radius: var(--r-field); color: var(--muted); cursor: pointer; text-align: center; line-height: 1.5; }
+.plan-fold:hover { color: var(--text); background: var(--line); }
+.plan-none { padding-top: 4px; line-height: 1.5; }
 .plan-link { display: block; margin-left: calc(var(--level, 0) * 9px); background: none; border: 0; padding: 1px 4px; color: var(--accent); cursor: pointer; font-size: var(--fs-small); }
 .plan-link:hover { text-decoration: underline; }
 .plan-quiet { color: var(--muted); padding: 0 6px; }
@@ -61,8 +66,6 @@
 .card-line { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 6px; }
 .card-said { white-space: pre-wrap; max-height: 24vh; overflow-y: auto; }
 .card-buttons { display: flex; flex-wrap: wrap; gap: 4px; border-top: 1px solid var(--line); padding-top: 7px; }
-.btn.lit { color: #5cc47b; }
-.btn.lit.red { color: #ff7b6e; }
 .plan-label { color: var(--muted); }
 .plan-until { display: flex; flex-direction: column; gap: 5px; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-field); }
 .plan-until :is(input, select) { width: 100%; min-width: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line-hi); border-radius: var(--r-field); padding: 3px 5px; }

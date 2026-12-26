@@ -32,7 +32,7 @@ A Windows app in Python (standard library only) with its own web page. It starts
 | The place | stack, stack_check, stack_check_words, stack_kinds, stack_view, own_words, record |
 | Tools | agent_tools, textfile, change_where, find_text, toolbox, recipes, cards, learn |
 | Commands | desk_run, desk_build, desk_sort, desk_fix, desk_card, desk_help, desk_say, shell, procs, watch |
-| Permissions | options, policy, permissions, places, kinds, important, held, danger |
+| Permissions | options, policy, permissions, places, kinds, important, held, danger, guard, guard_limits, guard_steps, guard_words, guard_yes, guard_log |
 | Undo | undo, trash, recycle, mine |
 | Code help | code/ (map, who calls whom, live trace), checks, runtests |
 | Windows programs | hands, desktop, uia |
@@ -42,8 +42,8 @@ A Windows app in Python (standard library only) with its own web page. It starts
 | Rest | notes, timers, projects, project_jobs, sheet, mcp/, chatstore, app, appdb |
 
 ## The page
-Left the chats and the model server's numbers (a click opens them large), in the middle the chat, right the project and the plan. The bars between can be dragged and fold to a thin strip. A step of the plan is a thin row; a click opens its card, where all of it can be changed. In a small window the plan is one line over the chat. The button "Testing / Live" under the message box says where files and chats go.
-Files in `static/js`: bars, plan_panel, plan_steps, plan_card, plan_drag, plan_until, project_pick, project_more, api_page, chat, reply, voice.
+Left the chats and the model server's numbers (a click opens them large), in the middle the chat, right the project and the plan. The bars between can be dragged and fold to a thin strip. A step of the plan is a thin row, green when it will go, red when it will not; the mouse over it says why, a click opens its card, where all of it can be changed (8). In a small window the plan is one line over the chat. The running model stands at the right under the message box. In the model settings and the model hub nothing is cut off: long names take more lines, and in a small window the list stands above and the menu on top (`static/small_window.css`). Resting on a chat shows its whole name. The button "Testing / Live" under the message box says where files and chats go.
+Files in `static/js`: bars, plan_panel, plan_steps, plan_go (green or red, and why), plan_folds, plan_card, plan_add, plan_drag, plan_until, project_pick, project_more, api_page, chat, reply, voice.
 
 ## Data
 `config/settings.json` (switches), `model_settings.json` (settings of each model), `chats.json` and `transcripts/` (chats), `thinking/` (what the model thought, for each chat), `stack/` (the steps of each chat), `memory.db` (projects, project sheets, tool cards; the name is older than what is in it), `notes.json`, `timers.json`, `speed.sqlite`, `undo/`, `trash/`, `prompts/` (what was sent).

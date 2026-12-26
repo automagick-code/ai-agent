@@ -11,7 +11,7 @@ import difflib
 import re
 from pathlib import Path
 
-from . import kinds, options, places
+from . import guard, kinds, options, places
 
 PLACE = {p[0]: p[1] for p in options.PLACES}
 ACT = {a[0]: a[1] for a in options.ACTS}
@@ -68,9 +68,8 @@ def command(access, text: str, cwd: Path) -> Verdict:
             path = path.parent
         if way == "read" and not places.secret(name):      # programs are started and looked at everywhere
             continue
-        if access.own(path):
-            if way != "read":
-                verdict.add("no", "This is the app's own settings folder", line)
+        if access.own(path) and way != "read":        # what is left of reading here are keys: they follow their own row (12-26: "type config\\mcp.json" went through)
+            verdict.add("no", "This is the app's own settings folder", line)
             continue
         place(access, verdict, path, way, line)
     if "delete" in acts:
@@ -119,7 +118,7 @@ def _emptied(name: str, args: dict, path: Path) -> int:
 def settle(access, name: str, args: dict, verdict: Verdict) -> dict | None:
     """None = run it. A dict = the question for the user. NotRun = not now, with the reason for the model."""
     if verdict.answer == "yes":
-        return None
+        return guard.doubt(access, name, args, verdict)      # None, or a question when it can not be undone and the security bot is on
     why = "; ".join(verdict.why[:4])
     shown = "\n".join(verdict.lines[:6]) or str(args.get("command") or args.get("path") or "")[:800]
     if verdict.answer == "no":
@@ -130,7 +129,7 @@ def settle(access, name: str, args: dict, verdict: Verdict) -> dict | None:
         reason = " ".join(str(args.get("why") or "").split())
         if reason and any(k == key or k[0] == name == "run_command" and difflib.SequenceMatcher(None, k[1], key[1]).ratio() > 0.6 for k in access.warned):      # the same thing in other words is the second time too (12-26: three times for one pip install)
             access.log(name, args, why, reason)
-            return None
+            return guard.doubt(access, name, args, verdict)
         access.warned.add(key)
         raise NotRun(f"Think twice first. {why}. Is this really what the job needs, and is it the right file? If yes, send the same call "
                      "again with why: your reason in one sentence. Then it runs at once; the user does not have to be there. If not, do it another way.")
@@ -138,4 +137,5 @@ def settle(access, name: str, args: dict, verdict: Verdict) -> dict | None:
         number = access.hold(name, args, why, shown)
         raise NotRun(f"{why}. This needs the user, who may be away. It is on their list now (number {number}). Do not wait and do not try it "
                      "another way: go on with everything that does not depend on it, and mention it in your report.")
-    return {"summary": f"Wants to: {why}", "detail": shown, "wait": access.opt("answers.wait"), "hold": lambda: access.hold(name, args, why, shown)}
+    return {"summary": f"Wants to: {why}", "detail": shown, "wait": access.opt("answers.wait"), "hold": lambda: access.hold(name, args, why, shown),
+            **guard.spare(access, name, args, verdict, shown)}

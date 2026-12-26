@@ -386,8 +386,14 @@ from . import api_plan  # noqa: E402
 ROUTES.update(api_plan.ROUTES)
 from . import api_projects  # noqa: E402
 ROUTES.update(api_projects.ROUTES)
+from . import api_chat_folder  # noqa: E402
+ROUTES.update(api_chat_folder.ROUTES)
+from . import api_roadmap  # noqa: E402
+ROUTES.update(api_roadmap.ROUTES)
 from . import api_voice  # noqa: E402
 ROUTES.update(api_voice.ROUTES)
+from . import api_outside  # noqa: E402
+ROUTES.update(api_outside.ROUTES)
 from core import hardware  # noqa: E402
 from . import api_waits  # noqa: E402
 ROUTES.update(api_waits.ROUTES)

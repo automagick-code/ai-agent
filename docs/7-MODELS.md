@@ -26,6 +26,22 @@ Nothing is changed by itself: button "Use the fastest settings from the speed te
 Switched on 12-25: the settings of the first full test. Old settings: archive, `settings/`.
 Guessing ahead pays only when enough guesses are right; how many differs by kind of text and is measured, there is no fixed number.
 
+## Outside models as advisers (built 12-26, tried only with pretend services, never with a real key)
+Bigger models on the internet answer in TEXT; the local model does the work. Page "Outside help" (`static/js/outside.js`, `web/api_outside.py`). Everything is off until he turns it on: a service, a role, and each project (chats without a project have a switch of their own). Nothing set = nothing changes anywhere.
+| File in `core` | What |
+|---|---|
+| outside | the switches (`config/outside.json`), which row may be asked and what is still missing |
+| outside_keys | the keys, locked by Windows (`secret_box`), in `config/credentials.json`; the page sees "set" and the last 4 characters |
+| outside_send | one question to OpenRouter, Anthropic, Google Gemini or any OpenAI-compatible address |
+| outside_chain | the next one when one refuses; a busy one rests; the list "What was sent" (`outside_sent.json`, beside the chats) |
+| outside_clean | takes out keys, passwords, e-mail addresses, his user name and lines of files the model has read |
+| outside_text | the question, and the answer as advice of a stranger |
+| outside_help, outside_plan | the two roles: see 3 (helper) and 8 (architect) |
+- A role has one model; the rows under it are asked only when it refuses. Only OpenRouter's `:free` models and addresses at home count as free; every other model has to be ticked "may cost money, I want it".
+- He sees the exact text each time and says yes. "Send without asking" and "lines of files may go along" are switches of a project, off. A chat that uses other projects needs all of them on. On a timer nobody is there to say yes, so nothing is sent unless the project may send without asking.
+- A key never follows a redirect, and http:// is only taken for this PC and the home network.
+- LIMITS: the cleaning finds what looks like a secret, not every one. Commands and scripts that name the key file or open the lock are refused, but that catches honest mistakes, not a disguised script: it runs as the same Windows user.
+
 ## How the server behaves (for whoever builds here)
 - Reading again is what costs: about 600 tokens a second, 1,200 with the settings above. Switching between chats is cheap.
 - This kind of model can only go back to certain points, so text that was sent must not change. One deep clearing is better than many small ones.

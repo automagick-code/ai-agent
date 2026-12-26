@@ -249,7 +249,10 @@ class Switches(Base):
 
     def test_a_question_that_rests_on_a_mistake(self):
         from core import roles
-        self.assertIn("Never make the facts fit the question", Path(roles.__file__).read_text(encoding="utf-8"))
+        said = roles.read(self.root / "fresh", "Do it all")
+        self.assertEqual(said.count(roles.FACTS), 1)
+        self.assertNotIn("<facts>", said)
+        self.assertIn("write it into the file that was asked for", said)
 
     def test_libraries_are_his_to_say(self):
         from core import agent_tools
