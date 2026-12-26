@@ -59,7 +59,7 @@ class Change(unittest.TestCase):
         for name, (plan, happened, tests) in cases.CASES.items():
             empty = {"means": "", "wishes": [], "changes": []}
             right = [bool(t(empty, ch.put_in(plan, empty)[0])) for t in tests.values()]
-            self.assertEqual(all(right), "fine" in name or name == "side_question", name)
+            self.assertEqual(all(right), "fine" in name or name in ("side_question", "small_turn"), name)
 
 
 if __name__ == "__main__":

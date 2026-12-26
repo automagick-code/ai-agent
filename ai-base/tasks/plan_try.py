@@ -133,11 +133,17 @@ def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -
     moves = [n for n in step_cases.CASES if n in only or "moves" in only]
     if moves:
         compare(port, moves, out, stop, use, times)
-    for name, way in [(n, w) for _ in range(times) for w in use.get("ways") or [""] for n in cases]:
+    lock = threading.Lock()
+
+    def one(pair) -> None:
         if stop():
             return
-        lines.append(case(port, name, out, stop, int(use.get("think", -1)), way))
-        (out / "summary.md").write_text(f"# Situations for the planner, {json.dumps(use)}\n\n" + "\n\n".join(lines), encoding="utf-8")
+        said = case(port, pair[0], out, stop, int(use.get("think", -1)), pair[1])
+        with lock:
+            lines.append(said)
+            (out / "summary.md").write_text(f"# Situations for the planner, {json.dumps(use)}\n\n" + "\n\n".join(lines), encoding="utf-8")
+    with ThreadPoolExecutor(max(1, min(int(use.get("parallel") or 1), 8))) as pool:
+        list(pool.map(one, [(n, w) for _ in range(times) for w in use.get("ways") or [""] for n in cases]))
     for name in [n for n in plan_story.STORIES if n in only] * times:
         plan_story.play(port, name, out, stop, use, ask, make, KNOWN)
     if only and not [n for n in only if n in ASKS]:

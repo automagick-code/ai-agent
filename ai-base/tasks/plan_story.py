@@ -105,6 +105,14 @@ def play(port: int, name: str, out: Path, stop, use: dict, ask, make, known: str
                 log(f"\n{at} {goal['goal']}: its turn")
                 tell(f"It is the turn of goal {at}, it was left open until now ({goal['later']}). Give it its steps.")
                 continue
+            if card["card"] in ("coding", "run") and not card.get("sized"):      # the sixth moment: is it one sitting's work?
+                card["sized"] = True
+                before = len(plan["goals"]), sum(len(g.get("cards") or []) for g in plan["goals"])
+                log(f"\n[the app] {at} begins: is it one sitting's work?")
+                tell(plan_change.TURN.format(at=at))
+                if before != (len(plan["goals"]), sum(len(g.get("cards") or []) for g in plan["goals"])):
+                    continue
+                at, goal, card = spot(plan)
             count["steps"] += 1
             stuck, card["state"] = 0, "open"
             got = ask(port, [{"role": "system", "content": WORLD.replace("{truth}", story["truth"])}, {"role": "user", "content": f"The plan so far:\n{plan_change.view(plan, 12000)}\n\nThe step that was worked at now is {at}: {plan_cards.words(card)}" + ("\nHere the user is asked to pick. The result is what he picked." if plan_cards.picks(card) else "") + "\nWhat came out?"}],
