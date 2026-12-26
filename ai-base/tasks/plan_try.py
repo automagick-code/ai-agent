@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from core import plan_cards, plan_change
-from tasks import plan_cases, plan_story, stack_try, step_cases, worker
+from tasks import plan_cases, plan_story, plan_ways, stack_try, step_cases, worker
 from core import stack, today
 
 GHIDRA = ("i want to be able to reverse engineer programs. research how to do this, present me the options, install the necessary programs, work out a good workflow, and then make a project out of that with all the top level steps")
@@ -127,9 +127,41 @@ def compare(port: int, names: list, out: Path, stop, use: dict, times: int) -> N
         list(pool.map(one, [(n, w) for _ in range(times) for w in ways for n in names]))
 
 
+def ways_side_by_side(port: int, names: list, out: Path, stop, use: dict, times: int) -> None:
+    """The same requests planned in different ways, all counted against the same list."""
+    ways, lock, got, begun = use.get("ways") or plan_ways.WAYS, threading.Lock(), {}, time.time()
+    calls = list(dict.fromkeys("free" if w.startswith("free") else w for w in ways))
+
+    def one(pair) -> None:
+        name, call = pair
+        if stop():
+            return
+        t = time.time()
+        try:
+            answer = ask(port, [{"role": "system", "content": plan_ways.system(call, KNOWN)}, {"role": "user", "content": ASKS[name][0]}], plan_ways.shape(call), int(use.get("think", 512)), stop)
+            plan = json.loads(answer["text"])
+        except (OSError, ValueError) as exc:
+            answer, plan = {"think": f"NO ANSWER {type(exc).__name__}: {exc}"}, None
+        with lock:
+            for way in [w for w in ways if w == call or call == "free" and w.startswith("free")]:
+                rows = plan_ways.lines(way, plan) if plan else ["NO ANSWER"]
+                right = {k: bool(f(rows)) for k, f in plan_ways.TESTS[name].items()} if plan else dict.fromkeys(plan_ways.TESTS[name], False)
+                got.setdefault((name, way), []).append(right)
+                with (out / f"way_{name}.md").open("a", encoding="utf-8") as f:
+                    f.write(f"## {way} ({time.time() - t:.0f} s): NOT: {[k for k, v in right.items() if not v]}\n" + "\n".join(rows) + f"\nNOTE: {(plan or {}).get('note')}\nTHOUGHT: {answer['think']}\n\n")
+            cell = lambda n, w: f"{sum(sum(r.values()) for r in got.get((n, w), []))}/{sum(len(r) for r in got.get((n, w), []))}"      # noqa: E731
+            whole = lambda w: f"{sum(sum(r.values()) for (n, x), rs in got.items() if x == w for r in rs)}/{sum(len(r) for (n, x), rs in got.items() if x == w for r in rs)}"      # noqa: E731
+            missed = [f"- {n}, {w}: {k} missed {sum(not r[k] for r in rs)} of {len(rs)}" for (n, w), rs in sorted(got.items()) for k in rs[0] if not all(r[k] for r in rs)]
+            (out / "ways.md").write_text(f"{time.time() - begun:.0f} s\n\n| request | " + " | ".join(ways) + " |\n" + "|---" * (len(ways) + 1) + "|\n" + "\n".join(f"| {n} | " + " | ".join(cell(n, w) for w in ways) + " |" for n in names) + "\n| ALL | " + " | ".join(whole(w) for w in ways) + " |\n\n" + "\n".join(missed), encoding="utf-8")
+    with ThreadPoolExecutor(max(1, min(int(use.get("parallel") or 1), 8))) as pool:
+        list(pool.map(one, [(n, c) for _ in range(times) for c in calls for n in names]))
+
+
 def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -> None:
     use, port, lines = use or {}, app.server.status().get("port"), []
     cases = [n for n in plan_cases.CASES if n in only or "cases" in only or "poor" in only and n in plan_cases.POOR]
+    if plans := [n for n in plan_ways.TESTS if f"way_{n}" in only or "ways" in only]:
+        ways_side_by_side(port, plans, out, stop, use, times)
     moves = [n for n in step_cases.CASES if n in only or "moves" in only]
     if moves:
         compare(port, moves, out, stop, use, times)
