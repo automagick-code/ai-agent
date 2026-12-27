@@ -26,7 +26,7 @@ def clean(d) -> dict | None:
         return None
     text = lambda k, most: str(d.get(k) or "").strip()[:most]      # noqa: E731
     return {"id": d["id"], "name": " ".join(text("name", 40).split()), "kind": "way" if d.get("kind") == "way" else "key", "about": " ".join(text("about", 200).split()), "first": text("first", 4000),
-            "service": text("service", 40), "model": text("model", 150), "paid": d.get("paid") is True, "way": text("way", 20000), "site": text("site", 200)}
+            "service": text("service", 40), "model": text("model", 150), "paid": d.get("paid") is True, "way": text("way", 20000), "flow": text("flow", 80), "site": text("site", 200)}
 
 
 def put(base, b: dict) -> list[dict]:
@@ -61,7 +61,7 @@ def find(base, name: str) -> dict:
     rows, name = ready(base), " ".join(str(name or "").lower().split())
     hits = [c for c in rows if c["name"].lower() == name] or [c for c in rows if name and (name in c["name"].lower() or c["name"].lower() in name)]
     if len(hits) != 1:
-        raise ValueError("There is no such contact. " + (f"The user has: {', '.join(c['name'] for c in rows)}." if rows else "The user makes them on the page Outside help."))
+        raise ValueError("There is no such contact. " + (f"The user has: {', '.join(c['name'] for c in rows)}." if rows else "The user makes them under Chat, Roles."))
     return hits[0]
 
 
@@ -97,7 +97,7 @@ def way(chat: str, base, contact: dict, text: str) -> str:
     if contact["site"]:
         site_rules.allow(base, chat, contact["site"])
         _yes[chat] = {"site": contact["site"], "text": _flat(text), "until": time.time() + LASTS}
-    return WAY.format(name=contact["name"], way=contact["way"] + flows.under(base, contact["way"]).replace("He means", " This means"), text=text, outside=outside_text.OUTSIDE.format(who=contact["name"]))
+    return WAY.format(name=contact["name"], way=(contact["way"] + flows.under(base, contact["way"]).replace("He means", " This means") + ("\n" + flows.text(base, contact["flow"]) if contact["flow"] else "")).strip(), text=text, outside=outside_text.OUTSIDE.format(who=contact["name"]))
 
 
 def _flat(text: str) -> str:

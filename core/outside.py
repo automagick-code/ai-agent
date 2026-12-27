@@ -64,7 +64,7 @@ def free(service: dict, model: str) -> bool:
 def why_not(base, now: dict, row: dict) -> str:
     """What keeps this row from being asked; "" = it can be."""
     if (c := next((c for c in now["contacts"] if c["id"] == row["service"]), None)):
-        return ("" if c["way"] else "write down how it is asked") if c["kind"] == "way" else why_not(base, now, c)
+        return ("" if c["way"] or c.get("flow") else "write down how it is asked") if c["kind"] == "way" else why_not(base, now, c)
     s = next((s for s in now["services"] if s["id"] == row["service"]), None)
     if not s:
         return "choose a service"

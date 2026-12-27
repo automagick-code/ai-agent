@@ -1,4 +1,4 @@
-"""Puts the app's folder on the path, so every module here can import agent_memory."""
+"""Puts the app's folder on the path, so that core can be imported from anywhere."""
 import sys
 from pathlib import Path
 

@@ -1,5 +1,6 @@
 // One tool's card: what is on it, every version, roll back; and the small form to add a rule, fix or setting by hand.
 import { api, h, local } from "./api.js";
+import { ask } from "./dialog.js";
 
 export async function openCard(id, done) {
   const card = await api("/api/tools/card?id=" + id);
@@ -15,7 +16,7 @@ export async function openCard(id, done) {
     h("p", { class: "muted small" }, card.status === "trial" ? `On trial: ${card.good} good, ${card.bad} bad uses. Taken back by itself if the tool fails more often than before.` : "Kept."),
     note, text, h("div", { class: "row" }, h("button", { type: "button", class: "btn primary small", onclick: save }, "Save"),
       h("button", { type: "button", class: "btn small", onclick: () => act({ op: "back" }) }, "Roll back one version"),
-      h("button", { type: "button", class: "btn small", onclick: () => confirm(`Remove the card of ${card.name}?`) && act({ op: "remove" }) }, "Remove"),
+      h("button", { type: "button", class: "btn small", onclick: async () => await ask(`Remove the card of ${card.name}?`) && act({ op: "remove" }) }, "Remove"),
       h("button", { type: "button", class: "btn small", onclick: () => box.close() }, "Close")),
     h("h2", {}, "History"), ...card.versions.map((v) => h("details", { class: "mem-hist" },
       h("summary", {}, `v${v.version} · ${v.status} · ${v.who} · ${local(v.created_at)} · ${v.what}`),

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, cards, chat, chat_folder, checks, contacts, context_budget, flows, guard, hands, home, lastsent, learn_program, lessons, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack_chat, steer, switcher,
+from core import (agent_loop, agent_tools, appdb, approvals, asked, cards, chat, chat_folder, checks, contacts, context_budget, flows, guard, hands, home, lastsent, learn_program, lessons, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack_chat, steer, switcher, tool_words,
                   talking, thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun
@@ -84,7 +84,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
         messages = ([{"role": "system", "content": system}] if system else []) + messages
         return runlog.record(app.base, messages, _plain(app, port, messages, max_tokens, ctx), access.trial)
 
-    if access.roots[0] == (Path.home() / "AgentWork").resolve():
+    if access.roots[0] == access.project:
         access.roots[0].mkdir(parents=True, exist_ok=True)
     for tidy in (lambda: undo.tidy(app.base, access.opt), lambda: shell.tidy(access.opt)):
         try:
@@ -99,7 +99,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
                          planner=planner.Planner(port, str(access.roots[0]), shared=planner.shared(app.base, access.trial), small=bool(access.opt("plan.parts")), ready=ready,
                                                  first_red=access.opt("plan.begin") == "wait" and not chat_id.startswith("timer-"), later_red=access.opt("plan.added") == "wait" and not chat_id.startswith("timer-"))
                          if planner.on(access) else None, trial=access.trial, road=road)
-    specs = fit.specs(cards.describe(specs, project.number()))
+    specs = fit.specs(tool_words.add(app.base, cards.describe(specs, project.number())))
 
     helper = fit.outside = outside_help.Helper(app.base, access, fit, lambda: [project.number(), *project_also.of(app.base, chat_id)])
 

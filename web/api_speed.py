@@ -33,7 +33,7 @@ def busy(app) -> bool:
 
 def refuse_while_busy(app) -> None:
     if busy(app):
-        raise ValueError("A speed test is running, and it needs the graphics card for itself. Cancel it under Models, Speed and versions (it can go on later), or wait.")
+        raise ValueError("A speed test is running, and it needs the graphics card for itself. Cancel it under Models, Model settings (it can go on later), or wait.")
 
 
 def status(app, req):

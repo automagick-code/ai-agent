@@ -50,3 +50,10 @@ body[data-copy=yours] #modeChip { display: none; }
   background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-size: 5px 5px; background-position: right 13px center, right 8px center; background-repeat: no-repeat; }
 #msEngine select:focus-visible { border-color: var(--accent); }
 .page a.btn { text-decoration: none; color: var(--text); display: inline-flex; align-items: center; }
+.ask-box { background: var(--panel); color: var(--text); border: 1px solid var(--line-hi); border-radius: 14px; padding: 18px 20px 14px; width: min(420px, 90vw); box-shadow: 0 18px 60px #000a; } .ask-box::backdrop { background: #0008; } .ask-box p { margin: 0 0 8px; } .ask-buttons { justify-content: flex-end; margin-top: 12px; }
+.restart-panel { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: #0009; backdrop-filter: blur(3px); text-align: center; } .restart-panel > div { background: var(--panel); border: 1px solid var(--line-hi); border-radius: 16px; padding: 24px 34px; }
+.restart-ring { width: 34px; height: 34px; margin: 0 auto 12px; border: 3px solid var(--line-hi); border-top-color: var(--accent); border-radius: 50%; animation: turn 1s linear infinite; } @keyframes turn { to { transform: rotate(360deg); } }
+.bar.moving { height: 4px; margin-top: 6px; border-radius: 2px; overflow: hidden; background: var(--line); } .bar.moving > div { width: 35%; height: 100%; background: var(--accent); animation: slide 1.3s ease-in-out infinite alternate; } @keyframes slide { to { margin-left: 65%; } }
+.with-sub { border-bottom: 1px solid var(--line); } .with-sub > .perm-row { border-bottom: 0; } .sub-rows { margin: 0 0 10px 14px; padding-left: 12px; border-left: 2px solid var(--line); } .sub-rows > summary { cursor: pointer; padding: 4px 0; }
+.ms-extra { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; } .ms-extra > summary { cursor: pointer; font-weight: 600; } .role-picks { flex-direction: column; align-items: flex-end; gap: 6px; }
+details.perm-card > summary { cursor: pointer; padding: 6px 0; }

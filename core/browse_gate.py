@@ -1,7 +1,7 @@
 """May this step in his browser be done? Looks at the page itself, asks him where he must be asked, and remembers exactly what was asked.
 
 A yes counts for one press of one button as it stood there. Nothing here goes on "My list": a page does not wait. What is asked for paying, sending, an account, terms ... he sets himself
-(click_rules.KINDS): the box, his words in the chat, or nothing. A new website and signing in: his words in the chat, the box, or his list under Browser, programs."""
+(click_rules.KINDS): the box, his words in the chat, or nothing. A new website and signing in: his words in the chat, the box, or his list under Computer use, Browser."""
 from __future__ import annotations
 
 from . import bridge, browse, browser_yes, click_rules, contacts, his_tab, job_pages, logins, my_details, site_rules

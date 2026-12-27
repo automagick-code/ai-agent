@@ -11,7 +11,7 @@ from pathlib import Path
 
 HOLD = 20                                             # seconds one question of the extension waits for an order
 FRESH = 40                                            # so long after the last question it counts as there
-NONE = ("The user's browser does not answer. Either it is closed, or the small extension of this app is not in it yet (Browser, programs shows how, it takes a minute, once). "
+NONE = ("The user's browser does not answer. Either it is closed, or the small extension of this app is not in it yet (Computer use, Browser shows how, it takes a minute, once). "
         "Tell him that and stop with this part. Reading (web_fetch) and searching (web_search) work without it.")
 
 

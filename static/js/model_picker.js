@@ -1,5 +1,6 @@
 // The model list that opens from the model name under the message box.
 import { api, h, $ } from "./api.js";
+import { ask } from "./dialog.js";
 import { playButton, loadQuant, stopModel } from "./playbtn.js";
 import * as modelSettings from "./model_settings.js";
 
@@ -47,7 +48,7 @@ async function toggle(anchor, upward) {
 
 function row(model, quant) {
   const mine = server.key === quant.key && server.state !== "idle";
-  const run = (action) => { close(); action().catch((e) => alert(e.message)); };
+  const run = (action) => { close(); action().catch((e) => ask(e.message, "OK")); };
   return h("div", { class: "model-dd-item" + (mine ? " running" : "") },
     h("span", { class: "model-dd-label" }, `${model.name}:${quant.quant}`),
     playButton({ state: mine ? server.state : "idle",

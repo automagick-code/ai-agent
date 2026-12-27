@@ -92,7 +92,7 @@ GROUPS = [
         _b("logins.save", "Press Save in my browser", "After a new account your browser asks whether to keep the password. The app presses Save there, so that the browser fills it in for you too. If your browser hides that question from other programs, you press it yourself.", True),
         _b("logins.fill", "A key in the password box", "On websites you keep a password for here, a small key stands in the password box when you visit them yourself. One click fills in name and password. Works without anything saved in the browser.", True),
         _n("logins.length", "Length", "For accounts the model makes for you: small and large letters, numbers and one sign. When a website wants other rules, the model says so to the app.", 16, 8, 64, "characters"),
-        _t("logins.signs", "Signs that may be in it", "\"!\" is taken nearly everywhere. Empty = only letters and numbers.", "!"),
+        _t("logins.signs", "Special signs", "Every password it makes has exactly one of these signs in it, because many websites demand one. \"!\" is taken nearly everywhere. Several here: one of them is picked. Empty = none.", "!"),
     ]),
     ("run", "Running commands", [
         _c("run.shell", "Which command window", "Windows has two languages for commands. Auto looks at how the command is written and takes the one that fits. Leave it on Auto unless something goes wrong.", "auto",

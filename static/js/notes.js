@@ -1,7 +1,8 @@
 // Notes page: the short texts that go along with every new chat. Add, change, switch on or off, delete.
 import { api, h } from "./api.js";
+import { ask } from "./dialog.js";
 
-const page = () => document.querySelector("#view-notes .page");
+const page = () => document.querySelector("#notesBox");
 const FROM = { model: "written down by the model", "old memory": "from the old memory" };
 let data = null;
 let editing = {};                              // id -> changed text of a note that is open for editing; survives a redraw too
@@ -64,7 +65,7 @@ function row(note) {
     h("label", { title: "Off = kept here, but the model does not get it" }, h("input", { type: "checkbox", checked: note.on,
       onchange: async (e) => { if (!await send({ change: { id: note.id, on: e.target.checked } })) e.target.checked = note.on; } }), note.on ? " On" : " Off"),
     where(note.project, (project) => send({ change: { id: note.id, project } })), edit,
-    h("button", { class: "link", type: "button", onclick: () => confirm("Delete this note? It cannot be put back.") && send({ remove: note.id }) }, "Delete"),
+    h("button", { class: "link", type: "button", onclick: async () => await ask("Delete this note? It cannot be put back.") && send({ remove: note.id }) }, "Delete"),
     h("span", { class: "muted" }, about)));
   if (note.id in editing) open();
   return box;

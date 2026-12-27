@@ -165,7 +165,7 @@ class Fit(ChatDesk):
         return f"{said}\n{self.s.brief()}" if said else ""
 
     def how(self, node: dict) -> str:
-        said, more = plan_cards.how(node, self.usual) if self.planner else self.usual(node), flows.adds(self.base).get(str(node.get("card") or ""), "")
+        said, more = plan_cards.how(node, self.usual) if self.planner else self.usual(node), "\n".join(filter(None, (flows.adds(self.base).get(str(node.get("card") or ""), ""), flows.for_kind(self.base, str(node.get("card") or "")))))
         return f"{said}\nThe user's own additions for this kind of step:\n{more}".strip() if more and not node.get("short") else said
 
     def much(self, node: dict) -> tuple[int, int]:

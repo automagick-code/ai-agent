@@ -52,4 +52,4 @@ def key(base, service: str) -> str:
     try:
         return secret_box.open_(row["sealed"])
     except (secret_box.SecretError, ValueError):
-        raise ValueError("Windows could not open the kept key. Set it again on the page Outside help.") from None
+        raise ValueError("Windows could not open the kept key. Set it again under General, Keys.") from None

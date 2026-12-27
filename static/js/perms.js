@@ -1,9 +1,11 @@
 // Pages "Permissions": what the model may do, what may leave the PC, copies and important files.
 import { api, h } from "./api.js";
-import { st, row, head, pills, answer, setAll, saveOld, settingRow, groups } from "./opts.js";
+import { askText } from "./dialog.js";
+import { redraw, tell, st, row, head, pills, answer, setAll, saveOld, settingRow, groups } from "./opts.js";
+import { sendRow } from "./send_out.js";
 import { trashTab } from "./tools_lists.js";
 
-const GROUPS = [["read", "Reading and searching"], ["change", "Changing files"], ["delete", "Deleting"], ["run", "Commands and programs"], ["web", "Web"], ["input", "Mouse and keyboard"]];
+const GROUPS = [["read", "Reading and searching"], ["change", "Changing files"], ["delete", "Deleting"], ["run", "Commands and programs"], ["web", "Web"]];
 const MODES = [["allow", "On"], ["ask", "Ask"], ["off", "Off"]];
 const SMART = "answers.smart";
 
@@ -32,7 +34,7 @@ export function rulesTab() {
       ...p.cells.map((c, i) => h("div", {}, answer(c, `${p.label}: ${["read", "change", "delete"][i]}`)))]).flat());
   return [head("Smart permissions", ""), smartBox(), head("Try it", ""), tryBox(), legend,
     head("Whole groups", ""), h("div", { class: "perm-card" }, GROUPS.map(([id, title]) => row(title, "", pills(MODES, st.old.permissions[id], (v) => saveOld({ permissions: { [id]: v } }))))),
-    head("What it may do", setAll(st.data.acts.map((a) => a.id))), h("div", { class: "perm-card" }, st.data.acts.map((a) => row(a.label, a.help, answer(a, a.label)))),
+    head("What it may do", setAll(st.data.acts.map((a) => a.id))), h("div", { class: "perm-card" }, st.data.acts.map((a) => a.id === "do.send" ? sendRow(a, redraw, tell) : row(a.label, a.help, answer(a, a.label)))),
     head("Files, by where they are", setAll(cells)), h("div", { class: "perm-card" }, table),
     h("p", { class: "muted small" }, "The app reads commands and the scripts they start to see what they do. That catches mistakes, not every trick."),
     head("Your opened folders", ""), folders()];
@@ -63,7 +65,7 @@ function folders() {
       if (path) saveOld({ folders: [...st.old.folders, path] });
     } catch (e) {
       if (e.message.startsWith("Folder selection was cancelled")) return;
-      const typed = prompt("Folder (full path)");     // only used when the picker is not available
+      const typed = await askText("Folder (full path)");     // only used when the picker is not available
       if (typed) saveOld({ folders: [...st.old.folders, typed] });
     }
   };

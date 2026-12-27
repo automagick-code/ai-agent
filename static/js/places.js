@@ -14,7 +14,7 @@ export function placesBox(redraw, tell) {
       p.own ? button("Remove", () => send({ drop: p.name })) : ""));
   const input = (value, hint, put) => h("input", { value, placeholder: hint, "aria-label": hint, autocomplete: "off", oninput: (e) => put(e.target.value) });
   return [h("div", { class: "page-head tools-head" }, h("h1", {}, "Where it searches"), button("Usual order", () => send({ usual: true }))),
-    h("p", { class: "muted small" }, "One after the other until one answers. One that fails rests for a while. The five free services take turns as long as you do not change the order. Your own keys for Tavily and Brave Search stand under Outside help, Keys."),
+    h("p", { class: "muted small" }, "One after the other until one answers. One that fails rests for a while. The five free services take turns as long as you do not change the order. Your own keys for Tavily and Brave Search stand under General, Keys."),
     h("div", { class: "perm-card" }, d.places.map(one)),
     h("div", { class: "perm-card pad" }, h("b", {}, "Add a place"), h("p", { class: "muted small" }, "A SearXNG: its plain address. Any other search page: its address with {q} where the words go, such as https://example.com/search?q={q}"),
       h("div", { class: "row wrap" }, input(name, "Name", (v) => { name = v; }), input(url, "https://\u2026", (v) => { url = v; }), button("Add", async () => { if (await send({ add: { name, url } })) { name = url = ""; redraw(); } }, "primary")))];

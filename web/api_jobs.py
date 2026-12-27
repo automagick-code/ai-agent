@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 
-from core import agent_web, appdb, box, flows, lessons, notes, options, planner, projects, search_chain
+from core import agent_web, appdb, box, flows, lessons, notes, options, planner, projects, search_chain, send_rules, tool_words
 
 SHAPE = {"type": "object", "additionalProperties": False, "required": ["notes"], "properties": {"notes": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["id", "say", "why"], "properties": {
     "id": {"type": "integer"}, "say": {"type": "string", "enum": ["keep", "look", "drop"]}, "why": {"type": "string"}}}}}}
@@ -86,6 +86,27 @@ def project_drop(app, req):
     return {"said": f"{p['name']} is off the list. Its folder was not touched."}
 
 
-ROUTES = {("GET", "/api/lessons"): lessons_get, ("POST", "/api/lessons"): lessons_post, ("GET", "/api/box"): box_get,
+def flow_use(app, req):
+    """{place, name}: a tool or a role follows this flow; "" = none."""
+    appdb.open_db(app.base)
+    if "place" in req["body"]:
+        flows.use(app.base, str(req["body"]["place"]), str(req["body"].get("name") or ""))
+    return {"uses": flows.uses(app.base), "names": sorted({f["name"] for f in flows.listing(app.base)}), "roles": list(flows.ROLE_KINDS)}
+
+
+def words(app, req):
+    """{name, text}: his own words for a tool."""
+    if "name" in req["body"]:
+        tool_words.put(app.base, str(req["body"]["name"]), req["body"].get("text"))
+    return {"words": tool_words.load(app.base)}
+
+
+def sends(app, req):
+    """What leaves this PC, kind by kind, and his own lines (core/send_rules.py)."""
+    return send_rules.change(app.base, req["body"]) if req["body"] else send_rules.view(app.base)
+
+
+ROUTES = {("GET", "/api/flow-use"): flow_use, ("POST", "/api/flow-use"): flow_use, ("GET", "/api/tool-words"): words, ("POST", "/api/tool-words"): words, ("GET", "/api/send-rules"): sends, ("POST", "/api/send-rules"): sends,
+          ("GET", "/api/lessons"): lessons_get, ("POST", "/api/lessons"): lessons_post, ("GET", "/api/box"): box_get,
           ("GET", "/api/flows"): flows_get, ("POST", "/api/flows"): flows_post, ("GET", "/api/search-places"): places_get, ("POST", "/api/search-places"): places_post,
           ("POST", "/api/notes/check"): check_notes, ("POST", "/api/projects/drop"): project_drop}

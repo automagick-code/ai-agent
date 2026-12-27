@@ -52,9 +52,19 @@ def own_look(app, take: bool = False) -> None:
         if found and take and self_update.store(app.base).load()["ready"] != found["version"]:
             self_update.fetch(app.base, found["version"])
         if found and found["version"] != before:
-            updates.say(app, f"{which_copy.NAME} {found['version']} is out: {' '.join(found['news'])[:300]} " + ("It is used from the next start on." if take else "Get it under the gear, General."))
+            updates.say(app, f"{which_copy.NAME} {found['version']} is out: {' '.join(found['news'])[:300]} " + ("It is used from the next start on." if take else ""))
     except (ValueError, OSError, KeyError, SyntaxError) as exc:
         self_update.store(app.base).update(looked=time.time(), said=f"Could not look for a new version: {str(exc)[:200]}")
+
+
+def own_get(app, version: str) -> None:
+    """In the background, so that the page can say how far it is. The page restarts the app when it is there."""
+    try:
+        self_update.fetch(app.base, version)
+    except (ValueError, OSError, KeyError, SyntaxError) as exc:
+        self_update.store(app.base).update(said=f"{version} could not be fetched: {str(exc)[:300]}")
+    finally:
+        _now["text"] = ""
 
 
 def first(app) -> None:
@@ -86,12 +96,7 @@ def status(app, req):
         rows.append({"id": p["id"], "name": p["name"], "now": p["tag"], "newest": new["tag"] if new else "", "date": new["date"] if new else "", "mb": sum(f["size"] for f in new["files"]) // 1_000_000 if new else 0,
                      "newer": bool(new and updates.newer(new, p)), "open": bool(updates.open_(d, p)), "alone": updates.alone(d, p), "ready": (d["ready"].get(p["id"]) or {}).get("tag", ""),
                      "bad": d["bad"].get(p["id"], {}).get(new["tag"], "") if new else "", "error": d["error"].get(p["id"], ""), "back": back["tag"] if back else ""})
-    return {"parts": rows, "shown": updates.shown(app), "looked": d["looked"], "text": _now["text"], "own": self_update.view(app.base)}
-
-
-def news(app, req):
-    """For the line on the page: small, it is asked for all the time."""
-    return {"news": [n for n in updates.store(app).load()["news"] if not n["seen"]][-3:]}
+    return {"parts": rows, "news": [n for n in d["news"] if not n["seen"]][-6:], "shown": updates.shown(app), "looked": d["looked"], "text": _now["text"], "own": self_update.view(app.base)}
 
 
 def post(app, req):
@@ -104,7 +109,10 @@ def post(app, req):
             found = self_update.store(app.base).load()["found"]
             if not found:
                 raise ValueError("There is no newer version.")
-            self_update.fetch(app.base, found["version"])
+            if _now["text"]:
+                raise ValueError("Another download is running. Please try again in a moment.")
+            _now["text"] = f"Getting {found['version']}"
+            threading.Thread(target=own_get, args=(app, found["version"]), daemon=True).start()
         elif own == "back":
             self_update.go_back(app.base)
         elif isinstance(own, dict):
@@ -130,4 +138,4 @@ def post(app, req):
     return status(app, req)
 
 
-ROUTES = {("GET", "/api/updates"): status, ("POST", "/api/updates"): post, ("GET", "/api/updates/news"): news}
+ROUTES = {("GET", "/api/updates"): status, ("POST", "/api/updates"): post}

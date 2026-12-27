@@ -3,9 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from agent_memory import db
-
-from . import home
+from . import db, home
 
 
 def file(base: Path) -> Path:
@@ -13,7 +11,7 @@ def file(base: Path) -> Path:
 
 
 def open_db(base: Path) -> None:
-    """Everything that uses agent_memory.db works on this app's database from here on."""
+    """Everything that uses core/db.py works on this app's database from here on."""
     path = file(base)
     path.parent.mkdir(parents=True, exist_ok=True)
     db.set_path(str(path))

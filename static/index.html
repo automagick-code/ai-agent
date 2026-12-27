@@ -144,8 +144,6 @@
 
     <section id="view-engine" class="view hidden scroll">
       <div class="page">
-        <h1>Speed test</h1>
-        <div id="speedBox"></div>
         <h1>The program that runs the models</h1>
         <div id="buildsBox"></div>
         <h1>Where things are</h1>
@@ -186,16 +184,19 @@
             <textarea id="msCustom" rows="1" aria-label="Extra arguments" placeholder="Type extra arguments here"></textarea>
           </div>
           <button id="msPage" class="btn small" type="button" title="Reads the model's own web pages and shows the settings written there; you tick what you want">Find settings on the model's page</button>
-          <button id="msSpeed" class="btn small hidden" type="button" title="What the speed test on the App page found for this model on this PC">Use the fastest settings from the speed test</button>
+          <button id="msSpeed" class="btn small hidden" type="button" title="What the speed test below found for this model on this PC">Use the fastest settings from the speed test</button>
           <div id="msEngine" class="row small"></div>
           <div id="msRows"></div>
+          <details id="msTest" class="ms-extra"><summary>Speed test: the fastest settings for this PC</summary><div id="speedBox"></div></details>
+          <details id="msGood" class="ms-extra"><summary>What each model is good at</summary><div id="goodBox"></div></details>
         </div>
       </div>
     </section>
 
     <section id="view-chat-settings" class="view hidden scroll">
       <div class="page wide-page">
-        <p class="muted small">A role is the instruction text the model gets at the start of every message. Switch roles here or on the Chat screen. Folders and your notes are added after it (see Preview).</p>
+        <h1>Role</h1>
+        <p class="muted small">The instruction text at the start of every chat. Switch it here or on the Chat screen. Your folders and the notes below are added after it (see Preview).</p>
         <div class="row"><select id="promptRole" class="role-select"></select>
           <input id="roleNew" class="role-new" placeholder="…or type a new role name"><button id="roleMake" class="btn small" type="button">New</button></div>
         <textarea id="promptText" class="prompt-box" rows="16"></textarea>
@@ -208,13 +209,11 @@
         </div>
         <pre id="previewText" class="hidden"></pre>
         <p class="muted small">Variables you can use: {folders} {start} {project}</p>
+        <h1>Notes</h1>
+        <div id="notesBox"></div>
         <div id="longChats"></div>
       </div>
     </section>
-
-    <section id="view-notes" class="view hidden scroll"><div class="page"></div></section>
-
-    <section id="view-outside" class="view hidden scroll"><div class="page"></div></section>
 
     <section id="view-tools" class="view hidden scroll">
       <div class="page">

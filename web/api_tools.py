@@ -80,7 +80,8 @@ def card_get(app, req):
     row = cards.get(int(req["query"].get("id") or 0))
     if not row:
         raise ValueError("There is no such card.")
-    return dict(row, versions=cards.versions(row["id"]))
+    file = recipes.home(app.base) / str(row["card"].get("file") or "")
+    return dict(row, versions=cards.versions(row["id"]), code=file.read_text(encoding="utf-8", errors="replace") if row["card"].get("file") and file.is_file() else None)
 
 
 def card_post(app, req):
@@ -103,7 +104,13 @@ def card_post(app, req):
         return {"said": "Removed."}
     if body.get("op") == "one":                       # one correction, rule or example of it
         return {"said": learn.change(id_, str(body.get("part") or ""), int(body.get("at") or 0), str(body.get("was") or ""), None if body.get("now") is None else str(body["now"]))}
-    return {"said": f"Saved as version {cards.edit(id_, body.get('card'))['version']}."}
+    card = body.get("card")
+    if isinstance(card, dict) and isinstance(body.get("code"), str) and card.get("file"):      # he changed the script itself
+        row = cards.get(id_)
+        old = recipes.home(app.base) / card["file"]
+        if row and (not old.is_file() or old.read_text(encoding="utf-8", errors="replace") != body["code"]):
+            card = dict(card, file=recipes.write_script(app.base, row["name"], body["code"].replace("\r\n", "\n")))
+    return {"said": f"Saved as version {cards.edit(id_, card)['version']}."}
 
 
 def card_add(app, req):

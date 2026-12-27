@@ -13,7 +13,7 @@ from .policy import NotRun
 OPS = ("open", "here", "read", "click", "fill", "details", "password", "new_password", "back", "close")
 PART = 9000                                           # characters of a page in one answer
 OWN = "a page of this job"                            # stands for the website's name
-OFF = "Working in the browser is switched off. Say what you need it for and that the user can switch it on under Browser, programs. Reading (web_fetch, also with the path of a page you made yourself) and searching (web_search) work without it."
+OFF = "Working in the browser is switched off. Say what you need it for and that the user can switch it on under Computer use, Browser. Reading (web_fetch, also with the path of a page you made yourself) and searching (web_search) work without it."
 WALL = "This page also asks whether a human is there. Go on with everything else. Only when it keeps you from going on: ask the user to press it in that tab (it is marked for him), then read the page again."
 _tabs: dict[tuple, his_tab.Tab] = {}
 _opens: dict[tuple, tuple] = {}                       # chat -> the step that was looked at last
@@ -132,7 +132,7 @@ def _run(access, args: dict) -> str:
     if op == "fill":
         shown = tab.fill(n, str(args.get("text") or ""))
         if tab.what and host != OWN and my_details.way(access.base) != "off":
-            my_details.typed(access.base, tab.what, shown, host)
+            my_details.typed(access.base, tab.what, shown, host, "model")
         return f"Filled in number {n}. It holds now: {shown[:300]!r}." if shown else f"Filled in number {n}."
     if passed[4]:
         my_details.decide(access.base, host, "yes")

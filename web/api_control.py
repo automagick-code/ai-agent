@@ -5,7 +5,7 @@ import json
 import logging
 import threading
 
-from core import guard, steer, which_copy
+from core import guard, steer, turns, which_copy
 from . import api
 
 log = logging.getLogger("web")
@@ -24,7 +24,9 @@ def _keep(app):
 
 
 def restart(app, req):
-    """Close the app and start it again (new code is picked up). The same model comes back."""
+    """Close the app and start it again (new code is picked up). The same model comes back. {ask: true}: when a chat is at work it is only said, nothing is stopped."""
+    if (req.get("body") or {}).get("ask") is True and (busy := len(turns.line())):
+        return {"busy": busy}
     status = app.server.status()
     if status["state"] != "idle" and not status.get("borrowed"):
         _keep(app).parent.mkdir(parents=True, exist_ok=True)

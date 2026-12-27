@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-from agent_memory import db
+from core import db
 from core import approvals, stack, steer
 from tasks import everyday, input_try, playroom
 from tasks.playroom import out_of, read, tests_pass

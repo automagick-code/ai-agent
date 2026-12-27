@@ -1,5 +1,6 @@
 // Tools page, tab "MCP": servers from other people, each one a pack of tools (core/mcp, web/api_mcp.py).
 import { api, h } from "./api.js";
+import { ask } from "./dialog.js";
 import { openCard, addForm } from "./tools_card.js";
 
 let st = null, timer = null, busy = false;
@@ -14,7 +15,7 @@ export function mcpTab(redraw, tell, pills) {
     busy = true;
     try {
       let out = await api(path, body);
-      if (out.ask) out = confirm(out.ask) ? await api(path, { ...body, replace: true }) : { ...out, said: "Nothing was changed." };
+      if (out.ask) out = await ask(out.ask) ? await api(path, { ...body, replace: true }) : { ...out, said: "Nothing was changed." };
       st = out; busy = false; tell(out.said || "");
       return true;
     } catch (e) { busy = false; tell(e.message, true); return false; }
@@ -86,8 +87,8 @@ function serverCard(s, tools) {
     s.on ? h("div", { class: "row" },
       ["running", "starting"].includes(s.state) ? [button("Stop", "stop"), button("Restart", "restart")] : button("Start", "start", true),
       h("button", { type: "button", class: "btn small", onclick: () => showLog(s.name, tools.tell) }, "Log"),
-      h("button", { type: "button", class: "btn small", onclick: () => confirm(`Remove ${s.name} and the cards of its tools?`) && act("remove") }, "Remove"),
-      s.tools.length ? all : "") : h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: () => confirm(`Remove ${s.name} and the cards of its tools?`) && act("remove") }, "Remove")),
+      h("button", { type: "button", class: "btn small", onclick: async () => await ask(`Remove ${s.name} and the cards of its tools?`) && act("remove") }, "Remove"),
+      s.tools.length ? all : "") : h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: async () => await ask(`Remove ${s.name} and the cards of its tools?`) && act("remove") }, "Remove")),
     more(s.name + "/tools", `Tools (${s.tools.length})`, () => s.tools.length ? s.tools.map((t) => toolRow(t, tools)) : h("p", { class: "muted small" }, "None known yet. Press Start.")),
     more(s.name + "/set", "Settings (time limits, keys, folders)", () => settings(s, tools)),
     s.tools.length ? more(s.name + "/add", "Add a rule, example, automatic fix or time limit to a card", () => addForm(s.tools, async (body) => {

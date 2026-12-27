@@ -22,8 +22,9 @@ def check_edits(settings: dict) -> bool:
 
 
 def default_folder(base: Path) -> Path:
-    """The project that holds this app, so "ai agent" works without being told."""
-    return base if (base / "AGENTS.md").is_file() else Path.home() / "AgentWork"
+    """The project that holds this app, so "ai agent" works without being told. A copy to use, not to build on: his folder for projects (before 12-27: AgentWork in his user folder)."""
+    base = Path(base)
+    return base if (base / "AGENTS.md").is_file() else home.work(base) or base / "Projects"
 
 
 class Access:

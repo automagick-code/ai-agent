@@ -1,5 +1,6 @@
 // Page "Lessons" (core/lessons.py): what the model learned, in words. Its proposals stand on top until he says keep or no. And what is missing for the closed box (core/box.py).
 import { api, h } from "./api.js";
+import { ask } from "./dialog.js";
 
 let d = null, draft = null, box = null;
 export const forgetLessons = () => { d = null; box = null; };
@@ -18,7 +19,7 @@ export function lessonsTab(redraw, tell, settings) {
     h("div", { class: "muted small" }, `Counts for: ${r.when}. From ${r.by}, ${new Date(r.at * 1000).toLocaleDateString()}.` + (r.used ? ` Went along ${r.used} times.` : r.waits ? "" : " Not used yet.")),
     r.weak ? h("div", { class: "warn small" }, `It does not seem to help: in ${r.wrong} of ${r.used} jobs things went wrong all the same. Change it or remove it.`) : r.idle ? h("div", { class: "muted small" }, "Not used for two months. It can go.") : ""),
   h("span", { class: "answer-wrap" }, r.waits ? button("Keep", () => send({ id: r.id, keep: true }), "primary") : h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: r.on, onchange: (e) => send({ id: r.id, on: e.target.checked }) }), h("span", {}, "On")),
-    button("Change", () => { draft = { id: r.id, topic: r.topic, when: r.when, text: r.text }; redraw(); }), button(r.waits ? "No" : "Remove", () => (r.waits || confirm(`Remove "${r.topic}"?`)) && send({ id: r.id, drop: true }))));
+    button("Change", () => { draft = { id: r.id, topic: r.topic, when: r.when, text: r.text }; redraw(); }), button(r.waits ? "No" : "Remove", async () => (r.waits || await ask(`Remove "${r.topic}"?`)) && send({ id: r.id, drop: true }))));
   const waits = d.rows.filter((r) => r.waits), kept = d.rows.filter((r) => !r.waits);
   return [...settings, ...(waits.length ? [h("h1", {}, `Shall it keep this? (${waits.length})`), h("div", { class: "perm-card" }, waits.map(one))] : []),
     h("div", { class: "page-head tools-head" }, h("h1", {}, `Lessons (${kept.length})`), draft ? "" : button("Write one", () => { draft = { topic: "", when: "", text: "" }; redraw(); })),

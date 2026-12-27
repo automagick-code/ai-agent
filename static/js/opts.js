@@ -2,8 +2,9 @@
 import { api, h } from "./api.js";
 
 export const st = { data: null, old: null, said: "", bad: false };
-let redraw = () => {};
-export const onDraw = (fn) => { redraw = fn; };
+let drawn = () => {};
+export const onDraw = (fn) => { drawn = fn; };
+export const redraw = () => drawn();
 export const tell = (text, wrong = false) => { st.said = text; st.bad = wrong; redraw(); };
 export async function load() {
   try { [st.data, st.old] = await Promise.all([api("/api/tools"), api("/api/agent/options")]); st.said = ""; st.bad = false; } catch (e) { st.said = e.message; st.bad = true; }

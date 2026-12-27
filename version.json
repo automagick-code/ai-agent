@@ -1,15 +1,12 @@
 {
- "version": "0.8.0",
+ "version": "0.9.0",
  "news": [
-  "Lessons (Chat): say \"learn this\" and the model writes down what went wrong and what works. After a job with several faults it looks back by itself and proposes a lesson; you press Keep or No.",
-  "Which for what (Models): choose a model for each kind of work, or let the tests decide. Changing by itself is off until you switch it on.",
-  "Closed box (Tools, Commands): risky commands in a fresh Linux or Windows that is thrown away afterwards. Off until you switch it on; the page says what your PC still needs for it.",
-  "The settings have one menu at the left and no tabs on top. Each group opens its pages below it, each page says what it is for.",
-  "Job flows (Jobs): your own long instructions with a name, started from the page, by name in a chat, or by a timer. You can also add your own words to how the app does coding, writing and so on.",
-  "Web search (Tools): the places it searches, in your order; switch them off, add your own.",
-  "Passwords (Browser): show, copy, change. After a new account the app presses Save in your browser's question, and a small key in the password box fills your login in when you click it. Load the extension anew once.",
-  "Forms (Browser): asked website by website.",
-  "Contacts: your own instructions can be long and can name job flows and tools.",
-  "Storage shows the last count at once, and finds chats that look like tests. Notes: the model says which ones may be out of date. Projects can be taken off the list."
+  "Updating: \"Install\" downloads, shows how far it is, and restarts by itself. No red line, no grey box from the browser, no line on top that waits for OK.",
+  "The menu is shorter and nothing stands twice. Chat has Prompt (role and notes) and Roles: which model and which job flow for each kind of work, and who is asked for help. The browser with its forms, passwords and programs is now Computer use.",
+  "Job flows can be used by a tool, by the web search, by a kind of work and by a contact.",
+  "Tools: \"Open\" shows and changes what is on a tool's cards, your own words for it, and the script of tools the agent made.",
+  "Send out opens: each kind of sending with its own answer, and lines of your own.",
+  "Forms: choose for each website what it gets, field by field.",
+  "Projects are folded at first. The old folder AgentWork is not used any more."
  ]
 }

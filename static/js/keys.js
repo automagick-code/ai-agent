@@ -1,5 +1,6 @@
 // Page "Keys": every key in one place (web/api_outside.py; the search services: core/options.py).
 import { api, h } from "./api.js";
+import { ask } from "./dialog.js";
 import { st, load, onDraw, groups, head } from "./opts.js";
 
 let page = null, data = null, said = "", bad = false;
@@ -14,8 +15,8 @@ function service(s) {
   const keep = () => { const key = box.value; box.value = ""; if (key.trim()) send({ op: "key", service: s.id, key }); };
   box.onkeydown = (e) => { if (e.key === "Enter") keep(); };
   const state = s.key ? `Key is set${s.last4 ? `, ends in ${s.last4}` : ""}. ` : s.local ? "No key needed for this address. " : "No key. ";
-  return row(s.name, state + (ABOUT[s.id] || s.url), box, button("Keep key", keep), s.key ? button("Remove key", () => confirm(`Remove the key for ${s.name}?`) && send({ op: "key", service: s.id, key: "" })) : "",
-    toggle(s.on, "On", { op: "service", service: s.id }), s.own ? button("Remove", () => confirm(`Remove ${s.name} and its key?`) && send({ op: "drop", service: s.id })) : "");
+  return row(s.name, state + (ABOUT[s.id] || s.url), box, button("Keep key", keep), s.key ? button("Remove key", async () => await ask(`Remove the key for ${s.name}?`) && send({ op: "key", service: s.id, key: "" })) : "",
+    toggle(s.on, "On", { op: "service", service: s.id }), s.own ? button("Remove", async () => await ask(`Remove ${s.name} and its key?`) && send({ op: "drop", service: s.id })) : "");
 }
 
 function addOwn() {

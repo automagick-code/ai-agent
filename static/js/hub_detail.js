@@ -1,5 +1,6 @@
 // Model Hub right side: model card, the quant list (load or download) and download progress.
 import { api, h, $ } from "./api.js";
+import { ask } from "./dialog.js";
 import { render } from "./md.js";
 import { playButton, loadQuant, stopModel } from "./playbtn.js";
 import * as live from "./hub_view.js";
@@ -120,7 +121,7 @@ async function remove(m) {
   message("");
   try {
     const plan = await api("/api/models/delete", { model: m.id, dry: true });
-    if (!confirm(`Delete ${m.name}?\n\nThis removes ${plan.what}, ${plan.gb} GB, from disk. It can't be undone.`)) return;
+    if (!await ask(`Delete ${m.name}?\n\nThis removes ${plan.what}, ${plan.gb} GB, from disk. It can't be undone.`)) return;
     await api("/api/models/delete", { model: m.id });
     current = "";
     live.close();

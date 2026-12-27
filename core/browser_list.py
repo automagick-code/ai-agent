@@ -60,7 +60,7 @@ def look(base, home=None, most: float = 86400) -> dict:
         try:
             before = {(r["what"], r["value"].lower()) for r in my_details.rows(base)}
             for what, value, when in sorted(read(file), key=lambda r: r[2])[-300:]:
-                if (what, " ".join(value.split())[:120].lower()) not in before and my_details.remember(base, what, value, "", when):
+                if (what, " ".join(value.split())[:120].lower()) not in before and my_details.remember(base, what, value, "", when, "browser"):
                     found += 1
         except (OSError, sqlite3.Error, ValueError) as exc:
             said.append(f"{name} did not let its list be read ({type(exc).__name__}). Close {name}, then look again.")

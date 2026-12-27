@@ -1,5 +1,6 @@
 // Page "Passwords": what the app keeps for websites and programs (core/logins.py, web/api_logins.py). See, change, copy, remove.
 import { api, h } from "./api.js";
+import { ask } from "./dialog.js";
 import { load, onDraw, groups, st } from "./opts.js";
 
 let page = null, d = null, said = "", bad = false, open = "", shown = {};
@@ -19,7 +20,7 @@ function one(r) {
   return h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, r.name), r.user ? ` \u00b7 ${r.user}` : "", shown[r.id] ? h("div", {}, h("code", { class: "secret" }, shown[r.id])) : "",
     h("div", { class: "muted small" }, (r.own ? "Made up by the app" : "Put in by you") + `, ${day(r.made)}.` + (r.used ? ` Last used ${day(r.used)}.` : ""))),
   h("span", { class: "answer-wrap" }, r.name.includes(".") ? "" : h("label", { class: "voice-model", title: "On: a box comes in the chat each time before it is typed." }, h("input", { type: "checkbox", checked: r.ask !== false, onchange: (e) => send({ ask: r.id, on: e.target.checked }) }), h("span", {}, "Ask me")),
-    shown[r.id] ? button("Hide", () => { shown = {}; draw(); }) : button("Show", () => send({ show: r.id })), button("Copy", () => send({ copy: r.id })), button("Change", () => { open = r.id; shown = {}; draw(); }), button("Remove", () => confirm(`Remove the password for ${r.name}? It can not be brought back.`) && send({ remove: r.id }))));
+    shown[r.id] ? button("Hide", () => { shown = {}; draw(); }) : button("Show", () => send({ show: r.id })), button("Copy", () => send({ copy: r.id })), button("Change", () => { open = r.id; shown = {}; draw(); }), button("Remove", async () => await ask(`Remove the password for ${r.name}? It can not be brought back.`) && send({ remove: r.id }))));
 }
 
 export async function showPasswords(where) {

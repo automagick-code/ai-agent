@@ -1,6 +1,5 @@
 // Page shell: navigation, status bar, heartbeat. Each view module exports init/onShow/onState.
 import { start as startLook } from "./look.js";
-import * as notes from "./notes.js";
 import { api, beaconClosed, fmt, h, $ } from "./api.js";
 import * as models from "./models.js";
 import * as chat from "./chat.js";
@@ -8,14 +7,14 @@ import * as settings from "./settings.js";
 import * as modelSettings from "./model_settings.js";
 import * as chatSettings from "./chat_settings.js";
 import * as tools from "./tools.js";
-import * as outside from "./outside.js";
 import * as apiPage from "./api_page.js";
 import * as bars from "./bars.js";
-import { startLine } from "./updates.js";
+import { ask } from "./dialog.js";
+import { now as restarting, restart } from "./restart.js";
 import * as nav from "./nav.js";
 import { look, engine, keys, best, passwords } from "./pages.js";
 
-const views = { chat, models, settings, look, engine, keys, best, passwords, "model-settings": modelSettings, "chat-settings": chatSettings, tools, notes, outside };
+const views = { chat, models, settings, look, engine, keys, best, passwords, "model-settings": modelSettings, "chat-settings": chatSettings, tools };
 let state = null;
 let lastSettings = ["settings"]; // where the gear goes back to
 let currentViewName = null;
@@ -38,13 +37,12 @@ export function showView(name, sub) {
   views[name].onShow?.(state, sub);
 }
 
-let restarting = false;
 function paintTop(st) {
   const s = st.server;
-  if (restarting) return;
+  if (restarting.on) return;
   $("statusMsg").classList.toggle("hidden", (currentViewName || "chat") === "chat");   // settings pages only
   $("statusMsg").textContent = s.state === "ready" ? (s.message.includes(" · ") ? s.message : "")
-    : s.state === "idle" ? (st.server_found ? "" : "llama-server not found. Set it under the gear: Models, Speed and versions.") : s.message;
+    : s.state === "idle" ? (st.server_found ? "" : "llama-server not found. Set it under the gear: Models, Engine and folders.") : s.message;
 }
 
 let misses = 0; // one slow or dropped check is not a stopped app
@@ -57,6 +55,7 @@ async function poll() {
     misses = 0;
     $("offline").classList.add("hidden");
   } catch {
+    if (restarting.on) return;
     if (++misses >= 5) {
       $("offline").classList.remove("hidden");
       // 12-20: after a restart from the bench inbox the app is back with a new token; this window kept the old one and said "stopped".
@@ -69,25 +68,10 @@ async function poll() {
 let quitting = false; // the user stopped it: do not follow a new copy
 
 async function quit() {
-  if (!confirm("Stop the model and close the app?")) return;
+  if (!await ask("Stop the model and close the app?", "Close it")) return;
   quitting = true;
   await api("/api/quit", {}).catch(() => {});
   $("offline").classList.remove("hidden");
-}
-
-async function restart() {
-  if (!confirm("Restart the app? The model will reload.")) return;
-  await api("/api/restart", {}).catch(() => {});
-  restarting = true;
-  $("statusMsg").classList.remove("hidden");
-  $("statusMsg").textContent = "Restarting…";
-  const wait = () => new Promise((done) => setTimeout(done, 1000));
-  await wait(); await wait();
-  for (let i = 0; i < 60; i++) {
-    try { if ((await fetch("/", { cache: "no-store" })).ok) return location.reload(); } catch { /* not up yet */ }
-    await wait();
-  }
-  $("statusMsg").textContent = "If no new window opened, start the app again.";
 }
 
 bars.init();
@@ -105,7 +89,6 @@ async function hardware() {
 hardware();
 setInterval(hardware, 3000);
 apiPage.init();
-startLine();
 document.querySelectorAll(".nav-item[data-view]").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
 // Apply saved zoom on first load.
 const saved = api("/api/settings");
@@ -114,7 +97,7 @@ startLook(saved).catch(() => {});
 $("newChat").onclick = () => { showView("chat"); chat.newChat(); };
 $("gearBtn").onclick = () => $("sideChat").classList.contains("hidden") ? showView("chat") : showView(...lastSettings);
 $("quitBtn").onclick = quit;
-$("restartBtn").onclick = restart;
+$("restartBtn").onclick = () => restart();
 window.addEventListener("pagehide", beaconClosed);
 setInterval(() => api("/api/ping").catch(() => {}), 4000);
 setInterval(poll, 1000);

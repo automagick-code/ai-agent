@@ -1,5 +1,5 @@
 """What does this button do? The app reads its words and what stands around it. Paying, sending, posting, an account, terms, deleting: for each of them HE sets
-what is enough (Browser, programs, settings browser.pay ... browser.confirm): a box, his words in the chat, or nothing (his word, 12-26 18:47). When the app can not tell what a button does it counts as "confirm"."""
+what is enough (Computer use, Browser, settings browser.pay ... browser.confirm): a box, his words in the chat, or nothing (his word, 12-26 18:47). When the app can not tell what a button does it counts as "confirm"."""
 from __future__ import annotations
 
 import re

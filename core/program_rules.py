@@ -1,4 +1,4 @@
-"""His list of programs for mouse and keyboard (page Browser, programs): allow (no box), ask (a box in each reply), never. A program that is not on it follows the switch "Mouse and keyboard" under Permissions.
+"""His list of programs for mouse and keyboard (page Computer use, Browser): allow (no box), ask (a box in each reply), never. A program that is not on it follows the switch "Mouse and keyboard" under Permissions.
 It is known by its file (notepad.exe), not by what its window says. Kept in config/program_rules.json; the model can not change it."""
 from __future__ import annotations
 

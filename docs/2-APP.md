@@ -28,7 +28,6 @@ A Windows app in Python (standard library only) with its own web page. It starts
 | `tests` | Tests without a model |
 | `config` | This PC's data: settings, chats, database, notes, timers. Not in git |
 | `logs` | Logs and test results. Not in git |
-| `agent_memory` | The small database layer (`db.py`) |
 | `version.json`, `start.py` | the number of this version; puts a new one in place |
 | `runtime` | The llama.cpp versions, side by side |
 | `python3152` | The app's own Python |
@@ -85,8 +84,9 @@ NOT tried with a real voice and real loudspeakers yet: only he can.
 `core/say.py` (what there is, getting it, one voice loaded), `core/speaker.py` (a process of its own that talks to sherpa-onnx 1.13.5 through its C library; the layout of its settings belongs to that version, so the version is fixed), `static/js/voices.js` (page), `aloud.js` (a voice is "own:kokoro:1" or a name of Windows; the next sentence is made while one is read; when it breaks, the voice of Windows takes over and says so). Kokoro: about half as long as it takes to say it, on 2 cores. Tried with real voices on Linux; NOT on Windows yet, his click on "Get it" is the first time.
 All pages of the settings share `opts.js`: a page has to call `onDraw` when it is shown, else another page gets the word.
 
-## The menu without tabs (0.7.0, his word 12-26 22:53)
-`static/js/nav.js`: one list of groups at the left; the open group shows its pages below its name; every page has its name and one line on top. General, Models, Chat (Roles, Voice, Notes), Jobs (Job flows, Planning, Research, Timed jobs, Projects), Permissions, Browser (Your browser, Forms, Passwords, Other programs), Tools (Tools, Web search, Commands, MCP servers), Outside help (Contacts, Helper and architect, Keys, What was sent). No tabs on top, never again two levels.
+## The menu (0.7.0 without tabs on top; sorted anew in 0.9.0, his word 12-27 00:58)
+`static/js/nav.js`: one list of groups at the left; the open group shows its pages below its name; every page has its name and one line on top. General (Updates and start, Appearance, Keys), Models (Model settings with the speed test and "what each model is good at" at the bottom, Model library, Engine and folders), Chat (Prompt = role text + notes, Roles = model and job flow for each kind of work + helper, architect, contacts, what was sent; Voice), Jobs (Job flows, Planning, Research, Timed jobs, Projects), Permissions (What it may do, Copies and trash, Waiting for you), Computer use (Browser with forms, Passwords, Programs), Tools (Tools, Lessons, Web search, Commands, MCP servers). His rule: the same thing never stands in two places.
+- Questions stand in the app's own box (`static/js/dialog.js`), never in the browser's. A restart he wants shows a quiet panel (`restart.js`) and asks only when a chat is at work. "Install" fetches the new version, says how many MB, and restarts by itself. News about versions stand only on the page Updates.
 - Job flows (`core/flows.py`, `web/api_jobs.py`): his long instructions with a name, the same files as the planner's workflows; "do the flow NAME", a timer or a contact's instructions can use one. His additions to each kind of step: `config/flow_adds.json`.
 - Storage stands there at once from last time (`config/storage_sizes.json`) and is counted anew behind it once a day or when the window opens. Windows keeps no sizes of folders. Chats: filter by title, "Choose what looks like a test".
 - Notes: "Which ones are out of date?" lets the model mark them keep / look / drop; it changes nothing. Projects: "Take off the list"; folder and chats stay.

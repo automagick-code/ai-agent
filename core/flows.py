@@ -56,12 +56,14 @@ def save(base, name: str, text: str, was: str = "") -> None:
     temp.replace(file)
     if was and was != file.stem:
         _file(base, was).unlink(missing_ok=True)
+        _renamed(base, was, file.stem)
 
 
 def remove(base, name: str) -> None:
     file = _file(base, name)
     if file.is_file():
         trash.put(base, file)
+        _renamed(base, file.stem, "")
 
 
 def named(base, message: str) -> list[dict]:
@@ -84,6 +86,64 @@ def under(base, message: str) -> str:
     except OSError:
         return ""
     return "".join(f" He means the job flow \"{f['name']}\": read the file {f['path']} first and follow it, one step after the other, as it stands there." for f in hits)
+
+
+# ---------- what a flow is used for (his word 12-27 00:58: in a tool, a search, a role, a contact) ----------
+ROLE_KINDS = {"coding": ("coding",), "writing": ("write",), "data": ("run", "look")}      # a role of the page Roles -> the planner's kinds of steps
+SHORT = 1500                                          # up to here the flow itself stands in the prompt, longer ones are read from their file
+
+
+def _uses(base) -> Path:
+    return Path(base) / "config" / "flow_use.json"
+
+
+def uses(base) -> dict:
+    """{place: name of a flow}; place: tool:NAME, role:ID"""
+    try:
+        return {str(k): str(v) for k, v in json.loads(_uses(base).read_text(encoding="utf-8")).items() if v}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def use(base, place: str, name: str) -> None:
+    """name "" = none."""
+    if not re.fullmatch(r"tool:[\w.-]{1,80}|role:(?:" + "|".join(ROLE_KINDS) + ")", str(place)):
+        raise ValueError("A flow can not be put there.")
+    if name and name not in {f["name"] for f in _every(base)}:
+        raise ValueError("There is no flow with this name.")
+    now = {**uses(base), place: name}
+    file = _uses(base)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    temp = file.with_suffix(".tmp")
+    temp.write_text(json.dumps({k: v for k, v in now.items() if v}, ensure_ascii=False, indent=1), encoding="utf-8")
+    temp.replace(file)
+
+
+def _renamed(base, was: str, name: str) -> None:
+    for place, now in uses(base).items():
+        if now == was:
+            use(base, place, name)
+
+
+def text(base, name: str) -> str:
+    """The flow as the model gets it, "" = it is gone."""
+    f = next((f for f in _every(base) if f["name"] == name), None)
+    try:
+        body = Path(f["path"]).read_text(encoding="utf-8", errors="replace").strip() if f else ""
+    except OSError:
+        body = ""
+    if not body:
+        return ""
+    return f"The user's job flow \"{name}\" for this, follow it: " + (body if len(body) <= SHORT else f"it stands in {f['path']}, read that file first.")
+
+
+def way_for(base, place: str) -> str:
+    name = uses(base).get(place)
+    return text(base, name) if name else ""
+
+
+def for_kind(base, card: str) -> str:
+    return "\n".join(filter(None, (way_for(base, f"role:{role}") for role, kinds in ROLE_KINDS.items() if card in kinds)))
 
 
 # ---------- his additions to the kinds of steps ----------

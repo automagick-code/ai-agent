@@ -1,5 +1,6 @@
 // Three tabs of the Tools page: what waits for you, what was deleted, and what is known about each project.
 import { api, h, local } from "./api.js";
+import { ask } from "./dialog.js";
 
 const when = (seconds) => new Date(seconds * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const size = (n) => n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : n > 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.ceil(n / 1e3) + " KB";
@@ -34,6 +35,7 @@ export function trashTab(tell) {
   return [box];
 }
 
+const opened = new Set();                              // the projects he has unfolded; all are folded at first (12-27)
 export function projectTab(tell) {
   const box = h("div", {}, h("p", { class: "muted small" }, "Loading…"));
   const draw = (data) => box.replaceChildren(
@@ -46,10 +48,10 @@ export function projectTab(tell) {
         state.textContent = busy;
         try { draw(await api("/api/sheets", { id: p.id, ...body })); } catch (e) { state.textContent = e.message; }
       };
-      return h("div", { class: "perm-card" }, h("div", { class: "row" }, h("b", {}, p.name), h("span", { class: "muted small" }, p.folder || "no folder yet")), text,
+      return h("details", { class: "perm-card", open: opened.has(p.id), ontoggle: (e) => { if (e.target.open) opened.add(p.id); else opened.delete(p.id); } }, h("summary", {}, h("b", {}, p.name), h("span", { class: "muted small" }, `  ${p.folder || "no folder yet"}${p.text ? p.stale ? " · may be out of date" : "" : " · no sheet yet"}`)), text,
         h("div", { class: "row" }, h("button", { type: "button", class: "btn primary small", onclick: () => send({ text: text.value }, "Saving…") }, "Save"),
-          p.folder ? h("button", { type: "button", class: "btn small", onclick: () => (!p.by_hand || confirm("This replaces your own text. Go on?")) && send({}, "The model is reading the project. This can take a minute…") }, p.text ? "Make it again" : "Make it now") : "",
-          h("button", { type: "button", class: "btn small", onclick: async () => { if (!confirm(`Take ${p.name} off the list? Its folder and its chats stay.`)) return; try { const { said } = await api("/api/projects/drop", { id: p.id }); draw(await api("/api/sheets")); tell(said); } catch (e) { state.textContent = e.message; } } }, "Take off the list"), state));
+          p.folder ? h("button", { type: "button", class: "btn small", onclick: async () => (!p.by_hand || await ask("This replaces your own text. Go on?")) && send({}, "The model is reading the project. This can take a minute…") }, p.text ? "Make it again" : "Make it now") : "",
+          h("button", { type: "button", class: "btn small", onclick: async () => { if (!await ask(`Take ${p.name} off the list? Its folder and its chats stay.`)) return; try { const { said } = await api("/api/projects/drop", { id: p.id }); draw(await api("/api/sheets")); tell(said); } catch (e) { state.textContent = e.message; } } }, "Take off the list"), state));
     }), data.projects.length ? "" : h("div", { class: "muted small" }, "No projects yet."));
   api("/api/sheets").then(draw).catch((e) => tell(e.message, true));
   return [box];

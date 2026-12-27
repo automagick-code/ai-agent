@@ -1,5 +1,6 @@
 // Tools page, tab "Timers": what the app does later, or again and again (core/timers.py reckons the times and starts it).
 import { api, h } from "./api.js";
+import { ask } from "./dialog.js";
 
 let list = null;
 let form = { command: "", tell: "change", then: "", workflow: "", what: "", do: "work", how: "once", date: "", time: "09:00", number: 1, every: "days", weekdays: [] };      // a half-filled form survives a redraw
@@ -19,7 +20,7 @@ export function timersTab(redraw, tell) {
   const one = (r) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, r.what),
     h("div", { class: "muted small" }, `${{ remind: "Reminder", check: `Check without the model, tells you ${r.tell}` }[r.do] || "The model does it"} · ${r.says} · ${when(r)}${r.ran ? ` · ran ${r.ran} times` : ""}${r.folder ? ` · in ${r.folder}` : ""}`), r.command ? h("div", { class: "small" }, h("code", {}, r.command), r.then ? ` Then the model: ${r.then}` : "") : ""),
   h("div", { class: "row" }, link(r.on ? "Switch off" : "Switch on", () => send({ switch: { id: r.id, on: !r.on } })), link("Do it now", () => send({ now: r.id })),
-    link("Delete", () => confirm("Delete this timer?") && send({ remove: r.id }))));
+    link("Delete", async () => await ask("Delete this timer?") && send({ remove: r.id }))));
   return [h("p", { class: "muted small" }, "Things to be done later, or again and again. You can also just say it in a chat: \"remind me at 5\", \"every Monday at 9 look for news about X\". "
     + "As long as a timer is set, the app stays open in the background when you close its window, without the model loaded. If the PC was off, it is done once when the app runs again. "
     + "Nobody is there to click Allow, so what needs your yes is not done, and you are told."),

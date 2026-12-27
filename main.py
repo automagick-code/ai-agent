@@ -86,6 +86,7 @@ def main() -> None:
     settled = home.settle(BASE)           # once: his chats leave the agent's folder, before anything opens them
     if settled:
         logging.info("his things: %s", settled)
+    self_update.sweep(BASE)
     app = App(BASE)
     notes.move_old(BASE)                  # once: what the old memory system still held
     srv, usual = serve(app, again)

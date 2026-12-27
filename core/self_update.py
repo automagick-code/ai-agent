@@ -40,9 +40,15 @@ def _get(url: str, most: int = 2_000_000) -> bytes:
             time.sleep(PAUSE * (n + 1))
 
 
+loaded = [0]                                          # bytes of the download that runs, for the page
+
+
 def _once(url: str, most: int) -> bytes:
     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Symphony", "Accept": "application/vnd.github.raw+json, */*"}), timeout=60) as r:
-        data = r.read(most + 1)
+        data, loaded[0] = b"", 0
+        while len(data) <= most and (part := r.read(65_536)):
+            data += part
+            loaded[0] = len(data)
     if len(data) > most:
         raise ValueError("That is larger than it should be.")
     return data
@@ -146,6 +152,14 @@ def at_start(base) -> str:
     return want
 
 
+def sweep(base) -> None:
+    """Folders of the program that an update left empty (agent_memory, 12-27): only when nothing but Python's own cache is in them."""
+    for name in ("agent_memory",):
+        folder = Path(base) / name
+        if folder.is_dir() and all("__pycache__" in p.parts for p in folder.rglob("*")):
+            shutil.rmtree(folder, ignore_errors=True)
+
+
 def undo(base, version: str, why: str) -> None:
     """It did not start: the one before comes back."""
     box, back = store(base), store(base).load()["back"]
@@ -165,4 +179,4 @@ def go_back(base) -> str:
 def view(base) -> dict:
     d, now = store(base).load(), which_copy.version(base)
     found = d["found"] if d["found"] and number(d["found"]["version"]) > number(now["version"]) else None
-    return {"now": now["version"], "news": now.get("news", []), "found": found, "bad": d["bad"].get((found or {}).get("version"), ""), "ready": d["ready"], "back": d["back"], "alone": d["alone"], "looked": d["looked"], "said": d["said"], "workshop": which_copy.workshop(base)}
+    return {"now": now["version"], "news": now.get("news", []), "found": found, "bad": d["bad"].get((found or {}).get("version"), ""), "ready": d["ready"], "back": d["back"], "alone": d["alone"], "looked": d["looked"], "said": d["said"], "loaded": round(loaded[0] / 1e6, 1), "workshop": which_copy.workshop(base)}

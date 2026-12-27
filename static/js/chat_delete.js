@@ -1,12 +1,13 @@
 // The question before a chat is deleted that has a folder of its own: what goes, what stays (web/api_chat_folder.py).
 import { api, h } from "./api.js";
+import { ask } from "./dialog.js";
 
 const few = (names) => names.slice(0, 6).join(", ") + (names.length > 6 ? ` and ${names.length - 6} more` : "");
 
 /** true = the chat may go. stop() ends a reply that is still being written. */
 export async function leaves(id, title, stop) {
   let d;
-  try { d = await api("/api/chat-folder?chat=" + encodeURIComponent(id)); } catch (e) { return confirm(`Delete this chat? The app could not look for its folder (${e.message}), so a folder of it would stay.`); }
+  try { d = await api("/api/chat-folder?chat=" + encodeURIComponent(id)); } catch (e) { return ask(`Delete this chat? The app could not look for its folder (${e.message}), so a folder of it would stay.`); }
   if (!d.own) return true;                             // a chat without a folder of its own: as always
   return new Promise((done) => {
     const line = h("div", { class: "warn small", role: "status" }), box = h("dialog", { class: "dialog", "aria-label": "Delete chat" });

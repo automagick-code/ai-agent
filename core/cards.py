@@ -8,7 +8,7 @@ import json
 import re
 from pathlib import Path
 
-from agent_memory import db
+from . import db
 
 from . import alike, appdb, home
 

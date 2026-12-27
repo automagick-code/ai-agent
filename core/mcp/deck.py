@@ -9,7 +9,7 @@ import json
 import re
 from pathlib import Path
 
-from agent_memory import db
+from .. import db
 
 from .. import cards
 from ..store import JsonStore

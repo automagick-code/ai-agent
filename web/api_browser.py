@@ -1,4 +1,4 @@
-"""His side of working in his browser (Browser, programs): is the extension there, his list of websites, his details for forms."""
+"""His side of working in his browser (Computer use, Browser): is the extension there, his list of websites, his details for forms."""
 from __future__ import annotations
 
 from core import bridge, browser_list, browser_yes, ext_lock, his_browser, my_details, program_rules, site_rules
@@ -6,8 +6,8 @@ from core import bridge, browser_list, browser_yes, ext_lock, his_browser, my_de
 
 def _view(app, said: str = "") -> dict:
     return {"said": said, **bridge.status(), "folder": str(app.base / "extension"), "rules": [{"name": k, "what": v} for k, v in site_rules.rules(app.base).items()],
-            "known": [{"what": r["what"], "label": my_details.LABEL[r["what"]], "value": r["value"], "sites": r["sites"]} for k, _l in my_details.FIELDS for r in my_details.rows(app.base) if r["what"] == k], "list": browser_list.look(app.base).get("said", ""),
-            "forms": [{"name": k, "what": v} for k, v in my_details.sites(app.base).items()], "waiting": my_details.waiting(app.base)}
+            "known": [{"what": r["what"], "label": my_details.LABEL[r["what"]], "value": r["value"], "sites": r["sites"], "by": r.get("by", [])} for k, _l in my_details.FIELDS for r in my_details.rows(app.base) if r["what"] == k], "list": browser_list.look(app.base).get("said", ""),
+            "kinds": [list(f) for f in my_details.FIELDS], "forms": [{"name": k, "what": v, **{"from": [], "fields": {}, **my_details.own(app.base, k)}} for k, v in my_details.sites(app.base).items()], "waiting": my_details.waiting(app.base)}
 
 
 def get(app, req):
@@ -26,6 +26,8 @@ def post(app, req):
         my_details.forget(app.base, str(b["forget"]["what"]), str(b["forget"].get("value")))
     elif isinstance(b.get("form"), dict) and b["form"].get("name"):
         my_details.decide(app.base, site_rules.typed(b["form"]["name"]), str(b["form"].get("what") or ""))
+    elif isinstance(b.get("limit"), dict) and b["limit"].get("name"):      # what this one website may have
+        my_details.limit(app.base, str(b["limit"]["name"]), b["limit"].get("from"), b["limit"].get("fields"))
     elif b.get("forget") == "all":
         my_details.forget(app.base)
     elif b.get("look") is True:

@@ -1,5 +1,6 @@
 // Model Hub page: tabs, search, folder, collapse. The list is hub_list.js, the right side hub_detail.js.
 import { api, $ } from "./api.js";
+import { askText } from "./dialog.js";
 import * as list from "./hub_list.js";
 import * as detail from "./hub_detail.js";
 
@@ -32,7 +33,7 @@ async function pickFolder() {
     try { path = (await api("/api/pick-folder", {})).path; }
     catch (e) {
       if (!e.message.startsWith("Type")) return; // cancelled
-      path = prompt("Models folder (full path)", $("hubFolder").title);
+      path = await askText("Models folder (full path)", $("hubFolder").title);
     }
     if (!path) return;
     await api("/api/models-dir", { path });

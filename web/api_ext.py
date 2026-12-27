@@ -57,7 +57,7 @@ def route(app, path: str, body: dict) -> dict:
         if my_details.way(app.base) == "all":
             site = str(body.get("site") or "")
             if my_details.typed(app.base, str(body.get("what") or ""), body.get("value"), site) and options.Options(app.settings.load())("notice.on") is True:
-                timers.toast("Symphony", f"You filled in a form on {site[:80]}. Shall it remember that? Gear, Browser, Forms.")
+                timers.toast("Symphony", f"You filled in a form on {site[:80]}. Shall it remember that? Gear, Computer use, Browser.")
         return {"ok": True}
     if path == "/ext/answer":
         bridge.answer(str(body.get("id") or ""), body)

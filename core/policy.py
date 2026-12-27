@@ -11,7 +11,7 @@ import difflib
 import re
 from pathlib import Path
 
-from . import danger, guard, his_browser, kinds, options, places
+from . import danger, guard, his_browser, kinds, options, places, send_rules
 
 PLACE = {p[0]: p[1] for p in options.PLACES}
 ACT = {a[0]: a[1] for a in options.ACTS}
@@ -71,7 +71,10 @@ def command(access, text: str, cwd: Path) -> Verdict:
     acts, touched = kinds.look(text, cwd)
     verdict.add(access.opt("do.commands"), ACT["commands"])
     for act, line in acts.items():
-        verdict.add(access.opt(f"do.{act}"), ACT[act], line)
+        if act != "send":
+            verdict.add(access.opt(f"do.{act}"), ACT[act], line)
+    for answer, why, line in send_rules.said(access.base, texts, acts.get("send", ""), access.opt("do.send")):
+        verdict.add(answer, why, line)
     if "delete" in acts and access.modes["delete"] != "allow":
         verdict.add("no" if access.modes["delete"] == "off" else "ask", "Deleting (the whole group)", acts["delete"])
     for name, way, line in touched:

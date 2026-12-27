@@ -70,8 +70,8 @@ def who_has(base, current: str, flags: list[str]) -> str:
             if all(flagcheck._norm(f) in specs for f in flags):
                 able.append(f"{'Unsloth' if b['source'] == 'unsloth' else 'official'} {b['tag']}")
     return f"The page starts llama-server with {named}. The llama.cpp in use does not have {'it' if len(flags) == 1 else 'all of these'}. " + (
-        f"The build {' and the build '.join(able)} on this PC has: Models, Speed and versions, \"Use this\"." if able else
-        "No other build on this PC has it either. Under Models, Speed and versions, you can look at the newest official build and at Unsloth's own build.")
+        f"The build {' and the build '.join(able)} on this PC has: Models, Engine and folders, \"Use this\"." if able else
+        "No other build on this PC has it either. Under Models, Engine and folders, you can look at the newest official build and at Unsloth's own build.")
 
 
 def _get(url: str, headers=None):

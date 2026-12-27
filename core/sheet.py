@@ -10,7 +10,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from agent_memory import db
+from . import db
 
 from . import appdb, cards, checks, textfile
 from .code.live import python_for

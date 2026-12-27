@@ -1,5 +1,6 @@
 // Page Voice: the voices that read aloud and the models that listen: what is here, get, try, use, remove (web/api_voice.py). Everything stays on this PC.
 import { api, h } from "./api.js";
+import { ask } from "./dialog.js";
 import * as aloud from "./aloud.js";
 
 const button = (label, onclick, more = "") => h("button", { type: "button", class: "btn small " + more, onclick }, label);
@@ -31,7 +32,7 @@ export function speakers() {
     return [...s.voices.map((v) => row(v.title, v.about, v.here ? [
       ...(v.speakers.length > 1 ? [h("select", { "aria-label": `Voices of ${v.title}`, onchange: (e) => use(`own:${v.id}:${e.target.value}`) }, h("option", { value: "" }, "Pick and listen\u2026"), v.speakers.map((n, i) => h("option", { value: i, selected: aloud.settings().voice === `own:${v.id}:${i}` }, n)))]
         : [button(aloud.settings().voice === `own:${v.id}:0` ? "In use" : "Use and listen", () => { use(`own:${v.id}:0`); act("/api/say", { stop: true }); })]),
-      button("Remove", () => confirm(`Remove ${v.title}? You can get it again.`) && act("/api/say", { remove: v.id }))]
+      button("Remove", async () => await ask(`Remove ${v.title}? You can get it again.`) && act("/api/say", { remove: v.id }))]
       : [h("span", { class: "muted small" }, `${v.mb} MB`), button("Get it", () => act("/api/say", { get: v.id }), "primary")])),
     row("Listen before you get one", "The makers' page has samples of Kokoro.", h("a", { class: "btn small", href: s.listen, target: "_blank", rel: "noreferrer" }, "Open the page")),
     row("Voices of Windows", "Free ones too. In Windows: Add voices.", button("Open Windows' page", () => act("/api/say", { windows: true })))];
@@ -42,7 +43,7 @@ export function listeners() {
   return list(() => api("/api/voice"), (s, act) => [
     h("div", { class: "muted small pad-y" }, "Does it hear you wrong: take a larger one. Is it too slow: a smaller one. Names it never gets right: write them into \"Names it should know\" below, that helps most."),
     ...s.models.map((m) => { const here = s.here.includes(m.id), used = s.model === m.id || !s.here.includes(s.model) && s.here[0] === m.id; return row(m.title, m.text, h("span", { class: "muted small" }, `${m.mb} MB`),
-      here ? [used ? h("b", { class: "small" }, "In use") : button("Use", () => act("/api/tools", { set: { "voice.model": m.id } })), used ? "" : button("Remove", () => confirm(`Remove ${m.title}? You can get it again.`) && act("/api/voice/drop", { model: m.id }))]
+      here ? [used ? h("b", { class: "small" }, "In use") : button("Use", () => act("/api/tools", { set: { "voice.model": m.id } })), used ? "" : button("Remove", async () => await ask(`Remove ${m.title}? You can get it again.`) && act("/api/voice/drop", { model: m.id }))]
         : button("Get it", () => act("/api/voice/get", { model: m.id }), "primary")); }),
     h("details", { class: "small pad-y" }, h("summary", {}, "One that is not in this list"), h("ol", {}, h("li", {}, "Open ", h("a", { href: "https://huggingface.co/models?search=whisper%20ggml", target: "_blank", rel: "noreferrer" }, "Hugging Face, searched for \"whisper ggml\""), " and get a file whose name begins with ggml and ends in .bin."),
       h("li", {}, "Put it into the app's folder ", h("code", {}, "runtime\\voice"), "."), h("li", {}, "Write the file's name into \"Another listener\" below. Empty it again to go back."))),

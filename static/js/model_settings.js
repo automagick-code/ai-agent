@@ -4,7 +4,8 @@ import { origin, settingRow } from "./setting_row.js";
 import { loadQuant, stopModel } from "./playbtn.js";
 import { drawList } from "./model_list.js";
 import { readPage } from "./modelpage.js";
-import { showLocations } from "./locations.js";
+import { showSpeed, hideSpeed } from "./speed.js";
+import { showGood } from "./best.js";
 
 
 
@@ -17,7 +18,10 @@ let starred = "";            // quant key of starred quant, or ""
 let drawing = 0;
 let closed = new Set();       // section titles the user has folded away
 
+export function onHide() { hideSpeed(); }
 export function init() {
+  $("msTest").ontoggle = () => { if ($("msTest").open) showSpeed($("speedBox")); else hideSpeed(); };
+  $("msGood").ontoggle = () => { if ($("msGood").open) showGood($("goodBox")); };
   $("msPage").onclick = () => readPage(current, note, $("msPage"), "", "", async () => { await draw(); await preview(); });
   $("msSpeed").onclick = useSpeed;
   $("msDefault").onclick = () => choose("");
@@ -35,9 +39,10 @@ export function init() {
 }
 
 export async function onShow() {
+  if ($("msTest").open) showSpeed($("speedBox"));
   try {
     const settings = await api("/api/settings");
-    closed = new Set(settings.settings.closed_groups || []);
+    closed = new Set(settings.settings.closed_groups || ["Files (rarely needed)"]);
     const w = document.querySelector(".ms-wrap"), b = $("msCollapse");
     if (w && b) {
       const collapsed = settings.settings.list_collapsed;
@@ -119,12 +124,9 @@ async function draw() {
   if (ticket !== drawing) return;
   const byId = Object.fromEntries(data.values.map((v) => [v.id, v]));
   const info = choices.find((c) => c.key === key)?.model.info;
-  const allGroups = groups.filter((g) => !g.popup);
-  $("msRows").replaceChildren(...allGroups.map((g) => section(g,
+  $("msRows").replaceChildren(...groups.map((g) => section(g,
     g.settings.map((entry) => settingRow(entry, origin(entry, byId[entry.id], !!key, info), byId[entry.id], info,
       (value) => save(entry, key, value))))));
-  $("msRows").append(h("button", { class: "btn small", type: "button",
-    onclick: () => showLocations(groups.find((g) => g.popup), preview).catch((e) => note(e.message)) }, "File locations…"));
 }
 
 function section(group, rows) {

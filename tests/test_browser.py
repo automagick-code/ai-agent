@@ -59,7 +59,7 @@ class Line(Folder):
             with self.assertRaisesRegex(kind, word):
                 bridge.call("state", tab=5)
         bridge._seen["at"] = -1000.0
-        with mock.patch.object(bridge.time, "monotonic", side_effect=iter(range(100, 10000, 10))), self.assertRaisesRegex(bridge.Gone, "Browser, programs"):
+        with mock.patch.object(bridge.time, "monotonic", side_effect=iter(range(100, 10000, 10))), self.assertRaisesRegex(bridge.Gone, "Computer use, Browser"):
             bridge.call("state", tab=5)
 
     def test_only_the_extension_with_the_key(self):
@@ -166,7 +166,7 @@ class Permission(Folder):
         access = self.access()
         names = lambda a: [s["function"]["name"] for s in agent_tools.specs(a.modes, a.opt)]      # noqa: E731
         self.assertNotIn("browser", names(access))
-        with self.assertRaisesRegex(NotRun, "switched off.*Browser, programs"):
+        with self.assertRaisesRegex(NotRun, "switched off.*Computer use, Browser"):
             agent_tools.gate(access, "browser", {"op": "open", "url": "https://good.test"})
         with self.assertRaisesRegex(NotRun, "switched off"):
             browse.run(access, {"op": "read"})

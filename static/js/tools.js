@@ -1,8 +1,11 @@
 // The pages that draw themselves from the server's list of settings (core/options.py): Voice, Permissions, Browser, Tools, Planning, Bench. Which page shows what stands in PAGES; the menu is nav.js.
 import { api, h } from "./api.js";
+import { ask } from "./dialog.js";
 import { st, load, onDraw, tell, save, saveOld, pills, row, head, groups, found } from "./opts.js";
 import { rulesTab, copiesTab } from "./perms.js";
-import { sendTab } from "./leaves.js";
+import { openTool } from "./tool_open.js";
+import { forgetFlowUse, flowPick, needFlows } from "./flow_pick.js";
+import { forgetSend } from "./send_out.js";
 import { openCard, addForm } from "./tools_card.js";
 import { learnedRows, programList } from "./tools_learned.js";
 import { listTab, projectTab } from "./tools_lists.js";
@@ -20,12 +23,12 @@ import { programsTab, forgetPrograms } from "./tools_programs.js";
 
 const RESEARCH = ["web.deep_pages", "web.deep_minutes", "web.research"];
 const PAGES = {
-  rules: () => rulesTab(), send: () => sendTab(tell), copies: () => copiesTab(tell), list: () => listTab(st.data.held, (held) => { st.data.held = held; draw(); }, tell),
+  rules: () => rulesTab(), copies: () => copiesTab(tell), list: () => listTab(st.data.held, (held) => { st.data.held = held; draw(); }, tell),
   voice: () => [...(voiceTop ||= voicePage(tell)), ...groups(["voice"], ["voice.model"])],
-  browser: () => browserTab(draw, tell, groups(["browser"], [], false)),
+  browser: () => [...browserTab(draw, tell, groups(["browser"], [], false)), head("Forms", ""), h("p", { class: "muted small" }, "What the model fills into forms on websites, and what is remembered for that."), ...formsTab(draw, tell, groups(["forms"], [], false))],
   lessons: () => lessonsTab(draw, tell, groups(["learn"], [], false)),
-  forms: () => formsTab(draw, tell, groups(["forms"], [], false)), flows: () => flowsTab(draw, tell), programs: () => programsTab(draw, tell, groups(["input"])),
-  tools: () => toolsTab(), web: () => [...placesBox(draw, tell), ...groups(["web"], ["web.tavily", "web.brave", ...RESEARCH])], research: () => [...[researchTab(draw, tell, () => {})].flat(), head("How research is done", ""), ...groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !RESEARCH.includes(id)), false)], run: () => [...groups(["run", "box"]), boxState(draw)],
+  flows: () => flowsTab(draw, tell), programs: () => programsTab(draw, tell, groups(["input"])),
+  tools: () => toolsTab(), web: () => [head("How it searches", ""), h("div", { class: "perm-card" }, row("Follow a job flow for every search", "For example: which sites to look at first, how many to read, how the answer should look. In-depth research has its own text under Jobs, Research.", flowPick("tool:web_search", draw, tell))), ...placesBox(draw, tell), ...groups(["web"], ["web.tavily", "web.brave", ...RESEARCH])], research: () => [...[researchTab(draw, tell, () => {})].flat(), head("How research is done", ""), ...groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !RESEARCH.includes(id)), false)], run: () => [...groups(["run", "box"]), boxState(draw)],
   timers: () => timersTab(draw, tell), mcp: () => [...[mcpTab(draw, tell, pills)].flat(), ...groups(["mcp"])], projects: () => projectTab(tell),
   plans: () => groups(["plan"]), bench: () => benchTab(draw, tell), find: () => found(find),
 };
@@ -38,7 +41,7 @@ const again = async () => { await load(); draw(); };
 export async function onShow(_state, sub) {
   onDraw(draw);                                       // General and Keys draw themselves with the same settings: the page that is open gets the word
   if (sub && sub !== tab) { tab = sub; st.said = ""; document.querySelector("#view-tools").scrollTop = 0; }
-  voiceTop = null; forgetPrograms(); forgetLessons(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetBrowser();
+  voiceTop = null; forgetPrograms(); forgetLessons(); forgetFlowUse(); forgetSend(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetBrowser();
   if (!st.data) st.said = "Loading\u2026";
   draw();                                             // what was there last time stands there at once
   await again();
@@ -46,17 +49,17 @@ export async function onShow(_state, sub) {
 
 // ---------- Tools ----------
 function toolsTab() {
+  const used = needFlows(draw)?.uses || {};
   const state = [["on", "On"], ["ask", "Ask"], ["off", "Off"]], made = [["named", "When I name it"], ...state];
   const one = (t) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, t.name), h("span", { class: "muted small" }, t.calls ? `  works ${t.works}% of the last ${t.calls}` : "", t.name === "code" ? "  part of Coding help above" + (st.old.coding_help === "off" ? ": off now" : "") : ""),
     h("div", { class: "muted small clamp", title: t.about }, t.about),
-    t.cards.length ? h("div", { class: "row card-links" }, t.cards.map((c) => h("button", { type: "button", class: "btn small", onclick: () => openCard(c.id, again) },
-      `Card v${c.version} · ${c.where}` + (c.status === "trial" ? ` · on trial ${c.good}/${c.good + c.bad}` : "")))) : ""),
-  h("span", { class: "answer-wrap" }, pills(t.kind === "built in" ? state : made, t.state, (v) => save({ ["tool." + t.name]: v })),
-    t.kind === "built in" ? "" : h("button", { type: "button", class: "btn small", onclick: () => confirm(`Remove the tool ${t.name}?`) && drop({ op: "remove_made", name: t.name }) }, "Remove")));
+    t.cards.length || used[`tool:${t.name}`] ? h("div", { class: "muted small" }, [t.cards.length ? `${t.cards.length} card${t.cards.length > 1 ? "s" : ""}` : "", used[`tool:${t.name}`] ? `follows the job flow "${used[`tool:${t.name}`]}"` : ""].filter(Boolean).join(" · ")) : ""),
+  h("span", { class: "answer-wrap" }, h("button", { type: "button", class: "btn small", onclick: () => openTool(t, again, openCard) }, "Open"), pills(t.kind === "built in" ? state : made, t.state, (v) => save({ ["tool." + t.name]: v })),
+    t.kind === "built in" ? "" : h("button", { type: "button", class: "btn small", onclick: async () => await ask(`Remove the tool ${t.name}?`) && drop({ op: "remove_made", name: t.name }) }, "Remove")));
   const drop = async (body) => { try { const { said } = await api("/api/tools/card", body); await load(); tell(said); } catch (e) { tell(e.message, true); } };
-  const clear = (label, ask, body) => h("button", { type: "button", class: "link", onclick: () => confirm(ask) && drop(body) }, label);
+  const clear = (label, text, body) => h("button", { type: "button", class: "link", onclick: async () => await ask(text) && drop(body) }, label);
   const own = st.data.tools.filter((t) => t.kind !== "built in");
-  return [h("p", { class: "muted small" }, "Off = not in the prompt at all. A card holds what is known about a tool: rules, corrections, settings. Open it to see every version and go back to an older one."),
+  return [h("p", { class: "muted small" }, "Off = not in the prompt at all. Open a tool to give it your own words or a job flow, and to see and change its cards: what the app and the model learned about it. ask_for_help and ask_contact ask those you set under Chat, Roles."),
  head("Extra help", ""), h("div", { class: "perm-card" },
       row("Coding help", "Instructions for code work, plus the tool called code (below). Auto: the tool is there, the instructions only come along when the work is code. Off: both are off.", pills([["auto", "Auto"], ["on", "Always"], ["off", "Off"]], st.old.coding_help, (v) => saveOld({ coding_help: v }))),
       row("Run the tests after changes", "Only where a project already has Python tests: runs them before and after the model changes code, and what it broke it has to fix. It makes no tests itself.", pills([[true, "On"], [false, "Off"]], st.old.check_edits, (v) => saveOld({ check_edits: v })))),

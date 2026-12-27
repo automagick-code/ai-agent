@@ -80,3 +80,9 @@ Tests with the real model: see 10.
 
 ## Lessons (0.8.0, his letter H; page Chat, Lessons)
 `core/lessons.py`, tool "lesson", `config/lessons.json`. "Learn this" writes one at once. After a job with three or more failed steps the local model looks back once in the background (it gives way when he writes); "Ask me" is usual: it waits for his Keep. One topic each, 700 characters, the same topic replaces the old text, goes along only when the words of the job fit, three at once. Counted; what does not help is offered for removal. Two switches turn all of it off.
+
+## Job flows at a tool, and his own words for it (0.9.0, his word 12-27 00:58)
+Page Tools, "Open" at each tool: his own words (`core/tool_words.py`, `config/tool_words.json`), a job flow it follows, its cards to read and change, the script of a tool the agent made. Both stand behind the tool's description in new chats. `flows.uses` (`config/flow_use.json`): place -> flow; places are `tool:NAME` (the page Web search is `tool:web_search`) and `role:coding|writing|data` (put into the planner's steps of that kind). A contact can have a flow too. A flow renamed or deleted: the places follow.
+
+## Sending out, kind by kind (0.9.0)
+`core/send_rules.py`, `config/send_rules.json`; page Permissions, the row "Send out", opened: git push, GitHub, publishing, copying to another computer, mail, web address, each with its own answer or "as above", and lines of his own (words in a command, an answer). A line of his own wins over "Send out", also when it allows more; "No" always wins. What outside models may never be told stands there too.

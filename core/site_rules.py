@@ -1,6 +1,6 @@
 """On which websites the agent may work in his browser: the exact name or a part of it (mail.example.com fits example.com), never a look-alike.
 
-ONE list for all chats (his word, 12-26 16:03: "websites that the app can access and not", none for each job), in config/browser_rules.json: use, login (use it and sign in) or never. His yes in a chat puts a website on it, the page Browser, programs shows and changes it.
+ONE list for all chats (his word, 12-26 16:03: "websites that the app can access and not", none for each job), in config/browser_rules.json: use, login (use it and sign in) or never. His yes in a chat puts a website on it, the page Computer use, Browser shows and changes it.
 Reading and searching the web are not touched by this list."""
 from __future__ import annotations
 

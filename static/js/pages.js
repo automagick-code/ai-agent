@@ -1,7 +1,6 @@
 // The small pages of the settings: Appearance, Speed and versions, Storage, Keys. What stands on them is drawn elsewhere.
 import { api, $ } from "./api.js";
 import { panel as showLook } from "./look.js";
-import { showSpeed, hideSpeed } from "./speed.js";
 import { showBuilds, hideBuilds } from "./llama_builds.js";
 import { showKeys } from "./keys.js";
 import { showPasswords } from "./passwords.js";
@@ -49,8 +48,8 @@ export const engine = {
       try { paint(await api("/api/settings", { models_dir: $("setModels").value, server_path: $("setServer").value })); $("settingsMsg").textContent = "Saved."; } catch (err) { $("settingsMsg").textContent = err.message; }
     };
   },
-  onHide() { hideSpeed(); hideBuilds(); },
-  onShow() { showSpeed($("speedBox")); showBuilds($("buildsBox")); api("/api/settings").then(paint).catch((e) => { $("settingsMsg").textContent = e.message; }); },
+  onHide() { hideBuilds(); },
+  onShow() { showBuilds($("buildsBox")); api("/api/settings").then(paint).catch((e) => { $("settingsMsg").textContent = e.message; }); },
 };
 
 export const keys = { onShow: () => showKeys(document.querySelector("#view-keys .page")) };

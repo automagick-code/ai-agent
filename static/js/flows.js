@@ -1,5 +1,6 @@
 // Page "Job flows": his own long instructions with a name, and how the app does each kind of step, with his additions (core/flows.py).
 import { api, h } from "./api.js";
+import { ask } from "./dialog.js";
 import * as chat from "./chat.js";
 
 let d = null, draft = null;                             // draft: { was, name, text } while one is written
@@ -19,7 +20,7 @@ export function flowsTab(redraw, tell) {
   };
   const one = (f) => h("details", { class: "flow" }, h("summary", {}, h("b", {}, f.name), h("span", { class: "muted small" }, `  ${f.text.split("\n")[0].replace(/^#+\s*/, "").slice(0, 110)}${f.own ? "" : `  \u00b7 of the project ${f.project}`}`)), h("pre", {}, f.text),
     h("div", { class: "row wrap" }, button("Start it in a new chat", () => start(f), "primary"), f.own ? button("Change", () => { draft = { was: f.name, name: f.name, text: f.text }; redraw(); }) : button("Copy it to mine", () => send({ save: { name: f.name, text: f.text } })),
-      f.own ? button("Delete", () => confirm(`Delete the flow ${f.name}? It goes to the app's trash.`) && send({ remove: f.name })) : ""));
+      f.own ? button("Delete", async () => await ask(`Delete the flow ${f.name}? It goes to the app's trash.`) && send({ remove: f.name })) : ""));
   const kind = (k) => { const box = h("textarea", { rows: k.adds ? 4 : 2, "aria-label": `Your additions for ${KIND[k.id] || k.id}`, placeholder: "Your additions, for example: always keep my file names as they are", style: "width:100%", onchange: () => send({ kind: k.id, text: box.value }) }, k.adds);
     return h("details", { class: "flow", open: Boolean(k.adds) }, h("summary", {}, h("b", {}, KIND[k.id] || k.id), h("span", { class: "muted small" }, k.adds ? "  with your additions" : "")), h("div", { class: "muted small" }, `Taken when ${k.when}.`), h("ol", { class: "small" }, k.steps.map((s) => h("li", {}, s))), box); };
   return [h("div", { class: "page-head tools-head" }, h("h1", {}, "Your flows"), draft ? "" : button("New flow", () => { draft = { was: "", name: "", text: "" }; redraw(); }, "primary")),

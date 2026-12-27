@@ -248,7 +248,7 @@ def tool(base, args: dict, chat: str = "", folder: str = "") -> str:
         if chat.startswith(MARK):
             raise ValueError("This work was itself started by a timer, so it may not set new ones. Say in your answer what the user should set.")
         e = add(base, args, chat, folder)
-        return f"Set: {line(e)}\nTell the user in one line what will happen and when. He can see, stop or remove it under Tools, tab Timers."
+        return f"Set: {line(e)}\nTell the user in one line what will happen and when. He can see, stop or remove it under Jobs, Timed jobs."
     if op == "list":
         return "\n".join(map(line, rows(base))) or "There are no timers."
     if op == "remove":

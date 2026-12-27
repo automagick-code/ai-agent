@@ -1,5 +1,6 @@
 // Model Hub left column: installed models, or Hugging Face search results.
 import { api, h, fmt, $ } from "./api.js";
+import { ask } from "./dialog.js";
 import { playButton, loadQuant, stopModel } from "./playbtn.js";
 
 let models = [];
@@ -53,8 +54,8 @@ function installed(m) {
   const n = m.quants.length;
   return item(m.id, m.name, `${n} quant${n > 1 ? "s" : ""} installed`, playButton({
     state: running ? server.state : "idle",
-    onPlay: () => loadQuant(m, m.quants[0]).catch((e) => alert(e.message)),
-    onStop: () => stopModel().catch((e) => alert(e.message)),
+    onPlay: () => loadQuant(m, m.quants[0]).catch((e) => ask(e.message, "OK")),
+    onStop: () => stopModel().catch((e) => ask(e.message, "OK")),
   }));
 }
 

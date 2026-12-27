@@ -76,3 +76,6 @@ Real programs, with the mouse (12-26): Calculator 1234 x 56 right at the first t
 - After an account was made, `core/save_bubble.py` presses Save in the browser's own small question (Windows, without the mouse; only then, only a small window of a browser that speaks of a password). Off: Passwords, "Press Save in my browser".
 - `extension/fill.js`: a small key in the password box on websites with a kept login; fills in only after his own click, only https.
 - Forms (`core/my_details.py`, `config/form_sites.json`): each website is asked for once, yes or never; "All I let it work on" ends the asking. Everything is off until he switches it on.
+
+## What one website may get (0.9.0, his word 12-27 00:58)
+Page Computer use, Browser, Forms, "What it gets": from where (filled in by the model, typed by him, the browser's list) and for each kind of field: what it remembers, leave empty, one exact value, something else. `my_details.limit / own`, `config/form_fields.json` (locked). The page Programs holds the one switch for mouse and keyboard and the list with exceptions.
