@@ -1,6 +1,7 @@
 {
- "version": "0.18.0",
+ "version": "0.19.0",
  "news": [
+  "Arrange (General, Appearance): drag rows and headings, make headings of your own, move pages and groups in the menu. \"As it was\" brings the usual order back.",
   "Permissions: every row opens. Its parts have answers of their own (install yes, uninstall ask), and you add lines of your own, for good, until a day, or one time.",
   "Websites (Computer use, Browser): one list. Click a website and set everything for it alone, with words of its own. Buying: \"Allow up to an amount\", only for these words, so many times.",
   "Trusted connections: money, passwords, security and deleting can be allowed from the phone too, when you want that.",

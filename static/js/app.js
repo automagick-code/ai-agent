@@ -12,6 +12,7 @@ import * as bars from "./bars.js";
 import { ask } from "./dialog.js";
 import { now as restarting, restart } from "./restart.js";
 import * as nav from "./nav.js";
+import * as arrange from "./arrange.js";
 import { look, keys, best, passwords } from "./pages.js";
 
 const views = { chat, models, settings, look, keys, best, passwords, "model-settings": modelSettings, "chat-settings": chatSettings, tools };
@@ -94,6 +95,8 @@ document.querySelectorAll(".nav-item[data-view]").forEach((b) => (b.onclick = ()
 const saved = api("/api/settings");
 saved.then((d) => document.documentElement.style.setProperty("--zoom", (d.settings.ui_scale || 120) / 100)).catch(() => {});
 startLook(saved).catch(() => {});
+arrange.start(saved, nav.again).catch(() => {});
+document.addEventListener("page-again", () => showView(...lastSettings));
 $("newChat").onclick = () => { showView("chat"); chat.newChat(); };
 $("gearBtn").onclick = () => $("sideChat").classList.contains("hidden") ? showView("chat") : showView(...lastSettings);
 $("quitBtn").onclick = quit;

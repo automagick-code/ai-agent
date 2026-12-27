@@ -22,6 +22,7 @@ import { flowsTab, forgetFlows } from "./flows.js";
 import { forgetPlaces } from "./places.js";
 import { formsTab, forgetForms } from "./formsites.js";
 import { voicePage } from "./voice.js";
+import { home as arrangeHome } from "./arrange.js";
 import { phoneTab, forgetPhone } from "./phone.js";
 import { programsTab, forgetPrograms } from "./tools_programs.js";
 import { forgetVideos } from "./videos.js";
@@ -92,6 +93,7 @@ function toolsTab() {
 function draw() {
   const view = document.querySelector("#view-tools"), page = view.querySelector(".page"), top = view.scrollTop;
   if (view.classList.contains("hidden")) return;
+  arrangeHome();
   const note = h("p", { class: (st.bad ? "warn" : "note") + (st.said ? "" : " hidden") }, st.said);
   page.replaceChildren(note, ...(st.data && st.old ? [PAGES[tab]()].flat() : []));
   view.scrollTop = top;

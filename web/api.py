@@ -4,6 +4,7 @@ Raise ApiError(status, message) for expected failures; ValueError becomes a 400 
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import threading
@@ -155,6 +156,8 @@ def appearance(app, req):
         app.settings.update(ui_scale=ui_scale)
     if isinstance(b.get("look"), dict):               # his colors, fonts and sizes (static/js/look.js): only plain values
         app.settings.update(look={k: v for k, v in b["look"].items() if k == "smooth" and v is True or re.fullmatch(r"--[a-z0-9-]{2,20}", str(k)) and isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{3,8}|[\d.]{1,5}px|[\w .\-]{1,60}", v)})
+    if isinstance(b.get("layout"), dict) and len(json.dumps(b["layout"])) < 300_000:      # his order of rows, headings, pages and groups (static/js/arrange.js): only names
+        app.settings.update(layout={"pages": b["layout"].get("pages") if isinstance(b["layout"].get("pages"), dict) else {}, "menu": b["layout"].get("menu") if isinstance(b["layout"].get("menu"), list) else []})
     if "list_collapsed" in b:
         val = bool(b.get("list_collapsed"))
         app.settings.update(list_collapsed=val)

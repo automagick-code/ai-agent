@@ -119,3 +119,7 @@ General (Updates and start with ffmpeg, Appearance) · Security (Connections, Tr
 - "What it did" is the job flow "Daily summary" (`flows.DAILY`, search_chats with day) and a timed job; `core/day_say.py` and `/api/day` only serve timers from before.
 - Planning: `static/js/roadmaps.js`, the roadmaps of all projects, `/api/roadmaps`.
 - Videos: all at the tool. `video.every` = one picture for each stretch of so many seconds, at a change of the scene (it was 8 for a whole video); with more than 12 pictures the chapters come from what is said AND seen. "Only while nobody is at the PC" is said in the job (`away`). NOT tried with a real long video.
+
+## Arrange (0.19.0, his word 12-27 11:52)
+General, Appearance, "Arrange". `static/js/arrange.js`: pages draw themselves as always; right after, a MutationObserver puts rows and headings into his order (settings.json, "layout"). Things are known by their words (heading, name of the row), so what a new version brings or renames simply stands at its usual place. Rows move inside the same page; pages and groups in the menu (`nav.js` uses `arrange.menu(NAV)`). Own headings stand on top when new. `home()` puts rows back before a page is drawn anew, because some pages keep parts (voice). Not arrangeable: Model settings and Model library (they are no lists of rows). Tried on all 20 pages in Chromium: nothing lost, nothing twice.
+A new page needs nothing for this, when it uses `head()` and `.perm-card` with `.perm-row`.

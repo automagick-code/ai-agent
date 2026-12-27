@@ -1,5 +1,6 @@
 // His own colors, fonts and sizes (Settings > Appearance). ONE list: a new entry is one line in LOOK, the name of a CSS variable from the top of style.css. Saved in settings.json under "look", only what differs from the usual.
 import { api, h } from "./api.js";
+import * as arrange from "./arrange.js";
 
 const FONTS = ["Inter", "Segoe UI", "Arial", "Verdana", "Tahoma", "Calibri", "Trebuchet MS", "Georgia", "Cambria", "Times New Roman", "Comic Sans MS", "Bahnschrift"], CODE = ["Consolas", "Cascadia Mono", "Cascadia Code", "Courier New", "Lucida Console", "JetBrains Mono", "Fira Code"];
 export const LOOK = [
@@ -87,7 +88,8 @@ function control([id, label, kind, a, b]) {
 export function panel(box) {
   first();
   const line = (name, el) => h("label", { class: "perm-row look-line" }, h("span", { class: "perm-text" }, h("b", {}, name)), el), part = (title, kinds, ...more) => [h("h1", {}, title), h("div", { class: "perm-card" }, LOOK.filter((x) => kinds.includes(x[2])).map((x) => line(x[1], control(x))), more)];
-  const draw = () => box.replaceChildren(...part("Colors", ["color"]), ...part("Fonts", ["font"]), ...part("Text size", ["size"], line("Smoother letters", h("input", { type: "checkbox", class: "switch", role: "switch", checked: now.smooth === true, onchange: (e) => set("smooth", e.target.checked) }))),
+  const draw = () => box.replaceChildren(h("h1", {}, "Order"), h("div", { class: "perm-card" }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Arrange"), h("div", { class: "muted small" }, "Move rows, headings, pages and groups, and make headings of your own. A bar at the bottom stays while it is on.")), h("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": "Arrange", checked: arrange.mode.on, onchange: (e) => arrange.turn(e.target.checked) }))),
+    ...part("Colors", ["color"]), ...part("Fonts", ["font"]), ...part("Text size", ["size"], line("Smoother letters", h("input", { type: "checkbox", class: "switch", role: "switch", checked: now.smooth === true, onchange: (e) => set("smooth", e.target.checked) }))),
     h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: () => { apply({}); api("/api/appearance", { look: {} }).catch(() => {}); draw(); } }, "Defaults"),
       h("span", { class: "muted small" }, "A font: choose one or type the name of any font on this PC.")));
   draw();
