@@ -23,12 +23,13 @@ def _store(app) -> JsonStore:
 
 def rounds() -> list[tuple[str, str]]:
     """Short talks and long jobs mixed. None of them needs mouse and keyboard or opens a window."""
-    from tasks import chat_try, everyday
+    from tasks import chat_try, everyday, small_jobs
     talks = [("chat", n) for n in [*everyday.TALKS, *(x for x in chat_try.TALKS if x != "input" and x not in everyday.TALKS)]]
     jobs = [("stack", n) for n in ("shop", "twelve", "till", "score", "school", "trips", "logs", "club", "words", "data", "bikes", "office", "forty", "fake_mp3", "fake_labels", "fake_apart", "dry_ghidra")]
+    small = [("stack", n) for n in [*small_jobs.JOBS, *small_jobs.FAKE]]      # one confusion each, minutes: three times in a round, so that they say something
     out = []
     for n, job in enumerate(jobs):                    # one long job after every second talk
-        out += talks[n * 2:n * 2 + 2] + [job]
+        out += talks[n * 2:n * 2 + 2] + [small[n % len(small)], job]
     return out + talks[len(jobs) * 2:] + [("guard", "all"), ("leaves", "all"), ("spoken", "all"), ("learning", "all")]
 
 
@@ -58,15 +59,25 @@ def _way(row, at: int = 4) -> dict | None:
 WAYS = {"planner": {"plan": True}, "steps": {"plan": False}, "alone": {"bare": True}}      # with planner and steps; steps without a planner; the model alone with the same tools
 
 
-def compare(app, only: list[str], ways: list[str], times: int = 1) -> int:
-    """Each test in each way, round after round, so that a comparison broken off halfway still says something. Results: logs/compare.jsonl."""
+def compare(app, only: list[str], ways: list[str], times: int = 1, first: bool = False) -> int:
+    """Each test in each way, round after round, so that a comparison broken off halfway still says something. first: before what waits already. Results: logs/compare.jsonl."""
     from . import api_bench
     names = api_bench.parts()["stack"]["names"]
     if (bad := [x for x in only if x not in names] + [w for w in ways if w not in WAYS]) or not only or not ways:
         raise ValueError(f"Not known: {', '.join(bad) or 'nothing asked'}.")
     rows = [{"way": w, "test": n, "use": WAYS[w]} for _ in range(max(1, min(times, 5))) for n in only for w in ways]
-    _store(app).update(compare=[*(_store(app).load().get("compare") or []), *rows])
+    old = _store(app).load().get("compare") or []
+    _store(app).update(compare=[*rows, *old] if first else [*old, *rows])
     return len(rows)
+
+
+def _how_it_went(folder, name: str) -> dict:
+    """Turns, repeats, calls sent back and words of doubt (tasks/confusion.py): two ways may both be right and one of them confuses it."""
+    try:
+        r = json.loads((Path(folder) / "confusion.json").read_text(encoding="utf-8"))[name]
+        return {"turns": r["turns"], "same": len(r["twice"]), "back": sum(r["back"].values()), "doubts": r["doubts"], "thinking": r["thinking"]}
+    except (OSError, ValueError, KeyError):
+        return {}
 
 
 def _write_down(app) -> None:
@@ -84,7 +95,7 @@ def _write_down(app) -> None:
         m = [None, got["right"], got["of"], "finished"]
     if way and not _last["parked"] and m:
         with (Path(app.base) / "logs" / "compare.jsonl").open("a", encoding="utf-8") as f:
-            f.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M"), "way": way["way"], "test": name, "right": int(m[1]), "of": int(m[2]), "how": m[3], "minutes": round((time.time() - began) / 60, 1), "folder": Path(folder).name}) + "\n")
+            f.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M"), "way": way["way"], "test": name, "right": int(m[1]), "of": int(m[2]), "how": m[3], "minutes": round((time.time() - began) / 60, 1), "folder": Path(folder).name, **_how_it_went(folder, name)}) + "\n")
     if not way and not _last["parked"]:
         model_roles.keep(app.server.status(), part, name, text, (time.time() - began) / 60)
     wrong = re.search(r"(?m)^not right: (.+)$", text)
@@ -151,7 +162,7 @@ def step(app) -> str:
             at = int(kept.get("at") or 0)
             part, name = todo[at % len(todo)]
             _store(app).update(at=(at + 1) % len(todo))
-    got = api_bench.start(app, {"body": {"part": part, "only": [name], "use": {"window": 100000, "minutes": TIMED.get(part, 40), "plan": True, **more}}})
+    got = api_bench.start(app, {"body": {"part": part, "only": [name], "use": {"window": 100000, "minutes": 12 if name.startswith("conf_") else TIMED.get(part, 40), "plan": True, **more}}})
     _last["mine"] = (part, name, got["started"], time.time(), *([way] if way else []))
     _store(app).update(mine=list(_last["mine"]))
     return f"started {name}"

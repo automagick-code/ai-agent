@@ -126,6 +126,10 @@ class Compare(Keep):
         real = api_bench.start
         self.enterContext(mock.patch.object(api_bench, "start", lambda app, req: used.append(req["body"]["use"]) or real(app, req)))
         keep_testing.switch(self.app, True)
+        keep_testing.compare(self.app, ["twelve"], ["steps"])
+        keep_testing.compare(self.app, ["twelve"], ["alone"], first=True)
+        self.assertEqual([x["way"] for x in keep_testing._store(self.app).load()["compare"]], ["alone", "steps"])
+        keep_testing._store(self.app).update(compare=[])
         self.assertEqual(keep_testing.compare(self.app, ["twelve"], ["planner", "alone"], 1), 2)
         with self.assertRaises(ValueError):
             keep_testing.compare(self.app, ["nothing"], ["planner"])
