@@ -1,7 +1,7 @@
 """His side of working in his browser (Browser, programs): is the extension there, his list of websites, his details for forms."""
 from __future__ import annotations
 
-from core import bridge, browser_list, browser_yes, ext_lock, my_details, site_rules
+from core import bridge, browser_list, browser_yes, ext_lock, his_browser, my_details, program_rules, site_rules
 
 
 def _view(app, said: str = "") -> dict:
@@ -34,4 +34,21 @@ def post(app, req):
     return _view(app, said)
 
 
-ROUTES = {("GET", "/api/browser"): get, ("POST", "/api/browser"): post}
+def programs_get(app, req):
+    """His list for mouse and keyboard, and what has a window now, so he can pick."""
+    try:
+        from core.desktop import Desktop
+        desk = Desktop()
+        open_ = sorted({program_rules.name(desk.program(w["id"])) for w in desk.windows()} - {""})
+    except (OSError, ValueError, RuntimeError, AttributeError):
+        open_ = []
+    return {"rules": [{"name": k, "what": v} for k, v in program_rules.rules(app.base).items()], "open": [p for p in open_ if not his_browser.is_browser(p)]}
+
+
+def programs_post(app, req):
+    """{name, what}: allow, ask, never, or "" = off the list."""
+    program_rules.put(app.base, req["body"].get("name"), str(req["body"].get("what") or ""))
+    return programs_get(app, req)
+
+
+ROUTES = {("GET", "/api/programs"): programs_get, ("POST", "/api/programs"): programs_post, ("GET", "/api/browser"): get, ("POST", "/api/browser"): post}

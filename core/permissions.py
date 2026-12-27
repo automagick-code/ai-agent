@@ -45,6 +45,7 @@ class Access:
         self.protected = (app.base / "config").resolve()   # holds these permissions
         self.warned: set = set()             # what the model was told to think twice about in this reply
         self._made = None
+        self.asked_for: set = set()          # programs on his list as "ask" that he was asked about in this reply
         self.hands = False                   # he has said yes to mouse and keyboard: that counts for this whole reply
         self.by_guard = False                # ... or the security bot said it for him: then special steps ask again (core/guard_steps.py)
         self.last_trash = None               # where the delete tool put the last thing

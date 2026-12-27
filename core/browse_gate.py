@@ -57,6 +57,8 @@ def _gate(access, args: dict) -> dict | None:
             if (no := click_rules.forbidden(d)):
                 raise NotRun(no)
             r = click_rules.reasons(d) + ([f"the page asks: {tab.wants[key]}"] if key in tab.wants else [])
+            if (no := click_rules.no_to(d, r, access.opt)):
+                raise NotRun(no)
             if contacts.sends(access.chat_id, host, d, r):      # the very text he said yes to, to that contact
                 contacts.sent(access.chat_id)
                 r = []

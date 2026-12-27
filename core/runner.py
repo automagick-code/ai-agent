@@ -119,7 +119,11 @@ class Runner:
         if name == "undo":
             return self._undo(args)
         if name == "computer":
-            self.access.hands = True              # it came as far as here: he allowed it
+            listed, program = hands.rule(self.access, args)      # it came as far as here: he allowed it
+            if listed == "ask":
+                self.access.asked_for.add(program)
+            elif not listed and str(args.get("op") or "") != "windows":      # a program he always allows is no yes for the others
+                self.access.hands = True
             return hands.tool(args, self.access.chat_id, self.access.opt("input.way"), float(self.access.opt("input.quiet")), self.access)
         if name == "browser":
             return browse.run(self.access, args)

@@ -7,6 +7,20 @@ let page = null, d = null, picked = new Set(), sure = "", said = "";
 const size = (n) => (n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : n > 1e6 ? (n / 1e6).toFixed(0) + " MB" : Math.ceil(n / 1e3) + " KB");
 const day = (s) => (s ? new Date(s * 1000).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" }) : "no date");
 
+/** In a window of its own over the page. done: what to do when it is closed. */
+export function openStorage(done = () => {}) {
+  const box = h("div", { class: "page" }), dialog = h("dialog", { class: "dialog storage-window", "aria-label": "Storage" }, h("div", { class: "row window-head" }, h("h1", {}, "Storage"), h("button", { type: "button", class: "btn small", onclick: () => dialog.close() }, "Close")), h("div", { class: "scroll" }, box));
+  dialog.addEventListener("close", () => { dialog.remove(); done(); });
+  document.body.append(dialog);
+  dialog.showModal();
+  showStorage(box);
+}
+export async function storageLine() {
+  d = await api("/api/storage");
+  const of = (id) => d.kinds.find((k) => k.id === id)?.size || 0, chats = d.chats.reduce((n, c) => n + c.talk + c.steps + c.thinking + c.plan, 0);
+  return `Models ${size(of("models"))} \u00b7 ${d.chats.length} chats ${size(chats)} \u00b7 the rest ${size(d.kinds.reduce((n, k) => n + (k.id === "models" ? 0 : k.size), 0))}`;
+}
+
 export async function showStorage(where) {
   page = where; sure = said = ""; picked = new Set();
   if (!d) page.replaceChildren(h("p", { class: "muted small" }, "Counting\u2026"));

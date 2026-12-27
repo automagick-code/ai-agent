@@ -10,7 +10,8 @@ import re
 import time
 import urllib.request
 
-from . import his_browser, his_hands, live
+from . import his_browser, his_hands, live, program_rules
+from .policy import NotRun
 
 OWN = re.compile(r"^(?:Symphony|Local Agent)\b")
 DULL = {"Pane", "Group", "Custom", "Thumb", "Separator", "ScrollBar", "TitleBar", "Window", "Image"}
@@ -130,9 +131,14 @@ class Hands:
         if OWN.match(found["title"]):
             raise ValueError("That is this app's own window. It is not touched.")
         self.guard = his_hands.of(self.access, self.d, found["id"])
+        if self.access and not self.guard and program_rules.of(self.access.base, self.program(found["id"])) == "never":
+            raise NotRun(f"The user has put {program_rules.name(self.program(found['id']))} on his list of programs you never touch. Do not try another way.")
         if not self.guard and self.his(found["id"]):
             raise ValueError(his_browser.say(bool(self.access and self.access.opt("browser.on"))))
         return found
+
+    def program(self, id_: int) -> str:
+        return str(getattr(self.d, "program", lambda i: "")(id_) or "")
 
     def his(self, id_: int) -> bool:
         """The user's own browser, whatever its window is called. The agent's own one is not his."""
@@ -359,7 +365,7 @@ class Hands:
         c = self.control(w, args.get("on") or "")
         if not c.get("secret"):
             raise ValueError("That is no password box. Say its number from the last look (it says: password).")
-        program = re.split(r"[\\/]", str(getattr(self.d, "program", lambda i: "")(w["id"]) or "").lower())[-1].removesuffix(".exe")
+        program = program_rules.name(self.program(w["id"]))
         return w, c, logins.find(self.access.base, program or "?", str(args.get("text") or ""))
 
     def op_password(self, args: dict) -> str:
@@ -450,6 +456,18 @@ def _the_desk():
         from .desktop import Desktop
         _desk = Desktop()
     return _desk
+
+
+def rule(access, args: dict) -> tuple[str, str]:
+    """(allow, ask, never or "", the program) for the window a step is about."""
+    if str(args.get("op") or "").strip().lower() in ("windows", "") or not program_rules.rules(access.base):
+        return "", ""
+    try:
+        h = Hands(_the_desk(), access.chat_id, access=access)
+        program = program_rules.name(h.program(h.window(args.get("window"))["id"]))
+    except (ValueError, OSError):                     # no such window: the step itself says so
+        return "", ""
+    return program_rules.of(access.base, program), program
 
 
 def password_card(access, args: dict) -> dict | None:

@@ -19,6 +19,7 @@ from .store import JsonStore
 REPO = "automagick-code/ai-agent"
 KEEP = {"config", "logs", "cache", "Models", "runtime", "python3152", "Chats", "Projects", "versions", "trials", "archive", "research", ".git"}      # never touched
 MOST = 60_000_000
+PAUSE = 2
 EMPTY = {"ready": None, "back": None, "bad": {}, "found": None, "looked": 0, "alone": False, "said": ""}
 
 
@@ -27,7 +28,20 @@ def store(base) -> JsonStore:
 
 
 def _get(url: str, most: int = 2_000_000) -> bytes:
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Symphony"}), timeout=60) as r:
+    """GitHub hangs up now and then ("forcibly closed by the remote host", his PC 12-26 21:50): again after a moment, then by its other door."""
+    other = {"https://raw.githubusercontent.com/": f"https://api.github.com/repos/{REPO}/contents/version.json?ref=release", "https://codeload.github.com/": f"https://api.github.com/repos/{REPO}/zipball/release"}
+    ways = [url, url, *(o for start, o in other.items() if url.startswith(start)), url]
+    for n, way in enumerate(ways):
+        try:
+            return _once(way, most)
+        except OSError as exc:
+            if n == len(ways) - 1:
+                raise ValueError(f"GitHub could not be reached, {len(ways)} tries. Try again in a few minutes. ({exc})") from exc
+            time.sleep(PAUSE * (n + 1))
+
+
+def _once(url: str, most: int) -> bytes:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Symphony", "Accept": "application/vnd.github.raw+json, */*"}), timeout=60) as r:
         data = r.read(most + 1)
     if len(data) > most:
         raise ValueError("That is larger than it should be.")

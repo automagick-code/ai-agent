@@ -3,16 +3,17 @@ from __future__ import annotations
 
 import base64
 import binascii
+import os
 import threading
 
-from core import options, said_aloud, said_orders, talking, voice
+from core import options, said_aloud, said_orders, say, talking, voice
 
 _state = {"running": False, "text": "", "error": "", "stop": False}
 _lock, _one = threading.Lock(), threading.Lock()
 
 
 def status(app, req):
-    return {**voice.status(app.base), **{k: _state[k] for k in ("running", "text", "error")}, "send": bool(options.Options(app.settings.load())("voice.send")), "wake": str(options.Options(app.settings.load())("voice.wake") or ""),
+    return {**voice.status(app.base), **{k: _state[k] for k in ("running", "text", "error")}, "send": bool(options.Options(app.settings.load())("voice.send")), "model": str(options.Options(app.settings.load())("voice.model")), "wake": str(options.Options(app.settings.load())("voice.wake") or ""),
             **{k: options.Options(app.settings.load())(f"voice.{k}") for k in ("turn", "far", "awake")}}
 
 
@@ -23,6 +24,15 @@ def get(app, req):
         return status(app, req)
     if model not in voice.MODELS:
         raise ValueError("There is no such voice model.")
+    def fetch():
+        voice.install(app.base, model, lambda t: _state.update(text=t), lambda: _state["stop"])
+        app.settings.change(lambda now: {"agent": options.change(now, {"voice.model": model})})
+    _begin(fetch)
+    return status(app, req)
+
+
+def _begin(fetch) -> None:
+    """One download at a time, on the side."""
     with _lock:
         if _state["running"]:
             raise ValueError("A download is running already.")
@@ -30,14 +40,12 @@ def get(app, req):
 
     def work():
         try:
-            voice.install(app.base, model, lambda t: _state.update(text=t), lambda: _state["stop"])
-            app.settings.change(lambda now: {"agent": options.change(now, {"voice.model": model})})
+            fetch()
         except Exception as exc:
             _state.update(error=str(exc))
         finally:
             _state.update(running=False, text="")
     threading.Thread(target=work, daemon=True).start()
-    return status(app, req)
 
 
 def hear(app, req):
@@ -77,4 +85,34 @@ def told(app, opt, raw: str, names: str, box: str, last: str, asleep: bool) -> d
     return {**out, "text": text, "box": said_orders.join(box, text, opt("voice.signs") is True) if text else box, "last": text, "do": "send" if send is not None else ""}
 
 
-ROUTES = {("GET", "/api/voice"): status, ("POST", "/api/voice/get"): get, ("POST", "/api/voice"): hear}
+def say_get(app, req):
+    return {**say.view(app.base), **{k: _state[k] for k in ("running", "text", "error")}}
+
+
+def say_post(app, req):
+    """{text, voice, speaker, speed} -> {wav}; {get: voice}, {remove: voice}, {stop: true} (the download), {windows: true}: Windows' own page for voices."""
+    b = req["body"]
+    if b.get("windows") is True:
+        if os.name == "nt":
+            os.startfile("ms-settings:speech")
+        return say_get(app, req)
+    if b.get("stop") is True:
+        _state["stop"] = True
+        return say_get(app, req)
+    if b.get("remove"):
+        say.remove(app.base, str(b["remove"]))
+        return say_get(app, req)
+    if b.get("get"):
+        id_ = str(b["get"])
+        _begin(lambda: say.install(app.base, id_, lambda t: _state.update(text=t), lambda: _state["stop"]))
+        return say_get(app, req)
+    return {"wav": say.speak(app.base, str(b.get("voice") or ""), int(b.get("speaker") or 0), str(b.get("text") or ""), float(b.get("speed") or 1))}
+
+
+def drop(app, req):
+    """Takes a listening model off the disk."""
+    voice.remove(app.base, str(req["body"].get("model") or ""))
+    return status(app, req)
+
+
+ROUTES = {("GET", "/api/say"): say_get, ("POST", "/api/say"): say_post, ("POST", "/api/voice/drop"): drop, ("GET", "/api/voice"): status, ("POST", "/api/voice/get"): get, ("POST", "/api/voice"): hear}

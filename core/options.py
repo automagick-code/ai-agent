@@ -2,7 +2,7 @@
 Saved in settings.json under "agent", only what differs from the default here. The model cannot change any of it."""
 from __future__ import annotations
 
-from . import stack_kinds
+from . import stack_kinds, voice
 
 ANSWERS = ("yes", "think", "ask", "later", "no")
 SAY = {"yes": "Yes", "think": "Think twice", "ask": "Ask me", "later": "Put on my list", "no": "No"}
@@ -74,10 +74,13 @@ GROUPS = [
     ("browser", "Working in your browser", [
         _b("browser.on", "Let the model work in your browser", "It works in tabs of its own in the browser you use every day, with your logins and extensions, through a small extension of this app. Only on websites you said yes to, in the chat or in the list below. "
            "What it asks before it pays, sends or makes an account you set below. The model never sees a password. Reading and searching the web work without this.", False),
-        *(_c("browser." + id_, label, help_, usual, ("ask", "Ask me in a box"), ("words", "My words are enough"), ("yes", "Just do it")) for id_, label, help_, usual in (
-            ("pay", "Pay, buy, order", "\"My words are enough\": you clearly said so in the chat, then no box comes. Unclear: the box. Needs Smart permissions (tab Permissions); without them it is the box.", "ask"),
+        *(_c("browser." + id_, label, help_, usual, ("ask", "Ask"), ("words", "Smart permissions"), ("yes", "Allow"), ("never", "Never")) for id_, label, help_, usual in (
+            ("pay", "Pay, buy, order", "Ask: a box each time. Smart permissions: when you clearly said so in the chat no box comes, else the box (needs the switch Smart permissions on the page Permissions). Allow: it just does it. Never: it is told no.", "ask"),
             ("post", "Send, post, fill in and send off", "Messages, comments, forms.", "words"), ("account", "Make or close an account", "The password is made up and kept by the app (page Keys), or you type your own.", "words"),
-            ("terms", "Accept terms", "Terms of use, cookies, privacy.", "words"), ("delete", "Delete, cancel, unsubscribe", "On a website.", "words"), ("confirm", "Confirm something, or a button without readable words", "Also a small window of the page that asks \"Are you sure?\".", "words"))),
+            ("terms", "Accept terms", "Terms of use, privacy. Cookies have a row of their own.", "words"), ("delete", "Delete, cancel, unsubscribe", "On a website.", "words"), ("confirm", "Confirm something, or a button without readable words", "Also a small window of the page that asks \"Are you sure?\".", "words"))),
+        _c("browser.cookies", "Cookies", "The box many websites show. Only necessary: it presses \"reject\" or \"only necessary\", or opens the settings there and switches off what is optional; where a page offers no choice, it accepts.", "reject",
+           ("reject", "Only necessary"), ("ask", "Ask"), ("yes", "Accept all"), ("never", "Never")),
+        _t("browser.rules", "Your own rules for websites", "One line each, in your own words: \"accept terms of use, but no newsletters\", \"never tick a box for marketing\". The model reads them with every page. They tell it what to do; the rows above are what the app holds it to.", "", True),
     ]),
     ("forms", "Filling in forms", [
         _c("forms.remember", "Remember what goes into forms", "Name, e-mail, address, user name: next time the model fills them in by itself. Never passwords, cards or numbers of papers. \"Also what I type\": what you fill into forms yourself, on every website in this browser that is not on your list as never. "
@@ -175,7 +178,7 @@ GROUPS = [
         _n("voice.awake", "Go to sleep after", "So long without a word from you, and with nothing in the box. Then it waits for the wake words. 0 = never.", 10, 0, 240, "minutes"),
         _b("voice.send", "Send it at once", "What you said is sent as soon as it is written down. Off: it stands in the box first, so you can correct it.", False),
         _t("voice.file", "Another listener", "Put any model file for whisper.cpp (ggml-....bin) into runtime\\voice and write its name here. Empty = the one chosen below.", ""),
-        _c("voice.model", "Which one listens", "Works for those that were downloaded; the microphone in the chat does that the first time.", "small", ("small", "Small, English"), ("base", "Fastest, English"), ("best", "Best, all languages")),
+        _c("voice.model", "Which one listens", "Works for those that were downloaded; the microphone in the chat does that the first time.", "small", *((k, k) for k in voice.MODELS)),
     ]),
     ("learn", "Learning from mistakes", [
         _b("learn.on", "Learn from wrong commands", "When a command was wrong and the app found the form that works, it writes that down with the program and knows it the next time. It costs no time: the model is not asked. "

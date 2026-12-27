@@ -22,8 +22,8 @@ HEAVY = [
     ("this deletes something", _r(r"delete|remove|erase|destroy|wipe|clear (?:all|history)|unsubscribe|cancel (?:my |your |the )?(?:order|subscription|membership|plan|booking)|löschen|entfernen|abbestellen|kündigen|supprimer|effacer|désabonner|résilier|eliminar|borrar|quitar|elimina|rimuovi|cancella|excluir|remover|apagar|verwijder\w*|opzeggen")),
     ("this gives a permission or confirms something", _r(r"confirm|authori[sz]e|allow|grant|approve|connect|link account|bestätigen|erlauben|genehmigen|verbinden|confirmer|autoriser|approuver|confirmar|autorizar|permitir|conferma|autorizza|consenti|bevestig\w*|toestaan")),
 ]
-KINDS = {"pay": "pay, buy or order something", "account": "make or close an account", "terms": "accept terms", "post": "send or post something", "delete": "delete or cancel something", "confirm": "confirm something, or press a button the app can not read"}
-_KIND = [("cost money", "pay"), ("an account", "account"), ("accepts terms", "terms"), ("sends or", "post"), ("deletes", "delete")]
+KINDS = {"pay": "pay, buy or order something", "account": "make or close an account", "terms": "accept terms", "cookies": "accept cookies", "post": "send or post something", "delete": "delete or cancel something", "confirm": "confirm something, or press a button the app can not read"}
+_KIND = [("cost money", "pay"), ("an account", "account"), ("accepts cookies", "cookies"), ("accepts terms", "terms"), ("sends or", "post"), ("deletes", "delete")]
 
 
 def kind(reason: str) -> str:
@@ -32,7 +32,21 @@ def kind(reason: str) -> str:
 
 def left(found: list[str], opt) -> list[str]:
     """What still needs a yes after his settings."""
-    return [r for r in found if opt("browser." + kind(r)) != "yes"]
+    return [r for r in found if opt("browser." + kind(r)) not in ("yes", "reject")]
+
+
+COOKIE = re.compile(r"\bcookies?\b|consent (?:preferences|choices)|we (?:and our partners )?(?:value|care about) your privacy", re.I)
+SAYS_YES = re.compile(r"\b(?:accept|agree|allow|consent|ok(?:ay)?|got it|understood|akzeptieren|zustimmen|einverstanden|accepter|aceptar|accetta|aceitar|accepteren)\b", re.I)
+CHOOSE = re.compile(r"\b(?:reject|decline|refuse|deny|only (?:necessary|essential|required)|(?:necessary|essential|required)(?: cookies)? only|without accepting|manage|customi[sz]e|preferences|(?:cookie |more )?settings|options|choices|ablehnen|nur (?:notwendige|erforderliche)|einstellungen|refuser|rechazar|rifiuta)\b", re.I)
+
+
+def no_to(d: dict, found: list[str], opt) -> str:
+    """What his settings forbid: a kind that is on Never, or all cookies when he only wants the necessary ones and the page offers a choice."""
+    if (never := next((r for r in found if opt("browser." + kind(r)) == "never"), "")):
+        return f"The user has set that this is never done: {KINDS[kind(never)]}. Do not try another way; leave it, or say what he has to do himself."
+    if "this accepts cookies" in found and opt("browser.cookies") == "reject" and CHOOSE.search(str(d.get("around") or "").replace(d["name"], " ", 1)):
+        return "The user only wants the necessary cookies. This page offers a choice: press the button that rejects or keeps only the necessary ones; is there none, open its settings, switch off what is optional and save."
+    return ""
 
 
 REFUSE = _r(r"(?:reject|decline|refuse|deny|disagree|do not (?:accept|agree|allow)|don'?t (?:accept|agree|allow)|ablehnen|nicht zustimmen|refuser|rechazar|rifiuta|recusar|weigeren|(?:only |nur )?(?:necessary|essential|notwendige|erforderliche)).{0,40}")
@@ -69,6 +83,8 @@ def forbidden(d: dict) -> str:
 def reasons(d: dict) -> list[str]:
     """Why he has to be asked before this is pressed. Empty = go on. d: what extension/page.js says about the control."""
     name, out = " ".join(d["name"].split()), []
+    if d["kind"] in ("button", "link") and SAYS_YES.search(name) and len(name) < 60 and COOKIE.search(f"{name} {d.get('around') or ''}") and not d.get("secrets") and not re.search(r"\bterms\b|\bbuy\b|\bpay\b|subscri", name, re.I):
+        return ["this accepts cookies"]
     if d["kind"] in ("checkbox", "radio", "switch"):
         return ["this accepts terms"] if TERMS.search(name) else [why for why, words in HEAVY if words.search(name) and len(name) < 80]
     if d["kind"] in ("textbox", "password box", "list", "option", "tab"):

@@ -3,6 +3,7 @@ import { api, h, $ } from "./api.js";
 import { RATE, encode } from "./wav.js";
 import * as aloud from "./aloud.js";
 import * as talk from "./talk.js";
+import { speakers, listeners } from "./voices.js";
 
 const SILENT = 0.004;
 const MIC = "voiceMic";                     // kept in this browser only
@@ -85,9 +86,9 @@ export const openSetup = async () => setup(await api("/api/voice"));
 
 /** The page Voice: everything about speaking and listening that is kept in this browser; the other switches stand below it. */
 export function voicePage(say) {
-  const get = h("button", { type: "button", class: "btn small", onclick: () => openSetup().catch((e) => say(e.message, true)) }, "Listening models\u2026");
-  return [h("h1", {}, "Listening"), h("div", { class: "perm-card pad" }, mics(), talk.panel(), h("div", { class: "row" }, get, h("span", { class: "muted small" }, "All on this PC. No sound is kept."))),
-    h("h1", {}, "Reading aloud"), h("div", { class: "perm-card pad" }, aloud.panel())];
+  return [h("h1", {}, "Listening"), h("div", { class: "perm-card pad" }, mics(), talk.panel(), h("p", { class: "muted small" }, "All on this PC. No sound is kept.")),
+    h("h1", {}, "Listening models"), listeners(),
+    h("h1", {}, "Reading aloud"), h("div", { class: "perm-card pad" }, aloud.panel()), h("h1", {}, "More voices"), speakers()];
 }
 
 /** Which microphone. The names are only there once the microphone was allowed. */

@@ -88,6 +88,16 @@ def card_post(app, req):
     body, id_ = req["body"], int(req["body"].get("id") or 0)
     if body.get("op") == "back":
         return {"said": cards.back(id_, int(body["version"]) if body.get("version") else None)}
+    if body.get("op") == "remove_made":               # all tools the model made, or one by its name
+        gone = [r for r in cards.every() if r["kind"] in ("recipe", "script") and body.get("name") in (None, r["name"])]
+        for r in gone:
+            cards.remove(r["id"])
+        app.settings.change(lambda now: {"agent": options.change(now, {f"tool.{r['name']}": None for r in gone})})
+        return {"said": f"{len(gone)} removed."}
+    if body.get("op") == "forget_learned":
+        for x in sorted(learn.listing(cards.every(), {}), key=lambda x: -x["at"]):      # from the back, so the places stay right
+            learn.change(x["card"], x["part"], x["at"], x["put"], None)
+        return {"said": "Forgotten."}
     if body.get("op") == "remove":
         cards.remove(id_)
         return {"said": "Removed."}

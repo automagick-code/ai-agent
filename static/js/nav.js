@@ -4,7 +4,7 @@ import { setFind } from "./tools.js";
 
 const workshop = document.body.dataset.copy === "workshop";
 export const NAV = [
-  ["General", [["General", "settings"], ["Storage", "storage"]]],
+  ["General", [["General", "settings"]]],
   ["Appearance", [["Appearance", "look"]]],
   ["Models", [["Settings", "model-settings"], ["Hub", "models"], ["Which for what", "best"], ["Speed and versions", "engine"]]],
   ["Chat", [["Roles", "chat-settings"], ["Planning", "tools", "plans"], ["Notes", "notes"], ["Outside models", "outside"]]],

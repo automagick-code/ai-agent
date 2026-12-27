@@ -1,11 +1,20 @@
-// Reads answers aloud with the voices of Windows, on this PC. Voices that send the text away (marked as not local) are not offered.
-import { h } from "./api.js";
+// Reads answers aloud on this PC: with the app's own voices (core/say.py, "own:kokoro:1") or those of Windows. Voices that send the text away (marked as not local) are not offered.
+import { api, h } from "./api.js";
 
 const KEY = "voiceOut", USUAL = { on: false, voice: "", rate: 1, pitch: 1, volume: 1 };
 let set = USUAL, queue = [], now = null, told = () => {}, just = [];
 try { set = { ...USUAL, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { /* the usual ones */ }
 
+let own = [], sound = null, ahead = new Map();                // own: the voices of the app; ahead: sentences that are made already
+export const setOwn = (list) => { own = list; };
 export const can = () => "speechSynthesis" in window;
+const mine = () => /^own:(\w+):(\d+)$/.exec(set.voice || "");
+/** One sentence as a sound; asked for once, also when it was asked ahead. */
+function make(text) {
+  const [, voice, speaker] = mine(), key = `${set.voice}|${set.rate}|${text}`;
+  if (!ahead.has(key)) ahead.set(key, api("/api/say", { voice, speaker: Number(speaker), speed: set.rate, text }).then((r) => r.wav));
+  return ahead.get(key);
+}
 export const settings = () => set;
 export const speaking = () => Boolean(now || queue.length);
 export const onChange = (fn) => { told = fn; };
@@ -36,7 +45,7 @@ export function short(text) {
   return all.slice(0, n).join("\n") + (n < all.length || parts.slice(1).join("").trim() ? "\nThe rest is on the screen." : "");
 }
 
-export function stop() { queue = []; now = null; if (can()) speechSynthesis.cancel(); told(); }
+export function stop() { queue = []; now = null; ahead.clear(); sound?.pause(); sound = null; if (can()) speechSynthesis.cancel(); told(); }
 
 export function read(text) {
   if (!can()) return false;
@@ -50,6 +59,18 @@ function next() {
   const text = queue.shift();
   if (!text) { now = null; return told(); }
   just = [...just, text].slice(-3);
+  if (mine()) {
+    const me = now = { text };
+    if (queue[0]) make(text).then(() => { if (now === me && queue[0]) make(queue[0]).catch(() => {}); }, () => {});
+    make(text).then((wav) => {
+      if (now !== me) return;
+      sound = new Audio(`data:audio/wav;base64,${wav}`);
+      sound.volume = set.volume;
+      sound.onended = sound.onerror = () => { if (now === me) next(); };
+      sound.play().catch(() => { if (now === me) next(); });
+    }).catch((e) => { document.getElementById("statusMsg").textContent = `${e.message} (The voice of Windows is used now.)`; if (now === me) { set = { ...set, voice: "" }; queue.unshift(text); next(); } });      // it does not work now: the voice of Windows, until the page is opened again
+    return told();
+  }
   const u = now = new SpeechSynthesisUtterance(text), v = voices().find((x) => x.name === set.voice) || voices().find((x) => /^en/i.test(x.lang)) || voices()[0];
   if (v) { u.voice = v; u.lang = v.lang; }
   Object.assign(u, { rate: set.rate, pitch: set.pitch, volume: set.volume });
@@ -65,12 +86,13 @@ export const button = (text) => (can() ? h("button", { type: "button", class: "l
 export function panel() {
   if (!can()) return h("p", { class: "muted small" }, "This browser can not read aloud.");
   const pick = h("select", { "aria-label": "Voice", onchange: (e) => change({ voice: e.target.value }) });
-  const fill = () => pick.replaceChildren(...voices().map((v) => h("option", { value: v.name, selected: v.name === set.voice }, `${v.name.replace(/^Microsoft | Desktop$/g, "")} (${v.lang})`)));
+  const fill = () => pick.replaceChildren(...own.filter((v) => v.here).flatMap((v) => v.speakers.map((n, i) => h("option", { value: `own:${v.id}:${i}`, selected: set.voice === `own:${v.id}:${i}` }, `${v.title}: ${n}`))), ...voices().map((v) => h("option", { value: v.name, selected: v.name === set.voice }, `${v.name.replace(/^Microsoft | Desktop$/g, "")} (${v.lang})`)));
   fill();
   speechSynthesis.addEventListener?.("voiceschanged", fill);
-  const slide = (key, label, min, max) => { const shown = h("b", {}, String(set[key])); return h("label", { class: "row small" }, h("span", { style: "min-width:5em" }, label), h("input", { type: "range", min, max, step: .05, value: set[key], oninput: (e) => { change({ [key]: Number(e.target.value) }); shown.textContent = String(set[key]); } }), shown); };
+  api("/api/say").then((s) => { own = s.voices; fill(); }).catch(() => {});
+  const slide = (key, label, min, max) => { const shown = h("b", {}, String(set[key])); return h("label", { class: "row small" }, h("span", { style: "min-width:11em" }, label), h("input", { type: "range", min, max, step: .05, value: set[key], oninput: (e) => { change({ [key]: Number(e.target.value) }); shown.textContent = String(set[key]); } }), shown); };
   return h("div", {}, h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: set.on, onchange: (e) => change({ on: e.target.checked }) }), h("span", {}, "Read every answer aloud (while you talk without the mouse it always does)")),
-    h("label", { class: "voice-model" }, h("span", {}, "Voice "), pick), slide("rate", "Speed", .5, 2.5), slide("pitch", "Pitch", .3, 2), slide("volume", "Volume", 0, 1),
+    h("label", { class: "voice-model" }, h("span", {}, "Voice "), pick), slide("rate", "Speed", .5, 2.5), slide("pitch", "Pitch (Windows voices)", .3, 2), slide("volume", "Volume", 0, 1),
     h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: () => read("Hello. This is how I sound. You can change the speed, the pitch and the volume.") }, "Try it"), h("button", { type: "button", class: "btn small", onclick: stop }, "Stop")),
-    h("p", { class: "muted small" }, "These are the voices of Windows. More of them, also free ones that sound better: Windows Settings, Time & language, Speech, Add voices."));
+    h("p", { class: "muted small" }, "Better ones stand below under \"More voices\"."));
 }

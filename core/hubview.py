@@ -36,6 +36,16 @@ GUIDES = """(() => { const seen = new Set([location.href.split("#")[0]]), out = 
     seen.add(u); out.push({ url: u, text: t.slice(0, 60) }); if (out.length > 3) break; } return out; })()"""
 
 
+# Hugging Face keeps a third of the width for a column that ends soon (his word, 12-26 22:11). It goes above the text, side by side, and the text gets the whole width.
+WIDE = """(() => { if (location.hostname !== "huggingface.co") return; const css = `@media (min-width: 768px) {
+ main div[class*="md:grid-cols-12"]:has(> section[class*="md:col-span-5"]) { display: flex !important; flex-direction: column !important; }
+ main div[class*="md:grid-cols-12"] > section[class*="md:col-span-5"] { order: -1; flex: none; border: 0 !important; border-bottom: 1px solid #8884 !important; padding: 16px 0 !important; columns: 3 280px; column-gap: 32px; }
+ main div[class*="md:grid-cols-12"] > section[class*="md:col-span-5"] > * { break-inside: avoid; }
+ main div[class*="md:grid-cols-12"] > section[class*="md:col-span-5"] > div[class^="divider"] { display: none; }
+ main div[class*="md:grid-cols-12"] > section[class*="md:col-span-7"] { padding-top: 12px !important; } }`;
+ const put = () => { if (!document.head) return void setTimeout(put, 10); const s = document.createElement("style"); s.textContent = css; document.head.append(s); }; put(); })()"""
+
+
 class View:
     def __init__(self, browser) -> None:
         self.browser = browser
@@ -125,6 +135,7 @@ class View:
         cdp.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "dark"}]}, mine)      # like the app itself
         cdp.call("Runtime.addBinding", {"name": "__hubCopy"}, mine)
         cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": COPY}, mine)
+        cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": WIDE}, mine)
         threading.Thread(target=self._paint, args=(mine,), daemon=True).start()
 
     def _lost(self, session: str) -> None:

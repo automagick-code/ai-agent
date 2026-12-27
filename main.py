@@ -16,7 +16,7 @@ if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 
 from core.app import App  # noqa: E402
-from core import autostart, home, mcp, notes, shared_model, timers, tray, which_copy  # noqa: E402
+from core import autostart, home, mcp, notes, say, shared_model, timers, tray, which_copy  # noqa: E402
 from web.server import make_server  # noqa: E402
 from web import api_updates  # noqa: E402
 
@@ -132,6 +132,7 @@ def main() -> None:
     finally:
         port = srv.server_address[1]
         tray.leave()
+        say.stop()
         srv.server_close()                # free the port, so a restarted copy can take it
         mcp.stop_all()
         if getattr(app, "hub_browser", None):

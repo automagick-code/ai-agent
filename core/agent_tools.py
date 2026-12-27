@@ -124,6 +124,13 @@ def gate(access: Access, name: str, args: dict) -> dict | None:
             return card
     if name == "computer":
         verdict = policy.Verdict()
+        from . import hands
+        listed, program = hands.rule(access, args)
+        if listed == "ask" and program not in access.asked_for:
+            verdict.add("ask", f"work in {program} with mouse and keyboard until this reply is finished", str(args)[:300])
+            return policy.settle(access, name, args, verdict)
+        if listed:
+            return policy.settle(access, name, args, verdict)
         if ask and not access.hands:
             verdict.add("ask", "use the mouse and the keyboard until this reply is finished (moving the mouse or holding Esc stops it)", str(args)[:300])
         elif ask and getattr(access, "by_guard", False) and (special := guard_steps.window(access, args)):      # his own click counts for the reply, a yes of the bot only for ordinary steps

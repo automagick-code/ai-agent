@@ -16,9 +16,14 @@ from . import llama_builds as builds
 
 PROGRAM = "whisper-bin-x64.zip"
 FROM = "ggerganov/whisper.cpp"                        # the makers' own models on Hugging Face
-MODELS = {"small": ("ggml-small.en.bin", 488, "English. A few seconds for a sentence. Good for most."),
-          "base": ("ggml-base.en.bin", 148, "English. Fastest, hears more wrong."),
-          "best": ("ggml-large-v3-turbo-q5_0.bin", 574, "All languages. Hears best, slower.")}
+MODELS = {"small": ("ggml-small.en.bin", 488, "English. A few seconds for a sentence. Good for most. Begin with this one."),
+          "base": ("ggml-base.en.bin", 148, "English. Quick, hears more wrong. When Small is too slow."),
+          "tiny": ("ggml-tiny.en.bin", 78, "English. The quickest and the least exact."),
+          "medium": ("ggml-medium.en-q5_0.bin", 539, "English. Hears more right than Small, about twice as slow."),
+          "best": ("ggml-large-v3-turbo-q5_0.bin", 574, "All languages. Names, accents and mumbling. When Small hears you wrong, try this."),
+          "turbo8": ("ggml-large-v3-turbo-q8_0.bin", 874, "All languages. The same, a bit more exact, a bit slower."),
+          "large": ("ggml-large-v3-q5_0.bin", 1081, "All languages. The most exact, and much slower.")}
+TITLES = {"small": "Small", "base": "Base", "tiny": "Tiny", "medium": "Medium", "best": "Large Turbo", "turbo8": "Large Turbo, bigger file", "large": "Large"}
 VAD_FROM = "ggml-org/whisper-vad"                     # Silero: hears where somebody speaks, so silence is not turned into invented words; under 1 MB, on the processor
 QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 LONGEST = 600                                         # seconds
@@ -52,12 +57,17 @@ def models(base) -> list[str]:
     return [k for k, (name, _mb, _t) in MODELS.items() if (home(base) / name).is_file()]
 
 
+def remove(base, model: str) -> None:
+    if model in MODELS:
+        (home(base) / MODELS[model][0]).unlink(missing_ok=True)
+
+
 def vad(base) -> Path | None:
     return next(iter(sorted(home(base).glob("ggml-silero-*.bin"), reverse=True)), None)
 
 
 def status(base) -> dict:
-    return {"ready": bool(program(base) and models(base)), "here": models(base), "program": bool(program(base)), "vad": bool(vad(base)), "models": [{"id": k, "mb": mb, "text": t, "file": name} for k, (name, mb, t) in MODELS.items()],
+    return {"ready": bool(program(base) and models(base)), "here": models(base), "program": bool(program(base)), "vad": bool(vad(base)), "models": [{"id": k, "title": TITLES[k], "mb": mb, "text": t, "file": name} for k, (name, mb, t) in MODELS.items()],
             "from": {"program": "github.com/ggml-org/whisper.cpp", "model": f"huggingface.co/{FROM}"}}
 
 
