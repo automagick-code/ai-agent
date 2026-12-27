@@ -19,11 +19,11 @@ def find_copies(base, folders: list, out: Path, videos: bool = False, alike: boo
     return work
 
 
-def look(base, paths: list, pictures: int, voice_model: str, again: bool = False):
+def look(base, paths: list, every: int, voice_model: str, again: bool = False):
     def work(job):
         if len(paths) == 1 and Path(paths[0]).is_file():
-            return overview.text(overview.one(base, paths[0], job, pictures, voice_model, again))
-        return overview.folder(base, paths, job, pictures=pictures, voice_model=voice_model)
+            return overview.text(overview.one(base, paths[0], job, None, voice_model, again, every=every))
+        return overview.folder(base, paths, job, every=every, voice_model=voice_model)
     return work
 
 

@@ -14,8 +14,8 @@ _lock = threading.Lock()
 SNIP, HITS = 420, 12
 WORD = re.compile(r"[^\W_]+")
 SMALL = set("the a an and or of to in is it i you my me we that this for on with was be do so just have like at as but not what how can".split())
-SPEC = {"type": "function", "function": {"name": "search_chats", "description": "Finds the exact old words of the user or yourself again, by plain words: in this chat, also what is not in your window any more, or in all his chats. Use it when he speaks of something said earlier that you do not see.",
-        "parameters": {"type": "object", "required": ["words"], "properties": {"words": {"type": "string", "description": "a few words that stood there"}, "all_chats": {"type": "boolean", "description": "true = not only this chat"}}}}}
+SPEC = {"type": "function", "function": {"name": "search_chats", "description": "Finds the exact old words of the user or yourself again, by plain words: in this chat, also what is not in your window any more, or in all his chats. Use it when he speaks of something said earlier that you do not see. day (today, yesterday or 2027-01-31) in place of words: what was done on that day: jobs, chats, files, what went wrong, what waits for him.",
+        "parameters": {"type": "object", "required": [], "properties": {"day": {"type": "string"}, "words": {"type": "string", "description": "a few words that stood there"}, "all_chats": {"type": "boolean", "description": "true = not only this chat"}}}}}
 
 
 def _folder(base) -> Path:
@@ -106,7 +106,21 @@ def find(base, text: str, only: str = "", most: int = HITS) -> list[dict]:
     return [h for _s, _t, h in sorted(hits, key=lambda x: (-round(x[0], 2), -x[1]))[:most]]
 
 
+def _day(access, which: str) -> str:
+    from . import day
+    if access.trial:
+        return "In a test there is no such list."
+    now = time.time()
+    date = {"today": time.strftime("%Y-%m-%d", time.localtime(now)), "yesterday": time.strftime("%Y-%m-%d", time.localtime(now - 86400))}.get(which.lower(), which)
+    day.span(date)
+    return day.text(day.of(access.base, date)) or f"Nothing was done on {date}."
+
+
 def tool(access, args: dict) -> str:
+    if str(args.get("day") or "").strip():
+        return _day(access, str(args["day"]).strip())
+    if not str(args.get("words") or "").strip():
+        raise ValueError("words is missing: a few words that stood there. Or day: what was done on that day.")
     here = access.trial or args.get("all_chats") is not True
     rows = find(access.base, args.get("words") or "", only=access.chat_id if here else "", most=8)
     if not rows:

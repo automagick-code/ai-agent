@@ -9,7 +9,7 @@ import shutil
 import urllib.request
 from pathlib import Path
 
-from . import approvals, gates, home, learn_program, live, plan_cards, plan_text, plan_walk, project_also, project_jobs, projects, sendable, stack
+from . import approvals, gates, home, learn_program, live, plan_cards, plan_text, plan_walk, project_also, project_jobs, projects, role_cards, sendable, stack
 
 THINK, MOST = 512, 12000
 WORD = re.compile(r"\bplan(?:s|ne|ned|ning)?\b|\bstep[- ]by[- ]step\b|\bworkflow\b", re.I)
@@ -141,7 +141,7 @@ def begin_with(app, port: int, access, chat: str, job: str, collecting: bool = F
         return ""
     try:
         got = yield from live.call("Making a plan", ask, port, plan_text.system(f"The PC runs {'Windows' if os.name == 'nt' else 'Linux'}. The worker can read and write files, run commands and Python, search and read the web, and has a clock for timers."
-                                                                               + flows(access.roots[0], shared(app.base, access.trial))), job)
+                                                                               + flows(access.roots[0], shared(app.base, access.trial)) + (WANTS + told if (told := role_cards.told(app.base, "planning")) else "")), job)
     except (OSError, ValueError):
         return ""
     name, way = plan_text.project(got["text"]), access.opt("plan.project")
@@ -182,16 +182,19 @@ def keep(base, root, trial: bool, job: str) -> str:
     return f"Kept for all projects: {', '.join(done)} (in {there})." if done else ""
 
 
+WANTS = "\nWhat the user wants of every plan: "
+
+
 class Planner:
     """One for each chat. port: of the loaded model."""
 
-    def __init__(self, port: int, root: str, keep=None, shared=None, small: bool = True, ready: str = "", first_red: bool = False, later_red: bool = False) -> None:
-        """shared: the folder of the workflows that count for every project. ready: the plan's text, when it was asked for before the work began (begin_with)."""
+    def __init__(self, port: int, root: str, keep=None, shared=None, small: bool = True, ready: str = "", first_red: bool = False, later_red: bool = False, told: str = "") -> None:
+        """told: his words for the role Planning (core/role_cards.py). shared: the folder of the workflows that count for every project. ready: the plan's text, when it was asked for before the work began (begin_with)."""
         self.port, self.root, self.keep, self.shared, self.small, self.ready = port, root, keep, Path(shared) if shared else None, small, ready
         self.first_red, self.later_red = first_red, later_red      # he wants to look: at the plan, at steps that come later
         self.gates = gates.Gates(here)
         self.gates.put_in = small
-        self.known = f"The PC runs {'Windows' if os.name == 'nt' else 'Linux'}. The worker can read and write files, run commands and Python, search and read the web, and has a clock for timers. The job's folder is made already and the worker is in it: no step for that.{flows(root, shared)}"
+        self.known = f"The PC runs {'Windows' if os.name == 'nt' else 'Linux'}. The worker can read and write files, run commands and Python, search and read the web, and has a clock for timers. The job's folder is made already and the worker is in it: no step for that.{flows(root, shared)}{WANTS + told if told else ''}"
 
     def _ask(self, system: str, text: str, shape: dict) -> dict:
         live.say("Looking whether the plan still fits")

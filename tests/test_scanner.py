@@ -18,6 +18,9 @@ class NameTests(unittest.TestCase):
             "model-q8_0.gguf": ("model", "Q8_0"),
             "Foo-7B-BF16.gguf": ("Foo-7B", "BF16"),
             "plainname.gguf": ("plainname", "unknown"),
+            "Ornith-1.5-35B-OBLITERATED-Q4_K_M-MTP.gguf": ("Ornith-1.5-35B-OBLITERATED", "Q4_K_M-MTP"),
+            "x-7B.UD-Q4_K_XL.imatrix.gguf": ("x-7B-imatrix", "UD-Q4_K_XL"),
+            "Model-Q2-7B.gguf": ("Model-Q2-7B", "unknown"),
         }
         for filename, (base, quant) in cases.items():
             got = scanner.parse_name(filename)
@@ -81,6 +84,12 @@ class ScanTests(unittest.TestCase):
         m = self.by_id(scanner.scan(self.root))["a/Model-GGUF"]
         self.assertEqual(len(m["quants"]), 1)
         self.assertTrue(m["quants"][0]["mmproj"].endswith("vision-adapter.gguf"))
+
+    def test_a_size_inside_the_name_is_shown_and_the_key_stays(self):
+        """12-27: his obliterated model showed "unknown". His settings hang on the key, so that one does not change."""
+        self.hub("me/Orn-OBLITERATED-GGUF", {"Orn-OBLITERATED-Q4_K_M-MTP.gguf": {}, "Orn-OBLITERATED-Q8_0.gguf": {"pad": 50}, "Orn-OBLITERATED-Q6_K-MTP.gguf": {"pad": 90}})
+        got = self.by_id(scanner.scan(self.root))["me/Orn-OBLITERATED-GGUF"]["quants"]
+        self.assertEqual([(q["quant"], q["key"].split("::")[1]) for q in got], [("Q4_K_M-MTP", "unknown"), ("Q8_0", "Q8_0"), ("Q6_K-MTP", "unknown#2")])
 
     def test_two_snapshots_do_not_duplicate(self):
         self.hub("a/Model-GGUF", {"Model-Q4_K_M.gguf": {}}, snap="snapshots/old")

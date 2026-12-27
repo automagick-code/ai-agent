@@ -61,7 +61,7 @@ def find(base, name: str) -> dict:
     rows, name = ready(base), " ".join(str(name or "").lower().split())
     hits = [c for c in rows if c["name"].lower() == name] or [c for c in rows if name and (name in c["name"].lower() or c["name"].lower() in name)]
     if len(hits) != 1:
-        raise ValueError("There is no such contact. " + (f"The user has: {', '.join(c['name'] for c in rows)}." if rows else "The user makes them under Tools, ask_for_help."))
+        raise ValueError("There is no such contact. " + (f"The user has: {', '.join(c['name'] for c in rows)}." if rows else "The user makes them under Security, Connections."))
     return hits[0]
 
 

@@ -259,7 +259,7 @@ def tool(base, args: dict, chat: str = "", folder: str = "") -> str:
         if chat.startswith(MARK):
             raise ValueError("This work was itself started by a timer, so it may not set new ones. Say in your answer what the user should set.")
         if str(args.get("do") or "").strip().lower() == "day":
-            raise ValueError("The summary of the day is switched on by the user: Jobs, What it did.")
+            raise ValueError("The summary of the day is switched on by the user: Jobs, Timed jobs.")
         e = add(base, args, chat, folder)
         return f"Set: {line(e)}\nTell the user in one line what will happen and when. He can see, stop or remove it under Jobs, Timed jobs."
     if op == "list":

@@ -209,7 +209,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                     yield from checks.before(c["name"], args)
                 what = str(args.get("command") or args.get("path") or args.get("query") or args.get("url") or "")[:80]
                 usual = lambda: fit.hand(c, args) if hand else live.call(f"Running {c['name']} {what}".strip(), execute, c["name"], args)
-                asks = c["name"] == "ask_for_help" and helper and helper.can()
+                asks = c["name"] == "ask_for_help" and helper and helper.can(why=" ".join(map(str, args.values())) if isinstance(args, dict) else "")
                 result = yield from (helper.contact(args) if asked else helper.hand(c, args, usual) if asks else usual())
                 ok = True
                 if checks:
@@ -237,7 +237,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
             same[again] = same.get(again, 0) + 1
             if not fault and same[again] >= MAX_SAME:
                 halt = f"\n\nI stopped: I was repeating {c['name']} and getting the same answer. Tell me what to change."
-                if helper and helper.want(f"It repeats {c['name']} {c['arguments'][:300]} and gets the same answer each time: {result}", end=lambda halt=halt: halt):
+                if helper and helper.want(f"It repeats {c['name']} {c['arguments'][:300]} and gets the same answer each time: {result}", end=lambda halt=halt: halt, case="tool"):
                     same.clear()
                     continue
                 yield {"type": "content", "text": halt}
@@ -255,14 +255,14 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                     keys.append(c["name"] + " " + result[:200])
                 for key in keys:
                     failures[key] = failures.get(key, 0) + 1
-                if give_up or max(failures[key] for key in keys) >= MAX_REPEATS:
+                if give_up or max(failures[key] for key in keys) >= (helper.tries() if helper else MAX_REPEATS):
                     other_way = "" if kick else fit.kept_failing(c["name"], result) if hasattr(fit, "kept_failing") else ""
                     if kick or other_way:
                         kick = kick or other_way
                         failures.clear()
                         watch.clear()
                         continue
-                    if helper and helper.want(f"{c['name']} kept failing: {result}", end=lambda c=c, result=result: "\n\n" + stuck(messages, c, result)):
+                    if helper and helper.want(f"{c['name']} kept failing: {result}", end=lambda c=c, result=result: "\n\n" + stuck(messages, c, result), case="tool"):
                         failures.clear()
                         watch.clear()
                         continue

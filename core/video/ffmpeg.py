@@ -17,7 +17,7 @@ from core import jobkill, llama_builds as builds
 REPO, PAGE = "GyanD/codexffmpeg", "github.com/GyanD/codexffmpeg"
 # nobody waits for a window, and his other programs come first
 QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
-MISSING = "ffmpeg is not on this PC yet. The user can get it with one click: Settings, Tools, Videos, \"Get ffmpeg\". Finding copies (op copies) works without it."
+MISSING = "ffmpeg is not on this PC yet. The user can get it with one click: Settings, General, Updates, \"Get ffmpeg\". Finding copies (op copies) works without it."
 
 
 class Stopped(ValueError):

@@ -2,6 +2,7 @@
 import { api, h } from "./api.js";
 import { restart } from "./restart.js";
 
+let film = null;                                       // ffmpeg, for videos: got and removed here (his word 12-27)
 let box = null, st = null, tell = "", timer = null, wanted = "", all = false;      // wanted: the version he pressed Install for; when it is here the app restarts by itself
 
 const button = (text, onclick, more = "") => h("button", { type: "button", class: `btn small ${more}`, onclick }, text);
@@ -13,11 +14,11 @@ export function hideUpdates() { clearTimeout(timer); box = null; }
 async function refresh() {
   clearTimeout(timer);
   if (!box) return;
-  try { st = await api("/api/updates"); } catch (e) { tell = e.message; }
+  try { st = await api("/api/updates"); film = (await api("/api/video").catch(() => null))?.ffmpeg || film; } catch (e) { tell = e.message; }
   if (all && st && !st.text) { all = false; if (st.own.ready || st.parts.some((p) => p.ready)) { tell = ""; draw(); await restart("Putting in the updates"); } else tell = st.own.said || "Nothing could be fetched."; }
   if (wanted && st?.own.ready === wanted) { const v = wanted; wanted = ""; tell = ""; draw(); await restart(`Putting in version ${v}`); } else if (wanted && !st?.text) { wanted = ""; tell = st?.own.said || "It could not be fetched."; }
   draw();
-  if (box) timer = setTimeout(refresh, st?.text ? 700 : 10000);
+  if (box) timer = setTimeout(refresh, st?.text || film?.running ? 700 : 10000);
 }
 
 const send = (body, wait = "") => async () => {
@@ -26,6 +27,8 @@ const send = (body, wait = "") => async () => {
   try { st = await api("/api/updates", body); tell = st.said || ""; } catch (e) { tell = e.message; }
   refresh();
 };
+
+const movie = (what) => async () => { tell = ""; try { film = (await api("/api/video/ffmpeg", { do: what })).ffmpeg; } catch (e) { tell = e.message; } refresh(); };
 
 function stands(p) {
   if (p.ready) return `${p.ready} is here. It is used from the next start of the app on (the round arrow at the bottom left)`;
@@ -41,7 +44,7 @@ const line = (title, now, state, buttons, by) => h("div", { class: "update-row" 
 
 function draw() {
   if (!box || !st) return;
-  const key = JSON.stringify([st, tell, wanted]);
+  const key = JSON.stringify([st, tell, wanted, film]);
   if (key === drawn && box.childElementCount) return;
   drawn = key;
   const own = st.own, list = (items) => h("ul", { class: "small" }, items.map((n) => h("li", {}, n)));
@@ -57,5 +60,6 @@ function draw() {
   box.replaceChildren(h("div", { class: "perm-card" },
     h("div", { class: "row update-top" }, button("Look for new versions", look), h("span", { class: "muted small grow" }, st.text || tell || when), open_ > 1 && !st.text && !wanted && !all ? button(`Install all ${open_}`, () => { all = true; send({ all: true })(); }, "primary") : "", h("span", { class: "muted small" }, "Auto-update")),
     ...mine, ...st.parts.map((p) => line(p.name, p.now, stands(p), [p.back ? button(`Go back to ${p.back}`, send({ back: p.id })) : "", p.open && !st.text ? button("Install", send({ get: p.id }), "primary") : ""], alone(p.alone, (on) => ({ alone: { id: p.id, on } }), p.name))),
+    film ? line("ffmpeg (videos)", film.tag || "", film.running ? film.text : film.error || (film.ready ? (film.own ? "Here, in runtime\\ffmpeg." : "It was on this PC already, that one is used.") : "Not here. Measures, cuts and joins videos. Free (GPLv3), about 110 MB, from github.com/GyanD/codexffmpeg."), [film.running ? button("Stop", movie("stop")) : film.ready ? (film.own ? button("Get the newest", movie("get")) : "") : button("Get ffmpeg", movie("get"), "primary"), film.own && !film.running ? button("Remove", movie("remove")) : ""], "") : "",
     ...st.news.filter((n) => !/^Symphony \S+ is out/.test(n.text)).map((n) => h("div", { class: "row small" }, h("span", { class: "grow" }, n.text), button("OK", send({ seen: n.id }))))));
 }

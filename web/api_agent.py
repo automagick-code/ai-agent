@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, cards, chat, chat_folder, checks, contacts, context_budget, flows, guard, hands, home, lastsent, learn_program, lessons, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack_chat, steer, switcher, tool_words,
+from core import (agent_loop, agent_tools, appdb, approvals, asked, cards, chat, chat_folder, checks, contacts, context_budget, flows, guard, hands, home, lastsent, learn_program, lessons, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, role_cards, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack_chat, steer, switcher, tool_words,
                   talking, thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun
@@ -96,7 +96,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
                          said=lambda: [*typed, *asked.on_the_way(messages[begun:])])
     desk.checker = checker = checks.Checker(app.base, access, project.folder() or None, on=permissions.check_edits(settings))
     fit = stack_chat.Fit(app.base, chat_id, ctx or 32000, _part(settings, "trim_at", 70, 30, 95), root=str(access.roots[0]), desk=desk, project=project.number,
-                         planner=planner.Planner(port, str(access.roots[0]), shared=planner.shared(app.base, access.trial), small=bool(access.opt("plan.parts")), ready=ready,
+                         planner=planner.Planner(port, str(access.roots[0]), shared=planner.shared(app.base, access.trial), small=bool(access.opt("plan.parts")), ready=ready, told=role_cards.told(app.base, "planning"),
                                                  first_red=access.opt("plan.begin") == "wait" and not chat_id.startswith("timer-"), later_red=access.opt("plan.added") == "wait" and not chat_id.startswith("timer-"))
                          if planner.on(access) else None, trial=access.trial, road=road)
     specs = fit.specs(tool_words.add(app.base, cards.describe(specs, project.number())))
@@ -123,7 +123,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
             system, specs = saved[0] if saved[0] and (project.id is None or not place or str(access.roots[0]) in saved[0]) else system, first      # another project: its folder has to stand there
     learned, ids = lessons.under(app.base, job) if access.opt("learn.lessons") is True and not access.trial else ("", [])
     if messages and messages[-1].get("role") == "user":
-        messages = [*messages[:-1], dict(messages[-1], content=today.under(str(messages[-1].get("content", ""))) + flows.under(app.base, job) + learned + talking.under(chat_id))]
+        messages = [*messages[:-1], dict(messages[-1], content=today.under(str(messages[-1].get("content", ""))) + flows.under(app.base, job) + role_cards.under(app.base, job) + learned + talking.under(chat_id) + (f" {told}" if talking.under(chat_id) and (told := role_cards.told(app.base, "talking")) else ""))]
     messages = [{"role": "system", "content": fit.system(system)}, *messages]
     begun = len(messages)                             # what comes after this is of this reply
 

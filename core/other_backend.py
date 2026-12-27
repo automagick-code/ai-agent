@@ -1,6 +1,6 @@
 """ANOTHER PROGRAM'S MODEL SERVER (his wish 12-27 09:09: "connect to Unsloth as the server"). Unsloth Studio, LM Studio, Ollama or any llama-server with an address that works like OpenAI's: Symphony uses the model that is loaded there and loads none itself.
 How: a small pass-through of its own on this PC (Relay) stands where the own llama-server would stand. It adds the key and the model's name, leaves out what only llama.cpp knows, and answers /health and /props when the other server does not. The rest of the app notices nothing (core/server.py lend, core/shared_model.py step).
-Only addresses on this PC or in the home network: everything he says goes there. For models on the internet there are the contacts (Tools, ask_for_help). Kept in config/other_backend.json, the key locked by Windows. Off as it comes."""
+Only addresses on this PC or in the home network: everything he says goes there. For models on the internet there are the contacts (Security, Connections). Kept in config/other_backend.json, the key locked by Windows. Off as it comes."""
 from __future__ import annotations
 
 import contextlib
@@ -45,7 +45,7 @@ def clean(address: str) -> str:
     except (OSError, ValueError) as exc:
         raise ValueError(f"{u.hostname} was not found.") from exc
     if not near:
-        raise ValueError("Only an address on this PC or in your own network. A model on the internet belongs under Tools, ask_for_help, Contacts.")
+        raise ValueError("Only an address on this PC or in your own network. A model on the internet belongs under Security, Connections, Models on the internet.")
     return f"{u.scheme}://{u.netloc}{u.path.rstrip('/')}"
 
 

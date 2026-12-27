@@ -7,7 +7,7 @@ import json
 import re
 from pathlib import Path
 
-from . import appdb, plan_cards, planner, trash
+from . import appdb, plan_cards, planner, role_cards, trash
 
 LONGEST = 20_000
 HIDE = {"later", "timer", "other"}
@@ -89,7 +89,7 @@ def under(base, message: str) -> str:
 
 
 # ---------- what a flow is used for (his word 12-27 00:58: in a tool, a search, a role, a contact) ----------
-ROLE_KINDS = {"coding": ("coding",), "writing": ("write",), "data": ("run", "look")}      # a role of the page Roles -> the planner's kinds of steps
+ROLE_KINDS = role_cards.KINDS                         # a role of the page Roles -> the planner's kinds of steps
 SHORT = 1500                                          # up to here the flow itself stands in the prompt, longer ones are read from their file
 
 
@@ -146,7 +146,7 @@ def way_for(base, place: str) -> str:
 
 
 def for_kind(base, card: str) -> str:
-    return "\n".join(filter(None, (way_for(base, f"role:{role}") for role, kinds in ROLE_KINDS.items() if card in kinds)))
+    return "\n".join(filter(None, [role_cards.for_step(base, card), *(way_for(base, f"role:{role}") for role, kinds in ROLE_KINDS.items() if card in kinds and role_cards.on(base, role))]))
 
 
 # ---------- his additions to the kinds of steps ----------
@@ -170,6 +170,21 @@ def add(base, kind: str, text: str) -> None:
     temp = file.with_suffix(".tmp")
     temp.write_text(json.dumps({k: v for k, v in now.items() if v}, ensure_ascii=False, indent=1), encoding="utf-8")
     temp.replace(file)
+
+
+DAILY = ("Daily summary", """What was done today, in a few sentences.
+
+1. Call the tool search_chats with day: today. It lists the jobs, chats, files, what went wrong and what waits for me.
+2. Write at most eight short sentences: what was done and what came out, what went wrong, what waits for me. No list of tools, nothing I would not miss.
+3. Nothing was done: say only that.""")
+
+
+def ready_made(base) -> str:
+    """The daily summary as a job flow he can change; it is written once, and not again when he deletes or changes it."""
+    name, text = DAILY
+    if name not in {f["name"] for f in _every(base)}:
+        save(base, name, text)
+    return name
 
 
 def kinds(base) -> list[dict]:

@@ -20,6 +20,10 @@ from . import gguf
 SKIP_DIRS = {"blobs", ".locks", ".cache", "refs", "__pycache__"}
 QUANT_RE = re.compile(
     r"(?:^|[-_.])((?:UD-)?(?:IQ\d(?:_[A-Z0-9]+)*|Q\d(?:_[A-Z0-9]+)*|BF16|F16|F32|MXFP4(?:_MOE)?))$", re.I)
+# not at the end of the name: "Qwen3.8-27B-Q4_K_M-MTP.gguf", "x.Q4_K_M.imatrix.gguf" (his obliterated model showed "unknown", 12-27). Only the long forms: a "Q3" in the middle of a name is no quant
+INSIDE_RE = re.compile(r"[-_.]((?:UD-)?(?:IQ\d_[A-Z0-9]+(?:_[A-Z0-9]+)*|Q\d_[A-Z0-9]+(?:_[A-Z0-9]+)*|BF16|F16|F32|MXFP4(?:_MOE)?))(?=[-_.])", re.I)
+# the number a file carries about itself (llama.cpp, llama_ftype), for names that say nothing
+FILE_TYPES = dict(zip((0, 1, 2, 3, *range(7, 33)), "F32 F16 Q4_0 Q4_1 Q8_0 Q5_0 Q5_1 Q2_K Q3_K_S Q3_K_M Q3_K_L Q4_K_S Q4_K_M Q5_K_S Q5_K_M Q6_K IQ2_XXS IQ2_XS Q2_K_S IQ3_XS IQ3_XXS IQ1_S IQ4_NL IQ3_S IQ3_M IQ2_S IQ2_M IQ4_XS IQ1_M BF16".split()))
 SHARD_RE = re.compile(r"^(?P<base>.+)-(?P<n>\d{5})-of-(?P<total>\d{5})$")
 
 
@@ -37,6 +41,10 @@ def parse_name(filename: str) -> tuple[str, str, int | None, int | None]:
     q = QUANT_RE.search(stem)
     if q:
         return stem[:q.start()].rstrip("-_.") or stem, q.group(1).upper(), shard, total
+    if (inside := list(INSIDE_RE.finditer(stem))):
+        q, rest = inside[-1], stem[inside[-1].end():].strip("-_.")
+        mtp = rest.upper() == "MTP"                   # the same size with and without its draft layers can lie side by side
+        return "-".join(filter(None, (stem[:q.start()], "" if mtp else rest))), q.group(1).upper() + ("-MTP" if mtp else ""), shard, total
     return stem, "unknown", shard, total
 
 
@@ -138,17 +146,20 @@ def scan(models_dir: str | Path) -> dict[str, Any]:
         if repo:
             mid, name, source = repo, re.sub(r"[-_.]GGUF$", "", repo.split("/", 1)[1], flags=re.I), "hub"
         else:
-            mid, name, source = f"local/{group['base']}", group["base"], "local"
+            mid, name, source = f"local/{group['files'][0]['was'][0]}", group["base"], "local"
             if mid in used_ids:
                 mid += "@" + Path(group["dir"]).name
         used_ids.add(mid)
-        quants, seen = [], set()
+        quants, seen, keys = [], set(), set()
         for f in group["files"]:
-            q = f["quant"]
+            q, was = f["quant"], f["was"][1]
             if q in seen:
                 q = f"{q}#{len(seen)}"
+            if was in keys:                           # the key stays what it was when the name could not be read yet: his settings, the star and the tests hang on it
+                was = f"{was}#{len(keys)}"
             seen.add(q)
-            quants.append({"key": f"{mid}::{q}", "quant": q, "file": f["name"], "path": str(f["path"]),
+            keys.add(was)
+            quants.append({"key": f"{mid}::{was}", "quant": q, "file": f["name"], "path": str(f["path"]),
                            "size_gb": size_gb(f["size"]), "shards": f["shards"], "mmproj": projector_for(f),
                            "helpers": sorted(drafts.get(repo or group["dir"], []))})
         meta = next((f["meta"] for f in group["files"] if f["meta"]), None) or {}
@@ -168,7 +179,12 @@ def _assemble_shards(entries: list[dict], warnings: list[str]) -> list[dict]:
     out, shard_sets = [], {}
     for e in entries:
         base, quant, n, total = parse_name(e["name"])
-        e.update(base=base, quant=quant, shards=1)
+        stem = re.sub(r"\.gguf$", "", e["name"], flags=re.I)
+        stem = m["base"] if (m := SHARD_RE.match(stem)) else stem
+        was = (base, quant) if QUANT_RE.search(stem) else (stem, "unknown")
+        if quant == "unknown":
+            quant = FILE_TYPES.get((e["meta"] or {}).get("file_type"), "unknown")
+        e.update(base=base, quant=quant, was=was, shards=1)
         if n is None:
             out.append(e)
         else:

@@ -106,8 +106,8 @@ def act(app, req):
     elif do == "look":
         ffmpeg.need(app.base)
         store.update(open=[str(f) for f in folders])
-        name, away = f"Looking at the videos in {', '.join(map(str, folders))}", opt("video.when") == "away"
-        run = lambda job: overview.folder(app.base, folders, job, pictures=int(opt("video.pictures")), voice_model=str(opt("voice.model")))      # noqa: E731
+        name, away = f"Looking at the videos in {', '.join(map(str, folders))}", b.get("away") is True
+        run = lambda job: overview.folder(app.base, folders, job, every=int(opt("video.every")), voice_model=str(opt("voice.model")))      # noqa: E731
         end = lambda job: store.update(open=[])       # noqa: E731
     elif do == "sort":
         to = _place(access, b["to"], "change") if str(b.get("to") or "").strip() else folders[0]

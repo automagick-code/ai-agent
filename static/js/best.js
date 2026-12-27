@@ -1,18 +1,6 @@
-// Chat, "Roles": the kinds of work and how well each model did their tests (core/model_roles.py). The table fills by itself while the workshop tests; no model is changed for it.
+// How well each model did the tests for a kind of work (core/model_roles.py). The table fills by itself while the workshop tests; no model is changed for it.
 import { api, h } from "./api.js";
-import { flowPick, forgetFlowUse, needFlows } from "./flow_pick.js";
-import { head, load, onDraw, groups, settingRow, st } from "./opts.js";
-
-let top = null, page = null, d = null, said = "";
-export async function showBest(where) {
-  page = where; said = "";
-  page.replaceChildren(top = h("div", {}));
-  forgetFlowUse();
-  onDraw(draw);
-  try { d = await api("/api/best"); await load(); } catch (e) { said = e.message; }
-  draw();
-}
-const choose = async (role, key) => { try { d = await api("/api/best", { role, key }); said = ""; } catch (e) { said = e.message; } draw(); };
+import { head, load, onDraw, settingRow, st } from "./opts.js";
 
 function model(r, m, n) {
   const all = r.tests.length, enough = m.done * 2 >= all;
@@ -21,18 +9,7 @@ function model(r, m, n) {
   h("span", { class: "answer-wrap" }, h("div", { class: "meter", style: "width:120px" }, h("i", { style: `width:${m.right}%` })), h("b", { style: "min-width:3em;text-align:right" }, `${m.right}%`), h("span", { class: "muted small", style: "min-width:5em;text-align:right" }, `${m.minutes} min`)));
 }
 
-const results = (r) => (r.models.length ? r.models.map((m, n) => model(r, m, n)) : h("div", { class: "muted small" }, "No results yet."));
-
-function draw() {
-  if (!page) return;
-  if (!d) return top.replaceChildren(h("p", { class: "warn" }, said));
-  const pickModel = (r) => h("label", { class: "voice-model" }, h("span", { class: "small" }, "Model"), h("select", { "aria-label": `Model for ${r.name}`, onchange: (e) => choose(r.id, e.target.value) }, [["", "the best of the tests"], ["stay", "whatever is loaded"], ...d.here.map((m) => [m.key, m.label])].map(([v, t]) => h("option", { value: v, selected: v === (d.chosen[r.id] || "") }, t))));
-  const tell = (text) => { said = text; draw(); }, flows = needFlows(draw)?.roles || [];
-  top.replaceChildren(h("p", { class: "note" + (said ? "" : " hidden"), role: "status" }, said),
-    ...(st.data ? groups(["models"], ["models.idle"]) : []), head("Kinds of work", "", "The model counts only while \"Switch to the best model for the job\" is not off. The job flow is followed in every step of that kind. The tests are explained under Models, Model settings, at the bottom."),
-    h("div", { class: "perm-card" }, d.roles.map((r) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, r.name), h("div", { class: "muted small" }, r.about), r.models.length ? h("details", {}, h("summary", { class: "small" }, "Results of the tests"), results(r)) : ""),
-      h("span", { class: "answer-wrap role-picks" }, pickModel(r), flows.includes(r.id) ? flowPick(`role:${r.id}`, draw, tell) : "")))));
-}
+export const results = (r) => (r.models.length ? r.models.map((m, n) => model(r, m, n)) : h("div", { class: "muted small" }, "No results yet."));
 
 /** Models, Model settings, at the bottom: the results alone, and who fills them in. */
 export async function showGood(where) {

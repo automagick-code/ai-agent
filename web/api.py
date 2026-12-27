@@ -70,7 +70,7 @@ def load(app, req):
     api_speed.refuse_while_busy(app)
     api_modelpics.refuse_while_busy(app)
     if other_backend.on(app.base):
-        raise ApiError(409, "Symphony uses the model server of another program now. Switch that off first: Models, Connections.")
+        raise ApiError(409, "Symphony uses the model server of another program now. Switch that off first: Security, Connections.")
     b = req["body"]
     # model_key can be full quant key (with ::) or just model id.
     mk = str(b.get("model_key", ""))
@@ -407,6 +407,8 @@ from . import api_control  # noqa: E402
 ROUTES.update(api_control.ROUTES)
 from . import api_configure  # noqa: E402
 ROUTES.update(api_configure.ROUTES)
+from . import api_roles  # noqa: E402
+ROUTES.update(api_roles.ROUTES)
 from . import api_bench  # noqa: E402
 ROUTES.update(api_bench.ROUTES)
 from . import api_mcp  # noqa: E402

@@ -149,6 +149,9 @@ export async function news() {
   for (const [c, text] of goes) send(c, text);      // what a step waited for is there (core/waits.py)
 }
 
+/** From another page: a new chat with the beginning of a message; he writes on. */
+export function fill(text) { nav?.("chat"); newChat(); $("input").value = text; fitInput(); $("input").focus(); }
+
 /** From another page: a new chat with this message. false = it is only typed in (no model is ready). */
 export function start(text) {
   nav?.("chat");

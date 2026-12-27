@@ -111,8 +111,7 @@ GROUPS = [
     ]),
     ("video", "Working with videos", [
         _b("video.on", "Work with videos", "The model gets one more tool, \"video\": it finds files and folders that are there twice, listens to and looks at your videos and says what they are about, proposes how to sort them, and cuts clips. Your videos are never changed; clips and lists go into the folder videos of the project. Nothing is moved or deleted without your yes. Everything runs on this PC.", False),
-        _n("video.pictures", "Pictures looked at per video", "When the loaded model can see: so many single pictures, spread over the video. Each takes some seconds. 0 = only what is said.", 8, 0, 40, "pictures"),
-        _c("video.when", "When it works through a folder", "Only while you are away: when nobody touched mouse and keyboard for 10 minutes. In any case it waits while a chat works, and other programs go first.", "any", ("away", "Only while I am away"), ("any", "At once")),
+        _n("video.every", "A picture at least every", "Only when the loaded model can see. It looks at the changes of the scene, spread over the whole video, one for each stretch of this length: at 60 that is about 60 pictures for an hour, some minutes of work. A smaller number finds more and takes longer. 0 = only what is said.", 60, 0, 3600, "seconds"),
     ]),
     ("input", "Using programs with a window", [
         _c("input.way", "How it works in programs", "What counts when you say nothing about it. In a message you can always say \"with the mouse and keyboard\", \"like a human\" or \"without the mouse\"; that counts for the chat. "
@@ -197,10 +196,10 @@ GROUPS = [
         _n("backup.keep", "Keep the last", "Older ones that the app made by itself are deleted. Those you made with the button always stay.", 5, 1, 100, "backups"),
         _b("backup.projects", "Projects too", "Can be large: see the size above.", False),
     ]),
-    ("phone", "Phone: how it behaves", [
+    ("phone", "How they behave", [
         _n("phone.minutes", "Look for mail every", "Only for e-mail. While a question waits for your answer it looks every half minute.", 5, 1, 240, "minutes"),
         _n("phone.wait", "Waits for your yes", "When it asks you something on the phone. After that it goes on without it, and the question goes on the page Waiting for you.", 30, 1, 1440, "minutes"),
-        _n("phone.progress", "Sign of life every", "During long work: one line, what it is doing. 0 = never.", 15, 0, 240, "minutes"),
+        _n("phone.progress", "Sign of life every", "During long work you began from the phone: one line, what it is doing. 0 = never. For one job alone, write it into its job flow.", 0, 0, 240, "minutes"),
         _n("phone.late", "Counts as old after", "Telegram and your mailbox keep what you write while the PC is off or asleep. What is older than this when the PC wakes is an old message.", 60, 5, 1440, "minutes"),
         _c("phone.old", "Old messages", "It always says so when a message is old. Only tell me: nothing is done, you write it again if it still counts.", "ask", ("say", "Only tell me"), ("ask", "Ask me first"), ("do", "Do them")),
         _t("phone.quiet_from", "Quiet from", "Like 22:00. In the quiet time nothing comes by itself: results of timed jobs and signs of life wait until it is over. Your own messages are answered at any time. Empty = no quiet time.", ""),
@@ -210,7 +209,7 @@ GROUPS = [
         _c("phone.files_out", "Send files to my phone", "They pass through Telegram or your mail provider. Files with keys and passwords are never sent. In timed jobs nobody is asked, so Ask me means no there.", "ask", ("no", "No"), ("ask", "Ask me"), ("yes", "Yes")),
         _b("phone.awake", "Keep the PC awake", "A PC that sleeps can not hear you. On: it does not fall asleep while a way is switched on; the screen may go dark. It costs power day and night.", False),
     ]),
-    ("phone_may", "What you may allow from the phone", [
+    ("phone_may", "What may be allowed from there", [
         *(_c(f"phone.may.{id_}", label, help_, usual, ("no", "Only at the PC"), ("ask", "Ask on the phone")) for id_, label, help_, usual in (
             ("app", "Questions of the app", "Load another model for this job? Make a project of it?", "ask"),
             ("files", "Change or delete files", "A copy is kept, so it can be undone.", "ask"),

@@ -38,7 +38,7 @@ def load(base) -> dict:
     for role in ROLES:
         r = _dict(_dict(d.get("roles")).get(role))
         rows = r.get("line") if isinstance(r.get("line"), list) else []
-        roles[role] = {"on": r.get("on") is True, "several": r.get("several") is True, "line": [{"service": str(x.get("service") or ""), "model": str(x.get("model") or ""), "paid": x.get("paid") is True} for x in rows if isinstance(x, dict)][:MOST_ROWS]}
+        roles[role] = {"on": role == "helper" or r.get("on") is True, "several": r.get("several") is True, "line": [{"service": str(x.get("service") or ""), "model": str(x.get("model") or ""), "paid": x.get("paid") is True} for x in rows if isinstance(x, dict)][:MOST_ROWS]}
     out = {"services": [dict(s, on=on.get(s["id"]) is True) for s in services], "roles": roles, "contacts": people,
            "projects": {str(k): {f: _dict(v).get(f) is True for f in FLAGS} for k, v in _dict(d.get("projects")).items()}}
     for key, (usual, low, high) in NUMBERS.items():
@@ -83,6 +83,12 @@ def line(base, role: str) -> list[dict]:
     if not now["roles"][role]["on"]:
         return []
     return [row(now, r) for r in now["roles"][role]["line"] if not why_not(base, now, r)]
+
+
+def only(base, who: str) -> list[dict]:
+    """One contact alone, in the form of line()."""
+    now, r = load(base), {"service": who, "model": "", "paid": False}
+    return [row(now, r)] if any(c["id"] == who for c in now["contacts"]) and not why_not(base, now, r) else []
 
 
 def row(now: dict, r: dict) -> dict:

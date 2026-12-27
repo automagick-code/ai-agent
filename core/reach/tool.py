@@ -1,4 +1,4 @@
-"""The tool "phone": the model tells him something on his phone, or sends him a file. Only in the prompt while a way is switched on (page Jobs, Phone). It goes to nobody but him."""
+"""The tool "phone": the model tells him something on his phone, or sends him a file. Only in the prompt while a way is switched on (page Security, Trusted connections). It goes to nobody but him."""
 from __future__ import annotations
 
 from . import on, outbox
@@ -11,7 +11,7 @@ SPEC = {"type": "function", "function": {"name": "phone", "description": "Sends 
 def gate(access, args: dict) -> dict | None:
     from .. import policy
     if not on():
-        raise policy.NotRun("The phone is not connected (page Jobs, Phone). Say it in the chat.")
+        raise policy.NotRun("The phone is not connected (page Security, Trusted connections). Say it in the chat.")
     verdict, op = policy.Verdict(), str(args.get("op") or "").strip().lower()
     if access.opt("tool.phone") == "off":
         raise policy.NotRun("The user has switched the tool phone off.")

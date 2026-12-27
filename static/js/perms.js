@@ -30,7 +30,7 @@ export function rulesTab() {
   const cells = st.data.places.flatMap((p) => p.cells.map((c) => c.id));
   const table = h("div", { class: "place-table" },
     h("div", { class: "muted small" }, ""), ["Read", "Change", "Delete"].map((x) => h("div", { class: "muted small" }, x)),
-    st.data.places.map((p) => [h("div", { class: "perm-text" }, h("b", {}, p.label), info(p.help), p.cells.some((c) => c.value !== c.default) ? reset(...p.cells.filter((c) => c.value !== c.default).map((c) => c.id)) : ""),
+    st.data.places.map((p) => [h("div", { class: "perm-text" }, h("b", {}, p.label), info(p.help), p.cells.some((c) => c.value !== c.default) ? h("span", { class: "place-undo" }, reset(...p.cells.filter((c) => c.value !== c.default).map((c) => c.id))) : ""),
       ...p.cells.map((c, i) => h("div", {}, answer(c, `${p.label}: ${["read", "change", "delete"][i]}`, true)))]).flat());
   return [head("Asking you", ""), smartBox(), head("Try it", ""), tryBox(),
     head("Whole groups", ""), h("div", { class: "perm-card" }, GROUPS.map(([id, title]) => row(title, "", pills(MODES, st.old.permissions[id], (v) => saveOld({ permissions: { [id]: v } }))))),

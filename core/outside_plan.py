@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import re
 
-from . import approvals, learn_program, live, outside, outside_chain, outside_clean, outside_text, plan_text, planner, project_also, project_jobs, projects
+from . import approvals, learn_program, live, outside, outside_chain, outside_clean, outside_text, plan_text, planner, project_also, project_jobs, projects, role_cards
 
 ASK = """You are the architect: you think up the way for a job, a smaller local AI agent does all the work on the user's PC. You only advise.
 It can read and write files, run commands and Python, search and read the web, and has a clock for timers. It does one step at a time and sees only that step. The PC runs {pc}. You cannot see it.
@@ -73,7 +73,7 @@ def advise(app, port: int, access, chat: str, job: str, ready: str, place: str):
         return ready
     answer = outside_clean.back(got["text"])
     yield {"type": "tool", "name": "outside architect", "detail": got["said"], "ok": True, "result": answer}
-    known = planner.Planner(port, place, shared=planner.shared(app.base, access.trial)).known
+    known = planner.Planner(port, place, shared=planner.shared(app.base, access.trial), told=role_cards.told(app.base, "planning")).known
     beside = BESIDE.format(job=job, outside=outside_text.OUTSIDE.format(who=f"{got['service']}, {got['model']}"), advice=outside_text.advice(answer))
     try:
         made = yield from live.call("Making a plan with that advice", planner.ask, port, plan_text.system(known), beside)

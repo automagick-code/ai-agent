@@ -1,7 +1,7 @@
-// Page "Videos" (core/video): the switch, ffmpeg, one folder and what to do with it, how far it is. The lists below stand in videos_lists.js.
+// The page of the tool "video" (core/video): one folder and what to do with it, how far it is. The lists below stand in videos_lists.js.
 import { api, h } from "./api.js";
-import { ask } from "./dialog.js";
 import { head, row, st } from "./opts.js";
+import { show } from "./nav.js";
 import { copiesBox, planBox, videosBox, listsBox, forgetLists, freshLists } from "./videos_lists.js";
 
 let s = null, sees = null, form = { folder: null, alike: false, videos: false, to: "", wish: "" }, timer = 0, draw = () => {}, say = () => {};
@@ -16,7 +16,7 @@ export function videosTab(redraw, tell, settings) {
   if (on !== s.on) { s.on = on; load(); }              // he has just moved the switch
   const busy = Boolean(s.job?.running), part = [settings.filter(Boolean).pop()];
   part[0].dataset.videos = "1";
-  part[0].append(...needs(busy));
+  part[0].append(...needs());
   if (!s.on) return part;
   return [...part, ...work(busy), ...copiesBox(s, act, redraw, tell), ...planBox(s, act, redraw), ...videosBox(redraw, tell), ...listsBox(busy, redraw, tell, (got) => { s = got; watch(); })];
 }
@@ -48,12 +48,9 @@ export async function act(body) {
   try { s = await api("/api/video", body); say(""); watch(); return true; } catch (e) { say(e.message, true); return false; }
 }
 
-function needs(busy) {
-  const f = s.ffmpeg, get = async (what) => { try { s = await api("/api/video/ffmpeg", { do: what }); say(""); watch(); } catch (e) { say(e.message, true); } };
-  const text = f.running ? h("span", { "data-get": "1" }, f.text) : f.ready ? `Here${f.tag ? ", version " + f.tag : ", it was on this PC already"}.` : h("span", {}, "Measures, cuts and joins videos. Free (GPLv3), about 110 MB, from ", h("a", { href: "https://" + f.from, target: "_blank", rel: "noopener" }, f.from), ". Checked by its fingerprint, kept in the app's own folder. Finding copies works without it.");
+function needs() {
   const line = (name, help, more = "") => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, name), h("div", { class: "muted small" }, help)), h("span", { class: "answer-wrap" }, more));
-  return [line("ffmpeg", text, f.running ? button("Stop", () => get("stop")) : !f.ready ? button("Get ffmpeg", () => get("get"), "primary") : f.own ? button("Remove", async () => await ask("Remove ffmpeg?\nYour videos and clips stay. You can get it again.") && get("remove"), "", busy) : ""),
-    f.error ? h("div", { class: "warn small" }, f.error) : "",
+  return [s.ffmpeg.ready ? "" : line("ffmpeg is missing", "The program that measures, cuts and joins videos. Finding copies works without it.", button("Get it under General, Updates", () => show("General", "Updates and start"), "primary")),
     ...(s.on ? [line("Hears what is said", s.listens ? `With ${s.listens}${/\.en/.test(s.listens) ? ", English only. Others: page Voice" : ""}.` : "No listening model is here. Get one on the page Voice."),
       line("Sees pictures", sees === null ? "Looking\u2026" : sees ? "The loaded model can see." : s.model ? "The loaded model can not see; summaries go by what is said." : "No model is loaded. Without one there are no summaries.")] : [])];
 }

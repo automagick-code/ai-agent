@@ -4,7 +4,7 @@ from __future__ import annotations
 import threading
 import time
 
-from core import appdb, approvals, guard, planner, reach, timers
+from core import appdb, approvals, flows, guard, planner, reach, timers
 
 
 def _view(app) -> dict:
@@ -20,7 +20,9 @@ def get(app, req):
 def post(app, req):
     """{add: {what, do, date, time, in_minutes, every, number, weekdays}}, {remove: id}, {switch: {id, on}}, {phone: {id, on}} (its result goes to his phone) or {now: id}."""
     b = req["body"]
-    if isinstance(b.get("add"), dict):
+    if b.get("daily") is True:                        # the job flow that took the place of the page "What it did"
+        timers.add(app.base, {"what": f"Do the job flow \"{flows.ready_made(app.base)}\".", "do": "work", "weekdays": list(timers.DAYS), "time": "21:00"})
+    elif isinstance(b.get("add"), dict):
         appdb.open_db(app.base)
         flow = next((f for f in planner.every_flow(app.base) if f["path"] == b["add"].get("workflow")), None)
         if b["add"].get("workflow") and not flow:

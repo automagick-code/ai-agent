@@ -191,7 +191,7 @@ class Outside(unittest.TestCase):
         for text in ('{"on": 1, "roles": [], "projects": {"none": 5}, "own": 3, "rounds": "x"}', "nonsense"):
             (self.base / "config" / "outside.json").write_text(text, encoding="utf-8")
             now = outside.load(self.base)
-            self.assertFalse(any(s["on"] for s in now["services"]) or now["roles"]["helper"]["on"])
+            self.assertFalse(any(s["on"] for s in now["services"]) or now["roles"]["architect"]["on"] or now["roles"]["helper"]["line"])      # the Helper is always there, with nobody to ask
             self.assertEqual((now["rounds"], outside.flags(self.base, [None])["on"]), (3, False))
 
 

@@ -3,7 +3,7 @@ import { api, $ } from "./api.js";
 import { panel as showLook } from "./look.js";
 import { showKeys } from "./keys.js";
 import { showPasswords } from "./passwords.js";
-import { showBest } from "./best.js";
+import { showRoles } from "./roles.js";
 
 let _saveTimer = null;
 function setupSlider() {
@@ -35,5 +35,5 @@ export const look = {
 };
 
 export const keys = { onShow: () => showKeys(document.querySelector("#view-keys .page")) };
-export const best = { onShow: () => showBest(document.querySelector("#view-best .page")) };
+export const best = { onShow: () => showRoles(document.querySelector("#view-best .page")) };
 export const passwords = { onShow: () => showPasswords(document.querySelector("#view-passwords .page")) };

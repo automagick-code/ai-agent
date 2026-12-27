@@ -1,6 +1,7 @@
 """ONE VIDEO, OR ALL IN A FOLDER: measured, listened to, looked at, summed up. Each part is kept when it is done, so it can stop at any time and goes on where it was. What is missing (no listening model, no model that sees) is said, and made up for the next time."""
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 from . import about, copies, ffmpeg, looks, shelf, walk, words
@@ -22,10 +23,16 @@ def able(base, port: int) -> dict:
     return {"hear": bool(words.ready(base)), "see": about.can_see(port), "model": bool(port)}
 
 
-def one(base, path, job, pictures: int = 8, voice_model: str = "", again: bool = False, looker=about.see, asker=None, can=able) -> dict:
+def count(length: float, every: int) -> int:
+    """So many pictures: one for each stretch of so many seconds, never fewer than eight. every 0 = none."""
+    return max(8, math.ceil(length / every)) if every > 0 else 0
+
+
+def one(base, path, job, pictures: int | None = None, voice_model: str = "", again: bool = False, looker=about.see, asker=None, can=able, every: int = 60) -> dict:
     """Everything that can be done now. The answer is what is known; "left" says what could not be done and why."""
     path, left = Path(path), []
     id_, f = looks.measured(base, path, job.stopped)
+    pictures = count(f["length"], every) if pictures is None else pictures
     if again:
         shelf.put(base, id_, path.name, words=None, pictures=None, about=None)
     have, able_ = shelf.video(base, id_), can(base, job.port())

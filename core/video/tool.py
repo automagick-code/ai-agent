@@ -9,12 +9,12 @@ from . import about, edits, ffmpeg, jobs, looks, shelf, sorting, words, work
 
 SPEC = {"type": "function", "function": {"name": "video", "description": "The user's videos: find copies, see what they are about, sort them, cut clips. The originals are never changed. op: status (what is ready, what runs), "
         "copies (path: folders, several with ; between: identical files and folders of ANY kind; videos true: only videos; alike true: also videos that look the same, a guess), "
-        "overview (path: a video or a folder: length, what is said, pictures, summary, topics; a long one takes a while), find (text: words; what is known of all videos looked at), text (path, from, to: what is said, with times), "
+        "overview (path: a video or a folder: length, what is said, pictures, summary, topics; a long one takes a while; away true: only while nobody is at the PC, when the user wants that), find (text: words; what is known of all videos looked at), text (path, from, to: what is said, with times), "
         "draft (path: makes edit lists out of the topics; each true: one clip per topic; quiet true: leaves silences out), render (path of an edit list: makes the clip), resolve (path of an edit list: files for DaVinci Resolve), "
         "cut (path, from, to, title: one piece; fast true: no new encoding, not exact), sort (path: folder, to: where to, text: what the user wants: only a table of what goes where), move (path of that table, after the user's yes), wait (seconds), stop. "
         "Order for clips: overview, draft, change the list with edit_file, render. Times like 1:02:03.5. Copies are deleted with the tool delete, only after the user has seen the list.",
         "parameters": {"type": "object", "required": ["op"], "properties": {"op": {"type": "string"}, "path": {"type": "string"}, "text": {"type": "string"}, "from": {"type": "string"}, "to": {"type": "string"}, "title": {"type": "string"},
-                                                                            "videos": {"type": "boolean"}, "alike": {"type": "boolean"}, "each": {"type": "boolean"}, "quiet": {"type": "boolean"}, "fast": {"type": "boolean"}, "again": {"type": "boolean"}, "seconds": {"type": "integer"}}}}}
+                                                                            "videos": {"type": "boolean"}, "alike": {"type": "boolean"}, "each": {"type": "boolean"}, "quiet": {"type": "boolean"}, "fast": {"type": "boolean"}, "again": {"type": "boolean"}, "away": {"type": "boolean"}, "seconds": {"type": "integer"}}}}}
 OPS = ("status", "copies", "overview", "find", "text", "draft", "render", "resolve", "cut", "sort", "move", "wait", "stop")
 WRITES = ("draft", "render", "resolve", "cut", "sort", "move")
 NEEDS = {"copies": "the folder to look through", "overview": "a video or a folder", "text": "a video", "draft": "a video that op overview has looked at", "render": "an edit list (NAME.edit.json)", "resolve": "an edit list (NAME.edit.json)",
@@ -43,7 +43,7 @@ def _paths(access, text: str, full) -> list[Path]:
 def gate(access, args: dict) -> dict | None:
     """Reading follows the rows for reading, making files the rows for changing, and moving always asks."""
     if access.opt("video.on") is not True:
-        raise policy.NotRun("Working with videos is switched off (page Tools, Videos).")
+        raise policy.NotRun("Working with videos is switched off (page Tools, video).")
     op, verdict, state = _op(args), policy.Verdict(), access.opt("tool.video")
     mode = access.modes["change" if op in WRITES else "read"]
     if state == "off" or mode == "off":
@@ -124,7 +124,7 @@ def run(access, args: dict) -> str:
     if op == "copies":
         name, do = f"Looking for copies in {', '.join(str(p) for p in paths)}", work.find_copies(base, paths, out, flag("videos"), flag("alike") and bool(ffmpeg.need(base)))
     elif op == "overview":
-        name, do = f"Looking at {', '.join(p.name for p in paths)}", work.look(base, paths, int(opt("video.pictures")), str(opt("voice.model")), flag("again"))
+        name, do = f"Looking at {', '.join(p.name for p in paths)}", work.look(base, paths, int(opt("video.every")), str(opt("voice.model")), flag("again"))
     elif op == "draft":
         name, do = f"Edit lists for {path.name}", work.drafts(base, paths, out, wish, flag("each"), flag("quiet"))
     elif op == "render":
@@ -146,6 +146,6 @@ def run(access, args: dict) -> str:
         said = do(job)
         access.made([Path(f) for f in job.files])
         return said
-    job = jobs.start(name, whole, access.chat_id, away=op == "overview" and opt("video.when") == "away" and any(p.is_dir() for p in paths))
+    job = jobs.start(name, whole, access.chat_id, away=op == "overview" and flag("away"))
     said = jobs.wait(job, seconds)
     return said + ("\nBefore anything is deleted, show the user the list. Then: tool delete, one file or one whole folder at a time." if op == "copies" and not job.running and ": " in said else "")

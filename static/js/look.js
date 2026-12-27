@@ -86,8 +86,8 @@ function control([id, label, kind, a, b]) {
 /** Settings > Appearance. */
 export function panel(box) {
   first();
-  const draw = () => box.replaceChildren(h("div", { class: "look-grid" }, LOOK.map((x) => h("label", { class: "look-row" }, h("span", {}, x[1]), control(x)))),
-    h("label", { class: "look-row" }, h("span", {}, "Smoother letters"), h("input", { type: "checkbox", checked: now.smooth === true, onchange: (e) => set("smooth", e.target.checked) })),
+  const line = (name, el) => h("label", { class: "perm-row look-line" }, h("span", { class: "perm-text" }, h("b", {}, name)), el), part = (title, kinds, ...more) => [h("h1", {}, title), h("div", { class: "perm-card" }, LOOK.filter((x) => kinds.includes(x[2])).map((x) => line(x[1], control(x))), more)];
+  const draw = () => box.replaceChildren(...part("Colors", ["color"]), ...part("Fonts", ["font"]), ...part("Text size", ["size"], line("Smoother letters", h("input", { type: "checkbox", class: "switch", role: "switch", checked: now.smooth === true, onchange: (e) => set("smooth", e.target.checked) }))),
     h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: () => { apply({}); api("/api/appearance", { look: {} }).catch(() => {}); draw(); } }, "Defaults"),
       h("span", { class: "muted small" }, "A font: choose one or type the name of any font on this PC.")));
   draw();

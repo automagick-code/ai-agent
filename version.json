@@ -1,6 +1,14 @@
 {
- "version": "0.16.0",
+ "version": "0.17.0",
  "news": [
+  "Roles (Chat): one page in place of Prompt, Roles and ask for help. Each role has its text, model, job flow and when it counts, and you can make your own. The Helper: what is done in each case of being stuck.",
+  "Security, a group of its own: Connections (every model and key once), Trusted connections (Telegram, e-mail), Passwords.",
+  "Planning shows the roadmaps too. \"What it did\" is now the job flow \"Daily summary\": add it under Timed jobs.",
+  "Videos stand at the tool \"video\". Long videos: a picture for each minute (you can change that), and chapters from what is said and seen. ffmpeg stands under Updates.",
+  "Tools: \"Add a tool\", and the app's own functions folded at the bottom.",
+  "A model whose file name has more behind the size (Q4_K_M-MTP) shows its size instead of \"unknown\". Its settings stay.",
+  "The model is confused less often by the app's own texts.",
+  "Appearance: lines between the rows, and colors, fonts and text size each in a box of their own.",
   "Tools: click the name of a tool, and everything that can be set for it stands there. Sandbox, web search, commands, asking for help and MCP servers each have one place now, and one switch.",
   "The page Roles opens again, and \"Test models while I am away\" works in your copy too.",
   "Model library: tries again when Hugging Face hangs up, and a description that did not come is no longer kept as \"No description\". The tab is called Download.",

@@ -1,9 +1,12 @@
-// Page "Keys": every key in one place (web/api_outside.py; the search services: core/options.py).
+// Page Security, "Connections": every model and service outside, with its key, and the model servers of other programs, each set up once (web/api_outside.py; the search services: core/options.py).
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
 import { serverKeys } from "./model_settings.js";
-import { st, load, onDraw, groups, head } from "./opts.js";
+import { st, load, onDraw, head } from "./opts.js";
+import { linksTab, forgetLinks } from "./links.js";
+import { showHelp } from "./outside.js";
 
+const people = h("div", {});
 let page = null, data = null, said = "", bad = false;
 const ABOUT = { openrouter: "One key for many models. Those whose name ends in :free cost nothing. Keys: openrouter.ai/keys", gemini: "Keys: aistudio.google.com/apikey", anthropic: "Costs money. Keys: platform.claude.com. A Claude subscription is no key." };
 const send = async (body) => { try { data = await api("/api/outside", body); said = data.said || ""; bad = false; } catch (e) { said = e.message; bad = true; } draw(); };
@@ -26,7 +29,7 @@ function addOwn() {
 }
 
 export async function showKeys(where) {
-  page = where;
+  page = where; forgetLinks(); showHelp(people, "contacts");
   onDraw(draw);
   try { data = await api("/api/outside"); bad = false; said = ""; } catch (e) { said = e.message; bad = true; }
   await load();
@@ -35,8 +38,8 @@ export async function showKeys(where) {
 
 function draw() {
   if (!page || !data || !st.data) return;
-  const own = data.services.filter((s) => s.own).length, search = groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !["web.tavily", "web.brave"].includes(id)), false);
+  const own = data.services.filter((s) => s.own).length;
   const server = h("div", {});
   page.replaceChildren(h("p", { class: (bad ? "warn" : "note") + (said ? "" : " hidden"), role: "status" }, said),
-    head("Outside models", ""), h("div", { class: "perm-card" }, data.services.map(service), own < 5 ? addOwn() : ""), head("Web search", ""), ...search, h("details", { class: "perm-card", ontoggle: (e) => { if (e.target.open) serverKeys().then((rows) => server.replaceChildren(...rows)).catch((x) => { server.textContent = x.message; }); } }, h("summary", {}, "Key files of the model server itself"), h("p", { class: "muted small" }, "Not needed: the model server only answers this PC. They count for a model from its next loading on."), server));
+    head("Models on the internet", "", "With a key of yours. What a role or a contact asks goes there; nothing else does."), h("div", { class: "perm-card" }, data.services.map(service), own < 5 ? addOwn() : ""), people, ...linksTab(draw, (text, wrong) => { said = text; bad = Boolean(wrong); draw(); }), h("details", { class: "perm-card", ontoggle: (e) => { if (e.target.open) serverKeys().then((rows) => server.replaceChildren(...rows)).catch((x) => { server.textContent = x.message; }); } }, h("summary", {}, "Key files of the model server itself"), h("p", { class: "muted small" }, "Not needed: the model server only answers this PC. They count for a model from its next loading on."), server));
 }
