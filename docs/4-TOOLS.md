@@ -72,24 +72,24 @@ Tests with the real model: see 10.
 ## Research, how much
 "a little research" = a third of the pages and a quarter of the time, "in-depth" or "extensive" = two and a half times the pages and twice the time; "read 25 pages", "at most 90 minutes" always win. It counts for the research steps of a plan too. The report's name comes from the question and the day, in `research/` of the project.
 
-## Where it searches (page Tools, Web search; 0.7.0)
+## Where it searches (page Tools, web_search; 0.7.0)
 `core/search_chain.py`: the places one after the other until one answers, those that fail rest. He sets the order, switches places off and adds his own (a SearXNG, or any search page with {q}): `config/search_sources.json`.
 
-## The closed box (0.8.0, his letter I; OFF until he switches it on: page Tools, Commands)
-`core/box.py`, tool "box", only in the prompt when it is on and the PC has Docker/Podman or Windows Sandbox (`wsb`, Windows 11 24H2 Pro). A fresh system each time. The project's folder only to read, results in PROJECT/_box, no internet (No / Ask me / Yes). The app installs and downloads nothing: the page says what is missing. Tried with real Docker on Linux (no writing outside, no network, nothing left behind). NOT tried: Windows Sandbox; `wsb start` may open a window. As a second lock the box refuses when it finds a network although it should have none.
+## The sandbox (0.8.0, his letter I, called closed box until 0.15; OFF until he switches it on: page Tools, sandbox)
+`core/box.py`, tool "sandbox" (settings box.*), only in the prompt when it is on and the PC has Docker/Podman or Windows Sandbox (`wsb`, Windows 11 24H2 Pro). A fresh system each time. The project's folder only to read, results in PROJECT/_box, no internet (No / Ask me / Yes). The app installs and downloads nothing: the page says what is missing. Tried with real Docker on Linux (no writing outside, no network, nothing left behind). NOT tried: Windows Sandbox; `wsb start` may open a window. As a second lock the box refuses when it finds a network although it should have none.
 
 ## Lessons (0.8.0, his letter H; page Chat, Lessons)
 `core/lessons.py`, tool "lesson", `config/lessons.json`. "Learn this" writes one at once. After a job with three or more failed steps the local model looks back once in the background (it gives way when he writes); "Ask me" is usual: it waits for his Keep. One topic each, 700 characters, the same topic replaces the old text, goes along only when the words of the job fit, three at once. Counted; what does not help is offered for removal. Two switches turn all of it off.
 
 ## Job flows at a tool, and his own words for it (0.9.0, his word 12-27 00:58)
-Page Tools, "Open" at each tool: his own words (`core/tool_words.py`, `config/tool_words.json`), a job flow it follows, its cards to read and change, the script of a tool the agent made. Both stand behind the tool's description in new chats. `flows.uses` (`config/flow_use.json`): place -> flow; places are `tool:NAME` (the page Web search is `tool:web_search`) and `role:coding|writing|data` (put into the planner's steps of that kind). A contact can have a flow too. A flow renamed or deleted: the places follow.
+Page Tools, the name of a tool: his own words (`core/tool_words.py`, `config/tool_words.json`), a job flow it follows, its cards to read and change, the script of a tool the agent made. Both stand behind the tool's description in new chats. `flows.uses` (`config/flow_use.json`): place -> flow; places are `tool:NAME` (the page Web search is `tool:web_search`) and `role:coding|writing|data` (put into the planner's steps of that kind). A contact can have a flow too. A flow renamed or deleted: the places follow.
 
 ## Sending out, kind by kind (0.9.0)
 `core/send_rules.py`, `config/send_rules.json`; page Permissions, the row "Send out", opened: git push, GitHub, publishing, copying to another computer, mail, web address, each with its own answer or "as above", and lines of his own (words in a command, an answer). A line of his own wins over "Send out", also when it allows more; "No" always wins. What outside models may never be told stands there too.
 
 ## A place of the web search, set up on its own (0.10.0)
 Click a place: its job flow (what is done with its results), seconds between searches, address, and for "Browser search" whether its window is seen (`headless.seen`, a browser of the app's own through its remote control). A place without an address is only a job flow: the model gets it as the answer and searches itself; for 10 minutes the place is then skipped, so a web_search inside of the flow goes to the next one. `config/search_sources.json`, "set".
-The closed box has buttons: get the Linux image (docker pull, only on his click), open Windows' list of features.
+The sandbox has buttons: get the Linux image (docker pull, only on his click), open Windows' list of features.
 
 ## Lessons are revised, they do not pile up (0.11.0, his word 12-27 07:38)
 Before the second look writes, it gets the lessons that are nearest to the job, first those that went along and did not help. It names the one it is about: the new text takes its place (with "Ask me" only after his Keep; the page shows the old text beside it). Says it already: nothing. The tool `lesson` refuses a second one close to a kept one until the model changes that one or says it is something else. `lessons.like`, `twin`.
@@ -117,3 +117,6 @@ He writes to his agent from his phone, and it writes to him. Two ways, one inter
 - Sorting: first a table (`NAME.sort.json` and .csv), moving always asks, undo moves back (`undo.Changes.moved`).
 - ffmpeg: from PATH, else his click gets the "essentials" build of github.com/GyanD/codexffmpeg (GPLv3, about 110 MB) into `runtime/ffmpeg`, checked against the fingerprint GitHub lists.
 Tried with a real ffmpeg 6.1 on Linux and made-up videos. NOT tried: Windows, the real download, a real whisper program on a video, real pictures with Ornith, a real import into Resolve, HDR videos (colors may look pale), folders of terabytes.
+
+## One place for a tool (0.16.0, his word 12-27 11:52)
+`static/js/tool_page.js`: a click on the name opens the tool's own page: its switch, its settings (SETTINGS), his words, its cards. A tool with a page of its own elsewhere has a button that goes there (ELSEWHERE). A tool that is only there while a setting is on has ONE switch, which moves both (MASTER). The pages Commands, Web search and MCP servers are gone from the menu; who is asked for help moved from Chat, Roles to ask_for_help. `mcp.on` = one switch for all MCP servers. A new tool with settings = one line there. NOTHING is set in two places.

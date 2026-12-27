@@ -1,4 +1,4 @@
-"""THE CLOSED BOX (his letter I, last on the list; OFF as it comes): a command runs where it can do no harm. Tool "box", only there when he switched it on and the PC has one of two:
+"""THE SANDBOX (his letter I, last on the list; OFF as it comes): a command runs where it can do no harm. Tool "sandbox", only there when he switched it on and the PC has one of two:
 - linux: Docker (or Podman): a fresh container each time, gone afterwards.
 - windows: Windows Sandbox, a part of Windows Pro, driven by its command line wsb (Windows 11 24H2 or newer). A fresh Windows each time, gone afterwards.
 In both: the project's folder can be read and not changed; what the command makes for keeping goes to the folder out and lies in PROJECT/_box; no internet unless he allows it. Nothing is installed by the app: the page says what is missing."""
@@ -16,7 +16,7 @@ from xml.sax.saxutils import escape
 from . import policy, procs
 
 OUT, MOST = "_box", 12_000
-SPEC = {"type": "function", "function": {"name": "box", "description": "Runs a command in a closed box where it can do no harm: for programs from the web, for trying something that could break things. A fresh system every time. system: linux (sh, folders /work and /out) or windows (cmd, folders C:\\work and C:\\out). "
+SPEC = {"type": "function", "function": {"name": "sandbox", "description": "Runs a command in a sandbox, a closed place where it can do no harm: for programs from the web, for trying something that could break things. A fresh system every time. system: linux (sh, folders /work and /out) or windows (cmd, folders C:\\work and C:\\out). "
         "work = the project's folder, only to read; what is to be kept goes into out and lies in the project's folder _box afterwards. No internet unless internet true, then the user may be asked. seconds: time limit. For ordinary work take run_command.",
         "parameters": {"type": "object", "required": ["command"], "properties": {"command": {"type": "string"}, "system": {"type": "string"}, "internet": {"type": "boolean"}, "seconds": {"type": "integer"}}}}}
 _seen: dict = {}
@@ -86,13 +86,13 @@ def there(opt) -> bool:
 def gate(access, args: dict) -> dict | None:
     """In the box it needs no yes. Only the way out of it, the internet, may."""
     if access.opt("box.on") is not True:
-        raise policy.NotRun("The closed box is switched off (page Tools, Commands).")
+        raise policy.NotRun("The sandbox is switched off (page Tools, sandbox).")
     if args.get("internet") is not True:
         return None
     way = access.opt("box.net")
     if way == "no":
-        raise policy.NotRun("The user has set that nothing in the closed box gets internet. Do it without, or say what you left out.")
-    return None if way == "yes" else {"summary": "Let this command use the internet, inside the closed box? It can read this project's folder.", "detail": str(args.get("command") or "")[:4000], "wait": access.opt("answers.wait")}
+        raise policy.NotRun("The user has set that nothing in the sandbox gets internet. Do it without, or say what you left out.")
+    return None if way == "yes" else {"summary": "Let this command use the internet, inside the sandbox? It can read this project's folder.", "detail": str(args.get("command") or "")[:4000], "wait": access.opt("answers.wait")}
 
 
 def _folders(root: Path) -> Path:
@@ -124,7 +124,7 @@ def windows(root: Path, command: str, net: bool, seconds: float, opt, do=_do, sl
     """wsb gives back only the exit code, so what the command says goes into a file in out."""
     out, mark = _folders(root), uuid.uuid4().hex[:8]
     go, said, code_file = out / f"go-{mark}.cmd", out / f"said-{mark}.txt", out / f"code-{mark}.txt"
-    guard = "" if net else "ipconfig | findstr /c:\"IPv4\" >nul && (echo the box has a network although it should have none & exit /b 97)\r\n"
+    guard = "" if net else "ipconfig | findstr /c:\"IPv4\" >nul && (echo the sandbox has a network although it should have none & exit /b 97)\r\n"
     go.write_text(f"@echo off\r\nchcp 65001 >nul\r\n{guard}cd /d C:\\work\r\n{command}\r\n", encoding="utf-8")
     end, id_ = time.monotonic() + seconds + 120, ""
     try:
@@ -170,7 +170,7 @@ def run(access, args: dict) -> str:
     code, said = (linux if system == "linux" else windows)(root, command, args.get("internet") is True, seconds, opt)
     new = sorted(str(p.relative_to(root)) for p in (root / OUT).rglob("*") if p.is_file() and before.get(p) != p.stat().st_mtime)
     said = said if len(said) <= MOST else f"{said[:MOST // 3]}\n... ({len(said):,} characters) ...\n{said[-MOST * 2 // 3:]}"
-    text = f"[closed box, {system}]\n{said or '(no output)'}" + (f"\nIn {OUT}: {', '.join(new[:20])}. Made by a program that was not trusted: look before you run any of it outside the box." if new else "")
+    text = f"[sandbox, {system}]\n{said or '(no output)'}" + (f"\nIn {OUT}: {', '.join(new[:20])}. Made by a program that was not trusted: look before you run any of it outside the sandbox." if new else "")
     if code:
         raise ValueError(f"exit code {code} {text}")
     return text

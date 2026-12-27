@@ -7,6 +7,7 @@ import { readPage } from "./modelpage.js";
 import { showSpeed, hideSpeed } from "./speed.js";
 import { showGood } from "./best.js";
 import { bar } from "./bars.js";
+import { showBuilds, hideBuilds } from "./llama_builds.js";
 import { choose as choose_ } from "./dialog.js";
 
 
@@ -22,6 +23,7 @@ let closed = new Set();       // section titles the user has folded away
 
 export function onHide() { hideSpeed(); }
 export function init() {
+  $("buildsFold").ontoggle = () => ($("buildsFold").open ? showBuilds($("buildsBox"), () => showEngine(current)) : hideBuilds());
   $("msTest").ontoggle = () => { if ($("msTest").open) showSpeed($("speedBox")); else hideSpeed(); };
   $("msGood").ontoggle = () => { if ($("msGood").open) showGood($("goodBox")); };
   $("msPage").onclick = () => readPage(current, note, $("msPage"), "", "", async () => { await draw(); await preview(); });
@@ -38,6 +40,7 @@ export function init() {
 
 export async function onShow() {
   if ($("msTest").open) showSpeed($("speedBox"));
+  if ($("buildsFold").open) showBuilds($("buildsBox"), () => showEngine(current));
   try {
     const settings = await api("/api/settings");
     closed = new Set(settings.settings.closed_groups || []);
@@ -225,7 +228,7 @@ async function showEngine(quant, body = null) {
   try { v = quant ? await api("/api/engine" + (body ? "" : "?quant=" + encodeURIComponent(quant)), body || undefined) : v; } catch (e) { if (body) note(e.message); }
   if (quant !== current) return;
   if (v.builds.length < 2) return box.replaceChildren();
-  const pick = h("select", { "aria-label": "llama.cpp version for this model" }, h("option", { value: "" }, "Automatic"), v.builds.map((b) => h("option", { value: b.exe }, b.name)));
+  const pick = h("select", { "aria-label": "llama.cpp version for this model" }, h("option", { value: "" }, "Automatic (the usual one)"), v.builds.map((b) => h("option", { value: b.exe }, b.name)));
   pick.value = v.own;
   pick.onchange = async () => { await showEngine(quant, { quant, exe: pick.value }); await preview(); offerReload(); };
   box.replaceChildren(h("b", {}, "llama.cpp version"), pick, h("span", { class: "muted" }, ` now: ${v.now}`));

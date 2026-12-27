@@ -1,6 +1,7 @@
 // Page Models, "Connections" (web/api_backend.py): the model of this app for other programs, and the model server of another program for this app.
 import { api, h } from "./api.js";
 import { head, row, toggle } from "./opts.js";
+import * as tokens from "./tokens.js";
 
 let d = null, there = null, said = "", key = "";
 export const forgetLinks = () => { d = null; there = null; said = ""; };
@@ -18,12 +19,12 @@ export function linksTab(redraw, tell) {
   return [head("Use this model in another program", "", "Another agent or editor can use the model that is loaded here: enter it there as an \"OpenAI-compatible\" server. Only programs on this PC get through. Both share the one model: when a chat here works, the other one waits."),
     h("div", { class: "perm-card" }, row("Address", "", h("span", { class: "answer-wrap" }, h("code", {}, d.mine || "is in use by another program"), d.mine ? copy(d.mine) : "")), row("Key", "", h("span", { class: "muted" }, "Any word, it is not looked at")), row("Name of the model", "", h("span", { class: "muted" }, "Any word")),
       row("Now", "", h("span", { class: "muted" }, d.state === "ready" ? d.label : "No model is loaded"))),
-    head("Use the model of another program", "", "Unsloth Studio, LM Studio, Ollama or any llama-server. Symphony then loads no model of its own and works with the one that is loaded there. Its settings (context, speed) are set there. Some things only a llama-server can do are missing then, such as the exact room left in the chat. Only addresses on this PC or in your own network; a model on the internet belongs under Chat, Roles, Contacts."),
+    head("Use the model of another program", "", "Unsloth Studio, LM Studio, Ollama or any llama-server. Symphony then loads no model of its own and works with the one that is loaded there. Its settings (context, speed) are set there. Some things only a llama-server can do are missing then, such as the exact room left in the chat. Only addresses on this PC or in your own network; a model on the internet belongs under Tools, ask_for_help, Contacts."),
     d.workshop ? h("div", { class: "perm-card" }, h("div", { class: "pad-y" }, "The workshop uses whatever your own copy uses.")) : h("div", { class: "perm-card" },
       row("Use it", d.on && d.why ? d.why : "", toggle(d.on, async (on) => { if (on && !await keep()) return; send({ on }); }, "Use the model of another program")),
       row("Address", "", h("span", { class: "answer-wrap" }, address, h("datalist", { id: "usualServers" }, d.usual.map(([v, t]) => h("option", { value: v }, t))), button("Look", look))),
       row("Key", "", h("span", { class: "answer-wrap" }, word, d.key ? button("Remove", () => send({ forget_key: true })) : "")),
       names.length ? row("Model", "", h("select", { "aria-label": "Model", onchange: (e) => send({ model: e.target.value }) }, names.map((n) => h("option", { value: n, selected: n === d.model }, n)))) : "",
-      there?.llama ? "" : row("Context", "How much the other program gives the model for one chat. It has to be the number that is set there; a llama-server tells it by itself.", h("span", { class: "answer-wrap" }, h("input", { type: "number", min: 2048, step: 1024, value: d.ctx, "aria-label": "Context", onchange: (e) => send({ ctx: Number(e.target.value) }) }), h("span", { class: "muted small" }, "tokens"))),
+      there?.llama ? "" : row("Context", "How much the other program gives the model for one chat. It has to be the number that is set there; a llama-server tells it by itself.", h("span", { class: "answer-wrap" }, h("input", { class: "size-in", value: tokens.show(d.ctx), placeholder: "32K", "aria-label": "Context", onchange: (e) => send({ ctx: tokens.read(e.target.value) || d.ctx }) }))),
       said ? h("p", { class: /^Looking/.test(said) ? "muted small" : "warn", role: "status" }, said) : "")];
 }

@@ -102,7 +102,7 @@
         <aside class="hub-left">
           <div class="hub-pills steps">
             <button class="step selected" type="button" data-tab="installed">On this PC</button>
-            <button class="step" type="button" data-tab="download">Hugging Face</button>
+            <button class="step" type="button" data-tab="download">Download</button>
           </div>
           <input id="searchBox" type="text" placeholder="Search…">
           <div id="hubList"></div>
@@ -125,7 +125,6 @@
       <div class="page">
         <div id="updatesHead"></div>
         <div id="updatesBox"></div>
-        <details id="buildsFold" class="perm-card"><summary>Choose which llama.cpp runs the models</summary><div id="buildsBox"></div></details>
         <div id="generalBox"></div>
       </div>
     </section>
@@ -170,6 +169,7 @@
           <button id="msCopy" class="btn small hidden" type="button">Copy the settings of another model…</button>
           </div>
           <div id="msEngine" class="row small"></div>
+          <details id="buildsFold" class="perm-card"><summary>Versions of llama.cpp on this PC</summary><div id="buildsBox"></div></details>
           <div id="msRows"></div>
           <details id="msTest" class="ms-extra"><summary>Speed test: the fastest settings for this PC</summary><div id="speedBox"></div></details>
           <details id="msGood" class="ms-extra"><summary>What each model is good at</summary><div id="goodBox"></div></details>

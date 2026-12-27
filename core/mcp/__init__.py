@@ -37,7 +37,7 @@ def _on(base: Path) -> dict[str, dict]:
 
 def _offered(base: Path, names, opt) -> list[dict]:
     on = _on(base)
-    if not on:
+    if not on or opt("mcp.on") is not True:
         return []
     cards.open_db(base)
     wanted = set(on) if names is None else set(on) & set(names)

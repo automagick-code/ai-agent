@@ -3,16 +3,14 @@ import { api, h, $ } from "./api.js";
 import { showUpdates, hideUpdates } from "./updates.js";
 import { openStorage, storageLine } from "./storage.js";
 import { drawBackup, hideBackup } from "./backup.js";
-import { showBuilds, hideBuilds } from "./llama_builds.js";
 import { head, st, load, onDraw, row, toggle, settingRow } from "./opts.js";
 
-export function onHide() { hideUpdates(); hideBuilds(); hideBackup(); }
-export function init() { const fold = $("buildsFold"); fold.ontoggle = () => (fold.open ? showBuilds($("buildsBox")) : hideBuilds()); }
+export function onHide() { hideUpdates(); hideBackup(); }
+export function init() {}
 
 export async function onShow() {
-  $("updatesHead").replaceChildren(head("Updates", "", "By itself: once a day the newest version is fetched while everything goes on, and the next start uses it. Your settings and the old version stay."));
+  $("updatesHead").replaceChildren(head("Updates", "", "Auto-update: once a day the newest version is fetched while everything goes on, and the next start uses it. Your settings and the old version stay."));
   showUpdates($("updatesBox"));
-  if ($("buildsFold").open) showBuilds($("buildsBox"));
   await load();
   let begin = await api("/api/autostart").catch(() => null), menu = await api("/api/startmenu").catch(() => null);
   const sizes = h("span", { class: "answer-wrap muted small" }, "Counting\u2026"), storageRow = h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Chats, models, copies and logs"), h("div", { class: "muted small" }, "")), sizes, h("button", { type: "button", class: "btn small", onclick: () => openStorage(count) }, "Look and delete\u2026"));

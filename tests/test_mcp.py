@@ -363,6 +363,7 @@ class Cards(Base):
         self.assertEqual(len(mcp.pack_specs(self.base, None, self.opt)), 8)
         self.assertEqual(mcp.pack_specs(self.base, ["other"], self.opt), [])
         self.assertEqual([p["name"] for p in mcp.packs(self.base, self.opt)], ["t"])
+        self.assertEqual(mcp.packs(self.base, lambda i: False if i == "mcp.on" else self.opt(i)), [])      # one switch for all of them
         config.save(self.base, {"t": dict(config.load(self.base)["t"], disabled=True)})
         self.assertEqual(mcp.pack_specs(self.base, None, self.opt), [])
         with self.assertRaisesRegex(NotRun, "switched its server off"):

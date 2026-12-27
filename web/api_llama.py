@@ -51,7 +51,7 @@ def get(app, req):
             bad = _problems(app, build["exe"])
             card = engine.usable(app, build["exe"])     # 12-25: a build without NVIDIA's own files starts fine and leaves the card alone
             _state.update(done=f"{build['tag']} is here and starts" + (f", BUT {card}. " if card else " and uses the graphics card. ") + (f"{len(bad)} of your saved settings would not work with it: " + "; ".join(bad)[:600] if bad else "All your saved settings work with it.")
-                          + " It is not in use yet: press Use this.")
+                          + " It is not in use yet: press \"Make it the usual one\", or choose it for one model.")
         except Exception as exc:
             _state.update(error=str(exc))
         finally:

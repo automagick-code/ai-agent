@@ -76,7 +76,7 @@ function draw() {
       Object.entries(d.names).map(([p, name]) => tick(make, p, name, sizes ? `${sizes[p].files} files, ${size(sizes[p].size)}` : "\u2026", ABOUT[p], busy)),
       busy && d.now.kind !== "restore" ? working() : h("div", { class: "row pad-y" }, button("Back up now", () => send({ make: [...make] }), "primary", busy || !d.folder || !make.size), h("span", { class: "muted small" }, d.last ? `Last one with settings and chats: ${new Date(d.last * 1000).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "None yet.")),
       auto.filter((s) => on || s.id === "backup.auto").map(settingRow), on && !d.folder ? h("div", { class: "warn small" }, "Choose a folder above, else nothing is backed up.") : ""),
-    h("div", { class: "perm-card" }, busy && d.now.kind === "restore" ? working() : d.waits ? waiting() : found ? inside() : pathRow("Put a backup back", "Point at a file: you see what is inside, and tick what you want. Settings and chats can each go back alone. Only use files you made yourself.", file, "file", (path) => { file = path; if (path) send({ look: path }); }, "The .zip file")));
+    h("div", { class: "perm-card" }, busy && d.now.kind === "restore" ? working() : d.waits ? waiting() : found ? inside() : pathRow("Restore", "Point at a file: you see what is inside, and tick what you want. Settings and chats can each go back alone. Only use files you made yourself.", file, "file", (path) => { file = path; if (path) send({ look: path }); }, "The .zip file")));
   const again = typed && box.querySelector(`[aria-label="${typed[0]}"]`);
   if (again) { again.value = typed[1]; again.focus(); }
   const news = wrong || d.said;

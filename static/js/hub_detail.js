@@ -59,7 +59,7 @@ export async function show(id) {
 function fill(card) {
   remote = card.quants;
   facts(card.facts); actions();
-  parts.text.replaceChildren(...(card.text ? render(card.text, card.repo) : [h("p", { class: "muted" }, "No description.")]));
+  parts.text.replaceChildren(...(card.text ? render(card.text, card.repo) : [h("p", { class: "muted" }, card.missed ? `The description did not come. ${card.missed}` : "No description.")]));
   parts.tabs.replaceChildren(h("div", { class: "steps" }, [["about", "Overview"], ["page", "Hugging Face page"]].map(([id, text]) => h("button", { type: "button", class: "step" + (tab === id ? " selected" : ""), onclick: () => turn(id) }, text))));
 }
 /** The real page, live, in the same place. Its bar has the way back. */

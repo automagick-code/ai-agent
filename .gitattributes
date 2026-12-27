@@ -1,6 +1,5 @@
-# What a downloaded version leaves out: tests, notes for the builders. A checkout of the repo has all of it.
+# What a downloaded version leaves out: tests, notes for the builders. NOT tasks: the page Roles and "Test models while I am away" need them (12-27). A checkout of the repo has all of it.
 tests export-ignore
-tasks export-ignore
 docs export-ignore
 AGENTS.md export-ignore
 .gitignore export-ignore

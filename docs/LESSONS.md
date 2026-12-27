@@ -3,6 +3,8 @@ What broke, why, and the rule from it. Newest first. Read before building anythi
 
 | Date | What broke | Why | Rule | Agreed |
 |---|---|---|---|---|
+| 12-27 | The page Roles was broken in his copy only | His copy is made without the folders of the builders, and a page needed one of them | What he gets is tried without what is left out (`tests/test_his_files.py`) | told |
+| 12-27 | "Never" rows he could not change | A rule was locked in the code to protect him | Careful as it comes, but NOTHING is locked: every rule, buying too, can be set by him, for good or for one time | yes |
 | 12-26 | A tool was refused every time for two days and nobody saw it | It had a new name the permission list did not know; the model just took another way | Count refusals and failures by tool after each round, not only the results | told |
 | 12-26 | "Waiting for your answer" was written, and the next steps went on | The step was closed with that sentence | A question to him holds the step | told |
 | 12-26 | Three jobs of eight stopped for a choice like a file format | Every "decide" was his | Technical choices are the model's; money, taste, his data and "ask me" are his | told |

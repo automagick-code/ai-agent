@@ -1,11 +1,13 @@
 {
- "version": "0.15.0",
+ "version": "0.16.0",
  "news": [
-  "Phone (Jobs): talk to your agent from anywhere, by a Telegram bot of your own or by e-mail. Only you are heard. Off until you set it up; the page says how, step by step.",
-  "Videos (Tools): finds copies in folders and subfolders, says what videos are about, sorts them after your yes, cuts short clips with titles and transitions, and makes files for DaVinci Resolve. Off until you switch it on.",
-  "Timed jobs can send their result to your phone.",
-  "Typing letter by letter: a shortest and a longest pause can be set.",
-  "Backup and restore (General): settings, chats and projects apart, into one file. Off until you make one.",
-  "What it did (Jobs): each day at a glance, with \"Sum it up\", and every evening by itself when you switch that on."
+  "Tools: click the name of a tool, and everything that can be set for it stands there. Sandbox, web search, commands, asking for help and MCP servers each have one place now, and one switch.",
+  "The page Roles opens again, and \"Test models while I am away\" works in your copy too.",
+  "Model library: tries again when Hugging Face hangs up, and a description that did not come is no longer kept as \"No description\". The tab is called Download.",
+  "Context: type 32K instead of 32768.",
+  "llama.cpp versions stand only in Model settings now. Updates: \"Auto-update\", and one \"Go back\" for each part.",
+  "The closed box is called Sandbox. Backup: \"Restore\".",
+  "\"Files, by where they are\" has lines between the rows.",
+  "The first page says when your model is loading."
  ]
 }

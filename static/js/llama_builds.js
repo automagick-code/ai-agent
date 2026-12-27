@@ -1,9 +1,9 @@
-// General, below the updates: which llama.cpp runs the models. Newer ones come with the updates; here he chooses among those that are here.
+// Model settings: the llama.cpp versions on this PC, and which one is the usual one, for every model that stands on Automatic. A model's own choice stands above it (model_settings.js, showEngine). Newer ones come with the updates.
 import { api, h } from "./api.js";
 
-let box = null, st = null, tell = "", ask = null, timer = null;
+let box = null, st = null, tell = "", ask = null, timer = null, told = () => {};
 
-export function showBuilds(where) { box = where; tell = ""; ask = null; refresh(); }
+export function showBuilds(where, changed = () => {}) { told = changed; box = where; tell = ""; ask = null; refresh(); }
 export function hideBuilds() { clearTimeout(timer); box = null; }
 
 async function refresh() {
@@ -20,12 +20,12 @@ const run = (path, body, then) => async () => {
   await refresh();
 };
 
-const useIt = (b, sure) => run("/api/llama/use", { exe: b.exe, sure }, (r) => { ask = r.ask ? { b, text: r.ask } : null; tell = r.text || ""; });
+const useIt = (b, sure) => run("/api/llama/use", { exe: b.exe, sure }, (r) => { ask = r.ask ? { b, text: r.ask } : null; tell = r.text || ""; if (r.ok) told(); });
 
 function draw() {
   if (!box || !st) return;
   const row = (name, about, ...right) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, name), about ? h("div", { class: "muted small" }, about) : ""), h("span", { class: "answer-wrap" }, right));
-  const rows = st.builds.map((b) => row(b.tag, st.sources[b.source] || "of unknown origin", b.used ? h("b", { class: "small on-pc" }, "In use") : h("button", { class: "btn small", type: "button", onclick: useIt(b, false) }, "Use this")));
+  const rows = st.builds.map((b) => row(b.tag, st.sources[b.source] || "of unknown origin", b.used ? h("b", { class: "small on-pc" }, "The usual one") : h("button", { class: "btn small", type: "button", onclick: useIt(b, false) }, "Make it the usual one")));
   const here = new Set(st.builds.map((b) => b.source)), get = (id, name) => (here.has(id) ? "" : row(name, st.sources[id], h("button", { class: "btn small", type: "button", disabled: st.running, onclick: run("/api/llama/get", { source: id }) }, "Get it")));      // newer ones of what is here come with the updates above
   const path = h("input", { value: st.path || "", placeholder: "Empty = found by itself", "aria-label": "Path of llama-server", onchange: (e) => run("/api/llama/path", { path: e.target.value }, (r) => { tell = r.text; })() });
   box.replaceChildren(...rows, get("official", "llama.cpp, official"), get("unsloth", "llama.cpp, Unsloth"),

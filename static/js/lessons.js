@@ -1,4 +1,4 @@
-// Page "Lessons" (core/lessons.py): what the model learned, in words. Its proposals stand on top until he says keep or no. And what is missing for the closed box (core/box.py).
+// Page "Lessons" (core/lessons.py): what the model learned, in words. Its proposals stand on top until he says keep or no. And what is missing for the sandbox (core/box.py).
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
 
@@ -26,7 +26,7 @@ export function lessonsTab(redraw, tell, settings) {
     draft && !draft.id ? editor() : "", h("div", { class: "perm-card" }, kept.length ? kept.map(one) : h("div", { class: "muted small pad-y" }, "None yet. Say \"learn this\" in a chat, or wait for a job in which something went wrong."))];
 }
 
-/** Under the switches of the closed box: is there something it can run in? */
+/** Under the switches of the sandbox: is there something it can run in? */
 export function boxState(redraw, settings) {                // settings: its card with the switches; what it needs stands in the same card (12-27 08:41)
   if (!box) { api("/api/box").then((got) => { box = got; redraw(); }).catch(() => {}); return settings.filter(Boolean).pop(); }
   const again = async () => { box = await api("/api/box?fresh=1"); redraw(); }, act = (what) => async () => { try { box = await api("/api/box", { do: what }); } catch (e) { box = { ...box, said: e.message }; } redraw(); };

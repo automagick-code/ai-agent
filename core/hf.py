@@ -4,6 +4,7 @@ Standard library only. BASE is a variable so tests can point it at a fake server
 """
 from __future__ import annotations
 
+import http.client
 import json
 import re
 import shutil
@@ -17,18 +18,25 @@ from pathlib import Path
 from .scanner import parse_name, is_helper
 
 BASE = "https://huggingface.co"
+TRIES, PAUSE = 4, 1
 REPO_RE = re.compile(r"^[A-Za-z0-9][\w.-]*/[A-Za-z0-9][\w.-]*$")
 
 
 def _open(url: str, headers: dict | None = None):
     request = urllib.request.Request(url, headers={"User-Agent": "local-agent", **(headers or {})})
-    try:
-        return urllib.request.urlopen(request, timeout=60)
-    except urllib.error.HTTPError as exc:
-        why = "needs a login (gated model)" if exc.code in (401, 403) else f"HTTP {exc.code}"
-        raise ValueError(f"Hugging Face: {why}") from exc
-    except OSError as exc:
-        raise ValueError(f"Could not reach Hugging Face: {exc}") from exc
+    for n in range(TRIES):
+        try:
+            return urllib.request.urlopen(request, timeout=60)
+        except urllib.error.HTTPError as exc:
+            if exc.code in (429, 500, 502, 503, 504) and n < TRIES - 1:
+                time.sleep(PAUSE * (n + 1))
+                continue
+            why = "needs a login (gated model)" if exc.code in (401, 403) else f"HTTP {exc.code}"
+            raise ValueError(f"Hugging Face: {why}") from exc
+        except (OSError, http.client.HTTPException) as exc:      # "forcibly closed by the remote host" (his PC, 12-27): the next try mostly works
+            if n == TRIES - 1:
+                raise ValueError(f"Hugging Face did not answer, {TRIES} tries. Try again in a minute. ({exc})") from exc
+            time.sleep(PAUSE * (n + 1))
 
 
 def _check(repo: str) -> str:
@@ -83,12 +91,17 @@ def card(repo: str, cache: Path, fresh: bool = False) -> dict:
     except (OSError, ValueError):
         kept = None
     if kept and not fresh:
-        return {**kept, "old": time.time() - kept["at"] > 86400}
+        return {**kept, "old": time.time() - kept["at"] > 86400 or not kept["text"]}
+    info = repo_info(repo)
     try:
         text = readme(repo)
-    except ValueError:
+    except ValueError as exc:
+        if "HTTP 404" not in str(exc):                # it did not come: that is no "No description", and it is not kept as one (12-27)
+            if kept:
+                return {**kept, "old": False}
+            return {**info, "text": "", "missed": str(exc), "at": time.time(), "old": False}
         text = ""                                     # a model without a description
-    got = {**repo_info(repo), "text": text, "at": time.time(), "old": False}
+    got = {**info, "text": text, "at": time.time(), "old": False}
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(json.dumps(got), encoding="utf-8")
     return got

@@ -2,6 +2,7 @@
 import { api, h } from "./api.js";
 import { readPage } from "./modelpage.js";
 import { info } from "./opts.js";
+import * as tokens from "./tokens.js";
 
 let box = null, st = null, seen = null, flags = null, models = null, timer = null, open = 0, tell = "";
 const form = { quant: "", ctx: "", kv: "" };
@@ -45,7 +46,7 @@ function draw() {
 function starter() {
   const pick = h("select", { onchange: (e) => { form.quant = e.target.value; open = 0; refresh(); } },
     (models || []).map((m) => h("option", { value: m.key, selected: m.key === form.quant }, m.label)));
-  const ctx = h("input", { type: "number", min: 2048, step: 1024, value: form.ctx, placeholder: "as set now", oninput: (e) => { form.ctx = e.target.value; } });
+  const ctx = h("input", { class: "size-in", value: form.ctx ? tokens.show(form.ctx) : "", placeholder: "as set now", oninput: (e) => { form.ctx = String(tokens.read(e.target.value) || ""); }, onchange: (e) => { e.target.value = form.ctx ? tokens.show(form.ctx) : ""; } });
   const kv = h("select", { onchange: (e) => { form.kv = e.target.value; } },
     [["", "as set now"], ...(st?.kv || []).map((k) => [k, k])].map(([v, t]) => h("option", { value: v, selected: v === form.kv }, t)));
   const go = (quick) => act("/api/speed/start", () => ({ ...form, quick }));

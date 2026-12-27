@@ -36,7 +36,7 @@ function stands(p) {
 }
 
 let open = false, drawn = "";                          // "What is new" stays as he left it; nothing is drawn anew when nothing changed (it folded itself every 10 seconds, 12-27)
-const alone = (on, body, name) => h("input", { type: "checkbox", class: "switch", role: "switch", checked: on, "aria-label": `Update ${name} by itself`, onchange: (e) => send(body(e.target.checked))() });
+const alone = (on, body, name) => h("input", { type: "checkbox", class: "switch", role: "switch", checked: on, "aria-label": `Auto-update ${name}`, onchange: (e) => send(body(e.target.checked))() });
 const line = (title, now, state, buttons, by) => h("div", { class: "update-row" }, h("div", { class: "perm-text" }, h("b", {}, title), ` ${now}`, h("div", { class: "muted small" }, state)), h("div", { class: "row update-buttons" }, buttons), h("div", { class: "update-by" }, by));
 
 function draw() {
@@ -55,7 +55,7 @@ function draw() {
     own.found && !own.ready ? list(own.found.news) : h("details", { class: "update-news", open, ontoggle: (e) => { open = e.target.open; } }, h("summary", { class: "small" }, `What is new in ${own.now}`), list(own.news)),
     wanted ? h("div", { class: "small", role: "status" }, `Downloading ${wanted}: ${own.loaded} MB. Then Symphony restarts by itself, which takes about half a minute.`, h("div", { class: "bar moving" }, h("div", {}))) : own.said ? h("div", { class: "muted small" }, own.said) : ""];
   box.replaceChildren(h("div", { class: "perm-card" },
-    h("div", { class: "row update-top" }, button("Look for new versions", look), h("span", { class: "muted small grow" }, st.text || tell || when), open_ > 1 && !st.text && !wanted && !all ? button(`Install all ${open_}`, () => { all = true; send({ all: true })(); }, "primary") : "", h("span", { class: "muted small" }, "By itself")),
+    h("div", { class: "row update-top" }, button("Look for new versions", look), h("span", { class: "muted small grow" }, st.text || tell || when), open_ > 1 && !st.text && !wanted && !all ? button(`Install all ${open_}`, () => { all = true; send({ all: true })(); }, "primary") : "", h("span", { class: "muted small" }, "Auto-update")),
     ...mine, ...st.parts.map((p) => line(p.name, p.now, stands(p), [p.back ? button(`Go back to ${p.back}`, send({ back: p.id })) : "", p.open && !st.text ? button("Install", send({ get: p.id }), "primary") : ""], alone(p.alone, (on) => ({ alone: { id: p.id, on } }), p.name))),
-    ...st.news.filter((n) => !/^Symphony \S+ is out/.test(n.text)).map((n) => h("div", { class: "row small" }, h("span", { class: "grow" }, n.text), n.back ? button("Go back", send({ back: n.part })) : "", button("OK", send({ seen: n.id }))))));
+    ...st.news.filter((n) => !/^Symphony \S+ is out/.test(n.text)).map((n) => h("div", { class: "row small" }, h("span", { class: "grow" }, n.text), button("OK", send({ seen: n.id }))))));
 }

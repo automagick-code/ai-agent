@@ -78,7 +78,7 @@ function draw() {
   if (!data) return where.replaceChildren(note);
   const number = (id, title, help) => row(title, help, h("input", { type: "number", min: data.numbers[id].min, max: data.numbers[id].max, value: data.numbers[id].value, "aria-label": title, onchange: (e) => send({ op: "number", name: id, value: Number(e.target.value) }) }));
   const yes = (on, put) => pills([[true, "Yes"], [false, "No"]], on, put), flag = (p, name) => (v) => send({ op: "project", project: p.id, flag: name, on: v });
-  const flags = (p) => [row("May ask outside models", "For advice when it is stuck, or when you say \"ask NAME\". They answer in text; the work is done here.", yes(p.on, flag(p, "on"))),
+  const flags = (p) => [row("Send questions to outside models", "For advice when it is stuck, or when you say \"ask NAME\". They answer in text; the work is done here. Off: nothing leaves this PC, and the model writes you a text you can hand to somebody yourself.", yes(p.on, flag(p, "on"))),
     ...(p.on ? [row("Show me the text first", "You read exactly what goes out and say yes or no. A text that breaks one of your lines (Permissions, Send out) is always shown.", slide(!p.auto, (v) => flag(p, "auto")(!v))),
       row("Lines of my files may go along", "Else it says what is in them in its own words.", yes(p.files, flag(p, "files")))] : [])];
   const all = data.projects.find((p) => p.id === "all"), rest = data.projects.filter((p) => p.id !== "all"), mine = rest.find((p) => p.id === one);

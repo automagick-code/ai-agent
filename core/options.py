@@ -103,10 +103,10 @@ GROUPS = [
         _t("run.env", "Environment variables", "One per line: NAME=value (\"environment variables\"). Some programs read their settings from there. Empty is fine.", "", True),
         _t("run.path", "Extra program folders", "One folder per line. Programs in them are found by their name alone, as if they were installed (\"PATH\").", "", True, ("folder",)),
     ]),
-    ("box", "Closed box", [
-        _b("box.on", "Use the closed box", "Not everything goes in there: the model gets one more tool, \"box\", and takes it for programs from the web and for trying things that could break something, or when you say \"run it in the box\". A command runs in a fresh Linux (Docker) or a fresh Windows (Windows Sandbox) that is thrown away afterwards. It can read the project's folder and change nothing in it; what it makes lies in the folder _box. Everything else runs as before.", False),
-        _c("box.net", "Internet in the box", "Without internet nothing it reads can leave your PC. With it, a program in the box could send away what is in the project's folder.", "ask", ("no", "No"), ("ask", "Ask me"), ("yes", "Yes")),
-        _n("box.gb", "Memory of the box", "At most this much. Windows Sandbox needs at least 4.", 4, 1, 64, "GB"),
+    ("box", "Sandbox", [
+        _b("box.on", "Use the sandbox", "Not everything goes in there: the model gets one more tool, \"sandbox\", and takes it for programs from the web and for trying things that could break something, or when you say \"run it in the sandbox\". A command runs in a fresh Linux (Docker) or a fresh Windows (Windows Sandbox) that is thrown away afterwards. It can read the project's folder and change nothing in it; what it makes lies in the folder _box. Everything else runs as before.", False),
+        _c("box.net", "Internet in the sandbox", "Without internet nothing it reads can leave your PC. With it, a program in the sandbox could send away what is in the project's folder.", "ask", ("no", "No"), ("ask", "Ask me"), ("yes", "Yes")),
+        _n("box.gb", "Memory of the sandbox", "At most this much. Windows Sandbox needs at least 4.", 4, 1, 64, "GB"),
         _t("box.image", "Linux image", "Only for Docker: the small Linux it starts, here one with Python in it (about 45 MB). The button below gets it.", "python:3.12-slim"),
     ]),
     ("video", "Working with videos", [
@@ -133,6 +133,7 @@ GROUPS = [
            ("never", "Never"), ("ask", "Ask me"), ("make", "By itself")),
     ]),
     ("mcp", "MCP servers", [
+        _b("mcp.on", "Use MCP servers", "Off: the model sees none of their tools. The servers and their settings stay as they are.", True),
         _n("mcp.seconds", "Time limit per call", "How long a tool of an MCP server (tools made by others, tab MCP) may be silent. A server and a single tool can have their own limit there. "
            "A tool that reports progress may go on, up to the longest call.", 120, 1, 86400, "seconds"),
         _n("mcp.most", "Longest call", "A call that reports progress may go on, but ends after this.", 1800, 10, 86400, "seconds"),
@@ -309,6 +310,8 @@ class Options:
     def __init__(self, settings: dict) -> None:
         saved = settings.get("agent")
         self.saved = saved if isinstance(saved, dict) else {}
+        if "tool.box" in self.saved and "tool.sandbox" not in self.saved:      # its name until 0.15.0
+            self.saved = {**self.saved, "tool.sandbox": self.saved["tool.box"]}
 
     def __call__(self, id_: str):
         if id_ in self.saved:

@@ -81,7 +81,7 @@ def kind(access, name: str, args: dict, question: dict | None) -> str:
         return "security" if guard_limits.SECURITY.search(path) else "secrets" if path and places.secret(path) else "files"
     if name == "video":
         return "files"
-    if name == "box":
+    if name == "sandbox":
         return "send" if args.get("internet") is True else "commands"
     if name == "tool":
         return "commands"

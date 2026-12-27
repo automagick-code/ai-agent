@@ -4,6 +4,7 @@
 // Putting a value back to what is underneath it clears the saved value.
 import { h } from "./api.js";
 import { dropdown } from "./dropdown.js";
+import * as tokens from "./tokens.js";
 
 // Where the value in use comes from. v = this setting from /api/config/values. info = facts from the model file.
 // below = the value the layer underneath would give (null = llama.cpp's own default).
@@ -38,17 +39,18 @@ function control(entry, o, save) {
     bar.onchange = () => save(String(bar.value));
     return h("span", { class: "ms-slider-wrap" }, bar, num, "");
   }
-  const real = o.value != null ? show(o.value) : o.fact ? String(o.fact) : entry.default_text;
+  const size = entry.id === "ctx_size", put = (v) => (size && /^\d+$/.test(String(v)) && Number(v) >= 1024 ? tokens.show(v) : show(v));      // 32K instead of 32768
+  const real = o.value != null ? put(o.value) : o.fact ? put(o.fact) : entry.default_text;
   if (entry.type === "choice") {
     const reset = o.below != null ? show(o.below) : entry.default_text;
     return dropdown({ label: entry.label, shown: real, value: o.value != null ? show(o.value) : null, choices: entry.choices,
       onPick: (c) => save(c === reset ? "" : c) });
   }
-  const under = o.value == null ? real : o.below != null ? show(o.below) : entry.default_text;
+  const under = o.value == null ? real : o.below != null ? put(o.below) : entry.default_text;
   const box = h("input", { class: "ms-input", type: "text", "aria-label": entry.label, placeholder: under });
-  box.value = o.value != null ? show(o.value) : "";
-  box.oninput = () => { if (!box.value) box.placeholder = "default: " + (o.below != null ? show(o.below) : entry.default_text); };
-  box.onchange = () => save(box.value.trim()); // Enter or leaving the box; empty = back to what is underneath
+  box.value = o.value != null ? put(o.value) : "";
+  box.oninput = () => { if (!box.value) box.placeholder = "default: " + (o.below != null ? put(o.below) : entry.default_text); };
+  box.onchange = () => { const text = box.value.trim(), n = size ? tokens.read(text) : ""; save(n === "" ? text : String(n)); }; // Enter or leaving the box; empty = back to what is underneath
   return box;
 }
 

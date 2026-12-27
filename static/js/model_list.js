@@ -1,4 +1,5 @@
 // Left-side model list. Exports drawList(el, opts).
+import { show } from "./tokens.js";
 import { $, h } from "./api.js";
 import { playButton } from "./playbtn.js";
 
@@ -31,7 +32,7 @@ export function drawList(el, { models, selected, starred, serverKey, serverState
         if (i.experts) l2.push(`${i.experts} experts`);
         metaLines.push(l2.join(" · "));
         // line 3
-        if (i.context_length) metaLines.push(`max context ${i.context_length}`);
+        if (i.context_length) metaLines.push(`max context ${show(i.context_length)}`);
         const meta = h("div", { class: "ms-meta" }, metaLines.map((t) => h("span", {}, t)));
         parts.push(meta);
       }

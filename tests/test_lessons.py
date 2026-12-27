@@ -125,10 +125,10 @@ class Box(Base):
         modes = {k: "on" for k in ("read", "change", "run", "web", "plan", "delete", "input")}
         names = lambda opt: {s["function"]["name"] for s in agent_tools.specs(modes, opt)}
         with mock.patch.object(box, "ready", lambda opt, **k: {"linux": "", "windows": "no", "tool": "docker"}):
-            self.assertIn("box", names(self.access().opt))
-            self.assertNotIn("box", names(options.Options({})))
+            self.assertIn("sandbox", names(self.access().opt))
+            self.assertNotIn("sandbox", names(options.Options({})))
         with mock.patch.object(box, "ready", lambda opt, **k: {"linux": "no", "windows": "no", "tool": ""}):
-            self.assertNotIn("box", names(self.access().opt))
+            self.assertNotIn("sandbox", names(self.access().opt))
         self.assertNotIn("lesson", names(options.Options({"agent": {"learn.lessons": False}})))
 
     def test_linux(self):

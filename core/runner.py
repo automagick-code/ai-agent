@@ -142,7 +142,7 @@ class Runner:
             return lessons.tool(self.base, args)
         if name == "phone":
             return phone_tool.run(self.access, args)
-        if name == "box":
+        if name == "sandbox":
             return box.run(self.access, args)
         if name == "video":
             return video.run(self.access, args)

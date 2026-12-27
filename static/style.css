@@ -288,7 +288,7 @@ dialog.mem-dialog::backdrop, dialog.seen::backdrop { background: #0008; }
 .answer-wrap.wide textarea { width: 320px; max-width: 60vw; }
 .perm-card input[type=number] { width: 88px; }
 .undo-dot { padding: 0 2px; }
-.place-table { display: grid; grid-template-columns: minmax(140px, 1fr) repeat(3, max-content); gap: 8px 10px; align-items: center; }
+.place-table { display: grid; grid-template-columns: minmax(140px, 1fr) repeat(3, max-content); gap: 0 10px; align-items: center; }
 .note { background: #35d39a14; border: 1px solid #35d39a44; border-radius: var(--r-field); padding: 6px 10px; margin: 8px 0; }
 .card-links { flex-wrap: wrap; margin-top: 4px; }
 .add-row { margin: 6px 0; }

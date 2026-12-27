@@ -1,17 +1,14 @@
 // Chat, "Roles": the kinds of work and how well each model did their tests (core/model_roles.py). The table fills by itself while the workshop tests; no model is changed for it.
 import { api, h } from "./api.js";
-import { showHelp } from "./outside.js";
 import { flowPick, forgetFlowUse, needFlows } from "./flow_pick.js";
 import { head, load, onDraw, groups, settingRow, st } from "./opts.js";
 
 let top = null, page = null, d = null, said = "";
 export async function showBest(where) {
   page = where; said = "";
-  const help = h("div", {});
-  page.replaceChildren(top = h("div", {}), help);
+  page.replaceChildren(top = h("div", {}));
   forgetFlowUse();
   onDraw(draw);
-  showHelp(help);
   try { d = await api("/api/best"); await load(); } catch (e) { said = e.message; }
   draw();
 }

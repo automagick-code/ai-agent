@@ -13,7 +13,7 @@ const KIND = { look: "Look into something", research: "Research", choose: "Choos
 export function flowsTab(redraw, tell) {
   if (!d) { api("/api/flows").then((got) => { d = got; redraw(); }).catch((e) => tell(e.message, true)); return [h("p", { class: "muted small" }, "Loading\u2026")]; }
   const send = async (body) => { try { d = await api("/api/flows", body); draft = null; tell(""); return true; } catch (e) { tell(e.message, true); return false; } };
-  const start = (f) => { if (!chat.start(`Do the job flow "${f.name}".`)) tell("Load a model first. The message waits in the box.", true); };
+  const start = (f) => { if (!chat.start(`Do the job flow "${f.name}".`)) tell("The model is not ready yet. The message waits in the message box.", true); };
   const editor = () => {
     const name = h("input", { value: draft.name, placeholder: "Name, such as: weekly report", "aria-label": "Name of the flow", oninput: (e) => { draft.name = e.target.value; } });
     const text = h("textarea", { rows: 16, "aria-label": "The steps", style: "width:100%", placeholder: EMPTY, oninput: (e) => { draft.text = e.target.value; } }, draft.text);

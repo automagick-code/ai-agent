@@ -95,9 +95,14 @@ export async function reload() {
 }
 
 export function onShow() { $("input").focus(); }
+/** The line under "How can I help?". The model loads by itself, so mostly there is nothing for him to do (his word, 12-27). */
+const loads = () => currentServerState?.server?.state === "starting";
+const standing = () => (ready ? "Type a message below." : loads() || !currentServerState ? "Your model is loading. You can type already." : currentServerState.server.state === "error" ? "The model did not load. Choose one below, beside the microphone." : "No model is loaded. Choose one below, beside the microphone.");
 export function onState(s) {
   ready = s.server.state === "ready";
   currentServerState = s;
+  const line = document.querySelector("#messages .empty-line");
+  if (line) line.textContent = standing();
   paintControls(s);
   pickerState(s);
 }
@@ -163,7 +168,7 @@ function paintControls(s) {
     $("sendBtn").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>';
   }
   $("sendBtn").disabled = !busy && !ready;
-  $("chatHint").textContent = ready || busy ? "" : "Choose a model and press play to start chatting.";
+  $("chatHint").textContent = ready || busy || loads() ? "" : "Choose a model and press play to start chatting.";
   // port chip: show when server has a port (connected), hide when idle
   const chip = $("portChip");
   if (s && s.server && s.server.port) { chip.classList.remove("hidden"); $("portNum").textContent = s.server.port; }
@@ -281,7 +286,7 @@ function renderMessages() {
   const c = active();
   if (!c || !c.messages.length) {
     box.replaceChildren(h("div", { class: "empty-chat" }, h("div", { class: "big" }, "How can I help?"),
-      h("div", {}, ready ? "Type a message below." : "Load a model first, then start typing."), project.jobs()));
+      h("div", { class: "empty-line" }, standing()), project.jobs()));
     return;
   }
   // the reply that is being written keeps its element, also when you look at another chat in between
