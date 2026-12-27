@@ -1,0 +1,97 @@
+"""KEEP TESTING (his word, 12-26 16:54: "do tests unless I tell you to stop"). While the switch on Tools > Bench is on, the app gives itself one test after the other, round and round, without Claude and without anybody at the PC.
+It gives way to him: does he write in a chat, the test is broken off, and the next one begins when nobody has used the model for five minutes. Requests in the inbox go first.
+Every result is one line in logs/keep_testing.md: when, what, how much of it was right, how long."""
+from __future__ import annotations
+
+import re
+import time
+from pathlib import Path
+
+from core.store import JsonStore
+
+QUIET = 300                                           # seconds after his last use of the model
+TIMED = {"stack": 40, "chat": 20}                     # minutes, at most
+_last = {"his": 0.0, "mine": None}                    # when he used it last; the test that this file started: (part, name, folder)
+
+
+def _store(app) -> JsonStore:
+    return JsonStore(Path(app.base) / "config" / "keep_testing.json")
+
+
+def rounds() -> list[tuple[str, str]]:
+    """Short talks and long jobs mixed. None of them needs mouse and keyboard or opens a window."""
+    from tasks import chat_try, everyday
+    talks = [("chat", n) for n in [*everyday.TALKS, *(x for x in chat_try.TALKS if x != "input" and x not in everyday.TALKS)]]
+    jobs = [("stack", n) for n in ("shop", "twelve", "till", "score", "school", "trips", "logs", "club", "words", "data", "bikes", "office", "forty", "fake_mp3", "fake_labels", "fake_apart", "dry_ghidra")]
+    out = []
+    for n, job in enumerate(jobs):                    # one long job after every second talk
+        out += talks[n * 2:n * 2 + 2] + [job]
+    return out + talks[len(jobs) * 2:]
+
+
+def on(app) -> bool:
+    return _store(app).load().get("on") is True
+
+
+def switch(app, value: bool) -> None:
+    from . import api_bench
+    _store(app).update(on=value is True)
+    _last["his"] = 0.0                                # on = now, not in five minutes
+    if not value and api_bench._state.get("running") and _last["mine"]:
+        api_bench._state["stop"] = True               # he would rather have a test broken off than wait for its end
+
+
+def _he_is_here() -> bool:
+    """Does one of his chats work or wait for the model? The chats of the tests are called try..., and long jobs stand in no line."""
+    from core import turns
+    return any(not str(chat).startswith("try") for chat in turns.line())
+
+
+def _write_down(app) -> None:
+    """The line of the test that has ended."""
+    part, name, folder, began = _last["mine"]
+    _last["mine"] = None
+    try:
+        text = (Path(folder) / "summary.md").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        text = ""
+    m = re.search(rf"(?m)^## {re.escape(name)}[^:\n]*: (\d+) of (\d+) right; ([^,\n]+)", text)
+    wrong = re.search(r"(?m)^not right: (.+)$", text)
+    said = f"{m[1]} of {m[2]} | {m[3]}" if m else "- | broken off, no result"
+    file = Path(app.base) / "logs" / "keep_testing.md"
+    new = not file.exists()
+    with file.open("a", encoding="utf-8") as f:
+        f.write(("# Keep testing\n| When | Test | Right | How it ended | Minutes | Not right | Folder |\n|---|---|---|---|---|---|---|\n" if new else "")
+                + f"| {time.strftime('%m-%d %H:%M')} | {name} | {said} | {(time.time() - began) / 60:.0f} | {(wrong[1] if wrong else '')[:200].replace('|', '/')} | {Path(folder).name} |\n")
+
+
+def step(app) -> str:
+    """Every 20 seconds, from the inbox when nothing waits there."""
+    from core import awake
+    from . import api_bench, api_speed
+    if on(app):
+        awake.nudge()                                 # the PC must not fall asleep over it
+    running = bool(api_bench._state.get("running"))
+    if _he_is_here():
+        _last["his"] = time.time()
+        if running and _last["mine"]:
+            api_bench._state["stop"] = True
+            return "gives way"
+    if running or api_speed.busy(app):
+        return "busy"
+    if _last["mine"]:
+        _write_down(app)
+    if not on(app) or app.server.status().get("state") != "ready" or time.time() - _last["his"] < QUIET:
+        return "rests"
+    todo, at = rounds(), int(_store(app).load().get("at") or 0)
+    part, name = todo[at % len(todo)]
+    _store(app).update(at=(at + 1) % len(todo))
+    got = api_bench.start(app, {"body": {"part": part, "only": [name], "use": {"window": 100000, "minutes": TIMED[part], "plan": True}}})
+    _last["mine"] = (part, name, got["started"], time.time())
+    return f"started {name}"
+
+
+def view(app) -> dict:
+    file = Path(app.base) / "logs" / "keep_testing.md"
+    rows = file.read_text(encoding="utf-8").splitlines()[3:] if file.is_file() else []
+    return {"on": on(app), "mine": bool(_last["mine"]), "last": [[c.strip() for c in r.strip("|").split("|")] for r in rows[-12:]][::-1], "count": len(rows)}

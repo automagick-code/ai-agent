@@ -25,7 +25,10 @@ export function benchTab(redraw, tell) {
   const row = (title, about, side) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, title), h("div", { class: "muted small" }, about)), side);
   const list = TESTS.filter(([part, name]) => (st.tests[part] || []).includes(name)).map(([part, name, title, about]) =>
     row(title, about, button("Start", () => send("/api/bench/start", { part, only: [name] }), st.running)));
-  return [h("div", { class: "perm-card" },
+  const keep = h("div", { class: "perm-card" }, row("Keep testing", "One test after the other, round and round, until you switch it off. It works without Claude and without this page. When you write in a chat the test is broken off, and it goes on when you have not used the model for five minutes.",
+      button(st.keep.on ? "Stop testing" : "Keep testing", () => send("/api/bench/keep", { on: !st.keep.on }))),
+    st.keep.last.length ? h("details", {}, h("summary", { class: "small" }, `The last results (${st.keep.count} in all)`), st.keep.last.map(([when, name, right, how, min, wrong]) => h("div", { class: "mem-row small" }, h("span", {}, h("b", {}, name.replace(/^ev_/, "").replaceAll("_", " ")), `  ${when} · ${right} right · ${how} · ${min} min`, wrong && wrong !== "nothing" ? h("div", { class: "muted" }, `Not right: ${wrong}`) : "")))) : "");
+  return [keep, h("div", { class: "perm-card" },
     h("p", { class: "small" }, "These show whether the loaded model keeps its place in a job. They work in a practice folder of their own; your files and settings are not touched. Leave the app open, and don't chat meanwhile."),
     st.running ? row(`Running: ${st.now}`, st.stop ? "Stopping…" : "", button("Stop", () => send("/api/bench/stop", {}), st.stop)) : "", ...list,
     st.error ? h("p", { class: "warn" }, st.error) : ""),

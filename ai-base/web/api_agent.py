@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from core import (agent_loop, agent_tools, appdb, approvals, asked, cards, chat, chat_folder, checks, contacts, context_budget, guard, hands, home, lastsent, learn_program, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack_chat, steer,
-                  summarize, thinking, timers, today, toolkit, transcript, turns, undo, usage)
+                  thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun
 
@@ -15,13 +15,12 @@ def _part(settings: dict, name: str, usual: int, low: int, high: int) -> float:
 
 
 def _plain(app, port: int, messages: list, max_tokens: int | None, ctx: int | None):
-    """A chat without tools: the messages as they are, the oldest ones cut or summed up when it gets full."""
+    """A chat without tools: the messages as they are, the oldest ones cut when it gets full."""
     s = app.settings.load()
     start = _part(s, "trim_at", 70, 30, 95)
     if ctx:                                           # always leave room for the reply
         start = min(start, 1 - min(max_tokens or ctx // 8, ctx // 4) / ctx)
-    summary = summarize.make(port, roles.read(app.base, "Compressor"), ctx) if s.get("trim_mode") == "summarize" else None
-    sent = context_budget.fit(messages, ctx, start, summarize=summary, keep=_part(s, "trim_keep", 15, 5, 60))
+    sent = context_budget.fit(messages, ctx, start, keep=.35)      # as in a chat with tools (12-26): no summing up, one big piece
     for e in chat.stream_chat(port, sent, max_tokens=max_tokens):
         yield dict(e, ctx=ctx) if e["type"] == "usage" else e
 

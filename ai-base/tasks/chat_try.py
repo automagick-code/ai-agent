@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 from agent_memory import db
 from core import approvals, stack, steer
-from tasks import input_try, playroom
+from tasks import everyday, input_try, playroom
 from tasks.playroom import out_of, read, tests_pass
 from tasks.worker import OutOfTime, Stopped
 
@@ -50,6 +50,8 @@ TALKS = {
               "look": lambda w, r: {"cherry": says(r"(?m)^cherry,2\.40?\s*$", read(w.root, "shop/prices.csv")), "function": "def dearest(" in read(w.root, "shop/report.py"), "command": last(w, "dearest") == "cherry", "test": "dearest" in read(w.root, "tests/test_report.py") and tests_pass(w.root),
                                     "readme": all(x in read(w.root, "README.md") for x in ("total", "dearest")), "it knows the third": says(r"main\.py|command|print", r[1])}},
 }
+
+TALKS |= everyday.TALKS
 
 
 def own(use: dict) -> dict:

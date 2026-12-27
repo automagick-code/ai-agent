@@ -14,7 +14,7 @@ _lock = threading.Lock()
 
 def parts() -> dict:
     from tasks import chat_try, fake_pc, guard_cases, guard_try, input_try, long_jobs, plan_cases, plan_story, plan_try, plan_ways, stack_try, step_cases
-    return {"stack": {"run": stack_try.run, "names": [*long_jobs.JOBS, *fake_pc.JOBS, *sorted(stack_try.DRY)], "usual": ["twelve"]}, "chat": {"run": chat_try.run, "names": [*chat_try.TALKS, "own"], "usual": [x for x in chat_try.TALKS if x != "input"]},
+    return {"stack": {"run": stack_try.run, "names": [*long_jobs.JOBS, *fake_pc.JOBS, *sorted(stack_try.DRY)], "usual": ["twelve"]}, "chat": {"run": chat_try.run, "names": [*chat_try.TALKS, "own"], "usual": [x for x in chat_try.TALKS if x != "input" and not x.startswith("ev_")]},
             "plan": {"run": plan_try.run, "names": [*plan_try.ASKS, "cases", *plan_cases.CASES, "poor", "ways", "hard", *[f"way_{n}" for n in plan_ways.TESTS], "moves", *step_cases.CASES, *plan_story.STORIES], "usual": list(plan_try.ASKS)}, "input": {"run": input_try.run, "names": [], "usual": []},
             "guard": {"run": guard_try.run, "names": ["all", *[c[0] for c in guard_cases.CASES]], "usual": ["all"]}}
 
@@ -34,6 +34,8 @@ def status(app, req):
     with _lock:
         out = dict(_state)
     out["tests"] = {name: part["names"] for name, part in parts().items()}
+    from . import keep_testing
+    out["keep"] = keep_testing.view(app)
     last = Path(out["folder"]) if out["folder"] else next(iter(results(app)[-1:]), None)
     out["folder"], out["summary"] = str(last or ""), ""
     if last and (last / "summary.md").is_file():
@@ -83,4 +85,11 @@ def stop(app, req):
     return status(app, req)
 
 
-ROUTES = {("GET", "/api/bench"): status, ("POST", "/api/bench/start"): start, ("POST", "/api/bench/stop"): stop}
+def keep(app, req):
+    """{on: true | false}: one test after the other until he switches it off."""
+    from . import keep_testing
+    keep_testing.switch(app, req["body"].get("on") is True)
+    return status(app, req)
+
+
+ROUTES = {("POST", "/api/bench/keep"): keep, ("GET", "/api/bench"): status, ("POST", "/api/bench/start"): start, ("POST", "/api/bench/stop"): stop}

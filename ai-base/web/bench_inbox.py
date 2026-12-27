@@ -15,6 +15,8 @@ import logging
 import time
 from pathlib import Path
 
+from . import keep_testing
+
 log = logging.getLogger(__name__)
 EVERY = 20
 
@@ -30,7 +32,7 @@ def status(app) -> dict:
             "code_newer_than_app": api_bench.code_is_newer(), "model": server.get("state"), "model_key": server.get("key", ""),
             "bench": {k: api_bench._state.get(k) for k in ("running", "now", "done", "total", "folder", "error")},
             "last_bench": str(next(iter(api_bench.results(app)[-1:]), "")),
-            "waiting": sorted(p.name for p in folder(app).glob("*.json") if p.name != "status.json")}
+            "keep_testing": keep_testing.on(app), "waiting": sorted(p.name for p in folder(app).glob("*.json") if p.name != "status.json")}
 
 
 def _finish(path: Path, req: dict, outcome: str) -> None:
@@ -43,7 +45,7 @@ def _finish(path: Path, req: dict, outcome: str) -> None:
 def busy(app) -> bool:
     """A test runs, or requests wait in the inbox: the app must not quit for a missing window."""
     from web import api_bench, api_speed
-    if api_bench._state.get("running") or api_speed.busy(app):
+    if api_bench._state.get("running") or api_speed.busy(app) or keep_testing.on(app):
         return True
     try:
         return any(p.suffix == ".json" and p.name != "status.json" for p in folder(app).iterdir())
@@ -62,12 +64,17 @@ def step(app) -> str:
         log.exception("bench inbox: could not write the status")
     waiting = sorted(p for p in box.glob("*.json") if p.name != "status.json")
     if not waiting:
-        return "empty"
+        did = keep_testing.step(app)
+        return "empty" if did == "rests" else did
     for path in waiting:                              # 12-21: a stop request works while something runs (logtimes2 ran 4 h)
         try:
             req = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
+        if str(req.get("do") or "") == "keep" and req.get("on") is not True:
+            keep_testing.switch(app, False)
+            _finish(path, req, "keep testing: off")
+            return "keep"
         if str(req.get("do") or "") == "stop":
             busy = bool(api_bench._state.get("running"))
             api_bench._state["stop"] = True
@@ -85,6 +92,10 @@ def step(app) -> str:
         _finish(path, {}, f"not read: {exc}")
         return "bad"
     what = str(req.get("do") or "")
+    if what == "keep":                                # {"do": "keep", "on": true}: one test after the other until it is switched off (web/keep_testing.py)
+        keep_testing.switch(app, req.get("on") is True)
+        _finish(path, req, "keep testing: " + ("on" if req.get("on") is True else "off"))
+        return "keep"
     if what == "restart":
         _finish(path, req, "restarting")
         api_control.restart(app, {"body": {}})

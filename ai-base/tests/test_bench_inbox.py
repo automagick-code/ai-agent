@@ -63,14 +63,14 @@ class Inbox(unittest.TestCase):
         self.state = "ready"
         self.assertEqual((self.step(), self.step()), ("compose", "busy"))
         now = json.loads((self.box / "status.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(now), {"time", "app_started", "code_newer_than_app", "model", "model_key", "bench", "last_bench", "waiting"})
+        self.assertEqual(set(now), {"time", "app_started", "code_newer_than_app", "model", "model_key", "bench", "last_bench", "waiting", "keep_testing"})
         self.assertEqual((now["bench"]["running"], now["bench"]["now"], now["waiting"], now["last_bench"]), (True, "forty, 2 times", ["2.json"], now["bench"]["folder"]))
         self.assertTrue(self.outcome("1.json").startswith("started: "))
         self.assertEqual(Path(now["last_bench"]).parent, self.app.base / "logs" / "compose")
         self.end()
         self.assertEqual(self.step(), "compose")
         self.end()
-        self.assertEqual(self.ran, [(("forty",), {"window": 100000}, 2), (tuple(x for x in chat_try.TALKS if x != "input"), {}, 1)])
+        self.assertEqual(self.ran, [(("forty",), {"window": 100000}, 2), (tuple(x for x in chat_try.TALKS if x != "input" and not x.startswith("ev_")), {}, 1)])
 
     def test_stop_goes_first(self):
         self.put("1.json", do="compose", set="lang", part="stack")

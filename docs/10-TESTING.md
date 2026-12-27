@@ -8,12 +8,16 @@ Tools page, tab Bench, or a request file `config/bench_inbox/NNN.json`:
 |---|---|
 | `{"do":"restart"}` | restarts the app, needed after new code |
 | `{"do":"stop"}` | stops the test that runs |
+| `{"do":"keep","on":true}` | one test after the other until `false` |
 | `{"do":"compose","set":"lang","part":"stack","only":["forty"],"use":{"window":100000,"minutes":40}}` | long jobs |
 | `... "part":"chat","only":["own"],"use":{"say":["..."]}` | any message through the real chat |
 | `... "part":"input"` | mouse and keyboard on the practice window |
 | `{"do":"speed","ctx":"100000","kv":"q8_0","full":true}` | the speed test |
 `use` also takes `without` (tools left out), `check` (false: no checks), `from` (go on with an old run). `status.json` in the same folder shows what runs. Results: `logs/compose/<time>/summary.md`.
 Jobs: twelve (a deep bug in item 5), forty (small items, a trap in 23), trips, shop, score, till, school, dry_ghidra (a pretend program and pretend tools).
+
+## Keep testing (12-26 16:54, his word: "do tests unless I tell you to stop")
+Tools > Bench, button "Keep testing", or `{"do":"keep","on":true}` / `false` in the inbox. `web/keep_testing.py`: the app gives itself one test after the other, round and round, without Claude, without the page and without anybody at the PC: the ordinary messages of `tasks/everyday.py` (dictated style, hidden checks) mixed with the long jobs. No mouse, no window. When he writes in a chat the test is broken off, and it goes on after five quiet minutes; requests in the inbox go first. One line for each in `logs/keep_testing.md`: read that first, then the folder of what went wrong. New faults: mend, a test, ship, restart; the switch stays on over a restart.
 
 ## Jobs through the page (the way of the night 12-26)
 Ordinary messages like his, one after the other, with the switch on Testing: files go to `trials/work`, chat and steps to `trials/runs`. Afterwards look at every call that failed or was refused, not only at the end of the job. What was found stands as a test in `tests/test_night_faults.py`. 24 jobs, about 10 minutes each: sorting photos, a log report, conflicting rules, a program that does not exist, a change of mind, a project over two chats, learning a program, a household money program (20 steps, 22 minutes, 21 tests, worked).

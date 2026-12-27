@@ -8,7 +8,7 @@ _door, _busy = threading.Condition(), [0]
 _alive: list = []
 
 
-def _nudge() -> None:
+def nudge() -> None:
     if os.name == "nt":
         import ctypes
         ctypes.windll.kernel32.SetThreadExecutionState(1)      # "the system is needed": starts the clock for sleeping anew
@@ -19,7 +19,7 @@ def _keep() -> None:
         with _door:
             while not _busy[0]:
                 _door.wait()
-        _nudge()
+        nudge()
         with _door:
             _door.wait(30)
 
