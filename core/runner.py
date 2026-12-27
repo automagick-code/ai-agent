@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from . import agent_tools, asked, box, browse, cards, errors, guard, hands, important, lessons, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, toolbox, undo, watch
+from . import agent_tools, asked, box, browse, cards, errors, guard, hands, important, lessons, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, tool_door, toolbox, undo, watch
 from .policy import NotRun
 
 _ran: dict[str, dict] = {}           # chat -> command -> what happened then
@@ -89,6 +89,9 @@ class Runner:
                 raise NotRun(f"{own} is switched off: a tool made earlier is only used when the user names it, or switched it on on the Tools page. Do the job with the built-in tools.")
             call = toolbox.under(self.base, self.opt, args, self.project(), self.folder())
             question = self.gate("run_command", call) if call else None
+            if op == "use" and (inner := tool_door.of_card(self.base, toolbox.mine(own, self.project())["card"])):      # MCP tools inside of it
+                also = tool_door.gate(self.access, inner, own)
+                question = {**question, "summary": f"{question['summary']} And {also['summary'][0].lower()}{also['summary'][1:]}"} if question and also else question or also
             if may == "ask":
                 question = toolbox.question(args, question, self.opt("answers.wait"))
                 self.tool_asked = True
@@ -233,7 +236,12 @@ class Runner:
         if op == "use":
             name, call = str(args.get("name")), toolbox.under(self.base, self.opt, args, project, folder)
             try:
-                said = self._command(call)
+                inner = tool_door.of_card(self.base, toolbox.mine(name, project)["card"])
+                if inner:
+                    with tool_door.Door(self.access, inner, self.opt, project) as env:
+                        said = self._command({**call, "env": {**(call.get("env") or {}), **env}})
+                else:
+                    said = self._command(call)
             except ValueError as exc:
                 self.notes += cards.note_call(name, args.get("inputs") or {}, False, str(exc), project, self.access.chat_id)
                 raise

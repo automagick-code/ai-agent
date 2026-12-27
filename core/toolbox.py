@@ -90,7 +90,9 @@ def change(base: Path, opt, args: dict, project_id, folder: str = "", worked: di
         raise ValueError("about: say in one sentence what it does.")
     card: dict = {"about": about, "inputs": {str(k): str(v) for k, v in (args.get("inputs") or {}).items()}}
     if script:
-        card["file"] = recipes.write_script(base, name, str(args["code"]))
+        from . import tool_door                       # it needs recipes, and this file
+        tool_door.check(base, str(args["code"]))
+        card["file"] = recipes.write_script(base, name, tool_door.ready(str(args["code"])))
     else:
         command = str(args.get("command") or "").strip()
         if not command:

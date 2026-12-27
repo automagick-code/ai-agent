@@ -75,7 +75,7 @@ SPECS = [
           "op wait: the step you are at stops until something is so, and the app brings you back: file (full path, it is there), command (it ends without an error), job (name of another chat's job or project, it is finished), or a time as above.",
           "op", op="string", what="string", do="string", command="string", tell="string", then="string", file="string", job="string", in_minutes="integer", date="string", time="string", every="string", number="integer", weekdays="array", workflow="string", id="integer"),
     _spec("plan", "tool", "Your own tools. op: find (text: what for), look (name: its card, rules, versions, how often it works; built-in tools too), use (name, inputs), "
-          "make (name, about, and command with {blanks}, or code = a Python program that reads --name value; test: values for the blanks, it is "
+          "make (name, about, and command with {blanks}, or code = a Python program that reads --name value; it may use tools of MCP servers: from symphony import tool; text = tool(\"server__name\", input=value), the name as plain text; test: values for the blanks, it is "
           "tried once; value: what it must always run with, such as {\"env\": {..}, \"path\": [..], \"cwd\": \"..\"}), change (name, what: rule, example, fix, setting or limit; text for the first two, value for the rest), undo (name). "
           "where: project or always. make only when the user asked for a tool in this chat (else the user is asked first); mostly just do the job. Tools made earlier are off until the user names one.",
           "op", op="string", name="string", text="string", about="string", command="string", code="string", inputs="object", test="object",

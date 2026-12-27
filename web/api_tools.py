@@ -111,7 +111,9 @@ def card_post(app, req):
         row = cards.get(id_)
         old = recipes.home(app.base) / card["file"]
         if row and (not old.is_file() or old.read_text(encoding="utf-8", errors="replace") != body["code"]):
-            card = dict(card, file=recipes.write_script(app.base, row["name"], body["code"].replace("\r\n", "\n")))
+            from core import tool_door
+            tool_door.check(app.base, body["code"])
+            card = dict(card, file=recipes.write_script(app.base, row["name"], tool_door.ready(body["code"].replace("\r\n", "\n"))))
     return {"said": f"Saved as version {cards.edit(id_, card)['version']}."}
 
 

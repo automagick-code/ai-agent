@@ -93,3 +93,6 @@ The closed box has buttons: get the Linux image (docker pull, only on his click)
 
 ## Lessons are revised, they do not pile up (0.11.0, his word 12-27 07:38)
 Before the second look writes, it gets the lessons that are nearest to the job, first those that went along and did not help. It names the one it is about: the new text takes its place (with "Ask me" only after his Keep; the page shows the old text beside it). Says it already: nothing. The tool `lesson` refuses a second one close to a kept one until the model changes that one or says it is something else. `lessons.like`, `twin`.
+
+## Tools of the agent that use MCP tools (0.11.0, his word 12-27 07:46)
+Every MCP tool has a card of its own from the first start of its server on (`core/mcp/deck.py`): what it does, its inputs, his rules, what was learned; without a card it can not be used, and it begins on Ask. New: a script the agent made may call them, `from symphony import tool; tool("server__name", input=value)` (`core/tool_door.py`). Only names that stand in the script as plain text; one box before the run for all that are on Ask; each call is looked at once more. The app listens only while the script runs, with a word for that run. NOT tried: a real MCP server (REA), Windows.

@@ -3,6 +3,7 @@
  "news": [
   "Projects: \"Hide or delete\". Delete takes its chats, sheet, notes and folder; you see before what goes. Hidden ones can be shown again.",
   "Lessons look at what is there already: a better one takes the place of the old one, and one that did not help is corrected.",
+  "Tools the agent makes can use tools of MCP servers inside.",
   "One look: every on and off is a slider, steps go from the least at the left to the most at the right, \"back to the default\" stands left of it, boxes are round.",
   "Updates are one card with one button. \"What is new\" stays open.",
   "Model settings: the list of models can be dragged wider; the engine and the folders stand at the bottom.",

@@ -123,7 +123,7 @@ def like(base, text: str, most: int = 8) -> list[dict]:
 
 def twin(base, topic: str, when: str, sure: bool = False) -> dict | None:
     """A kept lesson about the same thing under another name: half of the words of the smaller topic are the same, or a whole phrase of "when". sure: both, for a change without asking anybody."""
-    a, phrases = set(_words(topic)), {_topic(p) for p in str(when).split(",") if len(_words(p)) > 1}
+    a, phrases = set(_words(topic)), {_topic(p) for p in str(when).split(",") if len(_words(p)) > (0 if sure else 1)}
     for r in like(base, f"{topic} {when}"):
         b = set(_words(r["topic"]))
         close = [bool(b) and len(a & b) * 2 >= min(len(a), len(b)), bool(phrases & {_topic(p) for p in r["when"].split(",")})]
