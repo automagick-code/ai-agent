@@ -45,4 +45,4 @@ def address(text: str) -> bool:
 
 def around(command: str) -> bool:
     """Does a command reach for the extension's key or its line to the app? (policy.py refuses it.)"""
-    return bool(re.search(r"browser_extension_key|extension[\\/]+key\.js|/ext/(?:poll|answer)|/api/browser\b|(?:secret_box)\s*(?:\.\s*(?!py\b)\w+|import)|import\s+(?:[\w,\s]*\b)?secret_box|CryptUnprotectData", command, re.I))
+    return bool(re.search(r"browser_extension_key|browser_line\.json|extension[\\/]+(?:key\.js|pair\.json)|/ext/\w+|\bext_lock\s*(?:\.\s*(?!py\b)\w+|import)|import\s+(?:[\w,\s]*\b)?ext_lock|/api/(?:browser|logins)\b|\blogins\s*\.\s*(?!py\b|json\b)(?:text_of|find|copy|rows)|import\s+(?:[\w,\s]*\b)?logins\b|core[\\/.]+logins\s+import|(?:secret_box)\s*(?:\.\s*(?!py\b)\w+|import)|import\s+(?:[\w,\s]*\b)?secret_box|CryptUnprotectData", command, re.I))

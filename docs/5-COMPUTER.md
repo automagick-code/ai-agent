@@ -27,34 +27,37 @@ Files, commands and web pages have their own faster tools; the model takes those
 A filled field is read back; when the text is not there, it is typed instead. Password boxes stay refused in every way. Signing in goes through the tool `browser` (below).
 The human way is for watching along and for old programs that can not keep up. It is not built to get past websites that check for bots.
 
-## Working in his browser (12-26, his word 15:21; OFF until he switches it on: Tools > Browser)
+## Working in his browser (12-26, his word 15:21; OFF until he switches it on: page Browser, programs)
 "I want to do everything in my normal browser and have the agent get some of that carryover, but not all of it." So: no second browser. A small extension of the app (`extension`, loaded once by hand) lets the model work in tabs of his everyday Chrome, Edge or Brave, with his logins and extensions. Chrome does not let programs steer the normal profile from outside, so an extension is the way. (A separate browser with a locked password store was built the same day and taken out again, f3531b3.)
 
 | File | Job |
 |---|---|
 | extension/worker.js | asks the app every 20 seconds or sooner for an order (127.0.0.1, key of its own), does it in the job's tab |
 | extension/page.js | inside the page, in a world the page can not reach: read, number, press, fill. Password and card boxes: only "filled" or "empty" |
-| core/bridge, web/api_ext | orders out, answers back; only from an extension and with the key (`config/browser_extension_key`, `extension/key.js`, not in git) |
+| core/bridge, web/api_ext | orders out, answers back |
+| core/ext_lock, extension/lock.js | the lock of that line: `extension/pair.json` holds a code that is good once; out of it both sides make a secret that is never sent. Every question and every answer is signed; an order without the right sign is thrown away. Kept in `config/browser_line.json` (locked by Windows) and in the extension's own storage. Not stopped: a program with his rights that reads the browser's storage |
 | core/his_tab | one tab for each chat |
 | core/browse_gate, browse | the tool `browser`: what he is asked, then exactly that one step |
 | core/site_rules | the websites: ONE list for all chats (may work there / and sign in / never) |
 | core/click_rules | what a button does, from its words and what stands around it (seven languages; when it can not tell, he is asked) |
 | core/browser_yes | his yes in the chat, through the security bot |
 | core/his_hands | mouse and keyboard in that tab |
-| core/my_details, job_pages | name and address for forms; pages the job made itself |
+| core/my_details, browser_list, extension/fields.js, learn.js | what goes into forms: remembered from the model's filling in, from his own typing, or taken from the browser's list. ALL OFF as it comes (his word 20:06). Several values: he is asked, his choice counts for that website |
+| core/logins | passwords for websites and programs, page Keys. `browser` op password / new_password, `computer` op password: the app types them, only into a password box of the website or program they belong to. The model never sees one |
+| core/job_pages | pages the job made itself |
 
 Rules
 1. A new website: his words in the chat (security bot on) or the box. It goes on his list (his word 16:03: one list for the app, none for each job), after that he is not asked. "Never" wins over everything.
 2. The job's tabs stand in a green group "Agent" and do not come to the front. Such a tab can only show websites on the list: any other address is stopped before it loads, also when a page sends on to it. `here` = the page he has in front of him; that tab is not fenced, its address is looked at before each step.
 3. Signing in: his browser puts its kept login into the form, the model presses the button. Asked once for each website (his words, the box, or his list). The press is a real one (`chrome.debugger`, the browser shows a bar for that moment), because browsers hand a kept password to a page only after one.
-4. Paying, sending or posting, an account, terms, deleting, confirming: for each HE sets what is enough (Tools > Browser): the box, "my words are enough" (the security bot reads what he wrote in the chat; unclear = the box), or "just do it". Usual: his words, only paying asks. No kind is fixed to "always" (his word 12-26 18:47: words like always and never make new faults; everything needs a way to turn it off). A yes is for one press of one button as it stood there.
+4. Paying, sending or posting, an account, terms, deleting, confirming: for each HE sets what is enough (page Browser, programs): the box, "my words are enough" (the security bot reads what he wrote in the chat; unclear = the box), or "just do it". Usual: his words, only paying asks. No kind is fixed to "always" (his word 12-26 18:47: words like always and never make new faults; everything needs a way to turn it off). A yes is for one press of one button as it stood there.
 5. A page that asks whether a human is there does not stop the job any more; the model may make accounts. It goes on with the rest; the one box "I am not a robot" he presses himself (it stands in a frame the extension does not read).
-6. Cards, identity numbers and passwords are never typed. No files are sent. Private windows are not touched.
+6. Cards and identity numbers are never typed. Passwords only by the app itself, from page Keys; on a website the same yes as for signing in, for a program a box each time (a switch at each one turns that off). A new account gets a made-up password (16 characters, one "!", both his to set), kept before it is typed. An extension can not press "Save" in the browser's own window: he does that once, then the browser fills it in for him. No files are sent. Private windows are not touched.
 7. Mouse and keyboard (`core/his_hands.py`, his word 15:44) work in his browser too, but only while the extension is connected, only in the tab of the job, and with all the rules above: what is under the mouse and what has the keyboard is asked from the page before each press. Address bar, tabs and menus of the browser are not used; what needs his yes goes through the tool `browser`. No command opens his browser.
 8. Pages the job made and http://localhost of a server it started open without asking, in a tab that does not come to the front.
 
 Not possible: the small windows of other extensions, frames inside a page, PDF files, the browser's own pages.
-Tried 12-26 with a real Chromium against made-up websites, 22 of 22 (`tasks/browser_real.py`). NOT yet tried: his own browser, a login his browser keeps, a real website, the real model.
+Tried 12-26 with a real Chromium against made-up websites, 36 of 36 (`tasks/browser_real.py`). NOT yet tried: his own browser, a login his browser keeps, a real website, the real model.
 
 ## Results
 Practice window without a model: 13 of 13 in each of the three ways (12-25). Real model filling in a form: 4 of 5 (it took "the red square" for the red X).

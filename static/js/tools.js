@@ -16,7 +16,7 @@ import { voicePage } from "./voice.js";
 const PAGES = {
   rules: () => rulesTab(), send: () => sendTab(tell), copies: () => copiesTab(tell), list: () => listTab(st.data.held, (held) => { st.data.held = held; draw(); }, tell),
   voice: () => [...voicePage(tell), ...groups(["voice"])],
-  browser: () => browserTab(draw, tell, groups(["browser"], [], false)), programs: () => groups(["input"]),
+  browser: () => browserTab(draw, tell, groups(["browser"], [], false), groups(["forms"])), programs: () => groups(["input"]),
   tools: () => toolsTab(), web: () => [...groups(["web"], ["web.tavily", "web.brave"]), head("Research", ""), ...[researchTab(draw, tell, () => {})].flat()], run: () => groups(["run"]),
   timers: () => timersTab(draw, tell), mcp: () => [...[mcpTab(draw, tell, pills)].flat(), ...groups(["mcp"])], projects: () => projectTab(tell),
   plans: () => groups(["plan"]), bench: () => benchTab(draw, tell), find: () => found(find),

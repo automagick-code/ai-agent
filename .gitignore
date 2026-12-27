@@ -43,6 +43,7 @@ _night_backup/
 
 # the key of the extension in the user's browser
 **/extension/key.js
+**/extension/pair.json
 
 # his copy of the program: his things and older versions
 Chats/

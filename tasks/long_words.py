@@ -4,7 +4,7 @@ from __future__ import annotations
 import random
 import re
 
-from tasks.long_kit import read
+from tasks.long_kit import read as _read
 
 # file: (day, [facts in the words of the notes])
 NOTES = {
@@ -22,6 +22,11 @@ NOTES = {
     "12 storm.txt": ("2025-10-12", ["Storm. No power for a day. The electrician is Hanna Roth, 05521 6207, she came in an hour.", "The candles and the torch are in the top drawer in the kitchen."]),
 }
 WHO = ("my sister", "the postman", "the old farmer", "the baker's wife", "our cousin from the coast", "the man with the dog", "the teacher", "a couple from the city", "two cyclists", "the choir", "the mayor", "a family with twins")
+def read(root, name):
+    """He did not say where the new files go: beside his notes is right too (12-26: marked wrong 1 of 17, and all of it was there)."""
+    return _read(root, name) or _read(root, f"notes/{name}")
+
+
 DID = ("came by and stayed for coffee", "told me the same story about the flood", "asked if the bridge is open again", "wanted to know who built the wall", "brought plums and a jar of honey", "laughed about my wheelbarrow", "said it was never this dry in autumn", "took photos of the wheel for an hour", "lost a glove and came back for it", "said the bread was better before", "helped me carry the old door", "sang in the yard until it got dark")
 MORE = ("I tidied the shed a bit, but it looks the same as before.", "Then rain, so nothing more got done outside.", "The cat from the farm sleeps on the bench again.", "I painted one side of the gate, the other side has to wait.", "I sat by the stream and did nothing at all, which was nice.", "The wind took some tiles, i have to look at that.", "In the evening soup and the radio.", "I must not forget to write to the insurance some day.", "The path needs gravel, it is all mud.", "I found an old photo of the mill with the big wheel still on it.",
         "Nobody rang all day.", "The swallows are back, or maybe it was only one.", "I read half a book about bees and now i want bees.", "My back hurts from the logs.", "The clock in the hall stopped again, i like it better that way.", "I swept the attic and found a sledge.")

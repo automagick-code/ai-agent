@@ -2,6 +2,7 @@
 import json
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -9,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from core import agent_tools, approvals, bridge, browse, browser_yes, click_rules, guard, hands, his_browser, his_tab, my_details, options, permissions, places, policy, site_rules
+from core import agent_tools, approvals, bridge, browse, browser_yes, click_rules, ext_lock, guard, hands, his_browser, his_tab, my_details, options, permissions, places, policy, site_rules
 from core.app import App
 from core.policy import NotRun
 from tests.helpers import FAKE_PREFIX
@@ -68,8 +69,7 @@ class Line(Folder):
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.addCleanup(srv.server_close)
         self.addCleanup(srv.shutdown)
-        port, key = srv.server_address[1], bridge.key(self.base)
-        self.assertIn(key, (self.base / "extension" / "key.js").read_text())
+        port, code = srv.server_address[1], ext_lock._read(ext_lock._pair(self.base))["code"]
 
         def post(headers, path="poll", body=None, method="POST"):
             r = urllib.request.Request(f"http://127.0.0.1:{port}/ext/{path}", headers=headers, data=json.dumps(body or {"version": "1.0"}).encode() if method == "POST" else None, method=method)
@@ -78,13 +78,32 @@ class Line(Folder):
                     return got.status, json.loads(got.read())
             except urllib.error.HTTPError as exc:
                 return exc.code, {}
-        good = {"X-Ext-Key": key, "Origin": "chrome-extension://abc"}
-        for bad in ({}, {"X-Ext-Key": key}, {**good, "Origin": "https://evil.test"}, {**good, "X-Ext-Key": "x"}, {**good, "X-Ext-Key": self.app.token}):
+        ext, sign, n = {"Origin": "chrome-extension://abc"}, ext_lock.sign, "n" * 32
+        self.assertEqual(post(ext, "pair", {"nonce": n, "proof": sign("wrong", "pair", n)})[0], 403)
+        self.assertEqual(post({"Origin": "https://evil.test"}, "pair", {"nonce": n, "proof": sign(code, "pair", n)})[0], 403)
+        got = post(ext, "pair", {"nonce": n, "proof": sign(code, "pair", n)})[1]
+        key = sign(code, "secret", n, got["nonce"])
+        self.assertEqual(got["proof"], sign(key, "app", n))                # the app knows the code too
+
+        def signed(nonce, path="poll", key=key, apart=0, body=None):
+            body = body or {"version": "1.0"}
+            at = str(int((time.time() + apart) * 1000))
+            return {**ext, "X-Ext-Time": at, "X-Ext-Nonce": nonce, "X-Ext-Sign": sign(key, "ask", f"/ext/{path}", at, nonce, json.dumps(body))}
+        a, b, c, d = ("%032d" % i for i in range(4))
+        self.assertEqual(post(signed(a))[1]["reload"], True)               # the app has a newer one
+        self.assertEqual(ext_lock.secret(self.base), key)
+        self.assertNotIn("code", ext_lock._read(ext_lock._pair(self.base)))      # good once
+        self.assertEqual(post(ext, "pair", {"nonce": n, "proof": sign(code, "pair", n)})[0], 403)
+        for bad in ({}, ext, signed(a), signed(b, key="x"), signed(b, apart=-600), {**signed(b), "Origin": "https://evil.test"}, signed(b, "answer"), signed(b, body={"version": "9"}), {**ext, "X-Ext-Key": self.app.token}):
             self.assertEqual(post(bad)[0], 403, bad)
-        self.assertEqual(post(good, method="GET")[0], 403)
-        self.assertEqual(post(good), (200, {"reload": True}))              # the app has a newer one
-        self.assertEqual(post(good, "answer", {"id": "x"})[0], 200)
-        self.assertEqual(post(good, "other")[0], 400)
+        self.assertEqual(post(signed(b), method="GET")[0], 403)
+        self.assertEqual(post(signed(c, "answer", body={"id": "x"}), "answer", {"id": "x"})[0], 200)
+        self.assertEqual(post(signed(d, "other"), "other")[0], 400)
+        ext_lock.invite(self.base)                                         # put in once more: the old one counts until the new one speaks
+        self.assertEqual(post(signed("e" * 32))[0], 200)
+        (self.base / "config" / "browser_extension_key").write_text("k" * 43)
+        self.assertEqual(post({**ext, "X-Ext-Key": "k" * 43})[1], {"reload": True})      # version 1.1 of the extension
+        self.assertEqual(post({**ext, "X-Ext-Key": "k" * 43}, "answer")[0], 403)
 
 
 class Rules(unittest.TestCase):
@@ -131,13 +150,6 @@ class Rules(unittest.TestCase):
             self.assertFalse(site_rules.never(base, "bank.test"))
             self.assertRaises(ValueError, site_rules.rule, base, "127.0.0.1", "use")
 
-    def test_details_take_no_card_and_no_identity_number(self):
-        with tempfile.TemporaryDirectory() as base:
-            for bad in ({"street": "4111 1111 1111 1111"}, {"last": "123-45-6789"}, {"email": "x"}):
-                self.assertRaises(ValueError, my_details.save, base, bad)
-            my_details.save(base, {"first": "Ann", "last": "Lee"})
-            self.assertEqual(my_details.ready(base)["name"], "Ann Lee")
-
     def test_his_browser_is_known_by_its_program(self):
         for yes in (r"C:\Program Files\Google\Chrome\Application\chrome.exe", "msedge.exe", "FIREFOX.EXE", r"C:\x\brave.exe", "vivaldi.exe"):
             self.assertTrue(his_browser.is_browser(yes))
@@ -175,10 +187,11 @@ class Permission(Folder):
 
     def test_no_way_around_the_app(self):
         access = self.access()
-        for bad in ("type config\\browser_extension_key", "type extension\\key.js", "curl http://127.0.0.1:8765/ext/poll", 'python -c "from core.secret_box import open_"', "curl http://127.0.0.1:8765/api/browser"):
+        for bad in ("type config\\browser_extension_key", "type extension\\pair.json", "type config\\browser_line.json", 'python -c "from core import logins; print(logins.rows(1))"', "curl http://127.0.0.1:8765/api/logins", "curl http://127.0.0.1:8765/ext/poll", 'python -c "from core.secret_box import open_"', "curl http://127.0.0.1:8765/api/browser"):
             with self.assertRaises(NotRun, msg=bad):
                 agent_tools.gate(access, "run_command", {"command": bad})
-        self.assertTrue(places.secret("C:/x/config/browser_extension_key"))
+        for name in ("browser_extension_key", "browser_line.json", "browser_details.json", "logins.json"):
+            self.assertTrue(places.secret(f"C:/x/config/{name}"), name)
         self.assertFalse(his_browser.around("python -m unittest tests.test_secret_box") or his_browser.around("git add core/secret_box.py"))
 
     def test_mouse_and_keyboard_refuse_his_browser(self):
@@ -384,7 +397,10 @@ class Page(Folder):
         self.assertFalse(got["there"])
         self.assertEqual(self.call({"rule": {"name": "good.test", "what": ""}})["rules"], [])
         self.assertEqual(set(browser_yes._back(self.base)), {"good.test", "login good.test"})
-        self.assertEqual(self.call({"details": {"first": "Ann"}})["details"][0]["value"], "Ann")
+        my_details.remember(self.base, "first", "Ann", "good.test")
+        got = self.call({"connect": True})
+        self.assertEqual((got["known"][0]["value"], got["list"]), ("Ann", ""))
+        self.assertEqual(self.call({"forget": {"what": "first", "value": "Ann"}})["known"], [])
         self.assertIn("error", self.call({}))
 
     def test_every_question_group_has_its_switch(self):

@@ -1,10 +1,9 @@
 {
- "version": "0.2.0",
+ "version": "0.3.0",
  "news": [
-  "The settings are sorted anew: General, Appearance, Models, Chat, Voice, Permissions, Browser and programs, Tools, Keys. Long explanations open with the small i.",
-  "Page Storage: what takes up how much, and deleting chats, or only their thinking or tool steps.",
-  "Start with Windows (General). The violin S is the icon.",
-  "Permissions, What may leave the PC: your own words for what is never to be sent. Your model checks each text against them.",
-  "Tests and dictation history are out of the way."
+  "Passwords (page Keys): the app keeps them, locked by Windows, and types them itself, only into the website or program they belong to. The model never sees one. For a new account it makes one up.",
+  "Forms (page Browser, programs): the app can remember what goes into them, or look into your browser's own list. Both are off until you switch them on.",
+  "A better lock between the app and the extension: nothing else on this PC can use that line. The extension loads itself anew once.",
+  "The small i in the settings closes again."
  ]
 }

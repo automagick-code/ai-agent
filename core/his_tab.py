@@ -6,7 +6,7 @@ from __future__ import annotations
 from . import bridge
 
 BAD = {"gone": "That number is not on the page any more. Read the page again (op read).", "changed": "The page changed since you looked at it. Read it again (op read), then press the right number.", "grey": "It is grey: it can not be used now.",
-       "hidden": "It is not to be seen on the page now. Read the page again.", "secret": "That is a password box. You never type there. The user's browser fills in its own kept login by itself; is the box empty, ask the user to sign in there himself.",
+       "hidden": "It is not to be seen on the page now. Read the page again.", "secret": "That is a password box. You never type there. The user's browser fills in its own kept login by itself; is the box empty: op password (number) puts in the one the app keeps for this website, op new_password makes one for a new account. Else ask the user to sign in there himself.",
        "card": "That box is for a bank card. Only the user fills it in, by hand, in that tab. Ask him.", "choice": "That is not one of its choices. They stand in the page text.", "kind": "Nothing can be typed there. Use op click."}
 
 
@@ -16,7 +16,7 @@ class Tab:
     def __init__(self, hosts, id_: int | None = None) -> None:
         self.hosts, self.id, self.his = hosts, id_, id_ is not None
         self.held, self.said, self.passed, self.wall, self.wants = "", [], None, "", {}
-        self._url = self._doc = self.declined = ""
+        self._url = self._doc = self.declined = self.what = ""      # what: what the box filled last asks for (name, e-mail ...)
         self.failed = False
 
     def _take(self, got: dict) -> dict:
@@ -76,7 +76,12 @@ class Tab:
         how = self.run("fill", number, text) or ["gone"]
         if how[0] != "ok":
             raise ValueError(BAD.get(how[0], BAD["gone"]))
+        self.what = str(how[2] if len(how) > 2 else "")
         return how[1]
+
+    def secret(self, number: int, text: str, host: str, both: bool) -> int:
+        """A kept password into its box (both: into every password box of the form). Gives how many it went into."""
+        return int(bridge.call("secret", 30, tab=self.id, number=number, text=text, host=host, both=both) or 0)
 
     def show(self) -> None:
         """This tab to the front of its window, because he has something to do in it. His other programs stay where they are."""

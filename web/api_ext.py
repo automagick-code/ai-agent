@@ -1,27 +1,59 @@
-"""What the extension in his browser calls (extension/worker.js): it asks for an order, and it brings the answer. Its key is another one than the page's, and opens nothing else."""
+"""What the extension in his browser calls (extension/worker.js): it asks for an order, and it brings the answer. Every question is signed, and so is what it gets back (core/ext_lock.py). This opens nothing else of the app."""
 from __future__ import annotations
 
+import json
 import logging
 import secrets
+from pathlib import Path
 
-from core import bridge
+from core import bridge, ext_lock, my_details
 
 
 def ready(app, port: int) -> None:
     try:
-        bridge.prepare(app.base, port)
+        ext_lock.prepare(app.base, port)
     except OSError as exc:                            # the app works without it
-        logging.getLogger("web").warning("the extension's key was not written: %s", exc)
+        logging.getLogger("web").warning("the extension's code was not written: %s", exc)
 
 
-def allowed(app, key, origin) -> bool:
-    """Only an extension (a website always sends its own address as the origin), and only with the key of this PC."""
-    return str(origin or "").startswith("chrome-extension://") and secrets.compare_digest(str(key or "").encode(), bridge.key(app.base).encode())
+def _old(app, path: str, head) -> bool:
+    """The extension of before 12-26 (version 1.1, with a key in a file): all it is told is to load itself anew."""
+    file = Path(app.base) / "config" / "browser_extension_key"
+    given = str(head.get("X-Ext-Key") or "")
+    return path == "/ext/poll" and len(given) >= 32 and file.is_file() and secrets.compare_digest(given.encode(), file.read_text(encoding="utf-8").strip().encode())
+
+
+def answer(app, path: str, head, text: str) -> tuple[str, str] | None:
+    """(the answer, its sign), None = not allowed. A website always sends its own address as the origin, so it never gets in."""
+    if not str(head.get("Origin") or "").startswith("chrome-extension://"):
+        return None
+    try:
+        body = json.loads(text or "{}")
+        assert isinstance(body, dict)
+    except (ValueError, AssertionError):
+        raise ValueError("Invalid JSON request.") from None
+    if path == "/ext/pair":
+        try:
+            return json.dumps(ext_lock.pair(app.base, body)), ""
+        except PermissionError:
+            return None
+    if _old(app, path, head):
+        return json.dumps({"reload": True}), ""
+    key = ext_lock.opened(app.base, path, head, text)
+    if not key:
+        return None
+    said = json.dumps(route(app, path, body))
+    return said, ext_lock.answer(key, head.get("X-Ext-Nonce"), said)
 
 
 def route(app, path: str, body: dict) -> dict:
     if path == "/ext/poll":
-        return bridge.poll(app.base, body.get("browser") or "", body.get("version") or "")
+        got = bridge.poll(app.base, body.get("browser") or "", body.get("version") or "")
+        return {**got, "learn": my_details.way(app.base) == "all"}
+    if path == "/ext/learned":                        # what he typed into a form himself (extension/learn.js)
+        if my_details.way(app.base) == "all":
+            my_details.remember(app.base, str(body.get("what") or ""), body.get("value"), str(body.get("site") or ""))
+        return {"ok": True}
     if path == "/ext/answer":
         bridge.answer(str(body.get("id") or ""), body)
         return {"ok": True}

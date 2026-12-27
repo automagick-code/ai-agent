@@ -107,7 +107,7 @@ own.fill = (n, text) => {
   if (d.kind === "list") { const w = flat(text).toLowerCase(), o = [...el.options].find((x) => flat(x.text).toLowerCase() === w) || [...el.options].find((x) => x.value.toLowerCase() === w); if (!o) return ["choice"]; el.value = o.value; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }
   else if (el.isContentEditable) { getSelection().selectAllChildren(el); document.execCommand(text ? "insertText" : "delete", false, text); }
   else put(el, el.localName === "input" ? text.replace(/[\r\n]+/g, " ") : text);
-  return ["ok", secret(el) ? "" : value(el)];
+  return ["ok", secret(el) ? "" : value(el), globalThis.__field(el, d.name)];
 };
 const ready = (n, key) => { const d = own.describe(n); return !d ? "gone" : key !== d.key ? "changed" : d.off ? "grey" : !d.seen ? "hidden" : "ok"; };
 const alone = (el) => { if (el.localName === "a") el.target = "_self"; if (el.form) { el.form.setAttribute("target", "_self"); el.removeAttribute("formtarget"); } };       // no second window
@@ -139,18 +139,23 @@ own.places = () => els.filter((el) => el.isConnected && seen(el)).map((el) => { 
   .filter((c) => c.rect[2] > 0 && c.rect[3] > 0 && c.rect[0] >= 0 && c.rect[1] >= 0 && c.rect[0] + c.rect[2] <= innerWidth + 1 && c.rect[1] + c.rect[3] / 2 <= innerHeight);
 own.bare = () => ![...document.querySelectorAll("input,textarea")].some((el) => secret(el) && el.value && el.type !== "password" && !dots(el));
 own.inner = () => [innerWidth, innerHeight];
-const AUTO = { "given-name": "first", "family-name": "last", name: "name", email: "email", tel: "phone", "street-address": "street", "address-line1": "street", "address-line2": "line2", "postal-code": "zip", "address-level2": "city", "address-level1": "state", country: "country", "country-name": "country" };
-const WORDS = [["email", /e-?mail/i], ["phone", /phone|mobile|telefon|handy|téléphone|teléfono/i], ["first", /first.?name|given.?name|vorname|prénom|\bnombre\b/i], ["last", /last.?name|sur.?name|family.?name|nachname|apellido/i], ["line2", /address.?(?:line)?.?2|apartment|\bapt\b|suite|adresszusatz/i],
-  ["street", /street|address|stra(?:ß|ss)e|anschrift|adresse|dirección/i], ["zip", /\bzip|post(?:al)?.?code|\bplz\b|postleitzahl/i], ["city", /\bcity|\btown|\bort\b|stadt|\bville\b|ciudad/i], ["state", /\bstate\b|region|province|bundesland/i], ["country", /country|\bland\b|\bpays\b|\bpaís/i], ["name", /^(?:your |full )?name\b|vor- und nachname/i]];
+/** d: what -> his value, or a list of them: then he has to be asked which one. */
 own.details = (n, d) => {
-  const el = els[n - 1], done = []; if (!el) return done;
+  const el = els[n - 1], done = [], open = []; if (!el) return { done, open };
   for (const f of fields(el)) {
-    const k = kind(f); if (!["textbox", "list"].includes(k) || secret(f) || card(f) || f.disabled || f.readOnly || k === "textbox" && value(f) || f.type === "search") continue;
-    const auto = String(f.getAttribute("autocomplete") || "").trim().split(/\s+/).pop(), said = name(f), hint = [said, f.name, f.id].join(" ");
-    const what = AUTO[auto] || (/user.?name|company|firma|\bcard\b|search/i.test(hint) ? "" : (WORDS.find(([, w]) => w.test(said)) || WORDS.find(([, w]) => w.test(f.name + " " + f.id)) || [""])[0]);
-    if (!what || !d[what]) continue; const i = els.indexOf(f) + 1 || els.push(f), got = own.fill(i, d[what]); if (got[0] === "ok") done.push([said || f.name, got[1]]);
+    const k = kind(f); if (!["textbox", "list"].includes(k) || secret(f) || card(f) || f.disabled || f.readOnly || k === "textbox" && value(f)) continue;
+    const what = globalThis.__field(f, name(f)), i = els.indexOf(f) + 1 || els.push(f); if (!what) continue;
+    if (!d[what]) { open.push([i, name(f) || f.name, []]); continue; }
+    if (Array.isArray(d[what])) { open.push([i, name(f) || f.name, d[what]]); continue; }
+    const got = own.fill(i, d[what]); if (got[0] === "ok") done.push([name(f) || f.name, got[1]]);
   }
-  return done;
+  return { done, open };
 };
+/** The empty password boxes of the form that box n stands in (all: also the filled ones). Only real ones. */
+own.passes = (n) => { const el = els[n - 1]; if (!el || !el.isConnected) return []; return fields(el).filter((f) => f.type === "password" && !f.disabled && !f.readOnly && !card(f)).map((f) => [els.indexOf(f) + 1 || els.push(f), f.maxLength > 0 ? f.maxLength : 0]); };
+/** Puts the cursor into a password box; the letters come from the browser, as if typed (worker.js). */
+own.ready = (n) => { const el = els[n - 1]; if (!el || !el.isConnected) return "gone"; if (el.type !== "password" || !seen(el)) return "kind"; el.scrollIntoView({ block: "center", behavior: "instant" }); el.focus(); el.select(); own.dirty = true; return document.activeElement === el || active() === el ? "ok" : "hidden"; };
+own.putSecret = (n, text) => { const el = els[n - 1]; if (own.ready(n) !== "ok") return "hidden"; put(el, text); return el.value === text ? "ok" : "hidden"; };
+own.holds = (n) => els[n - 1]?.value.length || 0;
 return true;
 })();

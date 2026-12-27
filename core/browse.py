@@ -1,15 +1,16 @@
 """The tool "browser": does one step in his own browser, in a tab of the job, but only the very step that browse_gate.py looked at just before. The tab itself is his_tab.py.
 
-What a page says is marked as data. Passwords never come here: his browser fills them in, the page's text only says filled or empty (extension/page.js)."""
+What a page says is marked as data. Passwords never go to the model: his browser fills them in, or the app does (logins.py), and the page's text only says filled or empty (extension/page.js)."""
 from __future__ import annotations
 
 import re
 import secrets
+import time
 
-from . import agent_web, bridge, browser_yes, his_tab, job_pages, my_details, site_rules
+from . import agent_web, bridge, browser_yes, his_tab, job_pages, logins, my_details, site_rules
 from .policy import NotRun
 
-OPS = ("open", "here", "read", "click", "fill", "details", "back", "close")
+OPS = ("open", "here", "read", "click", "fill", "details", "password", "new_password", "back", "close")
 PART = 9000                                           # characters of a page in one answer
 OWN = "a page of this job"                            # stands for the website's name
 OFF = "Working in the browser is switched off. Say what you need it for and that the user can switch it on under Browser, programs. Reading (web_fetch, also with the path of a page you made yourself) and searching (web_search) work without it."
@@ -121,11 +122,41 @@ def _run(access, args: dict) -> str:
         tab.wants.pop(passed[2], None)
         tab.click(n, passed[2], passed[3])
         return "Pressed.\n" + _page(access, tab)
+    if op in ("password", "new_password"):
+        return _secret(access, tab, op, n, args, host, passed)
     if op == "fill":
         shown = tab.fill(n, str(args.get("text") or ""))
+        if tab.what and host != OWN and my_details.way(access.base) != "off":
+            my_details.remember(access.base, tab.what, shown, host)
         return f"Filled in number {n}. It holds now: {shown[:300]!r}." if shown else f"Filled in number {n}."
-    done = tab.run("details", n, my_details.ready(access.base)) or []
-    return "Filled in from his details: " + "; ".join(f"{name}: {value}" for name, value in done) + ". Look whether the rest is right." if done else "None of his details fit an empty field of this form. Use op fill."
+    got = tab.run("details", n, my_details.ready(access.base, host)) or {}
+    out = ["Filled in with what the app remembers: " + "; ".join(f"{name}: {value}" for name, value in got["done"]) + "."] if got.get("done") else []
+    for number_, name, several in got.get("open") or []:
+        out.append(f"Number {number_} ({name}) " + (f"is empty, the app knows more than one: {' | '.join(several)}. Ask the user which one, then op fill." if several else "is empty and the app does not know it. Is it needed and not in the chat: ask the user, then op fill."))
+    return "\n".join(out) or "There is nothing in this form that the app could fill in. Use op fill."
+
+
+def _secret(access, tab, op: str, n: int, args: dict, host: str, passed: tuple) -> str:
+    d = tab.describe(n)
+    if d["key"] != passed[2]:
+        raise ValueError(his_tab.BAD["changed"])
+    real = tab.url().split("://", 1)[1].split("/")[0].split(":")[0]
+    if op == "password":
+        row = logins.find(access.base, host, str(args.get("text") or ""), site=True)
+        if passed[4]:
+            browser_yes.given(access.base, "login " + host)
+            site_rules.allow(access.base, access.chat_id, "login " + host)
+    else:
+        user = next((v for name, v in d["fields"] if v and re.search(r"mail|user|login", name, re.I) and "not shown" not in v), "") or next((v for _n, v in d["fields"] if "@" in v), "")
+        row = logins.fresh(access.base, site_rules.entry(host), user, access.opt, str(args.get("text") or ""), int(d.get("most") or 0))
+    boxes = tab.secret(n, logins.text_of(row), real, op == "new_password")
+    if not boxes:
+        raise ValueError("The password could not be put into this box. Read the page again; else the user has to do it.")
+    logins.change(access.base, row["id"], used=time.time())
+    if op == "password":
+        return f"The kept password{' of ' + row['user'] if row.get('user') else ''} is in the box. You do not see it. Now press the button that signs in."
+    return (f"A new password was made, kept in the app (page Keys) for {row['name']}{' and ' + row['user'] if row.get('user') else ''}, and put into {boxes} box{'es' if boxes > 1 else ''}. You do not see it. "
+            "Does the website say it wants other rules (shorter, no signs): op new_password again with its rules as text. After the account is made the user's browser may ask whether to keep the password: tell him to press Save there, then it is filled in for him later.")
 
 
 def _page(access, tab, part=None) -> str:
@@ -150,7 +181,7 @@ def _page(access, tab, part=None) -> str:
             tab.wall = tab.document()
             tab.show()
     if got.get("boxes") and host != OWN:
-        out.append("There is a password box. The user's browser fills in the login it keeps for this website; then press the button that signs in (the user is asked). Is it empty: ask him to sign in there himself, then go on. Never ask for a password in the chat.")
+        out.append("There is a password box. The user's browser fills in the login it keeps for this website; then press the button that signs in (the user is asked). Is it empty: op password with its number (the app keeps some); for a new account op new_password; else ask him to sign in there himself, then go on. Never ask for a password in the chat.")
     parts = max(1, -(-len(text) // PART))
     at = min(max(int(part) if str(part or "").isdigit() else 1, 1), parts)
     mark = secrets.token_hex(3)

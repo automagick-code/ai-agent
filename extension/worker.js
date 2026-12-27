@@ -1,19 +1,13 @@
 // The agent's hands in his own browser. It asks the app on this PC (127.0.0.1) what to do and does exactly that one thing, only in tabs the app opened or he pointed to.
 // The app decides what is allowed (core/browse_gate.py). Nothing here reads a password, a cookie or the history.
-try { importScripts("key.js"); } catch { self.APP = null; }                // written by the app: { key, port }
+importScripts("lock.js");                                                  // post(): signed both ways
 
 const tabs = new Map();                                                    // tab -> { hosts, held, said, declined, yes }
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 let running = false;
 
-async function post(path, body) {
-  const r = await fetch(`http://127.0.0.1:${APP.port}/ext/${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-Ext-Key": APP.key }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return r.json();
-}
-
 async function loop() {
-  if (running || !self.APP) return;
+  if (running) return;
   running = true;
   const brand = (navigator.userAgentData?.brands || []).map((b) => b.brand).filter((b) => !/not.?a.?brand|chromium/i.test(b))[0] || "a browser";
   for (let misses = 0; misses < 4;) {
@@ -22,6 +16,7 @@ async function loop() {
       misses = 0;
       await chrome.runtime.getPlatformInfo();                              // a sign of life, else the browser puts this script to sleep
       if (job.reload) { chrome.runtime.reload(); return; }
+      learn(Boolean(job.learn));
       if (job.id) work(job);
     } catch { misses += 1; await wait(3000); }                             // the app is not running
   }
@@ -42,6 +37,21 @@ async function work(job) {
   try { await post("answer", out); } catch { /* the app is gone, it will ask again */ }
 }
 
+// ---------- what he fills into forms himself: only when he switched it on in the app ----------
+let learns = null;
+async function learn(on) {
+  if (learns === on) return;
+  learns = on;
+  const there = await chrome.scripting.getRegisteredContentScripts({ ids: ["learn"] }).catch(() => []);
+  if (on && !there.length) await chrome.scripting.registerContentScripts([{ id: "learn", matches: ["http://*/*", "https://*/*"], js: ["fields.js", "learn.js"], runAt: "document_start", persistAcrossSessions: false }]);
+  if (!on && there.length) await chrome.scripting.unregisterContentScripts({ ids: ["learn"] });
+}
+chrome.runtime.onMessage.addListener((m, from) => {                        // only from learn.js: a website has no way in here
+  if (learns !== true || from.id !== chrome.runtime.id || !m?.learned || !from.tab || from.tab.incognito) return;
+  let site = ""; try { site = new URL(from.url).hostname; } catch { return; }
+  post("learned", { ...m.learned, site }).catch(() => {});
+});
+
 // ---------- one tab ----------
 const known = (tab) => { if (!tabs.has(tab)) throw new Error("closed"); return tabs.get(tab); };
 
@@ -58,7 +68,7 @@ chrome.tabs.onRemoved.addListener((tab) => { if (tabs.delete(tab)) chrome.declar
 /** One of the functions of page.js, in a world of its own that the page's scripts can not reach. */
 async function run(tab, op, args = []) {
   known(tab);
-  await chrome.scripting.executeScript({ target: { tabId: tab }, files: ["page.js"] });
+  await chrome.scripting.executeScript({ target: { tabId: tab }, files: ["fields.js", "page.js"] });
   const [got] = await chrome.scripting.executeScript({ target: { tabId: tab }, func: (o, a) => globalThis.__own[o](...a), args: [op, args] });
   return got?.result ?? null;
 }
@@ -144,6 +154,19 @@ const DO = {
     try { await chrome.debugger.detach({ tabId: tab }); } catch { /* gone already */ }
     k.yes = false;
     return { how, ...(await state(tab)) };
+  },
+  async secret({ tab, number, text, host, both }) {                         // a password he keeps in the app: only into password boxes, only on the website it belongs to
+    const boxes = both ? (await run(tab, "passes", [number])).map(([n]) => n) : [number], f = await chrome.webNavigation.getFrame({ tabId: tab, frameId: 0 });
+    if (new URL(f.url).hostname !== host) throw new Error("changed");
+    let done = 0, hand = false;
+    try { await chrome.debugger.attach({ tabId: tab }, "1.3"); hand = true; } catch { /* another program is looking at this tab */ }
+    for (const n of boxes.slice(0, 4)) {
+      if (await run(tab, "ready", [n]) !== "ok") continue;
+      if (hand) await say(tab, "Input.insertText", { text }).catch(() => {});
+      if (await run(tab, "holds", [n]) === text.length || await run(tab, "putSecret", [n, text]) === "ok") done += 1;
+    }
+    try { if (hand) await chrome.debugger.detach({ tabId: tab }); } catch { /* gone already */ }
+    return done;
   },
   async back({ tab }) { await chrome.tabs.goBack(tab); await settle(tab); return state(tab); },
   async show({ tab }) { const t = await chrome.tabs.update(tab, { active: true }); await chrome.windows.update(t.windowId, { drawAttention: true }); return true; },

@@ -1,6 +1,6 @@
 """The line to the small extension in his own browser (the folder extension). It asks the app again and again whether there is something to do (web/api_ext.py); here the orders wait and the answers come back.
 
-Only somebody with the key gets an order. The key is made on this PC, stands in config/ and in extension/key.js, and is not in git."""
+Who gets an order: ext_lock.py."""
 from __future__ import annotations
 
 import json
@@ -23,25 +23,6 @@ _door = threading.Condition()
 _orders: list[dict] = []
 _answers: dict[str, dict] = {}
 _seen = {"at": 0.0, "browser": "", "version": ""}
-
-
-def key(base) -> str:
-    file = Path(base) / "config" / "browser_extension_key"
-    if file.is_file() and len(text := file.read_text(encoding="utf-8").strip()) >= 32:
-        return text
-    file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(text := secrets.token_urlsafe(32), encoding="utf-8")
-    return text
-
-
-def prepare(base, port: int) -> None:
-    """Writes the key into the extension's folder, so he has nothing to type."""
-    folder = Path(base) / "extension"
-    if (folder / "manifest.json").is_file():
-        text = "self.APP = " + json.dumps({"key": key(base), "port": port}) + ";\n"
-        file = folder / "key.js"
-        if not file.is_file() or file.read_text(encoding="utf-8") != text:
-            file.write_text(text, encoding="utf-8")
 
 
 def newest(base) -> str:

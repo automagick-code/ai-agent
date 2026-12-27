@@ -33,11 +33,13 @@ class Handler(BaseHTTPRequestHandler):
     def app(self):
         return self.server.app
 
-    def _send(self, status: int, body: bytes, ctype: str) -> None:
+    def _send(self, status: int, body: bytes, ctype: str, more: dict | None = None) -> None:
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        for name, value in (more or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
@@ -52,14 +54,21 @@ class Handler(BaseHTTPRequestHandler):
         token = self.headers.get("X-Token") or (query.get("t") or [""])[0]  # query form is for sendBeacon
         return secrets.compare_digest(token.encode("utf-8"), self.app.token.encode("utf-8"))
 
-    def _read_json(self, most: int = 2_000_000) -> dict:
+    def _read_text(self, most: int) -> str:
         length = int(self.headers.get("Content-Length") or 0)
         if length > most:
             raise ValueError("Request is too large.")
-        if not length:
+        try:
+            return self.rfile.read(length).decode("utf-8") if length > 0 else ""
+        except UnicodeDecodeError:
+            raise ValueError("Invalid JSON request.") from None
+
+    def _read_json(self, most: int = 2_000_000) -> dict:
+        text = self._read_text(most)
+        if not text:
             return {}
         try:
-            value = json.loads(self.rfile.read(length).decode("utf-8"))
+            value = json.loads(text)
         except ValueError:
             raise ValueError("Invalid JSON request.") from None
         if not isinstance(value, dict):
@@ -102,9 +111,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def _ext(self, method: str, path: str) -> None:
         try:
-            if method != "POST" or not api_ext.allowed(self.app, self.headers.get("X-Ext-Key"), self.headers.get("Origin")):
+            text = self._read_text(4_000_000) if method == "POST" else ""
+            got = api_ext.answer(self.app, path, self.headers, text) if method == "POST" else None
+            if got is None:
                 return self._json(403, {"error": "Not allowed."})
-            self._json(200, api_ext.route(self.app, path, self._read_json(4_000_000)))
+            self._send(200, got[0].encode("utf-8"), "application/json; charset=utf-8", {"X-App-Sign": got[1]})
         except ValueError as exc:
             self._json(400, {"error": str(exc)})
         except OSError:                                    # his browser was closed while it waited

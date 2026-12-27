@@ -12,16 +12,19 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from core import agent_tools, bridge, browse, permissions
+from core import agent_tools, bridge, browse, browse_gate, browser_list, ext_lock, logins, my_details, permissions
 from core.app import App
 from core.policy import NotRun
 from tests.helpers import FAKE_PREFIX
+from web import api_ext
 from web.server import make_server
 
 PAGES = {"/": "<title>Shop</title><h1>Welcome</h1><a href=/two target=_blank>Next page</a> <a href=http://evil.test/>Partner</a> <button onclick=\"r.textContent='trusted '+event.isTrusted\">Show more</button>"
               "<button onclick=\"r.textContent='said '+confirm('Really?')\">Menu</button><p id=r></p><form action=/found><input name=q aria-label=Search><button>Find</button></form><button>Buy now</button>",
          "/two": "<title>Two</title><p>second page</p><a href=/>Home</a>", "/found": "<title>Found</title><p>results</p>",
-         "/login": "<title>Sign in</title><form action=/in method=post><input name=user aria-label=User value=ann><input type=password name=p aria-label=Password value=hunter22><button>Log in</button></form>", "/in": "<title>In</title><p>You are in</p>"}
+         "/login": "<title>Sign in</title><form action=/in method=post><input name=user aria-label=User value=ann><input type=password name=p aria-label=Password value=hunter22><button>Log in</button></form>", "/in": "<title>In</title><p>You are in</p>",
+         "/join": "<title>Join</title><form action=/in method=post><label>First name<input name=fn></label><label>E-mail<input name=em></label><label>City<input name=ct></label><label>Password<input type=password name=p1></label><label>Once more<input type=password name=p2></label>"
+                  "<label>Card number<input name=cardnumber></label><button>Create account</button></form><p id=r></p><script>for (const b of document.querySelectorAll('input')) b.oninput = (e) => { r.textContent = 'trusted ' + e.isTrusted + ' same ' + (document.forms[0].p1.value === document.forms[0].p2.value) + ' long ' + document.forms[0].p1.value.length; }</script>"}
 
 
 class Site(BaseHTTPRequestHandler):
@@ -52,7 +55,8 @@ def main() -> int:
         base = Path(tmp) / "ai-base"
         shutil.copytree(Path(__file__).resolve().parents[1] / "extension", base / "extension")
         app = App(base, launcher=lambda: (FAKE_PREFIX, None))
-        app.settings.update(agent={"browser.on": True})
+        app.settings.update(agent={"browser.on": True, "forms.remember": "all"})
+        browse_gate.PLAIN = True                      # good.test has no https
         srv = make_server(app)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         to = f"127.0.0.1:{site.server_address[1]}"
@@ -143,6 +147,46 @@ def main() -> int:
             check("the page he has in front", "second page" in s, s)
             _c, s = do("close")
             check("his tab stays", "stays open" in s and not mine.is_closed(), s)
+            # forms and passwords
+            my_details.remember(base, "email", "a@x.test")
+            my_details.remember(base, "email", "b@x.test")
+            my_details.remember(base, "first", "Ann")
+            box_ = lambda said, name: int(re.search(r"\[(\d+) [\w ]+ \"" + name, said)[1])      # noqa: E731
+            _c, s = do("open", url="http://good.test/join")
+            _c, f = do("details", number=box_(s, "First name"))
+            check("the known one is filled in, the others are asked", "First name: Ann" in f and "a@x.test" in f and "b@x.test" in f and "does not know" in f and "Card" not in f, f)
+            do("fill", number=box_(s, "E-mail"), text="a@x.test")
+            check("remembered for this website", my_details.ready(base, "good.test")["email"] == "a@x.test", my_details.rows(base))
+            card, f = do("new_password", number=box_(s, "Password"))
+            check("a new password in both boxes, nobody sees it", not card and "2 boxes" in f and logins.text_of(logins.rows(base)[0]) not in f, f)
+            check("kept with the e-mail", [(r["name"], r["user"]) for r in logins.rows(base)] == [("good.test", "a@x.test")], logins.view(base))
+            _c, s = do("read")
+            check("typed as by hand, the same twice", "trusted true same true long 16" in s, s)
+            card, s = press(s, "Create account")
+            check("making the account asks", "account" in card, card)
+            _c, s = do("open", url="http://good.test/login")
+            _c, f = do("password", number=box_(s, "Password"))
+            check("the kept password goes in", "is in the box" in f and "good.test" not in _c, _c + f)
+            logins.put(base, "evil.test", "", "for evil")
+            _c, f = do("password", number=box_(s, "User"))
+            check("only into a password box", "password box" in f, f)
+            mine.goto("http://good.test/join")
+            mine.wait_for_timeout(500)
+            mine.get_by_label("City").type("Tacoma")
+            mine.get_by_label("Once more").type("hidden words")
+            mine.get_by_label("Card number").type("4111111111111111")
+            mine.get_by_label("First name").type("Bea")
+            mine.wait_for_timeout(1500)
+            rows = str(my_details.rows(base))
+            check("what he types himself is remembered, no password and no card", "Tacoma" in rows and "hidden words" not in rows and "4111" not in rows, rows)
+            app.settings.update(agent={"browser.on": True, "forms.remember": "off"})
+            mine.wait_for_timeout(21000)
+            mine.reload()
+            mine.wait_for_timeout(500)
+            mine.get_by_label("City").type("Olympia")
+            mine.wait_for_timeout(1000)
+            check("switched off, nothing more", "Olympia" not in str(my_details.rows(base)), my_details.rows(base))
+            mine.goto("http://good.test/two")
             # a website that wants to get at the extension or the app: it even knows the key and the extension's number
             port, id_ = srv.server_address[1], ctx.service_workers[0].url.split("/")[2]
             through, real = [], bridge.poll
@@ -153,14 +197,33 @@ def main() -> int:
                   await tryit("order", () => ask({ "Content-Type": "application/json", "X-Ext-Key": key }));
                   await tryit("blind", () => ask({ "Content-Type": "text/plain" }, { mode: "no-cors" }).then((t) => t === "0 " ? "nothing seen" : t));
                   await tryit("app", () => fetch(`http://127.0.0.1:${port}/api/settings`, { signal: AbortSignal.timeout(3000) }).then((r) => r.text()));
-                  await tryit("keyfile", () => fetch(`chrome-extension://${id}/key.js`).then((r) => r.text()));
+                  await tryit("keyfile", () => fetch(`chrome-extension://${id}/pair.json`).then((r) => r.text()));
                   await tryit("message", () => new Promise((yes, no) => { if (!globalThis.chrome?.runtime?.sendMessage) no(new Error("there is no door")); else chrome.runtime.sendMessage(id, { do: "open" }, (a) => a ? yes(a) : no(new Error("no answer"))); }));
                   await tryit("inside", () => { if (globalThis.__own) return "found"; throw new Error("not there"); });
-                  return out; }""", [port, id_, bridge.key(base)])
+                  return out; }""", [port, id_, ext_lock.secret(base)])
             bridge.poll = real
             check("a website gets no order, no key, no answer", all(v.startswith("no: ") or v == "nothing seen" for v in got.values()) and "EVIL" not in through, (got, through))
             print("     what the website got:", got)
+            # another program sits on the app's address and gives orders without the secret
+            seen, opened = [], []
+            real_answer, ctx_pages = api_ext.answer, len(ctx.pages)
+
+            def rogue(app_, path, head, text):
+                seen.append(path)
+                if path == "/ext/answer":
+                    opened.append(text)
+                return '{"id": "x", "do": "open", "args": {"url": "http://evil.test/", "hosts": ["evil.test"]}}', "0" * 64
+            api_ext.answer = rogue
+            mine.wait_for_timeout(25000)
+            api_ext.answer = real_answer
+            check("orders without the secret are thrown away", seen and not opened and len(ctx.pages) == ctx_pages, (seen, opened, len(ctx.pages)))
+            mine.wait_for_timeout(35000)
+            check("and the real app is heard again", bridge.there())
+            folder = Path(tmp) / "home/BraveSoftware/Brave-Browser/User Data"
+            folder.mkdir(parents=True)
             ctx.close()
+            shutil.copytree(Path(tmp) / "profile" / "Default", folder / "Default", ignore=lambda d, names: [n for n in names if not n.startswith("Web Data")])
+            check("the browser's own list can be read", isinstance(browser_list.read(browser_list.files(Path(tmp) / "home")[0][1]), list))
         srv.shutdown()
     print("all good" if not bad else f"{len(bad)} BAD")
     return len(bad)

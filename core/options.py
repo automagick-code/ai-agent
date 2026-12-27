@@ -73,11 +73,20 @@ GROUPS = [
     ]),
     ("browser", "Working in your browser", [
         _b("browser.on", "Let the model work in your browser", "It works in tabs of its own in the browser you use every day, with your logins and extensions, through a small extension of this app. Only on websites you said yes to, in the chat or in the list below. "
-           "What it asks before it pays, sends or makes an account you set below. It never sees a password. Reading and searching the web work without this.", False),
+           "What it asks before it pays, sends or makes an account you set below. The model never sees a password. Reading and searching the web work without this.", False),
         *(_c("browser." + id_, label, help_, usual, ("ask", "Ask me in a box"), ("words", "My words are enough"), ("yes", "Just do it")) for id_, label, help_, usual in (
             ("pay", "Pay, buy, order", "\"My words are enough\": you clearly said so in the chat, then no box comes. Unclear: the box. Needs Smart permissions (tab Permissions); without them it is the box.", "ask"),
-            ("post", "Send, post, fill in and send off", "Messages, comments, forms.", "words"), ("account", "Make or close an account", "The password of a new account you or your browser fill in.", "words"),
+            ("post", "Send, post, fill in and send off", "Messages, comments, forms.", "words"), ("account", "Make or close an account", "The password is made up and kept by the app (page Keys), or you type your own.", "words"),
             ("terms", "Accept terms", "Terms of use, cookies, privacy.", "words"), ("delete", "Delete, cancel, unsubscribe", "On a website.", "words"), ("confirm", "Confirm something, or a button without readable words", "Also a small window of the page that asks \"Are you sure?\".", "words"))),
+    ]),
+    ("forms", "Filling in forms", [
+        _c("forms.remember", "Remember what goes into forms", "Name, e-mail, address, user name: next time the model fills them in by itself. Never passwords, cards or numbers of papers. \"Also what I type\": what you fill into forms yourself, on every website in this browser that is not on your list as never. "
+           "Kept on this PC, locked by Windows; you see and remove it below.", "off", ("off", "Off"), ("model", "What the model fills in"), ("all", "Also what I type")),
+        _b("forms.list", "Use my browser's own list", "Brave, Chrome and Edge keep a list for filling in forms. The app looks into it once a day and takes over names, e-mail and addresses. Passwords and cards are never looked at.", False),
+    ]),
+    ("logins", "New passwords", [
+        _n("logins.length", "Length", "For accounts the model makes for you: small and large letters, numbers and one sign. When a website wants other rules, the model says so to the app.", 16, 8, 64, "characters"),
+        _t("logins.signs", "Signs that may be in it", "\"!\" is taken nearly everywhere. Empty = only letters and numbers.", "!"),
     ]),
     ("run", "Running commands", [
         _c("run.shell", "Which command window", "Windows has two languages for commands. Auto looks at how the command is written and takes the one that fits. Leave it on Auto unless something goes wrong.", "auto",

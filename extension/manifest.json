@@ -1,10 +1,10 @@
 {
  "manifest_version": 3,
  "name": "Symphony",
- "version": "1.1",
+ "version": "1.2",
  "description": "Lets the agent on this PC work in this browser, only on websites you said yes to. It talks to nothing but the app on this PC.",
  "minimum_chrome_version": "120",
- "permissions": ["tabs", "tabGroups", "scripting", "webNavigation", "debugger", "alarms", "declarativeNetRequest"],
+ "permissions": ["tabs", "tabGroups", "scripting", "webNavigation", "debugger", "alarms", "declarativeNetRequest", "storage"],
  "host_permissions": ["<all_urls>"],
  "background": { "service_worker": "worker.js" }
 }

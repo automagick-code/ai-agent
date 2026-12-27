@@ -53,7 +53,7 @@ def files(folder: Path) -> list[str]:
     out = []
     for path in sorted(Path(folder).rglob("*")):
         rel = path.relative_to(folder)
-        if path.is_file() and rel.parts[0] not in KEEP and "__pycache__" not in rel.parts and rel.as_posix() != "extension/key.js":
+        if path.is_file() and rel.parts[0] not in KEEP and "__pycache__" not in rel.parts and rel.as_posix() not in ("extension/key.js", "extension/pair.json"):
             out.append(rel.as_posix())
     return out
 

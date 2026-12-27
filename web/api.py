@@ -412,5 +412,7 @@ ROUTES.update(api_waits.ROUTES)
 from . import api_updates  # noqa: E402
 from . import api_general  # noqa: E402
 ROUTES.update(api_general.ROUTES)
+from . import api_logins  # noqa: E402
+ROUTES.update(api_logins.ROUTES)
 ROUTES.update(api_updates.ROUTES)
 ROUTES[("GET", "/api/hardware")] = lambda app, req: hardware.read()

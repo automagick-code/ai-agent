@@ -21,7 +21,7 @@ export const saveOld = (body) => inTurn(async () => {
 });
 
 /** A small i: the long explanation, when he rests on it or clicks it. */
-export const info = (text) => h("button", { type: "button", class: "info", title: text, "aria-label": text, onclick: (e) => { const row = e.currentTarget.closest(".perm-text"), old = row?.querySelector(".info-text"); if (old) st.old.remove(); else row?.append(h("div", { class: "muted small info-text" }, text)); } }, "i");
+export const info = (text) => h("button", { type: "button", class: "info", title: text, "aria-label": text, onclick: (e) => { const row = e.currentTarget.closest(".perm-text"), old = row?.querySelector(".info-text"); if (old) old.remove(); else row?.append(h("div", { class: "muted small info-text" }, text)); } }, "i");
 /** The first sentence stays, the rest goes behind the i. */
 function short(help) {
   if (typeof help !== "string" || help.length < 130) return [help, ""];

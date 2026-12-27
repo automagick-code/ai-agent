@@ -57,7 +57,7 @@ class Paused(Exception):
 
 
 QUIET, LONGEST = 15, 1800                             # seconds without his input before it goes on; so long it waits for that at most
-TOUCH = {"focus", "look", "see", "click", "double", "right", "drag", "scroll", "type", "key"}      # these bring a window to the front or use mouse and keyboard
+TOUCH = {"focus", "look", "see", "click", "double", "right", "drag", "scroll", "type", "key", "password"}      # these bring a window to the front or use mouse and keyboard
 
 
 class Hands:
@@ -238,7 +238,7 @@ class Hands:
         view = self.see_controls(w)
         r = view["rect"]
         lines = [f"{n} {c['type']} {c['name'][:80]!r}" + (f" = {c['value'][:120]!r}" if c["value"] and c["value"] != c["name"] else "") + ("" if c.get("on", True) else " (grey)")
-                 + (" (password, not touched)" if c.get("secret") else "") + (" <- cursor" if c.get("focus") else "") for n, c in enumerate(view["controls"], 1)]
+                 + (" (password box: op password)" if c.get("secret") else "") + (" <- cursor" if c.get("focus") else "") for n, c in enumerate(view["controls"], 1)]
         more = view["all"] - len(lines)
         return (f"Window {w['title'][:100]!r}, from {r[0]},{r[1]} to {r[2]},{r[3]}\n" + ("\n".join(lines) if lines else "This program names no controls. Use op see with a question, it gives you places.")
                 + (f"\n[{more} more left out]" if more > 0 else "") + ("\nWhat has no name (a picture, a coloured field) is not in this list: op see with a question finds it." if lines else ""))
@@ -334,7 +334,7 @@ class Hands:
         if args.get("on") not in (None, ""):
             c = self.control(self.window(args.get("window")), args["on"])
             if c.get("secret"):
-                raise ValueError("That is a password box. Only the user types there.")
+                raise ValueError("That is a password box. You never type there: op password puts in the one the app keeps for this program; else the user types it.")
             box = self.window(args.get("window"))
             if not c.get("value") and c["type"] in ("Edit", "ComboBox", "Document") and self.direct(box, c, text):
                 return self.after(f"Filled {len(text)} characters into {c['type']} {c['name']!r} directly, without the keyboard.")
@@ -349,6 +349,29 @@ class Hands:
             raise ValueError("That would open it in the user's own browser. " + his_browser.say(bool(self.access and self.access.opt("browser.on"))))
         done = self.write(text, w["id"], args.get("slow") is True or self.way == "human")
         return self.after(f"Typed {done} characters.")
+
+    def belongs(self, args: dict) -> tuple[dict, dict, dict]:
+        """(window, password box, the kept login) for op password. The program decides, not what its window says."""
+        from . import logins
+        w = self.window(args.get("window"))
+        if self.guard:
+            raise ValueError("For a website: the tool browser, op password.")
+        c = self.control(w, args.get("on") or "")
+        if not c.get("secret"):
+            raise ValueError("That is no password box. Say its number from the last look (it says: password).")
+        program = re.split(r"[\\/]", str(getattr(self.d, "program", lambda i: "")(w["id"]) or "").lower())[-1].removesuffix(".exe")
+        return w, c, logins.find(self.access.base, program or "?", str(args.get("text") or ""))
+
+    def op_password(self, args: dict) -> str:
+        from . import logins
+        w, _c, row = self.belongs(args)
+        self.click({"window": w["title"], "on": args.get("on")})
+        self.sent = 0
+        self.free()
+        self.front(w)
+        self.write(logins.text_of(row), w["id"])
+        logins.change(self.access.base, row["id"], used=time.time())
+        return self.after(f"The kept password for {row['name']} is in the box. You do not see it.")
 
     def write(self, text: str, id_: int, slow: bool = False) -> int:
         """slow: with the small uneven pauses of a person; some programs drop letters that come all at once."""
@@ -418,9 +441,18 @@ _desk = None
 
 
 def tool(args: dict, chat: str = "", way: str = "any", quiet: float = QUIET, access=None) -> str:
+    return Hands(_the_desk(), chat, way=way, quiet=quiet, access=access).do(args)
+
+
+def _the_desk():
     global _desk
     if _desk is None:
         from .desktop import Desktop
         _desk = Desktop()
-    said = Hands(_desk, chat, way=way, quiet=quiet, access=access).do(args)
-    return said
+    return _desk
+
+
+def password_card(access, args: dict) -> dict | None:
+    """What he is asked before a kept password goes into a program; None = he said that this one needs no question (page Keys)."""
+    w, _c, row = Hands(_the_desk(), access.chat_id, access=access).belongs(args)
+    return {"summary": f"Wants to type the password you keep for {row['name']}{' (' + row['user'] + ')' if row.get('user') else ''} into the window {w['title'][:80]!r}", "detail": "The model does not see it.", "wait": access.opt("answers.wait")} if row.get("ask", True) else None
