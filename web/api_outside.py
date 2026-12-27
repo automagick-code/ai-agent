@@ -13,7 +13,7 @@ def _view(app) -> dict:
     roles = []
     for id_, title in outside.ROLES.items():
         r = now["roles"][id_]
-        roles.append({"id": id_, "title": title, "on": r["on"], "ready": bool(outside.line(app.base, id_)),
+        roles.append({"id": id_, "title": title, "on": r["on"], "several": r["several"], "ready": bool(outside.line(app.base, id_)),
                       "line": [dict(x, why=outside.why_not(app.base, now, x), free=any(s["id"] == x["service"] and outside.free(s, x["model"]) for s in now["services"])) for x in r["line"]]})
     return {"services": [dict(s, key=s["id"] in last, last4=last.get(s["id"], ""), local=outside.local(s["url"]), own=s["id"] not in outside.FIXED) for s in now["services"]], "roles": roles,
             "contacts": [dict(c, why=outside.why_not(app.base, now, {"service": c["id"], "model": "", "paid": False}), free=any(s["id"] == c["service"] and outside.free(s, c["model"]) for s in now["services"])) for c in now["contacts"]],

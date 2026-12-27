@@ -10,6 +10,7 @@ from . import home, live, outside, outside_clean, outside_keys, outside_send, pl
 _rest: dict = {}                                      # (service, model) -> not before
 _lock = threading.Lock()
 KEPT = 40
+MANY = 4                                              # asked at the same time, at most
 
 
 class Nobody(Exception):
@@ -25,8 +26,8 @@ def price(got: dict) -> str:
     return f"{said} ({size})" if size else said
 
 
-def names(rows: list) -> str:
-    return ", and if that one refuses ".join(r["contact"]["name"] if r.get("contact") else f"{r['service']['name']} ({r['model']})" for r in rows)
+def names(rows: list, at_once: bool = False) -> str:
+    return (" and " if at_once else ", and if that one refuses ").join(r["contact"]["name"] if r.get("contact") else f"{r['service']['name']} ({r['model']})" for r in rows)
 
 
 def ask(base, role: str, rows: list, text: str) -> dict:
@@ -55,6 +56,28 @@ def ask(base, role: str, rows: list, text: str) -> dict:
         _keep(base, {"role": role, "service": s["name"], "model": got["model"], "said": price(got), "text": text})
         return got
     raise Nobody("; ".join(wrong) or "no service is ready")
+
+
+def several(base, role: str, rows: list, text: str) -> dict:
+    """All of them at once, each with the same text; the answers stand one below the other. Nobody only when not one of them answered."""
+    rows, got, wrong = [r for r in rows if r["service"]["kind"] != "way"][:MANY], {}, {}
+
+    def one(n: int, row: dict) -> None:
+        try:
+            got[n] = ask(base, role, [row], text)
+        except Exception as exc:                      # one that fails does not take the others along
+            wrong[n] = f"{names([row])}: {outside_clean.secrets(base, str(exc))}"
+    live.say(f"Asking {len(rows)} at once")
+    threads = [threading.Thread(target=one, args=[n, r], daemon=True) for n, r in enumerate(rows)]
+    for t in threads:
+        t.start()
+    while any(t.is_alive() for t in threads) and not live.stopped():
+        time.sleep(.2)
+    if not got:
+        raise Nobody("; ".join(wrong.values()) or "you stopped it")
+    good = [got[n] for n in sorted(got)]
+    return {**good[0], "text": good[0]["text"] if len(good) == 1 else "\n\n".join(f"## {names([rows[n]])}\n{got[n]['text']}" for n in sorted(got)), "service": " and ".join(g["service"] for g in good),
+            "model": ", ".join(g["model"] for g in good), "said": "; ".join(g["said"] for g in good), "before": list(wrong.values())}
 
 
 def _file(base):

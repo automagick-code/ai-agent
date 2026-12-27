@@ -113,6 +113,22 @@ class Outside(unittest.TestCase):
             self.assertNotIn(fake.KEY, json.dumps(got))
             self.assertEqual([g["path"] for g in self.srv.got], ["/openrouter/chat/completions", "/anthropic/messages"])      # and nothing went to /elsewhere
 
+    def test_several_at_once(self):
+        fake.ready(self.base, rows=TWO)
+        rows = outside.line(self.base, "helper")
+        got = outside_chain.several(self.base, "helper", rows, "help")
+        self.assertEqual(sorted(g["path"] for g in self.srv.got), ["/anthropic/messages", "/openrouter/chat/completions"])
+        self.assertLess(got["text"].index("## OpenRouter"), got["text"].index("## Anthropic"))
+        self.assertEqual((got["text"].count(fake.TEXT), got["service"]), (2, "OpenRouter and Anthropic"))
+        self.srv.ways[:] = ["refuse"]                                      # one refuses: the other's answer alone
+        got = outside_chain.several(self.base, "helper", rows, "help")
+        self.assertEqual((got["text"], len(got["before"])), (fake.TEXT, 1))
+        self.srv.ways[:] = ["refuse", "refuse"]
+        with self.assertRaises(outside_chain.Nobody):
+            outside_chain.several(self.base, "helper", rows, "help")
+        self.post(op="role", role="helper", several=True)
+        self.assertTrue(outside.load(self.base)["roles"]["helper"]["several"] and outside.load(self.base)["roles"]["helper"]["on"])
+
     def test_a_reached_limit_rests(self):
         fake.ready(self.base, rows=TWO)
         self.srv.ways[:] = ["limit"]

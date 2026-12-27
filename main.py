@@ -16,7 +16,7 @@ if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 
 from core.app import App  # noqa: E402
-from core import autostart, home, mcp, notes, shared_model, timers, which_copy  # noqa: E402
+from core import autostart, home, mcp, notes, shared_model, timers, tray, which_copy  # noqa: E402
 from web.server import make_server  # noqa: E402
 from web import api_updates  # noqa: E402
 
@@ -95,6 +95,7 @@ def main() -> None:
     if not (again and usual) and "--quiet" not in sys.argv:             # after a restart the old window reloads itself
         threading.Timer(0.4, open_window, [url]).start()
     shared_model.start(app)
+    tray.start(app, lambda: open_window(url))
     threading.Thread(target=autostart.icon, args=[BASE], daemon=True).start()
     threading.Thread(target=api_updates.loop, args=[app], daemon=True).start()
     from web import api_control, api_timers, api_waits, bench_inbox
@@ -112,7 +113,7 @@ def main() -> None:
             if gap > 30:                  # the PC was asleep: give the window time to check in
                 logging.info("woke after %.0f seconds", gap)
                 app.presence.ping()
-            gone = app.presence.expired() and not bench_inbox.busy(app) and not getattr(app, "ringing", False)
+            gone = app.presence.expired() and not tray.on() and not bench_inbox.busy(app) and not getattr(app, "ringing", False)
             if timers.waiting(app.base):  # something is to come: without a window only the model goes
                 if gone and not getattr(app, "resting", False):
                     api_control.rest(app)
@@ -130,6 +131,7 @@ def main() -> None:
         srv.serve_forever(poll_interval=0.5)
     finally:
         port = srv.server_address[1]
+        tray.leave()
         srv.server_close()                # free the port, so a restarted copy can take it
         mcp.stop_all()
         if getattr(app, "hub_browser", None):

@@ -62,7 +62,8 @@ function role(r) {
     h("span", { class: "muted small" }, x.why ? `Not used: ${x.why}.` : x.service.startsWith("contact-") ? "Ready." : x.free ? "Ready, costs nothing." : "Ready."));
   };
   return [h("h1", {}, r.title), h("div", { class: "perm-card" }, row(r.on ? (r.ready ? "On" : "On, but not ready yet") : "Off", HELP[r.id], toggle(r.on, "On", { op: "role", role: r.id })),
-    r.line.map(one), h("div", { class: "row" }, button(r.line.length ? "Add one for when these refuse" : "Choose a model", () => put((rows) => [...rows, { service: data.contacts[0]?.id || "openrouter", model: "", paid: false }])),
+    r.line.map(one), r.id === "helper" && r.line.length > 1 ? h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: r.several, onchange: (e) => send({ op: "role", role: r.id, several: e.target.checked }) }), h("span", {}, "Ask all of them at once and compare (not one after the other)")) : "",
+      h("div", { class: "row" }, button(r.line.length ? "Add one for when these refuse" : "Choose a model", () => put((rows) => [...rows, { service: data.contacts[0]?.id || "openrouter", model: "", paid: false }])),
       r.ready ? button("Try it", () => send({ op: "try", role: r.id }, "Asking… this sends only a short test sentence.")) : ""))];
 }
 

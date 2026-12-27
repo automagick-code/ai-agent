@@ -72,8 +72,9 @@ class Helper:
         rows = outside.line(self.base, "helper")
         text = outside_text.begin(rows, self.text(node, happened, given))
         found = yield from self._breaks(text)
+        at_once = outside.load(self.base)["roles"]["helper"]["several"] and sum(r["service"]["kind"] != "way" for r in rows) > 1
         if found or not self.flags()["auto"]:
-            yes = yield from approvals.wait({"summary": f"It is stuck. Ask {outside_chain.names(rows)} for advice? This text then LEAVES YOUR PC:", "detail": f"{leave_check.say(found)}\n\n{text}".strip(), "wait": self.access.opt("answers.wait"), "tall": True})
+            yes = yield from approvals.wait({"summary": f"It is stuck. Ask {outside_chain.names(rows, at_once)} for advice? This text then LEAVES YOUR PC:", "detail": f"{leave_check.say(found)}\n\n{text}".strip(), "wait": self.access.opt("answers.wait"), "tall": True})
             if yes is not True:
                 node["outside_no"] = True             # not asked again at this step
                 return ""
@@ -85,7 +86,7 @@ class Helper:
         if by_way and rows[0]["service"]["kind"] == "way":
             return self._by_way(node, by_way, text, at)
         try:
-            got = yield from live.call("Asking for outside help", outside_chain.ask, self.base, "helper", rows, text)
+            got = yield from live.call("Asking for outside help", outside_chain.several if at_once else outside_chain.ask, self.base, "helper", rows, text)
         except outside_chain.Nobody as exc:
             if by_way:
                 return self._by_way(node, by_way, text, at)
@@ -107,12 +108,13 @@ class Helper:
 
     def contact(self, args: dict):
         """Generator, the tool ask_contact: he sees the text, says yes, and it is asked."""
-        c = contacts.find(self.base, args.get("name"))
+        many = contacts.several(self.base, args.get("name"))
+        c = many[0] if len(many) == 1 else {"name": " and ".join(x["name"] for x in many), "kind": "key"}
         question = str(args.get("question") or "").strip()
         if not question:
             raise ValueError("question: what is to be asked, understood alone.")
-        row = outside.row(outside.load(self.base), {"service": c["id"]})
-        text = outside_clean.secrets(self.base, outside_text.begin([row], question))[:outside_text.LONG]
+        rows = [outside.row(outside.load(self.base), {"service": x["id"]}) for x in many]
+        text = outside_clean.secrets(self.base, outside_text.begin(rows if len({r.get('first') for r in rows}) == 1 else [], question))[:outside_text.LONG]
         found = yield from self._breaks(text)
         if found.get("line"):      # it wrote the text itself: once more without it, he need not be asked for that
             raise NotRun(f"This was not sent. The user does not want this sort of thing to leave his PC: \"{found['line']}\". It is about these words: {found['words']!r}. {found['reason']} Ask again without that; when it can not be asked without it, do without the outside model and tell him so.")
@@ -123,7 +125,7 @@ class Helper:
         if c["kind"] == "way":
             return contacts.way(self.access.chat_id, self.base, c, text)
         try:
-            got = yield from live.call(f"Asking {c['name']}", outside_chain.ask, self.base, "contact", [row], text)
+            got = yield from live.call(f"Asking {c['name']}", outside_chain.several if len(rows) > 1 else outside_chain.ask, self.base, "contact", rows, text)
         except outside_chain.Nobody as exc:
             raise ValueError(f"{c['name']} did not answer. {exc}") from None
         return f"{c['name']} answered. {outside_text.OUTSIDE.format(who=c['name'])}\n{outside_text.advice(outside_clean.back(got['text']))}"

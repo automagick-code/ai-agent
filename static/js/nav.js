@@ -6,7 +6,7 @@ const workshop = document.body.dataset.copy === "workshop";
 export const NAV = [
   ["General", [["General", "settings"], ["Storage", "storage"]]],
   ["Appearance", [["Appearance", "look"]]],
-  ["Models", [["Settings", "model-settings"], ["Hub", "models"], ["Speed and versions", "engine"]]],
+  ["Models", [["Settings", "model-settings"], ["Hub", "models"], ["Which for what", "best"], ["Speed and versions", "engine"]]],
   ["Chat", [["Roles", "chat-settings"], ["Planning", "tools", "plans"], ["Notes", "notes"], ["Outside models", "outside"]]],
   ["Voice", [["Voice", "tools", "voice"]]],
   ["Permissions", [["What it may do", "tools", "rules"], ["What may leave the PC", "tools", "send"], ["Copies and trash", "tools", "copies"], ["Waiting for you", "tools", "list"]]],

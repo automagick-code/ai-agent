@@ -17,7 +17,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import kinds, places, textfile
+from . import kinds, places, textfile, trash
 from . import home as own_home
 
 SECONDS = 25                 # looking takes longer than this: the folder is too big to watch
@@ -154,7 +154,7 @@ class Watch:
     def finish(self, changes) -> tuple[str, dict]:
         """What is different now. changes: the undo record of this reply. Returns (a line for the model, the lists)."""
         made, changed, gone, lost = [], [], [], []
-        with _lock:
+        with _lock, trash.many(self.base):
             for area, before in self.before.items():
                 after = {} if not area.exists() else scan(area, self.skip, self._leave(area), int(self.opt("keep.files")) * 2)
                 if after is None:

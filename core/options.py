@@ -156,6 +156,9 @@ GROUPS = [
     ("send", "Do not send", [
         _t("send.rules", "Do not send this sort of thing", "One line each, in your own words: \"do not say what the project is about\", \"nothing about money or my family\". Before a text goes to an outside model, your own model reads it against these lines. Does it break one, it is reworded or you see it first, with the words in question.", "", True),
     ]),
+    ("app", "Without the window", [
+        _b("app.tray", "Icon by the clock", "The app goes on when you close its window: timed jobs, long work, talking to its page from the browser. A click on the icon opens the window again, a right click has Quit. Off: closing the window ends the app and unloads the model.", False),
+    ]),
     ("notice", "Messages", [
         _b("notice.on", "Tell me when it is done or needs me", "A small Windows message when a reply took longer than a minute, or when it waits for Allow, and you are looking at something else.", True),
     ]),

@@ -5,6 +5,7 @@ import { showSpeed, hideSpeed } from "./speed.js";
 import { showBuilds, hideBuilds } from "./llama_builds.js";
 import { showStorage } from "./storage.js";
 import { showKeys } from "./keys.js";
+import { showBest } from "./best.js";
 
 let _saveTimer = null;
 function setupSlider() {
@@ -54,3 +55,4 @@ export const engine = {
 
 export const storage = { onShow: () => showStorage(document.querySelector("#view-storage .page")) };
 export const keys = { onShow: () => showKeys(document.querySelector("#view-keys .page")) };
+export const best = { onShow: () => showBest(document.querySelector("#view-best .page")) };

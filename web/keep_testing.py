@@ -7,6 +7,7 @@ import re
 import time
 from pathlib import Path
 
+from core import model_roles
 from core.store import JsonStore
 
 GONE = re.compile(r"BROKE: (?:Connection\w*Error|RemoteDisconnected|URLError|IncompleteRead)")      # the model was taken away under it: his copy was closed (12-26 21:19), no fault of the test
@@ -27,7 +28,7 @@ def rounds() -> list[tuple[str, str]]:
     out = []
     for n, job in enumerate(jobs):                    # one long job after every second talk
         out += talks[n * 2:n * 2 + 2] + [job]
-    return out + talks[len(jobs) * 2:]
+    return out + talks[len(jobs) * 2:] + [("guard", "all"), ("leaves", "all"), ("spoken", "all")]
 
 
 def on(app) -> bool:
@@ -58,6 +59,10 @@ def _write_down(app) -> None:
     except OSError:
         text = ""
     m = re.search(rf"(?m)^## {re.escape(name)}[^:\n]*: (\d+) of (\d+) right; ([^,\n]+)", text)
+    if m is None and (got := model_roles.outcome(name, text)):      # the security bot writes its own kind of line
+        m = [None, got["right"], got["of"], "finished"]
+    if not _last["parked"]:
+        model_roles.keep(app.server.status(), part, name, text, (time.time() - began) / 60)
     wrong = re.search(r"(?m)^not right: (.+)$", text)
     said = f"{m[1]} of {m[2]} | {m[3]}" if m else "- | broken off, no result"
     if _last["parked"] or not text or GONE.search(text):
@@ -109,13 +114,23 @@ def step(app) -> str:
         more = {"from": run} if part == "stack" and run else {}
         _store(app).update(again=None)
     else:
-        at = int(kept.get("at") or 0)
-        part, name = todo[at % len(todo)]
-        _store(app).update(at=(at + 1) % len(todo))
-    got = api_bench.start(app, {"body": {"part": part, "only": [name], "use": {"window": 100000, "minutes": TIMED[part], "plan": True, **more}}})
+        want = model_roles.next_test(app.base, app.server.status().get("key", ""), kept.get("roles") or [])
+        if want and want[0] in api_bench.parts() and want[1] in api_bench.parts()[want[0]]["names"]:      # a role he put first
+            part, name = want
+        else:
+            at = int(kept.get("at") or 0)
+            part, name = todo[at % len(todo)]
+            _store(app).update(at=(at + 1) % len(todo))
+    got = api_bench.start(app, {"body": {"part": part, "only": [name], "use": {"window": 100000, "minutes": TIMED.get(part, 40), "plan": True, **more}}})
     _last["mine"] = (part, name, got["started"], time.time())
     _store(app).update(mine=list(_last["mine"]))
     return f"started {name}"
+
+
+def first(app, role: str) -> None:
+    """Its tests come next, with the model that is loaded. The model is never changed for it (his word 12-26: leave that off)."""
+    old = _store(app).load().get("roles") or []
+    _store(app).update(roles=[role, *(r for r in old if r != role)][:10])
 
 
 def view(app) -> dict:

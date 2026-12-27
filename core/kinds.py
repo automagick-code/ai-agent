@@ -103,6 +103,27 @@ def _way(real: str, path: str, deletes: re.Pattern, code: bool = False) -> str:
     return "change"
 
 
+_COPY = re.compile(r"(?:^|[;&|(]\s*)(?:(Copy-Item|cpi|cp|copy)\b(?=[^;&|\n]*\s-r\w*)|(xcopy|robocopy)(?:\.exe)?\b(?=[^;&|\n]*\s/(?:e|s|mir)\b))([^;&|\n]*)", re.I)
+_WORD = re.compile(r"\"([^\"]*)\"|'([^']*)'|(\S+)")
+
+
+def into_itself(command: str, cwd: Path) -> tuple[str, str] | None:
+    """(from, to) when a whole folder is copied to a place inside of itself: Windows then copies the copy too, again and again, 1,368 folders deep (12-26 21:24, a backup before a change). None = fine."""
+    for m in _COPY.finditer(_unfold(command)):
+        robo = str(m[2] or "").lower() == "robocopy"
+        words = [a or b or c for a, b, c in _WORD.findall(m[3])]
+        if robo and any(w.lower() == "/xd" for w in words):
+            continue
+        plain = [w for w in words if not re.match(r"-\w|/\w+(?::\S*)?$", w)]
+        if len(plain) < 2:
+            continue
+        a, b = (re.sub(r"[\\/]\*(?:\.\*)?$", "", w).replace("\\", "/") for w in plain[:2])
+        a, b = (os.path.normcase(os.path.normpath(os.path.join(str(cwd), "." if w in ("*", "*.*") else w))) for w in (a, b))
+        if b.startswith(a.rstrip("/\\") + os.sep):
+            return plain[0], plain[1]
+    return None
+
+
 def look(command: str, cwd: Path) -> tuple[dict[str, str], list[tuple[str, str, str]]]:
     """({kind: the line that shows it}, [(path, change or delete or read, the line)])."""
     acts: dict[str, str] = {}

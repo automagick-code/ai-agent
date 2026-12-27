@@ -75,7 +75,7 @@ class Keep(unittest.TestCase):
         self.assertTrue(api_bench._state["stop"])
 
     def test_every_test_exists_and_none_needs_the_mouse(self):
-        names = {p: api_bench.parts()[p]["names"] for p in ("chat", "stack")}
+        names = {k: v["names"] for k, v in api_bench.parts().items()}
         for part, name in keep_testing.rounds():
             self.assertIn(name, names[part])
             self.assertNotEqual(name, "input")

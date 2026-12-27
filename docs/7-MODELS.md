@@ -66,3 +66,11 @@ A list he makes himself (`core/contacts.py`). Each contact takes anything: a mod
 - An architect with instructions can not be asked before the plan: the plan is made as always, and the first thing the local model does is ask it and mend the plan.
 - Many AI websites forbid programs in their terms (Perplexity does); the page says so, a key is the way that is allowed. He decides for each contact.
 Tested with pretend services and a pretend model only.
+
+## Which model for what (12-26, his plan F; page Models, "Which for what")
+`core/model_roles.py`. A role is a text file (name, about, tests, counts): `catalog/model_roles`, his own in `config/model_roles`. Every test that keep_testing runs leaves a line with the model that did it (`%LOCALAPPDATA%\Symphony\role_results.jsonl`, both copies read it), so the table fills without changing models.
+Score: only tests both models did, the last three runs of each; closer than 5 points is equal, then the faster one wins where speed counts; for the security bot one wrong yes in those runs and the model is out. Broken off tests do not count.
+Before two models are compared for real: the settings of the maker first ("Find settings on the model's page"), then the full speed test, then the tests of the role ("Test this first"). CHANGING MODELS BY ITSELF IS NOT BUILT (his word 20:06: leave it off, test it on its own).
+
+## Several outside models at once (12-26)
+`outside_chain.several`: contacts by name ("Ann and Bob", "all"), or the switch at the Helper. At most four, one box with the one text, the answers one below the other; one that fails does not take the others along.

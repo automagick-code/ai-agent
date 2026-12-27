@@ -63,6 +63,11 @@ def command(access, text: str, cwd: Path) -> Verdict:
         verdict.say = f"This would open the user's own browser: {line}. " + his_browser.say(access.opt("browser.on") is True)
     if any(his_browser.around(t) for t in texts):
         verdict.add("no", "This reaches for the line to the user's browser past the app")
+    if (loop := next(filter(None, (kinds.into_itself(t, cwd) for t in texts)), None)):
+        verdict.add("no", "This copies a folder into itself, again and again", loop[0])
+        whole = loop[0].rstrip("*").rstrip("\\/") or "."
+        verdict.say = (f"This would copy {loop[0]} into a folder that lies inside of it, and Windows then copies the copy too, again and again. Leave the new folder out: "
+                       f"robocopy \"{whole}\" \"{loop[1]}\" /E /XD \"{loop[1]}\" (robocopy ends with 1 when all went well). For single files there is no need: the app keeps a copy of every file before it is changed.")
     acts, touched = kinds.look(text, cwd)
     verdict.add(access.opt("do.commands"), ACT["commands"])
     for act, line in acts.items():

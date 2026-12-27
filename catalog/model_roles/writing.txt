@@ -1,0 +1,4 @@
+name: Writing and lists
+about: Notes into a handbook, lists, letters, answers from files.
+tests: stack words, stack club, stack twelve, chat ev_soups, chat ev_change_of_mind, chat wishes
+counts: right, then speed

@@ -5,7 +5,7 @@ import re
 
 from pathlib import Path
 
-from . import agent_web, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, logins, old_chats, policy, recycle, roadmap_words, shell, textfile, trash
+from . import agent_web, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, logins, old_chats, policy, recycle, roadmap_words, settings_tool, shell, textfile, trash
 from .permissions import Access
 
 LIMIT = 12_000          # most characters a web or list tool hands back (files: see textfile.py)
@@ -82,6 +82,7 @@ SPECS = [
           what="string", value="object", where="string", why="string"),
     ("read", old_chats.SPEC),
     ("plan", roadmap_words.SPEC),                     # core/roadmap_chat.py
+    ("plan", settings_tool.SPEC),
     _spec("plan", "ask_for_help", "Ask the user's helper model for help when stuck. Fill every field.", "step done happened tried code", step="string", done="string", happened="string", tried="string", code="string"),
 ]
 ACTION = {s["function"]["name"]: a for a, s in SPECS}
@@ -96,10 +97,12 @@ def specs(modes: dict, opt=None) -> list[dict]:
 
 def gate(access: Access, name: str, args: dict) -> dict | None:
     """None = go ahead. A dict = ask the user first. NotRun = refused or held back, with the reason (see policy.py)."""
-    if name in ("note", "timer", "ask_for_help", "tool", "roadmap"):
+    if name in ("note", "timer", "ask_for_help", "tool", "roadmap", "setting"):
         verdict, state = policy.Verdict(), access.opt(f"tool.{name}")
         if state == "off":
             raise policy.NotRun(f"The tool {name} is not available: the user has switched it off on the Tools page.")
+        if name == "setting" and (card := settings_tool.card(access, args)):
+            return card                               # always his own click, never the security bot
         if state == "ask":
             verdict.add("ask", f"use {name}", str(args)[:800])
         return policy.settle(access, name, args, verdict)

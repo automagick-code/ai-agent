@@ -73,3 +73,10 @@ While a reply is worked on the PC does not fall asleep (`core/awake.py`). A Wind
 - Files of about 175 lines or less, one job each. Plain Python and plain JavaScript, nothing to install.
 - Files are written whole or not at all, so a crash never leaves half a file.
 - Text once sent to the model does not change until the next clearing, else the server reads everything again (about 600 tokens a second).
+
+## Talking back and forth (12-26, his plan G)
+`core/talking.py`, `static/js/talk.js`, `aloud.js`. He talks as long as he likes, "send it" sends. The model is told (only in that reply) to say the answer in one to three spoken sentences and to put the rest below a line of ---; only the first part is read. He can talk into the answer: what the microphone hears is compared with the last sentences read, more than half the same words = its own voice. During long work it says how far the plan is. Page Voice: a switch or number for each; "its turn after a pause" is 0 = never.
+NOT tried with a real voice and real loudspeakers yet: only he can.
+
+## Icon by the clock, settings by talking (12-26, his plan I)
+`core/tray.py` (Windows' own functions, no library; switch `app.tray`, off): with the icon there the app stays when the window is closed. `core/settings_tool.py`, tool `setting`: find and set; set always needs his click in a box, never the security bot; no keys.

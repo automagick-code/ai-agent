@@ -65,13 +65,31 @@ def find(base, name: str) -> dict:
     return hits[0]
 
 
+def several(base, names) -> list[dict]:
+    """"A and B", "A, B" or "all": more than one is asked at the same time (outside_chain.several). Those with instructions the local model can only ask one after the other."""
+    said = " ".join(str(names or "").split())
+    rows = [c for c in ready(base) if c["kind"] == "key"]
+    if re.fullmatch(r"(?:all|everybody|everyone|all of them)", said, re.I) and rows:
+        return rows[:4]
+    try:
+        return [find(base, said)]
+    except ValueError:
+        parts = [p for p in re.split(r"\s*(?:,|&|\band\b)\s*", said) if p]
+        if len(parts) < 2:
+            raise
+    out = list({c["id"]: c for c in (find(base, p) for p in parts)}.values())
+    if len(out) > 1 and any(c["kind"] == "way" for c in out):
+        raise ValueError("Ask those one after the other: " + ", ".join(c["name"] for c in out if c["kind"] == "way") + " is asked in the way the user wrote down.")
+    return out[:4]
+
+
 def specs(base) -> list[dict]:
     """The tool, only when there is somebody to ask."""
     rows = ready(base)
     if not rows:
         return []
     told = "; ".join(c["name"] + (f" ({c['about']})" if c["about"] else "") for c in rows)
-    return [{**SPEC, "function": {**SPEC["function"], "description": f"Ask one of the user's contacts, when he says so or when the job needs what only it can do. The user sees the text first. They are: {told}."}}]
+    return [{**SPEC, "function": {**SPEC["function"], "description": f"Ask one of the user's contacts, when he says so or when the job needs what only it can do. The user sees the text first. name can be several (\"A and B\") or \"all\": they are asked at once, then compare their answers and say where they differ. They are: {told}."}}]
 
 
 def way(chat: str, base, contact: dict, text: str) -> str:

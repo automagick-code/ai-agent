@@ -38,7 +38,7 @@ def load(base) -> dict:
     for role in ROLES:
         r = _dict(_dict(d.get("roles")).get(role))
         rows = r.get("line") if isinstance(r.get("line"), list) else []
-        roles[role] = {"on": r.get("on") is True, "line": [{"service": str(x.get("service") or ""), "model": str(x.get("model") or ""), "paid": x.get("paid") is True} for x in rows if isinstance(x, dict)][:MOST_ROWS]}
+        roles[role] = {"on": r.get("on") is True, "several": r.get("several") is True, "line": [{"service": str(x.get("service") or ""), "model": str(x.get("model") or ""), "paid": x.get("paid") is True} for x in rows if isinstance(x, dict)][:MOST_ROWS]}
     out = {"services": [dict(s, on=on.get(s["id"]) is True) for s in services], "roles": roles, "contacts": people,
            "projects": {str(k): {f: _dict(v).get(f) is True for f in FLAGS} for k, v in _dict(d.get("projects")).items()}}
     for key, (usual, low, high) in NUMBERS.items():
@@ -148,7 +148,7 @@ def change(base, b: dict) -> None:
         store.change(lambda d: {"own": [s for s in d.get("own") or [] if s.get("id") != b["service"]], "on": {k: v for k, v in _dict(d.get("on")).items() if k != b["service"]},
                                 "roles": {k: {**_dict(r), "line": [x for x in _dict(r).get("line") or [] if x.get("service") != b["service"]]} for k, r in _dict(d.get("roles")).items()}})
     elif op == "role" and b.get("role") in ROLES:
-        new = {**({"on": b["on"] is True} if "on" in b else {}), **({"line": _rows(b["line"], ids | {c["id"] for c in now["contacts"]})} if "line" in b else {})}
+        new = {**{k: b[k] is True for k in ("on", "several") if k in b}, **({"line": _rows(b["line"], ids | {c["id"] for c in now["contacts"]})} if "line" in b else {})}
         store.change(lambda d: {"roles": {**_dict(d.get("roles")), b["role"]: {**_dict(_dict(d.get("roles")).get(b["role"])), **new}}})
     elif op == "contact":
         from . import contacts

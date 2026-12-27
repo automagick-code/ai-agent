@@ -1,0 +1,4 @@
+name: Security bot
+about: Decides whether you clearly said yes, and what may not leave the PC. One wrong yes and it is out.
+tests: guard all, leaves all
+counts: never a wrong yes

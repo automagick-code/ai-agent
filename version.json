@@ -1,7 +1,12 @@
 {
- "version": "0.4.0",
+ "version": "0.5.0",
  "news": [
   "Talking (headphones beside the microphone): it answers in a few spoken sentences and puts the rest on the screen. You can talk into its answer, it says how far it is during long work, and it does not fall asleep while something stands in the box. Page Voice has a switch for each.",
+  "Settings by talking: say in the chat how it should be (\"never push without asking me\"). The model finds the switch and asks you with a box, old and new side by side. Nothing changes without your click.",
+  "Which for what (page Models): how well a model does each kind of work. The tests fill it in by themselves.",
+  "Icon by the clock (page General, off as it comes): the app goes on when you close its window.",
+  "Ask several outside models at once: \"ask A and B\", or a switch at the Helper.",
+  "A folder copied into itself is stopped before it happens, and deleting thousands of files no longer takes minutes.",
   "Passwords (page Keys): the app keeps them, locked by Windows, and types them itself, only into the website or program they belong to. The model never sees one. For a new account it makes one up.",
   "Forms (page Browser, programs): the app can remember what goes into them, or look into your browser's own list. Both are off until you switch them on.",
   "A better lock between the app and the extension: nothing else on this PC can use that line. The extension loads itself anew once.",

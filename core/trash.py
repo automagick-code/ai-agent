@@ -2,6 +2,7 @@
 Nothing is really gone until keep.days are over, or the space runs out."""
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -13,6 +14,7 @@ from pathlib import Path
 from . import home
 
 _lock = threading.RLock()
+_many: dict = {}                                      # base -> rows not written down yet, see many()
 
 
 def _home(base: Path) -> Path:
@@ -94,8 +96,27 @@ def put(base: Path, path: Path, now_at: Path | None = None) -> Path:
 
 
 def note(base: Path, path: Path, target: Path) -> None:
+    row = {"from": str(path), "at": str(target), "time": time.time(), "size": size(target), "folder": target.is_dir()}
     with _lock:
-        _save(base, listing(base) + [{"from": str(path), "at": str(target), "time": time.time(), "size": size(target), "folder": target.is_dir()}])
+        if (rows := _many.get(str(base))) is None:
+            return _save(base, listing(base) + [row])
+        rows.append(row)
+        if len(rows) >= 2000:
+            _save(base, listing(base) + rows)
+            rows.clear()
+
+
+@contextlib.contextmanager
+def many(base: Path):
+    """For a command that deleted thousands of files: the list is written once and not after each file (12-26: a folder copied into itself was deleted, and the app wrote the list for more than ten minutes)."""
+    with _lock:
+        _many[str(base)] = rows = []
+        try:
+            yield
+        finally:
+            del _many[str(base)]
+            if rows:
+                _save(base, listing(base) + rows)
 
 
 def back(base: Path, at: str) -> str:

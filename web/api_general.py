@@ -1,7 +1,7 @@
 """Pages General and Storage: starting with Windows (core/autostart.py), what takes up how much, deleting chats (core/storage.py)."""
 from __future__ import annotations
 
-from core import autostart, storage, turns
+from core import autostart, model_roles, storage, turns, which_copy
 
 
 def auto_get(app, req):
@@ -30,4 +30,18 @@ def post(app, req):
     return {**get(app, req), "gone": n}
 
 
-ROUTES = {("GET", "/api/autostart"): auto_get, ("POST", "/api/autostart"): auto_post, ("GET", "/api/storage"): get, ("POST", "/api/storage"): post}
+def best_get(app, req):
+    from . import keep_testing
+    return {"roles": model_roles.table(app.base), "folder": str(app.base / "config" / "model_roles"), "workshop": which_copy.workshop(app.base), "first": (keep_testing._store(app).load().get("roles") or [""])[0]}
+
+
+def best_post(app, req):
+    """{first: role}: its tests come next (only the workshop tests)."""
+    from . import keep_testing
+    if req["body"].get("first") not in [r["id"] for r in model_roles.roles(app.base)]:
+        raise ValueError("There is no such role.")
+    keep_testing.first(app, req["body"]["first"])
+    return best_get(app, req)
+
+
+ROUTES = {("GET", "/api/best"): best_get, ("POST", "/api/best"): best_post, ("GET", "/api/autostart"): auto_get, ("POST", "/api/autostart"): auto_post, ("GET", "/api/storage"): get, ("POST", "/api/storage"): post}

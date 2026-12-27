@@ -29,7 +29,7 @@ def default_folder(base: Path) -> Path:
 class Access:
     def __init__(self, app, chat_id: str = "") -> None:
         settings = app.settings.load()
-        self.base, self.chat_id = app.base, chat_id
+        self.base, self.chat_id, self.settings = app.base, chat_id, app.settings
         self.opt = options.Options(settings)
         self.modes = modes(settings)
         self.any = bool(settings.get("any_folder"))

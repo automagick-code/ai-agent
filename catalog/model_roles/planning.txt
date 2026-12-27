@@ -1,0 +1,4 @@
+name: Planning
+about: Cuts a big wish into steps, and changes the plan when you say something new on the way.
+tests: stack forty, stack office, stack school, chat steps, chat ev_thinking_aloud
+counts: right

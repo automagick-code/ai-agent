@@ -80,6 +80,15 @@ class InTheChat(test_outside_chat.Helper):
         self.assertIn("Get-Content log.txt", self.tools(last)[-1])
         self.assertIn("NOT the user", self.tools(last)[-1])
 
+    def test_two_at_once(self):
+        fake.ready(self.app.base)
+        for name in ("Ann", "Bob"):
+            outside.change(self.app.base, {"op": "contact", "contact": {"name": name, "service": "openrouter", "model": f"maker/{name.lower()}:free"}})
+        last = self.say("ask ann and bob how to mend this", ("ask_contact", {"name": "Ann and Bob", "question": "How do I mend this?"}), "Both say the same.", at=self.press(True))
+        self.assertIn("Ask Ann and Bob?", self.shown[0]["summary"])
+        self.assertEqual(sorted(g["body"]["model"] for g in self.srv.got), ["maker/ann:free", "maker/bob:free"])
+        self.assertIn("## Bob", self.tools(last)[-1])
+
     def test_the_helper_with_instructions(self):
         fake.ready(self.app.base)
         outside.change(self.app.base, {"op": "contact", "contact": WAY})
