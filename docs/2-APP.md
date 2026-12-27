@@ -13,7 +13,7 @@ A Windows app in Python (standard library only) with its own web page. It starts
 | Program | a downloaded version, never edited | the newest code, tests, docs |
 | His things | `Chats`, `Projects`, `Models`, `config` | only of tests: `trials/Chats`, `trials/Projects` |
 - ONE MODEL: the copy that has loaded it writes `%LOCALAPPDATA%\Symphony\model-*.json`, the other one uses it (`core/shared_model.py`). His comes first: the workshop lets go of its own, and tests stop while he writes. Is his copy closed, the workshop loads the model for the tests.
-- VERSIONS: change `version.json` (number and what is new), commit, push, set the mark `v0.2.0` and push it. His copy looks every 6 hours or on a click, he presses "Get it", the next start puts it in place (`start.py`, `core/self_update.py`); does it not start, the old one comes back by itself. `.gitattributes` leaves tests, tasks and docs out of the download.
+- VERSIONS: change `version.json` (number and what is new), commit, push master, and push the same commit to the branch `release` (`git push origin master:release`). Only what is tested goes there. His copy looks every 6 hours or on a click, he presses "Get it", the next start puts it in place (`start.py`, `core/self_update.py`); does it not start, the old one comes back by itself. `.gitattributes` leaves tests, tasks and docs out of the download.
 - The move of 12-26: `tools/make_symphony.py`, log in `logs/make_symphony.md`.
 - NEVER read `Symphony\Chats` (before: AgentChats) and never ask for it.
 

@@ -1,4 +1,4 @@
-"""NEW VERSIONS OF THE APP ITSELF, for the copy he uses. A version is a mark v0.2.0 on GitHub; version.json in it says what is new.
+"""NEW VERSIONS OF THE APP ITSELF, for the copy he uses. What is ready stands on the branch "release" on GitHub; version.json in it says the number and what is new.
 Fetched on his click (or by itself, when he switched that on) into versions/, looked over, and put in place by start.py at the next start. If it does not start, start.py puts the old one back.
 Only files of the program are changed: never settings, chats, projects, models or logs."""
 from __future__ import annotations
@@ -41,12 +41,9 @@ def number(text) -> tuple:
 
 def look(base, get=_get) -> dict | None:
     """The newest version there is, when it is newer than this one."""
-    names = [t["name"] for t in json.loads(get(f"https://api.github.com/repos/{REPO}/tags?per_page=50"))]
-    best = max((n for n in names if number(n)), key=number, default="")
-    found = None
-    if best and number(best) > number(which_copy.version(base)["version"]):
-        told = json.loads(get(f"https://raw.githubusercontent.com/{REPO}/{best}/version.json"))
-        found = {"version": best.lstrip("v"), "news": [str(n)[:300] for n in told.get("news", [])][:20]}
+    told, found = json.loads(get(f"https://raw.githubusercontent.com/{REPO}/release/version.json")), None
+    if number(told.get("version")) > number(which_copy.version(base)["version"]):
+        found = {"version": str(told["version"]).strip(), "news": [str(n)[:300] for n in told.get("news", [])][:20]}
     store(base).update(found=found, looked=time.time(), said="")
     return found
 
@@ -69,7 +66,7 @@ def fetch(base, version: str, get=_get) -> Path:
     new, temp = top / version, top / f"{version}.part"
     shutil.rmtree(temp, ignore_errors=True)
     temp.mkdir(parents=True)
-    with zipfile.ZipFile(io.BytesIO(get(f"https://codeload.github.com/{REPO}/zip/refs/tags/v{version}", MOST))) as z:
+    with zipfile.ZipFile(io.BytesIO(get(f"https://codeload.github.com/{REPO}/zip/refs/heads/release", MOST))) as z:
         for item in z.infolist():
             parts = Path(item.filename.replace("\\", "/")).parts[1:]      # the first one is the folder GitHub adds
             if item.is_dir() or not parts:
@@ -83,7 +80,7 @@ def fetch(base, version: str, get=_get) -> Path:
         if name.endswith(".py"):
             compile((temp / name).read_bytes(), name, "exec")
     if which_copy.version(temp)["version"] != version or not all((temp / n).is_file() for n in ("main.py", "start.py", "core/app.py", "static/index.html")):
-        raise ValueError("The download is not whole.")
+        raise ValueError("The download is not whole, or it is another version by now. Look again.")
     shutil.rmtree(new, ignore_errors=True)
     os.replace(temp, new)
     store(base).update(ready=version, said="")

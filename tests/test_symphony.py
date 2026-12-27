@@ -92,9 +92,7 @@ class Versions(Folder):
         self.web = {}
 
     def get(self, url, most=0):
-        if url.endswith("/tags?per_page=50"):
-            return json.dumps([{"name": n} for n in ("v0.2.0", "v0.10.0", "v0.1.0", "x")]).encode()
-        return b'{"news": ["a page"]}' if "raw." in url else zipped("0.10.0", self.web)
+        return b'{"version": "0.10.0", "news": ["a page"]}' if "raw." in url else zipped("0.10.0", self.web)
 
     def test_found_fetched_used_and_back(self):
         self.assertEqual(self_update.look(self.top, self.get), {"version": "0.10.0", "news": ["a page"]})
