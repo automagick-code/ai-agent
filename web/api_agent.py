@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, cards, chat, chat_folder, checks, contacts, context_budget, flows, guard, hands, home, lastsent, learn_program, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack_chat, steer,
+from core import (agent_loop, agent_tools, appdb, approvals, asked, cards, chat, chat_folder, checks, contacts, context_budget, flows, guard, hands, home, lastsent, learn_program, lessons, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack_chat, steer, switcher,
                   talking, thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun
@@ -30,6 +30,10 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     job = str(messages[-1].get("content", "")) if messages and messages[-1].get("role") == "user" else ""
     access = permissions.Access(app, chat_id)
     guard.heard(chat_id, messages, access)                    # his own words, before the app adds anything to them
+    def load(key: str) -> None:
+        from . import api
+        api.load(app, {"body": {"model_key": key}, "query": {}})
+
     if not chat_id or not job:
         return turns.take(chat_id, job, lambda: _run(app, port, messages, max_tokens, chat_id))
     if not home.work(app.base, access.trial):
@@ -37,6 +41,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
 
     def whole():
         appdb.open_db(app.base)
+        yield from switcher.before(app, port, access, chat_id, job, load)
         road = roadmap_chat.Road(app.base, chat_id, access.opt("tool.roadmap") != "off")
         kind = yield from road.before(access, job)
         ready = "" if kind == "keep out" else (yield from planner.begin_with(app, port, access, chat_id, job, kind == "collect"))
@@ -116,8 +121,9 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
         shape = lambda rows: {x["function"]["name"]: x["function"]["parameters"] if mcp.looks_mcp(x["function"]["name"]) else None for x in rows}
         if shape(first) == shape(specs):              # the same tools, perhaps in other words: the start of the prompt stays as it was, so the server's cache holds
             system, specs = saved[0] if saved[0] and (project.id is None or not place or str(access.roots[0]) in saved[0]) else system, first      # another project: its folder has to stand there
+    learned, ids = lessons.under(app.base, job) if access.opt("learn.lessons") is True and not access.trial else ("", [])
     if messages and messages[-1].get("role") == "user":
-        messages = [*messages[:-1], dict(messages[-1], content=today.under(str(messages[-1].get("content", ""))) + flows.under(app.base, job) + talking.under(chat_id))]
+        messages = [*messages[:-1], dict(messages[-1], content=today.under(str(messages[-1].get("content", ""))) + flows.under(app.base, job) + learned + talking.under(chat_id))]
     messages = [{"role": "system", "content": fit.system(system)}, *messages]
     begun = len(messages)                             # what comes after this is of this reply
 
@@ -159,6 +165,13 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
                 except OSError:                       # a copy to read, nothing depends on it
                     pass
             keep(said)
+            if access.opt("learn.lessons") is True and not access.trial:
+                try:
+                    lessons.count(app.base, ids, lessons.faults(messages[begun:]) >= lessons.WRONG)
+                except OSError:
+                    pass
+                if lessons.faults(messages[begun:]) >= lessons.WRONG and access.opt("learn.look_back") != "off":
+                    lessons.later(app, port, job, list(messages[begun:]), access.opt("learn.look_back"))
 
     def keep(said: str) -> None:
         """Save the whole history for the next message (a failed save must not break the reply)."""

@@ -74,3 +74,6 @@ Before two models are compared for real: the settings of the maker first ("Find 
 
 ## Several outside models at once (12-26)
 `outside_chain.several`: contacts by name ("Ann and Bob", "all"), or the switch at the Helper. At most four, one box with the one text, the answers one below the other; one that fails does not take the others along.
+
+## Changing the model by itself (0.8.0; OFF as it comes; page Models, Which for what)
+`core/switcher.py`: Off / Ask me / By itself. Only at the start of a job: the loaded model names the kind of work, the table or his own choice (`config/model_choice.json`) names the model. Not in the middle, not while another chat works, not in tests or timed jobs, not when the other copy holds the card. When the new one does not start, the one before is loaded again. Tried with fakes only: the first real change is to be tried with him. Test of both judgements with the real model: `{"do":"compose","set":"lang","part":"learning"}`.

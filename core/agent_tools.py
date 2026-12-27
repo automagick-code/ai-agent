@@ -5,7 +5,7 @@ import re
 
 from pathlib import Path
 
-from . import agent_web, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, logins, old_chats, policy, recycle, roadmap_words, settings_tool, shell, textfile, trash
+from . import agent_web, box, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, lessons, logins, old_chats, policy, recycle, roadmap_words, settings_tool, shell, textfile, trash
 from .permissions import Access
 
 LIMIT = 12_000          # most characters a web or list tool hands back (files: see textfile.py)
@@ -83,6 +83,8 @@ SPECS = [
     ("read", old_chats.SPEC),
     ("plan", roadmap_words.SPEC),                     # core/roadmap_chat.py
     ("plan", settings_tool.SPEC),
+    ("plan", lessons.SPEC),
+    ("run", box.SPEC),
     _spec("plan", "ask_for_help", "Ask the user's helper model for help when stuck. Fill every field.", "step done happened tried code", step="string", done="string", happened="string", tried="string", code="string"),
 ]
 ACTION = {s["function"]["name"]: a for a, s in SPECS}
@@ -90,14 +92,15 @@ ACTION = {s["function"]["name"]: a for a, s in SPECS}
 
 def specs(modes: dict, opt=None) -> list[dict]:
     """The tools the model gets to see. What is switched off is not in the prompt at all."""
-    tools = [s for a, s in SPECS if modes.get(a) != "off" and not (opt and opt(f"tool.{s['function']['name']}") == "off") and (s["function"]["name"] != "browser" or opt and opt("browser.on") is True)]
+    here = {"browser": lambda: opt("browser.on") is True, "box": lambda: box.there(opt), "lesson": lambda: opt("learn.lessons") is True}      # only there when he switched them on
+    tools = [s for a, s in SPECS if modes.get(a) != "off" and not (opt and opt(f"tool.{s['function']['name']}") == "off") and (s["function"]["name"] not in here or opt and here[s["function"]["name"]]())]
     plan = {s["function"]["name"] for a, s in SPECS if a in ("plan", "input")}
     return tools if any(s["function"]["name"] not in plan for s in tools) else []          # the plan alone is not worth it
 
 
 def gate(access: Access, name: str, args: dict) -> dict | None:
     """None = go ahead. A dict = ask the user first. NotRun = refused or held back, with the reason (see policy.py)."""
-    if name in ("note", "timer", "ask_for_help", "tool", "roadmap", "setting"):
+    if name in ("note", "timer", "ask_for_help", "tool", "roadmap", "setting", "lesson"):
         verdict, state = policy.Verdict(), access.opt(f"tool.{name}")
         if state == "off":
             raise policy.NotRun(f"The tool {name} is not available: the user has switched it off on the Tools page.")
@@ -111,6 +114,8 @@ def gate(access: Access, name: str, args: dict) -> dict | None:
     if name == "browser":                             # the page decides what has to be asked
         return browse_gate.gate(access, args)
     action = ACTION.get(name)
+    if name == "box" and access.modes["run"] != "off" and access.opt("tool.box") == "on":
+        return box.gate(access, args)
     if name == "code" and args.get("op") == "live" and action:       # it runs a program: same rules as a command
         return gate(access, "run_command", {"command": f'python "{args.get("path") or ""}" {args.get("args") or ""}'.strip(), "why": args.get("why")})
     state = access.opt(f"tool.{name}")

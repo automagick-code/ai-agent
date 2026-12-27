@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import time
 
-from core import autostart, model_roles, storage, turns, which_copy
+from core import autostart, model_roles, storage, switcher, turns, which_copy
 from core.store import JsonStore
 
 FRESH = {"query": {"fresh": "1"}}
@@ -43,12 +43,18 @@ def post(app, req):
 
 def best_get(app, req):
     from . import keep_testing
-    return {"roles": model_roles.table(app.base), "folder": str(app.base / "config" / "model_roles"), "workshop": which_copy.workshop(app.base), "first": (keep_testing._store(app).load().get("roles") or [""])[0]}
+    return {"roles": model_roles.table(app.base), "chosen": switcher.choices(app.base), "here": [{"key": q["key"], "label": f"{m['name']} · {q['quant']}"} for m in app.get_scan()["models"] for q in m["quants"]], "folder": str(app.base / "config" / "model_roles"), "workshop": which_copy.workshop(app.base), "first": (keep_testing._store(app).load().get("roles") or [""])[0]}
 
 
 def best_post(app, req):
     """{first: role}: its tests come next (only the workshop tests)."""
     from . import keep_testing
+    if req["body"].get("role") in [r["id"] for r in model_roles.roles(app.base)]:      # {role, key}: his own choice; key "stay" or "" = the best of the tests
+        key = str(req["body"].get("key") or "")
+        if key not in ("", "stay") and not app.find_quant(key):
+            raise ValueError("That model is not on this PC.")
+        switcher.choose(app.base, req["body"]["role"], key)
+        return best_get(app, req)
     if req["body"].get("first") not in [r["id"] for r in model_roles.roles(app.base)]:
         raise ValueError("There is no such role.")
     keep_testing.first(app, req["body"]["first"])

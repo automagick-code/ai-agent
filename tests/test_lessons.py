@@ -1,0 +1,172 @@
+"""Lessons in words, changing the model for a kind of work, and the closed box."""
+import json
+import subprocess
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+from core import agent_tools, box, lessons, options, policy, switcher, turns
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+
+
+class Lessons(Base):
+    def test_one_topic_once_and_only_where_it_fits(self):
+        lessons.put(self.base, "Video downloads", "download a video, yt-dlp", "Use yt-dlp with --no-mtime.", "you")
+        for said in ("Please download the videos from this page", "run yt-dlp again"):
+            self.assertIn("--no-mtime", lessons.under(self.base, said)[0], said)
+        for said in ("download the report", "what is a video codec", "hello", ""):
+            self.assertEqual(lessons.under(self.base, said), ("", []), said)
+        lessons.put(self.base, "video downloads", "yt-dlp", "Better this way.", "the model")
+        self.assertEqual([r["text"] for r in lessons.rows(self.base)], ["Better this way."])
+        for n in range(6):
+            lessons.put(self.base, f"Topic {n}", "sort the photos", f"text {n}", "you")
+        self.assertEqual(len(lessons.under(self.base, "sort my photos")[1]), lessons.AT_ONCE)
+        for bad in (("", "x y", "t"), ("t", " , ", "t"), ("t", "xx", ""), ("t", "xx", "a" * 701)):
+            with self.assertRaises(ValueError):
+                lessons.put(self.base, *bad, "you")
+
+    def test_counted_off_dropped(self):
+        id_ = lessons.put(self.base, "T", "backup photos", "x", "you")["id"]
+        for _ in range(4):
+            lessons.count(self.base, [id_], True)
+        self.assertTrue(lessons.view(self.base)[0]["weak"])
+        lessons.change(self.base, id_, on=False)
+        self.assertEqual(lessons.under(self.base, "backup my photos")[1], [])
+        self.assertIn("backup", lessons.tool(self.base, {"op": "list"}))
+        lessons.tool(self.base, {"op": "drop", "id": id_})
+        self.assertEqual(lessons.rows(self.base), [])
+
+    def test_the_second_look(self):
+        bad = [{"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "run_command", "arguments": "{}"}}]}] + [{"role": "tool", "content": "error: no such option"}] * 3
+        said = {"learn": True, "topic": "The option of x", "when": "use tool x", "text": "It is --y."}
+        ask = mock.Mock(return_value={"text": json.dumps(said)})
+        self.assertEqual(lessons.look_back(self.base, 1, "job", bad[:2], "ask", ask=ask), {})      # too little went wrong
+        self.assertEqual(lessons.look_back(self.base, 1, "job", bad, "off", ask=ask), {})
+        ask.assert_not_called()
+        self.assertTrue(lessons.look_back(self.base, 1, "job", bad, "ask", ask=ask)["waits"])
+        self.assertEqual(lessons.look_back(self.base, 1, "job", bad, "ask", ask=ask), {})          # the same is not proposed twice
+        self.assertEqual(lessons.under(self.base, "use the tool x"), ("", []))                    # it waits for his Keep
+        lessons.change(self.base, lessons.rows(self.base)[0]["id"], keep=True)
+        self.assertIn("--y", lessons.under(self.base, "use the tool x")[0])
+        ask.return_value = {"text": json.dumps({"learn": False, "topic": "", "when": "", "text": ""})}
+        self.assertEqual(lessons.look_back(self.base, 1, "job", bad, "on", ask=ask), {})
+        self.assertIn("error: no such option", lessons._story("job", bad))
+
+
+class Server:
+    def __init__(self):
+        self.now = {"state": "ready", "key": "a::Q4", "label": "A"}
+
+    def status(self):
+        return dict(self.now)
+
+
+class Switching(Base):
+    def go(self, way="auto", role="coding", want="b::Q4", works=True, chat="c1", job="write a program that sorts files", trial=False, yes=True):
+        server, loaded = Server(), []
+
+        def load(key):
+            loaded.append(key)
+            server.now = {"state": "ready" if works or key == "a::Q4" else "error", "key": key, "label": key, "message": "no room"}
+        app = SimpleNamespace(base=self.base, server=server, find_quant=lambda k: ({"name": k[0]}, {"quant": "Q4", "key": k}) if k in ("a::Q4", "b::Q4") else None)
+        access = SimpleNamespace(opt=lambda i: {"models.switch": way}.get(i), trial=trial)
+        switcher.choose(self.base, "coding", want)
+
+        def wait(info):
+            yield {"type": "approve", **info}
+            return yes
+        clock = iter(range(0, 100000, 2))
+        with mock.patch.object(switcher.approvals, "wait", wait), mock.patch.object(switcher.time, "monotonic", lambda: next(clock)):
+            out = list(switcher.before(app, 1, access, chat, job, load, lambda *a, **k: {"text": json.dumps({"kind": role})}, lambda s: None))
+        return loaded, out, server.now["key"]
+
+    def test_when_and_when_not(self):
+        self.assertEqual(self.go()[0], ["b::Q4"])
+        loaded, out, _ = self.go("ask")
+        self.assertEqual((loaded, sum(e["type"] == "approve" for e in out)), (["b::Q4"], 1))
+        for more in ({"way": "off"}, {"way": "ask", "yes": False}, {"way": "ask", "yes": None}, {"role": "none"}, {"want": "a::Q4"}, {"want": "gone::Q4"}, {"want": "stay"}, {"want": ""}, {"chat": "timer-3"}, {"trial": True}, {"job": "hi there"}):
+            self.assertEqual(self.go(**more)[0], [], more)
+        with mock.patch.object(turns, "line", lambda: ["c1", "c2"]):
+            self.assertEqual(self.go()[0], [])
+
+    def test_it_does_not_start(self):
+        loaded, out, now = self.go(works=False)
+        self.assertEqual((loaded, now), (["b::Q4", "a::Q4"], "a::Q4"))
+        self.assertTrue(any("did not start" in str(e.get("detail")) for e in out))
+
+
+class Box(Base):
+    def access(self, **more):
+        opt = options.Options({"agent": {"box.on": True, **more}})
+        return SimpleNamespace(opt=opt, roots=[self.base], modes={"run": "on"})
+
+    def test_the_way_out(self):
+        self.assertIsNone(box.gate(self.access(), {"command": "x"}))
+        self.assertIn("internet", box.gate(self.access(), {"command": "x", "internet": True})["summary"])
+        self.assertIsNone(box.gate(self.access(**{"box.net": "yes"}), {"command": "x", "internet": True}))
+        for a in (self.access(**{"box.on": False}), ):
+            with self.assertRaises(policy.NotRun):
+                box.gate(a, {"command": "x"})
+        with self.assertRaises(policy.NotRun):
+            box.gate(self.access(**{"box.net": "no"}), {"command": "x", "internet": True})
+
+    def test_only_there_when_on_and_ready(self):
+        modes = {k: "on" for k in ("read", "change", "run", "web", "plan", "delete", "input")}
+        names = lambda opt: {s["function"]["name"] for s in agent_tools.specs(modes, opt)}
+        with mock.patch.object(box, "ready", lambda opt, **k: {"linux": "", "windows": "no", "tool": "docker"}):
+            self.assertIn("box", names(self.access().opt))
+            self.assertNotIn("box", names(options.Options({})))
+        with mock.patch.object(box, "ready", lambda opt, **k: {"linux": "no", "windows": "no", "tool": ""}):
+            self.assertNotIn("box", names(self.access().opt))
+        self.assertNotIn("lesson", names(options.Options({"agent": {"learn.lessons": False}})))
+
+    def test_linux(self):
+        did = []
+
+        def do(args, seconds):
+            did.append(args)
+            if "sleep" in args[-1]:
+                raise subprocess.TimeoutExpired(args, seconds)
+            return 0, "ok"
+        with mock.patch.object(box, "ready", lambda opt, **k: {"linux": "", "windows": "no", "tool": "docker"}):
+            self.assertEqual(box.linux(self.base, "echo hi", False, 5, self.access().opt, do), (0, "ok"))
+            line = " ".join(did[0])
+            for part in ("--network none", "--cap-drop ALL", "--pull never", f"{self.base}:/work:ro", f"{self.base / '_box'}:/out"):
+                self.assertIn(part, line)
+            with self.assertRaisesRegex(ValueError, "Stopped after"):
+                box.linux(self.base, "sleep 9", True, 5, self.access().opt, do)
+            self.assertEqual(did[-1][:2], ["docker", "kill"])
+
+    def test_windows(self):
+        out, did, tries = self.base / "_box", [], []
+
+        def do(args, seconds):
+            did.append(args[1])
+            if args[1] == "start":
+                self.assertIn("<Networking>Disable</Networking>", args[3])
+                return 0, "Id: 12345678-1234-1234-1234-1234567890ab"
+            if args[1] == "exec":
+                tries.append(1)
+                if len(tries) > 1:                    # the first time it is not ready yet
+                    go = next(out.glob("go-*.cmd"))
+                    self.assertIn("ipconfig", go.read_text())
+                    (out / go.name.replace("go", "said").replace(".cmd", ".txt")).write_text("made it")
+                    (out / go.name.replace("go", "code").replace(".cmd", ".txt")).write_text("3 \n")
+                    (out / "result.txt").write_text("x")
+            return 0, ""
+        self.assertEqual(box.windows(self.base, "dir", False, 5, self.access().opt, do, lambda s: None), (3, "made it"))
+        self.assertEqual((did[-1], [p.name for p in out.iterdir()]), ("stop", ["result.txt"]))
+
+    def test_what_is_missing_is_said(self):
+        with mock.patch.object(box, "ready", lambda opt, **k: {"linux": "There is no Docker", "windows": "", "tool": ""}):
+            with self.assertRaisesRegex(ValueError, "system windows is ready"):
+                box.run(self.access(), {"command": "x", "system": "linux"})

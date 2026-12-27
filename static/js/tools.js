@@ -11,6 +11,7 @@ import { researchTab } from "./tools_research.js";
 import { timersTab, forgetTimers } from "./tools_timers.js";
 import { mcpTab, forgetMcp } from "./tools_mcp.js";
 import { browserTab, forgetBrowser } from "./tools_browser.js";
+import { lessonsTab, forgetLessons, boxState } from "./lessons.js";
 import { flowsTab, forgetFlows } from "./flows.js";
 import { placesBox, forgetPlaces } from "./places.js";
 import { formsTab, forgetForms } from "./formsites.js";
@@ -22,8 +23,9 @@ const PAGES = {
   rules: () => rulesTab(), send: () => sendTab(tell), copies: () => copiesTab(tell), list: () => listTab(st.data.held, (held) => { st.data.held = held; draw(); }, tell),
   voice: () => [...(voiceTop ||= voicePage(tell)), ...groups(["voice"], ["voice.model"])],
   browser: () => browserTab(draw, tell, groups(["browser"], [], false)),
+  lessons: () => lessonsTab(draw, tell, groups(["learn"], [], false)),
   forms: () => formsTab(draw, tell, groups(["forms"], [], false)), flows: () => flowsTab(draw, tell), programs: () => programsTab(draw, tell, groups(["input"])),
-  tools: () => toolsTab(), web: () => [...placesBox(draw, tell), ...groups(["web"], ["web.tavily", "web.brave", ...RESEARCH])], research: () => [...[researchTab(draw, tell, () => {})].flat(), head("How research is done", ""), ...groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !RESEARCH.includes(id)), false)], run: () => groups(["run"]),
+  tools: () => toolsTab(), web: () => [...placesBox(draw, tell), ...groups(["web"], ["web.tavily", "web.brave", ...RESEARCH])], research: () => [...[researchTab(draw, tell, () => {})].flat(), head("How research is done", ""), ...groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !RESEARCH.includes(id)), false)], run: () => [...groups(["run", "box"]), boxState(draw)],
   timers: () => timersTab(draw, tell), mcp: () => [...[mcpTab(draw, tell, pills)].flat(), ...groups(["mcp"])], projects: () => projectTab(tell),
   plans: () => groups(["plan"]), bench: () => benchTab(draw, tell), find: () => found(find),
 };
@@ -36,7 +38,7 @@ const again = async () => { await load(); draw(); };
 export async function onShow(_state, sub) {
   onDraw(draw);                                       // General and Keys draw themselves with the same settings: the page that is open gets the word
   if (sub && sub !== tab) { tab = sub; st.said = ""; document.querySelector("#view-tools").scrollTop = 0; }
-  voiceTop = null; forgetPrograms(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetBrowser();
+  voiceTop = null; forgetPrograms(); forgetLessons(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetBrowser();
   if (!st.data) st.said = "Loading\u2026";
   draw();                                             // what was there last time stands there at once
   await again();
@@ -55,7 +57,7 @@ function toolsTab() {
   const clear = (label, ask, body) => h("button", { type: "button", class: "link", onclick: () => confirm(ask) && drop(body) }, label);
   const own = st.data.tools.filter((t) => t.kind !== "built in");
   return [h("p", { class: "muted small" }, "Off = not in the prompt at all. A card holds what is known about a tool: rules, corrections, settings. Open it to see every version and go back to an older one."),
-    ...groups(["learn"], [], false), head("Extra help", ""), h("div", { class: "perm-card" },
+ head("Extra help", ""), h("div", { class: "perm-card" },
       row("Coding help", "Instructions for code work, plus the tool called code (below). Auto: the tool is there, the instructions only come along when the work is code. Off: both are off.", pills([["auto", "Auto"], ["on", "Always"], ["off", "Off"]], st.old.coding_help, (v) => saveOld({ coding_help: v }))),
       row("Run the tests after changes", "Only where a project already has Python tests: runs them before and after the model changes code, and what it broke it has to fix. It makes no tests itself.", pills([[true, "On"], [false, "Off"]], st.old.check_edits, (v) => saveOld({ check_edits: v })))),
     head(`What it learned (${st.data.learned.length})`, st.data.learned.length ? clear("Forget all", "Forget everything it learned from wrong commands?", { op: "forget_learned" }) : ""), h("div", { class: "perm-card" }, learnedRows(st.data.learned, draw, again, tell), st.data.programs.length ? programList(st.data.programs, again) : ""),

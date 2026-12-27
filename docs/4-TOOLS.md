@@ -74,3 +74,9 @@ Tests with the real model: see 10.
 
 ## Where it searches (page Tools, Web search; 0.7.0)
 `core/search_chain.py`: the places one after the other until one answers, those that fail rest. He sets the order, switches places off and adds his own (a SearXNG, or any search page with {q}): `config/search_sources.json`.
+
+## The closed box (0.8.0, his letter I; OFF until he switches it on: page Tools, Commands)
+`core/box.py`, tool "box", only in the prompt when it is on and the PC has Docker/Podman or Windows Sandbox (`wsb`, Windows 11 24H2 Pro). A fresh system each time. The project's folder only to read, results in PROJECT/_box, no internet (No / Ask me / Yes). The app installs and downloads nothing: the page says what is missing. Tried with real Docker on Linux (no writing outside, no network, nothing left behind). NOT tried: Windows Sandbox; `wsb start` may open a window. As a second lock the box refuses when it finds a network although it should have none.
+
+## Lessons (0.8.0, his letter H; page Chat, Lessons)
+`core/lessons.py`, tool "lesson", `config/lessons.json`. "Learn this" writes one at once. After a job with three or more failed steps the local model looks back once in the background (it gives way when he writes); "Ask me" is usual: it waits for his Keep. One topic each, 700 characters, the same topic replaces the old text, goes along only when the words of the job fit, three at once. Counted; what does not help is offered for removal. Two switches turn all of it off.

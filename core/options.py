@@ -104,6 +104,12 @@ GROUPS = [
         _t("run.env", "Values every command gets", "One per line: NAME=value (\"environment variables\"). Some programs read their settings from there. Empty is fine.", "", True),
         _t("run.path", "Extra program folders", "One folder per line. Programs in them are found by their name alone, as if they were installed (\"PATH\").", "", True, ("folder",)),
     ]),
+    ("box", "Closed box", [
+        _b("box.on", "Run risky things in a closed box", "The model gets a tool \"box\": a command runs in a fresh Linux (Docker) or a fresh Windows (Windows Sandbox) that is thrown away afterwards. It can read the project's folder and change nothing in it; what it makes lies in the folder _box. Everything else runs as before.", False),
+        _c("box.net", "Internet inside the box", "Without internet nothing it reads can leave your PC. With it, a program in the box could send away what is in the project's folder.", "ask", ("no", "No"), ("ask", "Ask me"), ("yes", "Yes")),
+        _n("box.gb", "Memory for the box", "At most this much. Windows Sandbox needs at least 4.", 4, 1, 64, "GB"),
+        _t("box.image", "Linux image", "What Docker starts. It has to be on this PC already, the app downloads nothing by itself.", "python:3.12-slim"),
+    ]),
     ("input", "Using programs with a window", [
         _c("input.way", "How it works in other programs", "What counts when you say nothing about it. In a message you can always say \"with the mouse and keyboard\", \"like a human\" or \"without the mouse\"; that counts for the chat. "
            "The fastest: buttons are pressed and boxes filled through Windows itself, the mouse only where that does not work. Like a human: slow enough to watch along, and for old programs that can not keep up.", "any",
@@ -162,6 +168,9 @@ GROUPS = [
     ("send", "Do not send", [
         _t("send.rules", "Do not send this sort of thing", "One line each, in your own words: \"do not say what the project is about\", \"nothing about money or my family\". Before a text goes to an outside model, your own model reads it against these lines. Does it break one, it is reworded or you see it first, with the words in question.", "", True),
     ]),
+    ("models", "Changing the model", [
+        _c("models.switch", "Take the best model for the job", "At the start of a job the loaded model says what kind of work it is. Did another one do better there in the tests below, or did you choose one: it is loaded, which takes about a minute. Never in the middle of a job, never while another chat works, not in timed jobs. New: not tried much yet.", "off", ("off", "Off"), ("ask", "Ask me"), ("auto", "By itself")),
+    ]),
     ("app", "Without the window", [
         _b("app.tray", "Icon by the clock", "The app goes on when you close its window: timed jobs, long work, talking to its page from the browser. A click on the icon opens the window again, a right click has Quit. Off: closing the window ends the app and unloads the model.", False),
     ]),
@@ -186,6 +195,8 @@ GROUPS = [
     ("learn", "Learning from mistakes", [
         _b("learn.on", "Learn from wrong commands", "When a command was wrong and the app found the form that works, it writes that down with the program and knows it the next time. It costs no time: the model is not asked. "
            "First it counts in this project, and everywhere once it helped in a second one. See, correct or remove it on the tab Tools, under What it learned. Off: nothing new is written down, what it knows is still used.", True),
+        _b("learn.lessons", "Lessons in words", "Say \"learn this\" or \"remember that mistake\", and the model writes one short lesson: what went wrong, what works, and in which jobs it counts. It goes along only when your message is about such a job, at most three at once. Off: none is written and none goes along.", True),
+        _c("learn.look_back", "Look back after a job", "When three or more steps of a job went wrong, your model looks at it once more afterwards and may write one lesson. It takes about half a minute and stops as soon as you write. Ask: it waits on this page until you press Keep.", "ask", ("off", "Off"), ("ask", "Ask me"), ("on", "Keep it at once")),
     ]),
 ]
 SETTINGS = {s["id"]: s for _g, _t2, items in GROUPS for s in items}

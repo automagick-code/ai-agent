@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 
-from core import agent_web, appdb, flows, notes, options, planner, projects, search_chain
+from core import agent_web, appdb, box, flows, lessons, notes, options, planner, projects, search_chain
 
 SHAPE = {"type": "object", "additionalProperties": False, "required": ["notes"], "properties": {"notes": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["id", "say", "why"], "properties": {
     "id": {"type": "integer"}, "say": {"type": "string", "enum": ["keep", "look", "drop"]}, "why": {"type": "string"}}}}}}
@@ -55,6 +55,27 @@ def check_notes(app, req):
     return {"notes": [x for x in json.loads(got["text"])["notes"] if x["id"] in ids]}
 
 
+def lessons_get(app, req):
+    return {"rows": lessons.view(app.base)}
+
+
+def lessons_post(app, req):
+    """{put: {id, topic, when, text}}, {id, keep: true}, {id, on} or {id, drop: true}"""
+    b = req["body"]
+    if isinstance(b.get("put"), dict):
+        p = b["put"]
+        lessons.put(app.base, p.get("topic"), p.get("when"), p.get("text"), "you", id_=int(p.get("id") or 0) or None)
+    else:
+        lessons.change(app.base, int(b.get("id") or 0), **{k: b[k] for k in ("keep", "on", "drop") if k in b})
+    return lessons_get(app, req)
+
+
+def box_get(app, req):
+    opt = options.Options(app.settings.load())
+    now = box.ready(opt, fresh=req["query"].get("fresh") == "1")
+    return {"linux": now["linux"], "windows": now["windows"]}
+
+
 def project_drop(app, req):
     """Off the list; its folder and its chats stay."""
     appdb.open_db(app.base)
@@ -65,5 +86,6 @@ def project_drop(app, req):
     return {"said": f"{p['name']} is off the list. Its folder was not touched."}
 
 
-ROUTES = {("GET", "/api/flows"): flows_get, ("POST", "/api/flows"): flows_post, ("GET", "/api/search-places"): places_get, ("POST", "/api/search-places"): places_post,
+ROUTES = {("GET", "/api/lessons"): lessons_get, ("POST", "/api/lessons"): lessons_post, ("GET", "/api/box"): box_get,
+          ("GET", "/api/flows"): flows_get, ("POST", "/api/flows"): flows_post, ("GET", "/api/search-places"): places_get, ("POST", "/api/search-places"): places_post,
           ("POST", "/api/notes/check"): check_notes, ("POST", "/api/projects/drop"): project_drop}

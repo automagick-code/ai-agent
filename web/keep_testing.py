@@ -28,7 +28,7 @@ def rounds() -> list[tuple[str, str]]:
     out = []
     for n, job in enumerate(jobs):                    # one long job after every second talk
         out += talks[n * 2:n * 2 + 2] + [job]
-    return out + talks[len(jobs) * 2:] + [("guard", "all"), ("leaves", "all"), ("spoken", "all")]
+    return out + talks[len(jobs) * 2:] + [("guard", "all"), ("leaves", "all"), ("spoken", "all"), ("learning", "all")]
 
 
 def on(app) -> bool:

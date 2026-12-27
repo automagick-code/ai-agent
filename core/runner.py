@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from . import agent_tools, asked, browse, cards, errors, guard, hands, important, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, toolbox, undo, watch
+from . import agent_tools, asked, box, browse, cards, errors, guard, hands, important, lessons, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, toolbox, undo, watch
 from .policy import NotRun
 
 _ran: dict[str, dict] = {}           # chat -> command -> what happened then
@@ -129,6 +129,10 @@ class Runner:
             return browse.run(self.access, args)
         if name == "timer":
             return timers.tool(self.base, args, self.access.chat_id, self.folder())
+        if name == "lesson":
+            return lessons.tool(self.base, args)
+        if name == "box":
+            return box.run(self.access, args)
         if name == "setting":
             return settings_tool.run(self.access, args)
         if name == "note":
@@ -295,7 +299,7 @@ class Runner:
     # ---------- after ----------
     def after(self, name: str, args: dict, ok: bool, result: str, fault: bool) -> str:
         """Writes the call down. Returns what the model should know about that, mostly nothing."""
-        if name in ("note", "timer", "ask_for_help", "tool", "roadmap", "setting") or str(result).startswith("NOT RUN"):
+        if name in ("note", "timer", "ask_for_help", "tool", "roadmap", "setting", "lesson") or str(result).startswith("NOT RUN"):
             notes, self.notes = self.notes, []
             return "\n".join(notes)
         try:
