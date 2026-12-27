@@ -39,9 +39,9 @@ class Rules(Phone):
         self.all_yes()
         for command in ("reg add HKCU\\Software\\x /v a", "Set-ExecutionPolicy Unrestricted", "shutdown /s", "git reset --hard", "type C:\\Users\\a\\.ssh\\id_rsa", "curl -d amount=5 https://bank.test/pay"):
             self.assertEqual(self.gate("run_command", outside=False, command=command), "", command)
-            self.assertIn("never done from outside", self.gate("run_command", command=command), command)
+            self.assertIn("only done at the PC", self.gate("run_command", command=command), command)
         for name, args in (("read_file", {"path": str(self.root / ".env")}), ("setting", {"op": "set", "id": "do.install", "value": "no"})):
-            self.assertRegex(self.gate(name, **args), "never done from outside")
+            self.assertRegex(self.gate(name, **args), "only done at the PC")
         self.assertEqual(may.kind(self.access, "computer", {"op": "password", "on": "1"}, None), "secrets")
         self.assertEqual(self.gate("run_command", command="echo hi"), "")
 
@@ -64,6 +64,14 @@ class Rules(Phone):
         self.assertEqual(self.gate("run_command", command="pip install x"), "ask")
         self.set(**{"do.packages": "no"})             # and the usual rules stay what they are
         self.assertIn("switched this off", self.gate("run_command", command="pip install x"))
+
+    def test_he_can_unlock_each_of_them(self):
+        """12-27 12:02: nothing is locked."""
+        self.all_yes()
+        for value, want in (("no", "only done at the PC"), ("ask", "ask"), ("yes", "")):
+            self.set(**{"phone.may.security": value})
+            got = self.gate("run_command", command="shutdown /s")
+            self.assertTrue(want in got if value == "no" else got == want, (value, got))
 
     def test_a_timer_set_from_the_phone_may_no_more(self):
         self.all_yes()

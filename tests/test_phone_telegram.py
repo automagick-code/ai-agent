@@ -95,7 +95,7 @@ class Talk(OnTelegram):
         self.assertFalse((self.root / "two.txt").exists())
         told = [m["content"] for m in self.model.seen[-1]["messages"] if m["role"] == "tool"]
         self.assertIn("not to be answered from the phone", told[2])
-        self.assertIn("never done from outside", told[3])
+        self.assertIn("only done at the PC", told[3])
         self.press(yes["callback_data"])              # the old button once more
         self.came("not waiting any more")
 

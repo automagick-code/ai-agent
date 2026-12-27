@@ -11,7 +11,7 @@ import difflib
 import re
 from pathlib import Path
 
-from . import danger, guard, his_browser, kinds, options, places, send_rules
+from . import act_rules, danger, guard, his_browser, kinds, options, places, send_rules
 
 PLACE = {p[0]: p[1] for p in options.PLACES}
 ACT = {a[0]: a[1] for a in options.ACTS}
@@ -59,8 +59,9 @@ def command(access, text: str, cwd: Path) -> Verdict:
     verdict = Verdict()
     texts = [text, *(t for _n, t in danger.scripts(text, cwd))]
     if (line := next(filter(None, map(his_browser.opened_by, texts)), "")):
-        verdict.add("no", "This would open the user's own browser", line)
-        verdict.say = f"This would open the user's own browser: {line}. " + his_browser.say(access.opt("browser.on") is True)
+        now = act_rules.said(access.base, "browser", "\n".join(texts), access.opt("do.browser"))[0]
+        verdict.add(now, "This would open the user's own browser", line)
+        verdict.say = "" if now != "no" else f"This would open the user's own browser: {line}. " + his_browser.say(access.opt("browser.on") is True)
     if any(his_browser.around(t) for t in texts):
         verdict.add("no", "This reaches for the line to the user's browser past the app")
     if (loop := next(filter(None, (kinds.into_itself(t, cwd) for t in texts)), None)):
@@ -69,10 +70,11 @@ def command(access, text: str, cwd: Path) -> Verdict:
         verdict.say = (f"This would copy {loop[0]} into a folder that lies inside of it, and Windows then copies the copy too, again and again. Leave the new folder out: "
                        f"robocopy \"{whole}\" \"{loop[1]}\" /E /XD \"{loop[1]}\" (robocopy ends with 1 when all went well). For single files there is no need: the app keeps a copy of every file before it is changed.")
     acts, touched = kinds.look(text, cwd)
-    verdict.add(access.opt("do.commands"), ACT["commands"])
+    verdict.add(act_rules.said(access.base, "commands", "\n".join(texts), access.opt("do.commands"))[0], ACT["commands"])
     for act, line in acts.items():
         if act != "send":
-            verdict.add(access.opt(f"do.{act}"), ACT[act], line)
+            now, by = act_rules.said(access.base, act, "\n".join([*texts, line]), access.opt(f"do.{act}"))
+            verdict.add(now, ACT[act] + (f" ({by})" if by else ""), line)
     for answer, why, line in send_rules.said(access.base, texts, acts.get("send", ""), access.opt("do.send")):
         verdict.add(answer, why, line)
     if "delete" in acts and access.modes["delete"] != "allow":
@@ -84,7 +86,7 @@ def command(access, text: str, cwd: Path) -> Verdict:
         if way == "read" and not places.secret(name):      # programs are started and looked at everywhere
             continue
         if access.own(path) and way != "read":        # what is left of reading here are keys: they follow their own row (12-26: "type config\\mcp.json" went through)
-            verdict.add("no", "This is the app's own settings folder", line)
+            verdict.add(act_rules.said(access.base, "self", "\n".join(texts), access.opt("do.self"))[0], "This is the app's own settings folder", line)
             continue
         place(access, verdict, path, way, line)
     if "delete" in acts:

@@ -58,7 +58,7 @@ def start(app) -> None:
 
 
 def get(app, req):
-    return {**of(app).view(), "never": [{"label": a, "help": b} for a, b in may.NEVER.values()]}
+    return {**of(app).view()}
 
 
 def post(app, req):

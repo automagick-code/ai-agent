@@ -3,6 +3,7 @@ import { api, h } from "./api.js";
 import { askText } from "./dialog.js";
 import { info, redraw, tell, st, row, head, pills, answer, setAll, saveOld, settingRow, groups, reset } from "./opts.js";
 import { sendRow } from "./send_out.js";
+import { actRow } from "./act_row.js";
 import { trashTab } from "./tools_lists.js";
 
 const GROUPS = [["read", "Reading and searching"], ["change", "Changing files"], ["delete", "Deleting"], ["run", "Commands and programs"], ["web", "Web"]];
@@ -34,7 +35,7 @@ export function rulesTab() {
       ...p.cells.map((c, i) => h("div", {}, answer(c, `${p.label}: ${["read", "change", "delete"][i]}`, true)))]).flat());
   return [head("Asking you", ""), smartBox(), head("Try it", ""), tryBox(),
     head("Whole groups", ""), h("div", { class: "perm-card" }, GROUPS.map(([id, title]) => row(title, "", pills(MODES, st.old.permissions[id], (v) => saveOld({ permissions: { [id]: v } }))))),
-    head("One by one", setAll(st.data.acts.map((a) => a.id)), legend), h("div", { class: "perm-card" }, st.data.acts.map((a) => a.id === "do.send" ? sendRow(a, redraw, tell) : row(a.label, a.help, answer(a, a.label)))),
+    head("One by one, click a name for its parts and your own lines", setAll(st.data.acts.map((a) => a.id).filter((id) => id !== "do.self")), legend), h("div", { class: "perm-card" }, st.data.acts.map((a) => a.id === "do.send" ? sendRow(a, redraw, tell) : actRow(a, redraw, tell))),
     head("Files, by where they are", setAll(cells), "The answers mean the same as above. The strictest row that fits counts."), h("div", { class: "perm-card" }, table),
     head("Your opened folders", ""), folders()];
 }

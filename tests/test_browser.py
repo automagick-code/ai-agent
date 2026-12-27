@@ -393,7 +393,7 @@ class Page(Folder):
 
     def test_his_page(self):
         got = self.call({"rule": {"name": "https://www.good.test/x", "what": "login"}})
-        self.assertEqual(got["rules"], [{"name": "good.test", "what": "login"}])
+        self.assertEqual(got["rules"], [{"name": "good.test", "what": "login", "own": {}}])
         self.assertFalse(got["there"])
         self.assertEqual(self.call({"rule": {"name": "good.test", "what": ""}})["rules"], [])
         self.assertEqual(set(browser_yes._back(self.base)), {"good.test", "login good.test"})

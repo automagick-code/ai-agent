@@ -24,6 +24,8 @@ ACTS = [
     ("stop", "Stop programs it did not start", "taskkill, Stop-Process. Programs it started itself are always fine.", "think"),
     ("power", "Shut down, format, partition", "Cannot be undone.", "no"),
     ("live", "Open programs with a window", "Starting a program that shows a window.", "yes"),
+    ("browser", "Open your browser with a command", "A command or script that opens a website or a page in the browser you use. The tool browser does not need this.", "no"),
+    ("self", "Change this app's own settings files", "Its folder config, by a command. With Yes your model can change its own permissions and everything on these pages. Better: tell it in the chat, then you get a question with old and new.", "no"),
 ]
 
 # ---------- files, by where they are ----------
@@ -77,6 +79,7 @@ GROUPS = [
             ("pay", "Pay, buy, order", "Ask: a box each time. Smart permissions: when you clearly said so in the chat no box comes, else the box (needs the switch Smart permissions on the page Permissions). Allow: it just does it. Never: it is told no.", "ask"),
             ("post", "Send, post, fill in and send off", "Messages, comments, forms.", "words"), ("account", "Make or close an account", "The password is made up and kept by the app (page Passwords), or you type your own.", "words"),
             ("terms", "Accept terms", "Terms of use, privacy. Cookies have a row of their own.", "words"), ("delete", "Delete, cancel, unsubscribe", "On a website.", "words"), ("confirm", "Confirm, and unclear buttons", "Also a small window of the page that asks \"Are you sure?\".", "words"))),
+        _c("browser.tabs", "Its tabs when a job is done", "The tabs in the green group \"Agent\". A tab of your own is never closed. It stays open while it waits for you.", "keep", ("close", "Close them"), ("keep", "Leave them open")),
         _c("browser.cookies", "Cookies", "The box many websites show. Only necessary: it presses \"reject\" or \"only necessary\", or opens the settings there and switches off what is optional; where a page offers no choice, it accepts.", "reject",
            ("never", "Never"), ("reject", "Only necessary"), ("ask", "Ask"), ("yes", "Accept all")),
         _t("browser.rules", "Your own rules for websites", "One line each, in your own words: \"accept terms of use, but no newsletters\", \"never tick a box for marketing\". The model reads them with every page. They tell it what to do; the rows above are what the app holds it to.", "", True),
@@ -218,6 +221,10 @@ GROUPS = [
             ("programs", "Mouse and keyboard", "You can not see the screen from outside.", "no"),
             ("send", "Send something out", "Git push, posts, uploads, mails to others, asking an outside model.", "no"),
             ("install", "Install or remove", "Programs and code libraries.", "no"))),
+        *(_c(f"phone.may.{id_}", label, help_, "no", ("no", "Only at the PC"), ("ask", "Ask on the phone"), ("yes", "As at the PC")) for id_, label, help_ in (
+            ("money", "Money", "Pay, buy, order, subscribe. Careful: whoever holds your phone or gets into your mail could do it too. \"As at the PC\": what needs no question there needs none here, such as a website with a limit of yours."),
+            ("secrets", "Passwords and keys", "Reading, typing or making them, and signing in somewhere."), ("security", "Security and Windows itself", "Settings of this app, permissions, firewall, registry, administrator, shutting down."),
+            ("final", "Delete without a copy", "Also throwing away saved work in git."))),
     ]),
     ("notice", "Messages", [
         _b("notice.on", "Windows notifications", "A small Windows message when a reply took longer than a minute, or when it waits for Allow, and you are looking at something else.", True),

@@ -1,6 +1,6 @@
 """WHAT MAY BE ANSWERED FROM OUTSIDE. The rules of the page Permissions count as always, and nothing here ever loosens one. This comes on top, while a chat works for a message from his phone:
 - what needs his yes is asked on the phone only for the kinds he set to that (options phone.may.*), the rest goes on his list at the PC;
-- NEVER: money, passwords, security settings, deleting without a copy. Not from outside, not with a yes, not even where a switch says Allow. For who holds his phone, or gets into his mail, must not get that far.
+- NEVER: money, passwords, security settings, deleting without a copy: as it comes not from outside, not even where a switch at the PC says Allow, for whoever holds his phone or gets into his mail must not get that far. He can change each of them (phone.may.money ...).
 core/runner.py asks look() behind its own gate; web/api_phone.py marks the chats."""
 from __future__ import annotations
 
@@ -98,8 +98,14 @@ def look(access, name: str, args: dict, question: dict | None) -> dict | None:
     if not outside(access.chat_id):
         return question
     what = kind(access, name, args, question)
+    allowed = access.opt(f"phone.may.{what}")
+    if what in NEVER and allowed != "no":             # his own choice on the page Trusted connections (12-27: nothing is locked)
+        if allowed == "yes" and question is None:
+            return None
+        question = question or {"summary": f"Wants to: {NEVER[what][0].lower()} ({name})", "detail": str(args.get("command") or args)[:1500]}
+        return {**question, "reach": what, "wait": int(access.opt("phone.wait")) * 60}
     if what in NEVER:
-        raise NotRun(_not(f"{NEVER[what][0]}: this is never done from outside, also not with the user's yes", question))
+        raise NotRun(_not(f"{NEVER[what][0]}: the user has set that this is only done at the PC", question))
     if question is None:
         return None
     if access.opt(f"phone.may.{what}") != "ask":

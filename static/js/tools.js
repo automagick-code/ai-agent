@@ -6,6 +6,7 @@ import { rulesTab, copiesTab } from "./perms.js";
 import { toolPage, toolSwitch, forgetTool, RESEARCH, DOORS } from "./tool_page.js";
 import { forgetFlowUse, needFlows } from "./flow_pick.js";
 import { forgetSend } from "./send_out.js";
+import { forgetActs } from "./act_row.js";
 import { addForm } from "./tools_card.js";
 import { learnedRows, programList } from "./tools_learned.js";
 import { listTab, projectTab } from "./tools_lists.js";
@@ -28,7 +29,7 @@ import { forgetVideos } from "./videos.js";
 const PAGES = {
   rules: () => rulesTab(), copies: () => copiesTab(tell), list: () => listTab(st.data.held, (held) => { st.data.held = held; draw(); }, tell),
   voice: () => [...(voiceTop ||= voicePage(tell)), ...groups(["voice"], ["voice.model", "voice.file"])],
-  browser: () => [...browserTab(draw, tell, groups(["browser"], [], false)), head("Forms", "", "What the model fills into forms on websites, and what is remembered for that."), ...formsTab(draw, tell, groups(["forms"], [], false))],
+  browser: () => [...browserTab(draw, tell), head("Forms", "", "What the model fills into forms on websites, and what is remembered for that."), ...formsTab(draw, tell, groups(["forms"], [], false))],
   flows: () => flowsTab(draw, tell), programs: () => programsTab(draw, tell, groups(["input", "typist"])),
   tools: () => (at === MCP ? mcpPage() : opened() ? toolPage(opened(), { draw, tell, again, open: openIt, back: () => openIt(""), remove: opened().kind === "built in" ? null : removeIt }) : toolsTab()),
   research: () => [...[researchTab(draw, tell)].flat(), head("Settings", ""), ...groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !RESEARCH.includes(id)), false)],
@@ -53,7 +54,7 @@ export async function onShow(_state, sub) {
   onDraw(draw);                                       // General and Keys draw themselves with the same settings: the page that is open gets the word
   if (sub === "tools") { at = ""; forgetTool(); }
   if (sub && sub !== tab) { tab = sub; st.said = ""; document.querySelector("#view-tools").scrollTop = 0; }
-  voiceTop = null; forgetPhone(); forgetPrograms(); forgetLessons(); forgetFlowUse(); forgetSend(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetRoadmaps(); forgetBrowser(); forgetVideos();
+  voiceTop = null; forgetPhone(); forgetPrograms(); forgetLessons(); forgetFlowUse(); forgetSend(); forgetActs(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetRoadmaps(); forgetBrowser(); forgetVideos();
   if (!st.data) st.said = "Loading\u2026";
   draw();                                             // what was there last time stands there at once
   await again();

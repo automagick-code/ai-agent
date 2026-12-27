@@ -120,3 +120,12 @@ Tried with a real ffmpeg 6.1 on Linux and made-up videos. NOT tried: Windows, th
 
 ## One place for a tool (0.16.0, his word 12-27 11:52)
 `static/js/tool_page.js`: a click on the name opens the tool's own page: its switch, its settings (SETTINGS), his words, its cards. A tool with a page of its own elsewhere has a button that goes there (ELSEWHERE). A tool that is only there while a setting is on has ONE switch, which moves both (MASTER). The pages Commands, Web search and MCP servers are gone from the menu; who is asked for help moved from Chat, Roles to ask_for_help. `mcp.on` = one switch for all MCP servers. A new tool with settings = one line there. NOTHING is set in two places.
+
+## Nothing is locked (0.18.0, his words 12-27 11:52, 12:02, 14:00)
+Careful as it comes, but every answer is his, for good, for one thing, or one time.
+- **Permissions, one by one**: each row opens (`core/act_rules.py`, `static/js/act_row.js`, `config/act_rules.json`): parts with an answer of their own (install / uninstall ...) and lines of his (words in the command, answer, how often, until). His line counts in place of the row, also when it allows more. "Send out" keeps `send_rules.py`. New rows for what was a fixed no: "Open your browser with a command" (`do.browser`), "Change this app's own settings files" (`do.self`, left out of "Set all to").
+- **Websites** (`core/site_own.py`, `static/js/tools_browser.js`, `config/site_own.json`): one list, "All websites" on top; each website opens and can have its own answer for everything, and words of its own. Paying has "Allow up to an amount": amount, words, how often, until. The app reads the price from the page (`cost`: the highest total, else the highest price beside the button); not readable = he is asked. The page is written by strangers: a page that shows a low total and charges more is not caught.
+- **From the phone** (`core/reach/may.py`): money, passwords, security, deleting without a copy: Only at the PC (usual), Ask on the phone, As at the PC.
+- **Its tabs** (`browser.tabs`): close or leave them when a job is done; a test always closes them; they stay when it has asked him something.
+- Still fixed, on purpose: reaching for the extension's key past the app, checks whether a human is there, typing a bank card number, passwords the model would see, and a folder copied into itself.
+NOT tried: a real shop.

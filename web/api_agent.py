@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, cards, chat, chat_folder, checks, contacts, context_budget, flows, guard, hands, home, lastsent, learn_program, lessons, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, role_cards, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack_chat, steer, switcher, tool_words,
+from core import (agent_loop, agent_tools, appdb, approvals, asked, browse, cards, chat, chat_folder, checks, contacts, context_budget, flows, guard, hands, home, lastsent, learn_program, lessons, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, role_cards, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack_chat, steer, switcher, tool_words,
                   talking, thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun
@@ -157,6 +157,8 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
                 yield {"type": "content", "text": more}
         finally:
             thought.flush()
+            if browse._key(access) in browse._tabs and (access.trial or access.opt("browser.tabs") == "close") and not stack.asks_him(said):      # he may still need the page when he is asked something
+                browse.done(access)
             steer.close(chat_id, inbox)
             fit.close()
             if project.id is not None:

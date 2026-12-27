@@ -88,3 +88,14 @@ There: map, callers, impact, live trace (`core/code`), valid-code check after ea
 2. Unknown names by plain code after an edit: cheap, but small. Of the failed runs 3 were NameErrors, 6 TypeErrors, 4 broken syntax.
 3. Language server or type checker: a program to install, and these faults hardly come up here. Fill in the middle: for typing in an editor; our model changes whole places. Neither first.
 4. The `code` tool in the long jobs, with and without, before anything is added to it.
+
+### What confused it, before and after (12-27, six small tests `conf_*`, way "planner", three rounds each)
+Without conf_side_question, whose third round was broken off (8 of 8 before and after). Average of a round, in brackets the three rounds.
+| | Before (11:05 to 12:36) | After (12:49 to 13:58) |
+|---|---|---|
+| Right, of 38 | 29 (27, 30, 30) | 32 (35, 32, 29) |
+| Turns | 162 (172, 183, 131) | 117 (75, 127, 150) |
+| Minutes | 26 | 19 |
+| Words of doubt | 131 (170, 168, 56) | 57 (46, 25, 99) |
+Clear only for "the file is not there" (4, 4, 2 of 7 before; 5, 5, 7 after). The third round after was no better than before: the song 2 of 6, the signs 5 of 7. So: a help, not a cure.
+Still open: the planner makes up numbers and passes them on as "Known already"; it finds files of older tests in the playground; "You stopped, but the work goes on" after it rightly waits; the pretend `ffmpeg -h` answers with a fault (the test's mistake).

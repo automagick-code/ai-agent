@@ -17,6 +17,7 @@ class Tab:
         self.hosts, self.id, self.his = hosts, id_, id_ is not None
         self.held, self.said, self.passed, self.wall, self.wants = "", [], None, "", {}
         self._url = self._doc = self.declined = self.what = ""      # what: what the box filled last asks for (name, e-mail ...)
+        self.within = False                           # the payment looked at last is inside his limit (site_own.py)
         self.failed = self.fresh = False              # fresh: the app has just typed a new password there
 
     def _take(self, got: dict) -> dict:

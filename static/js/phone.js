@@ -23,7 +23,6 @@ export function phoneTab(redraw, tell, groups) {
       on.length > 1 ? row("Results of timed jobs go to", "", pills(on.map((w) => [w.id, w.title]), d.first && on.some((w) => w.id === d.first) ? d.first : on[0].id, (id) => send({ first: id }))) : "",
       d.waiting ? row("Waiting to be sent", "", h("span", { class: "muted" }, String(d.waiting))) : "") : "",
     ...groups(["phone_may"], [], true, { phone_may: "What needs no yes at the PC needs none here: the page Permissions counts as always. This table is only about the questions. \"Only at the PC\": it is not done, and the question waits on the page Waiting for you." }),
-    h("div", { class: "perm-card" }, d.never.map((n) => row(n.label, n.help, h("span", { class: "muted" }, "Never from outside")))),
     ...groups(["phone"]),
     head("Not listened to", d.strangers.length ? button("Clear", () => send({ strangers: "forget" })) : "", "Everybody who is not you gets no answer. Only who it was and how often is noted, not what they wrote."),
     h("div", { class: "perm-card" }, d.strangers.length ? d.strangers.map((s) => row(s.who, "", h("span", { class: "muted small" }, `${s.why} · ${s.n}× · ${clock(s.at)}`))) : h("div", { class: "muted small pad-y" }, "Nobody until now.")),

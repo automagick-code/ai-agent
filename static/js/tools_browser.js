@@ -1,14 +1,15 @@
-// Page "Your browser": the switch, how the extension gets into his browser, his one list of websites.
+// Page "Your browser": the switch, how the extension gets into his browser, and ONE list of websites: "All websites" on top, below it each of his, and every one opens (core/site_own.py; his word 12-27 14:00).
 import { api, h } from "./api.js";
-import { head } from "./opts.js";
+import { head, st as set, settingRow, info } from "./opts.js";
 
 let st = null, fresh = { name: "", what: "use" };
+const open = new Set();
 export const forgetBrowser = () => { st = null; };
 const WHAT = [["use", "may work there"], ["login", "may work there and sign in"], ["never", "never"]];
 
-/** settings: the rows of the switch, drawn by tools.js like every other setting. */
-export function browserTab(redraw, tell, settings) {
-  const top = [head("What it may do there", ""), ...settings];
+export function browserTab(redraw, tell) {
+  const items = set.data.groups.find((g) => g.id === "browser").items, first = ["browser.on", "browser.tabs"], usual = items.filter((x) => !first.includes(x.id));
+  const top = [head("Working in your browser", ""), h("div", { class: "perm-card" }, items.filter((x) => first.includes(x.id)).map(settingRow))];
   const load = () => api("/api/browser").then((d) => { st = d; redraw(); if (!d.there) return api("/api/browser", { connect: true }); }).catch((e) => tell(e.message, true));
   if (!st) { load(); return [...top, h("p", { class: "muted small" }, "Loading…")]; }
   const send = async (body) => { try { st = await api("/api/browser", body); if (st.said) tell(st.said); redraw(); return true; } catch (e) { tell(e.message, true); return false; } };
@@ -19,9 +20,24 @@ export function browserTab(redraw, tell, settings) {
     h("div", { class: "row" }, button("Copy the folder's name", () => navigator.clipboard.writeText(st.folder).then(() => tell("Copied.")), true), button("Look again", load)),
     h("p", { class: "muted small" }, "It works in Chrome, Edge and Brave. The browser warns that it can read websites: it only talks to this app on this PC, and the app only lets the model onto websites you said yes to. Was it connected before? Then your browser is just closed."));
   const name = h("input", { value: fresh.name, "aria-label": "Website", placeholder: "Website, such as example.com", autocomplete: "off", oninput: (e) => { fresh.name = e.target.value; } });
-  const rules = st.rules.map((r) => h("div", { class: "mem-row small" }, h("b", {}, r.name), pick(r.what, (what) => send({ rule: { name: r.name, what } }), [["", "take off the list"]])));
+  const fold = (id, title, right, body) => h("div", { class: "with-sub" }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("button", { type: "button", class: "link tool-name", "aria-expanded": String(open.has(id)), onclick: () => { if (open.has(id)) open.delete(id); else open.add(id); redraw(); } }, `${open.has(id) ? "\u25be" : "\u25b8"} ${title}`), right.note ? h("div", { class: "muted small" }, right.note) : ""), h("span", { class: "answer-wrap" }, right.control)), open.has(id) ? h("div", { class: "sub-rows" }, body()) : "");
+  const rules = st.rules.map((r) => { const n = Object.keys(r.own).length; return fold(r.name, r.name, { note: n ? `${n} thing${n > 1 ? "s" : ""} set apart from the others` : "", control: pick(r.what, (what) => send({ rule: { name: r.name, what } }), [["", "take off the list"]]) }, () => site(r, usual, send)); });
   return [...top, line,
-    head("Websites", "", "One list for the whole app. For a website that is not here it asks you in the chat; your yes puts it here."),
-    h("div", { class: "perm-card" }, rules.length ? rules : h("div", { class: "muted small" }, "Empty. You may want to put your bank here as \"never\"."),
-      h("div", { class: "row", style: "flex-wrap:wrap" }, name, pick(fresh.what, (what) => { fresh.what = what; }), button("Add", async () => { if (await send({ rule: fresh })) { fresh = { name: "", what: "use" }; redraw(); } }, true)))];
+    head("Websites", "", "One list for the whole app. For a website that is not here it asks you in the chat; your yes puts it here. Click a name: everything can be set for that website alone. What you do not set there follows \"All websites\"."),
+    h("div", { class: "perm-card" }, fold("*", "All websites", { note: "What counts where nothing else is set.", control: "" }, () => usual.map(settingRow)), rules,
+      h("div", { class: "row pad-y", style: "flex-wrap:wrap" }, name, pick(fresh.what, (what) => { fresh.what = what; }), button("Add", async () => { const n = fresh.name.trim(); if (n && await send({ rule: fresh })) { open.add(st.rules.find((x) => n.includes(x.name))?.name || n); fresh = { name: "", what: "use" }; redraw(); } }, true)))];
+}
+
+/** One website: the same rows as for all, each with "as for all websites" on top. */
+function site(r, usual, send) {
+  const put = (more) => send({ own: { name: r.name, put: more } }), kinds = usual.filter((x) => x.type === "choice" && x.id !== "browser.tabs"), own = r.own;
+  const one = (x) => { const id = x.id.slice(8), now = x.choices.find((c) => c[0] === x.value)?.[1], choices = id === "pay" ? [...x.choices.filter((c) => c[0] !== "yes"), ["limit", "Allow up to an amount"], ...x.choices.filter((c) => c[0] === "yes")] : x.choices;
+    return h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, x.label), x.help ? info(x.help) : ""), h("select", { "aria-label": `${x.label} on ${r.name}`, onchange: (e) => put({ [id]: e.target.value }) }, h("option", { value: "" }, `As for all websites (${now})`), choices.map(([v, t]) => h("option", { value: v, selected: v === own[id] }, t)))); };
+  const field = (id, label, help, more) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, label), help.length > 64 ? info(help) : h("div", { class: "muted small" }, help)), h("input", { value: own[id] ?? "", "aria-label": `${label}, ${r.name}`, autocomplete: "off", onchange: (e) => put({ [id]: e.target.value }), ...more }));
+  const note = h("textarea", { rows: 3, "aria-label": `Your own words for ${r.name}`, placeholder: "For example: always choose standard shipping, never the newsletter. Search in the section Tools first.", style: "width:100%", onchange: (e) => put({ note: e.target.value }) }); note.value = own.note || "";
+  return [...kinds.flatMap((x) => [one(x), ...(x.id === "browser.pay" && own.pay === "limit" ? [
+    field("most", "At most", "In the money the page shows. The app reads the price on the page itself, not the model. Can it not read one, or is it more: you are asked.", { type: "number", min: 0, step: "any", placeholder: "25" }),
+    field("words", "Only for", "Words of the thing; one of them has to stand on the page. Empty = anything.", { placeholder: "coffee filters, Hario V60" }),
+    field("left", "How often", "1 = one time only. Empty = no limit.", { type: "number", min: 0, placeholder: "1" }), field("until", "Until", "The last day it counts. Empty = no end.", { type: "date" })] : [])]),
+    h("div", { class: "perm-row" }, h("div", { class: "perm-text", style: "flex:1" }, h("b", {}, "Your own words for this website"), h("div", { class: "muted small" }, "The model reads them with every page there, before those for all websites."), note))];
 }

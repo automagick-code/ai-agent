@@ -1,6 +1,10 @@
 {
- "version": "0.17.0",
+ "version": "0.18.0",
  "news": [
+  "Permissions: every row opens. Its parts have answers of their own (install yes, uninstall ask), and you add lines of your own, for good, until a day, or one time.",
+  "Websites (Computer use, Browser): one list. Click a website and set everything for it alone, with words of its own. Buying: \"Allow up to an amount\", only for these words, so many times.",
+  "Trusted connections: money, passwords, security and deleting can be allowed from the phone too, when you want that.",
+  "The agent's tabs can be closed when a job is done.",
   "Roles (Chat): one page in place of Prompt, Roles and ask for help. Each role has its text, model, job flow and when it counts, and you can make your own. The Helper: what is done in each case of being stuck.",
   "Security, a group of its own: Connections (every model and key once), Trusted connections (Telegram, e-mail), Passwords.",
   "Planning shows the roadmaps too. \"What it did\" is now the job flow \"Daily summary\": add it under Timed jobs.",

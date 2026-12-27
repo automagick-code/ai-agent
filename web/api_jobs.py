@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 
-from core import agent_web, appdb, box, flows, lessons, notes, options, permissions, planner, project_drop, projects, search_chain, send_rules, tool_words, turns
+from core import act_rules, agent_web, appdb, box, flows, lessons, notes, options, permissions, planner, project_drop, projects, search_chain, send_rules, tool_words, turns
 
 SHAPE = {"type": "object", "additionalProperties": False, "required": ["notes"], "properties": {"notes": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["id", "say", "why"], "properties": {
     "id": {"type": "integer"}, "say": {"type": "string", "enum": ["keep", "look", "drop"]}, "why": {"type": "string"}}}}}}
@@ -126,12 +126,17 @@ def words(app, req):
     return {"words": tool_words.load(app.base)}
 
 
+def acts(app, req):
+    """Each permission in its parts, and his own lines (core/act_rules.py)."""
+    return act_rules.change(app.base, req["body"]) if req["body"] else act_rules.view(app.base)
+
+
 def sends(app, req):
     """What leaves this PC, kind by kind, and his own lines (core/send_rules.py)."""
     return send_rules.change(app.base, req["body"]) if req["body"] else send_rules.view(app.base)
 
 
-ROUTES = {("GET", "/api/flow-use"): flow_use, ("POST", "/api/flow-use"): flow_use, ("GET", "/api/tool-words"): words, ("POST", "/api/tool-words"): words, ("GET", "/api/send-rules"): sends, ("POST", "/api/send-rules"): sends,
+ROUTES = {("GET", "/api/flow-use"): flow_use, ("POST", "/api/flow-use"): flow_use, ("GET", "/api/tool-words"): words, ("POST", "/api/tool-words"): words, ("GET", "/api/act-rules"): acts, ("POST", "/api/act-rules"): acts, ("GET", "/api/send-rules"): sends, ("POST", "/api/send-rules"): sends,
           ("GET", "/api/lessons"): lessons_get, ("POST", "/api/lessons"): lessons_post, ("GET", "/api/box"): box_get, ("POST", "/api/box"): box_post,
           ("GET", "/api/flows"): flows_get, ("POST", "/api/flows"): flows_post, ("GET", "/api/search-places"): places_get, ("POST", "/api/search-places"): places_post,
           ("POST", "/api/notes/check"): check_notes, ("GET", "/api/projects/drop"): project_look, ("POST", "/api/projects/drop"): project_drop_}

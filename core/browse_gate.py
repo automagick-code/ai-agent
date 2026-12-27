@@ -4,7 +4,7 @@ A yes counts for one press of one button as it stood there. Nothing here goes on
 (click_rules.KINDS): the box, his words in the chat, or nothing. A new website and signing in: his words in the chat, the box, or his list under Computer use, Browser."""
 from __future__ import annotations
 
-from . import bridge, browse, browser_yes, click_rules, contacts, his_tab, job_pages, logins, my_details, site_rules
+from . import bridge, browse, browser_yes, click_rules, contacts, his_tab, job_pages, logins, my_details, site_own, site_rules
 from .policy import NotRun
 from .reach import may as reach_may
 
@@ -43,12 +43,12 @@ def _gate(access, args: dict) -> dict | None:
             words = {"kind": "site", "host": site_rules.entry(host)}
             why.append(f"work in your browser on {site_rules.entry(host)}. Your yes puts it on your list of websites")
             detail += [site_rules.odd(host)]
-        why += [] if own or op == "here" else click_rules.left(click_rules.address(url), access.opt)
+        why += [] if own or op == "here" else click_rules.left(click_rules.address(url), site_own.opt(access.base, host, access.opt))
         detail.append(job_pages.shown(url)[:500])
         tab = None
     else:
         tab, n = browse.tab_of(access), browse.number(args)
-        tab.passed = None
+        tab.passed, tab.within = None, False
         host, d = browse.here(access, tab), tab.describe(n)
         own = host == browse.OWN
         key = d["key"]
@@ -57,16 +57,24 @@ def _gate(access, args: dict) -> dict | None:
         if op == "click" and not own:                 # its own page: it may try out every button
             if (no := click_rules.forbidden(d)):
                 raise NotRun(no)
+            opt = site_own.opt(access.base, host, access.opt)      # what he set for this one website
             r = click_rules.reasons(d) + ([f"the page asks: {tab.wants[key]}"] if key in tab.wants else [])
-            if (no := click_rules.no_to(d, r, access.opt)):
+            if (no := click_rules.no_to(d, r, opt)):
                 raise NotRun(no)
             if contacts.sends(access.chat_id, host, d, r):      # the very text he said yes to, to that contact
                 contacts.sent(access.chat_id)
                 r = []
-            deed, r, deeds = bool(r), r if out else click_rules.left(r, access.opt), list(map(click_rules.kind, r))
-            if r and all(access.opt("browser." + click_rules.kind(x)) == "words" for x in r):
+            deeds, limit = list(map(click_rules.kind, r)), ""
+            if "pay" in deeds and opt("browser.pay") == "limit":      # up to an amount he set for this website: the app reads the price itself
+                limit = site_own.why_not(access.base, host, d, str((tab.run("read") or {}).get("text") or ""))
+                tab.within = not limit
+            inside = "pay" in deeds and opt("browser.pay") == "limit" and not limit
+            deed, r = bool(r), r if out else [x for x in click_rules.left(r, opt) if not (inside and click_rules.kind(x) == "pay")]
+            if r and all(opt("browser." + click_rules.kind(x)) == "words" for x in r):
                 words = {"kind": "deed", "host": host, "deeds": list(dict.fromkeys(map(click_rules.kind, r))), "button": d["name"]}
             why += [f"press {d['name'][:120]!r} on {host}: {'; '.join(r)}"] if r else []
+            if r and limit:
+                detail.append(f"You are asked because {limit}.")
             if r:
                 detail += [f"{name}: {value}" for name, value in d["fields"] if value and value != "not ticked"] + ["Around it on the page: " + d["around"][:400]]
             if d.get("login") and d["kind"] in ("button", "link") and (out or not site_rules.may_sign_in(access.base, access.chat_id, host)):

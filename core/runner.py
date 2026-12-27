@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from . import agent_tools, asked, box, browse, cards, errors, guard, hands, important, lessons, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, tool_door, toolbox, undo, watch
+from . import act_rules, agent_tools, asked, box, browse, cards, danger, errors, guard, hands, important, lessons, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, tool_door, toolbox, undo, watch
 from .policy import NotRun
 from .reach import may as reach_may, tool as phone_tool
 from .video import tool as video
@@ -194,6 +194,7 @@ class Runner:
         key, earlier = f"{cwd}|{command}", _ran.setdefault(self.access.chat_id, {})
         before = earlier.get(key)
         looking = watch.Watch(self.access, command, cwd) if self.opt("keep.watch") else None
+        act_rules.used(self.access.base, "\n".join([command, *(t for _n, t in danger.scripts(command, cwd))]))      # a line of his for so many times has one less
         self.changes.step(f"run_command {command}")
         if looking:
             looking.start()

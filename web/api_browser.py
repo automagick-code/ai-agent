@@ -1,11 +1,11 @@
 """His side of working in his browser (Computer use, Browser): is the extension there, his list of websites, his details for forms."""
 from __future__ import annotations
 
-from core import bridge, browser_list, browser_yes, ext_lock, his_browser, my_details, program_rules, site_rules
+from core import bridge, browser_list, browser_yes, ext_lock, his_browser, my_details, program_rules, site_own, site_rules
 
 
 def _view(app, said: str = "") -> dict:
-    return {"said": said, **bridge.status(), "folder": str(app.base / "extension"), "rules": [{"name": k, "what": v} for k, v in site_rules.rules(app.base).items()],
+    return {"said": said, **bridge.status(), "folder": str(app.base / "extension"), "rules": [{"name": k, "what": v, "own": site_own.load(app.base).get(k, {})} for k, v in site_rules.rules(app.base).items()],
             "known": [{"what": r["what"], "label": my_details.LABEL[r["what"]], "value": r["value"], "sites": r["sites"], "by": r.get("by", [])} for k, _l in my_details.FIELDS for r in my_details.rows(app.base) if r["what"] == k], "list": browser_list.look(app.base).get("said", ""),
             "kinds": [list(f) for f in my_details.FIELDS], "forms": [{"name": k, "what": v, **{"from": [], "fields": {}, **my_details.own(app.base, k)}} for k, v in my_details.sites(app.base).items()], "waiting": my_details.waiting(app.base)}
 
@@ -17,9 +17,13 @@ def get(app, req):
 def post(app, req):
     """{rule: {name, what}} (what: use, login, never or "" = off the list), {forget: {what, value}} or {forget: "all"}, {look: true} looks into the browser's own list now, {connect: true} lets the extension in anew."""
     b, said = req["body"], ""
-    if isinstance(b.get("rule"), dict):
+    if isinstance(b.get("own"), dict):               # what counts on this one website: {name, put}
+        site_own.change(app.base, str(b["own"].get("name")), b["own"]["put"] if isinstance(b["own"].get("put"), dict) else {})
+    elif isinstance(b.get("rule"), dict):
         name, what = site_rules.entry(site_rules.typed(b["rule"].get("name"))), str(b["rule"].get("what") or "")
         site_rules.rule(app.base, name, what)
+        if not what:
+            site_own.drop(app.base, name)
         for one, on in ((name, what in ("use", "login")), (f"login {name}", what == "login")):      # taken back: what he wrote in a chat before counts no more
             (browser_yes.given if on else browser_yes.taken_back)(app.base, one)
     elif isinstance(b.get("forget"), dict) and b["forget"].get("what"):
