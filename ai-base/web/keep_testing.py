@@ -51,6 +51,7 @@ def _write_down(app) -> None:
     """The line of the test that has ended."""
     part, name, folder, began = _last["mine"]
     _last["mine"] = None
+    _store(app).update(mine=None)
     try:
         text = (Path(folder) / "summary.md").read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -79,6 +80,8 @@ def step(app) -> str:
             return "gives way"
     if running or api_speed.busy(app):
         return "busy"
+    if not _last["mine"] and (kept := _store(app).load().get("mine")):      # the app was restarted since
+        _last["mine"] = tuple(kept)
     if _last["mine"]:
         _write_down(app)
     if not on(app) or app.server.status().get("state") != "ready" or time.time() - _last["his"] < QUIET:
@@ -88,6 +91,7 @@ def step(app) -> str:
     _store(app).update(at=(at + 1) % len(todo))
     got = api_bench.start(app, {"body": {"part": part, "only": [name], "use": {"window": 100000, "minutes": TIMED[part], "plan": True}}})
     _last["mine"] = (part, name, got["started"], time.time())
+    _store(app).update(mine=list(_last["mine"]))
     return f"started {name}"
 
 

@@ -2,6 +2,7 @@
 import { api, $ } from "./api.js";
 import { showSpeed, hideSpeed } from "./speed.js";
 import { showUpdates, hideUpdates } from "./updates.js";
+import { panel as showLook } from "./look.js";
 import { showBuilds, hideBuilds } from "./llama_builds.js";
 
 export function init() { $("settingsForm").onsubmit = save; setupSlider(); }
@@ -10,6 +11,7 @@ export function onHide() { hideSpeed();
   hideBuilds(); hideUpdates(); }
 
 export async function onShow() {
+  showLook($("lookBox"));
   showSpeed($("speedBox"));
   showUpdates($("updatesBox"));
   showBuilds($("buildsBox"));

@@ -43,6 +43,7 @@ The app chooses by what happened, never the model: the project's tests are not w
 - No check and no extra step. The file still has to be there; what stands in it is the model's word.
 - The sentence before it was put into the prompt file again at every reading, twenty times in one afternoon. A replaced line must not stand inside its own replacement; the file mends itself at the next start.
 - Tried 12-26: with that prompt the model did not write the wrong name, but counted the same thing for 18 minutes in new ways ("I can not justify ann"). So a small job without steps is told every 10 commands: when the last ones say the same, that is the answer, write it and stop (`CIRCLING` in `stack.py`).
+- Thinking in circles (`core/in_circles.py`, 12-26): ten times "let me reconsider / re-read" in ONE thought and the app breaks that thought off and tells it to answer with what it found. Measured on 150 runs: at most 4 when all goes well, 43 and 50 in the bad ones. At most three times in one reply. And a small job with 8 calls and nothing written is told that the user can be wrong (`LOOKED` in `core/stack.py`).
 
 ## Stuck and too big
 - The same failure three times, or "it can not be done": the choices are another way, smaller pieces, something else first, ask the user. After that "not done", go on, one more try at the end. Three steps in a row not done: stop and tell him.

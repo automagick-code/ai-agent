@@ -15,7 +15,7 @@ const TABS = [["rules", "Permissions"], ["tools", "Tools"], ["mcp", "MCP"], ["br
 const GROUPS = [["read", "Reading and searching"], ["change", "Changing files"], ["delete", "Deleting"], ["run", "Commands and programs"], ["web", "Web"], ["input", "Mouse and keyboard"]];
 const MODES = [["allow", "On"], ["ask", "Ask"], ["off", "Off"]];
 const SMART = "answers.smart";                        // stands on the tab Permissions, not under Settings
-let tab = "rules", data = null, old = null, said = "", bad = false;
+let tab = "rules", find = "", data = null, old = null, said = "", bad = false;
 
 export function init() {}
 
@@ -179,6 +179,18 @@ function settingsTab() {
     h("div", { class: "perm-card" }, g.id === "voice" ? row("Download", "What turns your voice into text, all on this PC. Once; then use the microphone in the message box.", h("button", { type: "button", class: "btn small primary", onclick: () => openSetup().catch((e) => tell(e.message, true)) }, "Download…")) : "", g.items.map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, control(s), s.value !== s.default ? reset(s.id) : ""))))]).flat();
 }
 
+// ---------- search ----------
+/** Every row of Permissions and Settings that has all his words, in its name or in what stands under it. */
+function found() {
+  const words = find.toLowerCase().split(/\s+/).filter(Boolean), has = (...texts) => words.every((w) => texts.join(" ").toLowerCase().includes(w)), out = [];
+  const add = (title, rows) => rows.length && out.push(head(title, ""), h("div", { class: "perm-card" }, rows));
+  add("Permissions: what it may do", data.acts.filter((a) => has(a.label, a.help, "permissions")).map((a) => row(a.label, a.help, answer(a, a.label))));
+  add("Permissions: files, by where they are", data.places.filter((p) => has(p.label, p.help, "permissions")).map((p) => row(p.label, p.help, h("span", { class: "answer-wrap" }, p.cells.map((c, i) => [["Read ", "Change ", "Delete "][i], answer(c, p.label)]).flat()))));
+  for (const g of data.groups) add(g.title, g.items.filter((s) => has(s.label, s.help, g.title)).map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, control(s), s.value !== s.default ? reset(s.id) : ""))));
+  add("Tools", data.tools.filter((x) => has(x.name, x.about)).map((x) => row(x.name, x.about, pills(x.kind === "built in" ? [["on", "On"], ["ask", "Ask"], ["off", "Off"]] : [["named", "When I name it"], ["on", "On"], ["ask", "Ask"], ["off", "Off"]], x.state, (v) => save({ ["tool." + x.name]: v })))));
+  return out.length ? out : h("p", { class: "muted" }, "Nothing here has these words. Colors and fonts, updates and the models folder are under Settings; what belongs to one model stands at the model.");
+}
+
 // ---------- the page ----------
 function draw() {
   const box = document.querySelector("#view-tools"), top = box?.scrollTop || 0;
@@ -186,10 +198,14 @@ function draw() {
   if (!data || !old) return page().replaceChildren(note);
   const open = data.held.items.filter((x) => x.state === "open").length;
   const tabs = h("div", { class: "pill-group tools-tabs" }, TABS.map(([id, label]) => h("button", { type: "button", class: "pill" + (id === tab ? " selected" : ""),
-    onclick: () => { const changed = tab !== id; tab = id; said = ""; draw(); if (changed) box.scrollTop = 0; } }, id === "list" && open ? `${label} (${open})` : label)));
-  const body = { rules: rulesTab, tools: toolsTab, settings: settingsTab, list: () => listTab(data.held, (held) => { data.held = held; draw(); }, tell),
+    onclick: () => { const changed = tab !== id; tab = id; find = ""; said = ""; draw(); if (changed) box.scrollTop = 0; } }, id === "list" && open ? `${label} (${open})` : label)));
+  const body = () => find.trim() ? found() : { rules: rulesTab, tools: toolsTab, settings: settingsTab, list: () => listTab(data.held, (held) => { data.held = held; draw(); }, tell),
     trash: () => trashTab(tell), timers: () => timersTab(draw, tell), research: () => researchTab(draw, tell, () => { tab = "settings"; draw(); }), projects: () => projectTab(tell), bench: () => benchTab(draw, tell), mcp: () => mcpTab(draw, tell, pills),
     browser: () => browserTab(draw, tell, data.groups.find((g) => g.id === "browser").items.map((s) => row(s.label, s.help, control(s)))) }[tab]();
-  page().replaceChildren(tabs, note, ...[body].flat());
+  const rest = h("div", {}, ...[body()].flat());
+  const box_ = h("input", { type: "search", class: "set-find", placeholder: "Search the settings, also in their explanations", "aria-label": "Search the settings", value: find, oninput: (e) => { find = e.target.value; rest.replaceChildren(...[body()].flat()); } });
+  const typing = document.activeElement?.classList.contains("set-find");
+  page().replaceChildren(h("div", { class: "row" }, box_), tabs, note, rest);
+  if (typing) { box_.focus(); box_.selectionStart = box_.selectionEnd = find.length; }
   box.scrollTop = top;
 }

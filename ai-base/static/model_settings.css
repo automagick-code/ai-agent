@@ -79,7 +79,7 @@
 .ms-pop { position: absolute; z-index: 30; left: 0; top: calc(100% + 2px); width: min(340px, 100%); padding: 8px 10px;
   background: var(--panel2); border: 1px solid var(--line-hi); border-radius: var(--r-field);
   box-shadow: 0 6px 18px #0009; font-size: var(--fs-base); line-height: 1.4; }
-.ms-pop code { display: block; margin-top: 3px; color: var(--muted); font: var(--fs-code) Consolas, "Cascadia Mono", monospace; }
+.ms-pop code { display: block; margin-top: 3px; color: var(--muted); font: var(--fs-code) var(--font-code), Consolas, "Cascadia Mono", monospace; }
 .ms-from { color: var(--accent); }
 .ms-error { grid-column: 1 / -1; color: var(--err); font-size: var(--fs-small); padding: 2px 0 4px; }
 

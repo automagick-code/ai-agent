@@ -43,6 +43,13 @@ class Keep(unittest.TestCase):
         got = keep_testing.view(self.app)
         self.assertEqual((got["count"], got["last"][0][2:4], got["last"][0][5]), (3, ["1 of 2", "finished"], "the file"))
 
+    def test_a_restart_loses_no_line(self):
+        keep_testing.switch(self.app, True)
+        keep_testing.step(self.app)
+        api_bench._state["running"], keep_testing._last["mine"] = False, None
+        self.assertIn("started", keep_testing.step(self.app))
+        self.assertIn("broken off", keep_testing.view(self.app)["last"][0][3])
+
     def test_it_gives_way_to_him(self):
         keep_testing.switch(self.app, True)
         keep_testing.step(self.app)

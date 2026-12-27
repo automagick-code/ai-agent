@@ -1,4 +1,5 @@
 // Page shell: navigation, status bar, heartbeat. Each view module exports init/onShow/onState.
+import { start as startLook } from "./look.js";
 import * as notes from "./notes.js";
 import { api, beaconClosed, fmt, h, $ } from "./api.js";
 import * as models from "./models.js";
@@ -103,9 +104,9 @@ apiPage.init();
 startLine();
 document.querySelectorAll(".nav-item").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
 // Apply saved zoom on first load.
-api("/api/settings").then((d) => {
-  document.documentElement.style.setProperty("--zoom", (d.settings.ui_scale || 120) / 100);
-}).catch(() => {});
+const saved = api("/api/settings");
+saved.then((d) => document.documentElement.style.setProperty("--zoom", (d.settings.ui_scale || 120) / 100)).catch(() => {});
+startLook(saved).catch(() => {});
 $("newChat").onclick = () => { showView("chat"); chat.newChat(); };
 $("gearBtn").onclick = () => showView($("sideChat").classList.contains("hidden") ? "chat" : lastSettingsView);
 $("quitBtn").onclick = quit;
