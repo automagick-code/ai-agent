@@ -62,6 +62,11 @@ LONG_JOB = 10              # a job without steps: so many commands and changes, 
 # 12-26, d1-wrong1: 33 calls in 18 minutes for "which one of them was it"; from the 8th on every count said the same (all four), and it looked for a hidden meaning
 CIRCLING = ("\n[{} commands and changes in this small job. Do the last ones say the same as those before? Then that is the answer, also when it is otherwise than the user thinks: "
             "do not count it again another way and do not look for a hidden meaning. Write it where he asked for it, tell him, and stop.]")
+SMALL_LOOK, AGAIN = 8, 6   # a job without steps: so many calls in a row and nothing written, then after every six more
+# 12-26, ev_all_four again: the 7th call had the answer (all four), the next 12 looked for "what is unique", because the question said "one person"
+LOOKED = ("\n[{} looks in this small job and nothing is written. The user can be wrong about his own files: he may say one where there are several, or something that is not there. Does what you found already say how it is? "
+          "Then that is the answer, there is no hidden meaning. Write how it really is where he asked for it (the true answer goes into the file, never nothing), tell him where it is otherwise than he thought, and stop. "
+          "Look further only for something you can name.]")
 LONG_LOOK = 40             # so many calls in one step without a change: the app says once more, in other words, to close it
 
 
@@ -615,11 +620,14 @@ class Stack:
     def tag(self, name: str) -> str:
         """Behind the answer of what changes or runs something: where it is. In the first real run the worker had step 1 done and went on with step 2 without a word (12-24)."""
         node = self.here
+        small = node and not node["parent"] and not any(n["parent"] == node["id"] for n in self.nodes)
+        if small and (n := node.get("quiet", 0) - SMALL_LOOK) >= 0 and n % AGAIN == 0:
+            return LOOKED.format(node["quiet"])
         if not node or name not in ("edit_file", "write_file", "delete", "run"):
             return ""
         if not node["parent"]:                                            # a small job without steps
             node["used"] = node.get("used", 0) + 1
-            return CIRCLING.format(node["used"]) if node["used"] % LONG_JOB == 0 and not any(n["parent"] == node["id"] for n in self.nodes) else ""
+            return CIRCLING.format(node["used"]) if small and node["used"] % LONG_JOB == 0 else ""
         quiet, node["used"] = node.get("quiet", 0), node.get("used", 0) + 1
         if self.walk and node["used"] % LONG_STEP == 0:                   # 12-25, fake_again: the step was done after 16 calls, then 90 more went into understanding every detail
             return (f"\n[{node['used']} commands and changes at step {self.number(node)}, that is a lot for one step. It is complete when: {cut(node.get('done_when') or node['what'], 200)}. Is that there? step_finished now, do not go deeper. "

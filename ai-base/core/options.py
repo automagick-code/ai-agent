@@ -145,8 +145,12 @@ GROUPS = [
     ]),
     ("voice", "Speaking to the model", [
         _b("voice.write", "Signs by name, no ums", "\"Comma\", \"period\", \"question mark\", \"quote ... end quote\", \"new line\" and \"new paragraph\" become signs, and um and uh are left out.", True),
-        _t("voice.names", "Names it should know", "One per line, spelled as you want them: people, programs, projects.", ""),
+        _b("voice.signs", "Only the signs I say", "Commas and full stops that were not said by name are left out, because the listener puts one at every pause. Question marks stay. Off: the listener's own signs stay too.", True),
+        _b("voice.orders", "Orders by voice", "Said alone, between two pauses: \"send it\", \"scratch that\", \"backspace ten words\", \"delete the last sentence\", \"change lama to llama\", \"learn the word Ornith\" (also spelled), \"clear everything\", \"read it to me\", \"stop\", \"allow it\", \"go to sleep\". In the middle of a sentence they are ordinary words.", True),
+        _t("voice.wake", "Wake words", "For talking without the mouse (the headphones beside the microphone): it only listens after these words. Two or three words that you do not say by chance work best.", "hey agent"),
+        _t("voice.names", "Names it should know", "One per line, spelled as you want them: people, programs, projects. Or say: learn the word ...", "", True),
         _b("voice.send", "Send it at once", "What you said is sent as soon as it is written down. Off: it stands in the box first, so you can correct it.", False),
+        _t("voice.file", "Another listener", "Put any model file for whisper.cpp (ggml-....bin) into runtime\\voice and write its name here. Empty = the one chosen below.", ""),
         _c("voice.model", "Which one listens", "Works for those that were downloaded; the microphone in the chat does that the first time.", "small", ("small", "Small, English"), ("base", "Fastest, English"), ("best", "Best, all languages")),
     ]),
     ("learn", "Learning from mistakes", [

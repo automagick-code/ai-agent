@@ -48,6 +48,16 @@ class Several(unittest.TestCase):
         s = self.job("write the reader", "write the tests")      # a job with steps has its own words for it
         self.assertNotIn("small job", "".join(s.tag("run") for _ in range(20)))
 
+    def test_a_small_job_that_only_looks_is_told_too(self):
+        s, said = Stack(), []
+        s.say("one of them used it at night, who?")
+        for n in range(15):
+            s.note({"name": "read_file", "arguments": "{}"}, "ann, bob, cy, dee")
+            said.append("looks in this" in s.tag("read_file"))
+        self.assertEqual([n + 1 for n, x in enumerate(said) if x], [8, 14])
+        s.note({"name": "write_file", "arguments": "{}"}, "written")
+        self.assertEqual(s.tag("write_file"), "")
+
     def test_only_a_real_open_step_of_this_job(self):
         s = self.job("write the reader", "write the tests", "write the readme")
         self.done(s)

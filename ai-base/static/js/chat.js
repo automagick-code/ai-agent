@@ -9,6 +9,7 @@ import * as plan from "./plan_panel.js";
 import * as project from "./project_pick.js";
 import * as roadmap from "./roadmap.js";
 import * as voice from "./voice.js";
+import { answered } from "./talk.js";
 import { leaves } from "./chat_delete.js";
 import { chatSearch } from "./chat_search.js";
 
@@ -42,13 +43,12 @@ export async function init(showView) {
   nav = showView;
   stick = follow($("messages"));
   plan.speaks(say);
-  voice.init((text, now) => {
-    const box = $("input"), before = box.value.trimEnd();
-    box.value = before ? `${before} ${text}` : text;
-    box.dispatchEvent(new Event("input"));
-    box.focus();
-    if (now && ready) $("composer").requestSubmit();
-  }, (text) => { $("chatHint").textContent = text; });
+  voice.init({
+    box: () => $("input").value, answer: () => active()?.messages.findLast((m) => m.role !== "user" && m.done && m.content)?.content || "", busy: () => Boolean(run()),
+    set: (text) => { $("input").value = text; $("input").dispatchEvent(new Event("input")); $("input").focus(); },
+    send: () => { if (ready) $("composer").requestSubmit(); }, tell: (text) => { $("talkHint").textContent = text; },
+    allow: (yes) => { const b = [...document.querySelectorAll("#messages .ask-card")].at(-1)?.querySelectorAll("button")[yes ? 0 : 1]; b?.click(); return Boolean(b); },
+  });
   project.init(chatId, () => { renderMessages(); }, say);
   roadmap.init({ open: goTo, begin: beginIn });
   chatSearch(async (hit) => {
@@ -354,7 +354,7 @@ async function send(chat = null, given = "") {
       else if (ev.type === "finish" && ev.reason === "length") reply.error = "Stopped: the context is full. Type continue.";
       else if (ev.type === "error") reply.error = ev.message;
       else take(reply, ev);
-      if (ev.type === "approve") { does(r, "Waiting for you: press Allow or Deny"); notice("It needs your yes", ev.summary); }
+      if (ev.type === "approve") { does(r, "Waiting for you: press Allow or Deny"); notice("It needs your yes", ev.summary); answered(`It needs your yes. ${ev.summary}`); }
       else if (ev.type === "reasoning") does(r, "Thinking");
       else if (ev.type === "content") does(r, "Writing the reply");
       else if (ev.type === "tool") does(r, `Finished ${ev.name}`);
@@ -372,6 +372,7 @@ async function send(chat = null, given = "") {
     if (reply.error) last = "Stopped with an error";
     reply.ended = last;
     reply.done = Date.now();
+    if (run() === r && last !== "Stopped by you") answered(reply.content || last);
     if (reply.done - started > 60000 && last !== "Stopped by you") notice(last, c.title);
     if (!reply.parts.length && !reply.error) reply.content = "(no reply)", reply.parts.push({ kind: "text", text: reply.content });
     for (const p of reply.parts) if (p.kind === "cut" && !p.done) Object.assign(p, { done: true });

@@ -3,6 +3,7 @@
 // and nothing jumps.
 import { h } from "./api.js";
 import { copyButton } from "./copybtn.js";
+import * as aloud from "./aloud.js";
 import { render } from "./md.js";
 
 export const clock = (t) => h("span", { class: "when" }, t ? new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" }) : "");
@@ -112,7 +113,7 @@ export function message(m, extra) {
     if (m.ask) rows.push(extra.ask(m));
     if (m.error) rows.push(h("div", { class: "error" }, m.error));
     if (!shown.size && !rows.length) rows.push(h("div", { class: "muted" }, "…"));
-    if (m.content && (m.done || m.role === "user")) rows.push(copyButton(m.content.trim()));
+    if (m.content && (m.done || m.role === "user")) rows.push(h("span", { class: "row" }, copyButton(m.content.trim()), m.role === "user" ? "" : aloud.button(m.content)));
     if (m.changed) rows.push(extra.changed(m));
     if (m.done) rows.push(h("div", { class: "done" }, (m.ended || "finished") + " ", clock(m.done)));
     under.replaceChildren(...rows);

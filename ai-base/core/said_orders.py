@@ -1,0 +1,108 @@
+"""What he says TO the box instead of into it: "send it", "scratch that", "backspace ten words", "change lama to llama", "learn the word Ornith", "go to sleep" (his wish, 12-26 16:54).
+An order counts only when it is all he said between two pauses, or "send it" as the very last sentence. In the middle of a sentence it is a word like any other. Plain code, no model."""
+from __future__ import annotations
+
+import re
+
+from core import said_aloud
+
+NUMBERS = {w: n for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())} | {"a": 1, "the last": 1, "last": 1, "thirty": 30, "forty": 40, "fifty": 50, "a couple of": 2, "a few": 3}
+_N = r"(\d+|" + "|".join(sorted(map(re.escape, NUMBERS), key=len, reverse=True)) + ")"
+_DEL = r"(?:back\s?space|delete|erase|remove|take (?:back|out)|go back)"
+SEND = re.compile(r"(?:ok(?:ay)? |now |please )*(?:send (?:it|that|this|now|message|the message|it now|it off)|send|over and out)", re.I)
+LAST = re.compile(r"(?:^|(?<=[.?!,])\s*|\s)(?:ok(?:ay)?,? |now,? |please,? )*(send (?:it|that|this|now|the message|it now|it off))[.!]*\s*$", re.I)
+ORDERS = [
+    ("back", re.compile(rf"{_DEL} (?:the )?(?:last )?{_N} words?", re.I)), ("back1", re.compile(rf"{_DEL}(?: the| that)?(?: last)? word", re.I)),
+    ("sentence", re.compile(rf"{_DEL} (?:the |that )?(?:last )?(?:sentence|line)", re.I)),
+    ("scratch", re.compile(r"(?:scratch|strike|undo|delete|erase|forget) that|never ?mind that|take that back", re.I)),
+    ("clear", re.compile(r"(?:clear|delete|erase) (?:everything|it all|all(?: of it)?|the (?:whole )?box|the text)|start (?:all )?over", re.I)),
+    ("change", re.compile(r"(?:change|replace|correct) (?:the word )?(.+?) (?:to|with|into|by)(?: the word)? (.+)", re.I)),
+    ("learn", re.compile(r"(?:learn|remember|add|save) (?:the |this |a )?(?:new )?(?:word|name) (.+)", re.I)),
+    ("sleep", re.compile(r"(?:go (?:back )?to sleep|stop listening|sleep now|that'?s all for now|good ?night)(?: now)?", re.I)),
+    ("quiet", re.compile(r"(?:stop|stop (?:talking|reading|speaking)|be quiet|shut up|quiet|enough)", re.I)),
+    ("read", re.compile(r"(?:read (?:it|that|this|the (?:last )?(?:answer|reply))(?: (?:to me|again|back|aloud|out loud))*|say that again)", re.I)),
+    ("readbox", re.compile(r"(?:read (?:back )?what i said|what did i (?:just )?say|read (?:me )?(?:the|my) (?:box|text|message)(?: back)?)", re.I)),
+    ("allow", re.compile(r"(?:allow|allow it|yes allow it)", re.I)), ("deny", re.compile(r"(?:deny|deny it|don'?t allow it|do not allow it)", re.I)),
+    ("slower", re.compile(r"(?:speak|talk|read) (?:more slowly|slower)|slower(?: please)?", re.I)), ("faster", re.compile(r"(?:speak|talk|read) (?:faster|more quickly)|faster(?: please)?", re.I)),
+    ("louder", re.compile(r"(?:speak |talk )?(?:louder|speak up)(?: please)?", re.I)), ("softer", re.compile(r"(?:speak |talk )?(?:softer|quieter)(?: please)?", re.I)),
+]
+PAGE = ("sleep", "quiet", "read", "readbox", "allow", "deny", "slower", "faster", "louder", "softer")      # the page does these (static/js/talk.js)
+
+
+def _bare(text: str) -> str:
+    return " ".join(re.sub(r"[.,;:!?\u2026\"]+", " ", str(text)).split())
+
+
+def _words_off(box: str, n: int) -> str:
+    return re.sub(rf"(?:\s*\S+){{1,{max(1, min(n, 500))}}}\s*$", "", box)
+
+
+def _find(box: str, wrong: str) -> re.Match | None:
+    """The last place where it stands, as he would say it: signs and capitals do not count."""
+    bits = [re.escape(w) for w in re.findall(r"[^\W_]+(?:'\w+)?", wrong)]
+    hits = list(re.finditer(r"(?<!\w)" + r"[\W_]+".join(bits) + r"(?!\w)", box, re.I)) if bits else []
+    return hits[-1] if hits else None
+
+
+def order(raw: str, box: str = "", last: str = "") -> dict | None:
+    """raw: all he said between two pauses. None = it is text. {"box", "do", "said"}: the box as it is now, what the page still does, what he is told."""
+    said = _bare(raw)
+    if not said or len(said) > 200:
+        return None
+    if SEND.fullmatch(said):
+        return {"box": box, "do": "send", "said": ""}
+    for name, pattern in ORDERS:
+        m = pattern.fullmatch(said)
+        if not m:
+            continue
+        if name in PAGE:
+            return {"box": box, "do": name, "said": ""}
+        if name in ("back", "back1"):
+            n = 1 if name == "back1" else int(m[1]) if m[1].isdigit() else NUMBERS[m[1].lower()]
+            return {"box": _words_off(box, n), "do": "", "said": f"{n} word{'s' if n > 1 else ''} taken back"}
+        if name == "sentence":
+            cut = re.sub(r"(?:(?<=[.?!])|(?<=\n)|^)[^.?!\n]*[.?!\s]*$", "", box.rstrip(), count=1)
+            return {"box": cut.rstrip(), "do": "", "said": "The last sentence is gone"}
+        if name == "scratch":
+            gone = box.rstrip()
+            return {"box": (gone[:-len(last.rstrip())] if last.strip() and gone.endswith(last.rstrip()) else _words_off(gone, 10**3) if not last.strip() else gone).rstrip(), "do": "", "said": "Taken back"}
+        if name == "clear":
+            return {"box": "", "do": "", "said": "Empty again"}
+        if name == "learn":
+            return {"box": box, "do": "", "learn": spelled(m[1]), "said": f"Learned: {spelled(m[1])}"}
+        if name == "change":                          # only when that word stands there: "change the oil to 5W30" is a sentence
+            hit = _find(box, m[1])
+            if not hit:
+                return None
+            new = spelled(m[2])
+            return {"box": box[:hit.start()] + new + box[hit.end():], "do": "", "said": f"{hit[0]} is now {new}"}
+    return None
+
+
+def join(box: str, text: str, only: bool = False) -> str:
+    """What was said goes behind what stands there."""
+    if only and box.strip() and not re.search(r"[.?!:\n]\s*$", box):
+        text = re.sub(r"^[\w']+", lambda m: said_aloud.low(m[0]), text)      # the sentence goes on after a pause
+    return text if not box.strip() else box.rstrip() + ("" if text[:1] in ",.;:?!\n" else "\n" if box.endswith("\n") else " ") + text
+
+
+def spelled(text: str) -> str:
+    """"O R N I T H" or "o-r-n-i-t-h" is one word."""
+    bits = re.split(r"[\s.\-]+", text.strip())
+    return "".join(bits).capitalize() if len(bits) > 2 and all(len(b) == 1 for b in bits) else text.strip()
+
+
+def ends_with_send(raw: str) -> str | None:
+    """"... and mow the lawn. Send it." -> the text without it, None = he did not say so. Only as a sentence of its own at the very end, or after a comma."""
+    m = LAST.search(raw)
+    if not m or not raw[:m.start()].strip():
+        return None
+    before = raw[:m.start()].rstrip()
+    return before.rstrip(",") if raw[len(before):len(before) + 1].isspace() and before[-1:] in ".?!," else None
+
+
+def woke(raw: str, wake: str) -> str | None:
+    """What he said behind the wake words, "" = only them, None = they were not there. The listener writes "Hey, Agent." or "hey agents": both count."""
+    bits = [re.escape(w) for w in re.findall(r"\w+", wake)]
+    m = re.search(r"(?<!\w)" + r"[\W_]+".join(bits) + r"s?(?!\w)[\s,.!?:;]*", raw, re.I) if bits else None
+    return raw[m.end():].strip() if m and len(re.findall(r"\w+", raw[:m.start()])) <= 1 else None

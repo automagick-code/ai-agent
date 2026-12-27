@@ -86,6 +86,9 @@ textarea.prompt-box { min-height: 7em; max-height: 60vh; }
 .mic:hover { color: var(--text); background: var(--panel2); }
 .mic:focus-visible { outline: 2px solid var(--accent); }
 .mic.on { color: #fff; background: #d9483b; animation: live-pulse 1s infinite alternate; }
+.talk.awake { color: #fff; background: var(--accent); }
+.talk.asleep { color: var(--accent); }
+.talk.awake.speaking { box-shadow: 0 0 0 calc(1px + var(--level, 0) * 6px) color-mix(in srgb, var(--accent) 45%, transparent); }
 .mic.busy { opacity: .5; cursor: progress; }
 .voice-model { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; }
 @media (prefers-reduced-motion: reduce) { .mic.on { animation: none; } }

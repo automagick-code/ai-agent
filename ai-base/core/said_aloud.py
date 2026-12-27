@@ -20,27 +20,49 @@ def _pairs(text: str) -> str:
     return re.sub(rf"(?<!\w)open (?:parenthes[ie]s|bracket)\b[\s,.:]*(.+?){_END}\bclose (?:parenthes[ie]s|bracket)\b", lambda m: f"({m[1].strip()})", text, flags=re.I | re.S)
 
 
-def signs(text: str) -> str:
+# while his own signs are looked for they stand as these, so that the listener's guesses can be told apart
+_OWN = {sign: chr(0xE000 + n) for n, sign in enumerate(",.;:?!")}
+_BACK = {v: k for k, v in _OWN.items()}
+
+
+def low(word: str) -> str:
+    """The capital the listener gave a word because it thought a sentence begins. "I", "USB" and "iPhone" keep theirs; his own names are put right by write()."""
+    return word.lower() if word[:1].isupper() and word[1:] == word[1:].lower() and not re.fullmatch(r"I(?:'\w+)?", word) else word
+
+
+def signs(text: str, only: bool = False) -> str:
+    """only: the listener's own full stops and commas go, just those he says by name stay (his word, 12-26 16:54: it puts one at every pause). Question marks stay, they are mostly right."""
     text = _pairs(text)
     for word, sign in LINES:
         text = re.sub(rf"[ ,.]*{_AS_WORD}\b(?:{word})\b[ ,.]*", sign, text, flags=re.I)
     for word, sign in SIGNS:                          # whisper puts its own signs around the word: they go
-        text = re.sub(rf"[\s,.;:]*(?<=[\w\"')\s,.;:]){_AS_WORD}\b(?:{word})\b{_NOT_OF}[,.;:?!]*", sign, text, flags=re.I)
-    text = re.sub(r"([.?!]\s+|\n)([a-z])", lambda m: m[1] + m[2].upper(), text)
-    return re.sub(r"(?<=[\w\"')])([,;:?!.])(?=[A-Za-z\"(])(?<!\d[.,:])", r"\1 ", text) if any(re.search(w, text, re.I) is None for w, _s in SIGNS) else text
+        text = re.sub(rf"[\s,.;:]*(?<=[\w\"')\s,.;:]){_AS_WORD}\b(?:{word})\b{_NOT_OF}[,.;:?!]*", _OWN[sign], text, flags=re.I)
+    if only:
+        text = re.sub(r"(?<=[\w\"')])[.,;:\u2026]+\s+([A-Z][\w']*)", lambda m: " " + low(m[1]), text)
+        text = re.sub(r"(?<=[\w\"')])[.,;:\u2026]+(?=\s|$)", "", text)
+    text = re.sub(f"[{''.join(_BACK)}](?=[^\\s{''.join(_BACK)}])", lambda m: m[0] + " ", text)
+    text = re.sub("[" + "".join(_BACK) + "]", lambda m: _BACK[m[0]], text)
+    return re.sub(r"([.?!]\s+|\n)([a-z])", lambda m: m[1] + m[2].upper(), text)
 
 
 def fillers(text: str) -> str:
     text = re.sub(rf"(^|[.?!]\s+)(?:{FILLERS.pattern}[\s,.]*)+(\w)", lambda m: m[1] + m[2].upper(), text, flags=re.I)      # "Um, so ..." begins with So
     text = re.sub(rf"(?:\s*,)?\s*{FILLERS.pattern}(?:\s*(?:,|\.(?=\s+[a-z])))?", "", text, flags=re.I)
     text = re.sub(r"\b(a|the|to|I|and|of|in|it|is|we|you|my)(?:,?\s+\1\b)+", r"\1", text, flags=re.I)      # "the the lawn mower"
+    text = re.sub(r"\b(\w+(?: \w+){1,3})[.,]?\s+\1\b", r"\1", text, flags=re.I)      # "make a little. A little list"
     return re.sub(r"[ \t]{2,}", " ", re.sub(r"\s+([,.?!;:])", r"\1", text)).strip()
 
 
-def write(text: str, names: str = "", clean: bool = True) -> str:
+def write(text: str, names: str = "", clean: bool = True, only: bool = False) -> str:
     """names: how his own words are spelled, one per line or with commas: written his way, capitals and all."""
     if clean:
-        text = fillers(signs(text))
-    for name in filter(None, (n.strip() for n in re.split(r"[,\n]", str(names or ""))[:100])):
+        text = fillers(signs(text, only))
+        if only:                                      # what an um left standing between two pauses
+            text = re.sub(r"(?<=[a-z])\s+[.,]\s+(?=[a-z])", " ", text)
+    for name in listed(names):
         text = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", lambda m, n=name: n, text, flags=re.I)
     return text
+
+
+def listed(names: str) -> list[str]:
+    return [n.strip() for n in re.split(r"[,\n]", str(names or "")) if n.strip()][:200]

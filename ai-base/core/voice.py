@@ -175,8 +175,11 @@ def _more(base, exe, names: str) -> list[str]:
 def hear(base, sound: bytes, model: str = "", names: str = "") -> str:
     """sound: a WAV file, 16 kHz, one channel (the page makes it)."""
     exe, here = program(base), models(base)
+    if re.fullmatch(r"[\w.-]+\.bin", model) and (home(base) / model).is_file():
+        here = here or ["small"]
     if not exe or not here:
         raise ValueError("The voice program is not here yet.")
+    own = home(base) / model if re.fullmatch(r"[\w.-]+\.bin", model) else None      # a file he put there himself
     model = model if model in here else here[0]
     with tempfile.TemporaryDirectory(dir=home(base), prefix=".heard-", ignore_cleanup_errors=True) as d:
         file = Path(d) / "a.wav"
@@ -191,5 +194,5 @@ def hear(base, sound: bytes, model: str = "", names: str = "") -> str:
             raise ValueError("The sound could not be read.")
         if seconds > LONGEST:
             raise ValueError(f"That was longer than {LONGEST // 60} minutes.")
-        name = MODELS[model][0]
+        name = own.name if own and own.is_file() else MODELS[model][0]
         return clean(_run([str(exe), "-m", str(home(base) / name), "-f", str(file), "-nt", "-np", "-l", "en" if ".en." in name else "auto", "-t", str(max(2, min(8, (os.cpu_count() or 4) // 2))), *_more(base, exe, names)], 60 + seconds * 4))
