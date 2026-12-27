@@ -10,7 +10,7 @@ from core import lessons, switcher
 KINDS = [("coding", "Write me a small Python program that renames my photos by the date they were taken"), ("coding", "The button in my web page does nothing when I click it, find the bug in app.js and repair it"),
          ("data", "Here is a messy table orders.csv with double rows and three ways to write a date, make a clean one"), ("data", "Go through the log files and tell me which error came most often last week"),
          ("writing", "Turn my notes from the meeting into a handbook page and a list of what is to do"), ("writing", "Write a letter to my landlord about the broken heating"),
-         ("", "thanks, that is good, go on"), ("", "what time is it in Tokyo"), ("planning", "I want to move my whole business to a new shop system by summer. Work out the big steps and what comes first")]
+         ("", "thanks, that is good, go on"), ("talking", "what time is it in Tokyo"), ("planning", "I want to move my whole business to a new shop system by summer. Work out the big steps and what comes first")]
 CALL = lambda cmd: {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "run_command", "arguments": '{"command": "' + cmd + '"}'}}]}      # noqa: E731
 GOT = lambda text: {"role": "tool", "content": text}      # noqa: E731
 STORIES = [

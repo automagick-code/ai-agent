@@ -47,7 +47,7 @@ class Lessons(Base):
 
     def test_the_second_look(self):
         bad = [{"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "run_command", "arguments": "{}"}}]}] + [{"role": "tool", "content": "error: no such option"}] * 3
-        said = {"learn": True, "topic": "The option of x", "when": "use tool x", "text": "It is --y."}
+        said = {"cause": lessons.COUNTS[0], "worked": "x --y", "name": "x", "topic": "The option of x", "when": "use tool x", "text": "It is --y."}
         ask = mock.Mock(return_value={"text": json.dumps(said)})
         self.assertEqual(lessons.look_back(self.base, 1, "job", bad[:2], "ask", ask=ask), {})      # too little went wrong
         self.assertEqual(lessons.look_back(self.base, 1, "job", bad, "off", ask=ask), {})
@@ -57,8 +57,10 @@ class Lessons(Base):
         self.assertEqual(lessons.under(self.base, "use the tool x"), ("", []))                    # it waits for his Keep
         lessons.change(self.base, lessons.rows(self.base)[0]["id"], keep=True)
         self.assertIn("--y", lessons.under(self.base, "use the tool x")[0])
-        ask.return_value = {"text": json.dumps({"learn": False, "topic": "", "when": "", "text": ""})}
+        ask.return_value = {"text": json.dumps({**said, "cause": "typing or guessing", "topic": "Other"})}
         self.assertEqual(lessons.look_back(self.base, 1, "job", bad, "on", ask=ask), {})
+        ask.return_value = {"text": json.dumps({**said, "worked": "", "topic": "Other"})}
+        self.assertEqual(lessons.look_back(self.base, 1, "job", bad, "on", ask=ask), {})      # nothing worked: nothing learned
         self.assertIn("error: no such option", lessons._story("job", bad))
 
 
