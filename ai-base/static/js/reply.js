@@ -4,6 +4,7 @@
 import { h } from "./api.js";
 import { copyButton } from "./copybtn.js";
 import * as aloud from "./aloud.js";
+import * as choices from "./choices.js";
 import { render } from "./md.js";
 
 export const clock = (t) => h("span", { class: "when" }, t ? new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" }) : "");
@@ -115,6 +116,7 @@ export function message(m, extra) {
     if (!shown.size && !rows.length) rows.push(h("div", { class: "muted" }, "…"));
     if (m.content && (m.done || m.role === "user")) rows.push(h("span", { class: "row" }, copyButton(m.content.trim()), m.role === "user" ? "" : aloud.button(m.content)));
     if (m.changed) rows.push(extra.changed(m));
+    if (m.done && m.role !== "user" && m.content && extra.say) rows.push(choices.row(m.content, extra.say));
     if (m.done) rows.push(h("div", { class: "done" }, (m.ended || "finished") + " ", clock(m.done)));
     under.replaceChildren(...rows);
   };

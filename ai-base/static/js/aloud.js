@@ -19,7 +19,7 @@ export const voices = () => (can() ? speechSynthesis.getVoices().filter((v) => v
 /** What is worth hearing of an answer: no code, no signs of tables and lists, no addresses. */
 export function plain(text) {
   return String(text).replace(/```[\s\S]*?(?:```|$)/g, "\nHere is a piece of code.\n").replace(/^\s*\|?[\s:|-]+\|?\s*$/gm, "").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "a web address")
-    .replace(/[A-Za-z]:\\(?:[^\\\s`"]+\\)*([^\\\s`"]+)/g, "$1").replace(/^\s{0,3}(?:#{1,6}|>|[-*+]|\d+[.)])\s+/gm, "").replace(/^\s*\||\|\s*$/gm, "").replace(/\s*\|\s*/g, ", ").replace(/[*_`~#]+/g, "").replace(/[ \t]+/g, " ").replace(/\n{2,}/g, "\n").trim();
+    .replace(/[A-Za-z]:\\(?:[^\\\s`"]+\\)*([^\\\s`"]+)/g, "$1").replace(/^\s{0,3}(?:#{1,6}|>|[-*+]|\d+[.)])\s+/gm, "").replace(/^\s*\||\|\s*$/gm, "").replace(/[ \t]*\|[ \t]*/g, ", ").replace(/[*_`~#]+/g, "").replace(/[ \t]+/g, " ").replace(/\n{2,}/g, "\n").trim();
 }
 
 /** Sentence by sentence, so it can be stopped at once and long texts do not break off. */

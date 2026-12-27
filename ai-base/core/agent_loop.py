@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Iterator
 
-from . import approvals, errors, help_request, lastsent, live, sendable, textcalls, usage
+from . import approvals, errors, help_request, in_circles, lastsent, live, sendable, textcalls, usage
 from .policy import NotRun
 
 MAX_REPEATS = 3     # the same failing call or error this many times = stuck
@@ -100,7 +100,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
     desk: labels every answer (see runner.py). helper: asks an outside model when it is stuck (see outside_help.py)."""
     failures: dict[str, int] = {}
     same: dict[tuple, int] = {}
-    watch = errors.Watch()
+    watch, circles = errors.Watch(), in_circles.Watch()
     text, written = "", 0
     known = {s["function"]["name"] for s in specs}
     while True:     # no round limit: long jobs run until done, stopped by the user, or stuck
@@ -122,7 +122,8 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
         offered = [s["function"]["name"] for s in specs]
         known |= set(offered)
         screen = textcalls.Screen(known)    # tool calls written as text are not shown (12-21)
-        reply = _turn(port, body, calls)
+        reply, round_ = _turn(port, body, calls), False
+        circles.new()
         for event in reply:
             if event["type"] == "content":
                 text += event["text"]
@@ -135,12 +136,20 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
             yield dict(event, ctx=ctx) if event["type"] == "usage" else event
             if inbox and inbox.waiting() and not calls:   # start again with the note (never mid tool request)
                 break
+            if event["type"] == "reasoning" and circles.feed(event["text"]) and not text and not calls:
+                round_ = True
+                break
         if inbox and inbox.waiting() and not calls:
             getattr(reply, "close", lambda: None)()      # also tells llama-server to stop
             if text:
                 messages.append({"role": "assistant", "content": text})
             yield {"type": "content", "text": "\n\n"}
             continue                        # any half-asked tool is dropped, not run
+        if round_:                          # thinking in circles: that thought is dropped, it goes on with what it knows
+            getattr(reply, "close", lambda: None)()
+            messages.append({"role": "user", "content": circles.say()})
+            yield {"type": "status", "text": "It went round in circles in its thinking, so the app broke that off"}
+            continue
         shown = screen.rest()
         attempts, shown = textcalls.find(shown, known) if shown else ([], "")
         if shown.strip():

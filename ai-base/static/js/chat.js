@@ -250,7 +250,7 @@ function askCard(m) {
 /** A Windows message, only when he looks at something else. */
 const notice = (title, text) => { if (document.hidden || !document.hasFocus()) api("/api/notice", { title: `Local Agent: ${title}`, text: text || "" }).catch(() => {}); };
 
-const extra = { ask: askCard, changed: changedLine };
+const extra = { ask: askCard, changed: changedLine, say };
 
 const showPlan = () => plan.show(chatId(), Boolean(run()));   // the panel beside the chat
 
