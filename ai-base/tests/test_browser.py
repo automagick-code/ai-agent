@@ -120,10 +120,12 @@ class Rules(unittest.TestCase):
             for name, what in (("https://www.mail.test/inbox", "login"), ("news.test", "use"), ("bank.test", "never"), ("open.bank.test", "use")):
                 site_rules.rule(base, name, what)
             site_rules.allow(base, "c", "shop.test")
+            self.assertFalse(site_rules.may_sign_in(base, "c", "shop.test"))
             site_rules.allow(base, "c", "login shop.test")
-            self.assertEqual(site_rules.listed(base, "c"), ["shop.test", "mail.test", "news.test", "open.bank.test"])
-            self.assertEqual(site_rules.listed(base, "other"), ["mail.test", "news.test", "open.bank.test"])
-            self.assertEqual([site_rules.may_sign_in(base, "c", x) for x in ("shop.test", "a.shop.test", "mail.test", "a.mail.test", "news.test")], [True, False, True, True, False])
+            site_rules.allow(base, "c", "shop.test")                       # a later yes to the website takes the signing in not away
+            self.assertEqual(site_rules.listed(base, "c"), ["mail.test", "news.test", "open.bank.test", "shop.test"])
+            self.assertEqual(site_rules.listed(base, "other"), site_rules.listed(base, "c"))
+            self.assertEqual([site_rules.may_sign_in(base, "c", x) for x in ("shop.test", "a.shop.test", "mail.test", "a.mail.test", "news.test")], [True, True, True, True, False])
             self.assertEqual([site_rules.never(base, x) for x in ("bank.test", "my.bank.test", "open.bank.test", "news.test")], [True, True, False, False])
             site_rules.rule(base, "bank.test", "")
             self.assertFalse(site_rules.never(base, "bank.test"))
@@ -265,9 +267,8 @@ class Permission(Folder):
         self.assertTrue(browse._tabs[(str(self.base), "c1")].passed[5])
         site_rules.allow(self.base, "c1", "login good.test")
         self.assertIsNone(go())
-        site_rules.remove(self.base, "c1", "login good.test")
-        site_rules.rule(self.base, "good.test", "login")
-        self.assertIsNone(go())
+        site_rules.rule(self.base, "good.test", "use")
+        self.assertIn("sign in", go()["summary"])
 
     def test_never_and_another_website(self):
         access = self.access(**{"browser.on": True})
@@ -357,11 +358,8 @@ class Page(Folder):
         got = self.call({"rule": {"name": "https://www.good.test/x", "what": "login"}})
         self.assertEqual(got["rules"], [{"name": "good.test", "what": "login"}])
         self.assertFalse(got["there"])
-        site_rules.allow(self.base, "c9", "good.test")
-        self.assertEqual(self.call()["sites"][0]["sites"], ["good.test"])
-        self.assertEqual(self.call({"site": {"chat": "c9", "name": "good.test"}})["sites"], [])
-        self.assertIn("good.test", browser_yes._back(self.base))
         self.assertEqual(self.call({"rule": {"name": "good.test", "what": ""}})["rules"], [])
+        self.assertEqual(set(browser_yes._back(self.base)), {"good.test", "login good.test"})
         self.assertEqual(self.call({"details": {"first": "Ann"}})["details"][0]["value"], "Ann")
         self.assertIn("error", self.call({}))
 

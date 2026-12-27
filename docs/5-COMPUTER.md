@@ -37,14 +37,14 @@ The human way is for watching along and for old programs that can not keep up. I
 | core/bridge, web/api_ext | orders out, answers back; only from an extension and with the key (`config/browser_extension_key`, `extension/key.js`, not in git) |
 | core/his_tab | one tab for each chat |
 | core/browse_gate, browse | the tool `browser`: what he is asked, then exactly that one step |
-| core/site_rules | the websites: of this chat, and his own list for all chats (may work there / and sign in / never) |
+| core/site_rules | the websites: ONE list for all chats (may work there / and sign in / never) |
 | core/click_rules | what a button does, from its words and what stands around it (seven languages; when it can not tell, he is asked) |
 | core/browser_yes | his yes in the chat, through the security bot |
 | core/his_hands | mouse and keyboard in that tab |
 | core/my_details, job_pages | name and address for forms; pages the job made itself |
 
 Rules
-1. A new website: his words in the chat (security bot on) or the box. It counts for that chat. On his list: not asked. "Never" wins over everything.
+1. A new website: his words in the chat (security bot on) or the box. It goes on his list (his word 16:03: one list for the app, none for each job), after that he is not asked. "Never" wins over everything.
 2. The job's tabs stand in a green group "Agent" and do not come to the front. Such a tab can only show websites on the list: any other address is stopped before it loads, also when a page sends on to it. `here` = the page he has in front of him; that tab is not fenced, its address is looked at before each step.
 3. Signing in: his browser puts its kept login into the form, the model presses the button. Asked once for each website (his words, the box, or his list). The press is a real one (`chrome.debugger`, the browser shows a bar for that moment), because browsers hand a kept password to a page only after one.
 4. Paying, sending, posting, an account, terms, deleting, confirming: always the box, whatever the settings, the list and the bot say. A yes is for one press of one button as it stood there.

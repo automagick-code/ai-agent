@@ -19,14 +19,11 @@ export function browserTab(redraw, tell, settings) {
     h("p", { class: "muted small" }, "It works in Chrome, Edge and Brave. The browser warns that it can read websites: it only talks to this app on this PC, and the app only lets the model onto websites you said yes to. Was it connected before? Then your browser is just closed."));
   const name = h("input", { value: fresh.name, "aria-label": "Website", placeholder: "Website, such as example.com", autocomplete: "off", oninput: (e) => { fresh.name = e.target.value; } });
   const rules = st.rules.map((r) => h("div", { class: "mem-row small" }, h("b", {}, r.name), pick(r.what, (what) => send({ rule: { name: r.name, what } }), [["", "take off the list"]])));
-  const sites = st.sites.flatMap((c) => c.sites.map((s) => h("div", { class: "mem-row small" }, h("span", {}, h("b", {}, s.startsWith("login ") ? `${s.slice(6)}, signing in` : s), "  in: " + c.title),
-    h("button", { class: "link", type: "button", title: "Take the yes back", onclick: () => send({ site: { chat: c.chat, name: s } }) }, "✕"))));
   const boxes = st.details.map((d) => [d.id, h("input", { value: d.value, "aria-label": d.label, placeholder: d.label, autocomplete: "off" })]);
   return [...top, line,
-    h("h3", {}, "Your list"), h("p", { class: "muted small" }, "It counts for every chat. For a website that is not here it asks you in the chat."),
+    h("h3", {}, "Your list"), h("p", { class: "muted small" }, "One list for the whole app. For a website that is not here it asks you in the chat; your yes puts it here."),
     h("div", { class: "perm-card" }, rules.length ? rules : h("div", { class: "muted small" }, "Empty. You may want to put your bank here as \"never\"."),
       h("div", { class: "row", style: "flex-wrap:wrap" }, name, pick(fresh.what, (what) => { fresh.what = what; }), button("Add", async () => { if (await send({ rule: fresh })) { fresh = { name: "", what: "use" }; redraw(); } }, true))),
-    sites.length ? h("details", {}, h("summary", { class: "small" }, `What you said yes to in single chats (${sites.length})`), h("div", { class: "perm-card" }, sites)) : "",
     h("details", { class: "perm-card" }, h("summary", {}, "Your details for forms (name, e-mail, address)"), h("p", { class: "muted small" }, "Filled into forms on websites you said yes to. The model can read them there. No card or identity numbers."),
       h("div", { class: "row", style: "flex-wrap:wrap" }, boxes.map(([, box]) => box)), h("div", { class: "row" }, button("Keep them", () => send({ details: Object.fromEntries(boxes.map(([id, box]) => [id, box.value])) }), true)))];
 }

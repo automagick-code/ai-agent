@@ -45,7 +45,7 @@ def _gate(access, args: dict) -> dict | None:
             raise NotRun(f"The user has put {host} on his list of websites you never touch in the browser. Do not try another way.")
         if not own and not site_rules.fits(host, site_rules.listed(access.base, access.chat_id)):
             words = {"kind": "site", "host": site_rules.entry(host)}
-            why.append(f"work in your browser on {site_rules.entry(host)}. Your yes counts for this chat")
+            why.append(f"work in your browser on {site_rules.entry(host)}. Your yes puts it on your list of websites")
             detail += [site_rules.odd(host)]
         why += [] if own or op == "here" else click_rules.address(url)
         detail.append(job_pages.shown(url)[:500])
@@ -71,7 +71,7 @@ def _gate(access, args: dict) -> dict | None:
                 detail += [f"{name}: {value}" for name, value in d["fields"] if value and value != "not ticked"] + ["Around it on the page: " + d["around"][:400]]
             if d.get("login") and d["kind"] in ("button", "link") and not site_rules.may_sign_in(access.base, access.chat_id, host):
                 login, words = True, {"kind": "login", "host": host}
-                why.append(f"sign in on {host} with the login that stands in the form (your browser put it there; the model does not see the password). Your yes counts for this chat")
+                why.append(f"sign in on {host} with the login that stands in the form (your browser put it there; the model does not see the password). Your yes is kept on your list")
         elif op == "details":
             my_details.ready(access.base)
     if human:

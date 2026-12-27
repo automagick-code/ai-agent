@@ -1,6 +1,7 @@
 """On which websites the agent may work in his browser: the exact name or a part of it (mail.example.com fits example.com), never a look-alike.
 
-A list for each job (chat) in config/browser_sites.json; a website comes on it only by his yes in that chat. And his own list for all chats (config/browser_rules.json): use, login (use it and sign in) or never. Reading and searching the web are not touched by this list."""
+ONE list for all chats (his word, 12-26 16:03: "websites that the app can access and not", none for each job), in config/browser_rules.json: use, login (use it and sign in) or never. His yes in a chat puts a website on it, the page Tools > Browser shows and changes it.
+Reading and searching the web are not touched by this list."""
 from __future__ import annotations
 
 import ipaddress
@@ -14,7 +15,6 @@ LOCAL = (".localhost", ".local", ".lan", ".home", ".internal", ".home.arpa", ".c
 SHARED = {"github.io", "gitlab.io", "pages.dev", "workers.dev", "netlify.app", "vercel.app", "web.app", "firebaseapp.com", "herokuapp.com", "onrender.com", "blogspot.com",
           "wordpress.com", "tumblr.com", "weebly.com", "wixsite.com", "neocities.org", "glitch.me", "replit.app", "repl.co", "surge.sh", "azurewebsites.net", "cloudfront.net", "amazonaws.com", "myshopify.com", "ngrok.io", "ngrok-free.app", "duckdns.org"}
 SECOND = {"co", "com", "org", "net", "ac", "gov", "edu", "or", "ne", "go"}         # co.uk, com.br: endings, not websites
-MOST = 200
 _lock = threading.RLock()
 
 
@@ -87,48 +87,19 @@ def odd(name: str) -> str:
     return f"CAREFUL: this name has unusual letters in it ({shown}). It may only look like a website you know."
 
 
-def _file(base) -> Path:
-    return Path(base) / "config" / "browser_sites.json"
-
-
-def load(base) -> dict:
-    try:
-        data = json.loads(_file(base).read_text(encoding="utf-8"))
-        return {str(k): [str(x) for x in v] for k, v in data.items() if isinstance(v, list)}
-    except (OSError, ValueError, AttributeError):
-        return {}
-
-
-def _save(base, data: dict) -> None:
-    file = _file(base)
-    file.parent.mkdir(parents=True, exist_ok=True)
-    temp = file.with_suffix(".tmp")
-    temp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    temp.replace(file)
-
-
 def allow(base, chat: str, name: str) -> None:
-    with _lock:
-        data = load(base)
-        rows = data.pop(chat, [])
-        data[chat] = rows if name in rows else [*rows, name]
-        _save(base, dict(list(data.items())[-MOST:]))
+    """His yes in a chat: a website, or "login " and a website."""
+    what, name = ("login", name[6:]) if name.startswith("login ") else ("use", name)
+    if what == "login" or rules(base).get(entry(name)) != "login":
+        rule(base, name, what)
 
 
-def remove(base, chat: str, name: str) -> None:
-    with _lock:
-        data = load(base)
-        data[chat] = [x for x in data.get(chat, []) if x != name]
-        _save(base, {k: v for k, v in data.items() if v})
+def listed(base, chat: str = "") -> list[str]:
+    """The websites the agent may work on."""
+    return [name for name, what in rules(base).items() if what in ("use", "login")]
 
 
-def listed(base, chat: str) -> list[str]:
-    """The websites of this job, with those he allowed for all."""
-    own = rules(base)
-    return [x for x in load(base).get(chat, []) if " " not in x] + [name for name, what in own.items() if what in ("use", "login")]
-
-
-# ---------- his own list, for all chats ----------
+# ---------- the list ----------
 WHAT = ("use", "login", "never")
 
 
@@ -165,4 +136,4 @@ def never(base, name: str) -> bool:
 
 
 def may_sign_in(base, chat: str, name: str) -> bool:
-    return f"login {name}" in load(base).get(chat, []) or fits(name, [one for one, what in rules(base).items() if what == "login"])
+    return fits(name, [one for one, what in rules(base).items() if what == "login"])
