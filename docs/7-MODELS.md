@@ -83,3 +83,6 @@ Before two models are compared for real: the settings of the maker first ("Find 
 
 ## Tests while he is away (0.12.0, switch models.idle, OFF)
 `web/idle_tests.py`, only in his copy and only while the workshop is closed. Away = no mouse, keyboard or model for 15 minutes, no download, no timed job due (one in the future does not count). Each model: quick speed test, then the tests of the kinds of work it has not done. He comes back: broken off, his model is loaded again. A model that does not load is noted (config/idle_tests.json), a test without a result is tried twice. Tried with pretended servers; NOT on his PC.
+
+## Connections: other programs (0.13.0, his word 12-27 09:09)
+Page Models, Connections (`static/js/links.js`, `web/api_backend.py`). For others: the fixed address http://127.0.0.1:8137/v1 (`core/apiproxy.py`, was there already). From others: `core/other_backend.py`, a pass-through that stands where the own llama-server would stand, with key, model name, /health and /props; only addresses on this PC or in the home network; the workshop gets it through model-yours.json like any loaded model. Off as it comes. Tried against small servers of our own; NOT with the real Unsloth Studio, LM Studio or Ollama.

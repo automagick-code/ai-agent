@@ -82,3 +82,6 @@ Page Computer use, Browser, Forms, "What it gets": from where (filled in by the 
 
 ## Type my clipboard (0.10.0; OFF as it comes; page Computer use, Programs)
 `core/typist.py`: his keys (Ctrl+Alt+V) type this PC's clipboard letter by letter into the window in front. Esc, the same keys, or another window in front stops it. Never in the workshop, for Windows gives a key to one program only. Through Moonlight, Ctrl+Alt+Shift+V in Moonlight itself types the OTHER PC's clipboard. Not tried on his PC yet.
+
+## Letter by letter (0.13.0, his word 12-27 09:09)
+`computer` op type: `letters: true` (one letter after the other, speed typist.speed), `clipboard: true` (the user's clipboard instead of text; the model does not see it). `program_rules.letters`: programs in which it always types like that. His own key: `typist.where` = listed: only in those programs. So a job flow can say "type my clipboard into X, letter by letter".

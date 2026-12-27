@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import Any, Iterator
 
-from core import catalog, chat as chat_mod, engine, fitreport, prompts
+from core import catalog, chat as chat_mod, engine, fitreport, other_backend, prompts
 from core.command import build_args, preview
 from core import options, shared_model, talking
 from core.launch import plan
@@ -69,6 +69,8 @@ def star(app, req):
 def load(app, req):
     api_speed.refuse_while_busy(app)
     api_modelpics.refuse_while_busy(app)
+    if other_backend.on(app.base):
+        raise ApiError(409, "Symphony uses the model server of another program now. Switch that off first: Models, Connections.")
     b = req["body"]
     # model_key can be full quant key (with ::) or just model id.
     mk = str(b.get("model_key", ""))
@@ -439,7 +441,8 @@ ROUTES.update(api_waits.ROUTES)
 from . import api_updates  # noqa: E402
 from . import api_general  # noqa: E402
 ROUTES.update(api_general.ROUTES)
-from . import api_jobs, api_logins  # noqa: E402
+from . import api_backend, api_jobs, api_logins  # noqa: E402
+ROUTES.update(api_backend.ROUTES)
 ROUTES.update(api_jobs.ROUTES)
 ROUTES.update(api_logins.ROUTES)
 ROUTES.update(api_updates.ROUTES)

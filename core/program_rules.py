@@ -44,3 +44,24 @@ def put(base, program, what: str) -> None:
 
 def of(base, program) -> str:
     return rules(base).get(name(program), "") if program else ""
+
+
+# ---------- letter by letter (his word 12-27 09:09): programs in which pasting and filling do not work. The model types there one letter after the other, and his own key can be kept to these programs ----------
+def _letters(base) -> Path:
+    return Path(base) / "config" / "program_letters.json"
+
+
+def letters(base) -> list[str]:
+    try:
+        return sorted({name(x) for x in json.loads(_letters(base).read_text(encoding="utf-8"))})
+    except (OSError, ValueError, TypeError):
+        return []
+
+
+def put_letters(base, program, on: bool) -> None:
+    program = name(program)
+    if not re.fullmatch(r"[\w .+()\-]{1,60}", program):
+        raise ValueError("Write the name of the program's file, such as notepad.")
+    now = {x for x in letters(base) if x != program} | ({program} if on else set())
+    _letters(base).parent.mkdir(parents=True, exist_ok=True)
+    _letters(base).write_text(json.dumps(sorted(now)), encoding="utf-8")

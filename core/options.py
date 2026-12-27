@@ -176,8 +176,9 @@ GROUPS = [
     ]),
     ("typist", "Type my clipboard", [
         _b("typist.on", "Type my clipboard with a key", "For windows where pasting does not work: press the keys, and what is on this PC's clipboard is typed letter by letter into the window in front. Esc, the same keys again, or changing the window stops it. It also types into password boxes, for it is you who presses.", False),
+        _c("typist.where", "Works in", "Only listed programs: those that stand under \"Letter by letter\" above. Everywhere else the keys do nothing.", "all", ("listed", "Only listed programs"), ("all", "Every program")),
         _t("typist.keys", "The keys", "Ctrl, Alt, Shift or Win, and one letter, number or F1 to F12.", "ctrl+alt+v"),
-        _n("typist.speed", "Speed", "Slow programs and remote windows lose letters when it is too fast.", 30, 2, 200, "letters a second"),
+        _n("typist.speed", "Speed", "Slow programs and remote windows lose letters when it is too fast. It counts for your key and for the model.", 30, 2, 200, "letters a second"),
     ]),
     ("notice", "Messages", [
         _b("notice.on", "Windows notifications", "A small Windows message when a reply took longer than a minute, or when it waits for Allow, and you are looking at something else.", True),

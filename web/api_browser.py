@@ -47,11 +47,14 @@ def programs_get(app, req):
         open_ = sorted({program_rules.name(desk.program(w["id"])) for w in desk.windows()} - {""})
     except (OSError, ValueError, RuntimeError, AttributeError):
         open_ = []
-    return {"rules": [{"name": k, "what": v} for k, v in program_rules.rules(app.base).items()], "open": [p for p in open_ if not his_browser.is_browser(p)], "names": program_rules.KNOWN}
+    return {"rules": [{"name": k, "what": v} for k, v in program_rules.rules(app.base).items()], "letters": program_rules.letters(app.base), "open": [p for p in open_ if not his_browser.is_browser(p)], "names": program_rules.KNOWN}
 
 
 def programs_post(app, req):
-    """{name, what}: allow, ask, never, or "" = off the list."""
+    """{name, what}: allow, ask, never, or "" = off the list. {name, letters: true | false}: type letter by letter there."""
+    if "letters" in req["body"]:
+        program_rules.put_letters(app.base, req["body"].get("name"), req["body"]["letters"] is True)
+        return programs_get(app, req)
     program_rules.put(app.base, req["body"].get("name"), str(req["body"].get("what") or ""))
     return programs_get(app, req)
 

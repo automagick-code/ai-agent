@@ -89,3 +89,4 @@
 @media (max-width: 900px) { :root { --page-l: 16px; } .page { padding-right: 14px; } .hub-left { width: 220px; } .hub-card { padding: 12px 16px 40px; } }
 @media (max-width: 760px) { .place-table { grid-template-columns: repeat(3, minmax(0, 1fr)); } .place-table > .perm-text { grid-column: 1 / -1; } .place-table > .muted:first-child { display: none; } }
 .ms-buttons { margin: 10px 0 0; } .ms-buttons .btn { margin: 0; }
+.place-table select { width: 100%; }

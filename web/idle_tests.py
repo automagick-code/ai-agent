@@ -9,7 +9,7 @@ import os
 import time
 from pathlib import Path
 
-from core import model_roles, shared_model, timers, turns, which_copy
+from core import model_roles, other_backend, shared_model, timers, turns, which_copy
 from core.options import Options
 from core.store import JsonStore
 
@@ -156,7 +156,7 @@ def _begin(app, key: str, kind: str, name: str) -> str:
 def step(app) -> str:
     if which_copy.workshop(app.base):
         return ""
-    why = ("it is switched off" if not on(app) else "the workshop is open and does the tests" if shared_model.other(app) else busy(app))
+    why = ("it is switched off" if not on(app) else "the workshop is open and does the tests" if shared_model.other(app) else "the model of another program is used" if other_backend.on(app.base) else busy(app))
     if _now["doing"]:
         if _runs(app):
             if why and not _now["doing"].get("stopped"):

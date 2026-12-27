@@ -1,5 +1,6 @@
 """TYPE MY CLIPBOARD (his wish, asked again 12-27): he presses the keys (usual Ctrl+Alt+V) and the text of the clipboard is typed letter by letter into the window in front, for places where pasting does not work.
 Off as it comes. Esc or pressing the keys again stops it. It is this PC's clipboard; through Moonlight the other PC's clipboard has keys of its own there (Ctrl+Alt+Shift+V).
+The model can do it too, in a job flow or when he says so: tool computer, op type, clipboard true and letters true (core/hands.py). Programs in which it always types like that: core/program_rules.py, letters.
 Windows gives a key to one program only: the workshop never takes it."""
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ import re
 import threading
 import time
 
-from . import options, which_copy
+from . import options, program_rules, which_copy
 
 log = logging.getLogger(__name__)
 MODS = {"alt": 1, "ctrl": 2, "shift": 4, "win": 8}
@@ -64,6 +65,8 @@ def _pressed(app) -> None:
     _state.update(typing=True, stop=False)
     try:
         desk, opt = desktop.Desktop(), options.Options(app.settings.load())
+        if opt("typist.where") == "listed" and program_rules.name(desk.program(desk.active())) not in program_rules.letters(app.base):
+            return
         write(desk, clipboard.paste(), 1 / max(1, float(opt("typist.speed"))), lambda: any(desk.u.GetAsyncKeyState(k) & 0x8000 for k in (16, 17, 18, 91, 92)))
     except (ValueError, OSError) as exc:
         log.warning("typing the clipboard: %s", exc)

@@ -49,7 +49,7 @@ def tell(app, where: Path | None = None) -> None:
     if any(not str(c).startswith("try") for c in turns.line()):
         _last["his"] = time.time()
     st = app.server.status()
-    own = st if st["state"] in ("starting", "ready") and not st.get("borrowed") else None
+    own = st if st["state"] in ("starting", "ready") and (not st.get("borrowed") or st.get("outside") and not which_copy.workshop(app.base)) else None
     file = _file(which_copy.workshop(app.base), where)
     file.parent.mkdir(parents=True, exist_ok=True)
     temp = file.with_suffix(".tmp")
@@ -60,6 +60,12 @@ def tell(app, where: Path | None = None) -> None:
 
 def step(app, where: Path | None = None) -> str:
     """One look. What it did, for the tests and the log."""
+    from . import other_backend
+    if not which_copy.workshop(app.base) and other_backend.on(app.base):      # the model of another program: the workshop gets it from here too
+        got = other_backend.loan(app.base)
+        app.server.lend(got)
+        tell(app, where)
+        return "outside" if got else "the other program does not answer"
     tell(app, where)
     said, st = other(app, where), app.server.status()
     model = said.get("model") or {}

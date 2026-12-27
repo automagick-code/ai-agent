@@ -5,7 +5,7 @@ import json
 import logging
 import threading
 
-from core import guard, steer, turns, which_copy
+from core import guard, other_backend, steer, turns, which_copy
 from . import api
 
 log = logging.getLogger("web")
@@ -46,7 +46,7 @@ def autoload(app) -> None:
             _keep(app).unlink()
         except (OSError, ValueError, KeyError):
             key = app.settings.load().get("starred", "")
-        if key and app.server.status()["state"] == "idle" and app.find_quant(key):
+        if key and not other_backend.on(app.base) and app.server.status()["state"] == "idle" and app.find_quant(key):
             api.load(app, {"body": {"quant": key}})
     except Exception:                     # a model that will not load must not stop the app
         log.exception("could not load the starred model")

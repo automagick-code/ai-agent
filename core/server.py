@@ -71,7 +71,7 @@ class ModelServer:
     def lend(self, model: dict | None) -> bool:
         """This copy uses a model that the other one has loaded. None = not any more. True = that is new."""
         with self._lock:
-            loan = None if model is None else {**{k: model.get(k) for k in ("key", "label", "port", "exe", "ctx", "gpu_layers")}, "state": "ready", "message": f"{model.get('label')} is ready (loaded in the other copy)", "borrowed": True}
+            loan = None if model is None else {**{k: model.get(k) for k in ("key", "label", "port", "exe", "ctx", "gpu_layers")}, "state": "ready", "message": f"{model.get('label')} is ready (" + ("in the other program" if model.get("outside") else "loaded in the other copy") + ")", "borrowed": True, **({"outside": True} if model.get("outside") else {})}
             new, self._loan = loan != self._loan, loan
             return new
 
