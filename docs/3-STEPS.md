@@ -19,6 +19,7 @@ A failed tool call moves nothing. A message of the user moves nothing.
 
 ## His words
 - Beside every step stands the line of HIS list it comes from, word for word, because the model rewords and loses details. On three real plans 60 of 64 steps got the right line, 4 none, none a wrong one.
+- A step the PLANNER wrote has his line or sentence beside it too (12-27, `own_words.beside`; before that only steps the worker made): on 319 recorded cards 126 got one, 1 of 90 looked at was wrong. It is said that his later words count more.
 - What he says while a step is open belongs to that step. When it closes, his words go up and are shown once more at the end: "is each of it done or answered?" Questions carry the answer they got.
 - A question in the middle is answered and the work goes on. A plain "no, it is not done yet" does not close the job (that happened once, 12-25).
 
@@ -35,7 +36,7 @@ At 70% the oldest turns go until 35% is left. Then the model gets: the way from 
 Results take about 12% of the window, the log of the open step about 10%.
 
 ## Checks when a step closes
-The app chooses by what happened, never the model: the project's tests are not worse than before; the command that failed now works; the file that was asked for is there; an installed program answers. No natural check: the model's word counts. The model sees only the real error, never "prove it".
+The app chooses by what happened, never the model: the project's tests are not worse than before; the command that failed now works; the file that was asked for is there; an installed program answers; a command he wrote down himself did not end in a crash the last time (12-27, each command once). No natural check: the model's word counts. The model sees only the real error, never "prove it".
 
 ## When the question rests on a mistake (12-26)
 "One person used it at night, write the name to night.txt", and all four had. The model saw it, held his sentence for a fact and the file for a riddle with one right answer, and took broken lines for the hint. It was in no plan and no check asked for a name: it was the prompt, which said what to SAY but not what goes into the FILE. In a second run the planner also wrote DONE WHEN "one name and one number".

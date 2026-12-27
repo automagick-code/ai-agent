@@ -203,7 +203,8 @@ def look_back(base, port: int, job: str, messages: list, way: str, stop=lambda: 
     got = json.loads(ask(port, LOOK, story + known, SHAPE, 1200, stop)["text"])
     if got.get("cause") not in COUNTS or not str(got.get("worked") or "").strip() or not str(got.get("name") or "").strip():
         return {}
-    old = next((r for r in near if r["id"] == got.get("known")), None) or twin(base, got["topic"], got["when"], sure=True)
+    old = next((r for r in near if r["id"] == got.get("known")), None) or twin(base, got["topic"], got["when"], sure=True) or next(
+        (r for r in near if r["id"] in went and set(_words(got["name"])) & set(_words(r["topic"]))), None)      # it went along for this very program and did not help: the new one takes its place (12-27: once the model forgot to name it)
     if old and " ".join(old["text"].split()) == " ".join(str(got["text"]).split()):
         return {}
     if any(_topic(r["topic"]) == _topic(got["topic"]) or old and r.get("instead") == old["id"] for r in rows(base) if r.get("waits")):

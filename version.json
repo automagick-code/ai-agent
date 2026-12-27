@@ -1,12 +1,11 @@
 {
- "version": "0.13.1",
+ "version": "0.14.0",
  "news": [
+  "Backup and restore (General): settings, chats and projects apart, into one file. Off until you make one.",
+  "What it did (Jobs): each day at a glance, with \"Sum it up\", and every evening by itself when you switch that on.",
+  "The night's tests were read through: your own words now stand beside every planned step, a single wrong sign in a program is put right, and the planner asks less, so long jobs should go faster.",
   "Typing letter by letter: speed, even or like a person, and what a new line is can be set, or said in a job flow.",
   "The workshop has a button of its own in the taskbar.",
-  "Two faults found in the background tests are mended: a wrong sign in an edit no longer blocks the model, and a question that can not be answered is not asked again and again.",
-  "Connections (Models): use the model of Unsloth Studio, LM Studio or Ollama in Symphony, or this model in another agent.",
-  "Typing letter by letter: for programs you choose, in a job flow, or when you say it. Your key can be kept to those programs.",
-  "New look for all settings: one left line, clear names, explanations behind the i, round boxes and lists, green for what is chosen, least to most.",
-  "Model library: each model has a clean page of its own, there at once."
+  "Two faults found in the background tests are mended: a wrong sign in an edit no longer blocks the model, and a question that can not be answered is not asked again and again."
  ]
 }

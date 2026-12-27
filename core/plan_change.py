@@ -50,7 +50,7 @@ def system(known: str = "", way: str = "") -> str:
 
 
 def shape(way: str = "") -> dict:
-    line, cards = {"type": "string", "minLength": 3}, {"type": "array", "items": {"anyOf": pc.card_shapes()}, "minItems": 1, "maxItems": 8}
+    line, cards = {"type": "string", "minLength": 3}, {"type": "array", "items": {"anyOf": pc.card_shapes()}, "minItems": 1, "maxItems": 40}      # a list of 12 things and room for 8: the rest was squeezed into the last card, or came one by one with a question after each (12-27)
 
     def thing(**has) -> dict:
         return {"type": "object", "additionalProperties": False, "required": list(has), "properties": has}

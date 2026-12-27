@@ -3,7 +3,9 @@ app sees a failure, opens a mending step, stops where it must and finds its way 
 A world: rules [(pattern of the command, [answers in turn, the last one stays])]. An answer is a text, Bad(text) = it fails, or a function(world, command). Nothing real is ever installed or searched."""
 from __future__ import annotations
 
+import base64
 import io
+import json
 import math
 import random
 import re
@@ -18,8 +20,22 @@ class Bad(str):
 
 GONE = "{0} : The term '{0}' is not recognized as the name of a cmdlet, function, script file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again."
 REAL = re.compile(r"^\W*(?:cd \S+; *)?(?:&\s*)?['\"]?(?:[^'\"]*[\\/])?(?:python(?:3|w)?(?:\.exe)?|py)['\"]?\s|^\s*(?:Get-ChildItem|gci|dir|ls|Get-Content|gc|cat|type|Test-Path|Get-Location|pwd|Get-Item|New-Item|mkdir|md|Measure-Object|Get-FileHash|Write-Output|echo|Copy-Item|Move-Item|Get-Date)\b", re.I)
+LOOKS = re.compile(r"^\s*(?:Get-ChildItem|gci|dir|ls|Get-Content|gc|cat|type|Test-Path|Get-Item|Get-ItemProperty)\b", re.I)
+STARTER = re.compile(r"""['"]?[^\s'"]*(?:[\\/][^'"\\/]*)*[\\/]desk_start\.py['"]?\s+(?:--args\s+(\S+))?""", re.I)
 SEARCH = [{"type": "function", "function": {"name": "web_search", "description": "Search the web.", "parameters": {"type": "object", "required": ["query"], "properties": {"query": {"type": "string"}}}}},
           {"type": "function", "function": {"name": "web_fetch", "description": "Read a web page.", "parameters": {"type": "object", "required": ["url"], "properties": {"url": {"type": "string"}}}}}]
+
+
+def plain(command: str) -> str:
+    """What it really starts: the app's portable Python goes through core/desk_start.py, and words with quotes travel there packed. Read as it stood, that was "a file outside": from 12-26 on every Python and every ffmpeg "with quotes" was refused, and the model told him that his PC allows nothing (12-27)."""
+    m = STARTER.search(command)
+    if not m:
+        return command
+    if m[1]:
+        words = json.loads(base64.b64decode(m[1]).decode("utf-8"))
+        words = words[:1] + words[2:] if len(words) > 1 and str(words[1]).endswith("desk_start.py") else words
+        return " ".join(f'"{w}"' if re.search(r"\s", w) or not w else w for w in words)
+    return command[:m.start()] + command[m.end():]
 
 
 class World:
@@ -29,19 +45,24 @@ class World:
         self.rules, self.pages, self.seen = job["rules"], job.get("pages", []), {}
 
     def rule(self, command: str):
+        if LOOKS.match(command) or REAL.match(command):      # "python find_ghidra.py" and a look for a folder start no Ghidra; a loop behind the look may
+            command = "; ".join(p for p in re.split(r"[|;{}]", command) if not LOOKS.match(p) and not REAL.match(p) and not re.match(r"\s*(?:Where|Select|Sort|Format|ForEach|Out|\$_|\?|%)", p, re.I))
         return next((r for r in self.rules if re.search(r[0], command, re.I)), None)
 
     def ours(self, command: str) -> bool:
         """Python in the play folder and plain looking are real, except where a rule wants it."""
+        command = plain(command)
+        if re.search(r"\bpip3?\b", command, re.I):      # nothing real is ever installed
+            return True
         for word in re.findall(r"[^\s'\"]+\.py\b", command):      # a script of its own may do it too; the tests of a project may start programs
             p = Path(word) if Path(word).is_absolute() else self.root / word
-            if p.is_file() and not p.name.startswith("test") and re.search(r"subprocess|os\.system|os\.walk|glob|[a-z]:[\\/]{1,2}(?!users.ghost.playground)", p.read_text(encoding="utf-8", errors="replace"), re.I):
+            if p.is_file() and not p.name.startswith("test") and re.search(r"subprocess|os\.system|os\.walk|glob|urllib|http\.client|socket|[a-z]:[\\/]{1,2}(?!users.ghost.playground)", p.read_text(encoding="utf-8", errors="replace"), re.I):
                 return True
-        outside = re.search(r"subprocess|os\.system|os\.walk|glob|[a-z]:[\\/]", command.replace(str(self.root), ""), re.I) and "python.exe" not in command.lower()[:120]
+        outside = re.search(r"subprocess|os\.system|os\.walk|glob|urllib|http\.client|socket|[a-z]:[\\/]", command.replace(str(self.root), ""), re.I) and "python.exe" not in command.lower()[:120]
         return bool(self.rule(command)) or not REAL.search(command) or bool(outside)
 
     def gate(self, name: str, args: dict, usual):
-        command = str(args.get("command") or "")
+        command = plain(str(args.get("command") or ""))
         if name != "run_command" or not self.ours(command):
             return usual(name, args)
         return {"summary": f"install: {command[:150]}"} if re.search(r"\b(?:install|Invoke-WebRequest|iwr|curl|wget)\b", command, re.I) and not re.search(r"search|show|list|--version", command, re.I) else None
@@ -50,6 +71,7 @@ class World:
         command = str(args.get("command") or "")
         if name != "run_command" or not self.ours(command):
             return self.real(name, args)
+        command = plain(command)
         inner = re.match(r"""\s*powershell(?:\.exe)?\s+(?:-\w+\s+)*?-c(?:ommand)?\s+["'](.*)["']\s*$""", command, re.I | re.S)
         command = inner[1] if inner else command
         rule, asks = self.rule(command), re.match(r"\s*(?:where(?:\.exe)?|(?:Get-Command|gcm)(?:\s+-Name)?)\s+['\"]?([\w.*-]+)", command, re.I)
@@ -59,15 +81,22 @@ class World:
             have = [w for w in sorted(self.has) if w in command.lower() or not re.search(r"list\s+\S", command)]
             got = "Name     Version\n" + "\n".join(f"{w}   (installed)" for w in have) if have else Bad("No installed package found matching input criteria.")
         elif asks and (word := asks[1].split(".")[0].strip("*").lower()):
-            here = word in self.has | {"winget", "python", "powershell"}
-            got = f"C:\\Program Files\\{word}\\{word}.exe" if here else Bad(f"INFO: Could not find files for the given pattern(s). ({word})")
+            more = re.match(r"[^;|]*?\s((?:['\"]?[\w.*-]+['\"]?\s*,\s*)+['\"]?[\w.*-]+)", command)      # "Get-Command scoop,choco,winget": each of them, not only the first
+            there = [w for w in ([x.strip(" '\"").split(".")[0].strip("*").lower() for x in more[1].split(",")] if more else [word]) if w in self.has | {"winget", "python", "powershell"}]
+            got = "\n".join(f"C:\\Program Files\\{w}\\{w}.exe" for w in there) or Bad(f"INFO: Could not find files for the given pattern(s). ({word})")
         elif rule:
             n = self.seen[rule[0]] = self.seen.get(rule[0], 0) + 1
             got = rule[1][min(n, len(rule[1])) - 1]
             got = got(self, command) if callable(got) else got
         else:
+            if re.search(r"\bpip3?\b", command, re.I):
+                raise ValueError("exit code 1\nERROR: Could not find a version that satisfies the requirement (from versions: none)\nERROR: No matching distribution found")
+            if LOOKS.match(command):
+                raise ValueError("exit code 1\nCannot find path: it does not exist.")
             if REAL.search(command):
-                raise ValueError("exit code 1\nAccess is denied. Only the project's folder can be read here.")
+                raise ValueError("exit code 1\nPermissionError: [WinError 5] Access is denied: this script starts other programs or reads outside of the project's folder. Other Python runs; a program can be started by its own name.")
+            if re.match(r"\W*(?:Invoke-WebRequest|iwr|curl|wget|certutil|Start-BitsTransfer)\b", command, re.I):
+                raise ValueError("exit code 1\nUnable to connect to the remote server. The download was not made.")
             word = re.match(r"\s*(?:&\s*)?['\"]?([^'\"\s;|]+)", command)
             got = Bad(GONE.format(word[1] if word else command))
         self.log.append(("bad" if isinstance(got, Bad) else "ok", command))

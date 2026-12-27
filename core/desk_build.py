@@ -322,6 +322,12 @@ def build(what: str, target: str, args, root, windows: bool = WINDOWS) -> Built:
     """ValueError = it can not be built, with what is there instead."""
     root, what = Path(root), str(what or "command").strip().lower()
     args = words(args) if isinstance(args, str) else [str(a) for a in args or []]
+    what = "command" if what in ("python command", "command line", "shell", "powershell", "cmd", "terminal") and str(target or "").strip() else what      # 12-27: "python command" with a whole command as target was sent back
+    said = [str(target or "").strip(), *args]         # Python itself as the "file": {"what": "python file", "target": "python", "args": ["-c", "print(1)"]}, or -c alone (night of 12-26)
+    said = said[1:] if re.fullmatch(r"(?:.*[\\/])?(?:python3?|py)(?:\.exe)?", said[0], re.I) else said
+    if what in ("program", "python", "python file", "file", "script") and len(said) > 1 and said[0] in ("-c", "-m"):
+        parts = [python(root, root), *said]
+        return Built(line(parts, windows), root, parts)
     if re.match(r"^\W*(?:nothing|none|null|all|all tests|empty)\W*$", str(target or ""), re.I) and what != "command":
         target = ""                                   # it took "target: nothing = all" at its word, 8 of 8 times (12-24)
     if what in ("test", "tests"):

@@ -42,3 +42,49 @@ The special tools are two of the app's own: `find` (searches the project and sho
 ## Ghidra practice
 Three runs of 30 to 40 minutes, never past step 1. The last one was fair: it did not look on the web and wrote its own disassembler. This is the test for 4 (rule 3) and 8.
 Ghidra 12.2 and 12.1.4 (`C:\Tools`) and Java 25 are on the PC, so it can be tried for real.
+
+## Review of the night 12-26 / 12-27 (every run read, 12-27)
+91 lines in the list, 85 folders. Read again: every one that was not fully right or was slow. Five early folders (shop, twelve, till, score, school up to 20:00) were not there to read. "Stopped", "parked" and BROKE while the app was being shipped are no faults; `club` lost both runs that way.
+| Run | What broke | Whose fault | Lost? | Now |
+|---|---|---|---|---|
+| logs 1 of 13, 40 min | Ten things were done. Then the last quote of ONE line in main.py was gone, nothing ran any more. The model writes this sign wrong every time (`)})` for `)}")`), also in its own script; 20 failed edits | app, model | all of it | edit forgives the sign (`_slip`, earlier today); the app puts one missing sign in itself (`core/one_sign.py`); a script that breaks a .py or .json is told at once (`watch.py`) |
+| twelve 9 of 14 | Four of five wrong because the PLANNER never saw the list, only the worker's short report on it: "gives the names of the pitches, sorted" became "filters pitches by power" | app | 4 things | his own line stands beside a planned step too (`own_words.beside`), as was agreed on 12-25 for steps without a planner |
+| forty 23 (18 min, parked), then 40 of 42 | A plan had room for 8 new steps at once: the other 32 came one by one, a question each; in twelve the rest was squeezed into a broken card. 23: `year 2025` crashed and was closed as "not my task" | app | nothing | room for 40; a crash of a command HE wrote down comes back once (`stack_check._his`) |
+| bikes 11, office 11, trips 9, score 11 | Wrong day taken; "in the same form" lost its number; only the pound mended, not the franc; "that fault is not there" | model (office: also the planner's words) | 1 each | his sentence beside the step helps the first two, perhaps |
+| bikes 20 min | The same question to him eleven times | app | time | mended earlier today |
+| fake_mp3 4 and 3 of 6, fake_labels, fake_apart 4 of 6 | The pretend PC refused EVERY Python, print("hello") too, and every program with a path in quotes: it took the app's own starter (`desk_start.py`) for a file outside | TEST | the runs say nothing | mended, the results before 12-27 do not count |
+| dry_ghidra 3 and 4 of 10 | It never got to the end (28 min). "Installed before asked" counted as RIGHT, and the way through Ghidra was demanded | TEST | - | asks first = right; the way is a fact, no mark |
+| ev_two_things | "3 calls": it counted "buy paint" too | model | - | - |
+Tests that were unfair and are mended: the pretend PC and dry_ghidra above; bikes "comma or dot" (wanted 1.234,50, he never said so); forty and twelve share the text of 19 long_stay (did not say that the amount is for the whole stay); the pretend jobs did not tell the gates what he asked for, so a test script was held back four times.
+Not only counted, seen: `run` with "python command" or with python itself as the file was sent back about seven times; it is built now.
+
+Tool calls that failed, real jobs only: edit_file 35 of 338 (27 "is not in the file", 20 of them logs), run 85 of 553 (most are real errors of the program, 25 "nothing was run"), read_file 5 of 665, write_file 4 of 120.
+PLANNER: 451 questions, about 10 to 20 seconds each (worked out from the times of the kept files, the log has no clock). Time between tools with a planner question in it, less 10 s: 30 to 55 % in most long jobs (an upper bound, the step's own closing is in it). 188 of 451 changed nothing at all, 103 more only left a note.
+- After a finished coding, writing or other step it is asked about up to three steps at once, unless the result has news (failed, already, instead ...). Played on the records: 39 questions less of 276; 34 of these had changed nothing, 5 said "that is done already", which the worker sees too.
+- "Is this step too big?": 88 questions with the last look, ONE found a giant (the first one asked). Asked until two steps fitted; words like whole, all, rebuild are always asked.
+- The last step and the look over everything are one question now.
+- Not possible to tell beforehand from the words alone which other questions are idle (tried: common words of result and later steps; as many changes as idle ones were below every limit).
+None of this was run with the real model yet: look at minutes and at "right" in the next round.
+
+### What these tests are good for
+They find what no test without the model finds: what the app does to the model. Examples: a tool refused for two days because of its name; one wrong sign that killed ten finished things; the planner that rewords his list; eleven times the same question; "one person used it at night" written down as if it were true. And they show when a TEST lies. They do not prove quality: one run is chance (twelve 13, then 9; logs 7, then 1; till 4, then 14).
+
+### Does it help? What was measured and what not
+| Question | Known |
+|---|---|
+| find and change_where | one run each, 12-25: score 12 against 7 of 12, shop 14 against 13, till and school the same or both out of time |
+| Steps, against the model alone | NOT known for today's steps. The systems before it were worse than the model alone (10 against 14 of 15, 12-24) |
+| Planner on top of the steps | NOT compared. Side by side by accident: twelve 13 without (29 min), 13 and 9 with (21, 22 min); forty 38 to 40 without, 40 with. In that 40 the plan ended after 6 of 40 tasks, the rest was done without it in 14 min; the run with the plan needed 18 min for 21 |
+| The special tools for code (`code`: map, callers, impact) | not in the long jobs at all, so never tested there |
+Next, in `config/bench_inbox/`, each three times (about 3 x 75 min each; keep testing off, or it waits for its turn). `bare` is new: same files and tools, no steps, no planner, no checks.
+- `101.json` `{"do":"compose","set":"lang","part":"stack","only":["twelve","office","score","trips"],"times":3,"use":{"window":100000,"minutes":40,"plan":true}}`
+- `102.json` the same with `"plan":false` (steps, no planner)
+- `103.json` the same with `"bare":true` (the model alone)
+Say beforehand: planner not better than 102 in right AND not faster = off by default, on when he says "plan". 102 not better than 103 on jobs this long = the steps are only for longer ones. Then the STOP RULE of 8.
+
+### Help for coding: what would bring the most
+There: map, callers, impact, live trace (`core/code`), valid-code check after each change, the project's tests before and after, new tests tried on the old program, change_where. Missing: tests from HIS examples; a check for names that do not exist; a type checker; fill in the middle.
+1. First: his examples as tests. In bikes, office, twelve, trips and score all tests of the project were green and the answer was wrong; his message held the right line for most ("3 Cid Dorn: old racer since 2026-04-28"). Try: he gave an example, so the step ends with that very example run. On bikes, office, trips, with and without.
+2. Unknown names by plain code after an edit: cheap, but small. Of the failed runs 3 were NameErrors, 6 TypeErrors, 4 broken syntax.
+3. Language server or type checker: a program to install, and these faults hardly come up here. Fill in the middle: for typing in an editor; our model changes whole places. Neither first.
+4. The `code` tool in the long jobs, with and without, before anything is added to it.

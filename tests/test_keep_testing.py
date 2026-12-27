@@ -117,3 +117,31 @@ class Checks(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Compare(Keep):
+    def test_ways_in_turn_with_a_result_each_and_parked_when_he_comes(self):
+        self.enterContext(mock.patch.object(api_bench, "parts", lambda: {"stack": {"names": ["twelve"]}}))
+        used = []
+        real = api_bench.start
+        self.enterContext(mock.patch.object(api_bench, "start", lambda app, req: used.append(req["body"]["use"]) or real(app, req)))
+        keep_testing.switch(self.app, True)
+        self.assertEqual(keep_testing.compare(self.app, ["twelve"], ["planner", "alone"], 1), 2)
+        with self.assertRaises(ValueError):
+            keep_testing.compare(self.app, ["nothing"], ["planner"])
+        keep_testing.step(self.app)
+        (self.app.base / "r1" / "summary.md").write_text("## twelve: 13 of 14 right; finished, 20 s, 3 calls")
+        api_bench._state["running"] = False
+        keep_testing.step(self.app)
+        self.assertEqual((used[0]["plan"], used[1]["bare"]), (True, True))
+        self.line = ["1798"]
+        keep_testing.step(self.app)
+        api_bench._state["running"], self.line = False, []
+        keep_testing.step(self.app)
+        keep_testing._last["his"] -= 400
+        keep_testing.step(self.app)
+        self.assertTrue(used[2]["bare"])                               # parked, and the same way again
+        rows = (self.app.base / "logs" / "compare.jsonl").read_text().splitlines()
+        self.assertEqual(len(rows), 1)
+        self.assertIn('"way": "planner"', rows[0])
+        self.assertIn("twelve (planner)", (self.app.base / "logs" / "keep_testing.md").read_text())

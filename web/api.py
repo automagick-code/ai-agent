@@ -446,4 +446,7 @@ ROUTES.update(api_backend.ROUTES)
 ROUTES.update(api_jobs.ROUTES)
 ROUTES.update(api_logins.ROUTES)
 ROUTES.update(api_updates.ROUTES)
+from . import api_backup, api_day  # noqa: E402
+ROUTES.update(api_backup.ROUTES)
+ROUTES.update(api_day.ROUTES)
 ROUTES[("GET", "/api/hardware")] = lambda app, req: hardware.read()

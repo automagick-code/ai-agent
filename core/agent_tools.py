@@ -5,7 +5,7 @@ import re
 
 from pathlib import Path
 
-from . import agent_web, box, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, lessons, logins, old_chats, policy, recycle, roadmap_words, settings_tool, shell, textfile, trash
+from . import agent_web, box, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, lessons, logins, old_chats, one_sign, policy, recycle, roadmap_words, settings_tool, shell, textfile, trash
 from .permissions import Access
 
 LIMIT = 12_000          # most characters a web or list tool hands back (files: see textfile.py)
@@ -187,10 +187,11 @@ def _save(path: Path, content: str) -> str:
             before = textfile.load(path)[0]
         except (ValueError, OSError):
             pass
+    content, sign = one_sign.mend(path, content)
     textfile.save(path, content)
     said = f"Saved {path} ({len(content)} characters, {len(textfile.rows(content))} lines"
     said += f"; it had {len(textfile.rows(before))} lines before)." if before is not None else ")."
-    return said + checks.syntax(path, content, before)
+    return said + sign + checks.syntax(path, content, before)
 
 
 def run(access: Access, name: str, args: dict) -> str:
@@ -254,7 +255,8 @@ def run(access: Access, name: str, args: dict) -> str:
         if name != "edit_file":
             raise ValueError(f"There is no tool called {name}.")
         before, made, encoding, said = textfile.edit(path, str(args.get("old_text") or ""), str(args["new_text"]), args.get("all") is True)
+        made, sign = one_sign.mend(path, made)
         textfile.save(path, made, encoding)
-        return f"Saved {path}.{said}" + checks.syntax(path, made, before)
+        return f"Saved {path}.{said}{sign}" + checks.syntax(path, made, before)
     except KeyError as exc:
         raise ValueError(f"Missing argument: {exc.args[0]}") from exc

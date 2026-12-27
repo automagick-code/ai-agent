@@ -274,12 +274,15 @@ class Stack:
             return "error: the user picks here. Write him the options with your recommendation and ask which one, without calling a tool. Close the step when he has answered."
         if found == YES and self.check:
             try:
+                node["asked"] = "\n".join([node["what"], *node["said"], str(node.get("source") or ""), *(self.lists if node["parent"] is None else [])])      # his words, only for the check
                 got = self.check(node)
             except Exception as exc:                  # a check that breaks says nothing about the work
                 if type(exc).__name__ in ("NotRun", "Stopped"):
                     raise                             # he pressed Stop
                 self.event(f"the check itself broke: {type(exc).__name__}: {cut(exc, 120)}")
                 got = None
+            finally:
+                node.pop("asked", None)
             if got and not got[0]:
                 return self.failed(node, got[1], str(got[2]), result)
             node["checked"] = got[1] if got else ""
@@ -502,7 +505,9 @@ class Stack:
                 out.append(f"Before that you said: \"{cut(node['words'], 300)}\"")
             out.append(f"Something of step {no} is left: do it. It is complete: step_finished with step {no}, and one result for all of it.")
         else:
-            told = f"\nThe list it comes from says, word for word (this counts):\n{cut(node['source'], most)}" if node.get("source") else ""
+            from_ = node.get("source") or (self.get(node["parent"]).get("source") if node.get("part") else "")
+            told = (f"\nThe list it comes from says, word for word (this counts):\n{cut(from_, most)}" if not node.get("card") and not node.get("part") else
+                    f"\nWhat was asked, word for word (it counts more than the lines above; what the user said later counts most):\n{cut(from_, most)}") if from_ else ""
             out.append(f"Step {no}: {cut(node['what'], min(4000, most))}{told}{self.his(node, min(6000, most))}")
             left = self.after(node)
             out.append((f"{left} more steps come after it, the app gives them to you one by one. " if left else "") + f"Do only this one, then step_finished with step {no}.{step_before.told(self, node)}")

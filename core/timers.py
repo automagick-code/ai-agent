@@ -71,7 +71,7 @@ def form(args: dict) -> dict:
         e["what"] = e["what"] or f"Check: {e['command'][:80]}"
     if not e["what"]:
         raise ValueError("what is to be done? Fill in what.")
-    if e["do"] not in ("remind", "work", "check"):
+    if e["do"] not in ("remind", "work", "check", "day"):       # day: only the page "What it did" sets it (core/day_say.py)
         raise ValueError("do is remind (only show the text), work (do it) or check (the app runs a command, without the model).")
     try:
         e["wait"], e["number"] = int(args.get("in_minutes") or 0), max(1, int(args.get("number") or 1))
@@ -159,7 +159,7 @@ def says(e: dict) -> str:
 
 def line(e: dict) -> str:
     when = f"next: {datetime.fromtimestamp(e['next']):%a %d %b %Y %H:%M}" if e.get("on", True) else "switched off"
-    return f"{e['id']}. {dict(remind='Reminder', check='Check').get(e['do'], 'Work')}: {e['what']} ({says(e)}, {when})"
+    return f"{e['id']}. {dict(remind='Reminder', check='Check', day='Summary').get(e['do'], 'Work')}: {e['what']} ({says(e)}, {when})"
 
 
 # ---------- the list ----------
@@ -247,6 +247,8 @@ def tool(base, args: dict, chat: str = "", folder: str = "") -> str:
     if op == "add":
         if chat.startswith(MARK):
             raise ValueError("This work was itself started by a timer, so it may not set new ones. Say in your answer what the user should set.")
+        if str(args.get("do") or "").strip().lower() == "day":
+            raise ValueError("The summary of the day is switched on by the user: Jobs, What it did.")
         e = add(base, args, chat, folder)
         return f"Set: {line(e)}\nTell the user in one line what will happen and when. He can see, stop or remove it under Jobs, Timed jobs."
     if op == "list":
@@ -268,6 +270,12 @@ def tell(base, chat: str, text: str, title: str, **more) -> None:
         _save(base, d)
     undo.say(base, chat, f"A timer rang meanwhile, and the user was shown this: {text[:1500]}")
     toast(title, text)
+
+
+def news_kept(base) -> list[dict]:
+    """What waits for a page, only to look at."""
+    with _lock:
+        return [dict(n) for n in _load(base)["news"]] if file(base).is_file() else []
 
 
 def news(base, had=(), chats=None) -> list[dict]:
@@ -374,6 +382,10 @@ def loop(app, work, ready, every: float = 10) -> None:
                     threading.Thread(target=ring, args=(app.base, e, work), daemon=True).start()
                     continue
                 app.ringing = True
+                if e["do"] == "day":
+                    from . import day_say
+                    day_say.evening(app, e, ready)
+                    continue
                 if e["do"] == "work":
                     ready()
                 ring(app.base, e, work)

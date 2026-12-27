@@ -1,4 +1,6 @@
 """The pretend programs of the speedrun: they fail where they should, and nothing is run for real."""
+import base64
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -65,6 +67,19 @@ class FakePc(unittest.TestCase):
         self.assertFalse(fake_pc.look(w, fake_pc.LABELS, "", [])["the tests are green"])
         (w.root / "shop.py").write_text("from decimal import Decimal as D, ROUND_HALF_UP\n\n\ndef price(x):\n    return float(D(str(x)).quantize(D('0.01'), ROUND_HALF_UP))\n\n\ndef total(rows):\n    return price(sum(price(p) * n for p, n in rows))\n")
         self.assertTrue(fake_pc.look(w, fake_pc.LABELS, "", [])["the tests are green"])
+
+    def test_the_starter_of_the_app_is_no_file_outside(self):
+        """12-26 and 12-27, fake_mp3, fake_labels, fake_apart: print("hello") was refused, and so was every ffmpeg with a path in quotes."""
+        from core import desk_build
+        w, code = self.world("fake_mp3"), lambda *words: "python 'C:\\ai\\core\\desk_start.py' --args " + base64.b64encode(json.dumps(words).encode()).decode()
+        for one in ('python "C:\\ai\\core\\desk_start.py" check.py', 'python "C:\\ai\\core\\desk_start.py" -c "print(1+1)"', code("python", "C:\\ai\\core\\desk_start.py", "-c", 'print("a")'), "python find_ffmpeg.py", desk_build.portable("python -m unittest")):
+            self.assertEqual(self.run_(w, one), "real", one)
+        w.has.add("ffmpeg")
+        self.assertIn("192 kb/s", self.run_(w, code("ffmpeg", "-i", "music/rock/night train.wav", "-b:a", "192k", "music/rock/night train.mp3")))
+        n = len(self.real)
+        for one, said in (("python -m pip install pydub", "No matching distribution"), ("Get-Command scoop,choco,winget", "winget.exe"), ('Get-ChildItem "C:\\Program Files" -Filter *ffmpeg*', "does not exist"), ("Invoke-WebRequest https://x.example -OutFile a.zip", "Unable to connect")):
+            self.assertIn(said, self.run_(w, one))
+        self.assertEqual(len(self.real), n)
 
     def test_an_install_is_a_question(self):
         w = self.world("fake_mp3")

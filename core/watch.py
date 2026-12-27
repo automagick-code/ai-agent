@@ -17,7 +17,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import kinds, places, textfile, trash
+from . import checks, kinds, places, textfile, trash
 from . import home as own_home
 
 SECONDS = 25                 # looking takes longer than this: the folder is too big to watch
@@ -206,6 +206,13 @@ class Watch:
         said = f"Files in {where}: created {few(made)}, changed {few(changed)}, deleted {few(gone)}." if where else ""
         if lost:
             said += " Cannot be undone for: " + ", ".join(Path(p).name for p in lost[:6]) + ("..." if len(lost) > 6 else "") + "."
+        for p in [p for p in [*changed, *made] if p.lower().endswith((".py", ".pyw", ".json"))][:12]:      # a script wrote main.py wrong, the tests do not start main.py, and nobody said a word (test "logs", 12-27)
+            try:
+                wrong = checks.fault(Path(p), Path(p).read_text(encoding="utf-8-sig")) if os.path.getsize(p) < 300_000 else ""
+            except (OSError, ValueError):
+                continue
+            if wrong:
+                said += f"\n{textfile.short(self.access, Path(p))} IS BROKEN now: {wrong}"
         if self.unwatched:
             said += " NOT checked (too many files): " + ", ".join(map(str, self.unwatched)) + "."
         return said.strip()

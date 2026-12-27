@@ -263,7 +263,7 @@ def hours(w) -> bool:
 
 
 def both_ways(w) -> bool:
-    put(w, "p1.csv", "chain;22,75\nbell;1.234,50\n")
+    put(w, "p1.csv", "chain;22,75\nbell;1234,50\n")      # "1.234,50" stood here until 12-27: he never spoke of a dot for thousands
     put(w, "p2.csv", "chain;22.75\n")
     return val(w, "from workshop import pricelist\n[pricelist.read('p1.csv')['chain'], pricelist.read('p2.csv')]") == "[22.75, {'chain': 22.75}]" and "Traceback" not in text_of(w, "main.py", "prices", "import/prices_2026.csv")
 

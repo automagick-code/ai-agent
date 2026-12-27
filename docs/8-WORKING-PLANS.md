@@ -63,6 +63,8 @@ The app gives a thing up after four tries, also when each try has another name (
 ## The planner in the place-keeper (`core/plan_walk.py`)
 Plan and steps are one tree, the app walks it. The planner is asked at five moments only: a card is finished; a card does not work after the worker's own tries; he says something; a goal that was left open has its turn; everything is done. Without an answer the work goes on as planned. Goals are closed by the app. A sixth: a coding or doing step begins ("is this one sitting's work?"), which cuts giants.
 
+Fewer questions (12-27, why: 10): results of calm steps (coding, writing, other, no news in the result) are told three at a time; the size is asked until two steps fitted, afterwards only for "whole, all, rebuild ..."; the last step and the look over everything are one question; up to 40 new steps in one change (8 before).
+
 ## How it is tested: on paper, no tool runs (his idea, 12-25 12:33 and 12:38)
 | Test | What | Inbox |
 |---|---|---|

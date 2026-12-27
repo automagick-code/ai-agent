@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -16,9 +17,9 @@ if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 
 from core.app import App  # noqa: E402
-from core import autostart, home, mcp, notes, say, self_update, shared_model, timers, tray, typist, which_copy  # noqa: E402
+from core import autostart, home, mcp, notes, restore_start, say, self_update, shared_model, timers, tray, typist, which_copy  # noqa: E402
 from web.server import make_server  # noqa: E402
-from web import api_updates  # noqa: E402
+from web import api_backup, api_updates  # noqa: E402
 
 
 def find_browser() -> str | None:
@@ -63,6 +64,12 @@ def already_running(port: int) -> bool:
         return False
 
 
+def listens(port: int) -> bool:
+    with socket.socket() as s:
+        s.settimeout(1)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
 def serve(app, again: bool):
     """After a restart, wait for the old port so the open window can simply reload."""
     port = old_port() or USUAL_PORT
@@ -83,6 +90,13 @@ def main() -> None:
         logging.info("already running: showing its window")
         open_window(f"http://127.0.0.1:{USUAL_PORT}/" + ("workshop" if which_copy.workshop(BASE) else ""))
         return
+    if restore_start.waits(BASE):         # a backup is put back before anything of his is opened
+        if again:
+            time.sleep(1.5)               # the old one has let go of the port; its last files too
+        if again and listens(old_port() or USUAL_PORT):
+            logging.warning("the old one still runs: the backup waits for the next start")
+        else:
+            logging.info("backup: %s", restore_start.at_start(BASE))
     settled = home.settle(BASE)           # once: his chats leave the agent's folder, before anything opens them
     if settled:
         logging.info("his things: %s", settled)
@@ -91,6 +105,7 @@ def main() -> None:
     notes.move_old(BASE)                  # once: what the old memory system still held
     srv, usual = serve(app, again)
     app.shutdown = lambda: srv.shutdown()
+    restore_start.confirm(BASE)           # it came up with what was put back
     url = f"http://127.0.0.1:{srv.server_address[1]}/" + ("workshop" if which_copy.workshop(BASE) else "")      # the browser groups windows by address without the port: with a path of its own the workshop gets a button of its own in the taskbar (12-27)
     logging.info("serving %s (models: %s, server: %s)", url, app.models_dir(), app.server_path() or "not found")
     if not (again and usual) and "--quiet" not in sys.argv:             # after a restart the old window reloads itself
@@ -100,6 +115,7 @@ def main() -> None:
     typist.follow(app)
     threading.Thread(target=autostart.icon, args=[BASE], daemon=True).start()
     threading.Thread(target=api_updates.loop, args=[app], daemon=True).start()
+    threading.Thread(target=api_backup.loop, args=[app], daemon=True).start()
     from web import api_control, api_timers, api_waits, bench_inbox, idle_tests
     threading.Thread(target=idle_tests.loop, args=[app], daemon=True).start()
     api_timers.start(app)
@@ -151,4 +167,7 @@ if __name__ == "__main__":
         main()
     except Exception:
         logging.exception("fatal error")
+        if restore_start.failed(BASE):    # it does not start with what was put back: once more, with everything as before
+            subprocess.Popen([sys.executable, str(BASE / "start.py"), "--restart", *[a for a in sys.argv[1:] if a.startswith("--port=")]], cwd=BASE)
+            sys.exit(0)                   # start.py must not wait for this one
         raise

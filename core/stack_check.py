@@ -147,9 +147,10 @@ class Checks:
         self.commands: dict = {}      # command -> {"bad", "good": when, "slow", "cwd"}
         self.step = self.changed = 0
         self.refused, self.failed, self._prints = False, None, None
+        self.told: list = []          # commands of his that were sent back once
         self.old, self.tried = "", ""  # the program before the first change (core/new_tests.py), and which new tests were tried on it
 
-    KEEP = ("old", "tried", "jobs", "open", "then", "base", "last", "awaited", "green", "commands", "step", "changed", "refused", "failed")
+    KEEP = ("old", "tried", "jobs", "open", "then", "base", "last", "awaited", "green", "commands", "step", "changed", "refused", "failed", "told")
 
     def state(self) -> dict:
         return json.loads(json.dumps({k: getattr(self, k) for k in self.KEEP}))
@@ -262,7 +263,7 @@ class Checks:
         """(fine, which check it was, the real error text)"""
         self.failed, names, all_ = None, [], self._with_below(str(node.get("id")))
         try:
-            for one in (self._again, self._tests, self._made, self._version):
+            for one in (self._again, self._his, self._tests, self._made, self._version):
                 said = one(node, all_)
                 if not said:
                     continue
@@ -333,6 +334,27 @@ class Checks:
         if tests and tests["red"] and self.base and self.base["state"] == "ok" and all(covered(n, self.base["red"]) for n in tests["red"]):
             return True, "the command (only tests fail that failed before)", ""
         return self._no("the command", f"{command}\n{say.part(whole, testing)}", command=command)
+
+    def _his(self, node: dict, job: dict):
+        """A command HE wrote down ended in a crash the last time, in a step that changed something. Test "forty", 12-27: `python main.py year 2025` broke, the worker called it "a data problem, not my task" and closed.
+        Only a real crash, only his own words, each command once: when the worker says again that it is right, it is."""
+        text = _wide(node.get("asked"))
+        if not text or not job["files"]:
+            return None
+        for command, row in list(self.commands.items()):
+            if row.get("bad", 0) <= row.get("good", 0) or command in self.told or row.get("slow") or ONCE.search(command) or not re.match(r"(?:python3?|py|node)\s+\S+\.\w+\s+\S", command) or not re.search(re.escape(command) + r"(?![\w./-])", text):
+                continue
+            cwd = str(row.get("cwd") or "").strip()
+            there = cwd and (self.root / cwd).resolve() != self.root and (self.root / cwd).is_dir()
+            said = self.run("command", f'cd "{cwd}"; {command}' if there else command)
+            whole = str(said.whole or "")
+            if said.ok:
+                self.commands[command] = {**row, "good": self.step}
+                continue
+            if "Traceback (most recent call last)" in whole or re.search(r"^\w*SyntaxError: ", whole, re.M):
+                self.told.append(command)
+                return self._no("the command", f"{command}\n{say.part(whole, False)}", command=command)
+        return None
 
     # ---------- 2: the project's tests ----------
     def _files(self) -> dict:

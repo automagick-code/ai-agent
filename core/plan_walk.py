@@ -2,17 +2,23 @@
 It answers with changes (core/plan_change.py), they are put in here. ask(system, text, shape) -> dict: one question to the model with an empty chat, short thinking. Without an answer the work simply goes on as planned."""
 from __future__ import annotations
 
+import re
+
 from . import plan_cards as pc
 from . import plan_change as change
-from . import plan_parts
+from . import own_words, plan_parts
 from . import stack as st
 
 TO = {"": st.WAITING, "open": st.OPEN, "done": st.DONE, "not done": st.MISSED, "dropped": st.SKIPPED}
+BIG = re.compile(r"\b(?:whole|entire|all|every|everything|rebuild|rewrite|port|recreate|apart|disassembl\w*|decompil\w*|hundreds?|thousands?|[1-9]\d+ (?:files|functions|pages|parts))\b", re.I)
+CALM = ("coding", "write", "other")                    # work after the plan: it finds nothing out, so there is seldom news for the plan
+NEWS = re.compile(r"\b(?:fail\w*|could ?n[o']t|can ?not|can't|not (?:possible|found|there|done|needed|installed|clear)|missing|blocked|denied|already|instead|also|as well|later|still|left|beside|questions?|asked?)\b", re.I)
 BACK = {v: k for k, v in TO.items()}
 
 
 class Walk:
     beside = ()                                       # steps closed along with the one that is closed now (core/stack_also.py): the planner hears of all of them at once
+    held = ()                                         # finished steps the planner has not heard of yet: it hears of them with the next question
     red = False                                       # steps that come later wait for him (Tools page: plan.added)
 
     def __init__(self, s, plan: dict, ask, known: str = "", gates=None, small: bool = False) -> None:
@@ -30,7 +36,7 @@ class Walk:
         """After a restart: the tree is there already, the plan is laid beside it again."""
         w = cls.__new__(cls)
         w.s, w.plan, w.ask, w.known, w.gates, w.looked, w.calls, w.top = s, kept["plan"], ask, known, gates, bool(kept.get("looked")), int(kept.get("calls") or 0), kept["top"]
-        w.small = small
+        w.small, w.held = small, list(kept.get("held") or [])
         if s.get(w.top) is None:
             return None
         s.walk = w
@@ -38,7 +44,7 @@ class Walk:
 
     def state(self) -> dict:
         self.read()
-        return {"plan": self.plan, "looked": self.looked, "calls": self.calls, "top": self.top}
+        return {"plan": self.plan, "looked": self.looked, "calls": self.calls, "top": self.top, "held": list(self.held)}
 
     # ---------- the plan and the tree are one ----------
     def sync(self) -> None:
@@ -131,8 +137,11 @@ class Walk:
         return put["card"] if put else at[1]["card"] if at else ""
 
     # ---------- the six moments ----------
-    def tell(self, happened: str) -> dict | None:
+    def tell(self, happened: str, size: bool = False) -> dict | None:
         self.read()
+        if self.held and not size:
+            old, self.held = [(self.card(n), n) for n in map(self.s.get, self.held) if n], ()
+            happened = "".join(f"Step {a[0]} is finished. Result: {n['result']}\n" for a, n in old if a) + happened
         self.calls += 1
         newer = self.plan.get("newer") or []
         since = "\n\nWHAT THE USER SAID SINCE THE FIRST MESSAGE. The newest counts: where it goes further or says something else than the first message, it takes its place\n" + "\n".join(f"- {t}" for t in newer) if newer else ""
@@ -151,13 +160,21 @@ class Walk:
     def finished(self, node: dict) -> None:
         """A card was closed by the worker, the app's checks were fine."""
         at = self.card(node)
+        if at and not self.looked and not self.beside and not self.waiting_cards() and not any(g.get("later") and not g.get("cards") for g in self.plan["goals"]) and not (self.gates and self.gates.fixes):
+            return                                    # the last one: the look over everything comes right after it and sees its result (12-27: two questions, one behind the other, about the same thing)
         if at and at[1]["node"] == node["id"] and node["state"] in (st.DONE, st.SKIPPED):
             more = self.gates.closing() if self.gates else ""
             if more:                                  # what was mended on the way is not left to the worker's memory
                 node["result"] = f"{node['result']} {more}"
             also, self.beside = [(self.card(n), n) for n in self.beside], ()
             also = "".join(f"\nDone along with it: step {a[0]}. Result: {n['result']}" for a, n in also if a and a[1]["node"] == n["id"])
+            if at[1]["card"] in CALM and node["state"] == st.DONE and not more and not also and len(self.held) < 2 and not NEWS.search(node["result"]):
+                self.held = [*self.held, node["id"]]      # a third of the time of the night went into such questions; of 39 that this leaves out 34 changed nothing, the other 5 said "that is done already", which the worker sees too (12-27)
+                return
             self.tell(f"Step {at[0]} is finished{'' if node['state'] == st.DONE else ', it was not needed'}. Result: {node['result']}{also}")
+
+    def waiting_cards(self) -> bool:
+        return any(self.s.get(c["node"])["state"] in (st.WAITING, st.OPEN) for g in self.plan["goals"] for c in g.get("cards") or [] if c.get("node"))
 
     def last(self, node: dict) -> bool:
         """Would the plan give this step up now?"""
@@ -249,6 +266,9 @@ class Walk:
             elif small and node["card"] == "coding" and any(c.get("his") and not c.get("state") for g in self.plan["goals"] for c in g.get("cards") or []):
                 small = []                            # his own test is a step that comes: no "run it" of the app before it
             node = self.put_parts(node, small) or node
+        for one in (node, self.s.get(node["parent"]) if node.get("part") else None):      # his own words beside the planner's: it saw only a short report on his list
+            if one and one.get("card") and one["card"] != "goal" and not one.get("source") and (c := self.card(one)):
+                one["source"] = own_words.beside(c[1]["title"], self.s.lists, "\n".join([self.s.get(self.top)["what"], *(self.plan.get("newer") or [])]))
         self.s.go_to(node)
 
     def had(self, name: str) -> bool:
@@ -274,5 +294,14 @@ class Walk:
         if not at or at[1]["node"] != node["id"] or at[1]["card"] not in ("coding", "run") or at[1].get("sized"):
             return False
         at[1]["sized"] = True
-        said = self.tell(change.TURN.format(at=at[0]))
-        return bool(said and said["changes"])
+        cards = [c for g in self.plan["goals"] for c in g.get("cards") or []]
+        if sum(c.get("sized") == "fits" for c in cards) >= 2 and not BIG.search(at[1]["title"]):      # 88 such questions in the night of 12-26, one of them found a giant ("disassemble the program", the first one asked)
+            return False
+        said = self.tell(change.TURN.format(at=at[0]), size=True)
+        if not (said and said["changes"]):
+            for g in self.plan["goals"]:              # tell() has put a new plan in the place of the old one
+                for c in g.get("cards") or []:
+                    if c.get("node") == node["id"]:
+                        c["sized"] = "fits"
+            return False
+        return True

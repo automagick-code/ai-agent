@@ -183,6 +183,12 @@ GROUPS = [
         _n("typist.wait", "Wait before it begins", "Time to click into the right box after you pressed the keys.", 0, 0, 30, "seconds"),
         _n("typist.speed", "Speed", "Slow programs and remote windows lose letters when it is too fast. It counts for your key and for the model.", 30, 2, 200, "letters a second"),
     ]),
+    ("backup", "Backup", [
+        _b("backup.auto", "Back up by itself", "While the app runs, it makes a new backup of settings and chats in the folder above when the last one is old enough. Is the drive not there, it tries again every hour and says so here.", False),
+        _n("backup.days", "Every", "The first one is made right after you switch it on.", 7, 1, 365, "days"),
+        _n("backup.keep", "Keep the last", "Older ones that the app made by itself are deleted. Those you made with the button always stay.", 5, 1, 100, "backups"),
+        _b("backup.projects", "Projects too", "Can be large: see the size above.", False),
+    ]),
     ("notice", "Messages", [
         _b("notice.on", "Windows notifications", "A small Windows message when a reply took longer than a minute, or when it waits for Allow, and you are looking at something else.", True),
     ]),

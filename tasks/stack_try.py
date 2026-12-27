@@ -2,6 +2,7 @@
 Inbox: {"do":"compose","set":"lang","part":"stack","only":["twelve","dry_ghidra","trips"],"use":{"window":100000,"minutes":25,"calls":300}}
 "without":["find","change_where"] leaves these tools out, "check":false the checks after a step: to see what they are worth.
 "use":{"plan":true} the planner makes the steps first (core/plan_cards.py).
+"use":{"bare":true} the model alone, for comparison: the same files and tools, but no steps, no planner, no checks. When the window fills up only its oldest tool answers go.
 "use":{"from":"2026-12-24_205328"} goes on with that run (one job in "only"): a copy of its files, its place and its notes, as after a clearing.
 Old thinking is never sent back, as in the real chat; it stands in <job>.md only.
 Result: logs/compose/<time>/summary.md; <job>.md the whole run word for word; <job>.json the tree and all events."""
@@ -58,6 +59,15 @@ class Reading:
         return f"[{path}: {said}It has {len(rows)} lines. What is in it, with line numbers:]\n{record.outline(got, 3000)}\n[Say in want what you need of it, or use start_line and end_line.]"
 
 
+def alone(chat: list, most: int) -> list:
+    """The window of the model alone: the oldest answers of tools go until it fits again."""
+    if record.size(chat) > most * .7:
+        for m in chat:
+            if m["role"] == "tool" and len(m["content"]) > 200 and record.size(chat) > most * .35:
+                m["content"] = "[an old answer, taken out to make room; call the tool again if you need it]"
+    return chat
+
+
 def go_on(s, check, old: Path, name: str, new: Path, keep: Path, files: dict) -> None:
     """An earlier run goes on: its files over the fresh ones, its tree and notes, its kept answers. The tests run on the ORIGINAL files first, or a half-mended file would count as how it was."""
     before = playroom.PLAY / re.sub(r"^\d{4}-(\d\d)-(\d\d)_", r"\1\2_", old.name)
@@ -82,6 +92,8 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
     job = dry or fake_pc.JOBS.get(name) or long_jobs.JOBS[name]
     fake, answers = None, list(job.get("answers", ()))
     window, minutes, most, port = int(use.get("window") or 100000), float(use.get("minutes") or 25), int(use.get("calls") or 300), app.server.status()["port"]
+    bare = use.get("bare") is True
+    use = {**use, "plan": False, "check": False} if bare else use
     tag = name if not (out / f"{name}.md").exists() else f"{name}-{sum(1 for _ in out.glob(f'{name}*.md')) + 1}"
     page, r = out / f"{tag}.md", {"job": tag, "how": "", "turns": 0, "calls": 0, "asked": [], "says": ""}
     page.write_text(f"# {tag}, window {window}\n", encoding="utf-8")
@@ -102,9 +114,9 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
         desk = desk_run.Desk(w.root, execute, gate, learn=not fake, yes=lambda q: r["asked"].append(str(q.get("summary"))[:200]) or True, runner=w.desk, left=lambda: end - time.time(), log=log)
         check = stack_check.Checks(w.root, lambda what, target="", args=(): desk.run(what, target, args)) if use.get("check", True) else None
     s = stack.Stack(window=window, check=check.check if check else None, keep=out / f"{tag}_kept", log=log, how=(lambda n: plan_cards.how(n, stack_kinds.how)) if use.get("plan") else stack_kinds.how, look_back=use.get("look_back") is True)
-    tools, reading = [x for x in tools_of(dry) if x["function"]["name"] not in (use.get("without") or ())] + (fake_pc.SEARCH if fake else []), Reading()
+    tools, reading = [x for x in tools_of(dry) if x["function"]["name"] not in (*(use.get("without") or ()), *(stack.NAMES if bare else ()))] + (fake_pc.SEARCH if fake else []), Reading()
     extra = len(json.dumps(tools)) // 3
-    system = "\n".join([worker.SYSTEM.format(root=root), worker.ASK, stack.RULES, today.say(), *([] if dry or use.get("without") else worker.house())]).replace("search_files", "find").replace("find_files", "find").replace("run_command", "run")
+    system = "\n".join([worker.SYSTEM.format(root=root), worker.ASK, *([] if bare else [stack.RULES]), today.say(), *([] if dry or use.get("without") else worker.house())]).replace("search_files", "find").replace("find_files", "find").replace("run_command", "run")
     if use.get("plan"):                               # it asked three times for a yes that the app asks for anyway (fake_mp3, 12-25 17:46)
         system = system.replace("It is not: ask the user whether to get it, and say what you would do without it.", "It is not: just call the install. The app itself asks the user for his yes when one is needed; you never ask for it in words and never wait for it.")
         system += "\n- A step is complete when its \"Complete when\" is there. Do not go deeper than it asks."
@@ -122,7 +134,7 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
         gate = gates.Gates(lambda n: shutil.which(n) or (f"it was installed in this job ({n})" if fake and n in fake.has else "")) if use.get("gates", True) else None
         plan_walk.Walk(s, plan, ask, plan_try.KNOWN, gate, use.get("parts", True))
         if gate:
-            gate.put_in = use.get("parts", True)
+            gate.put_in, gate.wish = use.get("parts", True), job["say"]      # without his wish it held a test script back in four jobs that were all about his own program (12-27)
         r["plan"] = plan_cards.shown(plan)
         chat[-1]["content"] += f"\n\n{plan_cards.start(s)}"
     coming, said_all, opened = list(job.get("between", ())), [], None
@@ -206,7 +218,7 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
         if check:
             check.call(name_, args, got, not got.startswith("error:") and args.get("files") != [])
         s.note({"name": "run_command" if name_ == "run" and dry else note["name"], "arguments": json.dumps({"command": " ".join([str(args.get("what") or ""), str(args.get("target") or ""), *map(str, args.get("args") or [])]).strip()}) if name_ == "run" and dry else note["arguments"]}, got, str(root))
-        return got + (f"\n[call {s.rec.calls}]" if len(got) > 3000 else "") + s.tag("edit_file" if args.get("files") else name_)
+        return got + (f"\n[call {s.rec.calls}]" if len(got) > 3000 else "") + ("" if bare else s.tag("edit_file" if args.get("files") else name_))
     if use.get("from") and not dry:
         go_on(s, check, out.parent / str(use["from"]), name, Path(w.root), out / f"{tag}_kept", job["files"])
         chat, opened, coming = [chat[0], {"role": "user", "content": s.block(1)}], s.at, []
@@ -216,7 +228,7 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
         check.begin(s.here)
     try:
         while True:
-            chat = s.fit(chat, extra)
+            chat = alone(chat, window - extra) if bare else s.fit(chat, extra)
             said = worker.answer(port, chat, tools, end, stop, int(use.get("think") or 0))
             r["turns"] += 1
             log(f"## Turn {r['turns']} at {s.number(s.here) if s.here else '-'} ({record.size(chat) + extra} tokens)\n" + (f"THINKS: {said['think'].strip()}\n\n" if said["think"].strip() else "") + (f"SAYS: {said['text'].strip()}\n" if said["text"].strip() else ""))
@@ -226,8 +238,8 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
                     s.speak(said["text"])
             if not said["calls"]:
                 chat.append({"role": "assistant", "content": said["text"]})
-                more = s.stopped(said["text"])
-                if not more and not s.over and (said["text"].strip().endswith("?") or s.here and s.here.get("pick")) and len(r["asked"]) < 12:
+                more = "" if bare else s.stopped(said["text"])
+                if not more and (bare or not s.over) and (said["text"].strip().endswith("?") or not bare and s.here and s.here.get("pick")) and len(r["asked"]) < 12:
                     r["asked"].append(said["text"].strip()[-200:])
                     more = answers.pop(0) if answers else "You decide. Take the simplest way."
                     s.say(more)
@@ -237,7 +249,7 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
                     s.say(more)
                     log(f"[the user] {more}\n")
                 if not more:
-                    r["how"] = "finished" if s.over else "gave up"
+                    r["how"] = "finished" if s.over or bare else "gave up"
                     break
                 chat.append({"role": "user", "content": more})
                 log(f"[to the worker] {more}\n")
@@ -267,7 +279,7 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
         import traceback
         log(traceback.format_exc())
         r["how"] = f"BROKE: {type(exc).__name__}: {exc}"
-    r["says"], r["seconds"], r["clears"], r["at"] = (said_all or [""])[-1], round(time.time() - t0), s.clears, s.number(s.here) if s.here and not s.over else ""
+    r["says"], r["seconds"], r["clears"], r["at"] = (said_all or [""])[-1], round(time.time() - t0), s.clears, s.number(s.here) if s.here and not s.over and not bare else ""
     try:
         r["truth"] = dry["look"](world, s.state(), page.read_text(encoding="utf-8")) if dry else fake_pc.look(fake, job, "\n".join(said_all), r["asked"]) if fake else long_look.truth(w.root, job, "\n".join(said_all))
     except Exception as exc:

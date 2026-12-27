@@ -12,6 +12,7 @@ import { listTab, projectTab } from "./tools_lists.js";
 import { benchTab } from "./tools_bench.js";
 import { researchTab } from "./tools_research.js";
 import { timersTab, forgetTimers } from "./tools_timers.js";
+import { dayTab, forgetDay } from "./day.js";
 import { mcpTab, forgetMcp } from "./tools_mcp.js";
 import { browserTab, forgetBrowser } from "./tools_browser.js";
 import { lessonsTab, forgetLessons, boxState } from "./lessons.js";
@@ -30,7 +31,7 @@ const PAGES = {
   lessons: () => lessonsTab(draw, tell, groups(["learn"], [], false)),
   flows: () => flowsTab(draw, tell), programs: () => programsTab(draw, tell, groups(["input", "typist"])),
   tools: () => toolsTab(), web: () => [...placesBox(draw, tell), ...groups(["web"], ["web.tavily", "web.brave", ...RESEARCH])], research: () => [...[researchTab(draw, tell)].flat(), head("Settings", ""), ...groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !RESEARCH.includes(id)), false)], run: () => [...groups(["run"]), ...groups(["box"], [], true, { box: "A place where a program can do no harm: a small Linux or Windows that is thrown away afterwards." }).slice(0, 1), boxState(draw, groups(["box"], [], false))],
-  timers: () => timersTab(draw, tell), mcp: () => [...[mcpTab(draw, tell, pills)].flat(), head("Limits for all servers", ""), ...groups(["mcp"], [], false)], projects: () => projectTab(tell),
+  day: () => dayTab(draw, tell), timers: () => timersTab(draw, tell), mcp: () => [...[mcpTab(draw, tell, pills)].flat(), head("Limits for all servers", ""), ...groups(["mcp"], [], false)], projects: () => projectTab(tell),
   links: () => linksTab(draw, tell), plans: () => groups(["plan"]), bench: () => benchTab(draw, tell), find: () => found(find),
 };
 let tab = "rules", find = "", voiceTop = null;           // voiceTop: kept while the page is open, else every switch would ask the lists again
@@ -42,7 +43,7 @@ const again = async () => { await load(); draw(); };
 export async function onShow(_state, sub) {
   onDraw(draw);                                       // General and Keys draw themselves with the same settings: the page that is open gets the word
   if (sub && sub !== tab) { tab = sub; st.said = ""; document.querySelector("#view-tools").scrollTop = 0; }
-  voiceTop = null; forgetLinks(); forgetPrograms(); forgetLessons(); forgetFlowUse(); forgetSend(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetBrowser();
+  voiceTop = null; forgetLinks(); forgetPrograms(); forgetLessons(); forgetFlowUse(); forgetSend(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetDay(); forgetBrowser();
   if (!st.data) st.said = "Loading\u2026";
   draw();                                             // what was there last time stands there at once
   await again();

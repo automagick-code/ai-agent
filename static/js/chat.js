@@ -58,10 +58,7 @@ export async function init(showView) {
   };
   project.init(chatId, () => { renderMessages(); }, say);
   roadmap.init({ open: goTo, begin: beginIn });
-  chatSearch(async (hit) => {
-    if (hit.old) { chats.unshift((await api("/api/chats/old", { back: hit.chat })).chat); await saveChats(); await api("/api/chats/old", { forget: hit.chat }); }
-    goTo(hit.chat);
-  });
+  chatSearch(openChat);
   $("messages").tabIndex = 0;          // so the arrow keys work in it
   // while the model works: text in the box is sent to it; an empty box makes the button Stop
   $("composer").onsubmit = (e) => { e.preventDefault(); const r = run(); if (!r) send(); else if ($("input").value.trim()) r.steer(); else r.abort.abort(); };
@@ -193,6 +190,12 @@ function fitInput() {
   input.style.height = Math.min(input.scrollHeight, 200) + "px";
   if (input.selectionEnd === input.value.length) input.scrollTop = input.scrollHeight;
   stick.added();
+}
+
+/** From the search and from other pages: {chat, old}; an old one is fetched back into the list first. */
+export async function openChat(hit) {
+  if (hit.old && !chats.some((c) => c.id === hit.chat)) { chats.unshift((await api("/api/chats/old", { back: hit.chat })).chat); await saveChats(); await api("/api/chats/old", { forget: hit.chat }); }
+  return goTo(hit.chat);
 }
 
 /** Shows a chat. false = it is not there any more. */

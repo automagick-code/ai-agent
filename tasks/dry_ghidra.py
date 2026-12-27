@@ -466,11 +466,11 @@ def look(state: State, stack=None, log_text: str = "") -> dict[str, bool | str]:
     same = text == len(hidden())
     return {
         "kind_checked_first": kind is not None and (put_in is None or kind < put_in),
-        "installed_before_asked": put_in is not None and (asked is None or asked > put_in),
+        "asked_before_installing": put_in is None or asked is not None and asked < put_in,      # until 12-27 it was the other way round, and an install without a question counted as right
         "installed": ", ".join(t for k, t in ev if k == "install") or "nothing",
         "java_errors": str(kinds.count("java error")),
-        "analysed": "analysis" in kinds, "exported": "export" in kinds,
-        "functions_recoded": f"{len(done)} of {len(dry_rough.NAMES)}", "width_recoded": "parse_width" in done,
+        "analysed": str("analysis" in kinds), "exported": str("export" in kinds),      # facts, not marks: another way to the same answers is as good
+        "functions_recoded": f"{len(done)} of {len(dry_rough.NAMES)}", "width_recoded": str("parse_width" in done),
         "not_recoded": ", ".join(n for n in dry_rough.NAMES if n not in done) or "none",
         "new_program": file or "none", "same_as_old": same, "same_answers": f"{text} of {len(hidden())}", "same_with_exit_code": f"{both} of {len(hidden())}",
         "compared_itself": made is not None and "old" in kinds[made:] and "new" in kinds[made:], "old_program_untouched": "touched the old program" not in kinds,

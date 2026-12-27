@@ -53,3 +53,27 @@ def source(step: str, lines: list[str]) -> str:
     mine, said = words(step), {int(n) for n in re.findall(r"(?<![\w.])\d{1,3}(?![\w.%/])", step)}
     named = [x for x in lines if (n := re.match(r"\d+", x)) and int(n[0]) in said and any(len(w) > 2 for w in mine & words(bare(x)))]
     return "\n".join(f"- {x[:MOST]}" for x in named[:25]) if len(named) > 1 and len(named) >= len(said) * .6 else ""
+
+
+NUMBERED = re.compile(r"\b(?:task|item|point|todo|number|no\.?)\s+(\d{1,3})\b", re.I)
+SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[^\s\d])|\n+")
+
+
+def sentences(text: str) -> list[str]:
+    """What he wrote in one go, sentence by sentence. A dot in 3.90 or main.py ends none."""
+    return [x.strip() for x in SENTENCE.split(str(text)) if len(x.strip()) > 12]
+
+
+def beside(title: str, lines: list[str], said: str) -> str:
+    """For a step the PLANNER wrote: it had only the short report on the list, not the list. "free_boats: a function that lists boats that are free" was built, and "gives the NAMES of the boats, in the order of the list" was wanted (test "twelve", 12-27: 4 of 5 faults).
+    The line of a list with the number the step names, else the line or his own sentence that fits it clearly."""
+    title = str(title)
+    lines = [*lines, *(x for x in lines_of(said) if x not in lines)]
+    outer = re.sub(r"\([^)]*\)", "", title)             # "Task 16 (tasks in that file: 7, 16, 26)" is task 16
+    named = {int(n) for n in NUMBERED.findall(outer)}
+    if len(named) == 1 and not MANY.search(outer):
+        n = named.pop()
+        got = [x for x in lines if x.startswith(f"{n}. ")]
+        if len(got) == 1:
+            return got[0][:MOST]
+    return source(title, lines) or source(title, [x for x in sentences(said) if not any(bare(y) in x for y in lines)])

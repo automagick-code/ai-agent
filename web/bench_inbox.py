@@ -96,6 +96,12 @@ def step(app) -> str:
         keep_testing.switch(app, req.get("on") is True)
         _finish(path, req, "keep testing: " + ("on" if req.get("on") is True else "off"))
         return "keep"
+    if what == "compare":                             # {"do": "compare", "only": ["twelve"], "ways": ["planner", "steps", "alone"], "times": 3}: goes along with keep testing (web/keep_testing.py)
+        try:
+            _finish(path, req, f"in the line: {keep_testing.compare(app, [str(x) for x in req.get('only') or []], [str(x) for x in req.get('ways') or keep_testing.WAYS], int(req.get('times') or 1))} tests")
+        except (ValueError, TypeError) as exc:
+            _finish(path, req, f"refused: {exc}")
+        return "compare"
     if what == "restart":
         _finish(path, req, "restarting")
         api_control.restart(app, {"body": {}})

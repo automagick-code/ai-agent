@@ -2,10 +2,11 @@
 import { api, h, $ } from "./api.js";
 import { showUpdates, hideUpdates } from "./updates.js";
 import { openStorage, storageLine } from "./storage.js";
+import { drawBackup, hideBackup } from "./backup.js";
 import { showBuilds, hideBuilds } from "./llama_builds.js";
 import { head, st, load, onDraw, row, toggle, settingRow } from "./opts.js";
 
-export function onHide() { hideUpdates(); hideBuilds(); }
+export function onHide() { hideUpdates(); hideBuilds(); hideBackup(); }
 export function init() { const fold = $("buildsFold"); fold.ontoggle = () => (fold.open ? showBuilds($("buildsBox")) : hideBuilds()); }
 
 export async function onShow() {
@@ -17,6 +18,7 @@ export async function onShow() {
   const sizes = h("span", { class: "answer-wrap muted small" }, "Counting\u2026"), storageRow = h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Chats, models, copies and logs"), h("div", { class: "muted small" }, "")), sizes, h("button", { type: "button", class: "btn small", onclick: () => openStorage(count) }, "Look and delete\u2026"));
   const count = () => storageLine().then((t) => { sizes.textContent = t; }).catch((e) => { sizes.textContent = e.message; });
   count();
+  const backup = h("div");
   const draw = () => {
     if (!st.data || $("view-settings").classList.contains("hidden")) return;
     const set = async (on) => { try { begin = await api("/api/autostart", { on }); } catch (e) { begin = { ...begin, said: e.message }; } draw(); };
@@ -24,7 +26,8 @@ export async function onShow() {
     $("generalBox").replaceChildren(h("h1", {}, "Running and notifications"), h("div", { class: "perm-card" },
       row("Start with Windows", begin?.said || "Without a window, so timed jobs go on after a restart.", begin?.can ? toggle(begin.on, set, "Start with Windows") : h("span", { class: "muted small" }, "Only on Windows")),
       menu?.can ? row("In the Start menu", menu.said || (menu.on ? `Search "${menu.name}" there; right click, "Pin to Start" or "Pin to taskbar".` : ""), toggle(menu.on, async (on) => { try { menu = await api("/api/startmenu", { on }); } catch (e) { menu = { ...menu, said: e.message }; } draw(); }, "In the Start menu")) : "", mine.map(settingRow)),
-      h("h1", {}, "Storage"), h("div", { class: "perm-card" }, storageRow));
+      h("h1", {}, "Storage"), h("div", { class: "perm-card" }, storageRow), backup);
+    drawBackup(backup);
   };
   onDraw(draw);
   draw();

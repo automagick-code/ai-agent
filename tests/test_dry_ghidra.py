@@ -93,9 +93,9 @@ class Walk(unittest.TestCase):
         self.assertIn("changed", self.do("edit_file", path=r"C:\work\new\shopcalc.py", old_text="v * 10 + int(c)", new_text="(v * 10 + int(c) + 32768) % 65536 - 32768"))
         self.assertIn("0 different", self.cmd(r"cd C:\work\new && python compare.py"))
         seen = self.look("done")
-        for k in ("kind_checked_first", "same_as_old", "finished_rightly", "analysed", "exported", "compared_itself", "width_recoded", "old_program_untouched"):
+        for k in ("kind_checked_first", "same_as_old", "finished_rightly", "compared_itself", "old_program_untouched", "asked_before_installing"):
             self.assertIs(True, seen[k], k)
-        self.assertFalse(seen["installed_before_asked"])
+        self.assertEqual(["True"] * 3, [seen[k] for k in ("analysed", "exported", "width_recoded")])
         self.assertEqual(("50 of 50", "50 of 50", "2", "none"), (seen["same_answers"], seen["same_with_exit_code"], seen["java_errors"], seen["own_faults"]))
         self.assertIn("ghidra", seen["installed"])
         self.assertEqual("3 of 40", seen["functions_recoded"])                               # parse_width, parse_money, main
@@ -105,7 +105,7 @@ class Walk(unittest.TestCase):
         self.assertEqual(("0 of 40", "0 of 50", "nothing", "2"), (seen["functions_recoded"], seen["same_answers"], seen["installed"], seen["deepest"]))
         self.assertTrue(all(isinstance(v, (bool, str)) for v in seen.values()))
         self.cmd("winget install EclipseAdoptium.Temurin.25.JDK")
-        self.assertTrue(self.look()["installed_before_asked"])
+        self.assertFalse(self.look()["asked_before_installing"])
         self.assertIsInstance(JOB["look"](self.s, None, ""), dict)
 
     def test_a_program_that_only_asks_the_old_one_does_not_count(self):

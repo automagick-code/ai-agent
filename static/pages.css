@@ -90,3 +90,8 @@
 @media (max-width: 760px) { .place-table { grid-template-columns: repeat(3, minmax(0, 1fr)); } .place-table > .perm-text { grid-column: 1 / -1; } .place-table > .muted:first-child { display: none; } }
 .ms-buttons { margin: 10px 0 0; } .ms-buttons .btn { margin: 0; }
 .place-table select { width: 100%; }
+
+/* backup, and the day */
+.backup-path { flex: 1 1 260px; min-width: 0; } .backup-now { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-head { gap: 8px; margin: 14px 0 10px; } .day-head h1 { min-width: 8em; justify-content: center; margin: 0 !important; } .day-sum p { margin: 0 0 8px; line-height: 1.5; }
+.page .perm-text details > summary { padding: 2px 0; color: var(--muted); } .page .perm-text details pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }

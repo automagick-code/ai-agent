@@ -17,7 +17,7 @@ from . import which_copy
 from .store import JsonStore
 
 REPO = "automagick-code/ai-agent"
-KEEP = {"config", "logs", "cache", "Models", "runtime", "python3152", "Chats", "Projects", "versions", "trials", "archive", "research", ".git"}      # never touched
+KEEP = {"config", "logs", "cache", "Models", "runtime", "python3152", "Chats", "Projects", "versions", "backups", "trials", "archive", "research", ".git"}      # never touched
 MOST = 60_000_000
 PAUSE = 2
 EMPTY = {"ready": None, "back": None, "bad": {}, "found": None, "looked": 0, "alone": False, "said": ""}

@@ -73,6 +73,20 @@ class Stack(Base):
             stack_try.run(self.app, out, only, use={"window": 60000, **use})
         return (out / "summary.md").read_text(encoding="utf-8")
 
+    def test_the_model_alone(self):
+        """use bare: nothing of the steps, the planner or the checks reaches it; what he says in between does."""
+        said = self.play(self.out("bare"), ("list_folder", {"path": "."}), "Shall I go on?", "All done.", bare=True, plan=True)
+        chat, tools = self.seen[-1]
+        self.assertFalse({x["function"]["name"] for x in tools} & set(stack.NAMES))
+        self.assertIn("read_file", [x["function"]["name"] for x in tools])
+        self.assertNotIn(stack.RULES, chat[0]["content"])
+        self.assertNotIn("step", next(m["content"] for m in chat if m["role"] == "tool"))
+        self.assertIn("You decide", chat[-1]["content"])
+        self.assertIn("finished", said)
+        self.assertNotIn("PLANNER", said)
+        old = stack_try.alone([{"role": "system", "content": "s"}, *({"role": "tool", "content": "x" * 9000} for _ in range(12))], 30000)
+        self.assertTrue(old[1]["content"].startswith("[an old answer") and old[-1]["content"].startswith("xxx"))
+
     def test_a_run_and_going_on_with_it(self):
         good = JOBS["twelve"]["good"]
         edits = [("edit_file", {"path": n, "old_text": a, "new_text": b}) for n, pairs in good[list(good)[0]].items() for a, b in pairs]

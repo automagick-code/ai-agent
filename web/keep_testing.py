@@ -3,6 +3,7 @@ It gives way to him: does he write in a chat, the test is broken off, and the ne
 Every result is one line in logs/keep_testing.md: when, what, how much of it was right, how long."""
 from __future__ import annotations
 
+import json
 import re
 import time
 from pathlib import Path
@@ -49,9 +50,29 @@ def _he_is_here() -> bool:
     return any(not str(chat).startswith("try") for chat in turns.line())
 
 
+def _way(row, at: int = 4) -> dict | None:
+    """The way that is compared, when this test belongs to a comparison: {"way", "test", "use"}."""
+    return row[at] if len(row) > at and isinstance(row[at], dict) else None
+
+
+WAYS = {"planner": {"plan": True}, "steps": {"plan": False}, "alone": {"bare": True}}      # with planner and steps; steps without a planner; the model alone with the same tools
+
+
+def compare(app, only: list[str], ways: list[str], times: int = 1) -> int:
+    """Each test in each way, round after round, so that a comparison broken off halfway still says something. Results: logs/compare.jsonl."""
+    from . import api_bench
+    names = api_bench.parts()["stack"]["names"]
+    if (bad := [x for x in only if x not in names] + [w for w in ways if w not in WAYS]) or not only or not ways:
+        raise ValueError(f"Not known: {', '.join(bad) or 'nothing asked'}.")
+    rows = [{"way": w, "test": n, "use": WAYS[w]} for _ in range(max(1, min(times, 5))) for n in only for w in ways]
+    _store(app).update(compare=[*(_store(app).load().get("compare") or []), *rows])
+    return len(rows)
+
+
 def _write_down(app) -> None:
     """The line of the test that has ended."""
-    part, name, folder, began = _last["mine"]
+    part, name, folder, began = _last["mine"][:4]
+    way = _way(_last["mine"])
     _last["mine"] = None
     _store(app).update(mine=None)
     try:
@@ -61,20 +82,23 @@ def _write_down(app) -> None:
     m = re.search(rf"(?m)^## {re.escape(name)}[^:\n]*: (\d+) of (\d+) right; ([^,\n]+)", text)
     if m is None and (got := model_roles.outcome(name, text)):      # the security bot writes its own kind of line
         m = [None, got["right"], got["of"], "finished"]
-    if not _last["parked"]:
+    if way and not _last["parked"] and m:
+        with (Path(app.base) / "logs" / "compare.jsonl").open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M"), "way": way["way"], "test": name, "right": int(m[1]), "of": int(m[2]), "how": m[3], "minutes": round((time.time() - began) / 60, 1), "folder": Path(folder).name}) + "\n")
+    if not way and not _last["parked"]:
         model_roles.keep(app.server.status(), part, name, text, (time.time() - began) / 60)
     wrong = re.search(r"(?m)^not right: (.+)$", text)
     said = f"{m[1]} of {m[2]} | {m[3]}" if m else "- | broken off, no result"
     if _last["parked"] or not text or GONE.search(text):
         _last["parked"] = False
         there = any(Path(folder).glob("*_kept"))
-        _store(app).update(again=[part, name, Path(folder).name if there else ""])
+        _store(app).update(again=[part, name, Path(folder).name if there else "", *([way] if way else [])])
         said = said.split(" | ")[0] + " | parked, goes on later"
     file = Path(app.base) / "logs" / "keep_testing.md"
     new = not file.exists()
     with file.open("a", encoding="utf-8") as f:
         f.write(("# Keep testing\n| When | Test | Right | How it ended | Minutes | Not right | Folder |\n|---|---|---|---|---|---|---|\n" if new else "")
-                + f"| {time.strftime('%m-%d %H:%M')} | {name} | {said} | {(time.time() - began) / 60:.0f} | {(wrong[1] if wrong else '')[:200].replace('|', '/')} | {Path(folder).name} |\n")
+                + f"| {time.strftime('%m-%d %H:%M')} | {name}{" (" + way["way"] + ")" if way else ""} | {said} | {(time.time() - began) / 60:.0f} | {(wrong[1] if wrong else '')[:200].replace('|', '/')} | {Path(folder).name} |\n")
 
 
 def _load(app) -> None:
@@ -109,11 +133,16 @@ def step(app) -> str:
         return "loads the model"
     if not on(app) or app.server.status().get("state") != "ready" or time.time() - _last["his"] < QUIET:
         return "rests"
-    kept, todo, more = _store(app).load(), rounds(), {}
+    kept, todo, more, way = _store(app).load(), rounds(), {}, None
     if kept.get("again"):                             # broken off for him: a long job goes on where it stood, a short talk begins anew
-        part, name, run = kept["again"]
-        more = {"from": run} if part == "stack" and run else {}
+        part, name, run = kept["again"][:3]
+        way = _way(kept["again"], 3)
+        more = {**(way or {}).get("use", {}), **({"from": run} if part == "stack" and run else {})}
         _store(app).update(again=None)
+    elif kept.get("compare"):                         # what was asked to be compared goes first (inbox: "compare"); it gives way to him like every other test
+        way, rest = kept["compare"][0], kept["compare"][1:]
+        part, name, more = "stack", way["test"], way["use"]
+        _store(app).update(compare=rest)
     else:
         want = model_roles.next_test(app.base, app.server.status().get("key", ""), kept.get("roles") or [])
         if want and want[0] in api_bench.parts() and want[1] in api_bench.parts()[want[0]]["names"]:      # a role he put first
@@ -123,7 +152,7 @@ def step(app) -> str:
             part, name = todo[at % len(todo)]
             _store(app).update(at=(at + 1) % len(todo))
     got = api_bench.start(app, {"body": {"part": part, "only": [name], "use": {"window": 100000, "minutes": TIMED.get(part, 40), "plan": True, **more}}})
-    _last["mine"] = (part, name, got["started"], time.time())
+    _last["mine"] = (part, name, got["started"], time.time(), *([way] if way else []))
     _store(app).update(mine=list(_last["mine"]))
     return f"started {name}"
 

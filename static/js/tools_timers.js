@@ -18,7 +18,7 @@ export function timersTab(redraw, tell) {
   const link = (text, onclick) => h("button", { type: "button", class: "link", onclick }, text);
   const when = (r) => (r.on ? "next: " + new Date(r.next * 1000).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "switched off");
   const one = (r) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, r.what),
-    h("div", { class: "muted small" }, `${{ remind: "Reminder", check: `Check without the model, tells you ${r.tell}` }[r.do] || "The model does it"} · ${r.says} · ${when(r)}${r.ran ? ` · ran ${r.ran} times` : ""}${r.folder ? ` · in ${r.folder}` : ""}`), r.command ? h("div", { class: "small" }, h("code", {}, r.command), r.then ? ` Then the model: ${r.then}` : "") : ""),
+    h("div", { class: "muted small" }, `${{ remind: "Reminder", day: "The summary of the day, set on the page What it did", check: `Check without the model, tells you ${r.tell}` }[r.do] || "The model does it"} · ${r.says} · ${when(r)}${r.ran ? ` · ran ${r.ran} times` : ""}${r.folder ? ` · in ${r.folder}` : ""}`), r.command ? h("div", { class: "small" }, h("code", {}, r.command), r.then ? ` Then the model: ${r.then}` : "") : ""),
   h("div", { class: "row" }, link(r.on ? "Switch off" : "Switch on", () => send({ switch: { id: r.id, on: !r.on } })), link("Do it now", () => send({ now: r.id })),
     link("Delete", async () => await ask("Delete this timer?") && send({ remove: r.id }))));
   return [h("h1", {}, "Your timers"),
