@@ -13,9 +13,9 @@ import * as apiPage from "./api_page.js";
 import * as bars from "./bars.js";
 import { startLine } from "./updates.js";
 import * as nav from "./nav.js";
-import { look, engine, keys, best } from "./pages.js";
+import { look, engine, keys, best, passwords } from "./pages.js";
 
-const views = { chat, models, settings, look, engine, keys, best, "model-settings": modelSettings, "chat-settings": chatSettings, tools, notes, outside };
+const views = { chat, models, settings, look, engine, keys, best, passwords, "model-settings": modelSettings, "chat-settings": chatSettings, tools, notes, outside };
 let state = null;
 let lastSettings = ["settings"]; // where the gear goes back to
 let currentViewName = null;

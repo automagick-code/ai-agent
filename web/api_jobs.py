@@ -1,0 +1,69 @@
+"""Pages Job flows and Web search (the places), checking the notes, taking a project off the list."""
+from __future__ import annotations
+
+import json
+
+from core import agent_web, appdb, flows, notes, options, planner, projects, search_chain
+
+SHAPE = {"type": "object", "additionalProperties": False, "required": ["notes"], "properties": {"notes": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["id", "say", "why"], "properties": {
+    "id": {"type": "integer"}, "say": {"type": "string", "enum": ["keep", "look", "drop"]}, "why": {"type": "string"}}}}}}
+ASK = ("These are short notes a user keeps for his local AI helper; each goes along with every new chat. Say for each one whether it still earns its place: keep = a lasting fact or wish of his; look = it may be out of date, names a version, a date, a path or a thing that changes, "
+       "or it is about how the helper app itself works or is built (the app has changed a lot); drop = it is about one finished job or a test, says nothing, or another note says the same. why: at most twelve plain words. Be strict: a note that is only sometimes useful is look.")
+
+
+def flows_get(app, req):
+    appdb.open_db(app.base)
+    return {"flows": flows.listing(app.base), "kinds": flows.kinds(app.base), "folder": str(flows.folder(app.base))}
+
+
+def flows_post(app, req):
+    """{save: {name, text, was}}, {remove: name} or {kind, text}: his additions to a kind of step."""
+    b = req["body"]
+    appdb.open_db(app.base)
+    if isinstance(b.get("save"), dict):
+        flows.save(app.base, b["save"].get("name"), b["save"].get("text"), str(b["save"].get("was") or ""))
+    elif b.get("remove"):
+        flows.remove(app.base, str(b["remove"]))
+    elif b.get("kind"):
+        flows.add(app.base, str(b["kind"]), str(b.get("text") or ""))
+    else:
+        raise ValueError("Nothing to do.")
+    return flows_get(app, req)
+
+
+def places_get(app, req):
+    agent_web.setup(app.base)
+    return {"places": search_chain.places(options.Options(app.settings.load()))}
+
+
+def places_post(app, req):
+    agent_web.setup(app.base)
+    search_chain.change(req["body"])
+    return places_get(app, req)
+
+
+def check_notes(app, req):
+    """The local model looks over all notes. It changes nothing."""
+    st = app.server.status()
+    if st.get("state") != "ready":
+        raise ValueError("Load a model first.")
+    rows = notes.listing(app.base)[:120]
+    if not rows:
+        return {"notes": []}
+    got = planner.ask(st["port"], ASK, "\n".join(f"[{n['id']}] ({n['added'] or 'no date'}, {'on' if n['on'] else 'off'}) {n['text'][:600]}" for n in rows), SHAPE, 1500)
+    ids = {n["id"] for n in rows}
+    return {"notes": [x for x in json.loads(got["text"])["notes"] if x["id"] in ids]}
+
+
+def project_drop(app, req):
+    """Off the list; its folder and its chats stay."""
+    appdb.open_db(app.base)
+    p = projects.get(int(req["body"].get("id") or 0))
+    if not p:
+        raise ValueError("There is no such project.")
+    projects.retire(p["id"], f"{p['name']} (taken off the list)")
+    return {"said": f"{p['name']} is off the list. Its folder was not touched."}
+
+
+ROUTES = {("GET", "/api/flows"): flows_get, ("POST", "/api/flows"): flows_post, ("GET", "/api/search-places"): places_get, ("POST", "/api/search-places"): places_post,
+          ("POST", "/api/notes/check"): check_notes, ("POST", "/api/projects/drop"): project_drop}

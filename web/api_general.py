@@ -1,7 +1,12 @@
 """Pages General and Storage: starting with Windows (core/autostart.py), what takes up how much, deleting chats (core/storage.py)."""
 from __future__ import annotations
 
+import time
+
 from core import autostart, model_roles, storage, turns, which_copy
+from core.store import JsonStore
+
+FRESH = {"query": {"fresh": "1"}}
 
 
 def auto_get(app, req):
@@ -13,7 +18,13 @@ def auto_post(app, req):
 
 
 def get(app, req):
-    return storage.view(app.base, app.models_dir())
+    """At once what was counted last time ("at" says when); fresh=1 counts anew. Windows keeps no sizes of folders either, its own window counts them each time."""
+    kept = JsonStore(app.base / "config" / "storage_sizes.json")
+    if (req.get("query") or {}).get("fresh") != "1" and (old := kept.load()).get("kinds"):
+        return old
+    now = {**storage.view(app.base, app.models_dir()), "at": time.time()}
+    kept.save(now)
+    return now
 
 
 def post(app, req):
@@ -21,13 +32,13 @@ def post(app, req):
     b = req["body"]
     if b.get("tidy"):
         storage.tidy(app.base, str(b["tidy"]))
-        return {**get(app, req), "gone": 0}
+        return {**get(app, FRESH), "gone": 0}
     ids = b["chats"] if isinstance(b.get("chats"), list) else storage.older(app.base, max(1, int(b["older"]))) if str(b.get("older") or "").isdigit() else []
     only = str(b.get("only") or "")
     if only not in ("", "thinking", "steps"):
         raise ValueError("Only the thinking, or only the tool steps.")
     n = storage.drop_chats(app.base, ids, only, turns.line())
-    return {**get(app, req), "gone": n}
+    return {**get(app, FRESH), "gone": n}
 
 
 def best_get(app, req):

@@ -49,10 +49,35 @@ function set(id, value) {
   timer = setTimeout(() => api("/api/appearance", { look }).catch(() => {}), 400);
 }
 
+// ---------- a color: three sliders and the number; "Done", Esc or a click beside it closes (the one of the browser could not be closed, 12-26 22:53) ----------
+const toHsl = (c) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min; if (!d) return [0, 0, l * 100]; const s = d / (1 - Math.abs(2 * l - 1)), n = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4; return [n * 60, s * 100, l * 100]; };
+const toHex = (H, s, l) => { const a = (s / 100) * Math.min(l / 100, 1 - l / 100), f = (n) => { const k = (n + H / 30) % 12; return Math.round(255 * (l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); }; return `#${f(0)}${f(8)}${f(4)}`; };
+let shut = null;
+function swatch(id, label, color) {
+  const button = h("button", { type: "button", class: "swatch", style: `background:${color}`, "aria-label": `${label}: change the color`, onclick: (e) => { e.preventDefault(); const mine = button.dataset.open; shut?.(); if (!mine) open(); } });
+  function open() {
+    const before = now[id] || "";
+    let [H, s, l] = toHsl(color);
+    const show = h("div", { class: "show" }), number = h("input", { type: "text", "aria-label": "Number of the color", style: "width:90px" });
+    const paint = (c) => { color = c; show.style.background = button.style.background = c; number.value = c; set(id, c); };
+    const slide = (text, max, value, put) => h("label", { class: "small" }, text, h("input", { type: "range", min: 0, max, value, oninput: (e) => { put(Number(e.target.value)); paint(toHex(H, s, l)); } }));
+    const box = h("div", { class: "color-box", role: "dialog", "aria-label": label }, show, slide("Color", 360, H, (v) => { H = v; }), slide("Strength", 100, s, (v) => { s = v; }), slide("Light", 100, l, (v) => { l = v; }),
+      h("div", { class: "row wrap" }, number, h("button", { type: "button", class: "btn small primary", onclick: () => shut() }, "Done"), h("button", { type: "button", class: "btn small", onclick: () => { set(id, before); color = hex(before || usual[id]); button.style.background = color; shut(); } }, "As it was")));
+    number.onchange = () => { if (/^#[0-9a-f]{6}$/i.test(number.value.trim())) { [H, s, l] = toHsl(number.value.trim()); paint(number.value.trim()); } };
+    const out = (e) => { if (e.type === "keydown" ? e.key === "Escape" : !box.contains(e.target) && e.target !== button) shut(); };
+    shut = () => { box.remove(); delete button.dataset.open; document.removeEventListener("mousedown", out); document.removeEventListener("keydown", out); shut = null; };
+    const r = button.getBoundingClientRect(), zoom = Number(getComputedStyle(document.documentElement).zoom) || 1;
+    box.style.left = `${Math.max(8, r.right / zoom - 230)}px`; box.style.top = `${Math.min(r.bottom / zoom + 6, innerHeight / zoom - 230)}px`;
+    show.style.background = color; number.value = color; button.dataset.open = "1";
+    document.body.append(box); document.addEventListener("mousedown", out); document.addEventListener("keydown", out);
+  }
+  return button;
+}
+
 const hex = (v) => (/^#[0-9a-f]{3}$/i.test(v) ? "#" + [...v.slice(1)].map((c) => c + c).join("") : v);
 function control([id, label, kind, a, b]) {
   const v = now[id] || usual[id];
-  if (kind === "color") return h("input", { type: "color", value: hex(v), "aria-label": label, oninput: (e) => set(id, e.target.value) });
+  if (kind === "color") return swatch(id, label, hex(v));
   if (kind === "size") return h("input", { type: "number", min: a, max: b, step: .5, value: parseFloat(v), "aria-label": label, onchange: (e) => { const n = Math.min(b, Math.max(a, Number(e.target.value) || parseFloat(usual[id]))); e.target.value = n; set(id, `${n}px`); } });
   const list = "fonts" + id;
   return h("span", {}, h("input", { type: "text", list, value: now[id] || "", placeholder: "usual", "aria-label": label, onchange: (e) => set(id, e.target.value.replace(/["';{}<>\\]/g, "").trim()) }), h("datalist", { id: list }, a.map((f) => h("option", { value: f }))));

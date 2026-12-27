@@ -1,5 +1,6 @@
 // Page "Outside models" (Chat): bigger models from outside as advisers. Everything here is off until it is switched on (web/api_outside.py).
 import { api, h } from "./api.js";
+import { pills } from "./opts.js";
 
 const page = () => document.querySelector("#view-outside .page");
 const HELP = { helper: "When a step does not work after everything the app tried itself. It gets what the job is, where it breaks and what was tried, and answers with commands to try. The local model does the work and reports back.",
@@ -8,8 +9,9 @@ let data = null, said = "", bad = false, open = "";                 // open: the
 
 export function init() {}
 
-export async function onShow() {
-  said = "";
+let part = "contacts";                                      // contacts, roles or sent: which page of the menu
+export async function onShow(_state, sub = "contacts") {
+  part = sub; said = "";
   try { data = await api("/api/outside"); bad = false; } catch (e) { said = e.message; bad = true; }
   draw();
 }
@@ -36,8 +38,8 @@ function contact(c) {
   const keep = () => send({ op: "contact", contact: Object.fromEntries(["id", "name", "kind", "about", "first", "service", "model", "paid", "way", "site"].map((k) => [k, draft[k]])) }).then(() => { if (!bad) { open = ""; draw(); } });
   const how = h("div", {}), line = (...x) => h("div", { class: "row", style: "flex-wrap:wrap" }, x);
   const body = () => how.replaceChildren(...(draft.kind === "way" ? [
-    h("div", { class: "muted small" }, "Write it down as you would tell a person. The local model does exactly this. Many websites of AI services forbid programs in their terms (Perplexity does); then a key is the way that is allowed. You decide that for each contact."),
-    area("way", "How it is asked", WAY, 5), line(input("site", "Website", "Its website, such as example.com (so your yes counts there)"))]
+    h("div", { class: "muted small" }, "Write down every step, as you would tell a person. The local model does exactly this, with all its tools: websites, commands, programs, your job flows (\"do the flow NAME\"), a tool by its name. Many websites of AI services forbid programs in their terms (Perplexity does); then a key is the way that is allowed. You decide that for each contact."),
+    area("way", "How it is asked", WAY, 10), line(input("site", "Website", "Its website, such as example.com (so your yes counts there)"))]
     : [line(h("select", { "aria-label": "Service", onchange: (e) => { draft.service = e.target.value; } }, data.services.map((s) => h("option", { value: s.id, selected: s.id === draft.service }, s.name))), input("model", "Model", "name of the model, such as maker/model:free")),
       h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: draft.paid, onchange: (e) => { draft.paid = e.target.checked; } }), h("span", {}, "It may cost money, I want it"))]));
   draft.service ||= data.services[0].id;
@@ -45,7 +47,7 @@ function contact(c) {
   return h("details", { class: "perm-card", open: open === id, ontoggle: (e) => { if (e.target.open) open = id; else if (open === id) open = ""; } },
     h("summary", {}, c.id ? h("b", {}, c.name) : "Add a contact", c.id ? h("span", { class: "muted small" }, c.why ? `  not ready: ${c.why}` : `  ready${c.kind === "way" ? ", in the way you wrote down" : c.free ? ", costs nothing" : ""}${c.about ? ` · ${c.about}` : ""}`) : ""),
     line(input("name", "Name", "Name, such as: my big helper"), input("about", "What it is good for", "What it is good for (the model reads this)")),
-    line(h("select", { "aria-label": "How it is reached", onchange: (e) => { draft.kind = e.target.value; body(); } }, [["key", "with a key (page Keys)"], ["way", "with instructions of mine"]].map(([v, t]) => h("option", { value: v, selected: v === (draft.kind || "key") }, t)))),
+    h("b", { class: "small" }, "How is it reached?"), pills([["way", "By my own instructions"], ["key", "With a key"]], draft.kind || "key", (v) => { draft.kind = v; body(); }),
     how, h("div", { class: "muted small" }, "Said first, before every question (may stay empty). Change it whenever its answers should be different."), area("first", "Said first", "For example: Answer short, with exact commands for Windows.", 3),
     line(button("Keep", keep, "primary"), c.id ? button("Remove", () => confirm(`Remove ${c.name}?`) && send({ op: "contact_drop", id: c.id })) : ""));
 }
@@ -71,12 +73,13 @@ function draw() {
   const note = h("p", { class: (bad ? "warn" : "note") + (said ? "" : " hidden"), role: "status" }, said);
   if (!data) return page().replaceChildren(note);
   const number = (id, title, help) => row(title, help, h("input", { type: "number", min: data.numbers[id].min, max: data.numbers[id].max, value: data.numbers[id].value, "aria-label": title, onchange: (e) => send({ op: "number", name: id, value: Number(e.target.value) }) }));
+  const pages = {
+    contacts: () => [h("p", { class: "muted small" }, "Each contact is reached in one of two ways: with a key, then the app sends the question itself; or with your own instructions, as long as you like: open this, paste that, run this tool, use the job flow NAME. Then say in a chat \"ask NAME \u2026\", or make one the Helper or the Architect. You see the exact text before it goes out."), data.contacts.map(contact), contact({ kind: "way" })],
+    roles: () => [data.roles.map(role), h("h1", {}, "Back and forth"), h("div", { class: "perm-card" }, number("rounds", "Answers for one step", "So often the helper is asked again about the same trouble. Then the step is given up."))],
+    sent: () => [h("div", { class: "perm-card" }, data.sent.length ? data.sent.map((x) => h("details", {}, h("summary", {}, `${new Date(x.at * 1000).toLocaleString()} \u00b7 ${x.role} \u00b7 ${x.service} \u00b7 ${x.model} \u00b7 ${x.said}`), h("pre", {}, x.text))) : h("div", { class: "muted small" }, "Nothing yet."))],
+  };
   page().replaceChildren(...[note,
     h("p", {}, "Others give advice in text, your local model stays the one that works, and all your permissions count as always. Nothing here is used until you set it up."),
     h("p", { class: "warn" }, h("b", {}, "What is sent leaves your PC. "), "Some free services may keep it and use it to train their models. The app takes out what looks like a key, a password, an e-mail address or your user name, but it can not know every secret: read the text before you allow it."),
-    h("h1", {}, "Contacts"), h("p", { class: "muted small" }, "Whom the agent can ask, and how. Keys stand on the page Keys, what may never be sent under Permissions. Say in a chat \"ask NAME …\", or make one the Helper or the Architect below. You see the exact text before it goes out."),
-    data.contacts.map(contact), contact({ kind: "key" }),
-    data.roles.map(role),
-    h("h1", {}, "Back and forth"), h("div", { class: "perm-card" }, number("rounds", "Answers for one step", "So often the helper is asked again about the same trouble. Then the step is given up.")),
-    h("h1", {}, "What was sent"), h("div", { class: "perm-card" }, data.sent.length ? data.sent.map((x) => h("details", {}, h("summary", {}, `${new Date(x.at * 1000).toLocaleString()} · ${x.role} · ${x.service} · ${x.model} · ${x.said}`), h("pre", {}, x.text))) : h("div", { class: "muted small" }, "Nothing yet."))].flat(3));
+    pages[part] ? pages[part]() : pages.contacts()].flat(3));
 }

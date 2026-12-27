@@ -17,6 +17,7 @@ async function loop() {
       await chrome.runtime.getPlatformInfo();                              // a sign of life, else the browser puts this script to sleep
       if (job.reload) { chrome.runtime.reload(); return; }
       learn(Boolean(job.learn));
+      keys(job.logins || []);
       if (job.id) work(job);
     } catch { misses += 1; await wait(3000); }                             // the app is not running
   }
@@ -46,6 +47,21 @@ async function learn(on) {
   if (on && !there.length) await chrome.scripting.registerContentScripts([{ id: "learn", matches: ["http://*/*", "https://*/*"], js: ["fields.js", "learn.js"], runAt: "document_start", persistAcrossSessions: false }]);
   if (!on && there.length) await chrome.scripting.unregisterContentScripts({ ids: ["learn"] });
 }
+let keyed = null;
+/** Where a password is kept: the small key stands in the password box there (fill.js). */
+async function keys(sites) {
+  const now = JSON.stringify(sites);
+  if (keyed === now) return;
+  keyed = now;
+  if ((await chrome.scripting.getRegisteredContentScripts({ ids: ["fill"] }).catch(() => [])).length) await chrome.scripting.unregisterContentScripts({ ids: ["fill"] });
+  if (sites.length) await chrome.scripting.registerContentScripts([{ id: "fill", matches: sites.flatMap((s) => [`https://${s}/*`, `https://*.${s}/*`]), js: ["fill.js"], runAt: "document_idle", persistAcrossSessions: false }]);
+}
+chrome.runtime.onMessage.addListener((m, from, back) => {                  // his click on the key: the website is the one the browser names, not one the page says
+  if (from.id !== chrome.runtime.id || !m?.login || !from.tab || from.frameId !== 0) return;
+  let site = ""; try { const u = new URL(from.url); if (u.protocol !== "https:") return; site = u.hostname; } catch { return; }
+  post("login", { site }).then(back, () => back(null));
+  return true;
+});
 chrome.runtime.onMessage.addListener((m, from) => {                        // only from learn.js: a website has no way in here
   if (learns !== true || from.id !== chrome.runtime.id || !m?.learned || !from.tab || from.tab.incognito) return;
   let site = ""; try { site = new URL(from.url).hostname; } catch { return; }

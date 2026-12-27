@@ -4,6 +4,7 @@ import { panel as showLook } from "./look.js";
 import { showSpeed, hideSpeed } from "./speed.js";
 import { showBuilds, hideBuilds } from "./llama_builds.js";
 import { showKeys } from "./keys.js";
+import { showPasswords } from "./passwords.js";
 import { showBest } from "./best.js";
 
 let _saveTimer = null;
@@ -54,3 +55,4 @@ export const engine = {
 
 export const keys = { onShow: () => showKeys(document.querySelector("#view-keys .page")) };
 export const best = { onShow: () => showBest(document.querySelector("#view-best .page")) };
+export const passwords = { onShow: () => showPasswords(document.querySelector("#view-passwords .page")) };

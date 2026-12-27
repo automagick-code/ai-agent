@@ -1,12 +1,13 @@
 {
- "version": "0.6.0",
+ "version": "0.7.0",
  "news": [
-  "Better voices for reading aloud, all on this PC (page Voice, More voices): Kokoro with 11 voices, and two of Piper. Get, listen, remove. Seven listening models with a word on when to take which.",
-  "Settings: the tabs stand below the line about the model and can not be missed. Storage is a window you open from General. Switches show their change at once on every page.",
-  "Browser: Ask, Smart permissions, Allow, Never. Cookies have a row of their own (only the necessary ones), and there is room for your own rules.",
-  "A list of programs the model may use, must ask for, or never touches (Browser, programs, Other programs).",
-  "Tools the agent made can be removed, one or all; what it learned too.",
-  "Hugging Face pages use the whole width.",
-  "Looking for a new version tries again by itself when GitHub hangs up."
+  "The settings have one menu at the left and no tabs on top. Each group opens its pages below it, each page says what it is for.",
+  "Job flows (Jobs): your own long instructions with a name, started from the page, by name in a chat, or by a timer. You can also add your own words to how the app does coding, writing and so on.",
+  "Web search (Tools): the places it searches, in your order; switch them off, add your own.",
+  "Passwords (Browser): show, copy, change. After a new account the app presses Save in your browser's question, and a small key in the password box fills your login in when you click it. Load the extension anew once.",
+  "Forms (Browser): asked website by website.",
+  "Contacts: your own instructions can be long and can name job flows and tools.",
+  "Storage shows the last count at once, and finds chats that look like tests. Notes: the model says which ones may be out of date. Projects can be taken off the list.",
+  "The color window closes. Settings no longer jump back after an update."
  ]
 }

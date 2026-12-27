@@ -71,3 +71,6 @@ Tests with the real model: see 10.
 
 ## Research, how much
 "a little research" = a third of the pages and a quarter of the time, "in-depth" or "extensive" = two and a half times the pages and twice the time; "read 25 pages", "at most 90 minutes" always win. It counts for the research steps of a plan too. The report's name comes from the question and the day, in `research/` of the project.
+
+## Where it searches (page Tools, Web search; 0.7.0)
+`core/search_chain.py`: the places one after the other until one answers, those that fail rest. He sets the order, switches places off and adds his own (a SearXNG, or any search page with {q}): `config/search_sources.json`.

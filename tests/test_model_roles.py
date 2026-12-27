@@ -19,6 +19,7 @@ class Roles(unittest.TestCase):
         own = self.base / "config" / "model_roles"
         own.mkdir(parents=True)
         (own / "mine.txt").write_text("name: Mine\nabout: two tests\ntests: stack one, stack two\ncounts: right, then speed\n")
+        (own / "guard.txt").write_text("name: Guard\nabout: x\ntests: guard all\ncounts: never a wrong yes\n")
         (own / "broken.txt").write_text("name: no tests here")
         self.role = next(r for r in mr.roles(self.base) if r["id"] == "mine")
 

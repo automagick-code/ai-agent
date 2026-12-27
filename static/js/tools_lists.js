@@ -37,7 +37,7 @@ export function trashTab(tell) {
 export function projectTab(tell) {
   const box = h("div", {}, h("p", { class: "muted small" }, "Loading…"));
   const draw = (data) => box.replaceChildren(
-    h("p", { class: "muted small" }, "What the model is told about a project at the start of every new chat there. It is made only when you press the button; your own text is never overwritten without asking."),
+    h("p", { class: "muted small" }, "What the model is told about a project at the start of every new chat there. It is written by the model when you press the button, from what is in the folder then. When the folder has changed much since, make it again. Your own text is never overwritten without asking."),
     ...data.projects.map((p) => {
       const text = h("textarea", { class: "prompt-box", rows: p.text ? 14 : 3, placeholder: "No sheet yet.", "aria-label": "Sheet of " + p.name });
       text.value = p.text;
@@ -48,7 +48,8 @@ export function projectTab(tell) {
       };
       return h("div", { class: "perm-card" }, h("div", { class: "row" }, h("b", {}, p.name), h("span", { class: "muted small" }, p.folder || "no folder yet")), text,
         h("div", { class: "row" }, h("button", { type: "button", class: "btn primary small", onclick: () => send({ text: text.value }, "Saving…") }, "Save"),
-          p.folder ? h("button", { type: "button", class: "btn small", onclick: () => (!p.by_hand || confirm("This replaces your own text. Go on?")) && send({}, "The model is reading the project. This can take a minute…") }, p.text ? "Make it again" : "Make it now") : "", state));
+          p.folder ? h("button", { type: "button", class: "btn small", onclick: () => (!p.by_hand || confirm("This replaces your own text. Go on?")) && send({}, "The model is reading the project. This can take a minute…") }, p.text ? "Make it again" : "Make it now") : "",
+          h("button", { type: "button", class: "btn small", onclick: async () => { if (!confirm(`Take ${p.name} off the list? Its folder and its chats stay.`)) return; try { const { said } = await api("/api/projects/drop", { id: p.id }); draw(await api("/api/sheets")); tell(said); } catch (e) { state.textContent = e.message; } } }, "Take off the list"), state));
     }), data.projects.length ? "" : h("div", { class: "muted small" }, "No projects yet."));
   api("/api/sheets").then(draw).catch((e) => tell(e.message, true));
   return [box];

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, cards, chat, chat_folder, checks, contacts, context_budget, guard, hands, home, lastsent, learn_program, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack_chat, steer,
+from core import (agent_loop, agent_tools, appdb, approvals, asked, cards, chat, chat_folder, checks, contacts, context_budget, flows, guard, hands, home, lastsent, learn_program, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack_chat, steer,
                   talking, thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun
@@ -117,7 +117,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
         if shape(first) == shape(specs):              # the same tools, perhaps in other words: the start of the prompt stays as it was, so the server's cache holds
             system, specs = saved[0] if saved[0] and (project.id is None or not place or str(access.roots[0]) in saved[0]) else system, first      # another project: its folder has to stand there
     if messages and messages[-1].get("role") == "user":
-        messages = [*messages[:-1], dict(messages[-1], content=today.under(str(messages[-1].get("content", ""))) + talking.under(chat_id))]
+        messages = [*messages[:-1], dict(messages[-1], content=today.under(str(messages[-1].get("content", ""))) + flows.under(app.base, job) + talking.under(chat_id))]
     messages = [{"role": "system", "content": fit.system(system)}, *messages]
     begun = len(messages)                             # what comes after this is of this reply
 

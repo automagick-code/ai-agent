@@ -4,7 +4,7 @@ A yes counts for one press of one button as it stood there. Nothing here goes on
 (click_rules.KINDS): the box, his words in the chat, or nothing. A new website and signing in: his words in the chat, the box, or his list under Browser, programs."""
 from __future__ import annotations
 
-from . import bridge, browse, browser_yes, click_rules, contacts, his_tab, job_pages, logins, site_rules
+from . import bridge, browse, browser_yes, click_rules, contacts, his_tab, job_pages, logins, my_details, site_rules
 from .policy import NotRun
 
 
@@ -71,6 +71,12 @@ def _gate(access, args: dict) -> dict | None:
             if d.get("login") and d["kind"] in ("button", "link") and not site_rules.may_sign_in(access.base, access.chat_id, host):
                 login, words = True, {"kind": "login", "host": host}
                 why.append(f"sign in on {host} with the login that stands in the form (your browser put it there; the model does not see the password). Your yes is kept on your list")
+        elif op == "details" and not own:
+            if (says := my_details.says(access.base, host)) == "never":
+                raise NotRun(f"The user does not want his details filled in on {host}. Ask him for what the form needs.")
+            if not says:
+                login = True                          # his yes is kept for this website
+                why.append(f"fill in what the app remembers about you (name, e-mail, address ...) into the form on {host}. Your yes is kept for this website")
         elif op in ("password", "new_password"):
             if own or d["kind"] != "password box" or not d.get("box"):
                 raise ValueError("This is for a password box of a website. Say its number from the page text.")

@@ -1,5 +1,5 @@
 """Passwords for websites and programs, kept by the app and locked by Windows (config/logins.json). The model never sees one: it says where, the app types it, and only into a password box of the website or the program it belongs to.
-For a new account the app makes one up after rules nearly every website takes; how long and which signs is his to set (page Keys)."""
+For a new account the app makes one up after rules nearly every website takes; how long and which signs is his to set (page Passwords)."""
 from __future__ import annotations
 
 import json
@@ -74,6 +74,44 @@ def change(base, id_, **what) -> None:
         _save(base, all_)
 
 
+def edit(base, id_, name, user, text: str = "") -> None:
+    """His change of an entry. An empty password = that one stays."""
+    name, user = place(name), " ".join(str(user or "").split())[:120]
+    if text and (len(text) > 200 or re.search(r"[\x00-\x1f\x7f]", text)):
+        raise ValueError("That is no password: 1 to 200 characters on one line.")
+    with _lock:
+        all_ = rows(base)
+        row = next((r for r in all_ if r["id"] == id_), None)
+        if not row:
+            raise ValueError("This one is gone.")
+        if any(r is not row and (r["name"], str(r.get("user") or "").lower()) == (name, user.lower()) for r in all_):
+            raise ValueError("There is one for this place and user name already.")
+        row.update(name=name, user=user)
+        if text:
+            row.update(old=row["sealed"], sealed=ext_lock.seal(text), made=time.time(), own=False)
+        _save(base, all_)
+
+
+def show(base, id_) -> str:
+    """For his eyes, on his click on the page."""
+    row = next((r for r in rows(base) if r["id"] == id_), None)
+    if not row:
+        raise ValueError("This one is gone.")
+    return text_of(row)
+
+
+def sites(base) -> list[str]:
+    return sorted({r["name"] for r in rows(base) if "." in r["name"]})
+
+
+def for_him(base, host: str) -> list[dict]:
+    """His click on the key in a password box of this website."""
+    mine = [r for r in rows(base) if "." in r["name"] and site_rules.fits(str(host), [r["name"]])]
+    for r in mine:
+        change(base, r["id"], used=time.time())
+    return [{"user": r.get("user") or "", "text": text_of(r)} for r in mine][:10]
+
+
 def remove(base, id_) -> None:
     with _lock:
         _save(base, [r for r in rows(base) if r["id"] != id_])
@@ -85,7 +123,7 @@ def find(base, name: str, user: str = "", site: bool = False) -> dict:
     if user:
         mine = [r for r in mine if str(r.get("user") or "").lower() == user.strip().lower()]
     if not mine:
-        raise ValueError(f"The app keeps no password for {name}{f' and the user name {user}' if user else ''}. The user can put it in under Keys; or he signs in himself. Never ask for a password in the chat.")
+        raise ValueError(f"The app keeps no password for {name}{f' and the user name {user}' if user else ''}. The user can put it in under Passwords; or he signs in himself. Never ask for a password in the chat.")
     if len(mine) > 1:
         raise ValueError(f"The app keeps several for {name}: {', '.join(str(r.get('user') or 'without a user name') for r in mine)}. Say which one (text: the user name); do not know it: ask the user.")
     return mine[0]
@@ -95,7 +133,7 @@ def text_of(row: dict) -> str:
     try:
         return ext_lock.unseal(row["sealed"])
     except (ext_lock.secret_box.SecretError, ValueError):
-        raise ValueError("Windows could not open this kept password. The user has to put it in again under Keys.") from None
+        raise ValueError("Windows could not open this kept password. The user has to put it in again under Passwords.") from None
 
 
 def make(opt, rules: str = "", most: int = 0) -> str:
@@ -123,7 +161,7 @@ def fresh(base, host: str, user: str, opt, rules: str = "", most: int = 0) -> di
     if old and old.get("own") and time.time() - float(old.get("made") or 0) < 3600 and not rules and (not most or len(text_of(old)) <= most):
         return old
     if old and not old.get("own"):
-        raise ValueError(f"The app already keeps a password for {user or 'this user'} on {host}, one the user put in himself. Is it a new account all the same, he has to take the old one out under Keys first.")
+        raise ValueError(f"The app already keeps a password for {user or 'this user'} on {host}, one the user put in himself. Is it a new account all the same, he has to take the old one out under Passwords first.")
     return put(base, host, user, make(opt, rules, most), own=True)
 
 

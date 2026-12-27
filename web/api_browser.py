@@ -6,7 +6,8 @@ from core import bridge, browser_list, browser_yes, ext_lock, his_browser, my_de
 
 def _view(app, said: str = "") -> dict:
     return {"said": said, **bridge.status(), "folder": str(app.base / "extension"), "rules": [{"name": k, "what": v} for k, v in site_rules.rules(app.base).items()],
-            "known": [{"what": r["what"], "label": my_details.LABEL[r["what"]], "value": r["value"], "sites": r["sites"]} for k, _l in my_details.FIELDS for r in my_details.rows(app.base) if r["what"] == k], "list": browser_list.look(app.base).get("said", "")}
+            "known": [{"what": r["what"], "label": my_details.LABEL[r["what"]], "value": r["value"], "sites": r["sites"]} for k, _l in my_details.FIELDS for r in my_details.rows(app.base) if r["what"] == k], "list": browser_list.look(app.base).get("said", ""),
+            "forms": [{"name": k, "what": v} for k, v in my_details.sites(app.base).items()], "waiting": my_details.waiting(app.base)}
 
 
 def get(app, req):
@@ -23,6 +24,8 @@ def post(app, req):
             (browser_yes.given if on else browser_yes.taken_back)(app.base, one)
     elif isinstance(b.get("forget"), dict) and b["forget"].get("what"):
         my_details.forget(app.base, str(b["forget"]["what"]), str(b["forget"].get("value")))
+    elif isinstance(b.get("form"), dict) and b["form"].get("name"):
+        my_details.decide(app.base, site_rules.typed(b["form"]["name"]), str(b["form"].get("what") or ""))
     elif b.get("forget") == "all":
         my_details.forget(app.base)
     elif b.get("look") is True:

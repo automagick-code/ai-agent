@@ -7,7 +7,7 @@ import re
 import secrets
 import time
 
-from . import agent_web, bridge, browser_yes, his_tab, job_pages, logins, my_details, site_rules
+from . import agent_web, bridge, browser_yes, his_tab, job_pages, logins, my_details, save_bubble, site_rules
 from .policy import NotRun
 
 OPS = ("open", "here", "read", "click", "fill", "details", "password", "new_password", "back", "close")
@@ -121,14 +121,21 @@ def _run(access, args: dict) -> str:
             site_rules.allow(access.base, access.chat_id, "login " + host)
         tab.wants.pop(passed[2], None)
         tab.click(n, passed[2], passed[3])
-        return "Pressed.\n" + _page(access, tab)
+        saved = ""
+        if tab.fresh and passed[3]:                   # the account of a password the app has just made
+            tab.fresh = False
+            if access.opt("logins.save") is True and _save_there():
+                saved = "His browser asked whether to keep the password, and it was told to save it: it is filled in for him there from now on.\n"
+        return "Pressed.\n" + saved + _page(access, tab)
     if op in ("password", "new_password"):
         return _secret(access, tab, op, n, args, host, passed)
     if op == "fill":
         shown = tab.fill(n, str(args.get("text") or ""))
         if tab.what and host != OWN and my_details.way(access.base) != "off":
-            my_details.remember(access.base, tab.what, shown, host)
+            my_details.typed(access.base, tab.what, shown, host)
         return f"Filled in number {n}. It holds now: {shown[:300]!r}." if shown else f"Filled in number {n}."
+    if passed[4]:
+        my_details.decide(access.base, host, "yes")
     got = tab.run("details", n, my_details.ready(access.base, host)) or {}
     out = ["Filled in with what the app remembers: " + "; ".join(f"{name}: {value}" for name, value in got["done"]) + "."] if got.get("done") else []
     for number_, name, several in got.get("open") or []:
@@ -155,8 +162,17 @@ def _secret(access, tab, op: str, n: int, args: dict, host: str, passed: tuple) 
     logins.change(access.base, row["id"], used=time.time())
     if op == "password":
         return f"The kept password{' of ' + row['user'] if row.get('user') else ''} is in the box. You do not see it. Now press the button that signs in."
-    return (f"A new password was made, kept in the app (page Keys) for {row['name']}{' and ' + row['user'] if row.get('user') else ''}, and put into {boxes} box{'es' if boxes > 1 else ''}. You do not see it. "
-            "Does the website say it wants other rules (shorter, no signs): op new_password again with its rules as text. After the account is made the user's browser may ask whether to keep the password: tell him to press Save there, then it is filled in for him later.")
+    tab.fresh = True
+    return (f"A new password was made, kept in the app (page Passwords) for {row['name']}{' and ' + row['user'] if row.get('user') else ''}, and put into {boxes} box{'es' if boxes > 1 else ''}. You do not see it. "
+            "Does the website say it wants other rules (shorter, no signs): op new_password again with its rules as text. When the account is made the app tries to press Save in the browser's own question. He also finds it under Passwords, and the small key in the password box of this website fills it in for him.")
+
+
+def _save_there() -> bool:
+    try:
+        from .desktop import Desktop
+        return save_bubble.press(Desktop())
+    except Exception:                                 # not Windows, or his browser does not show its question to others: he finds the password under Passwords
+        return False
 
 
 def _page(access, tab, part=None) -> str:

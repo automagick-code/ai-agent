@@ -471,6 +471,6 @@ def rule(access, args: dict) -> tuple[str, str]:
 
 
 def password_card(access, args: dict) -> dict | None:
-    """What he is asked before a kept password goes into a program; None = he said that this one needs no question (page Keys)."""
+    """What he is asked before a kept password goes into a program; None = he said that this one needs no question (page Passwords)."""
     w, _c, row = Hands(_the_desk(), access.chat_id, access=access).belongs(args)
     return {"summary": f"Wants to type the password you keep for {row['name']}{' (' + row['user'] + ')' if row.get('user') else ''} into the window {w['title'][:80]!r}", "detail": "The model does not see it.", "wait": access.opt("answers.wait")} if row.get("ask", True) else None

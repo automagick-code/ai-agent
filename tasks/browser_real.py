@@ -55,7 +55,7 @@ def main() -> int:
         base = Path(tmp) / "ai-base"
         shutil.copytree(Path(__file__).resolve().parents[1] / "extension", base / "extension")
         app = App(base, launcher=lambda: (FAKE_PREFIX, None))
-        app.settings.update(agent={"browser.on": True, "forms.remember": "all"})
+        app.settings.update(agent={"browser.on": True, "forms.remember": "all", "forms.sites": "all"})
         browse_gate.PLAIN = True                      # good.test has no https
         srv = make_server(app)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -219,6 +219,17 @@ def main() -> int:
             check("orders without the secret are thrown away", seen and not opened and len(ctx.pages) == ctx_pages, (seen, opened, len(ctx.pages)))
             mine.wait_for_timeout(35000)
             check("and the real app is heard again", bridge.there())
+            # the small key in a password box, on a website he keeps a login for: only after his own click
+            logins.put(base, "key.test", "ann@x.test", "Kept!12345")
+            ctx.route("https://key.test/*", lambda r: r.fulfill(content_type="text/html", body="<title>Sign in</title><body style='margin:50px'><input name=user type=email><br><input type=password id=p style='width:300px;height:30px'></body>"))
+            mine.wait_for_timeout(26000)                  # the extension hears of the website with its next question
+            mine.goto("https://key.test/login")
+            mine.wait_for_timeout(1500)
+            before = mine.input_value("#p")
+            r = mine.locator("#p").bounding_box()
+            mine.mouse.click(r["x"] + r["width"] - 17, r["y"] + r["height"] / 2)
+            mine.wait_for_timeout(1500)
+            check("the key fills the login in after his click", (before, mine.input_value("#p"), mine.input_value("[name=user]")) == ("", "Kept!12345", "ann@x.test"), (before, mine.input_value("#p"), mine.input_value("[name=user]")))
             folder = Path(tmp) / "home/BraveSoftware/Brave-Browser/User Data"
             folder.mkdir(parents=True)
             ctx.close()

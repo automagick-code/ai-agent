@@ -6,7 +6,7 @@ import logging
 import secrets
 from pathlib import Path
 
-from core import bridge, ext_lock, my_details
+from core import bridge, ext_lock, logins, my_details, options, timers
 
 
 def ready(app, port: int) -> None:
@@ -49,10 +49,15 @@ def answer(app, path: str, head, text: str) -> tuple[str, str] | None:
 def route(app, path: str, body: dict) -> dict:
     if path == "/ext/poll":
         got = bridge.poll(app.base, body.get("browser") or "", body.get("version") or "")
-        return {**got, "learn": my_details.way(app.base) == "all"}
+        opt = options.Options(app.settings.load())
+        return {**got, "learn": my_details.way(app.base) == "all", "logins": logins.sites(app.base) if opt("logins.fill") is True else []}
+    if path == "/ext/login":                          # his click on the key in a password box (extension/fill.js)
+        return {"logins": logins.for_him(app.base, str(body.get("site") or "")) if options.Options(app.settings.load())("logins.fill") is True else []}
     if path == "/ext/learned":                        # what he typed into a form himself (extension/learn.js)
         if my_details.way(app.base) == "all":
-            my_details.remember(app.base, str(body.get("what") or ""), body.get("value"), str(body.get("site") or ""))
+            site = str(body.get("site") or "")
+            if my_details.typed(app.base, str(body.get("what") or ""), body.get("value"), site) and options.Options(app.settings.load())("notice.on") is True:
+                timers.toast("Symphony", f"You filled in a form on {site[:80]}. Shall it remember that? Gear, Browser, Forms.")
         return {"ok": True}
     if path == "/ext/answer":
         bridge.answer(str(body.get("id") or ""), body)

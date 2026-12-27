@@ -17,7 +17,7 @@ class Tab:
         self.hosts, self.id, self.his = hosts, id_, id_ is not None
         self.held, self.said, self.passed, self.wall, self.wants = "", [], None, "", {}
         self._url = self._doc = self.declined = self.what = ""      # what: what the box filled last asks for (name, e-mail ...)
-        self.failed = False
+        self.failed = self.fresh = False              # fresh: the app has just typed a new password there
 
     def _take(self, got: dict) -> dict:
         self.id, self._url, self._doc = got.get("tab", self.id), str(got.get("url") or ""), str(got.get("doc") or "")

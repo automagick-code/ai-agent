@@ -70,3 +70,9 @@ Real programs, with the mouse (12-26): Calculator 1234 x 56 right at the first t
 - Teaching: he does a task once, the app keeps which buttons and what was typed (never places on the screen, never passwords), the model makes a working plan with blanks out of it.
 - A button "type my clipboard into the window I click next".
 - Recorded ways of working for websites (macros).
+
+## Passwords and forms, website by website (0.7.0, his word 12-26 22:53)
+- Kept by itself: passwords the app makes up. What he types into websites himself is not taken; he puts it in on the page Passwords, where he can show, copy, change and remove each one.
+- After an account was made, `core/save_bubble.py` presses Save in the browser's own small question (Windows, without the mouse; only then, only a small window of a browser that speaks of a password). Off: Passwords, "Press Save in my browser".
+- `extension/fill.js`: a small key in the password box on websites with a kept login; fills in only after his own click, only https.
+- Forms (`core/my_details.py`, `config/form_sites.json`): each website is asked for once, yes or never; "All I let it work on" ends the asking. Everything is off until he switches it on.

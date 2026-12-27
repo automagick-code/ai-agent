@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 import time
 
-from . import outside, outside_text, site_rules
+from . import flows, outside, outside_text, site_rules
 
 MOST, LASTS = 30, 1800                                # contacts; seconds a yes to a text counts for sending it
 SPEC = {"type": "function", "function": {"name": "ask_contact", "description": "", "parameters": {"type": "object", "required": ["name", "question"], "properties": {"name": {"type": "string"}, "question": {"type": "string", "description": "The whole question, understood alone: it knows nothing of this chat or this PC"}}}}}
@@ -26,7 +26,7 @@ def clean(d) -> dict | None:
         return None
     text = lambda k, most: str(d.get(k) or "").strip()[:most]      # noqa: E731
     return {"id": d["id"], "name": " ".join(text("name", 40).split()), "kind": "way" if d.get("kind") == "way" else "key", "about": " ".join(text("about", 200).split()), "first": text("first", 4000),
-            "service": text("service", 40), "model": text("model", 150), "paid": d.get("paid") is True, "way": text("way", 6000), "site": text("site", 200)}
+            "service": text("service", 40), "model": text("model", 150), "paid": d.get("paid") is True, "way": text("way", 20000), "site": text("site", 200)}
 
 
 def put(base, b: dict) -> list[dict]:
@@ -97,7 +97,7 @@ def way(chat: str, base, contact: dict, text: str) -> str:
     if contact["site"]:
         site_rules.allow(base, chat, contact["site"])
         _yes[chat] = {"site": contact["site"], "text": _flat(text), "until": time.time() + LASTS}
-    return WAY.format(name=contact["name"], way=contact["way"], text=text, outside=outside_text.OUTSIDE.format(who=contact["name"]))
+    return WAY.format(name=contact["name"], way=contact["way"] + flows.under(base, contact["way"]).replace("He means", " This means"), text=text, outside=outside_text.OUTSIDE.format(who=contact["name"]))
 
 
 def _flat(text: str) -> str:

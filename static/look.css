@@ -10,10 +10,15 @@
 .set-find, .look-row input:is([type=text], [type=number]) { background: var(--bg); border: 1px solid var(--line-hi); border-radius: var(--r-field); padding: 3px 8px; }
 
 /* ---------- one look for all pages of the settings (his word, 12-26 20:06: no square clunky boxes) ---------- */
-.sub-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 16px 6px; padding: 5px; background: var(--panel); border: 1px solid var(--line-hi); border-radius: 12px; }
-.sub-tab { background: none; border: 1px solid transparent; border-radius: 8px; padding: 7px 18px; font-size: var(--fs-title); font-weight: 600; color: var(--muted); cursor: pointer; }
-.sub-tab:hover { color: var(--text); background: var(--panel2); } .sub-tab.selected { color: var(--text); background: var(--accent-ink); border-color: var(--accent); }
-.sub-tab:focus-visible, .info:focus-visible { outline: 2px solid var(--accent); border-radius: 6px; }
+.page-title { padding: 14px 22px 2px; } .page-title h1 { margin: 0 0 2px; font-size: calc(var(--fs-title) * 1.25); } .page-title.hidden { display: none; }
+.nav-group { font-weight: 600; } .nav-group.open { color: var(--text); background: none; } .nav-group::after { content: "\203A"; float: right; color: var(--muted); font-weight: 400; } .nav-group.open::after { transform: rotate(90deg); display: inline-block; }
+.nav-sub { white-space: normal; text-align: left; line-height: 1.25; padding-left: 20px !important; font-size: var(--fs-small); border-left: 2px solid var(--line); border-radius: 0 8px 8px 0; margin-left: 8px; width: calc(100% - 8px); } .nav-sub.active { border-left-color: var(--accent); color: var(--text); }
+.flow { padding: 7px 0; border-bottom: 1px solid var(--line); } .flow:last-child { border-bottom: 0; } .flow summary { cursor: pointer; } .flow pre { white-space: pre-wrap; }
+.perm-row.off { opacity: .55; } code.secret { user-select: all; font-size: var(--fs-code); }
+.ms-pill:has(+ .ms-meta) { border-radius: 14px 14px 0 0; border-bottom: 0; } .ms-pill + .ms-meta { border: 1px solid var(--accent); border-top: 0; border-radius: 0 0 14px 14px; margin-top: 0; background: var(--panel); }
+.color-box { position: fixed; z-index: 60; background: var(--panel); border: 1px solid var(--line-hi); border-radius: 12px; padding: 12px; width: 230px; box-shadow: 0 12px 40px #0009; } .color-box input[type=range] { width: 100%; } .color-box .show { height: 34px; border-radius: 8px; margin-bottom: 8px; border: 1px solid var(--line-hi); }
+.swatch { width: 40px; height: 22px; border: 1px solid var(--line-hi); border-radius: var(--r-field); cursor: pointer; padding: 0; }
+.info:focus-visible { outline: 2px solid var(--accent); border-radius: 6px; }
 #settingsNav .chat-find { width: 100%; margin: 4px 0 8px; }
 .page h1 { font-size: var(--fs-title); margin: 20px 0 6px; } .page > h1:first-child, .page > .hidden:first-child + h1, .page > div:first-child > h1:first-child { margin-top: 4px; }
 .page .tools-head { margin: 20px 0 6px; } .page .tools-head h1 { margin: 0; }

@@ -126,6 +126,20 @@ class Desktop:
         self.u.EnumWindows(kind(one), None)
         return [w for w in out if w["small"] or w["rect"][2] - w["rect"][0] > 40]
 
+    def small_windows(self, wide: int, high: int) -> list[int]:
+        """Every window on the screen up to this size, also those without a title (questions of a browser)."""
+        self.real()
+        out, kind = [], ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
+
+        def one(id_, _):
+            if self.u.IsWindowVisible(id_):
+                r = self.rect(id_)
+                if 60 < r[2] - r[0] <= wide and 40 < r[3] - r[1] <= high:
+                    out.append(id_)
+            return 1
+        self.u.EnumWindows(kind(one), None)
+        return out
+
     def focus(self, id_: int) -> bool:
         if self.u.IsIconic(id_):
             self.u.ShowWindow(id_, 9)

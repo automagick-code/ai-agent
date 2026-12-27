@@ -8,6 +8,7 @@ import base64
 import json
 import re
 import urllib.parse
+import urllib.request
 import uuid
 from html.parser import HTMLParser
 
@@ -252,4 +253,23 @@ def hidden_browser(base):
 
     def search(query: str, key: str = "") -> list[dict]:
         return read_page(headless.page(address + urllib.parse.quote_plus(query), base), own)
+    return search
+
+
+def own(url: str):
+    """A place he added: a SearXNG of his own (its plain address), or any search page (an address with {q} where the words go)."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username:
+        raise ValueError("Write the whole address: https://searx.example.com for a SearXNG, or https://example.com/search?q={q} for a search page.")
+
+    def search(query: str, key: str = "") -> list[dict]:
+        words = urllib.parse.quote_plus(query)
+        if "{q}" in url:
+            return read_page(agent_web.browse(url.replace("{q}", words)), (parts.hostname,))
+        ask = urllib.request.Request(f"{url.rstrip('/')}/search?q={words}&format=json", headers={"Accept": "application/json", "User-Agent": "Symphony"})
+        try:
+            with urllib.request.urlopen(ask, timeout=25) as r:
+                return _rows(json.loads(r.read(3_000_000)).get("results"))
+        except OSError as exc:
+            raise ValueError(f"{parts.hostname}: {exc}") from exc
     return search

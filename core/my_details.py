@@ -95,3 +95,59 @@ def ready(base, host: str = "") -> dict:
         known.setdefault("first", two[0])
         known.setdefault("last", two[1])
     return known
+
+
+# ---------- website by website (his word, 12-26 22:53) ----------
+_waiting: dict[str, dict] = {}                        # base|host -> {what: value}: typed on a website he has not decided about; only in memory, gone with the app
+
+
+def _sites(base) -> Path:
+    return Path(base) / "config" / "form_sites.json"
+
+
+def sites(base) -> dict:
+    """{website: "yes" or "never"}"""
+    try:
+        return {str(k): v for k, v in json.loads(_sites(base).read_text(encoding="utf-8")).items() if v in ("yes", "never")}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def says(base, host: str) -> str:
+    """yes, never, or "" = he has to be asked."""
+    if (hit := next((v for k, v in sites(base).items() if site_rules.fits(host, [k])), "")):
+        return hit
+    return "yes" if Options(JsonStore(Path(base) / "config" / "settings.json").load())("forms.sites") == "all" else ""
+
+
+def decide(base, host: str, what: str) -> None:
+    """what: yes, never, or "" = off the list. What was typed there and waits is kept now, or forgotten."""
+    host = site_rules.entry(str(host).lower())
+    with _lock:
+        now = {k: v for k, v in sites(base).items() if k != host}
+        if what in ("yes", "never"):
+            now[host] = what
+        ext_lock._write(_sites(base), dict(sorted(now.items())))
+        waits = _waiting.pop(f"{base}|{host}", {})
+        if what == "yes":
+            for kind, value in waits.items():
+                remember(base, kind, value, host)
+
+
+def typed(base, what: str, value, host: str) -> bool:
+    """He, or the model for him, has filled something in there. True = he has to be asked about this website for the first time."""
+    host, says_ = site_rules.entry(str(host).lower()), says(base, str(host).lower())
+    if says_ == "yes":
+        remember(base, what, value, host)
+    if says_ or what not in LABEL or site_rules.never(base, host) or bad(what, " ".join(str(value or "").split())[:120]):
+        return False
+    key = f"{base}|{host}"
+    new = key not in _waiting
+    if new and len(_waiting) > 40:
+        _waiting.pop(next(iter(_waiting)))
+    _waiting.setdefault(key, {})[what] = str(value)
+    return new
+
+
+def waiting(base) -> list[dict]:
+    return [{"site": k.split("|", 1)[1], "what": [LABEL[w] for w in v]} for k, v in _waiting.items() if k.startswith(f"{base}|")]

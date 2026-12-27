@@ -8,7 +8,7 @@ import re
 import zlib
 from pathlib import Path
 
-from . import approvals, change_where, desk_run, find_text, learn_program, live, options, plan_cards, plan_view, record, roadmap_chat, runner, stack, stack_check, stack_kinds, stack_view, waits, steer
+from . import approvals, change_where, desk_run, find_text, flows, learn_program, live, options, plan_cards, plan_view, record, roadmap_chat, runner, stack, stack_check, stack_kinds, stack_view, waits, steer
 from .agent_loop import refused
 from .chat_desk import ChatDesk
 from .policy import NotRun
@@ -165,7 +165,8 @@ class Fit(ChatDesk):
         return f"{said}\n{self.s.brief()}" if said else ""
 
     def how(self, node: dict) -> str:
-        return plan_cards.how(node, self.usual) if self.planner else self.usual(node)
+        said, more = plan_cards.how(node, self.usual) if self.planner else self.usual(node), flows.adds(self.base).get(str(node.get("card") or ""), "")
+        return f"{said}\nThe user's own additions for this kind of step:\n{more}".strip() if more and not node.get("short") else said
 
     def much(self, node: dict) -> tuple[int, int]:
         """Pages and minutes of a research. He said how much in his wish ("a little research"), not in this step of it: it counts here too."""

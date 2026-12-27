@@ -11,14 +11,19 @@ import { researchTab } from "./tools_research.js";
 import { timersTab, forgetTimers } from "./tools_timers.js";
 import { mcpTab, forgetMcp } from "./tools_mcp.js";
 import { browserTab, forgetBrowser } from "./tools_browser.js";
+import { flowsTab, forgetFlows } from "./flows.js";
+import { placesBox, forgetPlaces } from "./places.js";
+import { formsTab, forgetForms } from "./formsites.js";
 import { voicePage } from "./voice.js";
 import { programsTab, forgetPrograms } from "./tools_programs.js";
 
+const RESEARCH = ["web.deep_pages", "web.deep_minutes", "web.research"];
 const PAGES = {
   rules: () => rulesTab(), send: () => sendTab(tell), copies: () => copiesTab(tell), list: () => listTab(st.data.held, (held) => { st.data.held = held; draw(); }, tell),
   voice: () => [...(voiceTop ||= voicePage(tell)), ...groups(["voice"], ["voice.model"])],
-  browser: () => browserTab(draw, tell, groups(["browser"], [], false), groups(["forms"])), programs: () => programsTab(draw, tell, groups(["input"])),
-  tools: () => toolsTab(), web: () => [...groups(["web"], ["web.tavily", "web.brave"]), head("Research", ""), ...[researchTab(draw, tell, () => {})].flat()], run: () => groups(["run"]),
+  browser: () => browserTab(draw, tell, groups(["browser"], [], false)),
+  forms: () => formsTab(draw, tell, groups(["forms"], [], false)), flows: () => flowsTab(draw, tell), programs: () => programsTab(draw, tell, groups(["input"])),
+  tools: () => toolsTab(), web: () => [...placesBox(draw, tell), ...groups(["web"], ["web.tavily", "web.brave", ...RESEARCH])], research: () => [...[researchTab(draw, tell, () => {})].flat(), head("How research is done", ""), ...groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !RESEARCH.includes(id)), false)], run: () => groups(["run"]),
   timers: () => timersTab(draw, tell), mcp: () => [...[mcpTab(draw, tell, pills)].flat(), ...groups(["mcp"])], projects: () => projectTab(tell),
   plans: () => groups(["plan"]), bench: () => benchTab(draw, tell), find: () => found(find),
 };
@@ -31,7 +36,7 @@ const again = async () => { await load(); draw(); };
 export async function onShow(_state, sub) {
   onDraw(draw);                                       // General and Keys draw themselves with the same settings: the page that is open gets the word
   if (sub && sub !== tab) { tab = sub; st.said = ""; document.querySelector("#view-tools").scrollTop = 0; }
-  voiceTop = null; forgetPrograms(); forgetMcp(); forgetTimers(); forgetBrowser();
+  voiceTop = null; forgetPrograms(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetBrowser();
   if (!st.data) st.said = "Loading\u2026";
   draw();                                             // what was there last time stands there at once
   await again();

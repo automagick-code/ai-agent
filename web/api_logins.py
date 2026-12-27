@@ -1,4 +1,4 @@
-"""Page Keys, the passwords the app keeps (core/logins.py). None of them ever goes to the page: it can put one in, take one out, or have it copied to the clipboard."""
+"""Page Keys, the passwords the app keeps (core/logins.py). It can put one in, change it, take it out, have it copied, and see it when he clicks Show."""
 from __future__ import annotations
 
 from core import logins
@@ -9,11 +9,17 @@ def get(app, req):
 
 
 def post(app, req):
-    """{add: {name, user, text}}, {remove: id}, {copy: id}, {ask: id, on: bool}"""
+    """{add: {name, user, text}}, {edit: {id, name, user, text}}, {show: id}, {remove: id}, {copy: id}, {ask: id, on: bool}"""
     b, said = req["body"], ""
     if isinstance(b.get("add"), dict):
         row = logins.put(app.base, b["add"].get("name"), b["add"].get("user"), b["add"].get("text"))
         said = f"Kept for {row['name']}."
+    elif isinstance(b.get("edit"), dict):
+        e = b["edit"]
+        logins.edit(app.base, str(e.get("id")), e.get("name"), e.get("user"), str(e.get("text") or ""))
+        said = "Changed."
+    elif b.get("show"):
+        return {**get(app, req), "said": "", "shown": {"id": b["show"], "text": logins.show(app.base, str(b["show"]))}}
     elif b.get("remove"):
         logins.remove(app.base, str(b["remove"]))
     elif b.get("copy"):

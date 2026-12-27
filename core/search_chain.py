@@ -76,7 +76,66 @@ def _sources(opt) -> list[tuple[str, object, str, float]]:
         if headless.find():
             out.append((f"Brave Search in a hidden {headless.name()}", src.hidden_browser(agent_web.home), "", gap))
     out += [(n, src.engine(n), "", gap) for n in PAGES]
-    return out
+    return _his(out)
+
+
+def _settings() -> dict:
+    """His order and his own places (page Tools, Web search): {"order": [names], "off": [names], "own": [{"name", "url"}]}, in config/search_sources.json."""
+    try:
+        got = json.loads(_file("search_sources.json").read_text(encoding="utf-8"))
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def _his(rows: list) -> list:
+    d = _settings()
+    rows = [*rows, *((str(o["name"]), src.own(str(o["url"])), "", 1) for o in d.get("own") or [] if o.get("url"))]
+    order, off = {n: i for i, n in enumerate(d.get("order") or [])}, set(d.get("off") or [])
+    rows = [r for r in rows if r[0] not in off]
+    return sorted(rows, key=lambda r: order.get(r[0], len(order))) if order else rows
+
+
+def places(opt=None) -> list[dict]:
+    """For the page: every place, on or off, in the order they are asked."""
+    d, state = _settings(), _load()
+    keep, off, own = d.get("order") or [], set(d.get("off") or []), {o["name"]: o["url"] for o in d.get("own") or []}
+    with _lock:
+        global _turn
+        turn = _turn
+        names = [r[0] for r in _sources(opt)]
+        _turn = turn
+    names += [n for n in (*FREE, *PAGES, *own) if n in off and n not in names]
+    if keep:
+        names.sort(key=lambda n: keep.index(n) if n in keep else len(keep))
+    return [{"name": n, "on": n not in off, "own": own.get(n, ""), "rests": float(state["rest"].get(n, {}).get("until", 0)) if state["rest"].get(n, {}).get("until", 0) > time.time() else 0} for n in names]
+
+
+def change(b: dict) -> None:
+    """{order: [...]}, {name, on}, {add: {name, url}}, {drop: name} or {usual: true}."""
+    d = _settings()
+    if b.get("usual") is True:
+        d = {"own": d.get("own") or []}
+    elif isinstance(b.get("order"), list):
+        d["order"] = [str(n)[:60] for n in b["order"]][:40]
+    elif isinstance(b.get("add"), dict):
+        name, url = " ".join(str(b["add"].get("name") or "").split())[:40], str(b["add"].get("url") or "").strip()
+        src.own(url)
+        if not name or name in {p["name"] for p in places()}:
+            raise ValueError("Give it a name of its own.")
+        d["own"] = [*(d.get("own") or []), {"name": name, "url": url}][:10]
+        d["order"] = [name, *(d.get("order") or [p["name"] for p in places()])]
+    elif b.get("drop"):
+        d["own"] = [o for o in d.get("own") or [] if o["name"] != b["drop"]]
+    elif b.get("name"):
+        d["off"] = [n for n in d.get("off") or [] if n != b["name"]] + ([] if b.get("on") is True else [str(b["name"])])
+    else:
+        raise ValueError("Nothing to change.")
+    file = _file("search_sources.json")
+    file.parent.mkdir(parents=True, exist_ok=True)
+    temp = file.with_suffix(".tmp")
+    temp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    temp.replace(file)
 
 
 def _format(items: list[dict], said: str) -> str:
