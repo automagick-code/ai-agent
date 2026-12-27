@@ -100,6 +100,13 @@ def step(app) -> str:
         _finish(path, req, "restarting")
         api_control.restart(app, {"body": {}})
         return "restart"
+    if what == "symphony":                            # once: tools/make_symphony.py
+        import subprocess
+        import sys
+        _finish(path, req, "making Symphony")
+        subprocess.Popen([sys.executable, str(Path(app.base) / "tools" / "make_symphony.py")], cwd=app.base)
+        app.shutdown()
+        return "symphony"
     if what == "speed":                               # 12-21: the quick speed test (logs/speed/speed_<n>.md)
         try:
             sid = api_speed.start_quick(app, str(req.get("quant") or ""), req.get("ctx") or "", str(req.get("kv") or ""), req.get("full") is not True)

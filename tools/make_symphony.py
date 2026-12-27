@@ -48,10 +48,39 @@ class Mover:
                 os.rename(old, new)
                 break
             except PermissionError:
+                if n >= 5 and old.is_dir():           # somebody looks into the folder: then file by file, the folders stay behind empty
+                    return self.pieces(old, new)
                 if n == 39:
                     raise
                 time.sleep(1)
         self.back.append(lambda: os.rename(new, old))
+        return True
+
+    def pieces(self, old: Path, new: Path) -> bool:
+        def one(a: Path, b: Path) -> None:
+            for n in range(20):
+                try:
+                    return os.rename(a, b)
+                except PermissionError:
+                    if n == 19:
+                        raise
+                    time.sleep(1)
+        for top, folders, names in os.walk(old):
+            to = new / Path(top).relative_to(old)
+            to.mkdir(parents=True, exist_ok=True)
+            for name in [*names, *(f for f in folders if (Path(top) / f).is_symlink())]:
+                a, b = Path(top) / name, to / name
+                one(a, b)
+                self.back.append(lambda a=a, b=b: os.rename(b, a))
+        for top, _folders, _names in os.walk(old, topdown=False):
+            try:
+                os.rmdir(top)
+            except OSError:
+                pass
+        if any(p.is_file() for p in old.rglob("*")) if old.is_dir() else False:
+            raise OSError(f"something stayed in {old}")
+        self.back.append(lambda: [(old / p.relative_to(new)).mkdir(parents=True, exist_ok=True) for p in [new, *new.rglob("*")] if p.is_dir()])
+        self.say(f"{old.name}: moved file by file")
         return True
 
     # ---------- the steps ----------

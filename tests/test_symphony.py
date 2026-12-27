@@ -183,6 +183,21 @@ class TheMove(Folder):
         for folder in ("trials", "tests", "tasks", "archive"):
             self.assertFalse((s / folder).exists(), folder)
 
+    def test_a_folder_that_is_held_goes_file_by_file(self):
+        real = os.rename
+
+        def held(a, b):
+            if Path(a).name == "Models" and Path(a).is_dir():
+                raise PermissionError(5, "Access is denied")
+            real(a, b)
+        self.put("ai-agent/Models/hub/a/b.gguf", "deep")
+        for wrong in (True, False):
+            m = Mover(self.top, self.top / "ai-agent", self.get)
+            with mock.patch("tools.make_symphony.os.rename", held), mock.patch("tools.make_symphony.time.sleep"), mock.patch.object(Mover, "settings", (lambda s: s.nothing) if wrong else Mover.settings):
+                self.assertEqual(m.all(), not wrong, m.lines)
+            self.assertEqual((self.top / ("ai-agent" if wrong else "Symphony") / "Models/hub/a/b.gguf").read_text(), "deep")
+        self.assertFalse((self.top / "ai-agent/Models").exists())
+
     def test_something_goes_wrong_and_all_is_back(self):
         m = Mover(self.top, self.top / "ai-agent", self.get)
         m.flat()
