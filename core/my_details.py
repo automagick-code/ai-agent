@@ -50,6 +50,6 @@ def ready(base) -> dict:
     """With the whole name put together, for forms that have one box for it."""
     d = load(base)
     if not d:
-        raise ValueError("The user has not kept his details yet (name, e-mail, address: Tools > Browser). Ask him for what the form needs and use op fill.")
+        raise ValueError("The user has not kept his details yet (name, e-mail, address: Browser, programs). Ask him for what the form needs and use op fill.")
     d["name"] = " ".join(x for x in (d.get("first"), d.get("last")) if x)
     return {k: v for k, v in d.items() if v}

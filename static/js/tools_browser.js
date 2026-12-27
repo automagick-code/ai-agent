@@ -1,4 +1,4 @@
-// Tools page, tab "Browser": the switch, how the extension gets into his browser, his one list of websites, and his details for forms.
+// Page "Your browser": the switch, how the extension gets into his browser, his one list of websites, and his details for forms.
 import { api, h } from "./api.js";
 
 let st = null, fresh = { name: "", what: "use" };
@@ -7,7 +7,7 @@ const WHAT = [["use", "may work there"], ["login", "may work there and sign in"]
 
 /** settings: the rows of the switch, drawn by tools.js like every other setting. */
 export function browserTab(redraw, tell, settings) {
-  const top = [h("p", { class: "muted small" }, "The model works in the browser you use every day, in tabs of its own (the green group \"Agent\"), with your logins and extensions. You can watch. For a new website it asks in the chat, or you just tell it there; this page is only to look and to change your mind."), h("div", { class: "perm-card" }, settings)];
+  const top = [h("p", { class: "muted small" }, "The model works in the browser you use every day, in tabs of its own (the green group \"Agent\"), with your logins and extensions. You can watch. For a new website it asks in the chat, or you just tell it there; this page is only to look and to change your mind."), ...settings];
   const load = () => api("/api/browser").then((d) => { st = d; redraw(); }).catch((e) => tell(e.message, true));
   if (!st) { load(); return [...top, h("p", { class: "muted small" }, "Loading…")]; }
   const send = async (body) => { try { st = await api("/api/browser", body); if (st.said) tell(st.said); redraw(); return true; } catch (e) { tell(e.message, true); return false; } };

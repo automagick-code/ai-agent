@@ -13,9 +13,10 @@ _lock = threading.Lock()
 
 
 def parts() -> dict:
-    from tasks import chat_try, fake_pc, guard_cases, guard_try, input_try, long_jobs, plan_cases, plan_story, plan_try, plan_ways, stack_try, step_cases
+    from tasks import chat_try, fake_pc, leave_try, guard_cases, guard_try, input_try, long_jobs, plan_cases, plan_story, plan_try, plan_ways, stack_try, step_cases
     return {"stack": {"run": stack_try.run, "names": [*long_jobs.JOBS, *fake_pc.JOBS, *sorted(stack_try.DRY)], "usual": ["twelve"]}, "chat": {"run": chat_try.run, "names": [*chat_try.TALKS, "own"], "usual": [x for x in chat_try.TALKS if x != "input" and not x.startswith("ev_")]},
             "plan": {"run": plan_try.run, "names": [*plan_try.ASKS, "cases", *plan_cases.CASES, "poor", "ways", "hard", *[f"way_{n}" for n in plan_ways.TESTS], "moves", *step_cases.CASES, *plan_story.STORIES], "usual": list(plan_try.ASKS)}, "input": {"run": input_try.run, "names": [], "usual": []},
+            "leaves": {"run": leave_try.run, "names": ["all"], "usual": ["all"]},
             "guard": {"run": guard_try.run, "names": ["all", *[c[0] for c in guard_cases.CASES]], "usual": ["all"]}}
 
 

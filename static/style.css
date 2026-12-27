@@ -40,7 +40,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .sidebar.shut { display: none; }
 body[data-copy=workshop] .hwbar { border-bottom: 2px solid #c77dff; } body[data-copy=workshop] .brand-name { color: #c77dff; }
 .brand { font-weight: 650; font-size: var(--fs-base); padding: 0 6px; letter-spacing: .2px; white-space: nowrap; }
-.logo { color: var(--accent); }
+.logo { width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; }
 .side-mode { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
 .nav { display: flex; flex-direction: column; gap: 1px; }
 .nav-item { text-align: left; background: none; border: 0; padding: 2px 7px; border-radius: var(--r-field);

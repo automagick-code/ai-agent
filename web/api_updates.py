@@ -52,7 +52,7 @@ def own_look(app, take: bool = False) -> None:
         if found and take and self_update.store(app.base).load()["ready"] != found["version"]:
             self_update.fetch(app.base, found["version"])
         if found and found["version"] != before:
-            updates.say(app, f"{which_copy.NAME} {found['version']} is out: {' '.join(found['news'])[:300]} " + ("It is used from the next start on." if take else "Get it on the page Updates."))
+            updates.say(app, f"{which_copy.NAME} {found['version']} is out: {' '.join(found['news'])[:300]} " + ("It is used from the next start on." if take else "Get it under the gear, General."))
     except (ValueError, OSError, KeyError, SyntaxError) as exc:
         self_update.store(app.base).update(looked=time.time(), said=f"Could not look for a new version: {str(exc)[:200]}")
 

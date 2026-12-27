@@ -1,4 +1,10 @@
 {
- "version": "0.1.0",
- "news": ["The first version with a number. The app is called Symphony now, and everything stands in one folder."]
+ "version": "0.2.0",
+ "news": [
+  "The settings are sorted anew: General, Appearance, Models, Chat, Voice, Permissions, Browser and programs, Tools, Keys. Long explanations open with the small i.",
+  "Page Storage: what takes up how much, and deleting chats, or only their thinking or tool steps.",
+  "Start with Windows (General). The violin S is the icon.",
+  "Permissions, What may leave the PC: your own words for what is never to be sent. Your model checks each text against them.",
+  "Tests and dictation history are out of the way."
+ ]
 }

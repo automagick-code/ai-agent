@@ -102,7 +102,7 @@ GROUPS = [
         _c("plan.added", "Steps that are added later", "By the planner, when something failed or was found out. Installing, deleting, sending and paying follow their own rows on the tab Permissions in any case.", "go",
            ("go", "Just do them"), ("wait", "Wait for my go")),
         _b("plan.parts", "Small steps you can see", "The app puts them in for what always goes the same way: an install (is it here, install, read its help), many files (a way back, one first, then all, count), a program (make it, then run it). Off: the same advice stands inside of the step.", True),
-        _b("plan.chat_folder", "A folder for every chat", "Each new chat gets a project with a folder of its own in AI-Projects, named like the chat. What you asked for lies in it; the small scripts and tries the model makes for itself lie in its folder _helpers. "
+        _b("plan.chat_folder", "A folder for every chat", "Each new chat gets a project with a folder of its own in Projects, named like the chat. What you asked for lies in it; the small scripts and tries the model makes for itself lie in its folder _helpers. "
            "When you delete the chat, the app asks: the folder goes to the app's trash (tab Trash) or it stays. Under \"About this project\" you can save it, then it always stays, and clear out the helper files.", False),
         _c("plan.project", "A project for a big job", "You can always say it yourself: \"new project called X\" or \"in project X\". When you do not, and the planner thinks the job is one you will come back to:", "ask",
            ("ask", "Ask me"), ("make", "Make one"), ("never", "Never")),
@@ -116,7 +116,7 @@ GROUPS = [
     ]),
     ("keep", "Copies and undo", [
         _b("keep.trial", "Test run", "For trying things out: jobs work in the agent's folder (trials/work), and a copy of the chat, the thinking and the plan goes to trials/runs, to be looked at later. "
-           "Off = live: the same planner and tools in your real chats. The files go to the folder AI-Projects in your user folder, the chat to AgentChats, and nothing of it is written in the agent's folder.", False),
+           "Off = live: the same planner and tools in your real chats. The files go to the folder Projects, the chat to Chats, both in the folder of the app.", False),
         _b("keep.watch", "Check files before and after commands", "The app looks at the folder before and after each command of the model, so what the command changed or deleted can be undone. What you change yourself is not recorded.", True),
         _c("keep.delete", "Deleted files go to", "App's trash: the tab Trash here, with a button to put things back. Recycle Bin: the one of Windows.", "trash",
            ("trash", "App's trash"), ("bin", "Recycle Bin")),
@@ -143,6 +143,9 @@ GROUPS = [
         _n("answers.wait", "Wait for your answer", "How long the model waits for your click on a card in the chat. After that the question goes on the tab My list and it carries on without it.", 600, 5, 86400, "seconds"),
         _b("answers.smart", "Smart permissions", "Before a box with Allow comes, the model gets a short question of its own: did you clearly say yes to exactly this? A clear order (\"delete temp.txt\") runs without the box. A wish, a question, \"not yet\" or anything unclear: you are asked. "
            "It also asks you when a switch here says Yes but the thing can not be undone and you did not order it. It never turns No, Off or Put on my list into a yes, never decides about money or security settings, and in timed work it says yes to nothing. New: not tried much yet.", False),
+    ]),
+    ("send", "Do not send", [
+        _t("send.rules", "Do not send this sort of thing", "One line each, in your own words: \"do not say what the project is about\", \"nothing about money or my family\". Before a text goes to an outside model, your own model reads it against these lines. Does it break one, it is reworded or you see it first, with the words in question.", "", True),
     ]),
     ("notice", "Messages", [
         _b("notice.on", "Tell me when it is done or needs me", "A small Windows message when a reply took longer than a minute, or when it waits for Allow, and you are looking at something else.", True),

@@ -17,7 +17,7 @@ FILE = re.compile(rf"(?:\b(?:start|start-process|saps|invoke-item|ii|explorer(?:
 RUNS = re.compile(rf"\b(?:start|start-process|saps)\s+(?:[\"']{{2}}\s+|-\w+\s+)*[\"']?{_AT}(?:{_ANY})(?:\.exe)?(?=[\"'\s;|&]|$)|(?:^|[&;|(\[]\s*|(?:Popen|run|call)\(\[?\s*)\s*[\"']?{_AT}(?:{_ANY})(?:\.exe)?(?=[\"'\s]|$)(?![\"']?\s*[=:.)\]])", re.I)
 HOW = ("Websites that need clicking, forms or a login go through the tool browser (op open with the address, or op here for the page the user has in front of him). Reading a page is web_fetch, searching is web_search. "
        "A page you made yourself in this job opens there too: op open with its path; a server you started: http://localhost with its port. If the user should see something himself, write its address or path in the chat.")
-OFF = ("Working in the browser is switched off now, so say what you need it for and that he can switch it on under Tools > Browser. Reading a page is web_fetch, searching is web_search; both work as always. "
+OFF = ("Working in the browser is switched off now, so say what you need it for and that he can switch it on under Browser, programs. Reading a page is web_fetch, searching is web_search; both work as always. "
        "How a page you made yourself comes out: web_fetch with its path. If he should see something himself, write its address or path in the chat.")
 
 

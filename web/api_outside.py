@@ -9,7 +9,7 @@ TRY = "This is a test. Answer with one word: ready."
 def _view(app) -> dict:
     now, last = outside.load(app.base), outside_keys.last4(app.base)
     appdb.open_db(app.base)
-    have = [{"id": outside.NO_PROJECT, "name": "Chats without a project"}, *({"id": str(p["id"]), "name": p["name"]} for p in projects.listing())]
+    have = [{"id": outside.ALL, "name": "All"}, {"id": outside.NO_PROJECT, "name": "Chats without a project"}, *({"id": str(p["id"]), "name": p["name"]} for p in projects.listing())]
     roles = []
     for id_, title in outside.ROLES.items():
         r = now["roles"][id_]
@@ -17,7 +17,7 @@ def _view(app) -> dict:
                       "line": [dict(x, why=outside.why_not(app.base, now, x), free=any(s["id"] == x["service"] and outside.free(s, x["model"]) for s in now["services"])) for x in r["line"]]})
     return {"services": [dict(s, key=s["id"] in last, last4=last.get(s["id"], ""), local=outside.local(s["url"]), own=s["id"] not in outside.FIXED) for s in now["services"]], "roles": roles,
             "contacts": [dict(c, why=outside.why_not(app.base, now, {"service": c["id"], "model": "", "paid": False}), free=any(s["id"] == c["service"] and outside.free(s, c["model"]) for s in now["services"])) for c in now["contacts"]],
-            "projects": [{**p, **{f: now["projects"].get(p["id"], {}).get(f, False) for f in outside.FLAGS}} for p in have],
+            "projects": [{**p, "own": p["id"] in now["projects"], **{f: (now["projects"].get(p["id"]) or now["projects"].get(outside.ALL) or {}).get(f, False) for f in outside.FLAGS}} for p in have],
             "numbers": {k: {"value": now[k], "min": low, "max": high} for k, (_u, low, high) in outside.NUMBERS.items()}, "sent": outside_chain.sent(app.base)}
 
 

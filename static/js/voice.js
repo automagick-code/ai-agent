@@ -5,7 +5,7 @@ import * as aloud from "./aloud.js";
 import * as talk from "./talk.js";
 
 const SILENT = 0.004;
-const MIC = "voiceMic", SAID = "voiceSaid";                     // kept in this browser only
+const MIC = "voiceMic";                     // kept in this browser only
 const keep = { get: (k, usual) => { try { return JSON.parse(localStorage.getItem(k)) ?? usual; } catch { return usual; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* not kept */ } } };
 let recorder = null, state = "idle", last = "", page = null, tell = () => {}, canceled = false;
 
@@ -62,7 +62,6 @@ async function heard(blob, send) {
     if (!wav) return tell("Nothing was heard. Is it the right microphone?");
     const before = page.box(), r = await api("/api/voice", { sound: wav, box: before, last });
     tell(r.said || (r.text || r.do || r.woke ? "" : "No words were heard."));
-    if (r.text) keep.set(SAID, [{ at: Date.now(), text: r.text }, ...keep.get(SAID, [])].slice(0, 50));
     await talk.use(r, false, false, before);
     last = r.last;
     if (r.text && send && r.do !== "send") page.send();
@@ -84,18 +83,18 @@ async function toWav(blob) {
 /** From the Tools page: the same window, also to get another one later. */
 export const openSetup = async () => setup(await api("/api/voice"));
 
+/** The page Voice: everything about speaking and listening that is kept in this browser; the other switches stand below it. */
+export function voicePage(say) {
+  const get = h("button", { type: "button", class: "btn small", onclick: () => openSetup().catch((e) => say(e.message, true)) }, "Listening models\u2026");
+  return [h("h1", {}, "Listening"), h("div", { class: "perm-card pad" }, mics(), talk.panel(), h("div", { class: "row" }, get, h("span", { class: "muted small" }, "All on this PC. No sound is kept."))),
+    h("h1", {}, "Reading aloud"), h("div", { class: "perm-card pad" }, aloud.panel())];
+}
+
 /** Which microphone. The names are only there once the microphone was allowed. */
 function mics() {
   const pick = h("select", { "aria-label": "Microphone", onchange: (e) => keep.set(MIC, e.target.value) }, h("option", { value: "" }, "The one Windows uses"));
   navigator.mediaDevices?.enumerateDevices().then((all) => all.filter((d) => d.kind === "audioinput" && d.label && !["default", "communications"].includes(d.deviceId)).forEach((d) => pick.append(h("option", { value: d.deviceId, selected: d.deviceId === keep.get(MIC, "") }, d.label)))).catch(() => {});
   return h("label", { class: "voice-model" }, h("span", {}, "Microphone "), pick);
-}
-
-/** What was dictated lately, to get it back. */
-function said() {
-  const rows = keep.get(SAID, []);
-  return rows.length ? h("details", {}, h("summary", { class: "small" }, `What you said lately (${rows.length})`), h("div", { style: "max-height:30vh;overflow:auto" }, rows.map((r) => h("div", { class: "mem-row small" }, h("span", {}, r.text), h("button", { type: "button", class: "link", onclick: () => navigator.clipboard.writeText(r.text) }, "Copy")))),
-    h("button", { type: "button", class: "link", onclick: (e) => { keep.set(SAID, []); e.target.closest("details").remove(); } }, "Forget them")) : "";
 }
 
 /** The first time: what would be downloaded, and from where. Nothing starts before his click. */
@@ -117,7 +116,7 @@ function setup(v) {
     h("p", { class: "muted small" }, `1. The program whisper.cpp, under 10 MB, from ${v.from.program}`, h("br"), `2. A listening model, from ${v.from.model}:`),
     ...v.models.map((m) => h("label", { class: "voice-model" }, h("input", { type: "radio", name: "voice", value: m.id, checked: m.id === model, onchange: () => { model = m.id; } }),
       h("span", {}, `${m.mb} MB. ${m.text}${v.here.includes(m.id) ? " (is here)" : ""}`))),
-    v.ready && !v.vad ? h("p", { class: "muted small" }, "New: a tiny voice detection (under 1 MB, Silero). It cuts out silence, so fewer wrong words and stray full stops. \"Download\" gets it.") : "", mics(), talk.panel(), aloud.panel(), said(),
+    v.ready && !v.vad ? h("p", { class: "muted small" }, "New: a tiny voice detection (under 1 MB, Silero). It cuts out silence, so fewer wrong words and stray full stops. \"Download\" gets it.") : "", 
     line, h("div", { class: "row" }, go, h("button", { type: "button", class: "btn small", onclick: close }, "Close")));
   document.body.append(box);
   box.addEventListener("cancel", close);

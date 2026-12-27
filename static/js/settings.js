@@ -1,61 +1,21 @@
-// Settings page: models folder, llama-server path, max response tokens.
-import { api, $ } from "./api.js";
-import { showSpeed, hideSpeed } from "./speed.js";
+// Page "General": updates, starting with Windows, messages.
+import { api, h, $ } from "./api.js";
 import { showUpdates, hideUpdates } from "./updates.js";
-import { panel as showLook } from "./look.js";
-import { showBuilds, hideBuilds } from "./llama_builds.js";
+import { st, load, onDraw, groups, row, pills } from "./opts.js";
 
-export function init() { $("settingsForm").onsubmit = save; setupSlider(); }
-
-export function onHide() { hideSpeed();
-  hideBuilds(); hideUpdates(); }
+export function onHide() { hideUpdates(); }
 
 export async function onShow() {
-  showLook($("lookBox"));
-  showSpeed($("speedBox"));
   showUpdates($("updatesBox"));
-  showBuilds($("buildsBox"));
-  try { paint(await api("/api/settings")); } catch (e) { $("settingsMsg").textContent = e.message; }
-}
-
-function paint(d) {
-  $("setModels").value = d.settings.models_dir || "";
-  $("setServer").value = d.settings.server_path || "";
-  $("setModelsHint").textContent = `In use: ${d.effective.models_dir}`;
-  $("setServerHint").textContent = d.effective.server_path
-    ? `In use: ${d.effective.server_path}`
-    : "Not found. Enter the full path to llama-server.exe.";
-  const scale = d.settings.ui_scale || 120;
-  $("uiSlider").value = scale;
-  $("uiLabel").textContent = `${scale}%`;
-}
-
-async function save(e) {
-  e.preventDefault();
-  const msg = $("settingsMsg");
-  try {
-    paint(await api("/api/settings", { models_dir: $("setModels").value, server_path: $("setServer").value }));
-    msg.textContent = "Saved.";
-  } catch (err) {
-    msg.textContent = err.message;
-  }
-}
-
-let _saveTimer = null;
-function setupSlider() {
-  const slider = $("uiSlider");
-  slider.oninput = () => {
-    $("uiLabel").textContent = `${slider.value}%`;
+  await load();
+  let begin = await api("/api/autostart").catch(() => null);
+  const draw = () => {
+    if (!st.data || $("view-settings").classList.contains("hidden")) return;
+    const set = async (on) => { try { begin = await api("/api/autostart", { on }); } catch (e) { begin = { ...begin, said: e.message }; } draw(); };
+    $("generalBox").replaceChildren(h("h1", {}, "Windows"), h("div", { class: "perm-card" },
+      row("Start with Windows", begin?.said || "Without a window. Timed jobs then go on after the PC was restarted.", begin?.can ? pills([[true, "On"], [false, "Off"]], begin.on, set) : h("span", { class: "muted small" }, "Only on Windows"))),
+      ...groups(["notice"]));
   };
-  slider.onchange = async () => {
-    document.documentElement.style.setProperty("--zoom", slider.value / 100);
-    clearTimeout(_saveTimer);
-    _saveTimer = setTimeout(async () => {
-      try {
-        await api("/api/appearance", { ui_scale: parseInt(slider.value) });
-      } catch (e) {
-        // silently fail — slider already applied locally
-      }
-    }, 300);
-  };
+  onDraw(draw);
+  draw();
 }

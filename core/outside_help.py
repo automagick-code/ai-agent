@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import approvals, contacts, live, outside, outside_chain, outside_clean, outside_text, stack
+from . import approvals, contacts, leave_check, live, outside, outside_chain, outside_clean, outside_text, stack
 
 from .policy import NotRun
 
@@ -62,12 +62,18 @@ class Helper:
         text = outside_text.request(step, job, str(node.get("done_when") or given.get("done") or ""), happened, tried, code, node.get("outside") or [])
         return outside_clean.secrets(self.base, text if files else outside_clean.without_files(text, outside_clean.read(self.fit.loop)))
 
+    def _breaks(self, text: str):
+        """Generator. What in this text he does not want to be sent (core/leave_check.py); {} = nothing."""
+        lines = leave_check.rules(self.access.opt)
+        return (yield from live.call("Checking that nothing goes out that you do not want", leave_check.look, lines, text)) if lines else {}
+
     def _ask(self, node: dict, happened: str, given: dict | None = None):
         """Generator. What the local model gets to read, or "" when nobody answered or he said no."""
         rows = outside.line(self.base, "helper")
         text = outside_text.begin(rows, self.text(node, happened, given))
-        if not self.flags()["auto"]:
-            yes = yield from approvals.wait({"summary": f"It is stuck. Ask {outside_chain.names(rows)} for advice? This text then LEAVES YOUR PC:", "detail": text, "wait": self.access.opt("answers.wait"), "tall": True})
+        found = yield from self._breaks(text)
+        if found or not self.flags()["auto"]:
+            yes = yield from approvals.wait({"summary": f"It is stuck. Ask {outside_chain.names(rows)} for advice? This text then LEAVES YOUR PC:", "detail": f"{leave_check.say(found)}\n\n{text}".strip(), "wait": self.access.opt("answers.wait"), "tall": True})
             if yes is not True:
                 node["outside_no"] = True             # not asked again at this step
                 return ""
@@ -107,8 +113,11 @@ class Helper:
             raise ValueError("question: what is to be asked, understood alone.")
         row = outside.row(outside.load(self.base), {"service": c["id"]})
         text = outside_clean.secrets(self.base, outside_text.begin([row], question))[:outside_text.LONG]
-        if not self.flags()["auto"]:
-            yes = yield from approvals.wait({"summary": f"Ask {c['name']}? This text then LEAVES YOUR PC:", "detail": text, "wait": self.access.opt("answers.wait"), "tall": True})
+        found = yield from self._breaks(text)
+        if found.get("line"):      # it wrote the text itself: once more without it, he need not be asked for that
+            raise NotRun(f"This was not sent. The user does not want this sort of thing to leave his PC: \"{found['line']}\". It is about these words: {found['words']!r}. {found['reason']} Ask again without that; when it can not be asked without it, do without the outside model and tell him so.")
+        if found or not self.flags()["auto"]:
+            yes = yield from approvals.wait({"summary": f"Ask {c['name']}? This text then LEAVES YOUR PC:", "detail": f"{leave_check.say(found)}\n\n{text}".strip(), "wait": self.access.opt("answers.wait"), "tall": True})
             if yes is not True:
                 raise NotRun("The user did not want this to be sent. Go on without it.")
         if c["kind"] == "way":

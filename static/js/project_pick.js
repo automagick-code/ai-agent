@@ -10,7 +10,7 @@ export function init(chatId, again, speak) {
   current = chatId; redraw = again; say = speak;
   $("modeChip").onclick = async () => {
     const live = data?.trial;
-    if (!confirm(live ? "Go live?\n\nFrom your next message on, jobs work in your real folder AI-Projects, with the planner and all that was built. Chats that began in a test keep their test folder."
+    if (!confirm(live ? "Go live?\n\nFrom your next message on, jobs work in your real folder Projects, with the planner and all that was built. Chats that began in a test keep their test folder."
       : "Back to testing?\n\nFrom your next message on, jobs work in the test folder, and a copy of the chat is kept there to be looked at.")) return;
     try { await api("/api/tools", { set: { "keep.trial": !live } }); trouble = ""; } catch (e) { trouble = e.message; }
     read();

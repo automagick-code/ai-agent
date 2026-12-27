@@ -1,4 +1,4 @@
-"""His side of working in his browser (Tools > Browser): is the extension there, his list of websites, his details for forms."""
+"""His side of working in his browser (Browser, programs): is the extension there, his list of websites, his details for forms."""
 from __future__ import annotations
 
 import os

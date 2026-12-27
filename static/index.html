@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="token" content="__TOKEN__">
 <title>__NAME__</title>
+<link rel="icon" href="/static/img/__KIND__.ico">
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/model_settings.css">
 <link rel="stylesheet" href="/static/panel.css">
@@ -19,7 +20,7 @@
 <div class="app">
   <div id="hwBar" class="hwbar"><span id="hwNow"></span><button id="portChip" type="button" class="hw-link hidden" title="The model server's address. Click for its log">127.0.0.1:<span id="portNum"></span> · logs</button></div>
   <aside id="sidebar" class="sidebar">
-    <div class="brand" title="__NAME__"><span class="logo">◈</span> <span class="brand-name">__NAME__</span></div>
+    <div class="brand" title="__NAME__"><img class="logo" src="/static/img/__KIND__.ico" alt=""> <span class="brand-name">__NAME__</span></div>
 
     <div id="sideChat" class="side-mode">
       <div class="nav-row">
@@ -34,16 +35,7 @@
 
     <div id="sideSettings" class="side-mode hidden">
       <button class="nav-item back" data-view="chat">← Back to chat</button>
-      <div class="side-label">Settings</div>
-      <nav class="nav">
-        <button class="nav-item" data-view="model-settings">Model Settings</button>
-        <button class="nav-item" data-view="models">Model Hub</button>
-        <button class="nav-item" data-view="chat-settings">Roles &amp; prompts</button>
-        <button class="nav-item" data-view="notes">Notes</button>
-        <button class="nav-item" data-view="tools">Tools</button>
-        <button class="nav-item" data-view="outside">Outside help</button>
-        <button class="nav-item" data-view="settings">App</button>
-      </nav>
+      <div id="settingsNav"></div>
     </div>
 
     <button id="apiMini" class="api-mini" type="button" title="The model server: click for every request"></button>
@@ -58,6 +50,7 @@
   <button id="sideGrip" class="grip" type="button"><span aria-hidden="true">‹</span></button>
 
   <main class="main">
+    <div id="subTabs" class="sub-tabs hidden"></div>
     <div id="statusMsg" class="status-line"></div>
 
     <section id="view-chat" class="view">
@@ -133,28 +126,44 @@
 
     <section id="view-settings" class="view hidden scroll">
       <div class="page">
-        <h1>Appearance</h1>
-        <label class="card-box">Interface size
-          <input id="uiSlider" type="range" min="90" max="160" step="5" value="120">
-          <span id="uiLabel">120%</span></label>
-        <div id="lookBox" class="card-box"></div>
-        <h1>App</h1>
-        <form id="settingsForm" class="form card-box">
+        <h1>Updates</h1>
+        <div id="updatesBox"></div>
+        <div id="generalBox"></div>
+      </div>
+    </section>
+
+    <section id="view-look" class="view hidden scroll">
+      <div class="page">
+        <h1>Size</h1>
+        <label class="perm-card look-row">Everything larger or smaller
+          <span class="row"><input id="uiSlider" type="range" min="90" max="160" step="5" value="120"><b id="uiLabel">120%</b></span></label>
+        <h1>Colors and letters</h1>
+        <div id="lookBox" class="perm-card pad"></div>
+      </div>
+    </section>
+
+    <section id="view-engine" class="view hidden scroll">
+      <div class="page">
+        <h1>Speed test</h1>
+        <div id="speedBox"></div>
+        <h1>The program that runs the models</h1>
+        <div id="buildsBox"></div>
+        <h1>Where things are</h1>
+        <form id="settingsForm" class="form perm-card pad">
           <label>Models folder
-            <input id="setModels" placeholder="Leave blank to auto-detect">
+            <input id="setModels" placeholder="Empty = found by itself">
             <small id="setModelsHint"></small></label>
-          <label>llama-server path
-            <input id="setServer" placeholder="Leave blank to auto-detect">
+          <label>llama-server
+            <input id="setServer" placeholder="Empty = found by itself">
             <small id="setServerHint"></small></label>
           <div class="row"><button class="btn primary" type="submit">Save</button><span id="settingsMsg" class="muted"></span></div>
         </form>
-        <h1>Updates</h1>
-        <div id="updatesBox"></div>
-        <h1>Speed</h1>
-        <div id="speedBox"></div>
-        <div id="buildsBox"></div>
       </div>
     </section>
+
+    <section id="view-storage" class="view hidden scroll"><div class="page"></div></section>
+
+    <section id="view-keys" class="view hidden scroll"><div class="page"></div></section>
 
     <section id="view-model-settings" class="view hidden">
       <div class="ms-wrap">

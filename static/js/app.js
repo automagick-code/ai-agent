@@ -12,13 +12,15 @@ import * as outside from "./outside.js";
 import * as apiPage from "./api_page.js";
 import * as bars from "./bars.js";
 import { startLine } from "./updates.js";
+import * as nav from "./nav.js";
+import { look, engine, storage, keys } from "./pages.js";
 
-const views = { chat, models, settings, "model-settings": modelSettings, "chat-settings": chatSettings, tools, notes, outside };
+const views = { chat, models, settings, look, engine, storage, keys, "model-settings": modelSettings, "chat-settings": chatSettings, tools, notes, outside };
 let state = null;
-let lastSettingsView = "model-settings"; // where the gear goes back to
+let lastSettings = ["settings"]; // where the gear goes back to
 let currentViewName = null;
 
-export function showView(name) {
+export function showView(name, sub) {
   // Stop polling on the previous view
   if (currentViewName && views[currentViewName] && views[currentViewName].onHide) {
     views[currentViewName].onHide();
@@ -26,13 +28,14 @@ export function showView(name) {
   for (const n of Object.keys(views)) $(`view-${n}`).classList.toggle("hidden", n !== name);
   // The sidebar has two modes: chat, and settings (any page except chat).
   const inSettings = name !== "chat";
-  if (inSettings) lastSettingsView = name;
+  if (inSettings && sub !== "find") lastSettings = [name, sub];
   $("sideChat").classList.toggle("hidden", inSettings);
   $("sideSettings").classList.toggle("hidden", !inSettings);
-  document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
+  document.querySelectorAll(".nav-item[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
+  nav.paint(name, sub);
   currentViewName = name;
   $("statusMsg").classList.toggle("hidden", name === "chat");   // loading messages: settings pages only
-  views[name].onShow?.(state);
+  views[name].onShow?.(state, sub);
 }
 
 let restarting = false;
@@ -41,7 +44,7 @@ function paintTop(st) {
   if (restarting) return;
   $("statusMsg").classList.toggle("hidden", (currentViewName || "chat") === "chat");   // settings pages only
   $("statusMsg").textContent = s.state === "ready" ? (s.message.includes(" · ") ? s.message : "")
-    : s.state === "idle" ? (st.server_found ? "" : "llama-server not found. Set it under the gear, then App.") : s.message;
+    : s.state === "idle" ? (st.server_found ? "" : "llama-server not found. Set it under the gear: Models, Speed and versions.") : s.message;
 }
 
 let misses = 0; // one slow or dropped check is not a stopped app
@@ -88,6 +91,7 @@ async function restart() {
 }
 
 bars.init();
+nav.init(showView);
 Object.values(views).forEach((v) => v.init?.(showView));
 
 async function hardware() {
@@ -102,13 +106,13 @@ hardware();
 setInterval(hardware, 3000);
 apiPage.init();
 startLine();
-document.querySelectorAll(".nav-item").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
+document.querySelectorAll(".nav-item[data-view]").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
 // Apply saved zoom on first load.
 const saved = api("/api/settings");
 saved.then((d) => document.documentElement.style.setProperty("--zoom", (d.settings.ui_scale || 120) / 100)).catch(() => {});
 startLook(saved).catch(() => {});
 $("newChat").onclick = () => { showView("chat"); chat.newChat(); };
-$("gearBtn").onclick = () => showView($("sideChat").classList.contains("hidden") ? "chat" : lastSettingsView);
+$("gearBtn").onclick = () => $("sideChat").classList.contains("hidden") ? showView("chat") : showView(...lastSettings);
 $("quitBtn").onclick = quit;
 $("restartBtn").onclick = restart;
 window.addEventListener("pagehide", beaconClosed);

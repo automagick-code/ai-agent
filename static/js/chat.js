@@ -89,6 +89,14 @@ export async function init(showView) {
   paintControls();
 }
 
+/** After chats were deleted on the page Storage. */
+export async function reload() {
+  chats = (await api("/api/chats")).chats || [];
+  if (!chats.some((c) => c.id === activeId)) activeId = chats[0]?.id || null;
+  renderList();
+  renderMessages();
+}
+
 export function onShow() { $("input").focus(); }
 export function onState(s) {
   ready = s.server.state === "ready";

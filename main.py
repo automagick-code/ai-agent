@@ -16,7 +16,7 @@ if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 
 from core.app import App  # noqa: E402
-from core import home, mcp, notes, shared_model, timers, which_copy  # noqa: E402
+from core import autostart, home, mcp, notes, shared_model, timers, which_copy  # noqa: E402
 from web.server import make_server  # noqa: E402
 from web import api_updates  # noqa: E402
 
@@ -92,15 +92,16 @@ def main() -> None:
     app.shutdown = lambda: srv.shutdown()
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     logging.info("serving %s (models: %s, server: %s)", url, app.models_dir(), app.server_path() or "not found")
-    if not (again and usual):             # after a restart the old window reloads itself
+    if not (again and usual) and "--quiet" not in sys.argv:             # after a restart the old window reloads itself
         threading.Timer(0.4, open_window, [url]).start()
     shared_model.start(app)
+    threading.Thread(target=autostart.icon, args=[BASE], daemon=True).start()
     threading.Thread(target=api_updates.loop, args=[app], daemon=True).start()
     from web import api_control, api_timers, api_waits, bench_inbox
     api_timers.start(app)
     api_waits.start(app)
     threading.Thread(target=bench_inbox.loop, args=[app], daemon=True).start()
-    if again:                             # 12-19 22:21: after a restart from the bench inbox no window came back and the app quit
+    if again or "--quiet" in sys.argv:    # 12-19 22:21: after a restart from the bench inbox no window came back and the app quit
         app.presence.first_wait = float("inf")   # mid-bench; a window that does come back and is closed still ends the app
 
     def watch() -> None:

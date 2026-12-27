@@ -326,7 +326,8 @@ class TheQuestion(unittest.TestCase):
 class ThePage(unittest.TestCase):
     def test_the_switch_and_the_list_stand_on_the_permissions_tab(self):
         js = (Path(__file__).resolve().parents[1] / "static/js/tools.js").read_text(encoding="utf-8")
-        self.assertRegex(js, r"return \[legend, mix, smartBox\(\)")
+        perms = (Path(__file__).parent.parent / "static" / "js" / "perms.js").read_text(encoding="utf-8")
+        self.assertIn("smartBox(), head(", perms)
         self.assertIn("data.guard", js)
 
 

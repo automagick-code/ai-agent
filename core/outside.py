@@ -14,7 +14,7 @@ from .store import JsonStore
 FIXED = {"openrouter": ("OpenRouter", "https://openrouter.ai/api/v1"), "gemini": ("Google Gemini", "https://generativelanguage.googleapis.com/v1beta"), "anthropic": ("Anthropic", "https://api.anthropic.com/v1")}
 ROLES = {"helper": "Helper", "architect": "Architect"}
 FLAGS = ("on", "auto", "files")                       # of a project: may ask; sends without asking him; lines of files may go along
-NO_PROJECT, MOST_ROWS, MOST_OWN = "none", 6, 5
+ALL, NO_PROJECT, MOST_ROWS, MOST_OWN = "all", "none", 6, 5      # all: what counts for every project that has nothing of its own
 NUMBERS = {"rounds": (3, 1, 6), "seconds": (180, 10, 900)}      # answers for one step; how long one service may take
 
 
@@ -96,8 +96,9 @@ def row(now: dict, r: dict) -> dict:
 
 
 def flags(base, projects) -> dict:
-    """What he allowed for this chat. projects: its project and those it uses; the strictest one counts. No project has a switch of its own."""
-    rows = [load(base)["projects"].get(str(p), {}) for p in (NO_PROJECT if p is None else p for p in projects or [None])]
+    """What he allowed for this chat. projects: its project and those it uses; the strictest one counts. A project without a setting of its own takes that of ALL."""
+    kept = load(base)["projects"]
+    rows = [kept.get(str(p), kept.get(ALL, {})) for p in (NO_PROJECT if p is None else p for p in projects or [None])]
     return {f: all(r.get(f) is True for r in rows) and all(r.get("on") is True for r in rows) for f in FLAGS}
 
 
@@ -155,10 +156,12 @@ def change(base, b: dict) -> None:
     elif op == "contact_drop":
         store.change(lambda d: {"contacts": [c for c in now["contacts"] if c["id"] != b.get("id")],
                                 "roles": {k: {**_dict(r), "line": [x for x in _dict(r).get("line") or [] if x.get("service") != b.get("id")]} for k, r in _dict(d.get("roles")).items()}})
-    elif op == "project" and re.fullmatch(r"\d{1,9}|none", str(b.get("project"))) and b.get("flag") in FLAGS:
+    elif op == "project" and b.get("flag") == "own" and re.fullmatch(r"\d{1,9}|none", str(b.get("project"))):      # nothing of its own any more
+        store.change(lambda d: {"projects": {k: v for k, v in _dict(d.get("projects")).items() if k != str(b["project"])}})
+    elif op == "project" and re.fullmatch(r"\d{1,9}|none|all", str(b.get("project"))) and b.get("flag") in FLAGS:
         key, on = str(b["project"]), b.get("on") is True
         new = {f: False for f in FLAGS} if b["flag"] == "on" and not on else {b["flag"]: on}      # off = all of it off: on again begins with asking
-        store.change(lambda d: {"projects": {**_dict(d.get("projects")), key: {**_dict(_dict(d.get("projects")).get(key)), **new}}})
+        store.change(lambda d: {"projects": {**_dict(d.get("projects")), key: {**(now["projects"].get(key) or now["projects"].get(ALL) or {}), **new}}})
     elif op == "number" and b.get("name") in NUMBERS:
         _usual, low, high = NUMBERS[b["name"]]
         if type(b.get("value")) is not int or not low <= b["value"] <= high:
