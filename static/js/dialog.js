@@ -1,7 +1,7 @@
 // Questions in the look of the app, in place of the small grey boxes of the browser ("127.0.0.1:8765 says", 12-27).
 import { h } from "./api.js";
 
-function open(body, buttons) {
+function open(body, buttons, calm = false) {
   return new Promise((done) => {
     const box = h("dialog", { class: "ask-box", "aria-label": "Question" });
     const end = (value) => { box.close(); box.remove(); done(value); };
@@ -13,13 +13,15 @@ function open(body, buttons) {
     box.onclick = (e) => { if (e.target === box) end(buttons[0][1]()); };      // a click beside it = no
     document.body.append(box);
     box.showModal();
-    (box.querySelector("input") || box.querySelector(".primary")).focus();
+    (calm ? box.querySelector(".ask-buttons button") : box.querySelector("input") || box.querySelector(".primary")).focus();
   });
 }
 const lines = (text) => String(text).split(/\n+/).map((t, n) => h("p", { class: n ? "muted small" : "" }, t));
 
+/** Several ways: [[label, value], ...], the first is Cancel. Enter takes none of them. */
+export const choose = (body, ways) => open(body.map((b) => (typeof b === "string" ? h("p", {}, b) : b)), [...ways.map(([label, value]) => [label, () => value])], true);
 /** true or false. yes: what the button says; without it the first word of the question ("Delete", "Remove"). */
-export const ask = (text, yes = "") => open(lines(text), [["Cancel", () => false], [yes || (/^(Delete|Remove|Forget|Restart|Stop|Take|Put)\b/.exec(text)?.[1] ?? "Yes"), () => true]]);
+export const ask = (text, yes = "") => open(lines(text), [["Cancel", () => false], [yes || (/^(Delete|Remove|Forget|Restart|Stop)\b/.exec(text)?.[1] ?? "Yes"), () => true]]);
 /** The typed text, or null. */
 export function askText(text, value = "") {
   const box = h("input", { value, "aria-label": text, style: "width:100%" });

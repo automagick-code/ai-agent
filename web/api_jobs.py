@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 
-from core import agent_web, appdb, box, flows, lessons, notes, options, planner, projects, search_chain, send_rules, tool_words
+from core import agent_web, appdb, box, flows, lessons, notes, options, permissions, planner, project_drop, projects, search_chain, send_rules, tool_words, turns
 
 SHAPE = {"type": "object", "additionalProperties": False, "required": ["notes"], "properties": {"notes": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["id", "say", "why"], "properties": {
     "id": {"type": "integer"}, "say": {"type": "string", "enum": ["keep", "look", "drop"]}, "why": {"type": "string"}}}}}}
@@ -89,14 +89,26 @@ def box_post(app, req):
     return box_get(app, {"query": {}})
 
 
-def project_drop(app, req):
-    """Off the list; its folder and its chats stay."""
+def project_look(app, req):
+    """What would go with a project, and which ones are hidden."""
     appdb.open_db(app.base)
-    p = projects.get(int(req["body"].get("id") or 0))
-    if not p:
-        raise ValueError("There is no such project.")
-    projects.retire(p["id"], f"{p['name']} (taken off the list)")
-    return {"said": f"{p['name']} is off the list. Its folder was not touched."}
+    id_ = int(req["query"].get("id") or 0)
+    return {"hidden": project_drop.hidden(app.base), "look": project_drop.look(app.base, id_, permissions.Access(app)) if id_ else None}
+
+
+def project_drop_(app, req):
+    """{hide: id}, {show: id} or {delete: id, told: {files, chats, stays}}: only his click on the page Projects."""
+    b = req["body"]
+    appdb.open_db(app.base)
+    if "hide" in b:
+        said = project_drop.hide(app.base, b["hide"])
+    elif "show" in b:
+        said = project_drop.show(app.base, b["show"])
+    elif "delete" in b and isinstance(b.get("told"), dict):
+        said = project_drop.delete(app.base, b["delete"], permissions.Access(app), b["told"], turns.line())
+    else:
+        raise ValueError("Nothing to do.")
+    return {"said": said, "hidden": project_drop.hidden(app.base)}
 
 
 def flow_use(app, req):
@@ -122,4 +134,4 @@ def sends(app, req):
 ROUTES = {("GET", "/api/flow-use"): flow_use, ("POST", "/api/flow-use"): flow_use, ("GET", "/api/tool-words"): words, ("POST", "/api/tool-words"): words, ("GET", "/api/send-rules"): sends, ("POST", "/api/send-rules"): sends,
           ("GET", "/api/lessons"): lessons_get, ("POST", "/api/lessons"): lessons_post, ("GET", "/api/box"): box_get, ("POST", "/api/box"): box_post,
           ("GET", "/api/flows"): flows_get, ("POST", "/api/flows"): flows_post, ("GET", "/api/search-places"): places_get, ("POST", "/api/search-places"): places_post,
-          ("POST", "/api/notes/check"): check_notes, ("POST", "/api/projects/drop"): project_drop}
+          ("POST", "/api/notes/check"): check_notes, ("GET", "/api/projects/drop"): project_look, ("POST", "/api/projects/drop"): project_drop_}

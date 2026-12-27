@@ -52,3 +52,6 @@ To be measured with and without: searches, tokens read, time.
 
 ## Decided 12-25
 The folder for each project as above, with full access inside. Several projects active at once. It goes on by itself, with a switch at each step. Still to be tried: when the app offers to make a project.
+
+## Hide or delete a project (0.11.0, his word 12-27 07:38)
+`core/project_drop.py`, page Projects. Hide: nothing goes, "Show again" at the bottom. Delete everything: chats (for good), sheet, roadmap, its own notes and tool cards, and the folder into the app's trash, but the folder only when the app made it in its own place (`folder_safe.safe`). He sees before what goes; when it changed since, nothing is deleted.

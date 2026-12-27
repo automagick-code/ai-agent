@@ -171,7 +171,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
                 except OSError:
                     pass
                 if lessons.faults(messages[begun:]) >= lessons.WRONG and access.opt("learn.look_back") != "off":
-                    lessons.later(app, port, job, list(messages[begun:]), access.opt("learn.look_back"))
+                    lessons.later(app, port, job, list(messages[begun:]), access.opt("learn.look_back"), ids)
 
     def keep(said: str) -> None:
         """Save the whole history for the next message (a failed save must not break the reply)."""

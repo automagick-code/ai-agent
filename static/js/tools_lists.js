@@ -1,6 +1,7 @@
 // Three tabs of the Tools page: what waits for you, what was deleted, and what is known about each project.
 import { api, h, local } from "./api.js";
-import { ask } from "./dialog.js";
+import { ask, choose } from "./dialog.js";
+import { reload } from "./chat.js";
 
 const when = (seconds) => new Date(seconds * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const size = (n) => n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : n > 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.ceil(n / 1e3) + " KB";
@@ -37,7 +38,23 @@ export function trashTab(tell) {
 }
 
 const opened = new Set();                              // the projects he has unfolded; all are folded at first (12-27)
+/** Hide or delete, with what goes. */
+async function takeAway(p, done, tell) {
+  let d;
+  try { d = (await api("/api/projects/drop?id=" + p.id)).look; } catch (e) { return tell(e.message, true); }
+  const n = (k, one, many) => (k ? `${k} ${k === 1 ? one : many}` : ""), goes = [n(d.chats.length, "chat", "chats"), "its sheet", n(d.ideas, "idea", "ideas"), n(d.notes, "note", "notes"), n(d.cards, "tool card", "tool cards")].filter(Boolean).join(", ");
+  const what = await choose([h("p", {}, h("b", {}, p.name)), h("p", { class: "small" }, h("b", {}, "Delete everything: "), `${goes}` + (d.folder && !d.stays ? ` and its folder with ${n(d.files, "file", "files") || "no files"}. The folder lies in the app's trash for a while, chats can not be brought back.` : ". Chats can not be brought back.")),
+    d.folder ? h("p", { class: "muted small" }, d.folder + (d.stays ? `. This folder stays, because ${d.stays}.` : "")) : "", d.chats.length ? h("details", { class: "small" }, h("summary", {}, "Which chats"), d.chats.slice(0, 60).map((c) => h("div", { class: "muted" }, c.title))) : "",
+    h("p", { class: "small" }, h("b", {}, "Only hide: "), "nothing is deleted; \"Show again\" at the bottom of this page brings it back.")], [["Cancel", ""], ["Only hide", "hide"], ["Delete everything", "delete"]]);
+  if (!what) return;
+  try { const out = await api("/api/projects/drop", what === "hide" ? { hide: p.id } : { delete: p.id, told: { files: d.files, chats: d.chats.length, stays: d.stays } }); if (what === "delete") await reload(); await done(); tell(out.said); } catch (e) { tell(e.message, true); }
+}
+
 export function projectTab(tell) {
+  const hiddenBox = h("div", {}), away = (p) => takeAway(p, again, tell);
+  const again = async () => { draw(await api("/api/sheets")); hidden(); };
+  const hidden = () => api("/api/projects/drop").then(({ hidden: rows }) => hiddenBox.replaceChildren(rows.length ? h("details", { class: "perm-card" }, h("summary", {}, `Hidden (${rows.length})`), rows.map((r) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, r.name), h("div", { class: "muted small" }, r.folder)),
+    h("button", { type: "button", class: "btn small", onclick: async () => { try { const { said } = await api("/api/projects/drop", { show: r.id }); await again(); tell(said); } catch (e) { tell(e.message, true); } } }, "Show again")))) : "")).catch(() => {});
   const box = h("div", {}, h("p", { class: "muted small" }, "Loading…"));
   const draw = (data) => box.replaceChildren(
     h("p", { class: "muted small" }, "What the model is told about a project at the start of every new chat there. It is written by the model when you press the button, from what is in the folder then. When the folder has changed much since, make it again. Your own text is never overwritten without asking."),
@@ -52,8 +69,9 @@ export function projectTab(tell) {
       return h("details", { class: "perm-card", open: opened.has(p.id), ontoggle: (e) => { if (e.target.open) opened.add(p.id); else opened.delete(p.id); } }, h("summary", {}, h("b", {}, p.name), h("span", { class: "muted small" }, `  ${p.folder || "no folder yet"}${p.text ? p.stale ? " · may be out of date" : "" : " · no sheet yet"}`)), text,
         h("div", { class: "row" }, h("button", { type: "button", class: "btn primary small", onclick: () => send({ text: text.value }, "Saving…") }, "Save"),
           p.folder ? h("button", { type: "button", class: "btn small", onclick: async () => (!p.by_hand || await ask("This replaces your own text. Go on?")) && send({}, "The model is reading the project. This can take a minute…") }, p.text ? "Make it again" : "Make it now") : "",
-          h("button", { type: "button", class: "btn small", onclick: async () => { if (!await ask(`Take ${p.name} off the list? Its folder and its chats stay.`)) return; try { const { said } = await api("/api/projects/drop", { id: p.id }); draw(await api("/api/sheets")); tell(said); } catch (e) { state.textContent = e.message; } } }, "Take off the list"), state));
+          h("button", { type: "button", class: "btn small", onclick: () => away(p) }, "Hide or delete\u2026"), state));
     }), data.projects.length ? "" : h("div", { class: "muted small" }, "No projects yet."));
   api("/api/sheets").then(draw).catch((e) => tell(e.message, true));
-  return [box];
+  hidden();
+  return [box, hiddenBox];
 }

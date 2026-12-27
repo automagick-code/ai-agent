@@ -90,3 +90,6 @@ Page Tools, "Open" at each tool: his own words (`core/tool_words.py`, `config/to
 ## A place of the web search, set up on its own (0.10.0)
 Click a place: its job flow (what is done with its results), seconds between searches, address, and for "Browser search" whether its window is seen (`headless.seen`, a browser of the app's own through its remote control). A place without an address is only a job flow: the model gets it as the answer and searches itself; for 10 minutes the place is then skipped, so a web_search inside of the flow goes to the next one. `config/search_sources.json`, "set".
 The closed box has buttons: get the Linux image (docker pull, only on his click), open Windows' list of features.
+
+## Lessons are revised, they do not pile up (0.11.0, his word 12-27 07:38)
+Before the second look writes, it gets the lessons that are nearest to the job, first those that went along and did not help. It names the one it is about: the new text takes its place (with "Ask me" only after his Keep; the page shows the old text beside it). Says it already: nothing. The tool `lesson` refuses a second one close to a kept one until the model changes that one or says it is something else. `lessons.like`, `twin`.
