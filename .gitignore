@@ -10,10 +10,9 @@ logs/
 *.log
 
 # --- Scratch / working / old ---
-work/
-archive/
-projects/
-trials/
+/work/
+/archive/
+/trials/
 
 # --- Nested repo + downloaded content ---
 research/
@@ -32,15 +31,22 @@ agent_memory/data/
 
 # retired material kept on this PC
 _old/
-ai-base/config/
+config/
 _ready/
 
 
 # hidden browser profile (private browsing data) and page caches
-ai-base/cache/
+cache/
 
 # backups made before each deploy (this PC only)
-ai-base/_night_backup/
+_night_backup/
 
 # the key of the extension in the user's browser
-ai-base/extension/key.js
+**/extension/key.js
+
+# his copy of the program: his things and older versions
+Chats/
+Projects/
+versions/
+*.bad
+*.tmp

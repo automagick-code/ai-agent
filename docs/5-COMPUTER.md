@@ -28,7 +28,7 @@ A filled field is read back; when the text is not there, it is typed instead. Pa
 The human way is for watching along and for old programs that can not keep up. It is not built to get past websites that check for bots.
 
 ## Working in his browser (12-26, his word 15:21; OFF until he switches it on: Tools > Browser)
-"I want to do everything in my normal browser and have the agent get some of that carryover, but not all of it." So: no second browser. A small extension of the app (`ai-base/extension`, loaded once by hand) lets the model work in tabs of his everyday Chrome, Edge or Brave, with his logins and extensions. Chrome does not let programs steer the normal profile from outside, so an extension is the way. (A separate browser with a locked password store was built the same day and taken out again, f3531b3.)
+"I want to do everything in my normal browser and have the agent get some of that carryover, but not all of it." So: no second browser. A small extension of the app (`extension`, loaded once by hand) lets the model work in tabs of his everyday Chrome, Edge or Brave, with his logins and extensions. Chrome does not let programs steer the normal profile from outside, so an extension is the way. (A separate browser with a locked password store was built the same day and taken out again, f3531b3.)
 
 | File | Job |
 |---|---|

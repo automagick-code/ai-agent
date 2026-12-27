@@ -1,0 +1,157 @@
+"""NEW VERSIONS OF THE APP ITSELF, for the copy he uses. A version is a mark v0.2.0 on GitHub; version.json in it says what is new.
+Fetched on his click (or by itself, when he switched that on) into versions/, looked over, and put in place by start.py at the next start. If it does not start, start.py puts the old one back.
+Only files of the program are changed: never settings, chats, projects, models or logs."""
+from __future__ import annotations
+
+import io
+import json
+import os
+import re
+import shutil
+import time
+import urllib.request
+import zipfile
+from pathlib import Path
+
+from . import which_copy
+from .store import JsonStore
+
+REPO = "automagick-code/ai-agent"
+KEEP = {"config", "logs", "cache", "Models", "runtime", "python3152", "Chats", "Projects", "versions", "trials", "archive", "research", ".git"}      # never touched
+MOST = 60_000_000
+EMPTY = {"ready": None, "back": None, "bad": {}, "found": None, "looked": 0, "alone": False, "said": ""}
+
+
+def store(base) -> JsonStore:
+    return JsonStore(Path(base) / "config" / "self_update.json", EMPTY)
+
+
+def _get(url: str, most: int = 2_000_000) -> bytes:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Symphony"}), timeout=60) as r:
+        data = r.read(most + 1)
+    if len(data) > most:
+        raise ValueError("That is larger than it should be.")
+    return data
+
+
+def number(text) -> tuple:
+    hit = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", str(text).strip())
+    return tuple(map(int, hit.groups())) if hit else ()
+
+
+def look(base, get=_get) -> dict | None:
+    """The newest version there is, when it is newer than this one."""
+    names = [t["name"] for t in json.loads(get(f"https://api.github.com/repos/{REPO}/tags?per_page=50"))]
+    best = max((n for n in names if number(n)), key=number, default="")
+    found = None
+    if best and number(best) > number(which_copy.version(base)["version"]):
+        told = json.loads(get(f"https://raw.githubusercontent.com/{REPO}/{best}/version.json"))
+        found = {"version": best.lstrip("v"), "news": [str(n)[:300] for n in told.get("news", [])][:20]}
+    store(base).update(found=found, looked=time.time(), said="")
+    return found
+
+
+def files(folder: Path) -> list[str]:
+    """The program's files, without what is his."""
+    out = []
+    for path in sorted(Path(folder).rglob("*")):
+        rel = path.relative_to(folder)
+        if path.is_file() and rel.parts[0] not in KEEP and "__pycache__" not in rel.parts and rel.as_posix() != "extension/key.js":
+            out.append(rel.as_posix())
+    return out
+
+
+def fetch(base, version: str, get=_get) -> Path:
+    """Beside the program, unpacked and looked over: every Python file can be read, the main ones are there."""
+    if not number(version):
+        raise ValueError("That is no version.")
+    top = Path(base) / "versions"
+    new, temp = top / version, top / f"{version}.part"
+    shutil.rmtree(temp, ignore_errors=True)
+    temp.mkdir(parents=True)
+    with zipfile.ZipFile(io.BytesIO(get(f"https://codeload.github.com/{REPO}/zip/refs/tags/v{version}", MOST))) as z:
+        for item in z.infolist():
+            parts = Path(item.filename.replace("\\", "/")).parts[1:]      # the first one is the folder GitHub adds
+            if item.is_dir() or not parts:
+                continue
+            if ".." in parts or parts[0] in KEEP or ":" in item.filename:
+                raise ValueError(f"There is a file in it that does not belong there: {item.filename}")
+            to = temp.joinpath(*parts)
+            to.parent.mkdir(parents=True, exist_ok=True)
+            to.write_bytes(z.read(item))
+    for name in files(temp):
+        if name.endswith(".py"):
+            compile((temp / name).read_bytes(), name, "exec")
+    if which_copy.version(temp)["version"] != version or not all((temp / n).is_file() for n in ("main.py", "start.py", "core/app.py", "static/index.html")):
+        raise ValueError("The download is not whole.")
+    shutil.rmtree(new, ignore_errors=True)
+    os.replace(temp, new)
+    store(base).update(ready=version, said="")
+    return new
+
+
+def put(base, new: Path, old: Path) -> None:
+    """The program's files become those of the folder new. What was there goes to the folder old. Goes something wrong: all of it back."""
+    base = Path(base)
+    now, coming, done = set(files(base)), files(new), []
+    if not old.is_dir():                              # whole or not at all
+        temp = old.with_name(old.name + ".part")
+        shutil.rmtree(temp, ignore_errors=True)
+        for name in now:
+            (temp / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(base / name, temp / name)
+        os.replace(temp, old)
+    try:
+        for name in coming:
+            done.append(name)
+            (base / name).parent.mkdir(parents=True, exist_ok=True)
+            half = base / f"{name}.new"
+            shutil.copy2(new / name, half)
+            os.replace(half, base / name)
+        for name in now - set(coming):
+            done.append(name)
+            (base / name).unlink()
+    except OSError:
+        for name in done:
+            if (old / name).is_file():
+                shutil.copy2(old / name, base / name)
+            else:
+                (base / name).unlink(missing_ok=True)
+        raise
+
+
+def at_start(base) -> str:
+    """Called by start.py while nothing of the app runs. The version that was put in place, or ""."""
+    box = store(base)
+    want, now = box.load()["ready"], which_copy.version(base)["version"]
+    if not want or which_copy.workshop(base):
+        return ""
+    new = Path(base) / "versions" / want
+    box.update(ready=None)
+    if want == now or not (new / "main.py").is_file():
+        return ""
+    put(base, new, Path(base) / "versions" / now)
+    box.update(back=now, said=f"Symphony {want} is here now.")
+    return want
+
+
+def undo(base, version: str, why: str) -> None:
+    """It did not start: the one before comes back."""
+    box, back = store(base), store(base).load()["back"]
+    put(base, Path(base) / "versions" / back, Path(base) / "versions" / version)
+    box.change(lambda d: {"bad": {**d["bad"], version: why[:300]}, "back": None, "said": f"Symphony {version} did not start, so {back} is back: {why[:200]}"})
+
+
+def go_back(base) -> str:
+    """His click: the version before is used from the next start on."""
+    back = store(base).load()["back"]
+    if not back or not (Path(base) / "versions" / back / "main.py").is_file():
+        raise ValueError("There is no version to go back to.")
+    store(base).update(ready=back)
+    return back
+
+
+def view(base) -> dict:
+    d, now = store(base).load(), which_copy.version(base)
+    found = d["found"] if d["found"] and number(d["found"]["version"]) > number(now["version"]) else None
+    return {"now": now["version"], "news": now.get("news", []), "found": found, "bad": d["bad"].get((found or {}).get("version"), ""), "ready": d["ready"], "back": d["back"], "alone": d["alone"], "looked": d["looked"], "said": d["said"], "workshop": which_copy.workshop(base)}

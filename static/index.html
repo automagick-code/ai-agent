@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="token" content="__TOKEN__">
+<title>__NAME__</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/model_settings.css">
+<link rel="stylesheet" href="/static/panel.css">
+<link rel="stylesheet" href="/static/hub_view.css">
+<link rel="stylesheet" href="/static/plan_panel.css">
+<link rel="stylesheet" href="/static/roadmap.css">
+<link rel="stylesheet" href="/static/look.css">
+<link rel="stylesheet" href="/static/small_window.css">
+</head>
+<body data-copy="__KIND__">
+<div id="offline" class="offline hidden">The app has stopped. You can close this window.</div>
+<div class="app">
+  <div id="hwBar" class="hwbar"><span id="hwNow"></span><button id="portChip" type="button" class="hw-link hidden" title="The model server's address. Click for its log">127.0.0.1:<span id="portNum"></span> · logs</button></div>
+  <aside id="sidebar" class="sidebar">
+    <div class="brand" title="__NAME__"><span class="logo">◈</span> <span class="brand-name">__NAME__</span></div>
+
+    <div id="sideChat" class="side-mode">
+      <div class="nav-row">
+        <button class="nav-item active" data-view="chat">Chat</button>
+        <button id="newChat" class="newlink" type="button" title="Start a new chat">+ new</button>
+      </div>
+      <input id="chatFind" class="chat-find" type="search" placeholder="Search all chats" aria-label="Search all chats" autocomplete="off">
+      <div id="chatHits" class="chat-hits hidden"></div>
+      <div class="side-label">Recent</div>
+      <div id="chatList" class="chat-list"></div>
+    </div>
+
+    <div id="sideSettings" class="side-mode hidden">
+      <button class="nav-item back" data-view="chat">← Back to chat</button>
+      <div class="side-label">Settings</div>
+      <nav class="nav">
+        <button class="nav-item" data-view="model-settings">Model Settings</button>
+        <button class="nav-item" data-view="models">Model Hub</button>
+        <button class="nav-item" data-view="chat-settings">Roles &amp; prompts</button>
+        <button class="nav-item" data-view="notes">Notes</button>
+        <button class="nav-item" data-view="tools">Tools</button>
+        <button class="nav-item" data-view="outside">Outside help</button>
+        <button class="nav-item" data-view="settings">App</button>
+      </nav>
+    </div>
+
+    <button id="apiMini" class="api-mini" type="button" title="The model server: click for every request"></button>
+    <div class="side-foot">
+      <button id="gearBtn" class="icon-btn" type="button" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+      <button id="restartBtn" class="link" title="Close and reopen the app to pick up new code. The model reloads." aria-label="Restart">↻</button>
+      <button id="quitBtn" class="link" title="Quit: stop the model and close the app" aria-label="Quit">Q</button>
+    </div>
+  </aside>
+  <button id="sideGrip" class="grip" type="button"><span aria-hidden="true">‹</span></button>
+
+  <main class="main">
+    <div id="statusMsg" class="status-line"></div>
+
+    <section id="view-chat" class="view">
+    <div id="chatWrap" class="chat-wrap">
+    <div class="chat-main">
+      <div id="messages" class="messages"></div>
+      <div id="liveStatus" class="live"></div>
+      <div id="chatHint" class="hint"></div>
+      <div id="talkHint" class="hint" role="status"></div>
+      <form id="composer" class="composer">
+        <div class="composer-box">
+          <div class="composer-top">
+            <textarea id="input" rows="1" placeholder="Message the model…"></textarea>
+          </div>
+          <div class="bottom-row">
+            <button id="modeChip" type="button" class="chip mode hidden"></button>
+            <span class="grow"></span>
+            <button id="modelPill" type="button" class="badge"><i id="modelDot" class="dot down"></i><span id="modelName">No model</span></button>
+            <button id="codeBtn" class="mic" type="button" title="Code: puts what you marked, or what you type next, between code signs" aria-label="Code block"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg></button>
+            <button id="talkBtn" class="mic talk off" type="button" title="Talk without the mouse" aria-label="Talk without the mouse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg></button>
+            <button id="micBtn" class="mic idle" type="button" title="Speak" aria-label="Speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+            <button id="sendBtn" class="send-arrow" type="submit" title="Send">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+            </button>
+          </div>
+        </div>
+      </form>
+      <dialog id="logDialog" class="dialog">
+        <pre id="chatLogText"></pre>
+        <button class="btn small" type="button" onclick="document.getElementById('logDialog').close()">Close</button>
+      </dialog>
+    </div>
+    <button id="planGrip" class="grip" type="button"><span aria-hidden="true">›</span></button>
+    <aside id="rightBar" class="right" aria-label="Project and plan">
+      <button id="planLine" type="button" aria-label="Show or hide the plan"></button>
+      <div class="right-in">
+        <select id="projectPick" class="project-pick" aria-label="Project of this chat" title="Which project this chat belongs to"></select>
+        <div id="roadmap"></div>
+        <div id="planPanel"></div>
+      </div>
+    </aside>
+    <div id="planCard" class="plan-card hidden" role="dialog" aria-label="Step"></div>
+    </div>
+    </section>
+
+    <section id="view-models" class="view hidden">
+      <div id="hubWrap" class="hub-wrap">
+        <aside class="hub-left">
+          <div class="hub-pills">
+            <button class="pill selected" type="button" data-tab="installed">Installed</button>
+            <button class="pill" type="button" data-tab="download">Download</button>
+          </div>
+          <input id="searchBox" type="text" placeholder="Search installed…">
+          <div id="hubList"></div>
+        </aside>
+        <button id="hubCollapse" class="divider" type="button" title="Show or hide the list">«</button>
+        <div class="hub-right">
+          <div class="hub-top">
+            <span id="hubRepo" class="muted"></span>
+            <span id="hubActions" class="hub-actions"></span>
+            <button id="hubFolder" class="folder-pill" type="button" title="Change the models folder"></button>
+          </div>
+          <div id="hubProgress" class="hub-progress hidden">
+            <div class="bar"><div id="hubBar"></div></div>
+            <span id="hubProgressText" class="muted small"></span>
+            <button id="hubCancel" class="btn small" type="button">Cancel</button>
+          </div>
+          <div id="hubMsg" class="warn hidden"></div>
+          <div id="hubDetail" class="hub-card"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-settings" class="view hidden scroll">
+      <div class="page">
+        <h1>Appearance</h1>
+        <label class="card-box">Interface size
+          <input id="uiSlider" type="range" min="90" max="160" step="5" value="120">
+          <span id="uiLabel">120%</span></label>
+        <div id="lookBox" class="card-box"></div>
+        <h1>App</h1>
+        <form id="settingsForm" class="form card-box">
+          <label>Models folder
+            <input id="setModels" placeholder="Leave blank to auto-detect">
+            <small id="setModelsHint"></small></label>
+          <label>llama-server path
+            <input id="setServer" placeholder="Leave blank to auto-detect">
+            <small id="setServerHint"></small></label>
+          <div class="row"><button class="btn primary" type="submit">Save</button><span id="settingsMsg" class="muted"></span></div>
+        </form>
+        <h1>Updates</h1>
+        <div id="updatesBox"></div>
+        <h1>Speed</h1>
+        <div id="speedBox"></div>
+        <div id="buildsBox"></div>
+      </div>
+    </section>
+
+    <section id="view-model-settings" class="view hidden">
+      <div class="ms-wrap">
+        <aside id="msList" class="ms-list">
+          <button id="msDefault" type="button" class="ms-pill">Default template</button>
+          <div class="ms-section-label">Models</div>
+          <div id="msItems"></div>
+        </aside>
+        <button id="msCollapse" class="divider" type="button" title="Show or hide the list">«</button>
+        <div class="ms-main">
+          <h1 id="msTitle"></h1>
+          <div id="msState" class="muted small"></div>
+          <div class="ms-key"><span class="k-set">Set here</span><span class="k-template">Default template</span>
+            <span class="k-gguf">Model file</span><span class="k-llama">llama.cpp default</span></div>
+          <div id="msNote" class="warn hidden"></div>
+          <div class="ms-launch-title">Terminal command</div>
+          <div id="msLaunch">
+            <pre id="msCmd"></pre>
+            <textarea id="msCustom" rows="1" aria-label="Extra arguments" placeholder="Type extra arguments here"></textarea>
+          </div>
+          <button id="msPage" class="btn small" type="button" title="Reads the model's own web pages and shows the settings written there; you tick what you want">Find settings on the model's page</button>
+          <button id="msSpeed" class="btn small hidden" type="button" title="What the speed test on the App page found for this model on this PC">Use the fastest settings from the speed test</button>
+          <div id="msEngine" class="row small"></div>
+          <div id="msRows"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-chat-settings" class="view hidden scroll">
+      <div class="page wide-page">
+        <h1>Roles</h1>
+        <p class="muted small">A role is the instruction text the model gets at the start of every message. Switch roles here or on the Chat screen. Folders and your notes are added after it (see Preview).</p>
+        <div class="row"><select id="promptRole" class="role-select"></select>
+          <input id="roleNew" class="role-new" placeholder="…or type a new role name"><button id="roleMake" class="btn small" type="button">New</button></div>
+        <textarea id="promptText" class="prompt-box" rows="16"></textarea>
+        <div class="row">
+          <button id="promptSave" class="btn primary" type="button">Save</button>
+          <button id="roleUse" class="btn" type="button">Use this role</button>
+          <button id="roleReset" class="btn" type="button"></button>
+          <button id="rolePreview" class="btn" type="button">Preview what the model receives</button>
+          <span class="muted small" id="promptStatus"></span>
+        </div>
+        <pre id="previewText" class="hidden"></pre>
+        <p class="muted small">Variables you can use: {folders} {start} {project}</p>
+        <div id="longChats"></div>
+      </div>
+    </section>
+
+    <section id="view-notes" class="view hidden scroll"><div class="page"></div></section>
+
+    <section id="view-outside" class="view hidden scroll"><div class="page"></div></section>
+
+    <section id="view-tools" class="view hidden scroll">
+      <div class="page">
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script type="module" src="/static/js/app.js"></script>
+<dialog id="apiPanel" class="api-dialog" aria-label="Model server">
+      <div class="api-full">
+        <div class="card-box api-addr"><b>Model server</b><input id="apiServerAddr" readonly><button id="apiCopyBtn" class="btn small" type="button">Copy</button><button id="apiClose" class="btn small" type="button">Close</button></div>
+        <div id="apiCounters" class="tiles"></div>
+        <div id="apiFilterPills" class="pill-group"></div>
+        <input id="apiSearchBox" type="text" placeholder="Search requests…">
+        <div class="api-layout"><div id="apiList" class="api-list"></div><div id="apiDetail" class="api-detail"></div></div>
+      </div>
+</dialog>
+</body>
+</html>

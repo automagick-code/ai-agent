@@ -1,0 +1,114 @@
+"""ONE MODEL FOR BOTH COPIES. The graphics card holds the big model only once, so the copy that has loaded it says so in a small file, and the other one uses it too (his word, 12-26 20:06).
+- Each copy writes its own file every two seconds: the model it runs, when he used it last, and whether it needs the card for itself.
+- His copy comes first: when it wants to load a model and the workshop has one, the workshop lets go. The workshop loads one itself only while his copy is closed."""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+from . import which_copy
+
+EVERY, FRESH, WANTS = 2, 10, 30                       # seconds: between two looks; so long a file counts; so long a wish counts
+_last = {"his": 0.0, "wants": 0.0, "on": False}      # on: the app itself runs (main.py), not a test of the code
+log = logging.getLogger(__name__)
+
+
+def folder() -> Path:
+    return Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share") / which_copy.NAME
+
+
+def _file(workshop: bool, where: Path | None = None) -> Path:
+    return Path(where or folder()) / ("model-workshop.json" if workshop else "model-yours.json")
+
+
+def other(app, where: Path | None = None) -> dict:
+    """What the other copy says about itself. {} = it is closed."""
+    try:
+        said = json.loads(_file(not which_copy.workshop(app.base), where).read_text(encoding="utf-8"))
+        return said if abs(time.time() - said["at"]) < FRESH else {}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def _answers(port) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{int(port)}/health", timeout=2) as r:
+            return r.status == 200
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def tell(app, where: Path | None = None) -> None:
+    """Writes this copy's own file."""
+    from . import turns
+    if any(not str(c).startswith("try") for c in turns.line()):
+        _last["his"] = time.time()
+    st = app.server.status()
+    own = st if st["state"] in ("starting", "ready") and not st.get("borrowed") else None
+    file = _file(which_copy.workshop(app.base), where)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    temp = file.with_suffix(".tmp")
+    temp.write_text(json.dumps({"at": time.time(), "pid": os.getpid(), "his": _last["his"], "wants": _last["wants"],
+                                "model": {k: own[k] for k in ("state", "key", "label", "port", "exe", "ctx", "gpu_layers")} if own else None}), encoding="utf-8")
+    os.replace(temp, file)
+
+
+def step(app, where: Path | None = None) -> str:
+    """One look. What it did, for the tests and the log."""
+    tell(app, where)
+    said, st = other(app, where), app.server.status()
+    model = said.get("model") or {}
+    if st["state"] in ("starting", "ready") and not st.get("borrowed"):
+        if which_copy.workshop(app.base) and time.time() - float(said.get("wants") or 0) < WANTS:
+            app.server.stop()                         # he needs the card
+            tell(app, where)
+            return "let go"
+        return "own"
+    if model.get("state") == "ready" and _answers(model.get("port")):
+        if app.server.lend(model):
+            log.info("uses the model of the other copy: %s", model.get("label"))
+            return "borrowed"
+        return "borrows"
+    if app.server.lend(None):
+        log.info("the other copy has no model any more")
+        return "gone"
+    return "nothing"
+
+
+def make_room(app, where: Path | None = None, seconds: float = 40) -> None:
+    """Before a copy loads a model of its own. His: the workshop lets go of its one. The workshop: not while his copy has one."""
+    said = other(app, where) if _last["on"] or where else {}
+    if not said.get("model"):
+        return
+    if which_copy.workshop(app.base):
+        raise ValueError("Symphony has a model loaded, and the workshop uses that one too. Unload it there first, the graphics card has no room for two.")
+    app.server.lend(None)
+    end = time.monotonic() + seconds
+    while other(app, where).get("model") and time.monotonic() < end:
+        _last["wants"] = time.time()
+        tell(app, where)
+        time.sleep(.5)
+
+
+def he_works(app, within: float, where: Path | None = None) -> bool:
+    """Has he used the model in the other copy a moment ago?"""
+    return bool(_last["on"] or where) and time.time() - float(other(app, where).get("his") or 0) < within
+
+
+def loop(app) -> None:
+    while True:
+        try:
+            step(app)
+        except Exception:
+            log.exception("the shared model")
+        time.sleep(EVERY)
+
+
+def start(app) -> None:
+    _last["on"] = True
+    threading.Thread(target=loop, args=[app], daemon=True).start()

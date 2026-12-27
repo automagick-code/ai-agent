@@ -1,5 +1,5 @@
 # This project ("ai agent")
-A local AI agent app for Windows. The app is in `ai-base`.
+A local AI agent app for Windows. It is called Symphony; the whole app stands in this folder.
 How it is built stands in `docs/README.md`: read that, then only the file about the part you work on.
 Before building anything read `docs/LESSONS.md`.
 

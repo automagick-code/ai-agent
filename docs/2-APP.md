@@ -2,22 +2,34 @@
 A Windows app in Python (standard library only) with its own web page. It starts llama-server, talks to it, and runs the tools.
 
 ## Start and stop
-- `ai-base\run.bat` starts it, `run_debug.bat` shows errors. The page is http://127.0.0.1:8765, only for this PC, and every call needs the page's own key.
+- `Symphony.vbs` starts it (through `start.py`), `tools/start_and_show_errors.bat` shows errors. The page is http://127.0.0.1:8765, only for this PC, and every call needs the page's own key.
 - Closing the window ends the app and the model, except while a timer is set.
 - After changing code: restart the app (App page, or an inbox request, see 10).
+
+## Two copies (12-26 20:06)
+| | His: `C:\Users\Ghost\Symphony` | The workshop: `C:\Users\Ghost\ai-agent` (git) |
+|---|---|---|
+| Address | 8765 (extension, his browser) | 8766, purple line on top (`config/copy.json`) |
+| Program | a downloaded version, never edited | the newest code, tests, docs |
+| His things | `Chats`, `Projects`, `Models`, `config` | only of tests: `trials/Chats`, `trials/Projects` |
+- ONE MODEL: the copy that has loaded it writes `%LOCALAPPDATA%\Symphony\model-*.json`, the other one uses it (`core/shared_model.py`). His comes first: the workshop lets go of its own, and tests stop while he writes. Is his copy closed, the workshop loads the model for the tests.
+- VERSIONS: change `version.json` (number and what is new), commit, push, set the mark `v0.2.0` and push it. His copy looks every 6 hours or on a click, he presses "Get it", the next start puts it in place (`start.py`, `core/self_update.py`); does it not start, the old one comes back by itself. `.gitattributes` leaves tests, tasks and docs out of the download.
+- The move of 12-26: `tools/make_symphony.py`, log in `logs/make_symphony.md`.
+- NEVER read `Symphony\Chats` (before: AgentChats) and never ask for it.
 
 ## Folders
 | Folder | What |
 |---|---|
-| `ai-base/core` | The work: one file, one job. The first line of each file says what it does |
-| `ai-base/web` | The addresses the page calls (`api_*.py`) and the small server |
-| `ai-base/static` | The page (plain JavaScript, one file for each part) |
-| `ai-base/catalog` | Every llama-server setting the settings page offers |
-| `ai-base/tasks` | Tests with the real model |
-| `ai-base/tests` | Tests without a model |
-| `ai-base/config` | This PC's data: settings, chats, database, notes, timers. Not in git |
-| `ai-base/logs` | Logs and test results. Not in git |
+| `core` | The work: one file, one job. The first line of each file says what it does |
+| `web` | The addresses the page calls (`api_*.py`) and the small server |
+| `static` | The page (plain JavaScript, one file for each part) |
+| `catalog` | Every llama-server setting the settings page offers |
+| `tasks` | Tests with the real model |
+| `tests` | Tests without a model |
+| `config` | This PC's data: settings, chats, database, notes, timers. Not in git |
+| `logs` | Logs and test results. Not in git |
 | `agent_memory` | The small database layer (`db.py`) |
+| `version.json`, `start.py` | the number of this version; puts a new one in place |
 | `runtime` | The llama.cpp versions, side by side |
 | `python3152` | The app's own Python |
 | `Models` | The models |

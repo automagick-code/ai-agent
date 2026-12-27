@@ -1,6 +1,6 @@
 # 10. Testing
 ## Without a model
-From `ai-base`: `python -m unittest discover -s tests -t .` 76 files. `tests/stack_fuzz.py` plays a model that lies, forgets and repeats; more than 9,000 runs without losing the place. `test_hubview` "a page at rest costs nothing" fails now and then when the PC is busy.
+From the app's folder: `python -m unittest discover -s tests -t .` 76 files. `tests/stack_fuzz.py` plays a model that lies, forgets and repeats; more than 9,000 runs without losing the place. `test_hubview` "a page at rest costs nothing" fails now and then when the PC is busy.
 
 ## With the real model
 Tools page, tab Bench, or a request file `config/bench_inbox/NNN.json`:

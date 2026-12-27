@@ -1,0 +1,414 @@
+"""API routes. Each route is f(app, req) -> dict (or Stream). req = {'query': {...}, 'body': {...}}.
+
+Raise ApiError(status, message) for expected failures; ValueError becomes a 400 automatically.
+"""
+from __future__ import annotations
+
+import os
+import re
+import threading
+import time
+from pathlib import Path
+from typing import Any, Iterator
+
+from core import catalog, chat as chat_mod, engine, fitreport, prompts
+from core.command import build_args, preview
+from core import shared_model
+from core.launch import plan
+from core.resolve import resolve, clean
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+class Stream:
+    def __init__(self, events: Iterator[dict[str, Any]]) -> None:
+        self.events = events
+
+
+def _int(body: dict, key: str, lo: int, hi: int, default: int) -> int:
+    value = body.get(key, default)
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{key} must be a whole number between {lo} and {hi}.") from None
+    if not lo <= number <= hi:
+        raise ValueError(f"{key} must be between {lo} and {hi}.")
+    return number
+
+
+def state(app, req):
+    exe = app.server_path()
+    server = dict(app.server.status())
+    if server.get("state") == "ready":
+        fit = fitreport.report(app.server.log_path)
+        if fit:
+            server["message"] = f"{server.get('message', '')} · {fit}"
+    return {"server": server, "models_dir": str(app.models_dir()),
+            "server_path": exe, "server_found": bool(exe) and Path(exe).is_file()}
+
+
+def models(app, req):
+    scan = app.get_scan(refresh=req["query"].get("refresh") == "1")
+    return dict(scan, last_loads=app.last_loads(), starred=app.settings.load().get("starred", ""))
+
+
+def star(app, req):
+    """Star one quant as the default (it opens first). Starring the starred one clears it."""
+    key = str(req["body"].get("quant", ""))
+    if key and not app.find_quant(key):
+        raise ApiError(404, "That model is not in the scanned list.")
+    now = app.settings.load().get("starred", "")
+    app.settings.update(starred="" if key == now else key)
+    return {"starred": app.settings.load().get("starred", "")}
+
+
+def load(app, req):
+    api_speed.refuse_while_busy(app)
+    api_modelpics.refuse_while_busy(app)
+    b = req["body"]
+    # model_key can be full quant key (with ::) or just model id.
+    mk = str(b.get("model_key", ""))
+    qk = str(b.get("quant", ""))
+    found = app.find_quant(qk if "::" in qk else mk)
+    if not found:
+        raise ApiError(404, "That model is not in the scanned list. Rescan and try again.")
+    model, quant = found
+    quant_key = quant["key"]
+
+    # Custom text: request overrides saved; otherwise use saved.
+    req_custom = str(b.get("custom_args", "")).strip()
+    if req_custom:
+        app.model_config.set_value("custom", quant_key, req_custom)
+    else:
+        req_custom = app.model_config.get_value("custom", quant_key) or ""
+
+    # The same plan the Terminal box shows: model, mmproj, host, port, settings, custom arguments.
+    p = plan(app, ALL_CATALOG, model, quant, custom=req_custom, use_mmproj=b.get("use_mmproj", True) is not False,
+             reserve_port=True)
+
+    try:
+        shared_model.make_room(app)
+    except ValueError as exc:
+        raise ApiError(409, str(exc)) from exc
+    if app.server.status()["state"] != "idle":
+        app.server.stop()
+    app.server.start(p["model"], port=p["port"], args=p["args"], key=quant_key, exe=p["exe"],
+                     label=f"{model['name']} · {quant['quant']}" + ("" if p["exe"] == app.server_path() else f" · {engine.view(app, quant_key, p['args'])['now']}"))
+    app.remember_load(quant_key, {"last_model": model["id"], "time": time.time()})
+    return {"status": "starting"}
+
+
+def stop(app, req):
+    threading.Thread(target=app.server.stop, daemon=True).start()
+    return {"status": "stopping"}
+
+
+def chat(app, req):
+    api_speed.refuse_while_busy(app)
+    api_modelpics.refuse_while_busy(app)
+    st = app.server.status()
+    if st["state"] != "ready":
+        raise ApiError(409, "No model is ready. Load one on the Models page.")
+    messages = chat_mod.validate_messages(req["body"].get("messages"))
+    messages = [m for m in messages if m["role"] != "system"]
+    max_tokens = None
+    try:
+        port = api_chat.ensure_proxy(app)
+    except ApiError:
+        port = st["port"]
+    return Stream(api_agent.run(app, port, messages, max_tokens, str(req["body"].get("chat", ""))[:40]))
+
+
+def log(app, req):
+    return {"log": app.server.tail_log(80)}
+
+
+def get_settings(app, req):
+    return {"settings": app.settings.load(),
+            "effective": {"models_dir": str(app.models_dir()), "server_path": app.server_path()}}
+
+
+def save_settings(app, req):
+    b = req["body"]
+    models_dir = str(b.get("models_dir", "")).strip().strip('"')
+    server_path = str(b.get("server_path", "")).strip().strip('"')
+    if models_dir and not Path(models_dir).is_dir():
+        raise ValueError("That models folder does not exist.")
+    if server_path and not Path(server_path).is_file():
+        raise ValueError("That llama-server file does not exist.")
+    app.settings.update(models_dir=models_dir, server_path=server_path)
+    app.invalidate_scan()
+    return get_settings(app, req)
+
+
+def appearance(app, req):
+    b = req["body"]
+    if "ui_scale" in b:
+        ui_scale = _int(b, "ui_scale", 90, 160, 120)
+        app.settings.update(ui_scale=ui_scale)
+    if isinstance(b.get("look"), dict):               # his colors, fonts and sizes (static/js/look.js): only plain values
+        app.settings.update(look={k: v for k, v in b["look"].items() if k == "smooth" and v is True or re.fullmatch(r"--[a-z0-9-]{2,20}", str(k)) and isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{3,8}|[\d.]{1,5}px|[\w .\-]{1,60}", v)})
+    if "list_collapsed" in b:
+        val = bool(b.get("list_collapsed"))
+        app.settings.update(list_collapsed=val)
+    if "hub_collapsed" in b:
+        app.settings.update(hub_collapsed=bool(b.get("hub_collapsed")))
+    if isinstance(b.get("closed_groups"), list):
+        app.settings.update(closed_groups=[str(g) for g in b["closed_groups"][:100]])
+    return {"settings": app.settings.load()}
+
+
+def ping(app, req):
+    app.presence.ping()
+    return {"ok": True}
+
+
+def closed(app, req):
+    app.presence.closed()
+    return {"ok": True}
+
+
+def quit_app(app, req):
+    threading.Thread(target=app.shutdown, daemon=True).start()
+    return {"status": "closing"}
+
+
+# --- per-quant model config routes ---
+
+ALL_CATALOG = catalog.settings(catalog.load())
+ALL_IDS = {e["id"]: e for e in ALL_CATALOG}
+
+
+def _resolve_value(entry_id: str, quant_key: str, model_config) -> dict[str, Any]:
+    """Resolve one setting id through layers, returning {value, source}."""
+    entry = ALL_IDS.get(entry_id)
+    if entry is None:
+        return {"value": None, "source": "unknown"}
+    layers = model_config.layers(quant_key)
+    return resolve(entry, layers, os.environ)
+
+
+def api_get_catalog(app, req):
+    """Return the full settings catalog."""
+    groups = catalog.load()
+    return {"catalog": groups}
+
+
+def api_get_values(app, req):
+    """Return resolved values for every setting id for a given quant."""
+    quant_key = str(req["query"].get("quant", ""))
+    if not quant_key:
+        raise ApiError(400, "quant query param is required")
+    mc = app.model_config
+    result = []
+    for entry_id in sorted(ALL_IDS):
+        resolved = _resolve_value(entry_id, quant_key, mc)
+        raw = mc.get_value("app", entry_id)
+        qraw = None
+        raw_quants = mc._data().get("quants", {})
+        if isinstance(raw_quants, dict):
+            qscope = raw_quants.get(quant_key)
+            if isinstance(qscope, dict):
+                qraw = qscope.get(entry_id)
+        result.append({
+            "id": entry_id,
+            "value": resolved["value"],
+            "source": resolved["source"],
+            "app_raw": raw,
+            "quant_raw": qraw,
+        })
+    return {"values": result}
+
+
+def api_set_value(app, req):
+    """Set one setting value. body: {scope, id, value, quant?}."""
+    b = req["body"]
+    scope = str(b.get("scope", "app"))
+    if scope not in ("app", "quants", "custom"):
+        raise ValueError("scope must be 'app', 'quants', or 'custom'")
+
+    mc = app.model_config
+    value = b.get("value")
+
+    if scope == "quants":
+        quant_key = str(b.get("quant", ""))
+        if not quant_key:
+            raise ValueError("quant key is required for 'quants' scope")
+        entry_id = str(b.get("id", ""))
+        # Empty string deletes the value.
+        if isinstance(value, str) and value.strip() == "":
+            data = mc._data()
+            qscope = data.get("quants", {}).get(quant_key)
+            if isinstance(qscope, dict):
+                qscope.pop(entry_id, None)
+            mc._save(data)
+            return {"ok": True}
+        # Reject unknown ids.
+        if entry_id not in ALL_IDS:
+            raise ValueError(f"unknown setting id: {entry_id}")
+        # Validate value against catalog entry.
+        clean(ALL_IDS[entry_id], value)
+        data = mc._data()
+        qscope = data.setdefault("quants", {}).setdefault(quant_key, {})
+        if isinstance(qscope, dict):
+            qscope[entry_id] = value
+        mc._save(data)
+        return {"ok": True}
+
+    if scope == "custom":
+        quant_key = str(b.get("quant", ""))
+        if not quant_key:
+            raise ValueError("quant key is required for 'custom' scope")
+        # custom[quant] is a plain string; empty value deletes it.
+        if value is None or (isinstance(value, str) and value.strip() == ""):
+            data = mc._data()
+            custom = data.get("custom", {})
+            if isinstance(custom, dict):
+                custom.pop(quant_key, None)
+            mc._save(data)
+            return {"ok": True}
+        catalog_entries = ALL_CATALOG
+        mc.set_value(scope, quant_key, value, catalog_entries)
+        return {"ok": True}
+
+    catalog_entries = ALL_CATALOG if scope == "app" else None
+    entry_id = str(b.get("id", ""))
+    if not entry_id:
+        raise ValueError("id is required")
+    mc.set_value(scope, entry_id, value, catalog_entries)
+    return {"ok": True}
+
+
+def api_clear_value(app, req):
+    """Clear one setting value. body: {scope, id, quant?}."""
+    b = req["body"]
+    scope = str(b.get("scope", "app"))
+    if scope not in ("app", "quants", "custom"):
+        raise ValueError("scope must be 'app', 'quants', or 'custom'")
+
+    mc = app.model_config
+
+    if scope == "quants":
+        quant_key = str(b.get("quant", ""))
+        if not quant_key:
+            raise ValueError("quant key is required for 'quants' scope")
+        entry_id = str(b.get("id", ""))
+        data = mc._data()
+        qscope = data.get("quants", {}).get(quant_key)
+        if isinstance(qscope, dict):
+            qscope.pop(entry_id, None)
+        mc._save(data)
+        return {"ok": True}
+
+    if scope == "custom":
+        quant_key = str(b.get("quant", ""))
+        if not quant_key:
+            raise ValueError("quant key is required for 'custom' scope")
+        entry_id = str(b.get("id", ""))
+        data = mc._data()
+        custom = data.get("custom", {})
+        if isinstance(custom, dict):
+            qscope = custom.get(quant_key)
+            if isinstance(qscope, dict):
+                qscope.pop(entry_id, None)
+                if not qscope:
+                    custom.pop(quant_key, None)
+        mc._save(data)
+        return {"ok": True}
+
+    entry_id = str(b.get("id", ""))
+    if not entry_id:
+        raise ValueError("id is required")
+    mc.clear_value(scope, entry_id)
+    return {"ok": True}
+
+
+def api_preview(app, req):
+    """The full command for a quant, exactly as Load would run it."""
+    quant_key = str(req["query"].get("quant", ""))
+    if not quant_key or quant_key == "_all":
+        # No specific quant: show a placeholder preview with the template args.
+        model = {}
+        quant = {"key": "_all", "path": "<model>"}
+        p = plan(app, ALL_CATALOG, model, quant, reserve_port=False)
+        custom = app.model_config.get_value("custom", "_all") or ""
+        return {"command": p["command"], "parts": p["parts"], "port": "<port>",
+                "warnings": p["warnings"], "custom": custom}
+    found = app.find_quant(quant_key)
+    if not found:
+        raise ApiError(404, "That model is not in the scanned list. Rescan and try again.")
+    model, quant = found
+    p = plan(app, ALL_CATALOG, model, quant, use_mmproj=req["query"].get("mmproj") != "0")
+    custom = app.model_config.get_value("custom", quant["key"]) or ""
+    return {"command": p["command"], "parts": p["parts"], "port": p["port"],
+            "warnings": p["warnings"], "custom": custom}
+
+
+ROUTES = {
+    ("GET", "/api/state"): state, ("GET", "/api/models"): models, ("POST", "/api/load"): load,
+    ("POST", "/api/stop"): stop, ("POST", "/api/star"): star, ("POST", "/api/chat"): chat, ("GET", "/api/log"): log,
+    ("GET", "/api/settings"): get_settings, ("POST", "/api/settings"): save_settings,
+    ("POST", "/api/appearance"): appearance,
+    ("GET", "/api/ping"): ping, ("POST", "/api/closed"): closed, ("POST", "/api/quit"): quit_app,
+    # per-quant config routes
+    ("GET", "/api/config/catalog"): api_get_catalog,
+    ("GET", "/api/config/values"): api_get_values,
+    ("POST", "/api/config/value"): api_set_value,
+    ("POST", "/api/config/clear"): api_clear_value,
+    ("GET", "/api/config/preview"): api_preview,
+}
+
+from . import api_chat  # noqa: E402
+ROUTES.update(api_chat.ROUTES)
+from . import api_hub  # noqa: E402
+ROUTES.update(api_hub.ROUTES)
+from . import api_agent  # noqa: E402
+ROUTES.update(api_agent.ROUTES)
+from . import api_tools  # noqa: E402
+ROUTES.update(api_tools.ROUTES)
+from . import api_notes  # noqa: E402
+ROUTES.update(api_notes.ROUTES)
+from . import api_timers  # noqa: E402
+ROUTES.update(api_timers.ROUTES)
+from . import api_control  # noqa: E402
+ROUTES.update(api_control.ROUTES)
+from . import api_configure  # noqa: E402
+ROUTES.update(api_configure.ROUTES)
+from . import api_bench  # noqa: E402
+ROUTES.update(api_bench.ROUTES)
+from . import api_mcp  # noqa: E402
+ROUTES.update(api_mcp.ROUTES)
+from . import api_speed  # noqa: E402
+ROUTES.update(api_speed.ROUTES)
+from . import api_modelpics, api_modelpage  # noqa: E402
+ROUTES.update(api_modelpage.ROUTES)
+from . import api_llama  # noqa: E402
+ROUTES.update(api_llama.ROUTES)
+from . import api_hubview  # noqa: E402
+ROUTES.update(api_hubview.ROUTES)
+from . import api_plan  # noqa: E402
+ROUTES.update(api_plan.ROUTES)
+from . import api_projects  # noqa: E402
+ROUTES.update(api_projects.ROUTES)
+from . import api_browser  # noqa: E402
+ROUTES.update(api_browser.ROUTES)
+from . import api_chat_folder  # noqa: E402
+ROUTES.update(api_chat_folder.ROUTES)
+from . import api_roadmap  # noqa: E402
+ROUTES.update(api_roadmap.ROUTES)
+from . import api_voice  # noqa: E402
+ROUTES.update(api_voice.ROUTES)
+from . import api_notice  # noqa: E402
+ROUTES.update(api_notice.ROUTES)
+from . import api_outside  # noqa: E402
+ROUTES.update(api_outside.ROUTES)
+from core import hardware  # noqa: E402
+from . import api_waits  # noqa: E402
+ROUTES.update(api_waits.ROUTES)
+from . import api_updates  # noqa: E402
+ROUTES.update(api_updates.ROUTES)
+ROUTES[("GET", "/api/hardware")] = lambda app, req: hardware.read()
