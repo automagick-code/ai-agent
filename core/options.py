@@ -61,8 +61,7 @@ CHANGE = (("yes", "Yes"), ("later", "Put on my list"), ("no", "No"))
 GROUPS = [
     ("web", "Web search", [
         _n("web.gap", "Wait between searches", "A search engine blocks who asks too fast. So the app waits at least this long before it asks the same one again. The free search services only need 3 seconds. One that still says 'too many requests' is left alone for 10 minutes, then longer.", 8, 2, 120, "seconds"),
-        _b("web.browser", "Hidden browser as search backup", "When searching the normal way is blocked, or a page stays empty without a real browser, the app opens it in a browser window that you do not see (Brave, Edge or Chrome). "
-           "It is a separate, empty browser: it cannot use your logins.", True),
+        _b("web.browser", "Browser for searches and stubborn pages", "Some searches and pages only answer a real browser. The app then uses one of its own (Brave, Edge or Chrome), separate from yours and without your logins. In the list above it stands as \"Browser search\"; whether you see its window is set there.", True),
         _n("web.deep_pages", "Research: pages to read", "Only when you ask for research (\"do research on X\", \"an in-depth answer\"), or when a step of its plan says research. The model is told to read about this many different pages and no more. "
            "If it says it is finished after less than half of them, it is asked once whether that is enough. Each page takes about a minute.", 10, 2, 200, "pages"),
         _n("web.deep_minutes", "Research: longest time", "Also only for research. After this long the model is told to open no more pages and to write the answer from its notes.", 60, 5, 600, "minutes"),
@@ -79,7 +78,7 @@ GROUPS = [
             ("post", "Send, post, fill in and send off", "Messages, comments, forms.", "words"), ("account", "Make or close an account", "The password is made up and kept by the app (page Passwords), or you type your own.", "words"),
             ("terms", "Accept terms", "Terms of use, privacy. Cookies have a row of their own.", "words"), ("delete", "Delete, cancel, unsubscribe", "On a website.", "words"), ("confirm", "Confirm something, or a button without readable words", "Also a small window of the page that asks \"Are you sure?\".", "words"))),
         _c("browser.cookies", "Cookies", "The box many websites show. Only necessary: it presses \"reject\" or \"only necessary\", or opens the settings there and switches off what is optional; where a page offers no choice, it accepts.", "reject",
-           ("reject", "Only necessary"), ("ask", "Ask"), ("yes", "Accept all"), ("never", "Never")),
+           ("never", "Never"), ("reject", "Only necessary"), ("ask", "Ask"), ("yes", "Accept all")),
         _t("browser.rules", "Your own rules for websites", "One line each, in your own words: \"accept terms of use, but no newsletters\", \"never tick a box for marketing\". The model reads them with every page. They tell it what to do; the rows above are what the app holds it to.", "", True),
     ]),
     ("forms", "Filling in forms", [
@@ -105,10 +104,10 @@ GROUPS = [
         _t("run.path", "Extra program folders", "One folder per line. Programs in them are found by their name alone, as if they were installed (\"PATH\").", "", True, ("folder",)),
     ]),
     ("box", "Closed box", [
-        _b("box.on", "Run risky things in a closed box", "The model gets a tool \"box\": a command runs in a fresh Linux (Docker) or a fresh Windows (Windows Sandbox) that is thrown away afterwards. It can read the project's folder and change nothing in it; what it makes lies in the folder _box. Everything else runs as before.", False),
+        _b("box.on", "Give the model a closed box", "Not everything goes in there: the model gets one more tool, \"box\", and takes it for programs from the web and for trying things that could break something, or when you say \"run it in the box\". A command runs in a fresh Linux (Docker) or a fresh Windows (Windows Sandbox) that is thrown away afterwards. It can read the project's folder and change nothing in it; what it makes lies in the folder _box. Everything else runs as before.", False),
         _c("box.net", "Internet inside the box", "Without internet nothing it reads can leave your PC. With it, a program in the box could send away what is in the project's folder.", "ask", ("no", "No"), ("ask", "Ask me"), ("yes", "Yes")),
         _n("box.gb", "Memory for the box", "At most this much. Windows Sandbox needs at least 4.", 4, 1, 64, "GB"),
-        _t("box.image", "Linux image", "What Docker starts. It has to be on this PC already, the app downloads nothing by itself.", "python:3.12-slim"),
+        _t("box.image", "Linux image", "Only for Docker: the small Linux it starts, here one with Python in it (about 45 MB). The button below gets it.", "python:3.12-slim"),
     ]),
     ("input", "Using programs with a window", [
         _c("input.way", "How it works in other programs", "What counts when you say nothing about it. In a message you can always say \"with the mouse and keyboard\", \"like a human\" or \"without the mouse\"; that counts for the chat. "
@@ -171,11 +170,16 @@ GROUPS = [
     ("models", "Changing the model", [
         _c("models.switch", "Take the best model for the job", "At the start of a job the loaded model says what kind of work it is. Did another one do better there in the tests below, or did you choose one: it is loaded, which takes about a minute. Never in the middle of a job, never while another chat works, not in timed jobs. New: not tried much yet.", "off", ("off", "Off"), ("ask", "Ask me"), ("auto", "By itself")),
     ]),
-    ("app", "Without the window", [
+    ("app", "Running", [
         _b("app.tray", "Icon by the clock", "The app goes on when you close its window: timed jobs, long work, talking to its page from the browser. A click on the icon opens the window again, a right click has Quit. Off: closing the window ends the app and unloads the model.", False),
     ]),
+    ("typist", "Type my clipboard", [
+        _b("typist.on", "Type my clipboard with a key", "For windows where pasting does not work: press the keys, and what is on this PC's clipboard is typed letter by letter into the window in front. Esc, the same keys again, or changing the window stops it. It also types into password boxes, for it is you who presses.", False),
+        _t("typist.keys", "The keys", "Ctrl, Alt, Shift or Win, and one letter, number or F1 to F12.", "ctrl+alt+v"),
+        _n("typist.speed", "Speed", "Slow programs and remote windows lose letters when it is too fast.", 30, 2, 200, "letters a second"),
+    ]),
     ("notice", "Messages", [
-        _b("notice.on", "Tell me when it is done or needs me", "A small Windows message when a reply took longer than a minute, or when it waits for Allow, and you are looking at something else.", True),
+        _b("notice.on", "Windows notifications", "A small Windows message when a reply took longer than a minute, or when it waits for Allow, and you are looking at something else.", True),
     ]),
     ("voice", "Speaking to the model", [
         _b("voice.write", "Signs by name, no ums", "\"Comma\", \"period\", \"question mark\", \"quote ... end quote\", \"new line\" and \"new paragraph\" become signs, and um and uh are left out.", True),

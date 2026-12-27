@@ -8,7 +8,7 @@ const button = (label, onclick, more = "") => h("button", { type: "button", clas
 const list = (t) => t.value.split("\n").map((x) => x.trim()).filter(Boolean);
 
 /** openCard: the old view with every version, for going back. */
-export async function openTool(t, done, openCard) {
+export async function openTool(t, done, openCard, remove = null) {
   const box = h("dialog", { class: "mem-dialog" }), note = h("p", { class: "warn hidden", role: "status" });
   const tell = (text) => { note.textContent = text; note.classList.toggle("hidden", !text); };
   let words, cards;
@@ -31,7 +31,7 @@ export async function openTool(t, done, openCard) {
       part("What it does", about), part("Command", command), part("Script (Python)", code), part("Rules, one in a line", rules), part("Calls that work, one in a line", works), fixes.length ? h("div", {}, h("b", { class: "small" }, "Corrections it learned"), fixes.map(fix)) : "",
       h("div", { class: "row" }, button("Save this card", keep, "primary"), button("Older versions", () => { box.close(); openCard(c.id, done); }), button("Remove the card", async () => { if (await ask(`Remove the card of ${t.name}?`)) { await api("/api/tools/card", { id: c.id, op: "remove" }).catch((e) => tell(e.message)); box.close(); done(); } })));
   };
-  box.append(h("div", { class: "row" }, h("h2", { class: "grow" }, t.name), button("Close", () => box.close())), h("p", { class: "muted small" }, t.about), note,
+  box.append(h("div", { class: "row" }, h("h2", { class: "grow" }, t.name), remove ? button("Remove this tool", async () => { if (await remove()) box.close(); }) : "", button("Close", () => box.close())), h("p", { class: "muted small" }, t.about), note,
     h("div", { class: "perm-card pad" }, h("b", {}, "Your own words for it"), h("div", { class: "muted small" }, "The model reads them behind the tool's description in every new chat."), mine, h("div", { class: "row wrap" }, button("Keep", keepWords, "primary"), flow)),
     ...(cards.length ? cards.map((c, n) => card(c, t.cards[n])) : [h("p", { class: "muted small" }, "No card yet. One is made when the app or the model learns something about this tool, or when you add a rule at the bottom of the page Tools.")]));
   box.onclose = () => box.remove();

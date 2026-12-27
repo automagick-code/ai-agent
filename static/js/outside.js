@@ -1,7 +1,7 @@
 // Page "Roles", the lower half: who is asked for help, and how (models outside, or anything he describes himself). Everything here is off until it is switched on (web/api_outside.py).
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
-import { pills } from "./opts.js";
+import { pills, toggle as slide } from "./opts.js";
 import { needFlows } from "./flow_pick.js";
 
 const HELP = { helper: "When a step does not work after everything the app tried itself. It gets what the job is, where it breaks and what was tried, and answers with commands to try. The local model does the work and reports back.",
@@ -79,7 +79,7 @@ function draw() {
   const number = (id, title, help) => row(title, help, h("input", { type: "number", min: data.numbers[id].min, max: data.numbers[id].max, value: data.numbers[id].value, "aria-label": title, onchange: (e) => send({ op: "number", name: id, value: Number(e.target.value) }) }));
   const yes = (on, put) => pills([[true, "Yes"], [false, "No"]], on, put), flag = (p, name) => (v) => send({ op: "project", project: p.id, flag: name, on: v });
   const flags = (p) => [row("May ask outside models", "For advice when it is stuck, or when you say \"ask NAME\". They answer in text; the work is done here.", yes(p.on, flag(p, "on"))),
-    ...(p.on ? [row("Show me the text first", "You read exactly what goes out and say yes or no. A text that breaks one of your lines (Permissions, Send out) is always shown.", pills([[false, "Yes"], [true, "No"]], p.auto, flag(p, "auto"))),
+    ...(p.on ? [row("Show me the text first", "You read exactly what goes out and say yes or no. A text that breaks one of your lines (Permissions, Send out) is always shown.", slide(!p.auto, (v) => flag(p, "auto")(!v))),
       row("Lines of my files may go along", "Else it says what is in them in its own words.", yes(p.files, flag(p, "files")))] : [])];
   const all = data.projects.find((p) => p.id === "all"), rest = data.projects.filter((p) => p.id !== "all"), mine = rest.find((p) => p.id === one);
   where.replaceChildren(...[note, h("h1", {}, "When it needs help"),

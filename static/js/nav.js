@@ -5,7 +5,7 @@ import { setFind } from "./tools.js";
 const workshop = document.body.dataset.copy === "workshop";
 export const NAV = [
   ["General", [["Updates and start", "settings", "", "New versions, starting with Windows, messages, storage."], ["Appearance", "look", "", "Size, colors and fonts."], ["Keys", "keys", "", "The keys of outside services."]]],
-  ["Models", [["Model settings", "model-settings", "", "How each model on this PC is loaded. Below: the speed test, and what each model is good at."], ["Model library", "models", "", "The models on this PC, and more of them from Hugging Face."], ["Engine and folders", "engine", "", "The program that runs the models, and where things are."]]],
+  ["Models", [["Model settings", "model-settings", "", "How each model on this PC is loaded. Below: the speed test, what each model is good at, and the program that runs them."], ["Model library", "models", "", "The models on this PC, and more of them from Hugging Face."]]],
   ["Chat", [["Prompt", "chat-settings", "", "What the model reads at the start of every chat: its role, and your notes."], ["Roles", "best", "", "Who does what: the model and the job flow for each kind of work, and who is asked for help."], ["Voice", "tools", "voice", "Speaking to the model, and hearing its answers."]]],
   ["Jobs", [["Job flows", "tools", "flows", "Your own step by step instructions, and how the app does each kind of work."], ["Planning", "tools", "plans", "When a plan is made and when it waits for you."], ["Research", "tools", "research", "Looking something up in depth."],
     ["Timed jobs", "tools", "timers", "Done later, or again and again."], ["Projects", "tools", "projects", "What the model is told about each project."]]],

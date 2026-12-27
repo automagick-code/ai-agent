@@ -29,6 +29,9 @@ export function lessonsTab(redraw, tell, settings) {
 /** Under the switches of the closed box: is there something it can run in? */
 export function boxState(redraw) {
   if (!box) { api("/api/box").then((got) => { box = got; redraw(); }).catch(() => {}); return ""; }
-  const line = (name, why) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, name), h("div", { class: "muted small" }, why || "Ready.")));
-  return h("div", { class: "perm-card" }, line("Linux (Docker)", box.linux), line("Windows (Windows Sandbox)", box.windows), button("Look again", async () => { box = await api("/api/box?fresh=1"); redraw(); }));
+  const again = async () => { box = await api("/api/box?fresh=1"); redraw(); }, act = (what) => async () => { try { box = await api("/api/box", { do: what }); } catch (e) { box = { ...box, said: e.message }; } redraw(); };
+  if (box.busy) setTimeout(again, 3000);
+  const line = (name, why, more) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, name), h("div", { class: "muted small" }, why || "Ready.")), h("span", { class: "answer-wrap" }, why ? more : ""));
+  return h("div", { class: "perm-card" }, line("Linux, through Docker", box.busy || box.linux, box.tool ? (box.busy ? "" : button("Get the image", act("pull"), "primary")) : h("a", { class: "btn small primary", href: "https://www.docker.com/products/docker-desktop/", target: "_blank", rel: "noopener" }, "Page of Docker Desktop")),
+    line("Windows, through Windows Sandbox", box.windows, button("Open Windows' list", act("features"), "primary")), box.said ? h("div", { class: "warn small" }, box.said) : "", h("div", { class: "row" }, button("Look again", again)));
 }

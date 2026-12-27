@@ -47,7 +47,7 @@ def programs_get(app, req):
         open_ = sorted({program_rules.name(desk.program(w["id"])) for w in desk.windows()} - {""})
     except (OSError, ValueError, RuntimeError, AttributeError):
         open_ = []
-    return {"rules": [{"name": k, "what": v} for k, v in program_rules.rules(app.base).items()], "open": [p for p in open_ if not his_browser.is_browser(p)]}
+    return {"rules": [{"name": k, "what": v} for k, v in program_rules.rules(app.base).items()], "open": [p for p in open_ if not his_browser.is_browser(p)], "names": program_rules.KNOWN}
 
 
 def programs_post(app, req):

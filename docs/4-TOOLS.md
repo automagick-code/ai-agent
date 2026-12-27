@@ -86,3 +86,7 @@ Page Tools, "Open" at each tool: his own words (`core/tool_words.py`, `config/to
 
 ## Sending out, kind by kind (0.9.0)
 `core/send_rules.py`, `config/send_rules.json`; page Permissions, the row "Send out", opened: git push, GitHub, publishing, copying to another computer, mail, web address, each with its own answer or "as above", and lines of his own (words in a command, an answer). A line of his own wins over "Send out", also when it allows more; "No" always wins. What outside models may never be told stands there too.
+
+## A place of the web search, set up on its own (0.10.0)
+Click a place: its job flow (what is done with its results), seconds between searches, address, and for "Browser search" whether its window is seen (`headless.seen`, a browser of the app's own through its remote control). A place without an address is only a job flow: the model gets it as the answer and searches itself; for 10 minutes the place is then skipped, so a web_search inside of the flow goes to the next one. `config/search_sources.json`, "set".
+The closed box has buttons: get the Linux image (docker pull, only on his click), open Windows' list of features.

@@ -40,7 +40,6 @@
 .ms-row { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
 .ms-ctrl { min-width: 0; max-width: 100%; }
 .ms-ctrl .ms-input { max-width: min(22ch, 100%); }
-.ms-list { width: min(250px, 34%); }
 #msImport { align-self: flex-start; margin-top: 6px; }
 
 #apiMini .tile b { font-size: var(--fs-base); }

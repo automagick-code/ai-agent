@@ -142,23 +142,6 @@
       </div>
     </section>
 
-    <section id="view-engine" class="view hidden scroll">
-      <div class="page">
-        <h1>The program that runs the models</h1>
-        <div id="buildsBox"></div>
-        <h1>Where things are</h1>
-        <form id="settingsForm" class="form perm-card pad">
-          <label>Models folder
-            <input id="setModels" placeholder="Empty = found by itself">
-            <small id="setModelsHint"></small></label>
-          <label>llama-server
-            <input id="setServer" placeholder="Empty = found by itself">
-            <small id="setServerHint"></small></label>
-          <div class="row"><button class="btn primary" type="submit">Save</button><span id="settingsMsg" class="muted"></span></div>
-        </form>
-      </div>
-    </section>
-
     <section id="view-best" class="view hidden scroll"><div class="page"></div></section>
 
     <section id="view-passwords" class="view hidden scroll"><div class="page"></div></section>
@@ -171,7 +154,7 @@
           <div class="ms-section-label">Models</div>
           <div id="msItems"></div>
         </aside>
-        <button id="msCollapse" class="divider" type="button" title="Show or hide the list">«</button>
+        <button id="msCollapse" class="grip" type="button"><span>‹</span></button>
         <div class="ms-main">
           <h1 id="msTitle"></h1>
           <div id="msState" class="muted small"></div>
@@ -189,6 +172,19 @@
           <div id="msRows"></div>
           <details id="msTest" class="ms-extra"><summary>Speed test: the fastest settings for this PC</summary><div id="speedBox"></div></details>
           <details id="msGood" class="ms-extra"><summary>What each model is good at</summary><div id="goodBox"></div></details>
+          <details id="msEngineBox" class="ms-extra"><summary>Engine and folders: the program that runs the models, and where things are</summary>
+            <div id="buildsBox"></div>
+            <form id="settingsForm" class="form perm-card pad">
+              <label>Models folder
+                <input id="setModels" placeholder="Empty = found by itself">
+                <small id="setModelsHint"></small></label>
+              <label>llama-server
+                <input id="setServer" placeholder="Empty = found by itself">
+                <small id="setServerHint"></small></label>
+              <div class="row"><button class="btn small primary" type="submit">Save</button><span id="settingsMsg" class="muted"></span></div>
+            </form>
+            <div id="msFolders" class="perm-card"></div>
+          </details>
         </div>
       </div>
     </section>

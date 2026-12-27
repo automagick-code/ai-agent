@@ -51,8 +51,10 @@ def save(app, req):
     if not isinstance(changes, dict):
         raise ValueError("Nothing to save.")
     app.settings.change(lambda now: {"agent": options.change(now, changes)})
-    from core import important
+    from core import important, typist
     important.forget()
+    if any(str(k).startswith("typist.") for k in changes) and (wrong := typist.follow(app)):
+        raise ValueError(wrong)
     return page(app, req)
 
 

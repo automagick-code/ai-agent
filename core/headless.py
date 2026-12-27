@@ -31,6 +31,65 @@ def name() -> str:
     return "Brave" if "brave" in exe else "Edge" if "edge" in exe else "Chrome" if exe else ""
 
 
+def seen(url: str, base: Path | None, seconds: int = 30, wait: float = 3) -> str:
+    """The same in a window he can see (his wish 12-27): a browser of the app's own, beside his. It closes when the page was read."""
+    import json
+    import time
+    import urllib.request
+    from . import devtools
+    exe = find()
+    if not exe:
+        raise ValueError("no Brave, Edge or Chrome found on this PC")
+    profile = (Path(base) if base else Path.home()) / "cache" / "visible-browser"
+    profile.mkdir(parents=True, exist_ok=True)
+    port_file = profile / "DevToolsActivePort"
+    port_file.unlink(missing_ok=True)
+    extra = ["--headless=new", "--no-sandbox"] if os.environ.get("LOCAL_AGENT_BROWSER_HIDE") else []      # for trying it on a PC without a screen
+    try:
+        process = subprocess.Popen([exe, *extra, "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", "--mute-audio", f"--user-data-dir={profile}", "--window-size=1000,800", url],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+    except OSError as exc:
+        raise ValueError(f"could not start the browser: {exc}") from exc
+    jobkill.attach(process)
+    end, link = time.monotonic() + seconds, None
+    try:
+        while time.monotonic() < end and not port_file.is_file():
+            time.sleep(.2)
+        port = int(port_file.read_text().splitlines()[0])
+        html, stands = "", 0.0
+        while time.monotonic() < end:
+            time.sleep(.5)
+            if link is None:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/json", timeout=5) as r:
+                    tab = next((t for t in json.loads(r.read()) if t.get("type") == "page" and str(t.get("url", "")).startswith("http")), None)
+                if not tab:
+                    continue
+                link = devtools.Browser(tab["webSocketDebuggerUrl"])
+            now = str(link.call("Runtime.evaluate", {"expression": "document.readyState === 'loading' ? '' : document.documentElement.outerHTML", "returnByValue": True}).get("result", {}).get("value") or "")
+            if len(now) > 500 and len(now) == len(html):
+                stands += .5
+                if stands >= wait:
+                    return now
+            else:
+                html, stands = now, 0.0
+        if len(html) > 500:
+            return html
+        raise ValueError("the browser window brought back an empty page")
+    except (OSError, IndexError) as exc:
+        raise ValueError(f"the browser window did not answer: {exc}") from exc
+    finally:
+        if link:
+            try:
+                link.call("Browser.close", timeout=3)
+            except ValueError:
+                pass
+            link.close()
+        try:
+            process.wait(5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+
+
 def page(url: str, base: Path | None, seconds: int = 40) -> str:
     """The page's HTML after its scripts ran. Raises ValueError when there is no browser or it fails."""
     exe = find()

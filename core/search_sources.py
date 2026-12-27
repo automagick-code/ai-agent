@@ -247,12 +247,12 @@ def engine(name: str):
     return search
 
 
-def hidden_browser(base):
-    """Brave Search, opened in a hidden Brave (or Edge / Chrome)."""
+def hidden_browser(base, visible: bool = False):
+    """Brave Search, opened in a Brave (or Edge / Chrome) of the app's own, hidden or in a window he can see."""
     address, own = ENGINES["Brave Search"]
 
     def search(query: str, key: str = "") -> list[dict]:
-        return read_page(headless.page(address + urllib.parse.quote_plus(query), base), own)
+        return read_page((headless.seen if visible else headless.page)(address + urllib.parse.quote_plus(query), base), own)
     return search
 
 

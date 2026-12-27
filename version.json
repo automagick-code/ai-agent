@@ -1,12 +1,11 @@
 {
- "version": "0.9.0",
+ "version": "0.10.0",
  "news": [
-  "Updating: \"Install\" downloads, shows how far it is, and restarts by itself. No red line, no grey box from the browser, no line on top that waits for OK.",
-  "The menu is shorter and nothing stands twice. Chat has Prompt (role and notes) and Roles: which model and which job flow for each kind of work, and who is asked for help. The browser with its forms, passwords and programs is now Computer use.",
-  "Job flows can be used by a tool, by the web search, by a kind of work and by a contact.",
-  "Tools: \"Open\" shows and changes what is on a tool's cards, your own words for it, and the script of tools the agent made.",
-  "Send out opens: each kind of sending with its own answer, and lines of your own.",
-  "Forms: choose for each website what it gets, field by field.",
-  "Projects are folded at first. The old folder AgentWork is not used any more."
+  "One look: every on and off is a slider, steps go from the least at the left to the most at the right, \"back to the default\" stands left of it, boxes are round.",
+  "Updates are one card with one button. \"What is new\" stays open.",
+  "Model settings: the list of models can be dragged wider; the engine and the folders stand at the bottom.",
+  "Web search: click a place to set it up, with a job flow of its own. \"Add\" opens a window. The browser search can be seen.",
+  "Type my clipboard with a key (Computer use, Programs). Off until you switch it on.",
+  "Closed box: buttons to get what it needs."
  ]
 }

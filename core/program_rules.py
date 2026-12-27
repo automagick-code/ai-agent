@@ -6,6 +6,7 @@ import json
 import re
 from pathlib import Path
 
+KNOWN = {"applicationframehost": "Windows apps (Settings, Calculator, Store apps)", "explorer": "Windows Explorer (folders, desktop)", "textinputhost": "Windows' screen keyboard"}      # names that say nothing to him (12-27)
 WHAT = ("allow", "ask", "never")
 
 

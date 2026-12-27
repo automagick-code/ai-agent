@@ -6,6 +6,8 @@ import { drawList } from "./model_list.js";
 import { readPage } from "./modelpage.js";
 import { showSpeed, hideSpeed } from "./speed.js";
 import { showGood } from "./best.js";
+import { bar } from "./bars.js";
+import { engine } from "./pages.js";
 
 
 
@@ -18,19 +20,16 @@ let starred = "";            // quant key of starred quant, or ""
 let drawing = 0;
 let closed = new Set();       // section titles the user has folded away
 
-export function onHide() { hideSpeed(); }
+export function onHide() { hideSpeed(); engine.onHide(); }
 export function init() {
+  engine.init();
   $("msTest").ontoggle = () => { if ($("msTest").open) showSpeed($("speedBox")); else hideSpeed(); };
   $("msGood").ontoggle = () => { if ($("msGood").open) showGood($("goodBox")); };
   $("msPage").onclick = () => readPage(current, note, $("msPage"), "", "", async () => { await draw(); await preview(); });
   $("msSpeed").onclick = useSpeed;
   $("msDefault").onclick = () => choose("");
-  $("msCollapse").onclick = async () => {
-    const w = document.querySelector(".ms-wrap");
-    try { await api("/api/appearance", { list_collapsed: !w.classList.contains("collapsed") }); } catch(e) {}
-    w.classList.toggle("collapsed");
-    $("msCollapse").textContent = w.classList.contains("collapsed") ? "»" : "«";
-  };
+  bar({ el: $("msList"), grip: $("msCollapse"), key: "bar-models", side: "left", usual: 230, least: 130, most: () => 460, name: "the list of models" });
+  $("msEngineBox").ontoggle = () => { if ($("msEngineBox").open) { engine.onShow(); drawFolders(); } else engine.onHide(); };
   $("msCustom").onchange = () => {
     const qkey = current || "_all", value = $("msCustom").value.trim();
     track(api("/api/config/value", { scope: "custom", id: "custom_args", value, quant: qkey }))
@@ -40,15 +39,10 @@ export function init() {
 
 export async function onShow() {
   if ($("msTest").open) showSpeed($("speedBox"));
+  if ($("msEngineBox").open) engine.onShow();
   try {
     const settings = await api("/api/settings");
-    closed = new Set(settings.settings.closed_groups || ["Files (rarely needed)"]);
-    const w = document.querySelector(".ms-wrap"), b = $("msCollapse");
-    if (w && b) {
-      const collapsed = settings.settings.list_collapsed;
-      w.classList.toggle("collapsed", !!collapsed);
-      b.textContent = collapsed ? "»" : "«";
-    }
+    closed = new Set(settings.settings.closed_groups || []);
     groups ??= (await api("/api/config/catalog")).catalog;
     const scan = await api("/api/models");
     choices = scan.models.flatMap((model) => model.quants.map((quant) =>
@@ -124,10 +118,20 @@ async function draw() {
   if (ticket !== drawing) return;
   const byId = Object.fromEntries(data.values.map((v) => [v.id, v]));
   const info = choices.find((c) => c.key === key)?.model.info;
-  $("msRows").replaceChildren(...groups.map((g) => section(g,
+  $("msRows").replaceChildren(...groups.filter((g) => g !== files()).map((g) => section(g,
     g.settings.map((entry) => settingRow(entry, origin(entry, byId[entry.id], !!key, info), byId[entry.id], info,
       (value) => save(entry, key, value))))));
 }
+
+const files = () => groups.find((g) => g.settings.some((e) => e.id === "api_key_file"));
+/** The settings of the model server that are files: folders stand with the engine, keys on the page General, Keys (his word 12-27: one spot for each). */
+async function fileRows(keys) {
+  groups ??= (await api("/api/config/catalog")).catalog;
+  const byId = Object.fromEntries((await api("/api/config/values?quant=_all")).values.map((v) => [v.id, v]));
+  return files().settings.filter((e) => /key|cert/.test(e.id) === keys).map((e) => settingRow(e, origin(e, byId[e.id], false), byId[e.id], undefined, (value) => api(value === "" ? "/api/config/clear" : "/api/config/value", { scope: "app", id: e.id, ...(value === "" ? {} : { value }) })));
+}
+const drawFolders = () => fileRows(false).then((rows) => $("msFolders").replaceChildren(...rows)).catch((e) => note(e.message));
+export const serverKeys = () => fileRows(true);
 
 function section(group, rows) {
   const box = h("div", { class: "ms-group" + (closed.has(group.title) ? " closed" : "") });

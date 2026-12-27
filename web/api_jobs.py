@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+from pathlib import Path
 
 from core import agent_web, appdb, box, flows, lessons, notes, options, planner, projects, search_chain, send_rules, tool_words
 
@@ -73,7 +75,18 @@ def lessons_post(app, req):
 def box_get(app, req):
     opt = options.Options(app.settings.load())
     now = box.ready(opt, fresh=req["query"].get("fresh") == "1")
-    return {"linux": now["linux"], "windows": now["windows"]}
+    return {"linux": now["linux"], "windows": now["windows"], "tool": now["tool"], "busy": box._pull["text"], "said": box._pull["said"]}
+
+
+def box_post(app, req):
+    """{do: "pull"}: the Linux image. {do: "features"}: Windows' own list, where Windows Sandbox is ticked. Both only on his click."""
+    if req["body"].get("do") == "pull":
+        box.pull(options.Options(app.settings.load()))
+    elif req["body"].get("do") == "features":
+        if os.name != "nt":
+            raise ValueError("Only on Windows.")
+        os.startfile(str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "OptionalFeatures.exe"))
+    return box_get(app, {"query": {}})
 
 
 def project_drop(app, req):
@@ -107,6 +120,6 @@ def sends(app, req):
 
 
 ROUTES = {("GET", "/api/flow-use"): flow_use, ("POST", "/api/flow-use"): flow_use, ("GET", "/api/tool-words"): words, ("POST", "/api/tool-words"): words, ("GET", "/api/send-rules"): sends, ("POST", "/api/send-rules"): sends,
-          ("GET", "/api/lessons"): lessons_get, ("POST", "/api/lessons"): lessons_post, ("GET", "/api/box"): box_get,
+          ("GET", "/api/lessons"): lessons_get, ("POST", "/api/lessons"): lessons_post, ("GET", "/api/box"): box_get, ("POST", "/api/box"): box_post,
           ("GET", "/api/flows"): flows_get, ("POST", "/api/flows"): flows_post, ("GET", "/api/search-places"): places_get, ("POST", "/api/search-places"): places_post,
           ("POST", "/api/notes/check"): check_notes, ("POST", "/api/projects/drop"): project_drop}

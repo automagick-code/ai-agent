@@ -14,10 +14,12 @@ import threading
 import time
 from pathlib import Path
 
-from . import agent_web, search_sources as src
+from . import agent_web, flows, search_sources as src
 
 FREE = ("Exa", "Parallel", "Keenable", "Tavily", "Firecrawl")
 PAGES = ("Bing", "DuckDuckGo", "Mojeek", "Brave Search")      # plain result pages; Brave Search itself comes first, in the hidden Brave
+BROWSER = "Browser search"                           # Brave Search in a browser of the app's own, hidden or in a window; before 12-27 "Brave Search in a hidden Brave"
+HANDED = 600                                          # a place that is only a flow is not handed out again for so long: the model is at it
 REST_BLOCKED, REST_BROKEN, REST_MOST = 600, 120, 6 * 3600
 WAIT_MOST = 25                         # longer than this for one source: try the next one instead
 DAY = 86400
@@ -74,7 +76,7 @@ def _sources(opt) -> list[tuple[str, object, str, float]]:
     if get("web.browser") is not False:              # Brave Search shows its results only to a real browser; it blocks ads too
         from . import headless
         if headless.find():
-            out.append((f"Brave Search in a hidden {headless.name()}", src.hidden_browser(agent_web.home), "", gap))
+            out.append((BROWSER, src.hidden_browser(agent_web.home, _set(BROWSER).get("visible") is True), "", gap))
     out += [(n, src.engine(n), "", gap) for n in PAGES]
     return _his(out)
 
@@ -83,14 +85,43 @@ def _settings() -> dict:
     """His order and his own places (page Tools, Web search): {"order": [names], "off": [names], "own": [{"name", "url"}]}, in config/search_sources.json."""
     try:
         got = json.loads(_file("search_sources.json").read_text(encoding="utf-8"))
-        return got if isinstance(got, dict) else {}
+        if not isinstance(got, dict):
+            return {}
+        new = lambda n: BROWSER if str(n).startswith("Brave Search in a hidden ") else n      # noqa: E731
+        return {**got, **{k: [new(n) for n in got[k]] for k in ("order", "off") if isinstance(got.get(k), list)}}
     except (OSError, ValueError, AttributeError):
         return {}
 
 
+def _set(name: str) -> dict:
+    """What he set for one place: {"flow": name of a job flow, "gap": seconds, "visible": the browser's window}."""
+    got = (_settings().get("set") or {}).get(name)
+    return got if isinstance(got, dict) else {}
+
+
+class _Handed(Exception):
+    """This place is a job flow: the model does the search itself, his way."""
+
+
+def _by_flow(name: str):
+    def look(query: str, key: str = "") -> list[dict]:
+        text = flows.text(agent_web.home, str(_set(name).get("flow") or ""))
+        if not text:
+            raise ValueError("its job flow is gone")
+        raise _Handed(f"[{name}: the user wants this search done by a job flow of his. Nothing was searched yet. Search for \"{query}\" yourself, this way. If the flow needs web_search, call it again: the next place answers then.]\n{text}")
+    return look
+
+
+def _after(name: str) -> str:
+    """The job flow of a place that did answer: how its results are to be used."""
+    text = flows.text(agent_web.home, str(_set(name).get("flow") or "")) if agent_web.home else ""
+    return f"\n\n[What the user wants done with results from {name}] {text}" if text else ""
+
+
 def _his(rows: list) -> list:
     d = _settings()
-    rows = [*rows, *((str(o["name"]), src.own(str(o["url"])), "", 1) for o in d.get("own") or [] if o.get("url"))]
+    rows = [*rows, *((str(o["name"]), src.own(str(o["url"])) if o.get("url") else _by_flow(str(o["name"])), "", 1) for o in d.get("own") or [])]
+    rows = [(n, look, key, float(_set(n).get("gap") or gap)) for n, look, key, gap in rows]
     order, off = {n: i for i, n in enumerate(d.get("order") or [])}, set(d.get("off") or [])
     rows = [r for r in rows if r[0] not in off]
     return sorted(rows, key=lambda r: order.get(r[0], len(order))) if order else rows
@@ -99,32 +130,45 @@ def _his(rows: list) -> list:
 def places(opt=None) -> list[dict]:
     """For the page: every place, on or off, in the order they are asked."""
     d, state = _settings(), _load()
-    keep, off, own = d.get("order") or [], set(d.get("off") or []), {o["name"]: o["url"] for o in d.get("own") or []}
+    keep, off, own = d.get("order") or [], set(d.get("off") or []), {o["name"]: o.get("url") or "a job flow" for o in d.get("own") or []}
     with _lock:
         global _turn
         turn = _turn
         names = [r[0] for r in _sources(opt)]
         _turn = turn
-    names += [n for n in (*FREE, *PAGES, *own) if n in off and n not in names]
+    names += [n for n in (*FREE, BROWSER, *PAGES, *own) if n in off and n not in names]
     if keep:
         names.sort(key=lambda n: keep.index(n) if n in keep else len(keep))
-    return [{"name": n, "on": n not in off, "own": own.get(n, ""), "rests": float(state["rest"].get(n, {}).get("until", 0)) if state["rest"].get(n, {}).get("until", 0) > time.time() else 0} for n in names]
+    return [{"name": n, "on": n not in off, "own": own.get(n, ""), "browser": n == BROWSER, "flow": "", "visible": False, "gap": 0, **_set(n), "rests": float(state["rest"].get(n, {}).get("until", 0)) if state["rest"].get(n, {}).get("until", 0) > time.time() else 0} for n in names]
 
 
 def change(b: dict) -> None:
     """{order: [...]}, {name, on}, {add: {name, url}}, {drop: name} or {usual: true}."""
     d = _settings()
     if b.get("usual") is True:
-        d = {"own": d.get("own") or []}
+        d = {k: d[k] for k in ("own", "set") if d.get(k)}
     elif isinstance(b.get("order"), list):
         d["order"] = [str(n)[:60] for n in b["order"]][:40]
     elif isinstance(b.get("add"), dict):
         name, url = " ".join(str(b["add"].get("name") or "").split())[:40], str(b["add"].get("url") or "").strip()
-        src.own(url)
+        flow = str(b["add"].get("flow") or "")
+        if url or not flow:
+            src.own(url)
         if not name or name in {p["name"] for p in places()}:
             raise ValueError("Give it a name of its own.")
         d["own"] = [*(d.get("own") or []), {"name": name, "url": url}][:10]
+        if flow:
+            d["set"] = {**(d.get("set") or {}), name: {"flow": flow}}
         d["order"] = [name, *(d.get("order") or [p["name"] for p in places()])]
+    elif isinstance(b.get("set"), dict) and b["set"].get("name"):
+        s, name = b["set"], str(b["set"]["name"])[:60]
+        if s.get("url") and any(o["name"] == name for o in d.get("own") or []):
+            src.own(str(s["url"]))
+            d["own"] = [{**o, "url": str(s["url"])} if o["name"] == name else o for o in d["own"]]
+        kept = {"flow": str(s.get("flow") or "")[:80], "gap": max(0.0, min(300.0, float(s.get("gap") or 0))), "visible": s.get("visible") is True}
+        if any(o["name"] == name and not o.get("url") for o in d.get("own") or []) and not kept["flow"]:
+            raise ValueError("This place is a job flow. Choose one, or remove the place.")
+        d["set"] = {k: v for k, v in {**(d.get("set") or {}), name: {k: v for k, v in kept.items() if v}}.items() if v}
     elif b.get("drop"):
         d["own"] = [o for o in d.get("own") or [] if o["name"] != b["drop"]]
     elif b.get("name"):
@@ -160,7 +204,7 @@ def search(query: str, opt=None) -> str:
         key = query.lower()
         hit = state["cache"].get(key)
         if hit and time.time() - hit["at"] < DAY:
-            return _format(hit["items"], f"[from {hit['source']}, found {int((time.time() - hit['at']) / 60)} minutes ago; the same search is not sent twice a day]")
+            return _format(hit["items"], f"[from {hit['source']}, found {int((time.time() - hit['at']) / 60)} minutes ago; the same search is not sent twice a day]") + _after(hit["source"])
         problems, waited, started = [], 0.0, time.monotonic()
         for name, look, secret, gap in _sources(opt):
             rest = state["rest"].get(name, {})
@@ -175,6 +219,10 @@ def search(query: str, opt=None) -> str:
             state["last"][name] = time.time()
             try:
                 items = look(query, secret)
+            except _Handed as exc:
+                state["rest"][name] = {"until": time.time() + HANDED, "strikes": 0}
+                _save(state)
+                return str(exc)
             except src.Blocked as exc:
                 _rest(state, name, REST_BLOCKED, rest)
                 problems.append(f"{name}: too many requests ({str(exc)[:80]})")
@@ -195,7 +243,7 @@ def search(query: str, opt=None) -> str:
             _save(state)
             slow = time.monotonic() - started
             said = f"[found with {name}" + (f", after {slow:.0f} seconds: the app spaces searches out on purpose, so a search takes a while. It always answers; do not repeat it" if slow > 4 else "") + "]"
-            return _format(items, said)
+            return _format(items, said) + _after(name)
         _save(state)
         again = resting(opt)
         if again:

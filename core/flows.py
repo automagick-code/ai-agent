@@ -127,6 +127,9 @@ def _renamed(base, was: str, name: str) -> None:
 
 def text(base, name: str) -> str:
     """The flow as the model gets it, "" = it is gone."""
+    if not name:
+        return ""
+    appdb.open_db(base)
     f = next((f for f in _every(base) if f["name"] == name), None)
     try:
         body = Path(f["path"]).read_text(encoding="utf-8", errors="replace").strip() if f else ""

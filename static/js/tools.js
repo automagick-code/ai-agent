@@ -4,7 +4,7 @@ import { ask } from "./dialog.js";
 import { st, load, onDraw, tell, save, saveOld, pills, row, head, groups, found } from "./opts.js";
 import { rulesTab, copiesTab } from "./perms.js";
 import { openTool } from "./tool_open.js";
-import { forgetFlowUse, flowPick, needFlows } from "./flow_pick.js";
+import { forgetFlowUse, needFlows } from "./flow_pick.js";
 import { forgetSend } from "./send_out.js";
 import { openCard, addForm } from "./tools_card.js";
 import { learnedRows, programList } from "./tools_learned.js";
@@ -27,8 +27,8 @@ const PAGES = {
   voice: () => [...(voiceTop ||= voicePage(tell)), ...groups(["voice"], ["voice.model"])],
   browser: () => [...browserTab(draw, tell, groups(["browser"], [], false)), head("Forms", ""), h("p", { class: "muted small" }, "What the model fills into forms on websites, and what is remembered for that."), ...formsTab(draw, tell, groups(["forms"], [], false))],
   lessons: () => lessonsTab(draw, tell, groups(["learn"], [], false)),
-  flows: () => flowsTab(draw, tell), programs: () => programsTab(draw, tell, groups(["input"])),
-  tools: () => toolsTab(), web: () => [head("How it searches", ""), h("div", { class: "perm-card" }, row("Follow a job flow for every search", "For example: which sites to look at first, how many to read, how the answer should look. In-depth research has its own text under Jobs, Research.", flowPick("tool:web_search", draw, tell))), ...placesBox(draw, tell), ...groups(["web"], ["web.tavily", "web.brave", ...RESEARCH])], research: () => [...[researchTab(draw, tell, () => {})].flat(), head("How research is done", ""), ...groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !RESEARCH.includes(id)), false)], run: () => [...groups(["run", "box"]), boxState(draw)],
+  flows: () => flowsTab(draw, tell), programs: () => programsTab(draw, tell, groups(["input", "typist"])),
+  tools: () => toolsTab(), web: () => [...placesBox(draw, tell), ...groups(["web"], ["web.tavily", "web.brave", ...RESEARCH])], research: () => [...[researchTab(draw, tell, () => {})].flat(), head("How research is done", ""), ...groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !RESEARCH.includes(id)), false)], run: () => [...groups(["run", "box"]), boxState(draw)],
   timers: () => timersTab(draw, tell), mcp: () => [...[mcpTab(draw, tell, pills)].flat(), ...groups(["mcp"])], projects: () => projectTab(tell),
   plans: () => groups(["plan"]), bench: () => benchTab(draw, tell), find: () => found(find),
 };
@@ -50,12 +50,11 @@ export async function onShow(_state, sub) {
 // ---------- Tools ----------
 function toolsTab() {
   const used = needFlows(draw)?.uses || {};
-  const state = [["on", "On"], ["ask", "Ask"], ["off", "Off"]], made = [["named", "When I name it"], ...state];
+  const state = [["on", "On"], ["ask", "Ask"], ["off", "Off"]], made = [["named", "When named"], ...state];
   const one = (t) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, t.name), h("span", { class: "muted small" }, t.calls ? `  works ${t.works}% of the last ${t.calls}` : "", t.name === "code" ? "  part of Coding help above" + (st.old.coding_help === "off" ? ": off now" : "") : ""),
     h("div", { class: "muted small clamp", title: t.about }, t.about),
     t.cards.length || used[`tool:${t.name}`] ? h("div", { class: "muted small" }, [t.cards.length ? `${t.cards.length} card${t.cards.length > 1 ? "s" : ""}` : "", used[`tool:${t.name}`] ? `follows the job flow "${used[`tool:${t.name}`]}"` : ""].filter(Boolean).join(" · ")) : ""),
-  h("span", { class: "answer-wrap" }, h("button", { type: "button", class: "btn small", onclick: () => openTool(t, again, openCard) }, "Open"), pills(t.kind === "built in" ? state : made, t.state, (v) => save({ ["tool." + t.name]: v })),
-    t.kind === "built in" ? "" : h("button", { type: "button", class: "btn small", onclick: async () => await ask(`Remove the tool ${t.name}?`) && drop({ op: "remove_made", name: t.name }) }, "Remove")));
+  h("span", { class: "answer-wrap" }, h("button", { type: "button", class: "btn small", onclick: () => openTool(t, again, openCard, t.kind === "built in" ? null : async () => await ask(`Remove the tool ${t.name}?`) && (drop({ op: "remove_made", name: t.name }), true)) }, "Open"), pills(t.kind === "built in" ? state : made, t.state, (v) => save({ ["tool." + t.name]: v }))));
   const drop = async (body) => { try { const { said } = await api("/api/tools/card", body); await load(); tell(said); } catch (e) { tell(e.message, true); } };
   const clear = (label, text, body) => h("button", { type: "button", class: "link", onclick: async () => await ask(text) && drop(body) }, label);
   const own = st.data.tools.filter((t) => t.kind !== "built in");

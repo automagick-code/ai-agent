@@ -91,3 +91,6 @@ All pages of the settings share `opts.js`: a page has to call `onDraw` when it i
 - Storage stands there at once from last time (`config/storage_sizes.json`) and is counted anew behind it once a day or when the window opens. Windows keeps no sizes of folders. Chats: filter by title, "Choose what looks like a test".
 - Notes: "Which ones are out of date?" lets the model mark them keep / look / drop; it changes nothing. Projects: "Take off the list"; folder and chats stay.
 - A color has its own small window (Done, Esc, click beside it). `core/store.py`: a settings file that is busy for a moment is tried again and never put aside as broken (that had taken his switch "Update by itself" away).
+
+## One look (0.10.0, his word 12-27 07:18)
+Every switch is a slider: right and green = on, left and grey = off (`opts.toggle`, and the CSS at the end of `look.css` for every checkbox on a page). Several steps are one bar, the least at the left, the most at the right (`opts.pills` sorts by RANK). "Back to the default" stands LEFT of the control, so all controls end at the same line. Boxes and lists are round. The updates are one card; Start with Windows, icon and notifications are one card. The engine and the folders stand at the bottom of Model settings, key files of the model server under General, Keys. The list of models can be dragged wider (`bars.bar`).

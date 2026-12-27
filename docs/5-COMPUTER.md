@@ -79,3 +79,6 @@ Real programs, with the mouse (12-26): Calculator 1234 x 56 right at the first t
 
 ## What one website may get (0.9.0, his word 12-27 00:58)
 Page Computer use, Browser, Forms, "What it gets": from where (filled in by the model, typed by him, the browser's list) and for each kind of field: what it remembers, leave empty, one exact value, something else. `my_details.limit / own`, `config/form_fields.json` (locked). The page Programs holds the one switch for mouse and keyboard and the list with exceptions.
+
+## Type my clipboard (0.10.0; OFF as it comes; page Computer use, Programs)
+`core/typist.py`: his keys (Ctrl+Alt+V) type this PC's clipboard letter by letter into the window in front. Esc, the same keys, or another window in front stops it. Never in the workshop, for Windows gives a key to one program only. Through Moonlight, Ctrl+Alt+Shift+V in Moonlight itself types the OTHER PC's clipboard. Not tried on his PC yet.

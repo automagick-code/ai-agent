@@ -163,7 +163,7 @@ class Chain(unittest.TestCase):
     def test_the_hidden_browser_comes_right_after_the_free_services(self):
         with mock.patch.object(headless, "find", return_value=r"C:\x\brave.exe"):
             names = [n for n, *_ in search_chain._sources(self.opt())]
-            self.assertEqual(names.index("Brave Search in a hidden Brave"), len(search_chain.FREE))
+            self.assertEqual(names.index(search_chain.BROWSER), len(search_chain.FREE))
             self.assertFalse(any("hidden" in n for n, *_ in search_chain._sources(self.opt(web_browser=False))))
 
 

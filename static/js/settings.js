@@ -2,7 +2,7 @@
 import { api, h, $ } from "./api.js";
 import { showUpdates, hideUpdates } from "./updates.js";
 import { openStorage, storageLine } from "./storage.js";
-import { st, load, onDraw, groups, row, pills } from "./opts.js";
+import { st, load, onDraw, row, toggle, settingRow } from "./opts.js";
 
 export function onHide() { hideUpdates(); }
 
@@ -16,9 +16,10 @@ export async function onShow() {
   const draw = () => {
     if (!st.data || $("view-settings").classList.contains("hidden")) return;
     const set = async (on) => { try { begin = await api("/api/autostart", { on }); } catch (e) { begin = { ...begin, said: e.message }; } draw(); };
-    $("generalBox").replaceChildren(h("h1", {}, "Windows"), h("div", { class: "perm-card" },
-      row("Start with Windows", begin?.said || "Without a window. Timed jobs then go on after the PC was restarted.", begin?.can ? pills([[true, "On"], [false, "Off"]], begin.on, set) : h("span", { class: "muted small" }, "Only on Windows"))),
-      ...groups(["app", "notice"]), h("h1", {}, "Storage"), h("div", { class: "perm-card" }, storageRow));
+    const mine = st.data.groups.filter((g) => ["app", "notice"].includes(g.id)).flatMap((g) => g.items);
+    $("generalBox").replaceChildren(h("h1", {}, "Running and notifications"), h("div", { class: "perm-card" },
+      row("Start with Windows", begin?.said || "Without a window. Timed jobs then go on after the PC was restarted.", begin?.can ? toggle(begin.on, set, "Start with Windows") : h("span", { class: "muted small" }, "Only on Windows")), mine.map(settingRow)),
+      h("h1", {}, "Storage"), h("div", { class: "perm-card" }, storageRow));
   };
   onDraw(draw);
   draw();

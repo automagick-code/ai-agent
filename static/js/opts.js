@@ -30,29 +30,39 @@ function short(help) {
   return m ? [m[0], help] : [help.slice(0, 100).replace(/\s\S*$/, "") + " \u2026", help];
 }
 
-export function pills(options, value, pick) {
-  return h("div", { class: "pill-group" }, options.map(([id, label]) => h("button", {
-    type: "button", class: "pill" + (id === value ? " selected" : ""), "aria-pressed": String(id === value), onclick: (e) => {
-      for (const b of e.currentTarget.parentElement.children) { b.classList.toggle("selected", b === e.currentTarget); b.setAttribute("aria-pressed", String(b === e.currentTarget)); }     // lights up at once; the answer draws the real state
-      pick(id);
-    } }, label)));
+// ---------- one look for everything that is switched (his word 12-27 07:18): on is right and green, off is left and grey; with more steps the least stands left ----------
+const RANK = { off: 0, never: 0, no: 0, false: 0, none: 0, reject: 0, named: 1, ask: 2, later: 1, words: 3, think: 3, auto: 4, on: 5, allow: 5, yes: 5, true: 5, all: 5 };
+export function toggle(on, pick, label = "") {
+  return h("input", { type: "checkbox", class: "switch", role: "switch", checked: Boolean(on), "aria-label": label, title: on ? "On" : "Off", onchange: (e) => { e.target.title = e.target.checked ? "On" : "Off"; pick(e.target.checked); } });
+}
+export function pills(options, value, pick, label = "") {
+  const said = options.map((o) => o[1]).join("/");
+  if (options.length === 2 && /^(On\/Off|Off\/On|Yes\/No|No\/Yes)$/.test(said)) { const on = options.find((o) => /On|Yes/.test(o[1]))[0], off = options.find((o) => o[0] !== on)[0]; return toggle(value === on, (v) => pick(v ? on : off), label); }
+  const ranked = options.every(([id]) => String(id) in RANK), list = ranked ? [...options].sort((a, b) => RANK[a[0]] - RANK[b[0]]) : options;
+  const tone = (id) => (!ranked ? "" : RANK[id] === 0 ? " zero" : RANK[id] === 5 ? " full" : " mid");
+  return h("div", { class: "steps", role: "group" }, list.map(([id, text]) => h("button", { type: "button", class: "step" + (id === value ? " selected" + tone(id) : ""), "aria-pressed": String(id === value), onclick: (e) => {
+    for (const b of e.currentTarget.parentElement.children) { b.className = "step" + (b === e.currentTarget ? " selected" + tone(id) : ""); b.setAttribute("aria-pressed", String(b === e.currentTarget)); }     // lights up at once; the answer draws the real state
+    pick(id);
+  } }, text)));
 }
 
 export const row = (title, help, control) => h("div", { class: "perm-row" },
   h("div", { class: "perm-text" }, h("b", {}, title), short(help)[1] ? info(short(help)[1]) : "", h("div", { class: "muted small" }, short(help)[0])), control);
 
+/** The answers, the strictest first. */
+export const steps_ = () => [...st.data.answers].reverse();
 export function answer(cell, label = "") {
   const box = h("select", { class: "answer a-" + cell.value, "aria-label": label, title: cell.value === cell.default ? "This is the default" : "Changed. Default: " + name(cell.default) });
-  box.append(...st.data.answers.map(([id, text]) => h("option", { value: id, selected: id === cell.value }, text)));
+  box.append(...steps_().map(([id, text]) => h("option", { value: id, selected: id === cell.value }, text)));
   box.onchange = () => save({ [cell.id]: box.value });
-  return h("span", { class: "answer-wrap" }, box, cell.value !== cell.default ? reset(cell.id) : "");
+  return h("span", { class: "answer-wrap" }, cell.value !== cell.default ? reset(cell.id) : "", box);
 }
 const name = (id) => (st.data.answers.find((a) => a[0] === id) || [id, id])[1];
 export const reset = (id) => h("button", { type: "button", class: "link undo-dot", title: "Back to the default", "aria-label": "Back to the default", onclick: () => save({ [id]: null }) }, "↺");
 
 export function setAll(ids) {
   const box = h("select", { class: "answer set-all", "aria-label": "Set all in this table" }, h("option", { value: "" }, "Set all to…"),
-    st.data.answers.map(([id, text]) => h("option", { value: id }, text)), h("option", { value: "default" }, "Defaults"));
+    steps_().map(([id, text]) => h("option", { value: id }, text)), h("option", { value: "default" }, "Defaults"));
   box.onchange = () => box.value && save(Object.fromEntries(ids.map((id) => [id, box.value === "default" ? null : box.value])));
   return box;
 }
@@ -71,7 +81,7 @@ export function control(s) {
   } }, `＋ ${what === "file" ? "File" : "Folder"}…`);
   return h("span", { class: "answer-wrap" + (s.type === "lines" ? " wide" : "") }, box, ...(s.pick || []).map(pick), s.unit ? h("span", { class: "muted small" }, s.unit) : "");
 }
-export const settingRow = (s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, control(s), s.value !== s.default ? reset(s.id) : ""));
+export const settingRow = (s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, s.value !== s.default ? reset(s.id) : "", control(s)));
 /** Whole groups of settings by their names, but not the ones in leave. */
 export function groups(ids, leave = [], titles = true) {
   return st.data.groups.filter((g) => ids.includes(g.id)).map((g) => ({ ...g, items: g.items.filter((s) => !leave.includes(s.id)) })).filter((g) => g.items.length)
@@ -84,7 +94,7 @@ export function found(find) {
   const add = (title, rows) => rows.length && out.push(head(title, ""), h("div", { class: "perm-card" }, rows));
   add("Permissions: what it may do", st.data.acts.filter((a) => has(a.label, a.help, "permissions")).map((a) => row(a.label, a.help, answer(a, a.label))));
   add("Permissions: files, by where they are", st.data.places.filter((p) => has(p.label, p.help, "permissions")).map((p) => row(p.label, p.help, h("span", { class: "answer-wrap" }, p.cells.map((c, i) => [["Read ", "Change ", "Delete "][i], answer(c, p.label)]).flat()))));
-  for (const g of st.data.groups) add(g.title, g.items.filter((s) => has(s.label, s.help, g.title)).map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, control(s), s.value !== s.default ? reset(s.id) : ""))));
+  for (const g of st.data.groups) add(g.title, g.items.filter((s) => has(s.label, s.help, g.title)).map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, s.value !== s.default ? reset(s.id) : "", control(s)))));
   add("Tools", st.data.tools.filter((x) => has(x.name, x.about)).map((x) => row(x.name, x.about, pills(x.kind === "built in" ? [["on", "On"], ["ask", "Ask"], ["off", "Off"]] : [["named", "When I name it"], ["on", "On"], ["ask", "Ask"], ["off", "Off"]], x.state, (v) => save({ ["tool." + x.name]: v })))));
   return out.length ? out : h("p", { class: "muted" }, "Nothing here has these words. Colors and fonts are under Appearance, updates under General, what belongs to one model under Models.");
 }

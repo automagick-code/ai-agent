@@ -4,7 +4,7 @@ import { st, row, pills, saveOld } from "./opts.js";
 
 let d = null, name = "", what = "allow";
 export const forgetPrograms = () => { d = null; };
-const WHAT = [["allow", "Allow"], ["ask", "Ask"], ["never", "Never"]];
+const WHAT = [["never", "Never"], ["ask", "Ask"], ["allow", "Allow"]];
 
 export function programsTab(redraw, tell, settings) {
   const send = async (body) => { try { d = await api("/api/programs", body); redraw(); return true; } catch (e) { tell(e.message, true); return false; } };
@@ -14,8 +14,8 @@ export function programsTab(redraw, tell, settings) {
   const free = (d?.open || []).filter((p) => !d.rules.some((r) => r.name === p));
   return [h("h1", {}, "Mouse and keyboard"),
     h("p", { class: "muted small" }, "Whether the model may use a program's window: click, type, press its buttons. Your browser has its own page. Starting a program with a command stands under Permissions."),
-    h("div", { class: "perm-card" }, row("All programs that are not in the list below", "Ask: one question in the chat, your yes counts for that whole answer. Off: it uses no window at all, also none from the list.", pills([["allow", "Allow"], ["ask", "Ask"], ["off", "Off"]], st.old.permissions.input, (v) => saveOld({ permissions: { input: v } })))), h("h1", {}, "Programs with their own answer"), h("div", { class: "perm-card" }, ...(d?.rules.length ? d.rules.map((r) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, r.name)), pick(r.what, (w) => send({ name: r.name, what: w }), [["", "Take off the list"]]))) : [h("div", { class: "muted small pad-y" }, d ? "Empty." : "Looking\u2026")]),
+    h("div", { class: "perm-card" }, row("All programs that are not in the list below", "Ask: one question in the chat, your yes counts for that whole answer. Off: it uses no window at all, also none from the list.", pills([["off", "Off"], ["ask", "Ask"], ["allow", "Allow"]], st.old.permissions.input, (v) => saveOld({ permissions: { input: v } })))), h("h1", {}, "Programs with their own answer"), h("div", { class: "perm-card" }, ...(d?.rules.length ? d.rules.map((r) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, d.names[r.name] || r.name), d.names[r.name] ? h("span", { class: "muted small" }, `  ${r.name}`) : ""), pick(r.what, (w) => send({ name: r.name, what: w }), [["", "Take off the list"]]))) : [h("div", { class: "muted small pad-y" }, d ? "Empty." : "Looking\u2026")]),
       h("div", { class: "row wrap" }, box, pick(what, (w) => { what = w; }), h("button", { type: "button", class: "btn small primary", onclick: async () => { if (await send({ name, what })) { name = ""; redraw(); } } }, "Add")),
-      free.length ? h("div", { class: "row wrap small" }, h("span", { class: "muted" }, "Open now:"), free.map((p) => h("button", { type: "button", class: "btn small", title: "Write it into the box", onclick: () => { name = p; redraw(); } }, p))) : ""),
+      free.length ? h("div", { class: "row wrap small" }, h("span", { class: "muted" }, "Open now:"), free.map((p) => h("button", { type: "button", class: "btn small", title: "Write it into the box", onclick: () => { name = p; redraw(); } }, d.names[p] || p))) : ""),
     ...settings];
 }

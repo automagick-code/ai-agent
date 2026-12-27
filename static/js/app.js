@@ -12,9 +12,9 @@ import * as bars from "./bars.js";
 import { ask } from "./dialog.js";
 import { now as restarting, restart } from "./restart.js";
 import * as nav from "./nav.js";
-import { look, engine, keys, best, passwords } from "./pages.js";
+import { look, keys, best, passwords } from "./pages.js";
 
-const views = { chat, models, settings, look, engine, keys, best, passwords, "model-settings": modelSettings, "chat-settings": chatSettings, tools };
+const views = { chat, models, settings, look, keys, best, passwords, "model-settings": modelSettings, "chat-settings": chatSettings, tools };
 let state = null;
 let lastSettings = ["settings"]; // where the gear goes back to
 let currentViewName = null;
@@ -42,7 +42,7 @@ function paintTop(st) {
   if (restarting.on) return;
   $("statusMsg").classList.toggle("hidden", (currentViewName || "chat") === "chat");   // settings pages only
   $("statusMsg").textContent = s.state === "ready" ? (s.message.includes(" · ") ? s.message : "")
-    : s.state === "idle" ? (st.server_found ? "" : "llama-server not found. Set it under the gear: Models, Engine and folders.") : s.message;
+    : s.state === "idle" ? (st.server_found ? "" : "llama-server not found. Set it under the gear: Models, Model settings, at the bottom.") : s.message;
 }
 
 let misses = 0; // one slow or dropped check is not a stopped app

@@ -23,11 +23,12 @@ export function listTab(held, changed, tell) {
       held.log.map((x) => h("div", { class: "perm-row" }, h("div", { class: "perm-text small" }, h("b", {}, `${x.name} ${x.what}`), h("div", { class: "muted" }, `${when(x.time)} · ${x.why}`), h("div", {}, "Its reason: " + x.reason)))))) : ""];
 }
 
+let trashOpen = false;
 export function trashTab(tell) {
   const box = h("div", {}, h("p", { class: "muted small" }, "Loading…"));
   const draw = (data) => box.replaceChildren(
-    h("p", { class: "muted small" }, `Deleted by the agent: ${data.rows.length} item(s), ${size(data.total)}. How long they stay is under Settings, Copies and undo.`),
-    h("div", { class: "perm-card" }, data.rows.length ? data.rows.map((r) => h("div", { class: "mem-row" }, h("span", { class: "perm-text" }, r.from + (r.folder ? "\\" : ""),
+    h("p", { class: "muted small" }, `Deleted by the agent: ${data.rows.length} item(s), ${size(data.total)}. How long they stay is above.`),
+    h("details", { class: "perm-card", open: trashOpen, ontoggle: (e) => { trashOpen = e.target.open; } }, h("summary", {}, `What is in the trash (${data.rows.length})`), data.rows.length ? data.rows.map((r) => h("div", { class: "mem-row" }, h("span", { class: "perm-text" }, r.from + (r.folder ? "\\" : ""),
       h("span", { class: "muted small" }, `  ${when(r.time)} · ${size(r.size)}`)), h("button", { type: "button", class: "btn small", onclick: async () => {
       try { draw(await api("/api/trash", { at: r.at })); } catch (e) { tell(e.message, true); }
     } }, "Put back"))) : h("div", { class: "muted small" }, "The trash is empty.")));

@@ -5,7 +5,7 @@ const read = (key, usual) => { try { const v = JSON.parse(localStorage.getItem(k
 const keep = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* not remembered */ } };
 
 /** side: "left" or "right". least: smaller than that folds it. */
-function bar({ el, grip, key, side, usual, least, most, name }) {
+export function bar({ el, grip, key, side, usual, least, most, name }) {
   let { width, shut } = { width: usual, shut: false, ...read(key, {}) };
   const zoom = () => Number(getComputedStyle(document.body).zoom) || 1;
   const paint = () => {

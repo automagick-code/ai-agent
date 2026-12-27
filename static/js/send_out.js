@@ -1,12 +1,12 @@
 // Permissions, the row "Send out": opened, it shows every kind of sending with an answer of its own, his own lines, and what is never to be said to outside models (core/send_rules.py, leave_check.py).
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
-import { st, answer, row, settingRow } from "./opts.js";
+import { st, steps_, answer, row, settingRow } from "./opts.js";
 
 let d = null, open = false, draft = { name: "", words: "", answer: "ask" };
 export function sendRow(act, redraw, tell) {
   const send = async (body) => { try { d = await api("/api/send-rules", body); tell(""); return true; } catch (e) { tell(e.message, true); return false; } };
-  const pick = (value, onchange, same = "") => h("select", { class: `answer a-${value || "same"}`, "aria-label": "What counts here", onchange: (e) => onchange(e.target.value) }, [...(same ? [["", same]] : []), ...st.data.answers].map(([id, text]) => h("option", { value: id, selected: id === value }, text)));
+  const pick = (value, onchange, same = "") => h("select", { class: `answer a-${value || "same"}`, "aria-label": "What counts here", onchange: (e) => onchange(e.target.value) }, [...(same ? [["", same]] : []), ...steps_()].map(([id, text]) => h("option", { value: id, selected: id === value }, text)));
   const box = (key, hint) => h("input", { value: draft[key], placeholder: hint, "aria-label": hint, autocomplete: "off", oninput: (e) => { draft[key] = e.target.value; } });
   const usual = st.data.answers.find((a) => a[0] === act.value)?.[1] || act.value, own = st.data.groups.find((g) => g.id === "send");
   const more = h("details", { class: "sub-rows", open, ontoggle: (e) => { if (e.target.open === open) return; open = e.target.open; if (open && !d) api("/api/send-rules").then((got) => { d = got; redraw(); }).catch((x) => tell(x.message, true)); } }, h("summary", { class: "small" }, "Each kind on its own, and lines of your own"));

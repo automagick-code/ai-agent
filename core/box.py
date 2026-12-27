@@ -36,17 +36,44 @@ def ready(opt, do=_do, which=shutil.which, fresh: bool = False) -> dict:
     if not fresh and (hit := _seen.get(key)) and time.monotonic() - hit[0] < 60:
         return hit[1]
     tool = next((t for t in ("docker", "podman") if which(t)), "")
-    linux = "There is no Docker and no Podman on this PC."
+    linux = "Docker is not on this PC yet. Docker Desktop is free for private use; get it, start it once, then press Look again."
     if tool:
         try:
             code, said = do([tool, "image", "inspect", "--format", "{{.Os}}", key], 15)
         except subprocess.TimeoutExpired:
             code, said = 1, "it does not answer"
-        linux = "" if not code else f"The image {key} is not there yet. Get it with: {tool} pull {key}" if re.search(r"no such image|not known", said, re.I) else f"{tool} is there but does not run ({said[:160]}). Start it."
-    windows = "Only on Windows." if os.name != "nt" else "" if which("wsb") else "Windows Sandbox is not switched on. Windows search, \"Turn Windows features on or off\", tick \"Windows Sandbox\", restart the PC. It needs Windows Pro and Windows 11 24H2 or newer."
+        linux = "" if not code else f"The image {key} is not there yet. Press \"Get the image\"." if re.search(r"no such image|not known", said, re.I) else f"{tool} is there but does not run ({said[:160]}). Start it."
+    windows = "Only on Windows." if os.name != "nt" else "" if which("wsb") else "Windows Sandbox is not switched on. Press the button, tick \"Windows Sandbox\" in the list, OK, restart the PC. It needs Windows Pro and Windows 11 24H2 or newer."
     got = {"linux": linux, "windows": windows, "tool": tool}
     _seen[key] = (time.monotonic(), got)
     return got
+
+
+_pull: dict = {"text": "", "said": ""}
+
+
+def pull(opt, do=_do) -> None:
+    """He pressed "Get the image". In the background; what comes of it stands in state()."""
+    import threading
+    now, image = ready(opt, fresh=True), str(opt("box.image"))
+    if not now["tool"]:
+        raise ValueError("Docker has to be there first.")
+    if not re.fullmatch(r"[a-z0-9][\w./-]{0,120}(?::[\w.-]{1,80})?(?:@sha256:[0-9a-f]{64})?", image, re.I):
+        raise ValueError("The name of the image looks wrong. Usual is python:3.12-slim")
+    if _pull["text"]:
+        return
+
+    def work():
+        try:
+            code, said = do([now["tool"], "pull", image], 1800)
+            _pull["said"] = "" if not code else said[-300:]
+        except subprocess.TimeoutExpired:
+            _pull["said"] = "It took longer than half an hour."
+        finally:
+            _pull["text"] = ""
+            _seen.clear()
+    _pull.update(text=f"Getting {image}", said="")
+    threading.Thread(target=work, daemon=True).start()
 
 
 def there(opt) -> bool:

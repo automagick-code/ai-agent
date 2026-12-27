@@ -44,15 +44,14 @@ function draw() {
 function starter() {
   const pick = h("select", { onchange: (e) => { form.quant = e.target.value; open = 0; refresh(); } },
     (models || []).map((m) => h("option", { value: m.key, selected: m.key === form.quant }, m.label)));
-  const ctx = h("input", { type: "number", min: 2048, step: 1024, value: form.ctx, placeholder: "as set now", style: "width:8em", oninput: (e) => { form.ctx = e.target.value; } });
+  const ctx = h("input", { type: "number", min: 2048, step: 1024, value: form.ctx, placeholder: "as set now", oninput: (e) => { form.ctx = e.target.value; } });
   const kv = h("select", { onchange: (e) => { form.kv = e.target.value; } },
     [["", "as set now"], ...(st?.kv || []).map((k) => [k, k])].map(([v, t]) => h("option", { value: v, selected: v === form.kv }, t)));
   const go = (quick) => act("/api/speed/start", () => ({ ...form, quick }));
   return h("div", {}, h("b", {}, "Find the fastest settings"),
     h("div", { class: "muted small" }, "Measures plain default auto first and keeps only settings that clearly beat it. Every llama.cpp program that is here (official, Unsloth's; get them under llama.cpp) is measured too. The model cannot chat meanwhile. "
       + "Nothing changes until you press Use this. The result counts for this model, context and chat memory type."),
-    h("div", { class: "row" }, h("span", { class: "small" }, "Model "), pick),
-    h("div", { class: "row" }, h("span", { class: "small" }, "Context "), ctx, h("span", { class: "small" }, " Chat memory "), kv),
+    h("div", { class: "speed-form" }, h("label", { class: "small" }, "Model", pick), h("label", { class: "small" }, "Context", ctx), h("label", { class: "small" }, "Chat memory", kv)),
     h("div", { class: "row" },
       h("button", { class: "btn primary", type: "button", disabled: !form.quant, onclick: go(true) }, "Quick test (about 12 minutes)"),
       h("button", { class: "btn", type: "button", disabled: !form.quant, onclick: go(false) }, "Full test (an hour or more)"),
