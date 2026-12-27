@@ -72,8 +72,12 @@ GROUPS = [
         dict(_t("web.brave", "Your Brave Search key (optional)", "From api-dashboard.search.brave.com. Tried right after Tavily.", ""), secret=True),
     ]),
     ("browser", "Working in your browser", [
-        _b("browser.on", "Let the model work in your browser", "It works in tabs of its own in the browser you use every day, with your logins and extensions, through a small extension of this app. Only on websites you said yes to, in the chat or in the list below. It always asks before it pays, "
-           "sends or posts something, makes or deletes an account, or accepts terms. It never sees a password and never does a check for humans. Reading and searching the web work without this.", False),
+        _b("browser.on", "Let the model work in your browser", "It works in tabs of its own in the browser you use every day, with your logins and extensions, through a small extension of this app. Only on websites you said yes to, in the chat or in the list below. "
+           "What it asks before it pays, sends or makes an account you set below. It never sees a password. Reading and searching the web work without this.", False),
+        *(_c("browser." + id_, label, help_, usual, ("ask", "Ask me in a box"), ("words", "My words are enough"), ("yes", "Just do it")) for id_, label, help_, usual in (
+            ("pay", "Pay, buy, order", "\"My words are enough\": you clearly said so in the chat, then no box comes. Unclear: the box. Needs Smart permissions (tab Permissions); without them it is the box.", "ask"),
+            ("post", "Send, post, fill in and send off", "Messages, comments, forms.", "words"), ("account", "Make or close an account", "The password of a new account you or your browser fill in.", "words"),
+            ("terms", "Accept terms", "Terms of use, cookies, privacy.", "words"), ("delete", "Delete, cancel, unsubscribe", "On a website.", "words"), ("confirm", "Confirm something, or a button without readable words", "Also a small window of the page that asks \"Are you sure?\".", "words"))),
     ]),
     ("run", "Running commands", [
         _c("run.shell", "Which command window", "Windows has two languages for commands. Auto looks at how the command is written and takes the one that fits. Leave it on Auto unless something goes wrong.", "auto",
@@ -137,7 +141,7 @@ GROUPS = [
     ]),
     ("answers", "When it asks you", [
         _n("answers.wait", "Wait for your answer", "How long the model waits for your click on a card in the chat. After that the question goes on the tab My list and it carries on without it.", 600, 5, 86400, "seconds"),
-        _b("answers.smart", "Do not ask what I already allowed", "Before a box with Allow comes, the model gets a short question of its own: did you clearly say yes to exactly this? A clear order (\"delete temp.txt\") runs without the box. A wish, a question, \"not yet\" or anything unclear: you are asked. "
+        _b("answers.smart", "Smart permissions", "Before a box with Allow comes, the model gets a short question of its own: did you clearly say yes to exactly this? A clear order (\"delete temp.txt\") runs without the box. A wish, a question, \"not yet\" or anything unclear: you are asked. "
            "It also asks you when a switch here says Yes but the thing can not be undone and you did not order it. It never turns No, Off or Put on my list into a yes, never decides about money or security settings, and in timed work it says yes to nothing. New: not tried much yet.", False),
     ]),
     ("notice", "Messages", [

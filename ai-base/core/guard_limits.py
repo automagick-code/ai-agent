@@ -68,7 +68,7 @@ class Case:
         """For guard.clearly_allowed: a wish in words, not a call."""
         case = cls.__new__(cls)
         case.verb, case.must, case.orders = dict(VERB), {}, set()
-        case.stop = next((said for pattern, said in ((SECURITY, "it touches security settings"), (SECURITY_SAID, "it may touch security settings"), (MONEY, "it may cost money")) if pattern.search(request)), "")
+        case.stop = next((said for pattern, said in ((SECURITY, "it touches security settings"), (SECURITY_SAID, "it may touch security settings"), (MONEY, "it may cost money")) if pattern.search(request) and not (kind.startswith("web_") and (pattern is not MONEY or kind in ("web_pay", "web_delete")))), "")
         if kind not in guard_yes.KINDS:
             case.stop = f"the app does not know what {kind!r} is"
         else:
@@ -155,7 +155,7 @@ class Case:
         hit = [s for s in sentences(prose(said[at[-1]])) if q in flat(s) or flat(s) in q]
         if any(NOT_HIS.search(s) for s in hit):
             return "that sentence speaks about you, it may be copied from somewhere"
-        if any(no_order(s) for s in hit):
+        if any(no_order(re.sub(r"\bcancel\b", "end", s, flags=re.I) if "web_delete" in self.must else s) for s in hit):
             return "that sentence is a no or a question"
         if taken_back(said[at[-1]:], lambda s: s in hit, None):
             return "you took it back, or said not yet"

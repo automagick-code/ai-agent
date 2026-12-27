@@ -109,7 +109,7 @@ def clearly_allowed(request: str, chat_id: str, kind: str) -> tuple[str, str]:
     Off, nobody there, nothing clear, or anything wrong: "ask". The yes is for this one request; who asks keeps it no longer than the job."""
     access = _access.get(chat_id)
     if access is None or not on(access):
-        return "ask", "the switch \"Do not ask what I already allowed\" is off"
+        return "ask", "the switch \"Smart permissions\" is off"
     if _alone(chat_id):
         return "ask", "nobody is there"
     request = " ".join(str(request).split())

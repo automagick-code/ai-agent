@@ -1,14 +1,15 @@
 """Did he say yes in the chat already? allowed_by_words(request, chat) -> ("yes" or "ask", why). The security bot decides (core/guard.py); it hears only what he typed himself.
 
-Only for two things: working on a website in this chat, and signing in there with the login his browser keeps. Paying, sending, posting, accounts and terms are always asked in the box.
+For working on a website, for signing in there with the login his browser keeps, and for pressing a button that pays, sends, makes an account ... where he set "my words are enough" (click_rules.KINDS).
 "ask", an error, or the switch of the bot off: the normal box in the chat. What he took back on the page is asked in the box again, whatever he wrote before."""
 from __future__ import annotations
 
 import json
+import re
 import threading
 from pathlib import Path
 
-from . import guard
+from . import click_rules, guard
 
 _lock = threading.Lock()
 
@@ -51,6 +52,13 @@ def allowed_by_words(request: dict, chat: str, base) -> tuple[str, str]:
     """request: {"kind": "site", "host"} or {"kind": "login", "host"}. Takes seconds: approvals.wait() calls it on the side."""
     try:
         kind, host = request["kind"], request["host"]
+        if kind == "deed":
+            name, why = " ".join(re.sub(r"[^\w\s'&.,-]", " ", str(request.get("button") or "")).split())[:60], ""
+            for deed in request["deeds"]:             # each of them has to be in his words
+                answer, why = guard.clearly_allowed(f"{click_rules.KINDS[deed]} on https://{host} (the button says: {name})", chat, "web_" + deed)
+                if answer != "yes":
+                    return "ask", str(why)
+            return ("yes" if request["deeds"] else "ask"), str(why)
         if (host if kind == "site" else f"login {host}") in _back(base):
             return "ask", "you took this back on the tab Browser"
         text = f"work on the website https://{host}" if kind == "site" else f"log in at https://{host} as him" if kind == "login" else ""

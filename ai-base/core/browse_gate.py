@@ -1,19 +1,11 @@
 """May this step in his browser be done? Looks at the page itself, asks him where he must be asked, and remembers exactly what was asked.
 
-A yes counts for one press of one button as it stood there. Nothing here goes on "My list": a page does not wait. No setting makes these questions go away
-(paying, sending, posting, an account, terms, a check for humans). A new website and signing in: his words in the chat, the box, or his list under Tools > Browser."""
+A yes counts for one press of one button as it stood there. Nothing here goes on "My list": a page does not wait. What is asked for paying, sending, an account, terms ... he sets himself
+(click_rules.KINDS): the box, his words in the chat, or nothing. A new website and signing in: his words in the chat, the box, or his list under Tools > Browser."""
 from __future__ import annotations
 
-from . import agent_web, bridge, browse, browser_yes, click_rules, contacts, his_tab, job_pages, my_details, site_rules
+from . import bridge, browse, browser_yes, click_rules, contacts, his_tab, job_pages, my_details, site_rules
 from .policy import NotRun
-
-
-def _human(tab) -> bool:
-    if tab.human_ok and tab.human_ok == tab.document():
-        return False
-    seen = tab.run("wall") or {}
-    text = str(seen.get("text") or "")
-    return bool(seen.get("human")) or len(text) < 1500 and bool(agent_web.WALL.search(text))
 
 
 def gate(access, args: dict) -> dict | None:
@@ -29,7 +21,7 @@ def _gate(access, args: dict) -> dict | None:
         raise ValueError("op is one of: " + ", ".join(browse.OPS))
     if op in ("read", "back", "close"):
         return None
-    why, detail, key, human, deed, login, words, front = [], [], "", False, False, False, None, None      # deed: he is asked about this very button; words: what his words may allow
+    why, detail, key, deed, login, words, front = [], [], "", False, False, None, None      # deed: he is asked about this very button; words: what his words may allow
     if op in ("open", "here"):
         if op == "here":
             seen = bridge.call("front")
@@ -47,7 +39,7 @@ def _gate(access, args: dict) -> dict | None:
             words = {"kind": "site", "host": site_rules.entry(host)}
             why.append(f"work in your browser on {site_rules.entry(host)}. Your yes puts it on your list of websites")
             detail += [site_rules.odd(host)]
-        why += [] if own or op == "here" else click_rules.address(url)
+        why += [] if own or op == "here" else click_rules.left(click_rules.address(url), access.opt)
         detail.append(job_pages.shown(url)[:500])
         tab = None
     else:
@@ -55,7 +47,7 @@ def _gate(access, args: dict) -> dict | None:
         tab.passed = None
         host, d = browse.here(access, tab), tab.describe(n)
         own = host == browse.OWN
-        key, human = d["key"], not own and _human(tab)
+        key = d["key"]
         if op == "click" and d["kind"] in ("password box", "file box"):
             raise ValueError(his_tab.BAD["secret"] if d["kind"] == "password box" else "Files are not sent this way. The user does that by hand.")
         if op == "click" and not own:                 # its own page: it may try out every button
@@ -65,7 +57,9 @@ def _gate(access, args: dict) -> dict | None:
             if contacts.sends(access.chat_id, host, d, r):      # the very text he said yes to, to that contact
                 contacts.sent(access.chat_id)
                 r = []
-            deed = bool(r)
+            deed, r = bool(r), click_rules.left(r, access.opt)
+            if r and all(access.opt("browser." + click_rules.kind(x)) == "words" for x in r):
+                words = {"kind": "deed", "host": host, "deeds": list(dict.fromkeys(map(click_rules.kind, r))), "button": d["name"]}
             why += [f"press {d['name'][:120]!r} on {host}: {'; '.join(r)}"] if r else []
             if r:
                 detail += [f"{name}: {value}" for name, value in d["fields"] if value and value != "not ticked"] + ["Around it on the page: " + d["around"][:400]]
@@ -74,14 +68,11 @@ def _gate(access, args: dict) -> dict | None:
                 why.append(f"sign in on {host} with the login that stands in the form (your browser put it there; the model does not see the password). Your yes is kept on your list")
         elif op == "details":
             my_details.ready(access.base)
-    if human:
-        tab.show()
-        why.insert(0, "go on, but this page wants proof that you are a human. Do that yourself in the tab, then press Allow")
     if not why and "ask" in (access.modes["web"], access.opt("tool.browser")):
         why.append(f"work in your browser: {op}")
         detail.append(str(args.get("text") or args.get("number") or "")[:300])
     if tab:
-        tab.passed = (op, args.get("number"), key, deed, human, login)
+        tab.passed = (op, args.get("number"), key, deed, login)
     else:
         browse._opens[browse._key(access)] = (op, url, front)
     if not why:

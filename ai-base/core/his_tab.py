@@ -15,7 +15,7 @@ class Tab:
 
     def __init__(self, hosts, id_: int | None = None) -> None:
         self.hosts, self.id, self.his = hosts, id_, id_ is not None
-        self.held, self.said, self.passed, self.human_ok, self.wants = "", [], None, "", {}
+        self.held, self.said, self.passed, self.wall, self.wants = "", [], None, "", {}
         self._url = self._doc = self.declined = ""
         self.failed = False
 

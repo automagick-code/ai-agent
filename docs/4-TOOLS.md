@@ -11,7 +11,7 @@ Three layers, the strictest answer wins. The model can change none of it.
 - Out of the box: installing, admin, registry and power are "no", sending out goes on his list.
 - Every refusal says at once that nothing ran, and why.
 
-### The security bot (`core/guard*.py`; switch "Do not ask what I already allowed", OFF until it is tried with the real model)
+### The security bot (`core/guard*.py`; switch "Smart permissions", on since 12-26 18:47)
 Before the box with Allow comes, the model gets a short question in a chat of its own, the way the planner asks (no slot named; with only one slot it is not asked). It sees the messages the user typed and the request, marked as data; beside a short "yes" also what the model had asked just before, marked as not his. A clear order: it runs, and a line in the chat says which words counted. Anything else: the box, with the reason in it.
 - It is heard only where the rules say "ask", and where they say yes to a command that cannot be undone (send, git throw away, install, admin, registry, power, a delete without a copy): there it can make a question of it. "No", off and "my list" never reach it.
 - The code decides before and after the model (`guard_limits.py`). Never without him: admin, registry, power, security settings, money, typing passwords or keys, code straight from the web, hidden or very long commands, a script that deletes or sends. Deleting, installing, sending, git throw away, reading key files: only when one of his last 6 messages plainly orders it and names every single thing. An order to send or throw away counts once.

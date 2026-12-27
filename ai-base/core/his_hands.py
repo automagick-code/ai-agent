@@ -48,10 +48,6 @@ class Guard:
                         "rect": [round(left + x * size), round(top + y * size), round(left + (x + w) * size), round(top + (y + h) * size)]})
         return out
 
-    def _human(self) -> None:
-        if not self.own and browse_gate._human(self.tab):
-            raise NotRun(browse.STOPPED)
-
     def _button(self, d: dict) -> None:
         if self.own:
             return
@@ -61,7 +57,7 @@ class Guard:
             raise NotRun("Files are not sent this way. The user does that by hand.")
         if d.get("login") and d["kind"] in ("button", "link") and not site_rules.may_sign_in(self.access.base, self.access.chat_id, self.host):
             raise NotRun(ASK.format("Signing in needs his yes."))
-        if (why := click_rules.reasons(d)):
+        if (why := click_rules.left(click_rules.reasons(d), self.access.opt)):
             raise NotRun(ASK.format(f"This one needs his yes: {'; '.join(why)}."))
 
     def press(self, x: int, y: int) -> None:
@@ -70,7 +66,6 @@ class Guard:
         a, b, size = (x - left) / one, (y - top) / one, self.tab.run("inner")
         if not (0 <= a < size[0] and 0 <= b < size[1]):
             raise NotRun("That is outside of the page itself. Tabs, menus and the address bar of this browser are not used: another address goes with the tool browser, op open.")
-        self._human()
         d = self.tab.run("at", a, b)
         if d == "frame" and not self.own:
             raise NotRun("There is a frame of another website. It is not used.")
@@ -105,7 +100,6 @@ class Guard:
 
     def write(self, text: str) -> None:
         """Before letters are typed."""
-        self._human()
         d = self._focus()
         self._writes(d)
         if not self.own and (not d or d["kind"] not in ("textbox", "list")):
@@ -115,7 +109,6 @@ class Guard:
 
     def key(self, names: list[str]) -> None:
         """Before one combination of keys."""
-        self._human()
         rest, ctrl = [n for n in names if n not in ("shift", "ctrl", "control")], {"ctrl", "control"} & set(names)
         letter = not ctrl and len(rest) == 1 and len(rest[0]) == 1
         if not letter and any(n not in (WITH_CTRL if ctrl else MOVES) for n in rest):

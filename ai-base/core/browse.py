@@ -13,7 +13,7 @@ OPS = ("open", "here", "read", "click", "fill", "details", "back", "close")
 PART = 9000                                           # characters of a page in one answer
 OWN = "a page of this job"                            # stands for the website's name
 OFF = "Working in the browser is switched off. Say what you need it for and that the user can switch it on under Tools > Browser. Reading (web_fetch, also with the path of a page you made yourself) and searching (web_search) work without it."
-STOPPED = "STOP: this page wants proof that a human is there. You never solve that and never look for a way around it. Leave this page as it is and ask the user to do it in that tab. When you go on here, he gets a card for it."
+WALL = "This page also asks whether a human is there. Go on with everything else. Only when it keeps you from going on: ask the user to press it in that tab (it is marked for him), then read the page again."
 _tabs: dict[tuple, his_tab.Tab] = {}
 _opens: dict[tuple, tuple] = {}                       # chat -> the step that was looked at last
 
@@ -114,10 +114,8 @@ def _run(access, args: dict) -> str:
     if not passed or passed[:2] != (op, args.get("number")):
         raise NotRun("This was not looked at first. Send it again.")
     host = here(access, tab)
-    if passed[4]:
-        tab.human_ok = tab.document()                 # he said it is done; a new page is looked at again
     if op == "click":
-        if passed[5]:                                 # his yes to signing in with the login his browser keeps
+        if passed[4]:                                 # his yes to signing in with the login his browser keeps
             browser_yes.given(access.base, "login " + host)
             site_rules.allow(access.base, access.chat_id, "login " + host)
         tab.wants.pop(passed[2], None)
@@ -146,9 +144,11 @@ def _page(access, tab, part=None) -> str:
     got = tab.read()
     text = str(got.get("text") or "")
     wall = got.get("human") or len(text) < 1500 and agent_web.WALL.search(text)
-    if wall and host != OWN and tab.human_ok != tab.document():
-        out.append(STOPPED)
-        tab.show()
+    if wall and host != OWN:
+        out.append(WALL)
+        if tab.wall != tab.document():                # once for each page
+            tab.wall = tab.document()
+            tab.show()
     if got.get("boxes") and host != OWN:
         out.append("There is a password box. The user's browser fills in the login it keeps for this website; then press the button that signs in (the user is asked). Is it empty: ask him to sign in there himself, then go on. Never ask for a password in the chat.")
     parts = max(1, -(-len(text) // PART))

@@ -108,7 +108,7 @@ function smartBox() {
   const s = data.groups.flatMap((g) => g.items).find((x) => x.id === SMART), log = data.guard || [];
   const one = (x) => h("div", { class: "perm-row" }, h("div", { class: "perm-text small" }, h("b", {}, x.go ? "Ran without asking you" : "You were asked"), h("span", { class: "muted" }, `  ${new Date(x.time * 1000).toLocaleString()} · decided by ${x.by}`),
     h("div", {}, `${x.name}: ${x.what}`), x.quote ? h("div", {}, `Your words: "${x.quote}"`) : "", h("div", { class: "muted" }, "Why: " + x.why)));
-  return h("div", { class: "perm-card" }, row(s.label, s.help, control(s)), log.length ? h("details", {}, h("summary", {}, `What it decided (${log.length})`), log.map(one)) : "");
+  return h("div", { class: "perm-card" }, row(h("span", { title: s.help }, s.label, h("span", { class: "muted", style: "cursor:help" }, "  ⓘ")), "What you clearly said yes to in the chat runs without a box.", control(s)), log.length ? h("details", {}, h("summary", {}, `What it decided (${log.length})`), log.map(one)) : "");
 }
 function tryBox() {
   const text = h("input", { class: "try-text", placeholder: "Try it: type a command or a full path. Nothing is run.", "aria-label": "Try a command or path" }), out = h("div", { class: "small" });

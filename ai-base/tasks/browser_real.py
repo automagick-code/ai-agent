@@ -143,6 +143,23 @@ def main() -> int:
             check("the page he has in front", "second page" in s, s)
             _c, s = do("close")
             check("his tab stays", "stays open" in s and not mine.is_closed(), s)
+            # a website that wants to get at the extension or the app: it even knows the key and the extension's number
+            port, id_ = srv.server_address[1], ctx.service_workers[0].url.split("/")[2]
+            through, real = [], bridge.poll
+            bridge.poll = lambda base, browser, version, **k: through.append(browser) or ({"id": "x", "do": "front"} if browser == "EVIL" else real(base, browser, version, **k))
+            got = mine.evaluate("""async ([port, id, key]) => {
+                  const out = {}, tryit = async (name, work) => { try { out[name] = String(await work()); } catch (e) { out[name] = "no: " + e.message; } };
+                  const ask = (h, more = {}) => fetch(`http://127.0.0.1:${port}/ext/poll`, { method: "POST", headers: h, body: '{"browser":"EVIL"}', signal: AbortSignal.timeout(3000), ...more }).then(async (r) => r.status + " " + await r.text());
+                  await tryit("order", () => ask({ "Content-Type": "application/json", "X-Ext-Key": key }));
+                  await tryit("blind", () => ask({ "Content-Type": "text/plain" }, { mode: "no-cors" }).then((t) => t === "0 " ? "nothing seen" : t));
+                  await tryit("app", () => fetch(`http://127.0.0.1:${port}/api/settings`, { signal: AbortSignal.timeout(3000) }).then((r) => r.text()));
+                  await tryit("keyfile", () => fetch(`chrome-extension://${id}/key.js`).then((r) => r.text()));
+                  await tryit("message", () => new Promise((yes, no) => { if (!globalThis.chrome?.runtime?.sendMessage) no(new Error("there is no door")); else chrome.runtime.sendMessage(id, { do: "open" }, (a) => a ? yes(a) : no(new Error("no answer"))); }));
+                  await tryit("inside", () => { if (globalThis.__own) return "found"; throw new Error("not there"); });
+                  return out; }""", [port, id_, bridge.key(base)])
+            bridge.poll = real
+            check("a website gets no order, no key, no answer", all(v.startswith("no: ") or v == "nothing seen" for v in got.values()) and "EVIL" not in through, (got, through))
+            print("     what the website got:", got)
             ctx.close()
         srv.shutdown()
     print("all good" if not bad else f"{len(bad)} BAD")

@@ -1,5 +1,5 @@
-"""What does this button do? The app reads its words and what stands around it. Paying, sending, posting, making or deleting an account and accepting terms
-always need his yes, whatever the settings say. When the app can not tell, it asks too: one question too many is better than one too few."""
+"""What does this button do? The app reads its words and what stands around it. Paying, sending, posting, an account, terms, deleting: for each of them HE sets
+what is enough (Tools > Browser, settings browser.pay ... browser.confirm): a box, his words in the chat, or nothing (his word, 12-26 18:47). When the app can not tell what a button does it counts as "confirm"."""
 from __future__ import annotations
 
 import re
@@ -22,6 +22,19 @@ HEAVY = [
     ("this deletes something", _r(r"delete|remove|erase|destroy|wipe|clear (?:all|history)|unsubscribe|cancel (?:my |your |the )?(?:order|subscription|membership|plan|booking)|löschen|entfernen|abbestellen|kündigen|supprimer|effacer|désabonner|résilier|eliminar|borrar|quitar|elimina|rimuovi|cancella|excluir|remover|apagar|verwijder\w*|opzeggen")),
     ("this gives a permission or confirms something", _r(r"confirm|authori[sz]e|allow|grant|approve|connect|link account|bestätigen|erlauben|genehmigen|verbinden|confirmer|autoriser|approuver|confirmar|autorizar|permitir|conferma|autorizza|consenti|bevestig\w*|toestaan")),
 ]
+KINDS = {"pay": "pay, buy or order something", "account": "make or close an account", "terms": "accept terms", "post": "send or post something", "delete": "delete or cancel something", "confirm": "confirm something, or press a button the app can not read"}
+_KIND = [("cost money", "pay"), ("an account", "account"), ("accepts terms", "terms"), ("sends or", "post"), ("deletes", "delete")]
+
+
+def kind(reason: str) -> str:
+    return next((k for words, k in _KIND if words in reason), "confirm")
+
+
+def left(found: list[str], opt) -> list[str]:
+    """What still needs a yes after his settings."""
+    return [r for r in found if opt("browser." + kind(r)) != "yes"]
+
+
 REFUSE = _r(r"(?:reject|decline|refuse|deny|disagree|do not (?:accept|agree|allow)|don'?t (?:accept|agree|allow)|ablehnen|nicht zustimmen|refuser|rechazar|rifiuta|recusar|weigeren|(?:only |nur )?(?:necessary|essential|notwendige|erforderliche)).{0,40}")
 LOGIN = _r(r"log ?in|sign in|log on|anmelden|einloggen|connexion|se connecter|iniciar sesión|entrar|accedi|inloggen")
 STEP_OUT = re.compile(r"\W*(?:cancel|close|back|go back|previous|not now|no thanks|skip|later|abbrechen|schließen|zurück|später|überspringen|annuler|fermer|retour|cancelar|cerrar|atrás|annulla|chiudi|indietro|fechar|voltar|annuleren|sluiten|terug|x|×)\W*", re.I)
@@ -43,9 +56,9 @@ def address(url: str) -> list[str]:
 
 
 def forbidden(d: dict) -> str:
-    """Never, not even with his yes on a card."""
+    """Not pressed at all."""
     if HUMAN.search(d["name"]):
-        return "This checks whether a human is there. Only the user does that, by hand, in that tab. Stop here and ask him."
+        return "This box asks whether a human is there. The user presses it himself in that tab: ask him, and go on with whatever else can be done."
     if REVEAL.search(d["name"]):
         return "Passwords are not made visible, and you do not need to see them."
     if d["kind"] == "link" and not re.match(r"https?:", d.get("href") or "", re.I) and re.match(r"(?!javascript:|#|$)[a-z][a-z0-9+.-]*:", d.get("href") or "", re.I):

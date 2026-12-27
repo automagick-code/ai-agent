@@ -257,14 +257,38 @@ class Permission(Folder):
         card = agent_tools.gate(access, "browser", {"op": "click", "number": 1})
         self.assertIn("cost money", card["summary"])
         self.assertIn("Name: Ann", card["detail"])
-        self.assertFalse({"guard", "hold"} & set(card))                    # neither the bot nor "My list" answers this one
+        self.assertFalse({"guard", "hold"} & set(card))                    # paying: as long as he does not set it otherwise, neither the bot nor "My list" answers
+
+    def test_he_sets_what_is_enough(self):
+        """His word, 12-26 18:47: sending, an account, terms: his words in the chat can be enough, or nothing at all."""
+        go = lambda access: agent_tools.gate(access, "browser", {"op": "click", "number": 1})      # noqa: E731
+        self.tab(dict(button("Send"), key="k", fields=[], seen=True, off=False))
+        access = self.access(**{"browser.on": True, "answers.smart": True})
+        answer = {"quote": "send bob the message", "says": "order", "same": True, "reason": "You said so.", "decision": "go"}
+        with mock.patch.object(guard, "_model", lambda s, q: answer):
+            for text, want in (("send bob the message on good.test", True), ("what would you send bob?", False), ("send bob the message. no wait, not yet", False), ("read the page", False)):
+                guard.heard("c1", [{"role": "user", "content": text}], access)
+                card = go(access)
+                self.assertIn("sends or posts", card["summary"])
+                self.assertIs(card["guard"]()[0], want, text)
+        self.assertNotIn("guard", go(self.access(**{"browser.on": True, "browser.post": "ask"})))
+        self.assertIsNone(go(self.access(**{"browser.on": True, "browser.post": "yes"})))
+        self.tab(dict(button("Buy now"), key="k", fields=[], seen=True, off=False))
+        self.assertIn("cost money", go(self.access(**{"browser.on": True, "browser.post": "yes"}))["summary"])
+        self.assertIsNone(go(self.access(**{"browser.on": True, "browser.pay": "yes"})))
+
+    def test_a_check_for_humans_does_not_stop_the_page(self):
+        access = self.access(**{"browser.on": True})
+        tab = self.tab(dict(button("Next"), key="k", fields=[]))
+        tab.run = lambda op, *a: {"human": "a check for humans", "text": "verify you are human"}
+        self.assertIsNone(agent_tools.gate(access, "browser", {"op": "click", "number": 1}))
 
     def test_signing_in_needs_a_yes_once(self):
         access = self.access(**{"browser.on": True})
         self.tab(dict(button("Log in", secrets=1, submits=True, method="post"), key="k", fields=[], login=True))
         go = lambda: agent_tools.gate(access, "browser", {"op": "click", "number": 1})      # noqa: E731
         self.assertIn("sign in on good.test", go()["summary"])
-        self.assertTrue(browse._tabs[(str(self.base), "c1")].passed[5])
+        self.assertTrue(browse._tabs[(str(self.base), "c1")].passed[4])
         site_rules.allow(self.base, "c1", "login good.test")
         self.assertIsNone(go())
         site_rules.rule(self.base, "good.test", "use")
@@ -365,7 +389,7 @@ class Page(Folder):
 
     def test_every_question_group_has_its_switch(self):
         group = next(g for g in options.page({})["groups"] if g["id"] == "browser")
-        self.assertEqual([(s["id"], s["value"]) for s in group["items"]], [("browser.on", False)])
+        self.assertEqual([(s["id"], s["value"]) for s in group["items"]][:3], [("browser.on", False), ("browser.pay", "ask"), ("browser.post", "words")])
         self.assertTrue(policy.ACT)
 
 
