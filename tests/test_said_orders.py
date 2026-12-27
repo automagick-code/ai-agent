@@ -1,8 +1,9 @@
 """Orders by voice (core/said_orders.py) and what the page gets back (web/api_voice.py)."""
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
-from core import options, said_aloud
+from core import options, said_aloud, talking
 from core.said_orders import ends_with_send, join, order, woke
 from web import api_voice
 
@@ -74,6 +75,33 @@ class Page(unittest.TestCase):
         for raw, want in (("I was. Just thinking. About the USB stick.", "I was just thinking about the USB stick"), ("make a little. A little list thing", "make a little list thing"), ("it costs 2.50, or more", "it costs 2.50 or more"), ("Is that right?", "Is that right?")):
             self.assertEqual(said_aloud.write(raw, "", True, True), want)
         self.assertEqual(join("One.", "Two", True), "One. Two")
+
+
+class Talk(unittest.TestCase):
+    """Back and forth: he talks into its answer, and it answers short."""
+
+    def test_its_own_voice_is_no_word_of_his(self):
+        reads = "The tests pass now. I will make the page next, with three buttons on it."
+        for raw, own in (("the tests pass now I will", True), ("make the page next with the buttons", True), ("three buttons", True), ("no make it with four colors please", False), ("wait what about the login screen", False), ("stop", True)):
+            self.assertIs(talking.echo(raw, reads), own, raw)
+
+    def test_the_route(self):
+        app = App()
+        app.base = None
+        sound = {"sound": "", "box": "", "last": "", "spoken": "The tests pass now."}
+        for raw, box, into in (("The tests pass now.", "", False), ("Please look at the other file.", "Please look at the other file", True), ("Stop.", "", False)):
+            with mock.patch.object(api_voice.voice, "hear", return_value=raw):
+                got = api_voice.hear(app, {"body": sound})
+            self.assertEqual((got["box"], got["into"], got["raw"]), (box, into, raw))
+        app.now["agent"]["voice.barge"] = False
+        with mock.patch.object(api_voice.voice, "hear", return_value="Please look at the other file."):
+            self.assertEqual(api_voice.hear(app, {"body": sound})["do"], "asleep")
+
+    def test_only_a_talk_gets_the_note(self):
+        talking.heard("c", True)
+        self.assertIn("read aloud", talking.under("c"))
+        talking.heard("c", False)
+        self.assertEqual((talking.under("c"), talking.under("other")), ("", ""))
 
 
 if __name__ == "__main__":

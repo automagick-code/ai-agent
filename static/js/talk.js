@@ -5,11 +5,10 @@ import { encode } from "./wav.js";
 import { Pieces, open } from "./listen.js";
 import * as aloud from "./aloud.js";
 
-let end = null, state = "off", line = Promise.resolve(), waiting = 0, last = "", host = null, wake = "hey agent", idle = 0, beat = null;
-const LONG = 5 * 60;                                   // seconds without a word: it goes to sleep by itself
+let end = null, state = "off", line = Promise.resolve(), waiting = 0, last = "", host = null, wake = "hey agent", idle = 0, beat = null, talks = false, told = 0, set = { turn: 0, far: 2, awake: 10 };
 const TEXT = { asleep: () => `Asleep. Say "${wake}".`, awake: () => "Listening. Say \"send it\" when you are done, \"go to sleep\" to end." };
 
-/** page: { box(): text, set(text), send(), answer(): last answer, allow(yes): boolean, tell(text) } */
+/** page: { box(): text, set(text), send(), answer(): last answer, allow(yes): boolean, tell(text), busy(), far(): how far the work is } */
 export function init(page) {
   host = page;
   $("talkBtn").onclick = () => (state === "off" ? start() : stop());
@@ -18,6 +17,7 @@ export function init(page) {
 export const on = () => state !== "off";
 
 function paint(level = 0, speaking = false) {
+  if (typeof speaking === "boolean") { if (speaking && !aloud.speaking()) idle = Date.now(); talks = speaking; }
   const b = $("talkBtn"), text = { off: "Talk without the mouse", asleep: `Waiting for "${wake}". Click to switch off`, awake: "Listening to you. Click to switch off" }[state];
   b.className = `mic talk ${state}`;
   b.title = text; b.setAttribute("aria-label", text); b.setAttribute("aria-pressed", String(state !== "off"));
@@ -40,26 +40,36 @@ async function start() {
   try {
     const v = await api("/api/voice");
     if (!v.ready) return host.setup(v);
-    wake = v.wake || "hey agent";
+    wake = v.wake || "hey agent"; set = { turn: v.turn, far: v.far, awake: v.awake }; told = Date.now();
     const pause = Number(localStorage.getItem("voicePause")) || 1.1;
     end = await open(host.microphone(), new Pieces(heard, (l, s) => paint(l, s), pause));
     last = "";
     go("awake");
     tone(true);
-    beat = setInterval(() => { if (state === "awake" && !aloud.speaking() && !host.busy() && Date.now() - idle > LONG * 1000) { go("asleep"); tone(false); } }, 5000);
+    beat = setInterval(look, 1000);
   } catch (e) { host.tell(e.name === "NotAllowedError" ? "The microphone is blocked. Allow it for this window: the small icon left of the address." : e.message); }
+}
+
+/** Once a second: is it its turn, is there something to say about long work, has he gone away? */
+function look() {
+  const still = (Date.now() - idle) / 1000, box = host.box().trim();
+  if (!host.busy() || aloud.speaking()) told = Date.now();
+  if (talks || waiting || aloud.speaking()) return;
+  if (state === "awake" && box && set.turn && still > set.turn) { idle = Date.now(); last = ""; return void host.send(); }
+  if (set.far && !box && Date.now() - told > set.far * 60000) { told = Date.now(); return void aloud.read(`Still working. ${host.far()}`); }
+  if (state === "awake" && set.awake && !box && !host.busy() && still > set.awake * 60) { go("asleep"); tone(false); }
 }
 
 export function stop() { end?.(); end = null; clearInterval(beat); aloud.stop(); state = "off"; paint(); host.tell(""); }
 
 /** A piece between two pauses. They are written down one after the other, in the order he said them. */
 function heard(samples) {
-  const during = aloud.speaking(), asleep = state === "asleep";
+  const during = aloud.speaking(), spoken = aloud.spoken(), asleep = state === "asleep";
   if (asleep && samples.length > 16000 * 12) return;                         // a talk in the room, no call
   waiting += 1;
   if (!asleep) host.tell("Writing down what you said");
   line = line.then(async () => {
-    try { const box = host.box(); if (end) await use(await api("/api/voice", { sound: encode(samples), box, last, asleep: asleep || during }), asleep, during, box); } catch (e) { host.tell(e.message); }
+    try { const box = host.box(); if (end) await use(await api("/api/voice", { sound: encode(samples), box, last, asleep, spoken }), asleep, during, box); } catch (e) { host.tell(e.message); }
     waiting -= 1;
     if (!waiting && state === "awake" && !aloud.speaking()) setTimeout(() => { if (!waiting && state === "awake") host.tell(TEXT.awake()); }, 1500);
   });
@@ -71,6 +81,7 @@ export async function use(r, asleep, during, before) {
     if (during && /^\W*(?:stop|stop (?:talking|reading)|be quiet|quiet|enough|shut up)\W*$/i.test(r.raw || "")) aloud.stop();
     return;
   }
+  if (r.into) aloud.stop();
   if (r.woke) { aloud.stop(); if (asleep) { go("awake"); tone(true); } }
   idle = Date.now();
   last = r.last;
@@ -87,12 +98,12 @@ export async function use(r, asleep, during, before) {
 }
 
 /** A reply has ended, or it waits for his Allow. */
-export function answered(text) { if (on() || aloud.settings().on) aloud.read(text); }
+export function answered(text, asks = false) { if (on()) { idle = Date.now(); aloud.read(asks ? `${text}. Say: allow it, or: deny it.` : aloud.short(text)); } else if (aloud.settings().on) aloud.read(text); }
 
 /** The part of the window "Speaking and listening". */
 export function panel() {
   const shown = h("b", {}, localStorage.getItem("voicePause") || "1.1");
-  return h("div", {}, h("p", { class: "small" }, "The headphones beside the microphone: talk without the mouse. It writes down what you say, piece by piece, and you see it in the box. Say \"send it\" to send. It reads the answer aloud. \"Go to sleep\" ends it, the wake words bring it back."),
+  return h("div", {}, h("p", { class: "small" }, "The headphones beside the microphone: talk without the mouse. It writes down what you say, piece by piece, and you see it in the box. Say \"send it\" to send. It answers aloud, in a few sentences; \"read it to me\" reads all of it. You can talk into its answer. \"Go to sleep\" ends it, the wake words bring it back."),
     h("label", { class: "row small" }, h("span", {}, "A pause of so many seconds ends a piece"), h("input", { type: "range", min: .6, max: 4, step: .1, value: shown.textContent, oninput: (e) => { shown.textContent = e.target.value; try { localStorage.setItem("voicePause", e.target.value); } catch { /* usual */ } } }), shown),
-    h("p", { class: "muted small" }, "A pause never sends anything. While it waits for the wake words only short pieces are written down, compared, and forgotten at once."));
+    h("p", { class: "muted small" }, "However long you think, a pause sends nothing, unless you set that below. While it waits for the wake words only short pieces are written down, compared, and forgotten at once."));
 }

@@ -5,14 +5,15 @@ import base64
 import binascii
 import threading
 
-from core import options, said_aloud, said_orders, voice
+from core import options, said_aloud, said_orders, talking, voice
 
 _state = {"running": False, "text": "", "error": "", "stop": False}
 _lock, _one = threading.Lock(), threading.Lock()
 
 
 def status(app, req):
-    return {**voice.status(app.base), **{k: _state[k] for k in ("running", "text", "error")}, "send": bool(options.Options(app.settings.load())("voice.send")), "wake": str(options.Options(app.settings.load())("voice.wake") or "")}
+    return {**voice.status(app.base), **{k: _state[k] for k in ("running", "text", "error")}, "send": bool(options.Options(app.settings.load())("voice.send")), "wake": str(options.Options(app.settings.load())("voice.wake") or ""),
+            **{k: options.Options(app.settings.load())(f"voice.{k}") for k in ("turn", "far", "awake")}}
 
 
 def get(app, req):
@@ -40,7 +41,7 @@ def get(app, req):
 
 
 def hear(app, req):
-    """{sound, box, last, asleep}. box: what stands in the message box, last: what the last dictation put there. asleep: only the wake words count.
+    """{sound, box, last, asleep, spoken}. spoken: what it is reading aloud right now. box: what stands in the message box, last: what the last dictation put there. asleep: only the wake words count.
     -> {text, raw, box, do, said, last}: the box as it is now, what the page still has to do (core/said_orders.py), what he is told."""
     b = req["body"]
     try:
@@ -51,7 +52,10 @@ def hear(app, req):
     names, box = str(opt("voice.names") or ""), str(b.get("box") or "")
     with _one:
         raw = voice.hear(app.base, sound, str(opt("voice.file") or "") or str(opt("voice.model")), names)
-    return told(app, opt, raw, names, box, str(b.get("last") or ""), b.get("asleep") is True)
+    asleep, spoken = b.get("asleep") is True, str(b.get("spoken") or "")
+    into = bool(spoken) and not asleep and opt("voice.barge") is True and not talking.echo(raw, spoken)      # he talks into its answer
+    got = told(app, opt, raw, names, box, str(b.get("last") or ""), asleep or bool(spoken) and not into)
+    return {**got, "raw": raw, "into": into} if spoken and not asleep else got
 
 
 def told(app, opt, raw: str, names: str, box: str, last: str, asleep: bool) -> dict:

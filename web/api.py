@@ -13,7 +13,7 @@ from typing import Any, Iterator
 
 from core import catalog, chat as chat_mod, engine, fitreport, prompts
 from core.command import build_args, preview
-from core import shared_model
+from core import options, shared_model, talking
 from core.launch import plan
 from core.resolve import resolve, clean
 
@@ -116,6 +116,7 @@ def chat(app, req):
     messages = chat_mod.validate_messages(req["body"].get("messages"))
     messages = [m for m in messages if m["role"] != "system"]
     max_tokens = None
+    talking.heard(str(req["body"].get("chat", ""))[:40], req["body"].get("spoken") is True and options.Options(app.settings.load())("voice.short") is True)
     try:
         port = api_chat.ensure_proxy(app)
     except ApiError:

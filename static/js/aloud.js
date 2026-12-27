@@ -2,7 +2,7 @@
 import { h } from "./api.js";
 
 const KEY = "voiceOut", USUAL = { on: false, voice: "", rate: 1, pitch: 1, volume: 1 };
-let set = USUAL, queue = [], now = null, told = () => {};
+let set = USUAL, queue = [], now = null, told = () => {}, just = [];
 try { set = { ...USUAL, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { /* the usual ones */ }
 
 export const can = () => "speechSynthesis" in window;
@@ -25,6 +25,17 @@ export function plain(text) {
 /** Sentence by sentence, so it can be stopped at once and long texts do not break off. */
 export const sentences = (text) => plain(text).split(/(?<=[.!?:])\s+|\n+/).flatMap((s) => (s.length > 260 ? s.match(/.{1,240}(?:[,;]\s|\s|$)/g) || [s] : [s])).map((s) => s.trim()).filter((s) => /[\p{L}\d]/u.test(s));
 
+/** The last sentences it read or is reading: what the microphone may have heard of them. */
+export const spoken = () => (speaking() ? just.join(" ") : "");
+
+/** An answer in a talk: what stands above a line of ---, else its first sentences. The rest he sees. */
+export function short(text) {
+  const parts = String(text).split(/^\s*-{3,}\s*$/m), first = parts[0].trim() ? parts[0] : String(text), all = sentences(first);
+  let n = 0, size = 0;
+  while (n < all.length && (n < 1 || n < 4 && size + all[n].length < 420)) size += all[n++].length;
+  return all.slice(0, n).join("\n") + (n < all.length || parts.slice(1).join("").trim() ? "\nThe rest is on the screen." : "");
+}
+
 export function stop() { queue = []; now = null; if (can()) speechSynthesis.cancel(); told(); }
 
 export function read(text) {
@@ -38,6 +49,7 @@ export function read(text) {
 function next() {
   const text = queue.shift();
   if (!text) { now = null; return told(); }
+  just = [...just, text].slice(-3);
   const u = now = new SpeechSynthesisUtterance(text), v = voices().find((x) => x.name === set.voice) || voices().find((x) => /^en/i.test(x.lang)) || voices()[0];
   if (v) { u.voice = v; u.lang = v.lang; }
   Object.assign(u, { rate: set.rate, pitch: set.pitch, volume: set.volume });

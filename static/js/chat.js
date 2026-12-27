@@ -9,7 +9,7 @@ import * as plan from "./plan_panel.js";
 import * as project from "./project_pick.js";
 import * as roadmap from "./roadmap.js";
 import * as voice from "./voice.js";
-import { answered } from "./talk.js";
+import { answered, on as talks } from "./talk.js";
 import { leaves } from "./chat_delete.js";
 import { chatSearch } from "./chat_search.js";
 
@@ -44,7 +44,7 @@ export async function init(showView) {
   stick = follow($("messages"));
   plan.speaks(say);
   voice.init({
-    box: () => $("input").value, answer: () => active()?.messages.findLast((m) => m.role !== "user" && m.done && m.content)?.content || "", busy: () => Boolean(run()),
+    box: () => $("input").value, answer: () => active()?.messages.findLast((m) => m.role !== "user" && m.done && m.content)?.content || "", busy: () => Boolean(run()), far: () => plan.far() || run()?.doing || "",
     set: (text) => { $("input").value = text; $("input").dispatchEvent(new Event("input")); $("input").focus(); },
     send: () => { if (ready) $("composer").requestSubmit(); }, tell: (text) => { $("talkHint").textContent = text; },
     allow: (yes) => { const b = [...document.querySelectorAll("#messages .ask-card")].at(-1)?.querySelectorAll("button")[yes ? 0 : 1]; b?.click(); return Boolean(b); },
@@ -360,7 +360,7 @@ async function send(chat = null, given = "") {
   let last = "Done";
   const started = Date.now();
   try {
-    for await (const ev of sse("/api/chat", { messages: history, chat: c.id }, r.abort.signal)) {
+    for await (const ev of sse("/api/chat", { messages: history, chat: c.id, spoken: talks() }, r.abort.signal)) {
       if (ev.type === "ping") continue;
       if (ev.type === "status") { does(r, ev.text); continue; }
       if (ev.type === "usage") { if (active() === c) showUsage(ev); if (ev.tps) reply.tps = ev.tps; continue; }
@@ -369,7 +369,7 @@ async function send(chat = null, given = "") {
       else if (ev.type === "finish" && ev.reason === "length") reply.error = "Stopped: the context is full. Type continue.";
       else if (ev.type === "error") reply.error = ev.message;
       else take(reply, ev);
-      if (ev.type === "approve") { does(r, "Waiting for you: press Allow or Deny"); notice("It needs your yes", ev.summary); answered(`It needs your yes. ${ev.summary}`); }
+      if (ev.type === "approve") { does(r, "Waiting for you: press Allow or Deny"); notice("It needs your yes", ev.summary); answered(`It needs your yes. ${ev.summary}`, true); }
       else if (ev.type === "reasoning") does(r, "Thinking");
       else if (ev.type === "content") does(r, "Writing the reply");
       else if (ev.type === "tool") does(r, `Finished ${ev.name}`);

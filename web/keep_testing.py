@@ -9,6 +9,7 @@ from pathlib import Path
 
 from core.store import JsonStore
 
+GONE = re.compile(r"BROKE: (?:Connection\w*Error|RemoteDisconnected|URLError|IncompleteRead)")      # the model was taken away under it: his copy was closed (12-26 21:19), no fault of the test
 QUIET = 300                                           # seconds after his last use of the model
 TIMED = {"stack": 40, "chat": 20}                     # minutes, at most
 _last = {"his": 0.0, "mine": None, "parked": False, "load": 0.0}                    # when he used it last; the test that this file started: (part, name, folder)
@@ -59,7 +60,7 @@ def _write_down(app) -> None:
     m = re.search(rf"(?m)^## {re.escape(name)}[^:\n]*: (\d+) of (\d+) right; ([^,\n]+)", text)
     wrong = re.search(r"(?m)^not right: (.+)$", text)
     said = f"{m[1]} of {m[2]} | {m[3]}" if m else "- | broken off, no result"
-    if _last["parked"] or not text:
+    if _last["parked"] or not text or GONE.search(text):
         _last["parked"] = False
         there = any(Path(folder).glob("*_kept"))
         _store(app).update(again=[part, name, Path(folder).name if there else ""])

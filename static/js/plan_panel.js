@@ -22,6 +22,12 @@ export function show(id, working) {
   read();
 }
 
+/** In words, for reading aloud: how far the plan of this chat is. */
+export function far() {
+  const now = plan?.items.find((i) => i.now) || plan?.items.find((i) => i.path);
+  return plan && plan.total > 1 ? `${plan.done} of ${plan.total} steps are done.${now ? ` Now: ${title(now)}.` : ""}` : "";
+}
+
 const onScreen = () => !document.hidden && !$("view-chat").classList.contains("hidden");
 
 async function read() {

@@ -50,6 +50,15 @@ class Keep(unittest.TestCase):
         self.assertIn("started", keep_testing.step(self.app))
         self.assertIn("goes on later", keep_testing.view(self.app)["last"][0][3])
 
+    def test_his_copy_was_closed_in_the_middle(self):
+        keep_testing.switch(self.app, True)
+        keep_testing.step(self.app)
+        (self.app.base / "r1" / "summary.md").write_text(f"## {self.began[0]}: 1 of 2 right; BROKE: ConnectionResetError: [WinError 10054] closed, 20 s")
+        api_bench._state["running"] = False
+        keep_testing.step(self.app)
+        self.assertIn("goes on later", keep_testing.view(self.app)["last"][0][3])
+        self.assertEqual(self.began[1], self.began[0])
+
     def test_it_gives_way_to_him(self):
         keep_testing.switch(self.app, True)
         keep_testing.step(self.app)
