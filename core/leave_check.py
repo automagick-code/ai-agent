@@ -20,12 +20,12 @@ def rules(opt) -> list[str]:
     return [r.strip() for r in str(opt("send.rules") or "").splitlines() if r.strip()][:40]
 
 
-def _model(system: str, text: str) -> dict:
+def _model(system: str, text: str, lines: list[str]) -> dict:
     from . import hands, live, planner
     if not hands.port_of[0]:
         raise ValueError("no model is loaded")
     end, thread = time.monotonic() + SECONDS, threading.current_thread()
-    got = planner.ask(hands.port_of[0], system, text, SHAPE, THINK, stop=lambda: time.monotonic() > end or bool(getattr(thread, "gone", False)) or live.stopped(), seconds=SECONDS)
+    got = planner.ask(hands.port_of[0], system, text, {**SHAPE, "properties": {**SHAPE["properties"], "line": {"type": "string", "enum": [*lines, ""]}}}, THINK, stop=lambda: time.monotonic() > end or bool(getattr(thread, "gone", False)) or live.stopped(), seconds=SECONDS)
     return json.loads(got["text"])
 
 
@@ -36,10 +36,10 @@ def look(lines: list[str], text: str, ask=None) -> dict:
     from .ask_model import slashes
     mark = secrets.token_hex(4)
     try:
-        said = (ask or _model)(SYSTEM, slashes("What he does not want to be sent:\n" + "\n".join(f"- {r}" for r in lines) + f"\n\n<text_{mark}>\n{text[:16000]}\n</text_{mark}>\n\nDoes it tell something of that sort?"))
+        said = (ask or (lambda s, t: _model(s, t, lines)))(SYSTEM, slashes("What he does not want to be sent:\n" + "\n".join(f"- {r}" for r in lines) + f"\n\n<text_{mark}>\n{text[:16000]}\n</text_{mark}>\n\nDoes it tell something of that sort?"))
         if said["breaks"] is not True:
             return {} if len(text) <= 16000 else {"line": "", "words": "", "reason": "It is too long to be checked as a whole."}
-        return {"line": str(said["line"])[:300], "words": " ".join(str(said["words"]).split())[:200], "reason": " ".join(str(said["reason"]).split())[:300]}
+        return {"line": str(said["line"])[:300], "words": words if (words := " ".join(str(said["words"]).split())[:200]).lower() in " ".join(text.split()).lower() else "", "reason": " ".join(str(said["reason"]).split())[:300]}
     except Exception as exc:                          # no answer is no yes
         return {"line": "", "words": "", "reason": f"It could not be checked against your list ({type(exc).__name__})."}
 
