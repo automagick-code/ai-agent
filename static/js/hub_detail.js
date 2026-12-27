@@ -1,7 +1,7 @@
 // Model Hub right side: model card, the quant list (load or download) and download progress.
 import { api, h, $ } from "./api.js";
 import { ask } from "./dialog.js";
-import { render } from "./md.js";
+import { render } from "./readme.js";
 import { playButton, loadQuant, stopModel } from "./playbtn.js";
 import * as live from "./hub_view.js";
 import { readPage } from "./modelpage.js";
@@ -11,16 +11,12 @@ let server = { state: "idle", key: "" };
 let current = "";
 let remote = null; // quants Hugging Face offers for the current model
 let timer = null;
-let shown = false; // the live page is on the screen, not the text
 let waiting = false; // a download we have not reloaded for yet
 let reload = async () => {};
 
 export function init(reloadScan) {
   reload = reloadScan;
   $("hubCancel").onclick = () => api("/api/hf/cancel", {}).catch((e) => message(e.message));
-  document.addEventListener("click", (e) => {
-    if (!$("hubActions").contains(e.target)) document.querySelector(".hub-quants")?.classList.add("hidden");
-  });
 }
 export function setScan(scan) { models = scan.models; if (current) actions(); }
 export function setServer(s) {
@@ -36,43 +32,48 @@ export function message(text) {
 const local = () => models.find((m) => m.id === current);
 const isRepo = () => /^[^\\/]+\/[^\\/]+$/.test(current);
 
-export async function show(id) {
-  current = id;
-  remote = null;
-  message("");
-  const m = local();
-  const name = m?.name || id.split("/").pop();
-  $("hubRepo").textContent = isRepo() ? "huggingface.co/" + id : m?.folder || "";
-  const i = m?.info || {};
-  const facts = [i.architecture, i.context_length && `max context ${i.context_length}`, m?.vision && "vision"].filter(Boolean);
-  live.close();
-  shown = false;
-  const card = $("hubDetail");
-  card.classList.remove("live");
-  card.replaceChildren();
-  const how = isRepo() ? await live.possible() : { ok: false };
-  if (current !== id) return;
-  shown = how.ok;
-  if (shown) live.show(card, id, facts.join(" · "), m?.quants.length ? findSettings : null);
-  else readme(card, id, name, facts, how.why);
-  actions();
-  if (!isRepo()) return;
-  try {
-    const info = await api("/api/hf/repo?repo=" + encodeURIComponent(id));
-    if (current !== id) return;
-    remote = info.quants;
-    actions();
-  } catch { /* offline: only the installed quants are listed */ }
-}
+const size = (bytes) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+const short = (n) => (n >= 1e9 ? `${+(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n));
+let parts = null, tab = "about", allFiles = false;     // parts: the places of the page that are filled when an answer comes
 
-// Without a browser: the description as plain text, as Hugging Face stores it.
-function readme(card, id, name, facts, why) {
-  const text = h("div", { class: "readme muted" }, isRepo() ? "Loading the description…" : "A local model with no Hugging Face page.");
-  card.replaceChildren(h("h1", {}, name), h("div", { class: "badges" }, facts.map((f) => h("span", { class: "badge" }, f))), why ? h("p", { class: "muted small" }, why) : "", text);
-  if (!isRepo()) return;
-  api("/api/hf/readme?repo=" + encodeURIComponent(id))
-    .then((d) => { text.replaceChildren(...render(d.text || "No description.")); text.classList.remove("muted"); })
-    .catch((e) => { text.textContent = e.message; });
+/** The page of one model: its name, a line of facts, its files, its description. The description is drawn by the app itself (his word 12-27: as clean as Unsloth's); the real page is the second tab. */
+export async function show(id) {
+  current = id; remote = null; tab = "about"; allFiles = false;
+  message("");
+  live.close();
+  const m = local(), name = m?.name || id.split("/").pop(), box = $("hubDetail");
+  parts = { facts: h("div", { class: "hub-facts" }), files: h("div", {}), text: h("div", { class: "md-card" }), tabs: h("div", {}), name };
+  box.classList.remove("live");
+  box.scrollTop = 0;
+  box.replaceChildren(h("div", { class: "hub-page" }, h("div", { class: "hub-title" }, h("div", {}, h("h1", {}, name), h("div", { class: "muted" }, isRepo() ? id.split("/")[0] : m?.folder || "")), parts.tabs), parts.facts, parts.files, parts.text));
+  facts(); actions();
+  if (!isRepo()) return void parts.text.replaceChildren(h("p", { class: "muted" }, "A model from this PC. It has no page on Hugging Face."));
+  parts.text.replaceChildren(h("p", { class: "muted" }, "Loading the description\u2026"));
+  try {
+    let card = await api("/api/hf/card?repo=" + encodeURIComponent(id));
+    if (current !== id) return;
+    fill(card);
+    if (card.old) { card = await api("/api/hf/card?fresh=1&repo=" + encodeURIComponent(id)); if (current === id) fill(card); }
+  } catch (e) { if (current === id && !remote) parts.text.replaceChildren(h("p", { class: "muted" }, /404/.test(e.message) ? "Hugging Face has no page with this name. The model on this PC works all the same." : e.message)); }
+}
+function fill(card) {
+  remote = card.quants;
+  facts(card.facts); actions();
+  parts.text.replaceChildren(...(card.text ? render(card.text, card.repo) : [h("p", { class: "muted" }, "No description.")]));
+  parts.tabs.replaceChildren(h("div", { class: "steps" }, [["about", "Overview"], ["page", "Hugging Face page"]].map(([id, text]) => h("button", { type: "button", class: "step" + (tab === id ? " selected" : ""), onclick: () => turn(id) }, text))));
+}
+/** The real page, live, in the same place. Its bar has the way back. */
+async function turn(id) {
+  if (id !== "page") return show(current);
+  const how = await live.possible(), box = $("hubDetail"), m = local();
+  if (!how.ok) return message(how.why);
+  tab = id;
+  live.show(box, current, "", m?.quants.length ? findSettings : null, () => show(current));
+}
+function facts(f = {}) {
+  const i = local()?.info || {}, all = [f.kind, i.architecture || f.arch, f.params && `${short(f.params)} parameters`, (i.context_length || f.context) && `${short(i.context_length || f.context)} context`, local()?.vision && "sees pictures", f.license && `license ${f.license}`,
+    f.downloads && `${short(f.downloads)} downloads`, f.likes && `${short(f.likes)} likes`, f.changed && `changed ${f.changed}`];
+  parts.facts.replaceChildren(...all.filter(Boolean).map((x) => h("span", { class: "badge" }, x)));
 }
 
 function findSettings(url, button) {
@@ -81,40 +82,27 @@ function findSettings(url, button) {
   if (q) readPage(q.key, message, button, false, url);
 }
 
-function quantRows() {
-  const m = local();
-  const rows = (m?.quants || []).map((q) => {
+/** One line for each file of the model: what is here first, then what can be downloaded. */
+function fileRows() {
+  const m = local(), have = new Set((m?.quants || []).map((q) => q.quant));
+  const here = (m?.quants || []).map((q) => {
     const mine = server.key === q.key && server.state !== "idle";
-    return h("div", { class: "hub-quant" }, h("b", {}, q.quant), h("span", {}, `${q.size_gb} GB`), h("span", {}, "✓ installed"),
-      playButton({ state: mine ? server.state : "idle",
-        onPlay: () => loadQuant(m, q).catch((e) => message(e.message)), onStop: () => stopModel().catch((e) => message(e.message)) }));
+    return h("div", { class: "hub-file here" }, h("b", {}, q.quant), h("span", { class: "muted" }, `${q.size_gb} GB`), h("span", { class: "on-pc" }, mine && server.state === "ready" ? "Loaded" : "On this PC"),
+      playButton({ state: mine ? server.state : "idle", onPlay: () => loadQuant(m, q).catch((e) => message(e.message)), onStop: () => stopModel().catch((e) => message(e.message)) }));
   });
-  const have = new Set((m?.quants || []).map((q) => q.quant));
-  for (const q of remote || []) {
-    if (have.has(q.quant)) continue;
-    const file = q.helper && q.files[0].name.split("/").pop();
-    if (file && (m?.quants || []).some((x) => (x.helpers || []).some((p) => p.replaceAll("\\", "/").endsWith("/" + file)))) {
-      rows.push(h("div", { class: "hub-quant" }, h("b", {}, q.quant), h("span", {}, `${(q.size / 1024 ** 3).toFixed(1)} GB`), h("span", {}, "✓ installed")));
-      continue;
-    }
-    rows.push(h("div", { class: "hub-quant" }, h("b", {}, q.quant), h("span", {}, `${(q.size / 1024 ** 3).toFixed(1)} GB`),
-      h("span", { class: "muted" }, "not downloaded"),
-      h("button", { class: "dl-btn", type: "button", title: "Download", onclick: () => download(q.quant) }, "⬇")));
-  }
-  return rows;
+  const more = (remote || []).filter((q) => !have.has(q.quant)).map((q) => {
+    const file = q.helper && q.files[0].name.split("/").pop(), got = file && (m?.quants || []).some((x) => (x.helpers || []).some((p) => p.replaceAll("\\", "/").endsWith("/" + file)));
+    return h("div", { class: "hub-file" }, h("b", {}, q.quant), h("span", { class: "muted" }, size(q.size)), got ? h("span", { class: "on-pc" }, "On this PC") : h("span", {}), got ? h("span", {}) : h("button", { class: "btn small", type: "button", onclick: () => download(q.quant) }, "Download"));
+  });
+  return [here, more];
 }
 
 function actions() {
-  const open = document.querySelector(".hub-quants:not(.hidden)") != null;
-  const list = h("div", { class: "hub-quants" + (open ? "" : " hidden"), onclick: (e) => e.stopPropagation() }, quantRows());
-  const count = local()?.quants.length || 0;
-  const button = h("button", { class: "btn", type: "button", onclick: (e) => { e.stopPropagation(); list.classList.toggle("hidden"); } },
-    count ? `Quants · ${count} installed ▾` : "Download ▾");
-  const page = isRepo() && !shown && h("button", { class: "btn", type: "button",
-    onclick: () => window.open("https://huggingface.co/" + current, "_blank", "noopener") }, "Open page ↗");
-  const m = local();
-  const del = m && h("button", { class: "btn", type: "button", title: "Delete this model from disk", onclick: () => remove(m) }, "🗑 Delete");
-  $("hubActions").replaceChildren(button, page || "", del || "", list);
+  if (!parts || tab !== "about") return;
+  const [here, more] = fileRows(), m = local(), show = here.length ? allFiles : true;
+  parts.files.replaceChildren(here.length || more.length ? h("div", { class: "perm-card hub-files" }, here, show ? more : "",
+    here.length ? h("div", { class: "row hub-more" }, more.length ? h("button", { class: "btn small", type: "button", onclick: () => { allFiles = !allFiles; actions(); } }, allFiles ? "Hide the others" : `Show ${more.length} other sizes`) : "", h("span", { class: "grow" }),
+      m && h("button", { class: "btn small", type: "button", onclick: () => remove(m) }, "Delete from this PC")) : "") : "");
 }
 
 async function remove(m) {
@@ -124,10 +112,8 @@ async function remove(m) {
     if (!await ask(`Delete ${m.name}?\n\nThis removes ${plan.what}, ${plan.gb} GB, from disk. It can't be undone.`)) return;
     await api("/api/models/delete", { model: m.id });
     current = "";
-    live.close();
-    $("hubDetail").classList.remove("live");
+    parts = null;
     $("hubDetail").replaceChildren(h("p", { class: "muted" }, `${m.name} was deleted.`));
-    $("hubActions").replaceChildren();
     await reload();
   } catch (e) { message(e.message); }
 }

@@ -1,7 +1,7 @@
 // Page "Roles", the lower half: who is asked for help, and how (models outside, or anything he describes himself). Everything here is off until it is switched on (web/api_outside.py).
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
-import { pills, toggle as slide } from "./opts.js";
+import { head, info, pills, row as line_, toggle as slide } from "./opts.js";
 import { needFlows } from "./flow_pick.js";
 
 const HELP = { helper: "When a step does not work after everything the app tried itself. It gets what the job is, where it breaks and what was tried, and answers with commands to try. The local model does the work and reports back.",
@@ -26,7 +26,7 @@ const send = (body, wait = "") => (line = line.then(async () => {
 }));
 
 const toggle = (on, label, body, off = false) => h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: on, disabled: off, onchange: (e) => send({ ...body, on: e.target.checked }) }), h("span", {}, label));
-const row = (title, help, ...controls) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, title), h("div", { class: "muted small" }, help)), h("span", { class: "answer-wrap" }, controls.flat()));
+const row = (title, help, ...controls) => line_(title, help, h("span", { class: "answer-wrap" }, controls.flat()));
 const button = (label, onclick, more = "") => h("button", { type: "button", class: "btn small " + more, onclick }, label);
 
 const WAY = "Open https://… with the browser.\nPaste the text into the box for a new question and press the arrow that sends it.\nWait until the answer stands still, then copy all of it.";
@@ -41,7 +41,7 @@ function contact(c) {
   const keep = () => send({ op: "contact", contact: Object.fromEntries(["id", "name", "kind", "about", "first", "service", "model", "paid", "way", "site", "flow"].map((k) => [k, draft[k]])) }).then(() => { if (!bad) { open = ""; draw(); } });
   const how = h("div", {}), line = (...x) => h("div", { class: "row", style: "flex-wrap:wrap" }, x);
   const body = () => how.replaceChildren(...(draft.kind === "way" ? [
-    h("div", { class: "muted small" }, "Write down every step, as you would tell a person. The local model does exactly this, with all its tools: websites, commands, programs, your job flows (\"do the flow NAME\"), a tool by its name. Many websites of AI services forbid programs in their terms (Perplexity does); then a key is the way that is allowed. You decide that for each contact."),
+    h("div", {}, "The steps", info("Write down every step, as you would tell a person. The local model does exactly this, with all its tools: websites, commands, programs, your job flows (\"do the flow NAME\"), a tool by its name. Many websites of AI services forbid programs in their terms (Perplexity does); then a key is the way that is allowed. You decide that for each contact.")),
     area("way", "How it is asked", WAY, 10), line(flowOf(draft), input("site", "Website", "Its website, such as example.com (so your yes counts there)"))]
     : [line(h("select", { "aria-label": "Service", onchange: (e) => { draft.service = e.target.value; } }, data.services.map((s) => h("option", { value: s.id, selected: s.id === draft.service }, s.name))), input("model", "Model", "name of the model, such as maker/model:free")),
       h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: draft.paid, onchange: (e) => { draft.paid = e.target.checked; } }), h("span", {}, "It may cost money, I want it"))]));
@@ -50,8 +50,8 @@ function contact(c) {
   return h("details", { class: "perm-card", open: open === id, ontoggle: (e) => { if (e.target.open) open = id; else if (open === id) open = ""; } },
     h("summary", {}, c.id ? h("b", {}, c.name) : "Add a contact", c.id ? h("span", { class: "muted small" }, c.why ? `  not ready: ${c.why}` : `  ready${c.kind === "way" ? ", in the way you wrote down" : c.free ? ", costs nothing" : ""}${c.about ? ` · ${c.about}` : ""}`) : ""),
     line(input("name", "Name", "Name, such as: my big helper"), input("about", "What it is good for", "What it is good for (the model reads this)")),
-    h("b", { class: "small" }, "How is it reached?"), pills([["way", "By my own instructions"], ["key", "With a key"]], draft.kind || "key", (v) => { draft.kind = v; body(); }),
-    how, h("div", { class: "muted small" }, "Said first, before every question (may stay empty). Change it whenever its answers should be different."), area("first", "Said first", "For example: Answer short, with exact commands for Windows.", 3),
+    h("div", {}, "How it is reached"), pills([["way", "By my own instructions"], ["key", "With a key"]], draft.kind || "key", (v) => { draft.kind = v; body(); }),
+    how, h("div", {}, "Said first", info("Before every question; may stay empty. Change it whenever its answers should be different.")), area("first", "Said first", "For example: Answer short, with exact commands for Windows.", 3),
     line(button("Keep", keep, "primary"), c.id ? button("Remove", async () => await ask(`Remove ${c.name}?`) && send({ op: "contact_drop", id: c.id })) : ""));
 }
 
@@ -66,7 +66,7 @@ function role(r) {
       n ? button("Up", () => put((rows) => { [rows[n - 1], rows[n]] = [rows[n], rows[n - 1]]; return rows; })) : "", button("Remove", () => put((rows) => rows.filter((_, k) => k !== n)))),
     h("span", { class: "muted small" }, x.why ? `Not used: ${x.why}.` : x.service.startsWith("contact-") ? "Ready." : x.free ? "Ready, costs nothing." : "Ready."));
   };
-  return [h("h1", {}, r.title), h("div", { class: "perm-card" }, row(r.on ? (r.ready ? "On" : "On, but not ready yet") : "Off", HELP[r.id], toggle(r.on, "On", { op: "role", role: r.id })),
+  return [head(r.title, "", HELP[r.id]), h("div", { class: "perm-card" }, row(r.title, r.on && !r.ready ? "Not ready yet: choose who is asked." : "", toggle(r.on, "On", { op: "role", role: r.id })),
     r.line.map(one), r.id === "helper" && r.line.length > 1 ? h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: r.several, onchange: (e) => send({ op: "role", role: r.id, several: e.target.checked }) }), h("span", {}, "Ask all of them at once and compare (not one after the other)")) : "",
       h("div", { class: "row" }, button(r.line.length ? "Add one for when these refuse" : "Choose a model", () => put((rows) => [...rows, { service: data.contacts[0]?.id || "openrouter", model: "", paid: false }])),
       r.ready ? button("Try it", () => send({ op: "try", role: r.id }, "Asking… this sends only a short test sentence.")) : ""))];
@@ -82,11 +82,10 @@ function draw() {
     ...(p.on ? [row("Show me the text first", "You read exactly what goes out and say yes or no. A text that breaks one of your lines (Permissions, Send out) is always shown.", slide(!p.auto, (v) => flag(p, "auto")(!v))),
       row("Lines of my files may go along", "Else it says what is in them in its own words.", yes(p.files, flag(p, "files")))] : [])];
   const all = data.projects.find((p) => p.id === "all"), rest = data.projects.filter((p) => p.id !== "all"), mine = rest.find((p) => p.id === one);
-  where.replaceChildren(...[note, h("h1", {}, "When it needs help"),
-    h("p", { class: "muted small" }, "Others give advice in text; your model stays the one that works, and all your permissions count. The tool ask_for_help asks the Helper. Nothing here is used until you set it up. What is sent leaves your PC, and some free services keep it: read the text before you allow it."),
+  where.replaceChildren(...[note, head("When it needs help", "", "Others give advice in text; your model stays the one that works, and all your permissions count. The tool ask_for_help asks the Helper. Nothing here is used until you set it up. What is sent leaves your PC, and some free services keep it: read the text before you allow it."),
     h("div", { class: "perm-card" }, flags(all), h("details", { open: Boolean(mine) }, h("summary", { class: "small" }, `Another answer for one project${rest.some((p) => p.own) ? ` (${rest.filter((p) => p.own).length} set)` : ""}`), h("div", { class: "row pad-y" }, h("select", { "aria-label": "Project", onchange: (e) => { one = e.target.value; draw(); } }, h("option", { value: "" }, "Choose a project"), rest.map((p) => h("option", { value: p.id, selected: p.id === one }, p.name + (p.own ? " (set)" : "")))),
       mine?.own ? button("Same as all others", () => send({ op: "project", project: one, flag: "own", on: false })) : ""), mine ? flags(mine) : "")),
     data.roles.map(role), h("div", { class: "perm-card" }, number("rounds", "Answers for one step", "So often the helper is asked again about the same trouble. Then the step is given up.")),
-    h("h1", {}, "Contacts: whom it can ask"), h("p", { class: "muted small" }, "With a key the app sends the question itself. Or by your own instructions, as long as you like: open this, paste that, run this tool, follow this job flow. Say in a chat \"ask NAME \u2026\", or choose one as Helper or Architect above. The keys stand under General, Keys."), data.contacts.map(contact), contact({ kind: "way" }),
+    head("Contacts", "", "Whom it can ask. With a key the app sends the question itself. Or by your own instructions, as long as you like: open this, paste that, run this tool, follow this job flow. Say in a chat \"ask NAME \u2026\", or choose one as Helper or Architect above. The keys stand under General, Keys."), data.contacts.map(contact), contact({ kind: "way" }),
     h("details", { class: "perm-card" }, h("summary", {}, `What was sent (${data.sent.length})`), data.sent.length ? data.sent.map((x) => h("details", {}, h("summary", {}, `${new Date(x.at * 1000).toLocaleString()} \u00b7 ${x.role} \u00b7 ${x.service} \u00b7 ${x.model} \u00b7 ${x.said}`), h("pre", {}, x.text))) : h("div", { class: "muted small" }, "Nothing yet."))].flat(3));
 }

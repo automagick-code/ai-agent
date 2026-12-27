@@ -120,6 +120,8 @@ def put(base, new: Path, old: Path) -> None:
         os.replace(temp, old)
     try:
         for name in coming:
+            if (base / name).is_file() and (base / name).stat().st_size == (new / name).stat().st_size and (base / name).read_bytes() == (new / name).read_bytes():
+                continue
             done.append(name)
             (base / name).parent.mkdir(parents=True, exist_ok=True)
             half = base / f"{name}.new"

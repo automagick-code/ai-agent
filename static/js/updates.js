@@ -2,7 +2,7 @@
 import { api, h } from "./api.js";
 import { restart } from "./restart.js";
 
-let box = null, st = null, tell = "", timer = null, wanted = "";      // wanted: the version he pressed Install for; when it is here the app restarts by itself
+let box = null, st = null, tell = "", timer = null, wanted = "", all = false;      // wanted: the version he pressed Install for; when it is here the app restarts by itself
 
 const button = (text, onclick, more = "") => h("button", { type: "button", class: `btn small ${more}`, onclick }, text);
 
@@ -14,6 +14,7 @@ async function refresh() {
   clearTimeout(timer);
   if (!box) return;
   try { st = await api("/api/updates"); } catch (e) { tell = e.message; }
+  if (all && st && !st.text) { all = false; if (st.own.ready || st.parts.some((p) => p.ready)) { tell = ""; draw(); await restart("Putting in the updates"); } else tell = st.own.said || "Nothing could be fetched."; }
   if (wanted && st?.own.ready === wanted) { const v = wanted; wanted = ""; tell = ""; draw(); await restart(`Putting in version ${v}`); } else if (wanted && !st?.text) { wanted = ""; tell = st?.own.said || "It could not be fetched."; }
   draw();
   if (box) timer = setTimeout(refresh, st?.text ? 700 : 10000);
@@ -45,6 +46,7 @@ function draw() {
   drawn = key;
   const own = st.own, list = (items) => h("ul", { class: "small" }, items.map((n) => h("li", {}, n)));
   const look = async () => { tell = "Looking\u2026"; draw(); try { if (!own.workshop) st = await api("/api/updates", { own: "look" }); st = await api("/api/updates", { check: true }); tell = st.said || ""; } catch (e) { tell = e.message; } refresh(); };
+  const open_ = st.parts.filter((p) => p.open).length + (own.found && !own.ready ? 1 : 0);
   const when = st.looked ? `Last looked ${new Date(st.looked * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "Not looked yet";
   const mine = own.workshop ? [line("Symphony workshop", own.now, "In the making. This copy gets its changes from the builders, not from here.", "", "")]
     : [line("Symphony", own.now, own.ready ? `${own.ready} is here and waits for a restart` : own.found ? `${own.found.version} is out` + (own.bad ? `, but it did not start: ${own.bad}` : "") : "This is the newest",
@@ -53,8 +55,7 @@ function draw() {
     own.found && !own.ready ? list(own.found.news) : h("details", { class: "update-news", open, ontoggle: (e) => { open = e.target.open; } }, h("summary", { class: "small" }, `What is new in ${own.now}`), list(own.news)),
     wanted ? h("div", { class: "small", role: "status" }, `Downloading ${wanted}: ${own.loaded} MB. Then Symphony restarts by itself, which takes about half a minute.`, h("div", { class: "bar moving" }, h("div", {}))) : own.said ? h("div", { class: "muted small" }, own.said) : ""];
   box.replaceChildren(h("div", { class: "perm-card" },
-    h("div", { class: "row update-top" }, button("Look for new versions", look, "primary"), h("span", { class: "muted small grow" }, st.text || tell || when), h("span", { class: "muted small" }, "Update by itself")),
-    ...mine, ...st.parts.map((p) => line(p.name, p.now, stands(p), [p.back ? button(`Go back to ${p.back}`, send({ back: p.id })) : "", p.open && !st.text ? button("Get it", send({ get: p.id }), "primary") : ""], alone(p.alone, (on) => ({ alone: { id: p.id, on } }), p.name))),
-    ...st.news.map((n) => h("div", { class: "row small" }, h("span", { class: "grow" }, n.text), n.back ? button("Go back", send({ back: n.part })) : "", button("OK", send({ seen: n.id })))),
-    h("div", { class: "muted small pad-y" }, "By itself: once a day the newest version is fetched while everything goes on, and the next start uses it. Your settings and the old version stay.")));
+    h("div", { class: "row update-top" }, button("Look for new versions", look), h("span", { class: "muted small grow" }, st.text || tell || when), open_ > 1 && !st.text && !wanted && !all ? button(`Install all ${open_}`, () => { all = true; send({ all: true })(); }, "primary") : "", h("span", { class: "muted small" }, "By itself")),
+    ...mine, ...st.parts.map((p) => line(p.name, p.now, stands(p), [p.back ? button(`Go back to ${p.back}`, send({ back: p.id })) : "", p.open && !st.text ? button("Install", send({ get: p.id }), "primary") : ""], alone(p.alone, (on) => ({ alone: { id: p.id, on } }), p.name))),
+    ...st.news.filter((n) => !/^Symphony \S+ is out/.test(n.text)).map((n) => h("div", { class: "row small" }, h("span", { class: "grow" }, n.text), n.back ? button("Go back", send({ back: n.part })) : "", button("OK", send({ seen: n.id }))))));
 }

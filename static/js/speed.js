@@ -1,6 +1,7 @@
 // App page, part "Speed": measures which llama-server settings are fastest for one model on this PC (core/speed, web/api_speed.py).
 import { api, h } from "./api.js";
 import { readPage } from "./modelpage.js";
+import { info } from "./opts.js";
 
 let box = null, st = null, seen = null, flags = null, models = null, timer = null, open = 0, tell = "";
 const form = { quant: "", ctx: "", kv: "" };
@@ -48,9 +49,8 @@ function starter() {
   const kv = h("select", { onchange: (e) => { form.kv = e.target.value; } },
     [["", "as set now"], ...(st?.kv || []).map((k) => [k, k])].map(([v, t]) => h("option", { value: v, selected: v === form.kv }, t)));
   const go = (quick) => act("/api/speed/start", () => ({ ...form, quick }));
-  return h("div", {}, h("b", {}, "Find the fastest settings"),
-    h("div", { class: "muted small" }, "Measures plain default auto first and keeps only settings that clearly beat it. Every llama.cpp program that is here (official, Unsloth's; get them under llama.cpp) is measured too. The model cannot chat meanwhile. "
-      + "Nothing changes until you press Use this. The result counts for this model, context and chat memory type."),
+  return h("div", {}, h("div", {}, h("b", {}, "Find the fastest settings"), info("Measures plain default auto first and keeps only settings that clearly beat it. Every llama.cpp program that is here is measured too. The model cannot chat meanwhile. "
+      + "Nothing changes until you press Use this. The result counts for this model, context and chat memory type.")),
     h("div", { class: "speed-form" }, h("label", { class: "small" }, "Model", pick), h("label", { class: "small" }, "Context", ctx), h("label", { class: "small" }, "Chat memory", kv)),
     h("div", { class: "row" },
       h("button", { class: "btn primary", type: "button", disabled: !form.quant, onclick: go(true) }, "Quick test (about 12 minutes)"),

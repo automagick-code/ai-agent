@@ -4,6 +4,7 @@ import { RATE, encode } from "./wav.js";
 import * as aloud from "./aloud.js";
 import * as talk from "./talk.js";
 import { speakers, listeners } from "./voices.js";
+import { head, row } from "./opts.js";
 
 const SILENT = 0.004;
 const MIC = "voiceMic";                     // kept in this browser only
@@ -86,16 +87,16 @@ export const openSetup = async () => setup(await api("/api/voice"));
 
 /** The page Voice: everything about speaking and listening that is kept in this browser; the other switches stand below it. */
 export function voicePage(say) {
-  return [h("h1", {}, "Listening"), h("div", { class: "perm-card pad" }, mics(), talk.panel(), h("p", { class: "muted small" }, "All on this PC. No sound is kept.")),
-    h("h1", {}, "Listening models"), listeners(),
-    h("h1", {}, "Reading aloud"), h("div", { class: "perm-card pad" }, aloud.panel()), h("h1", {}, "More voices"), speakers()];
+  return [head("Microphone", "", "Two ways to speak, both beside the message box. The microphone: click, speak, click; the text stands in the box. The headphones: talk without the mouse; you see what you say, \"send it\" sends, and it answers aloud in a few sentences. \"Read it to me\" reads all of it, you can talk into its answer, \"go to sleep\" ends it and the wake words bring it back. All on this PC, no sound is kept."), h("div", { class: "perm-card" }, mics(), talk.panel()),
+    head("Listening models", "", "Turns your voice into text. It runs on the processor and in normal memory, never on the graphics card. Does it hear you wrong: take a larger one. Is it too slow: a smaller one. Names it never gets right: write them into \"Names it should know\" below, that helps most."), listeners(),
+    h("h1", {}, "Reading aloud"), h("div", { class: "perm-card" }, aloud.panel()), h("h1", {}, "More voices"), speakers()];
 }
 
 /** Which microphone. The names are only there once the microphone was allowed. */
 function mics() {
   const pick = h("select", { "aria-label": "Microphone", onchange: (e) => keep.set(MIC, e.target.value) }, h("option", { value: "" }, "The one Windows uses"));
   navigator.mediaDevices?.enumerateDevices().then((all) => all.filter((d) => d.kind === "audioinput" && d.label && !["default", "communications"].includes(d.deviceId)).forEach((d) => pick.append(h("option", { value: d.deviceId, selected: d.deviceId === keep.get(MIC, "") }, d.label)))).catch(() => {});
-  return h("label", { class: "voice-model" }, h("span", {}, "Microphone "), pick);
+  return row("Which one", "", pick);
 }
 
 /** The first time: what would be downloaded, and from where. Nothing starts before his click. */

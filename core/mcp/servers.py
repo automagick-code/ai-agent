@@ -103,7 +103,7 @@ class Server:
     def _why(self, exc: Exception, conf: dict, limit: float, link) -> str:
         if isinstance(exc, wire.TimedOut):
             said = (f"It did not answer within {limit:g} seconds. The first start can take long, because programs like npx and uvx download it first: try again, "
-                    f"or raise \"Time to start\" for this server on the Tools page, MCP.")
+                    f"or raise \"Time limit for starting\" for this server on the Tools page, MCP.")
         elif isinstance(exc, wire.HttpFail) and exc.status in (401, 403):
             said = (f"The address wants a key (HTTP {exc.status}). Put it under \"Keys for the address\", mostly as  Authorization: Bearer YOUR_KEY. "
                     "Signing in through the browser is not supported by this app.")

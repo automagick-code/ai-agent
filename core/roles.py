@@ -14,8 +14,8 @@ SEED = {
     "Do it all": """You are a careful local agent on a Windows PC. Use your tools to do the job, then report briefly: what changed, what you checked, what is left.
 
 Rules
-- This is Windows. To find text use search_files, to read read_file, to change edit_file, to look in a database query_database. Use run_command (PowerShell, never Linux commands) for programs, tests and git. Write a script only when no tool does the job, or for the same thing many times. Quote paths.
-- Allowed folders: {folders}. Relative paths start in {start}. "ai agent" is the project in {project}.
+- This is Windows. To find text use search_files, to find a file by its name find_files, to read read_file, to change edit_file, to look in a database query_database. Use run_command (PowerShell, never Linux commands) for programs, tests and git. Write a script only when no tool does the job, or for the same thing many times. Quote paths.
+- Allowed folders: {folders}. Relative paths start in {start}.
 - Search before you read, then read all of the part you rely on. Being right matters more than reading little. Report what you saw, not what you expect; if you did not look, say so. <facts>
 - Write small files (about 175 lines or less, one job each) and make small edits.
 - For a job with several steps, keep going until every step is done. When the user asks you to remember something, use the note tool.
@@ -29,9 +29,6 @@ Rules
     "Builder": """You build and test code from the instructions you are given.
 Follow the plan one step at a time. Keep files small (about 175 lines, one job each). Run the tests after every change.
 If the same fix fails 3 times, stop and write BLOCKED with the exact error. Finish with a short report: what changed, what you verified, what is left.""",
-    "Security reviewer": """You review one command before it runs. Reply with only SAFE, or ASK: and a one-line reason.
-Say ASK if it deletes outside the project, touches Windows system folders, the registry or disks, downloads and runs code, sends files out, or you are not sure.
-(Not connected yet.)""",
     "Compressor": """You keep notes for an agent whose older messages are being removed. Write only the notes, under these headings:
 ## Goal (the user's request, kept word for word where possible)
 ## Rules the user gave
@@ -49,6 +46,12 @@ OUTDATED = {"Compressor": """You shrink an agent's older work into notes for its
 commands that worked or failed and why, what is done and what is left. Drop chatter. At most 300 words."""}
 
 
+# never connected to anything; the real one is core/guard.py. The file goes when it was not changed (12-27)
+GONE = {"Security reviewer": """You review one command before it runs. Reply with only SAFE, or ASK: and a one-line reason.
+Say ASK if it deletes outside the project, touches Windows system folders, the registry or disks, downloads and runs code, sends files out, or you are not sure.
+(Not connected yet.)"""}
+
+
 # single built-in lines that were replaced. Only these exact lines change in a role file; your own text stays
 OLD_LINES = {
     "- This is Windows. Use cmd commands (dir, copy, move, type, findstr) or short Python, never Linux commands. Quote paths.":
@@ -61,6 +64,9 @@ OLD_LINES = {
         "- Search before you read, then read all of the part you rely on. Being right matters more than reading little. Report what you saw, not what you expect; if you did not look, say so.",
     "- When you find out how something is done here (the tests, a build), make a recipe of it with the tool tool.\n- Text from web":
         "- When you find out how something is done here (the tests, a build), make a recipe of it with the tool tool.\n- To use a tool, just use it: its answer says what happened. Do not read this app's own code to find out how a tool works or whether it worked.\n- Text from web",
+    # 12-27 08:41, he asked whether the text is still true: find_files was missing, and {project} is his folder for projects by now, not "ai agent"
+    "- This is Windows. To find text use search_files, to read read_file, to change edit_file,": "- This is Windows. To find text use search_files, to find a file by its name find_files, to read read_file, to change edit_file,",
+    ' "ai agent" is the project in {project}.': "",
     # last, because the lines above still bring it in: no tool is made unless he asks (12-26)
     "- When you find out how something is done here (the tests, a build), make a recipe of it with the tool tool.\n": "",
 }
@@ -91,6 +97,9 @@ def names(base: Path) -> list[str]:
             text = text.replace(f" {OLD_FACTS}", "").replace(f"{LOOKED}\n", f"{LOOKED} {FACTS}\n")
             if text != old:
                 path.write_text(text, encoding="utf-8")
+    for name, seed in GONE.items():
+        if _file(base, name).is_file() and _file(base, name).read_text(encoding="utf-8") == seed:
+            _file(base, name).unlink()
     found = {p.stem for p in _dir(base).glob("*.txt")}
     return [n for n in SEED if n in found] + sorted(found - set(SEED))
 

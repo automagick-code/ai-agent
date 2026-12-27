@@ -1,5 +1,6 @@
 // Page "Your browser": the switch, how the extension gets into his browser, his one list of websites.
 import { api, h } from "./api.js";
+import { head } from "./opts.js";
 
 let st = null, fresh = { name: "", what: "use" };
 export const forgetBrowser = () => { st = null; };
@@ -7,7 +8,7 @@ const WHAT = [["use", "may work there"], ["login", "may work there and sign in"]
 
 /** settings: the rows of the switch, drawn by tools.js like every other setting. */
 export function browserTab(redraw, tell, settings) {
-  const top = [h("p", { class: "muted small" }, "The model works in the browser you use every day, in tabs of its own (the green group \"Agent\"), with your logins and extensions. You can watch. For a new website it asks in the chat, or you just tell it there; this page is only to look and to change your mind."), ...settings];
+  const top = [head("What it may do there", ""), ...settings];
   const load = () => api("/api/browser").then((d) => { st = d; redraw(); if (!d.there) return api("/api/browser", { connect: true }); }).catch((e) => tell(e.message, true));
   if (!st) { load(); return [...top, h("p", { class: "muted small" }, "Loading…")]; }
   const send = async (body) => { try { st = await api("/api/browser", body); if (st.said) tell(st.said); redraw(); return true; } catch (e) { tell(e.message, true); return false; } };
@@ -20,7 +21,7 @@ export function browserTab(redraw, tell, settings) {
   const name = h("input", { value: fresh.name, "aria-label": "Website", placeholder: "Website, such as example.com", autocomplete: "off", oninput: (e) => { fresh.name = e.target.value; } });
   const rules = st.rules.map((r) => h("div", { class: "mem-row small" }, h("b", {}, r.name), pick(r.what, (what) => send({ rule: { name: r.name, what } }), [["", "take off the list"]])));
   return [...top, line,
-    h("h3", {}, "Your list"), h("p", { class: "muted small" }, "One list for the whole app. For a website that is not here it asks you in the chat; your yes puts it here."),
+    head("Websites", "", "One list for the whole app. For a website that is not here it asks you in the chat; your yes puts it here."),
     h("div", { class: "perm-card" }, rules.length ? rules : h("div", { class: "muted small" }, "Empty. You may want to put your bank here as \"never\"."),
       h("div", { class: "row", style: "flex-wrap:wrap" }, name, pick(fresh.what, (what) => { fresh.what = what; }), button("Add", async () => { if (await send({ rule: fresh })) { fresh = { name: "", what: "use" }; redraw(); } }, true)))];
 }

@@ -1,6 +1,7 @@
 // Notes page: the short texts that go along with every new chat. Add, change, switch on or off, delete.
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
+import { head } from "./opts.js";
 
 const page = () => document.querySelector("#notesBox");
 const FROM = { model: "written down by the model", "old memory": "from the old memory" };
@@ -88,12 +89,11 @@ function addBox() {
 
 function draw(said = "") {
   const on = data.notes.filter((n) => n.on).length;
-  page().replaceChildren(h("p", { class: "muted small" }, "Short texts the model gets at the start of every new chat. A chat that is already open may keep the notes it started with. "
-      + "Nothing is added on its own: only what you type here, or what you ask the model to remember."),
+  page().replaceChildren(head("Notes", "", "Short texts the model gets at the start of every new chat. A chat that is already open may keep the notes it started with. Nothing is added on its own: only what you type here, or what you ask the model to remember."),
     data.broken.length ? h("p", { class: "warn" }, `The notes file could not be read. It was kept as config\\${data.broken.join(", config\\")}, and a new list was started.`) : "",
     h("p", { class: "warn" + (said ? "" : " hidden"), id: "noteSaid" }, said || ""),
     addBox(),
-    h("div", { class: "row wrap" }, h("button", { class: "btn small", type: "button", onclick: check }, "Which ones are out of date? Ask the model"), h("span", { class: "muted small" }, "It only marks them. Nothing is changed.")),
+    h("div", { class: "row wrap" }, h("button", { class: "btn small", type: "button", onclick: check }, "Ask the model which are out of date"), h("span", { class: "muted small" }, "It only marks them.")),
     h("div", { class: "card-box" }, h("b", {}, "Your notes"), h("span", { class: "muted small" }, ` ${data.notes.length} in all, ${on} on`),
       ...(data.notes.length ? [...data.notes].reverse().map(row) : [h("div", { class: "muted small" }, "No notes yet.")])));
 }

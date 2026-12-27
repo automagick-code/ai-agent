@@ -2,6 +2,7 @@
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
 import * as aloud from "./aloud.js";
+import { settingRow, st } from "./opts.js";
 
 const button = (label, onclick, more = "") => h("button", { type: "button", class: "btn small " + more, onclick }, label);
 const row = (title, help, ...right) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, title), h("div", { class: "muted small" }, help)), h("span", { class: "answer-wrap" }, right.flat()));
@@ -41,11 +42,11 @@ export function speakers() {
 
 export function listeners() {
   return list(() => api("/api/voice"), (s, act) => [
-    h("div", { class: "muted small pad-y" }, "Does it hear you wrong: take a larger one. Is it too slow: a smaller one. Names it never gets right: write them into \"Names it should know\" below, that helps most."),
     ...s.models.map((m) => { const here = s.here.includes(m.id), used = s.model === m.id || !s.here.includes(s.model) && s.here[0] === m.id; return row(m.title, m.text, h("span", { class: "muted small" }, `${m.mb} MB`),
       here ? [used ? h("b", { class: "small" }, "In use") : button("Use", () => act("/api/tools", { set: { "voice.model": m.id } })), used ? "" : button("Remove", async () => await ask(`Remove ${m.title}? You can get it again.`) && act("/api/voice/drop", { model: m.id }))]
         : button("Get it", () => act("/api/voice/get", { model: m.id }), "primary")); }),
-    h("details", { class: "small pad-y" }, h("summary", {}, "One that is not in this list"), h("ol", {}, h("li", {}, "Open ", h("a", { href: "https://huggingface.co/models?search=whisper%20ggml", target: "_blank", rel: "noreferrer" }, "Hugging Face, searched for \"whisper ggml\""), " and get a file whose name begins with ggml and ends in .bin."),
-      h("li", {}, "Put it into the app's folder ", h("code", {}, "runtime\\voice"), "."), h("li", {}, "Write the file's name into \"Another listener\" below. Empty it again to go back."))),
+    h("details", { class: "pad-y" }, h("summary", {}, "One that is not in this list"), h("ol", { class: "small" }, h("li", {}, "Open ", h("a", { href: "https://huggingface.co/models?search=whisper%20ggml", target: "_blank", rel: "noreferrer" }, "Hugging Face, searched for \"whisper ggml\""), " and get a file whose name begins with ggml and ends in .bin."),
+      h("li", {}, "Put it into the app's folder ", h("code", {}, "runtime\\voice"), "."), h("li", {}, "Write the file's name here. Empty = the one that is in use above.")),
+      ...(st.data ? [settingRow(st.data.groups.flatMap((g) => g.items).find((x) => x.id === "voice.file"))] : [])),
   ]);
 }

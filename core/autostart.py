@@ -31,6 +31,28 @@ def put(base, on: bool) -> dict:
     return view(base)
 
 
+def _shortcut(base) -> Path | None:
+    top = os.environ.get("APPDATA")
+    folder = Path(top) / "Microsoft" / "Windows" / "Start Menu" / "Programs" if top else None
+    return folder / f"{which_copy.title(base)}.lnk" if folder and folder.is_dir() else None
+
+
+def menu(base, on: bool | None = None, run=None) -> dict:
+    """An entry in the Start menu (12-27 08:59). Windows lets no program pin itself; from the entry he pins it with a right click. on: None = only look."""
+    import subprocess
+    file, base = _shortcut(base), Path(base)
+    if on is False and file:
+        file.unlink(missing_ok=True)
+    elif on and file:
+        q = lambda p: "'" + str(p).replace("'", "''") + "'"      # noqa: E731
+        ps = (f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut({q(file)}); $s.TargetPath=[Environment]::GetFolderPath('System')+'\\wscript.exe'; $s.Arguments='\"'+{q(base / 'Symphony.vbs')}+'\"'; "
+              f"$s.WorkingDirectory={q(base)}; $s.IconLocation={q(base / 'static' / 'img' / ('workshop.ico' if which_copy.workshop(base) else 'yours.ico'))}; $s.Save()")
+        (run or subprocess.run)(["powershell", "-NoProfile", "-Command", ps], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=60, check=False)
+        if not run and not file.is_file():
+            raise ValueError("Windows did not make the entry.")
+    return {"can": bool(file), "on": bool(file and file.is_file()), "name": which_copy.title(base)}
+
+
 def icon(base) -> None:
     """Once: his shortcut on the desktop gets the picture of the app. Without the shortcut nothing happens."""
     import subprocess

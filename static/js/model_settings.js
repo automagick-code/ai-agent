@@ -7,7 +7,7 @@ import { readPage } from "./modelpage.js";
 import { showSpeed, hideSpeed } from "./speed.js";
 import { showGood } from "./best.js";
 import { bar } from "./bars.js";
-import { engine } from "./pages.js";
+import { choose as choose_ } from "./dialog.js";
 
 
 
@@ -20,16 +20,15 @@ let starred = "";            // quant key of starred quant, or ""
 let drawing = 0;
 let closed = new Set();       // section titles the user has folded away
 
-export function onHide() { hideSpeed(); engine.onHide(); }
+export function onHide() { hideSpeed(); }
 export function init() {
-  engine.init();
   $("msTest").ontoggle = () => { if ($("msTest").open) showSpeed($("speedBox")); else hideSpeed(); };
   $("msGood").ontoggle = () => { if ($("msGood").open) showGood($("goodBox")); };
   $("msPage").onclick = () => readPage(current, note, $("msPage"), "", "", async () => { await draw(); await preview(); });
   $("msSpeed").onclick = useSpeed;
+  $("msCopy").onclick = copyFrom;
   $("msDefault").onclick = () => choose("");
   bar({ el: $("msList"), grip: $("msCollapse"), key: "bar-models", side: "left", usual: 230, least: 130, most: () => 460, name: "the list of models" });
-  $("msEngineBox").ontoggle = () => { if ($("msEngineBox").open) { engine.onShow(); drawFolders(); } else engine.onHide(); };
   $("msCustom").onchange = () => {
     const qkey = current || "_all", value = $("msCustom").value.trim();
     track(api("/api/config/value", { scope: "custom", id: "custom_args", value, quant: qkey }))
@@ -39,7 +38,6 @@ export function init() {
 
 export async function onShow() {
   if ($("msTest").open) showSpeed($("speedBox"));
-  if ($("msEngineBox").open) engine.onShow();
   try {
     const settings = await api("/api/settings");
     closed = new Set(settings.settings.closed_groups || []);
@@ -97,6 +95,7 @@ async function onStar(key) {
 async function choose(key) {
   current = key;
   $("msDefault").classList.toggle("selected", !key);
+  $("msCopy").classList.toggle("hidden", !key || choices.length < 2);
   const sel = choices.find((c) => c.key === key);
   $("msTitle").textContent = !key ? "Default template" : `${sel.model.name} : ${sel.quant.quant}`;
   $("msCustom").value = "";
@@ -118,20 +117,19 @@ async function draw() {
   if (ticket !== drawing) return;
   const byId = Object.fromEntries(data.values.map((v) => [v.id, v]));
   const info = choices.find((c) => c.key === key)?.model.info;
-  $("msRows").replaceChildren(...groups.filter((g) => g !== files()).map((g) => section(g,
-    g.settings.map((entry) => settingRow(entry, origin(entry, byId[entry.id], !!key, info), byId[entry.id], info,
+  const seen = (g) => g.settings.filter((e) => !e.hidden || byId[e.id]?.app_raw != null || byId[e.id]?.quant_raw != null);      // hidden: nothing this app uses; it shows only while it is set
+  $("msRows").replaceChildren(...groups.filter((g) => g !== files() && seen(g).length).map((g) => section(g,
+    seen(g).map((entry) => settingRow(entry, origin(entry, byId[entry.id], !!key, info), byId[entry.id], info,
       (value) => save(entry, key, value))))));
 }
 
 const files = () => groups.find((g) => g.settings.some((e) => e.id === "api_key_file"));
-/** The settings of the model server that are files: folders stand with the engine, keys on the page General, Keys (his word 12-27: one spot for each). */
-async function fileRows(keys) {
+/** The key files of the model server stand on the page General, Keys. */
+export async function serverKeys() {
   groups ??= (await api("/api/config/catalog")).catalog;
   const byId = Object.fromEntries((await api("/api/config/values?quant=_all")).values.map((v) => [v.id, v]));
-  return files().settings.filter((e) => /key|cert/.test(e.id) === keys).map((e) => settingRow(e, origin(e, byId[e.id], false), byId[e.id], undefined, (value) => api(value === "" ? "/api/config/clear" : "/api/config/value", { scope: "app", id: e.id, ...(value === "" ? {} : { value }) })));
+  return files().settings.filter((e) => /key|cert/.test(e.id)).map((e) => settingRow(e, origin(e, byId[e.id], false), byId[e.id], undefined, (value) => api(value === "" ? "/api/config/clear" : "/api/config/value", { scope: "app", id: e.id, ...(value === "" ? {} : { value }) })));
 }
-const drawFolders = () => fileRows(false).then((rows) => $("msFolders").replaceChildren(...rows)).catch((e) => note(e.message));
-export const serverKeys = () => fileRows(true);
 
 function section(group, rows) {
   const box = h("div", { class: "ms-group" + (closed.has(group.title) ? " closed" : "") });
@@ -230,7 +228,7 @@ async function showEngine(quant, body = null) {
   const pick = h("select", { "aria-label": "llama.cpp version for this model" }, h("option", { value: "" }, "Automatic"), v.builds.map((b) => h("option", { value: b.exe }, b.name)));
   pick.value = v.own;
   pick.onchange = async () => { await showEngine(quant, { quant, exe: pick.value }); await preview(); offerReload(); };
-  box.replaceChildren(h("b", {}, "llama.cpp version: "), pick, h("span", { class: "muted" }, ` now: ${v.now}`));
+  box.replaceChildren(h("b", {}, "llama.cpp version"), pick, h("span", { class: "muted" }, ` now: ${v.now}`));
 }
 
 // The speed test (App page) knows the fastest settings for this model: one click puts them in here.
@@ -244,6 +242,16 @@ async function offerSpeed(quant) {
     if (quant === current && best && st.applied !== best.id) fastest = best.id;
   } catch { /* no speed test: no button */ }
   button.classList.toggle("hidden", !fastest);
+}
+/** All that is set on another model, onto this one; he sees it before. */
+async function copyFrom() {
+  const to = current, others = choices.filter((c) => c.key !== to), shown = h("div", { class: "small" });
+  const pick = h("select", { "aria-label": "Copy from" }, others.map((c) => h("option", { value: c.key }, c.label)));
+  const look = async () => { try { const d = await api("/api/config/copy", { from: pick.value, to }); shown.replaceChildren(h("ul", {}, d.set.map((x) => h("li", {}, x)), d.custom ? h("li", {}, `Extra arguments: ${d.custom}`) : ""), d.gone.length ? h("div", { class: "muted" }, `Back to the default here: ${d.gone.join(", ")}.`) : "", d.left_out.length ? h("div", { class: "muted" }, `Not copied, it is a file of that model: ${d.left_out.join(", ")}.`) : ""); } catch (e) { shown.replaceChildren(e.message); } };
+  pick.onchange = look;
+  await look();
+  if (await choose_([h("p", {}, h("b", {}, "Copy the settings of")), pick, shown, h("p", { class: "muted small" }, "The speed test measured them for that model. For a similar model they are a good start; run the speed test to be sure.")], [["Cancel", ""], ["Copy", "yes"]]) !== "yes") return;
+  try { const r = await api("/api/config/copy", { from: pick.value, to, sure: true }); $("msCustom").value = ""; await draw(); await preview(); offerReload(); note(`${r.n} settings copied.`); } catch (e) { note(e.message); }
 }
 async function useSpeed() {
   try {

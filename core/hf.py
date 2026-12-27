@@ -8,6 +8,7 @@ import json
 import re
 import shutil
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -63,13 +64,34 @@ def repo_info(repo: str) -> dict:
     projectors.sort(key=lambda p: (0 if re.search(r"(?<!B)F16", p["name"], re.I) else 1, p["name"]))
     rows = [{"quant": q, "files": sorted(f, key=lambda x: x["name"]), "size": sum(x["size"] for x in f)}
             for q, f in quants.items()]
-    return {"repo": repo, "sha": data.get("sha") or "main", "quants": sorted(rows, key=lambda x: x["size"]) + sorted(helpers, key=lambda x: x["size"]),
+    facts = {"downloads": data.get("downloads") or 0, "likes": data.get("likes") or 0, "changed": str(data.get("lastModified") or "")[:10], "license": next((t[8:] for t in data.get("tags") or [] if t.startswith("license:")), ""),
+             "kind": str(data.get("pipeline_tag") or "").replace("-", " "), "arch": str((data.get("gguf") or {}).get("architecture") or ""), "context": (data.get("gguf") or {}).get("context_length") or 0, "params": (data.get("gguf") or {}).get("total") or 0}
+    return {"repo": repo, "facts": facts, "sha": data.get("sha") or "main", "quants": sorted(rows, key=lambda x: x["size"]) + sorted(helpers, key=lambda x: x["size"]),
             "mmproj": projectors[0] if projectors else None}
 
 
 def readme(repo: str) -> str:
     with _open(f"{BASE}/{_check(repo)}/raw/main/README.md") as r:
         return r.read(200_000).decode("utf-8", "replace")
+
+
+def card(repo: str, cache: Path, fresh: bool = False) -> dict:
+    """What the page of a model needs: repo_info and the description. What was read before is shown at once ("old": it is more than a day old, ask again with fresh); without internet it stays."""
+    file = Path(cache) / (_check(repo).replace("/", "--") + ".json")
+    try:
+        kept = json.loads(file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        kept = None
+    if kept and not fresh:
+        return {**kept, "old": time.time() - kept["at"] > 86400}
+    try:
+        text = readme(repo)
+    except ValueError:
+        text = ""                                     # a model without a description
+    got = {**repo_info(repo), "text": text, "at": time.time(), "old": False}
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(json.dumps(got), encoding="utf-8")
+    return got
 
 
 def snapshot_dir(models_dir: Path, repo: str, sha: str) -> Path:

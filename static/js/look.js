@@ -3,10 +3,10 @@ import { api, h } from "./api.js";
 
 const FONTS = ["Inter", "Segoe UI", "Arial", "Verdana", "Tahoma", "Calibri", "Trebuchet MS", "Georgia", "Cambria", "Times New Roman", "Comic Sans MS", "Bahnschrift"], CODE = ["Consolas", "Cascadia Mono", "Cascadia Code", "Courier New", "Lucida Console", "JetBrains Mono", "Fira Code"];
 export const LOOK = [
-  ["--accent", "Accent", "color"], ["--bg", "Background", "color"], ["--side", "Bars left and right", "color"], ["--panel", "Boxes", "color"], ["--panel2", "Second gray, behind buttons", "color"], ["--line", "Lines", "color"],
+  ["--accent", "Accent", "color"], ["--bg", "Background", "color"], ["--side", "Side bars", "color"], ["--panel", "Boxes", "color"], ["--panel2", "Behind buttons", "color"], ["--line", "Lines", "color"],
   ["--text", "Text", "color"], ["--muted", "Gray text", "color"], ["--code-bg", "Behind code", "color"],
-  ["--font", "Font of the app", "font", FONTS], ["--font-chat", "Font of the chat", "font", FONTS], ["--font-code", "Font of code", "font", CODE],
-  ["--fs-base", "Size of the app", "size", 9, 20], ["--fs-chat", "Size of the chat", "size", 9, 24], ["--fs-code", "Size of code", "size", 8, 20],
+  ["--font", "App font", "font", FONTS], ["--font-chat", "Chat font", "font", FONTS], ["--font-code", "Code font", "font", CODE],
+  ["--fs-base", "App text size", "size", 9, 20], ["--fs-chat", "Chat text size", "size", 9, 24], ["--fs-code", "Code text size", "size", 8, 20],
 ];
 const root = document.documentElement, KEY = "look";
 let now = {}, usual = null;
@@ -88,7 +88,7 @@ export function panel(box) {
   first();
   const draw = () => box.replaceChildren(h("div", { class: "look-grid" }, LOOK.map((x) => h("label", { class: "look-row" }, h("span", {}, x[1]), control(x)))),
     h("label", { class: "look-row" }, h("span", {}, "Smoother letters"), h("input", { type: "checkbox", checked: now.smooth === true, onchange: (e) => set("smooth", e.target.checked) })),
-    h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: () => { apply({}); api("/api/appearance", { look: {} }).catch(() => {}); draw(); } }, "Back to the usual look"),
+    h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: () => { apply({}); api("/api/appearance", { look: {} }).catch(() => {}); draw(); } }, "Defaults"),
       h("span", { class: "muted small" }, "A font: choose one or type the name of any font on this PC.")));
   draw();
 }

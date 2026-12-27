@@ -42,7 +42,7 @@ function paintTop(st) {
   if (restarting.on) return;
   $("statusMsg").classList.toggle("hidden", (currentViewName || "chat") === "chat");   // settings pages only
   $("statusMsg").textContent = s.state === "ready" ? (s.message.includes(" · ") ? s.message : "")
-    : s.state === "idle" ? (st.server_found ? "" : "llama-server not found. Set it under the gear: Models, Model settings, at the bottom.") : s.message;
+    : s.state === "idle" ? (st.server_found ? "" : "llama-server not found. Get it under the gear: General, Updates, \"Choose which llama.cpp runs the models\".") : s.message;
 }
 
 let misses = 0; // one slow or dropped check is not a stopped app

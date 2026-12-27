@@ -23,7 +23,8 @@ def _problems(app, exe: str) -> list[str]:
 def status(app, req):
     with _lock:
         now = {k: _state[k] for k in ("running", "text", "error", "done")}
-    return {**now, "builds": llama_builds.installed(app.base, app.server_path()), "sources": {k: v[1] for k, v in llama_builds.SOURCES.items()}}
+    own = str(app.settings.load().get("server_path") or "")
+    return {**now, "path": own if own and not any(b["exe"] == own for b in llama_builds.installed(app.base)) else "", "builds": llama_builds.installed(app.base, app.server_path()), "sources": {k: v[1] for k, v in llama_builds.SOURCES.items()}}
 
 
 def look(app, req):
@@ -77,6 +78,16 @@ def use(app, req):
     return {"ok": True, "text": f"{build['tag']} is used from the next time a model is loaded. The old one stays here, so you can go back."}
 
 
+def path(app, req):
+    """A llama-server that lies somewhere else. Empty = the one that is found by itself."""
+    from pathlib import Path
+    exe = str(req["body"].get("path") or "").strip().strip('"')
+    if exe and not Path(exe).is_file():
+        raise ValueError(f"There is no file {exe}")
+    app.settings.update(server_path=exe)
+    return {"ok": True, "text": "Saved. It counts from the next time a model is loaded."}
+
+
 def one(app, req):
     """Which version runs this model, and why. POST with exe: he chooses it for this model ("" = the app chooses)."""
     from web import api
@@ -89,4 +100,4 @@ def one(app, req):
     return engine.view(app, found[1]["key"], launch.plan(app, api.ALL_CATALOG, *found)["args"])
 
 
-ROUTES = {("GET", "/api/engine"): one, ("POST", "/api/engine"): one, ("GET", "/api/llama"): status, ("POST", "/api/llama/look"): look, ("POST", "/api/llama/get"): get, ("POST", "/api/llama/stop"): stop, ("POST", "/api/llama/use"): use}
+ROUTES = {("GET", "/api/engine"): one, ("POST", "/api/engine"): one, ("GET", "/api/llama"): status, ("POST", "/api/llama/look"): look, ("POST", "/api/llama/get"): get, ("POST", "/api/llama/stop"): stop, ("POST", "/api/llama/use"): use, ("POST", "/api/llama/path"): path}

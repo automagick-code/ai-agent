@@ -284,6 +284,31 @@ def api_set_value(app, req):
     return {"ok": True}
 
 
+def api_copy_values(app, req):
+    """{from, to, sure}: what is set on one model is set on the other too, in place of what stood there. Files (a draft model) stay out: they belong to one model. Without sure it only says what would happen."""
+    b, mc = req["body"], app.model_config
+    one, two = str(b.get("from", "")), str(b.get("to", ""))
+    if one == two or not app.find_quant(one) or not app.find_quant(two):
+        raise ValueError("Choose two different models of the list.")
+    data = mc._data()
+    paths_ = {e["id"] for e in ALL_CATALOG if e["type"] == "path"}
+    have, there = data.get("quants", {}).get(one) or {}, data.get("quants", {}).get(two) or {}
+    new, custom = {k: v for k, v in have.items() if k not in paths_}, (data.get("custom") or {}).get(one) or ""
+    if not new and not custom:
+        raise ValueError("Nothing is set on that model itself, so there is nothing to copy.")
+    label = {e["id"]: e["label"] for e in ALL_CATALOG}
+    gone = [label.get(k, k) for k in there if k not in paths_ and k not in new]
+    if b.get("sure") is not True:
+        return {"set": [f"{label.get(k, k)}: {v}" for k, v in new.items()], "custom": custom, "gone": gone, "left_out": [label.get(k, k) for k in have if k in paths_]}
+    data.setdefault("quants", {})[two] = {**{k: v for k, v in there.items() if k in paths_}, **new}
+    if custom:
+        data.setdefault("custom", {})[two] = custom
+    else:
+        (data.get("custom") or {}).pop(two, None)
+    mc._save(data)
+    return {"ok": True, "n": len(new)}
+
+
 def api_clear_value(app, req):
     """Clear one setting value. body: {scope, id, quant?}."""
     b = req["body"]
@@ -357,6 +382,7 @@ ROUTES = {
     ("GET", "/api/ping"): ping, ("POST", "/api/closed"): closed, ("POST", "/api/quit"): quit_app,
     # per-quant config routes
     ("GET", "/api/config/catalog"): api_get_catalog,
+    ("POST", "/api/config/copy"): api_copy_values,
     ("GET", "/api/config/values"): api_get_values,
     ("POST", "/api/config/value"): api_set_value,
     ("POST", "/api/config/clear"): api_clear_value,

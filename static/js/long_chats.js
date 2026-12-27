@@ -1,5 +1,6 @@
 // The box "When a chat gets long" on the Roles page: when older messages are cut, how far, and what the model got last.
 import { api, h } from "./api.js";
+import { head } from "./opts.js";
 
 async function showSent() {
   let text = "";
@@ -24,8 +25,6 @@ export async function drawLong(spot, body) {
   let s;
   try { s = await api("/api/long-chats", body); } catch (e) { return spot.replaceChildren(h("p", { class: "warn" }, e.message)); }
   const save = (change) => drawLong(spot, change);
-  spot.replaceChildren(h("div", { class: "card-box" }, h("b", {}, "When a chat gets long"),
-    h("div", { class: "muted small" }, "When the model's memory for a chat is this full, the oldest part is dropped, down to about a third, in one piece. Nothing is summed up. The plan, your own words for the open step and what was found out stay with the model, and all of it stays on this PC and can be searched."),
-    slider("Act at", s.trim_at, "30", "95", (v) => save({ trim_at: v })),
+  spot.replaceChildren(head("Long chats", "", "When the model's memory for a chat is this full, the oldest part is dropped, down to about a third, in one piece. Nothing is summed up. The plan, your own words for the open step and what was found out stay with the model, and all of it stays on this PC and can be searched."), h("div", { class: "perm-card pad" }, slider("Drop the oldest part at", s.trim_at, "30", "95", (v) => save({ trim_at: v })),
     h("div", { class: "row" }, h("button", { class: "btn small", type: "button", onclick: showSent }, "What the model got last"))));
 }

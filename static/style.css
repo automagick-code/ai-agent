@@ -232,7 +232,7 @@ pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 
 
 .wide-page { max-width: none; margin: 0; }
 .prompt-box { display: block; width: 100%; margin: 8px 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; resize: vertical; }
-#promptRole { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-field); padding: 3px 8px; }
+#promptRole { cursor: pointer; }
 .tool-use { font-size: var(--fs-small); color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-field); padding: 3px 10px; margin-bottom: 5px; }
 .tool-use summary { cursor: pointer; overflow-wrap: anywhere; }
 .tool-use.failed { color: var(--warn); }
@@ -286,13 +286,7 @@ dialog.mem-dialog::backdrop, dialog.seen::backdrop { background: #0008; }
 .answer-wrap { display: inline-flex; align-items: center; gap: 5px; }
 #view-best .answer-wrap { flex-wrap: wrap; }
 .answer-wrap.wide textarea { width: 320px; max-width: 60vw; }
-.perm-card select, .perm-card input, .perm-card textarea:not(.prompt-box), .tools-head select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-field); padding: 3px 7px; font-size: var(--fs-small); }
 .perm-card input[type=number] { width: 88px; }
-.perm-card select:focus-visible, .perm-card input:focus-visible, .perm-card textarea:focus-visible { outline: 1px solid var(--accent); }
-select.answer.a-yes { border-color: #35d39a88; }
-select.answer.a-think { border-color: #6fa8ff99; }
-select.answer.a-ask, select.answer.a-later { border-color: #f0b34a99; }
-select.answer.a-no { border-color: #ff6b6b99; }
 .undo-dot { padding: 0 2px; }
 .place-table { display: grid; grid-template-columns: minmax(140px, 1fr) repeat(3, max-content); gap: 8px 10px; align-items: center; }
 .note { background: #35d39a14; border: 1px solid #35d39a44; border-radius: var(--r-field); padding: 6px 10px; margin: 8px 0; }

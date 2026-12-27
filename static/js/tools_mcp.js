@@ -22,11 +22,8 @@ export function mcpTab(redraw, tell, pills) {
   };
   const tools = { redraw, tell, pills, send, refresh: () => get(redraw, tell) };
   return [
-    h("p", { class: "muted small" }, "Here you add tools made by other people (they call such a pack an \"MCP server\"). Three steps: paste what its web page gives, press Add, press Start. Its tools then stand under it. "
-      + "New tools start at Ask: you are asked before each use, until you set them to On."),
-    h("p", { class: "muted small" }, h("b", {}, "Only add servers you trust. "), "They run with your rights, and the app cannot see or undo what they do to your files. "
-      + "If a server later changes what a tool says about itself, that tool is off until you have looked at it."),
-    addCard(tools), ...st.servers.map((s) => serverCard(s, tools)),
+    h("h1", {}, "Add a server"),
+    addCard(tools), st.servers.length ? h("h1", {}, "Your servers") : "", ...st.servers.map((s) => serverCard(s, tools)),
     st.servers.length ? h("p", { class: "muted small" }, "Kept in " + st.file + ". That file can hold your keys, so do not share it.") : ""];
 }
 
@@ -55,7 +52,7 @@ function addCard({ send }) {
     draft.text = draft.name = "";
     if (!await send("/api/mcp/add", was)) Object.assign(draft, was);
   };
-  return h("div", { class: "perm-card mcp-add" }, h("b", {}, "Add a server"), text, h("div", { class: "row" }, name,
+  return h("div", { class: "perm-card pad form-card mcp-add" }, text, h("div", { class: "row" }, name,
     h("button", { type: "button", class: "btn primary small", onclick: go }, "Add"), h("span", { class: "muted small" }, "Nothing is started yet.")));
 }
 
@@ -135,7 +132,7 @@ function settings(s, { send }) {
   };
   const save = () => send("/api/mcp/server", { name: s.name, op: "set", set: Object.fromEntries(Object.entries(boxes).filter(([id, b]) => b.value !== String(s[id])).map(([id, b]) => [id, b.value])) });
   return h("div", {}, time("seconds", `Time limit of a call, seconds (empty = ${st.seconds}). Raise this when a slow tool runs into a time-out; a single tool can have its own limit.`, st.seconds),
-    time("start_seconds", `Time to start, seconds (empty = ${st.start})`, st.start), ...(s.web ? WEB : LOCAL).map(field),
+    time("start_seconds", `Time limit for starting, seconds (empty = ${st.start})`, st.start), ...(s.web ? WEB : LOCAL).map(field),
     h("div", { class: "row" }, h("button", { type: "button", class: "btn primary small", onclick: save }, "Save")));
 }
 

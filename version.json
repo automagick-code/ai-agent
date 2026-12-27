@@ -1,13 +1,11 @@
 {
- "version": "0.11.0",
+ "version": "0.12.0",
  "news": [
-  "Projects: \"Hide or delete\". Delete takes its chats, sheet, notes and folder; you see before what goes. Hidden ones can be shown again.",
-  "Lessons look at what is there already: a better one takes the place of the old one, and one that did not help is corrected.",
-  "Tools the agent makes can use tools of MCP servers inside.",
-  "One look: every on and off is a slider, steps go from the least at the left to the most at the right, \"back to the default\" stands left of it, boxes are round.",
-  "Updates are one card with one button. \"What is new\" stays open.",
-  "Model settings: the list of models can be dragged wider; the engine and the folders stand at the bottom.",
-  "Web search: click a place to set it up, with a job flow of its own. \"Add\" opens a window. The browser search can be seen.",
-  "Type my clipboard with a key (Computer use, Programs). Off until you switch it on."
+  "New look for all settings: one left line, clear names, explanations behind the i, round boxes and lists, green for what is chosen, least to most.",
+  "Model library: each model has a clean page of its own, there at once.",
+  "Updates: \"Install all\" with one restart. llama.cpp stands in one place now.",
+  "New switch: Test models while I am away (Model settings, What each model is good at).",
+  "Copy the settings of one model to another (Model settings). An entry for the Start menu (General).",
+  "Double and useless settings are gone."
  ]
 }

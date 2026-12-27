@@ -47,12 +47,14 @@ def main(args: list[str]) -> None:
     from core import self_update, which_copy
     port, new = which_copy.port(BASE), ""
     waits = self_update.store(BASE).load()["ready"]
+    began = time.monotonic()
     if waits and "--restart" in args:
         end = time.monotonic() + 40
         while answers(port) and time.monotonic() < end:
             time.sleep(.3)
         time.sleep(1)
     if waits and not answers(port):
+        logging.info("the old one was gone after %.1f s", time.monotonic() - began)
         try:
             new = self_update.at_start(BASE)
         except Exception as exc:
@@ -69,7 +71,7 @@ def main(args: list[str]) -> None:
             why = f"it ended at once (code {app.returncode})"
             break
         if answers(port):
-            logging.info("version %s runs", new)
+            logging.info("version %s runs, %.1f s in all", new, time.monotonic() - began)
             return
         time.sleep(.5)
     if app.poll() is None:

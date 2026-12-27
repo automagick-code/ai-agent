@@ -90,9 +90,8 @@ export function panel() {
   fill();
   speechSynthesis.addEventListener?.("voiceschanged", fill);
   api("/api/say").then((s) => { own = s.voices; fill(); }).catch(() => {});
-  const slide = (key, label, min, max) => { const shown = h("b", {}, String(set[key])); return h("label", { class: "row small" }, h("span", { style: "min-width:11em" }, label), h("input", { type: "range", min, max, step: .05, value: set[key], oninput: (e) => { change({ [key]: Number(e.target.value) }); shown.textContent = String(set[key]); } }), shown); };
-  return h("div", {}, h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: set.on, onchange: (e) => change({ on: e.target.checked }) }), h("span", {}, "Read every answer aloud (while you talk without the mouse it always does)")),
-    h("label", { class: "voice-model" }, h("span", {}, "Voice "), pick), slide("rate", "Speed", .5, 2.5), slide("pitch", "Pitch (Windows voices)", .3, 2), slide("volume", "Volume", 0, 1),
-    h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: () => read("Hello. This is how I sound. You can change the speed, the pitch and the volume.") }, "Try it"), h("button", { type: "button", class: "btn small", onclick: stop }, "Stop")),
-    h("p", { class: "muted small" }, "Better ones stand below under \"More voices\"."));
+  const slide = (key, label, min, max) => { const shown = h("b", {}, String(set[key])); return h("label", { class: "perm-row" }, h("b", { class: "perm-text" }, label), h("span", { class: "answer-wrap" }, h("input", { type: "range", min, max, step: .05, value: set[key], oninput: (e) => { change({ [key]: Number(e.target.value) }); shown.textContent = String(set[key]); } }), h("span", { class: "num" }, shown))); };
+  return h("div", {}, h("label", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Read every answer aloud"), h("div", { class: "muted small" }, "While you talk without the mouse it always does.")), h("input", { type: "checkbox", checked: set.on, onchange: (e) => change({ on: e.target.checked }) })),
+    h("label", { class: "perm-row" }, h("b", { class: "perm-text" }, "Voice"), pick), slide("rate", "Speed", .5, 2.5), slide("pitch", "Pitch (Windows voices)", .3, 2), slide("volume", "Volume", 0, 1),
+    h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: () => read("Hello. This is how I sound. You can change the speed, the pitch and the volume.") }, "Try it"), h("button", { type: "button", class: "btn small", onclick: stop }, "Stop")));
 }

@@ -45,14 +45,11 @@ def tick(app) -> None:
 
 
 def own_look(app, take: bool = False) -> None:
-    """Is there a new version of the app itself? Said on top of the page once; take: fetched too, for the next start."""
-    before = (self_update.store(app.base).load()["found"] or {}).get("version")
+    """Is there a new version of the app itself? The page shows it with what is new, once (12-27 08:41: it stood there twice); take: fetched too, for the next start."""
     try:
         found = self_update.look(app.base)
         if found and take and self_update.store(app.base).load()["ready"] != found["version"]:
             self_update.fetch(app.base, found["version"])
-        if found and found["version"] != before:
-            updates.say(app, f"{which_copy.NAME} {found['version']} is out: {' '.join(found['news'])[:300]} " + ("It is used from the next start on." if take else ""))
     except (ValueError, OSError, KeyError, SyntaxError) as exc:
         self_update.store(app.base).update(looked=time.time(), said=f"Could not look for a new version: {str(exc)[:200]}")
 
@@ -65,6 +62,27 @@ def own_get(app, version: str) -> None:
         self_update.store(app.base).update(said=f"{version} could not be fetched: {str(exc)[:300]}")
     finally:
         _now["text"] = ""
+
+
+def get_all(app) -> None:
+    try:
+        d = updates.store(app).load()
+        for p in updates.parts(app):
+            if updates.open_(d, p):
+                try:
+                    updates.fetch(app, p["id"], lambda t: _now.update(text=t))
+                except Exception:
+                    log.exception("fetching %s", p["id"])
+                _now["text"] = "Next one"
+        found = self_update.view(app.base)["found"]
+        if found:
+            _now["text"] = f"Getting {found['version']}"
+            self_update.fetch(app.base, found["version"])
+    except (ValueError, OSError, KeyError, SyntaxError) as exc:
+        self_update.store(app.base).update(said=f"It could not be fetched: {str(exc)[:300]}")
+    finally:
+        _now["text"] = ""
+        updates_switch.tidy(app)
 
 
 def first(app) -> None:
@@ -117,6 +135,12 @@ def post(app, req):
             self_update.go_back(app.base)
         elif isinstance(own, dict):
             self_update.store(app.base).update(alone=own.get("alone") is True)
+        return status(app, req)
+    if b.get("all") is True:                          # everything there is, one after the other; the page restarts the app once at the end
+        if _now["text"]:
+            raise ValueError("Another download is running. Please try again in a moment.")
+        _now["text"] = "Starting"
+        threading.Thread(target=get_all, args=(app,), daemon=True).start()
         return status(app, req)
     if isinstance(b.get("alone"), dict):
         id_, on = updates.part(app, str(b["alone"].get("id")))["id"], b["alone"].get("on") is True

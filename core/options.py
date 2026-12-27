@@ -60,12 +60,12 @@ def _t(id_, label, help_, default, lines=False, pick=()):
 CHANGE = (("yes", "Yes"), ("later", "Put on my list"), ("no", "No"))
 GROUPS = [
     ("web", "Web search", [
-        _n("web.gap", "Wait between searches", "A search engine blocks who asks too fast. So the app waits at least this long before it asks the same one again. The free search services only need 3 seconds. One that still says 'too many requests' is left alone for 10 minutes, then longer.", 8, 2, 120, "seconds"),
-        _b("web.browser", "Browser for searches and stubborn pages", "Some searches and pages only answer a real browser. The app then uses one of its own (Brave, Edge or Chrome), separate from yours and without your logins. In the list above it stands as \"Browser search\"; whether you see its window is set there.", True),
-        _n("web.deep_pages", "Research: pages to read", "Only when you ask for research (\"do research on X\", \"an in-depth answer\"), or when a step of its plan says research. The model is told to read about this many different pages and no more. "
+        _n("web.gap", "Pause between searches", "A search engine blocks who asks too fast. So the app waits at least this long before it asks the same one again. The free search services only need 3 seconds. One that still says 'too many requests' is left alone for 10 minutes, then longer.", 8, 2, 120, "seconds"),
+        _b("web.browser", "Hidden browser for difficult pages", "Some searches and pages only answer a real browser. The app then uses one of its own (Brave, Edge or Chrome), separate from yours and without your logins. In the list above it stands as \"Browser search\"; whether you see its window is set there.", True),
+        _n("web.deep_pages", "Pages to read", "Only when you ask for research (\"do research on X\", \"an in-depth answer\"), or when a step of its plan says research. The model is told to read about this many different pages and no more. "
            "If it says it is finished after less than half of them, it is asked once whether that is enough. Each page takes about a minute.", 10, 2, 200, "pages"),
-        _n("web.deep_minutes", "Research: longest time", "Also only for research. After this long the model is told to open no more pages and to write the answer from its notes.", 60, 5, 600, "minutes"),
-        _t("web.research", "Research: how it is done", "What the model is told for every research. {pages} and {minutes} are filled in from the two numbers above, {file} and {report} are the files it writes, in the folder research of the project. Empty = the usual text again.", stack_kinds.HOW, True),
+        _n("web.deep_minutes", "Time limit", "Also only for research. After this long the model is told to open no more pages and to write the answer from its notes.", 60, 5, 600, "minutes"),
+        _t("web.research", "Instructions for research", "What the model is told for every research. {pages} and {minutes} are filled in from the two numbers above, {file} and {report} are the files it writes, in the folder research of the project. Empty = the usual text again.", stack_kinds.HOW, True),
         dict(_t("web.tavily", "Your Tavily key (optional)", "Free at tavily.com. With your own key the limits are yours instead of shared with everyone on your internet address. Tried first. "
                 "Kept in config/settings.json on this PC; the model never sees it.", ""), secret=True),
         dict(_t("web.brave", "Your Brave Search key (optional)", "From api-dashboard.search.brave.com. Tried right after Tavily.", ""), secret=True),
@@ -76,7 +76,7 @@ GROUPS = [
         *(_c("browser." + id_, label, help_, usual, ("ask", "Ask"), ("words", "Smart permissions"), ("yes", "Allow"), ("never", "Never")) for id_, label, help_, usual in (
             ("pay", "Pay, buy, order", "Ask: a box each time. Smart permissions: when you clearly said so in the chat no box comes, else the box (needs the switch Smart permissions on the page Permissions). Allow: it just does it. Never: it is told no.", "ask"),
             ("post", "Send, post, fill in and send off", "Messages, comments, forms.", "words"), ("account", "Make or close an account", "The password is made up and kept by the app (page Passwords), or you type your own.", "words"),
-            ("terms", "Accept terms", "Terms of use, privacy. Cookies have a row of their own.", "words"), ("delete", "Delete, cancel, unsubscribe", "On a website.", "words"), ("confirm", "Confirm something, or a button without readable words", "Also a small window of the page that asks \"Are you sure?\".", "words"))),
+            ("terms", "Accept terms", "Terms of use, privacy. Cookies have a row of their own.", "words"), ("delete", "Delete, cancel, unsubscribe", "On a website.", "words"), ("confirm", "Confirm, and unclear buttons", "Also a small window of the page that asks \"Are you sure?\".", "words"))),
         _c("browser.cookies", "Cookies", "The box many websites show. Only necessary: it presses \"reject\" or \"only necessary\", or opens the settings there and switches off what is optional; where a page offers no choice, it accepts.", "reject",
            ("never", "Never"), ("reject", "Only necessary"), ("ask", "Ask"), ("yes", "Accept all")),
         _t("browser.rules", "Your own rules for websites", "One line each, in your own words: \"accept terms of use, but no newsletters\", \"never tick a box for marketing\". The model reads them with every page. They tell it what to do; the rows above are what the app holds it to.", "", True),
@@ -94,61 +94,61 @@ GROUPS = [
         _t("logins.signs", "Special signs", "Every password it makes has exactly one of these signs in it, because many websites demand one. \"!\" is taken nearly everywhere. Several here: one of them is picked. Empty = none.", "!"),
     ]),
     ("run", "Running commands", [
-        _c("run.shell", "Which command window", "Windows has two languages for commands. Auto looks at how the command is written and takes the one that fits. Leave it on Auto unless something goes wrong.", "auto",
+        _c("run.shell", "Command language", "Windows has two languages for commands. Auto looks at how the command is written and takes the one that fits. Leave it on Auto unless something goes wrong.", "auto",
            ("auto", "Auto"), ("powershell", "PowerShell"), ("cmd", "cmd")),
-        _n("run.seconds", "Time limit", "A command that is still busy after this is stopped. For long work the model can ask for more time, or let it go on in the background.", 120, 5, 3600, "seconds"),
-        _n("run.most", "Most it may ask for", "The longest time limit the model can set itself.", 900, 10, 86400, "seconds"),
-        _n("run.window", "Programs with a window", "Nobody closes a window while the model works. So after this long it stops waiting for such a program, leaves it open and goes on.", 8, 1, 600, "seconds"),
-        _n("run.keep", "Background programs", "What the model lets run in the background (a server, a long job) is stopped after this long.", 240, 1, 10080, "minutes"),
-        _t("run.env", "Values every command gets", "One per line: NAME=value (\"environment variables\"). Some programs read their settings from there. Empty is fine.", "", True),
+        _n("run.seconds", "Time limit per command", "A command that is still busy after this is stopped. For long work the model can ask for more time, or let it go on in the background.", 120, 5, 3600, "seconds"),
+        _n("run.most", "Longest time limit it may ask for", "The longest time limit the model can set itself.", 900, 10, 86400, "seconds"),
+        _n("run.window", "Wait for programs with a window", "Nobody closes a window while the model works. So after this long it stops waiting for such a program, leaves it open and goes on.", 8, 1, 600, "seconds"),
+        _n("run.keep", "Stop background programs after", "What the model lets run in the background (a server, a long job) is stopped after this long.", 240, 1, 10080, "minutes"),
+        _t("run.env", "Environment variables", "One per line: NAME=value (\"environment variables\"). Some programs read their settings from there. Empty is fine.", "", True),
         _t("run.path", "Extra program folders", "One folder per line. Programs in them are found by their name alone, as if they were installed (\"PATH\").", "", True, ("folder",)),
     ]),
     ("box", "Closed box", [
-        _b("box.on", "Give the model a closed box", "Not everything goes in there: the model gets one more tool, \"box\", and takes it for programs from the web and for trying things that could break something, or when you say \"run it in the box\". A command runs in a fresh Linux (Docker) or a fresh Windows (Windows Sandbox) that is thrown away afterwards. It can read the project's folder and change nothing in it; what it makes lies in the folder _box. Everything else runs as before.", False),
-        _c("box.net", "Internet inside the box", "Without internet nothing it reads can leave your PC. With it, a program in the box could send away what is in the project's folder.", "ask", ("no", "No"), ("ask", "Ask me"), ("yes", "Yes")),
-        _n("box.gb", "Memory for the box", "At most this much. Windows Sandbox needs at least 4.", 4, 1, 64, "GB"),
+        _b("box.on", "Use the closed box", "Not everything goes in there: the model gets one more tool, \"box\", and takes it for programs from the web and for trying things that could break something, or when you say \"run it in the box\". A command runs in a fresh Linux (Docker) or a fresh Windows (Windows Sandbox) that is thrown away afterwards. It can read the project's folder and change nothing in it; what it makes lies in the folder _box. Everything else runs as before.", False),
+        _c("box.net", "Internet in the box", "Without internet nothing it reads can leave your PC. With it, a program in the box could send away what is in the project's folder.", "ask", ("no", "No"), ("ask", "Ask me"), ("yes", "Yes")),
+        _n("box.gb", "Memory of the box", "At most this much. Windows Sandbox needs at least 4.", 4, 1, 64, "GB"),
         _t("box.image", "Linux image", "Only for Docker: the small Linux it starts, here one with Python in it (about 45 MB). The button below gets it.", "python:3.12-slim"),
     ]),
     ("input", "Using programs with a window", [
-        _c("input.way", "How it works in other programs", "What counts when you say nothing about it. In a message you can always say \"with the mouse and keyboard\", \"like a human\" or \"without the mouse\"; that counts for the chat. "
+        _c("input.way", "How it works in programs", "What counts when you say nothing about it. In a message you can always say \"with the mouse and keyboard\", \"like a human\" or \"without the mouse\"; that counts for the chat. "
            "The fastest: buttons are pressed and boxes filled through Windows itself, the mouse only where that does not work. Like a human: slow enough to watch along, and for old programs that can not keep up.", "any",
            ("any", "The fastest that works"), ("hands", "Mouse and keyboard only"), ("human", "Mouse and keyboard, like a human")),
         _n("input.quiet", "Pause while you use the PC", "When you touch the mouse or the keyboard, the model stops using them and goes on this long after your last input. Holding Esc stops it for good.", 15, 2, 600, "seconds"),
     ]),
     ("plan", "Plans", [
-        _c("plan.where", "Where the planner works", "It makes a plan when you say plan, step by step or workflow, or when a wish has several parts, and it repairs the plan on the way.", "always",
-           ("always", "In every chat"), ("test", "Only in test runs")),
-        _c("plan.begin", "When a plan is made", "Wait = its first step is red: you see the plan and say \"go on\". In the Plan panel green steps go by themselves, red ones wait; click the sign at the left of a step to switch it.", "go", ("go", "Begin at once"), ("wait", "Wait for my go")),
-        _c("plan.added", "Steps that are added later", "By the planner, when something failed or was found out. Installing, deleting, sending and paying follow their own rows on the tab Permissions in any case.", "go",
-           ("go", "Just do them"), ("wait", "Wait for my go")),
-        _b("plan.parts", "Small steps you can see", "The app puts them in for what always goes the same way: an install (is it here, install, read its help), many files (a way back, one first, then all, count), a program (make it, then run it). Off: the same advice stands inside of the step.", True),
-        _b("plan.chat_folder", "A folder for every chat", "Each new chat gets a project with a folder of its own in Projects, named like the chat. What you asked for lies in it; the small scripts and tries the model makes for itself lie in its folder _helpers. "
+        _c("plan.where", "Planner", "In which chats it works. It makes a plan when you say plan, step by step or workflow, or when a wish has several parts, and it repairs the plan on the way.", "always",
+           ("test", "Test chats only"), ("always", "All chats")),
+        _c("plan.begin", "New plans", "Wait for my go: its first step is red: you see the plan and say \"go on\". In the Plan panel green steps go by themselves, red ones wait; click the sign at the left of a step to switch it.", "go", ("wait", "Wait for my go"), ("go", "Start at once")),
+        _c("plan.added", "Steps added along the way", "By the planner, when something failed or was found out. Installing, deleting, sending and paying follow their own rows on the tab Permissions in any case.", "go",
+           ("wait", "Wait for my go"), ("go", "Start at once")),
+        _b("plan.parts", "Show the small steps", "The app puts them in for what always goes the same way: an install (is it here, install, read its help), many files (a way back, one first, then all, count), a program (make it, then run it). Off: the same advice stands inside of the step.", True),
+        _b("plan.chat_folder", "Own folder for every chat", "Each new chat gets a project with a folder of its own in Projects, named like the chat. What you asked for lies in it; the small scripts and tries the model makes for itself lie in its folder _helpers. "
            "When you delete the chat, the app asks: the folder goes to the app's trash (tab Trash) or it stays. Under \"About this project\" you can save it, then it always stays, and clear out the helper files.", False),
-        _c("plan.project", "A project for a big job", "You can always say it yourself: \"new project called X\" or \"in project X\". When you do not, and the planner thinks the job is one you will come back to:", "ask",
-           ("ask", "Ask me"), ("make", "Make one"), ("never", "Never")),
+        _c("plan.project", "New project for big jobs", "You can always say it yourself: \"new project called X\" or \"in project X\". When you do not, and the planner thinks the job is one you will come back to:", "ask",
+           ("never", "Never"), ("ask", "Ask me"), ("make", "By itself")),
     ]),
     ("mcp", "MCP servers", [
-        _n("mcp.seconds", "Time limit of a call", "How long a tool of an MCP server (tools made by others, tab MCP) may be silent. A server and a single tool can have their own limit there. "
+        _n("mcp.seconds", "Time limit per call", "How long a tool of an MCP server (tools made by others, tab MCP) may be silent. A server and a single tool can have their own limit there. "
            "A tool that reports progress may go on, up to the longest call.", 120, 1, 86400, "seconds"),
-        _n("mcp.most", "Longest call", "Even with progress, a call ends after this.", 1800, 10, 86400, "seconds"),
-        _n("mcp.start", "Time to start", "The first start can take long, because the server is often downloaded first.", 90, 5, 3600, "seconds"),
-        _n("mcp.words", "Length of a tool's description", "Every such tool describes itself to the model, and long texts take room in every chat. Longer ones are cut; the whole text stays on the tool's card.", 400, 80, 4000, "characters"),
+        _n("mcp.most", "Longest call", "A call that reports progress may go on, but ends after this.", 1800, 10, 86400, "seconds"),
+        _n("mcp.start", "Time limit for starting", "The first start can take long, because the server is often downloaded first.", 90, 5, 3600, "seconds"),
+        _n("mcp.words", "Longest description of a tool", "Every such tool describes itself to the model, and long texts take room in every chat. Longer ones are cut; the whole text stays on the tool's card.", 400, 80, 4000, "characters"),
     ]),
-    ("keep", "Copies and undo", [
+    ("keep", "Undo and trash", [
         _b("keep.trial", "Test run", "For trying things out: jobs work in the agent's folder (trials/work), and a copy of the chat, the thinking and the plan goes to trials/runs, to be looked at later. "
            "Off = live: the same planner and tools in your real chats. The files go to the folder Projects, the chat to Chats, both in the folder of the app.", False),
-        _b("keep.watch", "Check files before and after commands", "The app looks at the folder before and after each command of the model, so what the command changed or deleted can be undone. What you change yourself is not recorded.", True),
-        _c("keep.delete", "Deleted files go to", "App's trash: the tab Trash here, with a button to put things back. Recycle Bin: the one of Windows.", "trash",
+        _b("keep.watch", "Undo for commands", "The app looks at the folder before and after each command of the model, so what the command changed or deleted can be undone. What you change yourself is not recorded.", True),
+        _c("keep.delete", "Where deleted files go", "App's trash: the tab Trash here, with a button to put things back. Recycle Bin: the one of Windows.", "trash",
            ("trash", "App's trash"), ("bin", "Recycle Bin")),
-        _n("keep.days", "Keep copies for", "After this the copies for undo and the deleted files are removed for good.", 30, 1, 3650, "days"),
-        _n("keep.gb", "Most space for copies", "When the copies take more than this, the oldest go first. Those of the last day always stay.", 20, 1, 2000, "GB"),
-        _n("keep.free", "Keep this much disk free", "When the disk has less free space than this, the oldest copies go early. Those of the last day always stay.", 15, 0, 2000, "GB"),
-        _n("keep.copy", "Copy files up to", "A bigger file can still be put back after it was deleted, but not after a command wrote over it.", 100, 1, 10000, "MB"),
-        _n("keep.files", "Most files to watch", "A folder with more files than this is not looked at before and after a command, because that would take too long. Then what a command did there cannot be undone.", 60000, 100, 1000000, "files"),
-        _n("keep.mine", "Its own files stay its own for", "What the model made itself it may change freely (Permissions, Files it made itself). After this long such a file counts as one of yours.", 7, 0, 3650, "days"),
-        _t("keep.skip", "Folders not watched", "One name per line. Folders that programs fill by themselves and can make again; what happens in them cannot be undone.",
+        _n("keep.days", "Keep copies and trash for", "After this the copies for undo and the deleted files are removed for good.", 30, 1, 3650, "days"),
+        _n("keep.gb", "Most disk space for copies", "When the copies take more than this, the oldest go first. Those of the last day always stay.", 20, 1, 2000, "GB"),
+        _n("keep.free", "Always leave free on the disk", "When the disk has less free space than this, the oldest copies go early. Those of the last day always stay.", 15, 0, 2000, "GB"),
+        _n("keep.copy", "Largest file to copy", "A bigger file can still be put back after it was deleted, but not after a command wrote over it.", 100, 1, 10000, "MB"),
+        _n("keep.files", "Largest folder to watch", "A folder with more files than this is not looked at before and after a command, because that would take too long. Then what a command did there cannot be undone.", 60000, 100, 1000000, "files"),
+        _n("keep.mine", "Files it made count as its own for", "What the model made itself it may change freely (Permissions, Files it made itself). After this long such a file counts as one of yours.", 7, 0, 3650, "days"),
+        _t("keep.skip", "Folders without undo", "One name per line. Folders that programs fill by themselves and can make again; what happens in them cannot be undone.",
            ".git\nnode_modules\n__pycache__\n.venv\nvenv\n.trash\npython3152\nruntime\n.mypy_cache\n.pytest_cache", True),
-        _t("keep.quiet", "Changes not mentioned", "One per line. Files that other programs write to all the time (downloads, logs). The model is not told when they change, only when one is deleted.",
+        _t("keep.quiet", "Changes it is not told about", "One per line. Files that other programs write to all the time (downloads, logs). The model is not told when they change, only when one is deleted.",
            "*.log\n*.incomplete\n*.part\n*.crdownload\n*.tmp\n*.lock", True),
     ]),
     ("important", "Important files", [
@@ -156,11 +156,11 @@ GROUPS = [
         _b("important.git", "Git history", "Mark the .git folder.", True),
         _n("important.code", "Most used code files", "Mark this many from the code map (0 = none).", 10, 0, 100, "files"),
         _b("important.sheet", "From the project sheet", "Mark the files the sheet calls important.", True),
-        _n("important.empty", "Counts as emptied", "Replacing a file so that more than this much of it is gone counts as deleting.", 60, 10, 100, "%"),
-        _t("important.lock", "Locked by you", "Files or whole folders, one per line. With a folder everything in it is locked. The model can read it, never change or delete it.", "", True, ("folder", "file")),
+        _n("important.empty", "Counts as deleting from", "Replacing a file so that more than this much of it is gone counts as deleting.", 60, 10, 100, "%"),
+        _t("important.lock", "Locked files and folders", "Files or whole folders, one per line. With a folder everything in it is locked. The model can read it, never change or delete it.", "", True, ("folder", "file")),
     ]),
     ("answers", "When it asks you", [
-        _n("answers.wait", "Wait for your answer", "How long the model waits for your click on a card in the chat. After that the question goes on the tab My list and it carries on without it.", 600, 5, 86400, "seconds"),
+        _n("answers.wait", "Waits for your click", "How long the model waits for your click on a card in the chat. After that the question goes on the tab My list and it carries on without it.", 600, 5, 86400, "seconds"),
         _b("answers.smart", "Smart permissions", "Before a box with Allow comes, the model gets a short question of its own: did you clearly say yes to exactly this? A clear order (\"delete temp.txt\") runs without the box. A wish, a question, \"not yet\" or anything unclear: you are asked. "
            "It also asks you when a switch here says Yes but the thing can not be undone and you did not order it. It never turns No, Off or Put on my list into a yes, never decides about money or security settings, and in timed work it says yes to nothing. New: not tried much yet.", False),
     ]),
@@ -168,7 +168,8 @@ GROUPS = [
         _t("send.rules", "Do not send this sort of thing", "One line each, in your own words: \"do not say what the project is about\", \"nothing about money or my family\". Before a text goes to an outside model, your own model reads it against these lines. Does it break one, it is reworded or you see it first, with the words in question.", "", True),
     ]),
     ("models", "Changing the model", [
-        _c("models.switch", "Take the best model for the job", "At the start of a job the loaded model says what kind of work it is. Did another one do better there in the tests below, or did you choose one: it is loaded, which takes about a minute. Never in the middle of a job, never while another chat works, not in timed jobs. New: not tried much yet.", "off", ("off", "Off"), ("ask", "Ask me"), ("auto", "By itself")),
+        _c("models.switch", "Switch to the best model for the job", "At the start of a job the loaded model says what kind of work it is. Did another one do better there in the tests below, or did you choose one: it is loaded, which takes about a minute. Never in the middle of a job, never while another chat works, not in timed jobs. New: not tried much yet.", "off", ("off", "Off"), ("ask", "Ask me"), ("auto", "By itself")),
+        _b("models.idle", "Test models while I am away", "New models, and those with tests missing, get their quick speed test and the tests of the kinds of work by themselves. It begins when nobody touched mouse or keyboard and nobody used the model for a quarter of an hour, and loads one model after the other. Come back or is a timed job due: it stops, and the model you had is loaded again, which takes up to a minute. A timed job that lies in the future does not hold it up. While the workshop is open, that one does the tests.", False),
     ]),
     ("app", "Running", [
         _b("app.tray", "Icon by the clock", "The app goes on when you close its window: timed jobs, long work, talking to its page from the browser. A click on the icon opens the window again, a right click has Quit. Off: closing the window ends the app and unloads the model.", False),
@@ -182,25 +183,25 @@ GROUPS = [
         _b("notice.on", "Windows notifications", "A small Windows message when a reply took longer than a minute, or when it waits for Allow, and you are looking at something else.", True),
     ]),
     ("voice", "Speaking to the model", [
-        _b("voice.write", "Signs by name, no ums", "\"Comma\", \"period\", \"question mark\", \"quote ... end quote\", \"new line\" and \"new paragraph\" become signs, and um and uh are left out.", True),
-        _b("voice.signs", "Only the signs I say", "Commas and full stops that were not said by name are left out, because the listener puts one at every pause. Question marks stay. Off: the listener's own signs stay too.", True),
-        _b("voice.orders", "Orders by voice", "Said alone, between two pauses: \"send it\", \"scratch that\", \"backspace ten words\", \"delete the last sentence\", \"change lama to llama\", \"learn the word Ornith\" (also spelled), \"clear everything\", \"read it to me\", \"stop\", \"allow it\", \"go to sleep\". In the middle of a sentence they are ordinary words.", True),
+        _b("voice.write", "Spoken punctuation, no ums", "\"Comma\", \"period\", \"question mark\", \"quote ... end quote\", \"new line\" and \"new paragraph\" become signs, and um and uh are left out.", True),
+        _b("voice.signs", "Only the punctuation I say", "Commas and full stops that were not said by name are left out, because the listener puts one at every pause. Question marks stay. Off: the listener's own signs stay too.", True),
+        _b("voice.orders", "Voice commands", "Said alone, between two pauses: \"send it\", \"scratch that\", \"backspace ten words\", \"delete the last sentence\", \"change lama to llama\", \"learn the word Ornith\" (also spelled), \"clear everything\", \"read it to me\", \"stop\", \"allow it\", \"go to sleep\". In the middle of a sentence they are ordinary words.", True),
         _t("voice.wake", "Wake words", "For talking without the mouse (the headphones beside the microphone): it only listens after these words. Two or three words that you do not say by chance work best.", "hey agent"),
         _t("voice.names", "Names it should know", "One per line, spelled as you want them: people, programs, projects. Or say: learn the word ...", "", True),
-        _b("voice.short", "Short answers when I talk", "While you talk without the mouse, the model says the answer in one to three sentences; lists, code and details stand on the screen below. Off: it answers as in writing, and the first sentences are read.", True),
-        _b("voice.barge", "I can talk into its answer", "It stops reading and listens. It tells your voice from its own by the words. Does it stop by itself, or miss you: switch this off, then only \"stop\" and the wake words count while it reads.", True),
-        _n("voice.turn", "Its turn after a pause of", "0 = never: only \"send it\" sends, however long you think. With a number, what stands in the box is sent when you have said nothing for so long.", 0, 0, 120, "seconds"),
-        _n("voice.far", "Say how far it is, every", "While it works for a long time and you talk without the mouse. 0 = never.", 2, 0, 60, "minutes"),
+        _b("voice.short", "Short spoken answers", "While you talk without the mouse, the model says the answer in one to three sentences; lists, code and details stand on the screen below. Off: it answers as in writing, and the first sentences are read.", True),
+        _b("voice.barge", "Interrupt it by talking", "It stops reading and listens. It tells your voice from its own by the words. Does it stop by itself, or miss you: switch this off, then only \"stop\" and the wake words count while it reads.", True),
+        _n("voice.turn", "Send by itself after a pause of", "0 = never: only \"send it\" sends, however long you think. With a number, what stands in the box is sent when you have said nothing for so long.", 0, 0, 120, "seconds"),
+        _n("voice.far", "Spoken progress every", "While it works for a long time and you talk without the mouse. 0 = never.", 2, 0, 60, "minutes"),
         _n("voice.awake", "Go to sleep after", "So long without a word from you, and with nothing in the box. Then it waits for the wake words. 0 = never.", 10, 0, 240, "minutes"),
-        _b("voice.send", "Send it at once", "What you said is sent as soon as it is written down. Off: it stands in the box first, so you can correct it.", False),
-        _t("voice.file", "Another listener", "Put any model file for whisper.cpp (ggml-....bin) into runtime\\voice and write its name here. Empty = the one chosen below.", ""),
+        _b("voice.send", "Send right after dictating", "What you said is sent as soon as it is written down. Off: it stands in the box first, so you can correct it.", False),
+        _t("voice.file", "Your own model file", "Put any model file for whisper.cpp (ggml-....bin) into runtime\\voice and write its name here. Empty = the one in use in the list above.", ""),
         _c("voice.model", "Which one listens", "Works for those that were downloaded; the microphone in the chat does that the first time.", "small", *((k, k) for k in voice.MODELS)),
     ]),
     ("learn", "Learning from mistakes", [
-        _b("learn.on", "Learn from wrong commands", "When a command was wrong and the app found the form that works, it writes that down with the program and knows it the next time. It costs no time: the model is not asked. "
+        _b("learn.on", "Learn from failed commands", "When a command was wrong and the app found the form that works, it writes that down with the program and knows it the next time. It costs no time: the model is not asked. "
            "First it counts in this project, and everywhere once it helped in a second one. See, correct or remove it on the tab Tools, under What it learned. Off: nothing new is written down, what it knows is still used.", True),
-        _b("learn.lessons", "Lessons in words", "Say \"learn this\" or \"remember that mistake\", and the model writes one short lesson: what went wrong, what works, and in which jobs it counts. It goes along only when your message is about such a job, at most three at once. Off: none is written and none goes along.", True),
-        _c("learn.look_back", "Look back after a job", "When three or more steps of a job went wrong, your model looks at it once more afterwards and may write one lesson. It takes about half a minute and stops as soon as you write. Ask: it waits on this page until you press Keep.", "ask", ("off", "Off"), ("ask", "Ask me"), ("on", "Keep it at once")),
+        _b("learn.lessons", "Lessons", "Say \"learn this\" or \"remember that mistake\", and the model writes one short lesson: what went wrong, what works, and in which jobs it counts. It goes along only when your message is about such a job, at most three at once. Off: none is written and none goes along.", True),
+        _c("learn.look_back", "Review a job that went badly", "When three or more steps of a job went wrong, your model looks at it once more afterwards and may write one lesson. It takes about half a minute and stops as soon as you write. Ask: it waits on this page until you press Keep.", "ask", ("off", "Off"), ("ask", "Ask me"), ("on", "Keep it at once")),
     ]),
 ]
 SETTINGS = {s["id"]: s for _g, _t2, items in GROUPS for s in items}

@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/static/plan_panel.css">
 <link rel="stylesheet" href="/static/roadmap.css">
 <link rel="stylesheet" href="/static/look.css">
+<link rel="stylesheet" href="/static/pages.css">
 <link rel="stylesheet" href="/static/small_window.css">
 </head>
 <body data-copy="__KIND__">
@@ -99,20 +100,16 @@
     <section id="view-models" class="view hidden">
       <div id="hubWrap" class="hub-wrap">
         <aside class="hub-left">
-          <div class="hub-pills">
-            <button class="pill selected" type="button" data-tab="installed">Installed</button>
-            <button class="pill" type="button" data-tab="download">Download</button>
+          <div class="hub-pills steps">
+            <button class="step selected" type="button" data-tab="installed">On this PC</button>
+            <button class="step" type="button" data-tab="download">Hugging Face</button>
           </div>
-          <input id="searchBox" type="text" placeholder="Search installed…">
+          <input id="searchBox" type="text" placeholder="Search…">
           <div id="hubList"></div>
+          <button id="hubFolder" class="folder-pill" type="button" title="Change the models folder"></button>
         </aside>
         <button id="hubCollapse" class="divider" type="button" title="Show or hide the list">«</button>
         <div class="hub-right">
-          <div class="hub-top">
-            <span id="hubRepo" class="muted"></span>
-            <span id="hubActions" class="hub-actions"></span>
-            <button id="hubFolder" class="folder-pill" type="button" title="Change the models folder"></button>
-          </div>
           <div id="hubProgress" class="hub-progress hidden">
             <div class="bar"><div id="hubBar"></div></div>
             <span id="hubProgressText" class="muted small"></span>
@@ -126,8 +123,9 @@
 
     <section id="view-settings" class="view hidden scroll">
       <div class="page">
-        <h1>Updates</h1>
+        <div id="updatesHead"></div>
         <div id="updatesBox"></div>
+        <details id="buildsFold" class="perm-card"><summary>Choose which llama.cpp runs the models</summary><div id="buildsBox"></div></details>
         <div id="generalBox"></div>
       </div>
     </section>
@@ -166,33 +164,22 @@
             <pre id="msCmd"></pre>
             <textarea id="msCustom" rows="1" aria-label="Extra arguments" placeholder="Type extra arguments here"></textarea>
           </div>
+          <div class="row wrap ms-buttons">
           <button id="msPage" class="btn small" type="button" title="Reads the model's own web pages and shows the settings written there; you tick what you want">Find settings on the model's page</button>
           <button id="msSpeed" class="btn small hidden" type="button" title="What the speed test below found for this model on this PC">Use the fastest settings from the speed test</button>
+          <button id="msCopy" class="btn small hidden" type="button">Copy the settings of another model…</button>
+          </div>
           <div id="msEngine" class="row small"></div>
           <div id="msRows"></div>
           <details id="msTest" class="ms-extra"><summary>Speed test: the fastest settings for this PC</summary><div id="speedBox"></div></details>
           <details id="msGood" class="ms-extra"><summary>What each model is good at</summary><div id="goodBox"></div></details>
-          <details id="msEngineBox" class="ms-extra"><summary>Engine and folders: the program that runs the models, and where things are</summary>
-            <div id="buildsBox"></div>
-            <form id="settingsForm" class="form perm-card pad">
-              <label>Models folder
-                <input id="setModels" placeholder="Empty = found by itself">
-                <small id="setModelsHint"></small></label>
-              <label>llama-server
-                <input id="setServer" placeholder="Empty = found by itself">
-                <small id="setServerHint"></small></label>
-              <div class="row"><button class="btn small primary" type="submit">Save</button><span id="settingsMsg" class="muted"></span></div>
-            </form>
-            <div id="msFolders" class="perm-card"></div>
-          </details>
         </div>
       </div>
     </section>
 
     <section id="view-chat-settings" class="view hidden scroll">
-      <div class="page wide-page">
+      <div class="page">
         <h1>Role</h1>
-        <p class="muted small">The instruction text at the start of every chat. Switch it here or on the Chat screen. Your folders and the notes below are added after it (see Preview).</p>
         <div class="row"><select id="promptRole" class="role-select"></select>
           <input id="roleNew" class="role-new" placeholder="…or type a new role name"><button id="roleMake" class="btn small" type="button">New</button></div>
         <textarea id="promptText" class="prompt-box" rows="16"></textarea>
@@ -204,8 +191,6 @@
           <span class="muted small" id="promptStatus"></span>
         </div>
         <pre id="previewText" class="hidden"></pre>
-        <p class="muted small">Variables you can use: {folders} {start} {project}</p>
-        <h1>Notes</h1>
         <div id="notesBox"></div>
         <div id="longChats"></div>
       </div>

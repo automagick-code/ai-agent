@@ -5,6 +5,7 @@ import time
 
 from core import autostart, model_roles, storage, switcher, turns, which_copy
 from core.store import JsonStore
+from . import idle_tests
 
 FRESH = {"query": {"fresh": "1"}}
 
@@ -43,7 +44,7 @@ def post(app, req):
 
 def best_get(app, req):
     from . import keep_testing
-    return {"roles": model_roles.table(app.base), "chosen": switcher.choices(app.base), "here": [{"key": q["key"], "label": f"{m['name']} · {q['quant']}"} for m in app.get_scan()["models"] for q in m["quants"]], "folder": str(app.base / "config" / "model_roles"), "workshop": which_copy.workshop(app.base), "first": (keep_testing._store(app).load().get("roles") or [""])[0]}
+    return {"roles": model_roles.table(app.base), "chosen": switcher.choices(app.base), "here": [{"key": q["key"], "label": f"{m['name']} · {q['quant']}"} for m in app.get_scan()["models"] for q in m["quants"]], "folder": str(app.base / "config" / "model_roles"), "workshop": which_copy.workshop(app.base), "idle": idle_tests.view(app)["text"], "first": (keep_testing._store(app).load().get("roles") or [""])[0]}
 
 
 def best_post(app, req):
@@ -61,4 +62,12 @@ def best_post(app, req):
     return best_get(app, req)
 
 
-ROUTES = {("GET", "/api/best"): best_get, ("POST", "/api/best"): best_post, ("GET", "/api/autostart"): auto_get, ("POST", "/api/autostart"): auto_post, ("GET", "/api/storage"): get, ("POST", "/api/storage"): post}
+def menu_get(app, req):
+    return autostart.menu(app.base)
+
+
+def menu_post(app, req):
+    return autostart.menu(app.base, req["body"].get("on") is True)
+
+
+ROUTES = {("GET", "/api/startmenu"): menu_get, ("POST", "/api/startmenu"): menu_post, ("GET", "/api/best"): best_get, ("POST", "/api/best"): best_post, ("GET", "/api/autostart"): auto_get, ("POST", "/api/autostart"): auto_post, ("GET", "/api/storage"): get, ("POST", "/api/storage"): post}

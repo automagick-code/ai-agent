@@ -38,6 +38,5 @@ function draw() {
   const own = data.services.filter((s) => s.own).length, search = groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !["web.tavily", "web.brave"].includes(id)), false);
   const server = h("div", {});
   page.replaceChildren(h("p", { class: (bad ? "warn" : "note") + (said ? "" : " hidden"), role: "status" }, said),
-    h("p", { class: "muted small" }, "A key is locked by Windows for your user on this PC and is never shown again. The model never sees one."),
     head("Outside models", ""), h("div", { class: "perm-card" }, data.services.map(service), own < 5 ? addOwn() : ""), head("Web search", ""), ...search, h("details", { class: "perm-card", ontoggle: (e) => { if (e.target.open) serverKeys().then((rows) => server.replaceChildren(...rows)).catch((x) => { server.textContent = x.message; }); } }, h("summary", {}, "Key files of the model server itself"), h("p", { class: "muted small" }, "Not needed: the model server only answers this PC. They count for a model from its next loading on."), server));
 }

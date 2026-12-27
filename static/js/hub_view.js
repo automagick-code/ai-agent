@@ -24,7 +24,7 @@ function icon(name) {
 const nav = (name, title) => h("button", { class: "pv-nav", type: "button", title, "aria-label": title, disabled: name !== "reload", onclick: () => go({ act: name === "reload" && v.st.loading ? "stop" : name }) }, icon(name));
 
 // repo: owner/name. facts: short line at the right. settings(url, button): "Find settings", or null when there is no installed quant.
-export function show(where, repo, facts, settings) {
+export function show(where, repo, facts, settings, back) {      // back: to the app's own page of the model
   close();
   const page = h("div", { class: "pv-page", tabindex: "0", role: "application", "aria-label": "Web page. Click into it to type." });
   const img = h("img", { alt: "", draggable: "false", class: "hidden" });
@@ -41,7 +41,7 @@ export function show(where, repo, facts, settings) {
   const find = h("button", { class: "btn", type: "button", disabled: !settings, title: settings ? "Reads this page, its tables and pictures, for run settings" : "Download a quant of this model first",
     onclick: () => settings(me.st.url || me.url, find) }, "Find settings here");
   where.classList.add("live");
-  where.replaceChildren(h("div", { class: "pv" }, me.tabs, h("div", { class: "pv-bar" }, me.back, me.forward, me.reload, me.address, find,
+  where.replaceChildren(h("div", { class: "pv" }, me.tabs, h("div", { class: "pv-bar" }, back ? h("button", { class: "btn small", type: "button", onclick: back }, "\u2190 Overview") : "", me.back, me.forward, me.reload, me.address, find,
     h("button", { class: "btn", type: "button", onclick: () => window.open(me.st.url || me.url, "_blank", "noopener") }, "Open in my browser ↗")), me.load, me.note, page));
   tabs();
   mouse(me);

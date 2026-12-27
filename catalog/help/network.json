@@ -2,5 +2,6 @@
  "host": "Which computers may connect. 127.0.0.1 = only this PC (safe). 0.0.0.0 = anyone on your network.",
  "port": "Number the server listens on. The app picks one, so leave empty.",
  "rpc": "Borrows the graphics cards of other computers. Leave empty.",
- "api_prefix": "Extra text in front of the server's web addresses. Leave empty."
+ "api_prefix": "Extra text in front of the server's web addresses. Leave empty.",
+ "offline": "Stops llama-server from downloading anything. Models already on disk load as usual."
 }

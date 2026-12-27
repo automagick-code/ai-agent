@@ -37,6 +37,10 @@ def hub_repo_info(app, req):
     return info
 
 
+def hub_card(app, req):
+    return hf.card(str(req["query"].get("repo", "")), Path(app.base) / "cache" / "hub_cards", req["query"].get("fresh") == "1")
+
+
 def hub_readme(app, req):
     repo = str(req["query"].get("repo", ""))
     return {"text": hf.readme(repo)}
@@ -151,6 +155,7 @@ ROUTES.update({
     ("GET", "/api/hf/search"): hub_search,
     ("GET", "/api/hf/repo"): hub_repo_info,
     ("GET", "/api/hf/readme"): hub_readme,
+    ("GET", "/api/hf/card"): hub_card,
     ("POST", "/api/hf/download"): hub_download,
     ("GET", "/api/hf/progress"): hub_progress,
     ("POST", "/api/hf/cancel"): hub_cancel,

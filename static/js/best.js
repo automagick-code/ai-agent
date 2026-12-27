@@ -2,7 +2,7 @@
 import { api, h } from "./api.js";
 import { showHelp } from "./outside.js";
 import { flowPick, forgetFlowUse, needFlows } from "./flow_pick.js";
-import { head, load, onDraw, groups, st } from "./opts.js";
+import { head, load, onDraw, groups, settingRow, st } from "./opts.js";
 
 let top = null, page = null, d = null, said = "";
 export async function showBest(where) {
@@ -32,19 +32,23 @@ function draw() {
   const pickModel = (r) => h("label", { class: "voice-model" }, h("span", { class: "small" }, "Model"), h("select", { "aria-label": `Model for ${r.name}`, onchange: (e) => choose(r.id, e.target.value) }, [["", "the best of the tests"], ["stay", "whatever is loaded"], ...d.here.map((m) => [m.key, m.label])].map(([v, t]) => h("option", { value: v, selected: v === (d.chosen[r.id] || "") }, t))));
   const tell = (text) => { said = text; draw(); }, flows = needFlows(draw)?.roles || [];
   top.replaceChildren(h("p", { class: "note" + (said ? "" : " hidden"), role: "status" }, said),
-    ...(st.data ? groups(["models"]) : []), head("Kinds of work", ""),
+    ...(st.data ? groups(["models"], ["models.idle"]) : []), head("Kinds of work", "", "The model counts only while \"Switch to the best model for the job\" is not off. The job flow is followed in every step of that kind. The tests are explained under Models, Model settings, at the bottom."),
     h("div", { class: "perm-card" }, d.roles.map((r) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, r.name), h("div", { class: "muted small" }, r.about), r.models.length ? h("details", {}, h("summary", { class: "small" }, "Results of the tests"), results(r)) : ""),
-      h("span", { class: "answer-wrap role-picks" }, pickModel(r), flows.includes(r.id) ? flowPick(`role:${r.id}`, draw, tell) : "")))),
-    h("p", { class: "muted small" }, "The model counts only while \"Take the best model for the job\" is not off. The job flow is followed in every step of that kind. The tests are explained under Models, Model settings, at the bottom."));
+      h("span", { class: "answer-wrap role-picks" }, pickModel(r), flows.includes(r.id) ? flowPick(`role:${r.id}`, draw, tell) : "")))));
 }
 
-/** Models, Model settings, at the bottom: the results alone. */
+/** Models, Model settings, at the bottom: the results alone, and who fills them in. */
 export async function showGood(where) {
   let got;
-  try { got = await api("/api/best"); } catch (e) { return where.replaceChildren(h("p", { class: "warn" }, e.message)); }
-  const paint = () => where.replaceChildren(h("p", { class: "muted small" }, "How much each model gets right, for each kind of work. The tests of the workshop fill this in by themselves, with whatever model is loaded. Two models are only compared by tests both have done; closer than 5 points counts as equal, then the faster one wins. Which one is taken you choose under Chat, Roles."),
-    ...got.roles.flatMap((r) => [head(r.name, got.workshop ? h("button", { type: "button", class: "link", onclick: async () => { got = await api("/api/best", { first: r.id }); paint(); } }, got.first === r.id ? "Is tested first" : "Test this first") : ""),
-      h("div", { class: "perm-card" }, h("div", { class: "muted small" }, `${r.tests.length} tests. What counts: ${r.counts}.`), results(r))]),
-    h("p", { class: "muted small" }, "A kind of work is a small text file. Your own go into ", h("code", {}, got.folder), ", built like those in catalog\\model_roles."));
+  try { got = await api("/api/best"); await load(); } catch (e) { return where.replaceChildren(h("p", { class: "warn" }, e.message)); }
+  const HOW = "How much each model gets right, for each kind of work: real little jobs with a right answer. Two models are only compared by tests both have done; closer than 5 points counts as equal, then the faster one wins. Which one is taken you choose under Chat, Roles. A kind of work is a small text file; your own go into " + got.folder + ", built like those in catalog\\model_roles.";
+  const when = got.workshop ? "This is the workshop: it runs these tests by itself, day and night, with the model that is loaded (Bench, Keep testing)." : "The workshop runs them by itself while it is open, with the model that is loaded. Without the workshop this copy can do it while you are away:";
+  const paint = () => {
+    const idle = st.data.groups.flatMap((g) => g.items).find((x) => x.id === "models.idle");
+    where.replaceChildren(head("Who runs these tests, and when", "", HOW), h("div", { class: "perm-card" }, h("div", { class: "pad-y" }, when), got.workshop ? "" : settingRow(idle), got.idle ? h("div", { class: "muted small pad-y" }, got.idle) : ""),
+      ...got.roles.flatMap((r) => [head(r.name, got.workshop ? h("button", { type: "button", class: "link", onclick: async () => { got = await api("/api/best", { first: r.id }); paint(); } }, got.first === r.id ? "Is tested first" : "Test this first") : "", `${r.about} ${r.tests.length} tests. What counts: ${r.counts}.`),
+        h("div", { class: "perm-card" }, results(r))]));
+  };
+  onDraw(paint);
   paint();
 }

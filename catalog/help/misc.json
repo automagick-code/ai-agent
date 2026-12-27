@@ -1,5 +1,4 @@
 {
- "offline": "Stops llama-server from downloading anything. Models already on disk load as usual.",
  "docker_repo": "Downloads the model from Docker's model store. Not used by this app.",
  "tts_voice": "Voice name for text-to-speech models only."
 }

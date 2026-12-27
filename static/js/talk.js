@@ -1,6 +1,7 @@
 // Talking without the mouse: it waits for the wake words, writes down what he says piece by piece (he sees it in the message box), does his orders, sends when he says so, and reads the answer aloud. "Go to sleep" ends it.
 // He stops to think: a pause only ends a piece, never the message. All on this PC (core/voice.py, core/said_orders.py).
 import { api, h, $ } from "./api.js";
+import { row } from "./opts.js";
 import { encode } from "./wav.js";
 import { Pieces, open } from "./listen.js";
 import * as aloud from "./aloud.js";
@@ -103,7 +104,6 @@ export function answered(text, asks = false) { if (on()) { idle = Date.now(); al
 /** The part of the window "Speaking and listening". */
 export function panel() {
   const shown = h("b", {}, localStorage.getItem("voicePause") || "1.1");
-  return h("div", {}, h("p", { class: "small" }, "The headphones beside the microphone: talk without the mouse. It writes down what you say, piece by piece, and you see it in the box. Say \"send it\" to send. It answers aloud, in a few sentences; \"read it to me\" reads all of it. You can talk into its answer. \"Go to sleep\" ends it, the wake words bring it back."),
-    h("label", { class: "row small" }, h("span", {}, "With the headphones: write down what I said after a pause of"), h("input", { type: "range", min: .6, max: 10, step: .1, value: shown.textContent, oninput: (e) => { shown.textContent = e.target.value; try { localStorage.setItem("voicePause", e.target.value); } catch { /* usual */ } } }), h("span", {}, shown, " seconds")),
-    h("p", { class: "muted small" }, "This pause only decides when a piece is written into the box. It never sends, and it never ends the listening: that is \"Go to sleep after\" below, as long as you like. The microphone button beside it (dictation) has no pause at all: it listens until you click it again. While it waits for the wake words only short pieces are written down, compared, and forgotten at once."));
+  return row("Pause before it is written down", "Counts while you talk without the mouse. It only decides when a piece of what you said is put into the box. It never sends, and it never ends the listening: that is \"Go to sleep after\" below. The microphone button (dictation) has no pause at all: it listens until you click it again.",
+    h("span", { class: "answer-wrap" }, h("input", { type: "range", min: .6, max: 10, step: .1, value: shown.textContent, "aria-label": "Pause before it is written down", oninput: (e) => { shown.textContent = e.target.value; try { localStorage.setItem("voicePause", e.target.value); } catch { /* usual */ } } }), h("span", {}, shown, " seconds")));
 }

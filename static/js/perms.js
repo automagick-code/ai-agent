@@ -1,7 +1,7 @@
 // Pages "Permissions": what the model may do, what may leave the PC, copies and important files.
 import { api, h } from "./api.js";
 import { askText } from "./dialog.js";
-import { redraw, tell, st, row, head, pills, answer, setAll, saveOld, settingRow, groups } from "./opts.js";
+import { info, redraw, tell, st, row, head, pills, answer, setAll, saveOld, settingRow, groups, reset } from "./opts.js";
 import { sendRow } from "./send_out.js";
 import { trashTab } from "./tools_lists.js";
 
@@ -25,18 +25,17 @@ function importantList() {
 
 // ---------- Permissions ----------
 export function rulesTab() {
-  const legend = h("p", { class: "muted small" }, h("b", {}, "Yes"), ": runs, copies are kept. ", h("b", {}, "Think twice"), ": it is told why this is special and must give a reason; nobody has to click. ",
+  const legend = h("span", {}, h("b", {}, "Yes"), ": runs, copies are kept. ", h("b", {}, "Think twice"), ": it is told why this is special and must give a reason; nobody has to click. ",
     h("b", {}, "Ask me"), ": a card in the chat. ", h("b", {}, "Put on my list"), ": it carries on with other work, you decide later. ", h("b", {}, "No"), ": refused, with the reason.");
   const cells = st.data.places.flatMap((p) => p.cells.map((c) => c.id));
   const table = h("div", { class: "place-table" },
     h("div", { class: "muted small" }, ""), ["Read", "Change", "Delete"].map((x) => h("div", { class: "muted small" }, x)),
-    st.data.places.map((p) => [h("div", { class: "perm-text" }, h("b", {}, p.label), h("div", { class: "muted small" }, p.help)),
-      ...p.cells.map((c, i) => h("div", {}, answer(c, `${p.label}: ${["read", "change", "delete"][i]}`)))]).flat());
-  return [head("Smart permissions", ""), smartBox(), head("Try it", ""), tryBox(), legend,
+    st.data.places.map((p) => [h("div", { class: "perm-text" }, h("b", {}, p.label), info(p.help), p.cells.some((c) => c.value !== c.default) ? reset(...p.cells.filter((c) => c.value !== c.default).map((c) => c.id)) : ""),
+      ...p.cells.map((c, i) => h("div", {}, answer(c, `${p.label}: ${["read", "change", "delete"][i]}`, true)))]).flat());
+  return [head("Asking you", ""), smartBox(), head("Try it", ""), tryBox(),
     head("Whole groups", ""), h("div", { class: "perm-card" }, GROUPS.map(([id, title]) => row(title, "", pills(MODES, st.old.permissions[id], (v) => saveOld({ permissions: { [id]: v } }))))),
-    head("What it may do", setAll(st.data.acts.map((a) => a.id))), h("div", { class: "perm-card" }, st.data.acts.map((a) => a.id === "do.send" ? sendRow(a, redraw, tell) : row(a.label, a.help, answer(a, a.label)))),
-    head("Files, by where they are", setAll(cells)), h("div", { class: "perm-card" }, table),
-    h("p", { class: "muted small" }, "The app reads commands and the scripts they start to see what they do. That catches mistakes, not every trick."),
+    head("One by one", setAll(st.data.acts.map((a) => a.id)), legend), h("div", { class: "perm-card" }, st.data.acts.map((a) => a.id === "do.send" ? sendRow(a, redraw, tell) : row(a.label, a.help, answer(a, a.label)))),
+    head("Files, by where they are", setAll(cells), "The answers mean the same as above. The strictest row that fits counts."), h("div", { class: "perm-card" }, table),
     head("Your opened folders", ""), folders()];
 }
 /** The security bot (core/guard.py): its switch, and everything it decided. */
@@ -75,4 +74,6 @@ function folders() {
 }
 
 
-export const copiesTab = (tell) => [...groups(["keep"], document.body.dataset.copy === "workshop" ? [] : ["keep.trial"]), ...groups(["important"]), h("div", { class: "perm-card" }, importantList()), head("Trash", ""), ...trashTab(tell)];
+/** The list of the files belongs into the same card. */
+const withList = (parts) => { parts.at(-1).append(importantList()); return parts; };
+export const copiesTab = (tell) => [head("Undo", ""), ...groups(["keep"], document.body.dataset.copy === "workshop" ? [] : ["keep.trial"], false), ...withList(groups(["important"])), head("Trash", ""), ...trashTab(tell)];

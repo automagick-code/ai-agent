@@ -21,17 +21,17 @@ export const saveOld = (body) => inTurn(async () => {
   redraw();
 });
 
-/** A small i: the long explanation, when he rests on it or clicks it. */
-export const info = (text) => h("button", { type: "button", class: "info", title: text, "aria-label": text, onclick: (e) => { const row = e.currentTarget.closest(".perm-text"), old = row?.querySelector(".info-text"); if (old) old.remove(); else row?.append(h("div", { class: "muted small info-text" }, text)); } }, "i");
-/** The first sentence stays, the rest goes behind the i. */
-function short(help) {
-  if (typeof help !== "string" || help.length < 130) return [help, ""];
-  const m = help.match(/^.{25,150}?[.!?](?=\s)/);
-  return m ? [m[0], help] : [help.slice(0, 100).replace(/\s\S*$/, "") + " \u2026", help];
+/** A small i beside a name: the explanation shows when he rests on it, a click holds it open. */
+export function info(text) {
+  const pop = h("span", { class: "info-pop", role: "tooltip" }, text), wrap = h("span", { class: "info-wrap" }), said = typeof text === "string" ? text : "What is this?";
+  wrap.append(h("button", { type: "button", class: "info", "aria-label": said, onclick: (e) => { e.preventDefault(); e.stopPropagation(); const on = wrap.classList.contains("held"); document.querySelectorAll(".info-wrap.held").forEach((x) => x.classList.remove("held")); wrap.classList.toggle("held", !on); } }, "i"), pop);
+  return wrap;
 }
+document.addEventListener("click", (e) => { if (!e.target.closest(".info-pop")) document.querySelectorAll(".info-wrap.held").forEach((x) => x.classList.remove("held")); });
+const SHORT = 64;                                      // a line this short may stand under the name; everything longer goes behind the i
 
-// ---------- one look for everything that is switched (his word 12-27 07:18): on is right and green, off is left and grey; with more steps the least stands left ----------
-const RANK = { off: 0, never: 0, no: 0, false: 0, none: 0, reject: 0, named: 1, ask: 2, later: 1, words: 3, think: 3, auto: 4, on: 5, allow: 5, yes: 5, true: 5, all: 5 };
+// ---------- one look for everything that is switched (his word 12-27 07:18): on is right and green, off is left and grey; with more steps the least stands left and the one that counts is green ----------
+const RANK = { off: 0, never: 0, no: 0, false: 0, none: 0, reject: 1, named: 1, ask: 2, later: 1, words: 3, think: 3, auto: 4, make: 5, on: 5, allow: 5, yes: 5, true: 5, all: 5 };
 export function toggle(on, pick, label = "") {
   return h("input", { type: "checkbox", class: "switch", role: "switch", checked: Boolean(on), "aria-label": label, title: on ? "On" : "Off", onchange: (e) => { e.target.title = e.target.checked ? "On" : "Off"; pick(e.target.checked); } });
 }
@@ -39,26 +39,25 @@ export function pills(options, value, pick, label = "") {
   const said = options.map((o) => o[1]).join("/");
   if (options.length === 2 && /^(On\/Off|Off\/On|Yes\/No|No\/Yes)$/.test(said)) { const on = options.find((o) => /On|Yes/.test(o[1]))[0], off = options.find((o) => o[0] !== on)[0]; return toggle(value === on, (v) => pick(v ? on : off), label); }
   const ranked = options.every(([id]) => String(id) in RANK), list = ranked ? [...options].sort((a, b) => RANK[a[0]] - RANK[b[0]]) : options;
-  const tone = (id) => (!ranked ? "" : RANK[id] === 0 ? " zero" : RANK[id] === 5 ? " full" : " mid");
-  return h("div", { class: "steps", role: "group" }, list.map(([id, text]) => h("button", { type: "button", class: "step" + (id === value ? " selected" + tone(id) : ""), "aria-pressed": String(id === value), onclick: (e) => {
-    for (const b of e.currentTarget.parentElement.children) { b.className = "step" + (b === e.currentTarget ? " selected" + tone(id) : ""); b.setAttribute("aria-pressed", String(b === e.currentTarget)); }     // lights up at once; the answer draws the real state
+  return h("div", { class: "steps", role: "group" }, list.map(([id, text]) => h("button", { type: "button", class: "step" + (id === value ? " selected" : ""), "aria-pressed": String(id === value), onclick: (e) => {
+    for (const b of e.currentTarget.parentElement.children) { b.className = "step" + (b === e.currentTarget ? " selected" : ""); b.setAttribute("aria-pressed", String(b === e.currentTarget)); }     // lights up at once; the answer draws the real state
     pick(id);
   } }, text)));
 }
 
 export const row = (title, help, control) => h("div", { class: "perm-row" },
-  h("div", { class: "perm-text" }, h("b", {}, title), short(help)[1] ? info(short(help)[1]) : "", h("div", { class: "muted small" }, short(help)[0])), control);
+  h("div", { class: "perm-text" }, h("b", {}, title), typeof help === "string" && help.length > SHORT ? info(help) : "", help && !(typeof help === "string" && help.length > SHORT) ? h("div", { class: "muted small" }, help) : ""), control);
 
 /** The answers, the strictest first. */
 export const steps_ = () => [...st.data.answers].reverse();
-export function answer(cell, label = "") {
+export function answer(cell, label = "", bare = false) {      // bare: the arrow stands elsewhere, for the whole line
   const box = h("select", { class: "answer a-" + cell.value, "aria-label": label, title: cell.value === cell.default ? "This is the default" : "Changed. Default: " + name(cell.default) });
   box.append(...steps_().map(([id, text]) => h("option", { value: id, selected: id === cell.value }, text)));
   box.onchange = () => save({ [cell.id]: box.value });
-  return h("span", { class: "answer-wrap" }, cell.value !== cell.default ? reset(cell.id) : "", box);
+  return h("span", { class: "answer-wrap" }, !bare && cell.value !== cell.default ? reset(cell.id) : "", box);
 }
 const name = (id) => (st.data.answers.find((a) => a[0] === id) || [id, id])[1];
-export const reset = (id) => h("button", { type: "button", class: "link undo-dot", title: "Back to the default", "aria-label": "Back to the default", onclick: () => save({ [id]: null }) }, "↺");
+export const reset = (...ids) => h("button", { type: "button", class: "link undo-dot", title: "Back to the default", "aria-label": "Back to the default", onclick: () => save(Object.fromEntries(ids.map((id) => [id, null]))) }, "↺");
 
 export function setAll(ids) {
   const box = h("select", { class: "answer set-all", "aria-label": "Set all in this table" }, h("option", { value: "" }, "Set all to…"),
@@ -67,7 +66,8 @@ export function setAll(ids) {
   return box;
 }
 
-export const head = (title, extra) => h("div", { class: "page-head tools-head" }, h("h1", {}, title), extra);
+/** The name of a group; help: the explanation behind its i. */
+export const head = (title, extra = "", help = "") => h("div", { class: "page-head tools-head" }, h("h1", {}, title, help ? info(help) : ""), extra);
 
 export function control(s) {
   if (s.type === "switch") return pills([[true, "On"], [false, "Off"]], s.value, (v) => save({ [s.id]: v }));
@@ -83,9 +83,9 @@ export function control(s) {
 }
 export const settingRow = (s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, s.value !== s.default ? reset(s.id) : "", control(s)));
 /** Whole groups of settings by their names, but not the ones in leave. */
-export function groups(ids, leave = [], titles = true) {
+export function groups(ids, leave = [], titles = true, helps = {}) {
   return st.data.groups.filter((g) => ids.includes(g.id)).map((g) => ({ ...g, items: g.items.filter((s) => !leave.includes(s.id)) })).filter((g) => g.items.length)
-    .map((g) => [titles ? head(g.title, h("button", { type: "button", class: "link", onclick: () => save(Object.fromEntries(g.items.map((s) => [s.id, null]))) }, "Defaults")) : "", h("div", { class: "perm-card" }, g.items.map(settingRow))]).flat();
+    .map((g) => [titles ? head(g.title, h("button", { type: "button", class: "link", onclick: () => save(Object.fromEntries(g.items.map((s) => [s.id, null]))) }, "Defaults"), helps[g.id] || "") : "", h("div", { class: "perm-card" }, g.items.map(settingRow))]).flat();
 }
 
 /** Every row that has all his words, in its name or in its explanation. */

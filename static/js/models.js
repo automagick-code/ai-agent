@@ -9,10 +9,10 @@ let timer = null;
 export function init() {
   list.init(detail.show);
   detail.init(() => load(true));
-  document.querySelectorAll(".hub-pills .pill").forEach((b) => (b.onclick = () => {
-    document.querySelectorAll(".hub-pills .pill").forEach((x) => x.classList.toggle("selected", x === b));
+  document.querySelectorAll(".hub-pills .step").forEach((b) => (b.onclick = () => {
+    document.querySelectorAll(".hub-pills .step").forEach((x) => x.classList.toggle("selected", x === b));
     $("searchBox").value = "";
-    $("searchBox").placeholder = b.dataset.tab === "installed" ? "Search installed…" : "Search Hugging Face…";
+    $("searchBox").placeholder = b.dataset.tab === "installed" ? "Search…" : "Search Hugging Face…";
     list.setTab(b.dataset.tab);
   }));
   $("searchBox").oninput = () => {
@@ -44,7 +44,7 @@ async function pickFolder() {
 async function load(refresh) {
   try {
     const [scan, dir] = await Promise.all([api("/api/models?refresh=" + (refresh ? 1 : 0)), api("/api/models-dir")]);
-    $("hubFolder").textContent = "📁 " + dir.path;
+    $("hubFolder").textContent = "Folder: " + dir.path;
     $("hubFolder").title = dir.path;
     list.setScan(scan);
     detail.setScan(scan);
@@ -56,8 +56,9 @@ export async function onShow() {
     $("hubWrap").classList.toggle("collapsed", !!d.settings.hub_collapsed);
     $("hubCollapse").textContent = d.settings.hub_collapsed ? "»" : "«";
   }).catch(() => {});
-  await load(true);
+  await load(false);                                  // what is known at once; the disk is looked through behind it
   detail.watch();
+  load(true);
 }
 
 export function onState(s) {

@@ -1,6 +1,7 @@
 // Page "Job flows": his own long instructions with a name, and how the app does each kind of step, with his additions (core/flows.py).
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
+import { head } from "./opts.js";
 import * as chat from "./chat.js";
 
 let d = null, draft = null;                             // draft: { was, name, text } while one is written
@@ -23,9 +24,8 @@ export function flowsTab(redraw, tell) {
       f.own ? button("Delete", async () => await ask(`Delete the flow ${f.name}? It goes to the app's trash.`) && send({ remove: f.name })) : ""));
   const kind = (k) => { const box = h("textarea", { rows: k.adds ? 4 : 2, "aria-label": `Your additions for ${KIND[k.id] || k.id}`, placeholder: "Your additions, for example: always keep my file names as they are", style: "width:100%", onchange: () => send({ kind: k.id, text: box.value }) }, k.adds);
     return h("details", { class: "flow", open: Boolean(k.adds) }, h("summary", {}, h("b", {}, KIND[k.id] || k.id), h("span", { class: "muted small" }, k.adds ? "  with your additions" : "")), h("div", { class: "muted small" }, `Taken when ${k.when}.`), h("ol", { class: "small" }, k.steps.map((s) => h("li", {}, s))), box); };
-  return [h("div", { class: "page-head tools-head" }, h("h1", {}, "Your flows"), draft ? "" : button("New flow", () => { draft = { was: "", name: "", text: "" }; redraw(); }, "primary")),
-    h("p", { class: "muted small" }, "A flow is a long instruction with a name. Start it here, say \"do the flow NAME\" in a chat, put it on a timer, or tell a contact's instructions to use it. The model writes flows too: say \"make a workflow for \u2026\", and \"keep it\" when it works."),
+  return [head("Your flows", draft ? "" : button("New flow", () => { draft = { was: "", name: "", text: "" }; redraw(); }, "primary")),
     draft ? editor() : "", h("div", { class: "perm-card" }, d.flows.length ? d.flows.map(one) : h("div", { class: "muted small pad-y" }, "None yet.")),
-    h("div", { class: "page-head tools-head" }, h("h1", {}, "How the app does each kind of step"), ""), h("p", { class: "muted small" }, "The planner cuts a job into steps of these kinds and puts these instructions in. What you write below one is added to it, in every job. Research has a page of its own, where you can change the whole text."),
+    head("How the app does each kind of work", "", "The planner cuts a job into steps of these kinds and puts these instructions in. What you write below one is added to it, in every job. Research has a page of its own, where you can change the whole text."),
     h("div", { class: "perm-card" }, d.kinds.map(kind))];
 }

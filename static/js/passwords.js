@@ -34,7 +34,6 @@ export async function showPasswords(where) {
 function draw() {
   if (!page || !d || !st.data) return;
   page.replaceChildren(h("p", { class: (bad ? "warn" : "note") + (said ? "" : " hidden"), role: "status" }, said),
-    h("div", { class: "perm-card pad" }, h("b", {}, "What is kept, and when"), h("ul", { class: "small" }, h("li", {}, "A password the app makes up for a new account is kept by itself."), h("li", {}, "What you type into websites yourself is not taken over. Put those in below, or leave them to your browser: the model can use both."),
-      h("li", {}, "You see and change all of it here. The model never sees one."))),
-    h("div", { class: "perm-card" }, d.rows.length ? d.rows.map(one) : h("div", { class: "muted small pad-y" }, "None yet.")), h("h1", {}, "Keep one"), h("div", { class: "perm-card" }, edit(null)), ...groups(["logins"]));
+    h("h1", {}, "Kept passwords"),
+    h("div", { class: "perm-card" }, d.rows.length ? d.rows.map(one) : h("div", { class: "muted small pad-y" }, "None yet.")), h("h1", {}, "Add one"), h("div", { class: "perm-card" }, edit(null)), ...groups(["logins"]));
 }

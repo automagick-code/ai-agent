@@ -17,7 +17,7 @@ export function init(pick) { onPick = pick; }
 export function setScan(scan) {
   models = scan.models;
   draw();
-  if (tab === "installed" && !selected && models.length) choose(models[0].id);
+  if (tab === "installed" && !selected && models.length) choose((models.find((m) => m.quants.some((q) => q.key === server.key)) || models[0]).id);
 }
 export function setServer(s) {
   if (s.state === server.state && s.key === server.key) return;
@@ -52,7 +52,7 @@ function item(id, title, sub, button) {
 function installed(m) {
   const running = m.quants.find((q) => q.key === server.key && server.state !== "idle");
   const n = m.quants.length;
-  return item(m.id, m.name, `${n} quant${n > 1 ? "s" : ""} installed`, playButton({
+  return item(m.id, m.name, `${m.id.includes("/") ? m.id.split("/")[0] : "this PC"} \u00b7 ${m.quants.map((q) => q.quant).slice(0, 2).join(", ")}${n > 2 ? ` and ${n - 2} more` : ""}`, playButton({
     state: running ? server.state : "idle",
     onPlay: () => loadQuant(m, m.quants[0]).catch((e) => ask(e.message, "OK")),
     onStop: () => stopModel().catch((e) => ask(e.message, "OK")),

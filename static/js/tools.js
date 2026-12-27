@@ -24,12 +24,12 @@ import { programsTab, forgetPrograms } from "./tools_programs.js";
 const RESEARCH = ["web.deep_pages", "web.deep_minutes", "web.research"];
 const PAGES = {
   rules: () => rulesTab(), copies: () => copiesTab(tell), list: () => listTab(st.data.held, (held) => { st.data.held = held; draw(); }, tell),
-  voice: () => [...(voiceTop ||= voicePage(tell)), ...groups(["voice"], ["voice.model"])],
-  browser: () => [...browserTab(draw, tell, groups(["browser"], [], false)), head("Forms", ""), h("p", { class: "muted small" }, "What the model fills into forms on websites, and what is remembered for that."), ...formsTab(draw, tell, groups(["forms"], [], false))],
+  voice: () => [...(voiceTop ||= voicePage(tell)), ...groups(["voice"], ["voice.model", "voice.file"])],
+  browser: () => [...browserTab(draw, tell, groups(["browser"], [], false)), head("Forms", "", "What the model fills into forms on websites, and what is remembered for that."), ...formsTab(draw, tell, groups(["forms"], [], false))],
   lessons: () => lessonsTab(draw, tell, groups(["learn"], [], false)),
   flows: () => flowsTab(draw, tell), programs: () => programsTab(draw, tell, groups(["input", "typist"])),
-  tools: () => toolsTab(), web: () => [...placesBox(draw, tell), ...groups(["web"], ["web.tavily", "web.brave", ...RESEARCH])], research: () => [...[researchTab(draw, tell, () => {})].flat(), head("How research is done", ""), ...groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !RESEARCH.includes(id)), false)], run: () => [...groups(["run", "box"]), boxState(draw)],
-  timers: () => timersTab(draw, tell), mcp: () => [...[mcpTab(draw, tell, pills)].flat(), ...groups(["mcp"])], projects: () => projectTab(tell),
+  tools: () => toolsTab(), web: () => [...placesBox(draw, tell), ...groups(["web"], ["web.tavily", "web.brave", ...RESEARCH])], research: () => [...[researchTab(draw, tell)].flat(), head("Settings", ""), ...groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !RESEARCH.includes(id)), false)], run: () => [...groups(["run"]), ...groups(["box"], [], true, { box: "A place where a program can do no harm: a small Linux or Windows that is thrown away afterwards." }).slice(0, 1), boxState(draw, groups(["box"], [], false))],
+  timers: () => timersTab(draw, tell), mcp: () => [...[mcpTab(draw, tell, pills)].flat(), head("Limits for all servers", ""), ...groups(["mcp"], [], false)], projects: () => projectTab(tell),
   plans: () => groups(["plan"]), bench: () => benchTab(draw, tell), find: () => found(find),
 };
 let tab = "rules", find = "", voiceTop = null;           // voiceTop: kept while the page is open, else every switch would ask the lists again
@@ -58,12 +58,11 @@ function toolsTab() {
   const drop = async (body) => { try { const { said } = await api("/api/tools/card", body); await load(); tell(said); } catch (e) { tell(e.message, true); } };
   const clear = (label, text, body) => h("button", { type: "button", class: "link", onclick: async () => await ask(text) && drop(body) }, label);
   const own = st.data.tools.filter((t) => t.kind !== "built in");
-  return [h("p", { class: "muted small" }, "Off = not in the prompt at all. Open a tool to give it your own words or a job flow, and to see and change its cards: what the app and the model learned about it. ask_for_help and ask_contact ask those you set under Chat, Roles."),
- head("Extra help", ""), h("div", { class: "perm-card" },
+  return [head("Extra help", ""), h("div", { class: "perm-card" },
       row("Coding help", "Instructions for code work, plus the tool called code (below). Auto: the tool is there, the instructions only come along when the work is code. Off: both are off.", pills([["auto", "Auto"], ["on", "Always"], ["off", "Off"]], st.old.coding_help, (v) => saveOld({ coding_help: v }))),
       row("Run the tests after changes", "Only where a project already has Python tests: runs them before and after the model changes code, and what it broke it has to fix. It makes no tests itself.", pills([[true, "On"], [false, "Off"]], st.old.check_edits, (v) => saveOld({ check_edits: v })))),
     head(`What it learned (${st.data.learned.length})`, st.data.learned.length ? clear("Forget all", "Forget everything it learned from wrong commands?", { op: "forget_learned" }) : ""), h("div", { class: "perm-card" }, learnedRows(st.data.learned, draw, again, tell), st.data.programs.length ? programList(st.data.programs, again) : ""),
-    head(`Made by the agent (${own.length})`, own.length ? clear("Remove all", `Remove all ${own.length} tools the agent made?`, { op: "remove_made" }) : ""), h("div", { class: "perm-card" }, h("div", { class: "muted small" }, "It makes one when you ask for a tool in the chat, else it has to ask you there first. When I name it = off, except in a chat where you write its name, and in the chat it was made for."), own.map(one)),
+    head(`Made by the agent (${own.length})`, own.length ? clear("Remove all", `Remove all ${own.length} tools the agent made?`, { op: "remove_made" }) : "", "It makes one when you ask for a tool in the chat, else it has to ask you there first. When named = off, except in a chat where you write its name, and in the chat it was made for."), h("div", { class: "perm-card" }, own.length ? own.map(one) : h("div", { class: "muted small pad-y" }, "None yet.")),
     head("Built in", ""), h("div", { class: "perm-card" }, st.data.tools.filter((t) => t.kind === "built in").map(one)),
     head("Add to a card yourself", ""), h("div", { class: "perm-card" }, addForm(st.data.tools, async (body) => {
       try { const out = await api("/api/tools/add", body); st.data = await api("/api/tools"); tell(out.said); } catch (e) { tell(e.message, true); }

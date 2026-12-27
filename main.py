@@ -100,7 +100,8 @@ def main() -> None:
     typist.follow(app)
     threading.Thread(target=autostart.icon, args=[BASE], daemon=True).start()
     threading.Thread(target=api_updates.loop, args=[app], daemon=True).start()
-    from web import api_control, api_timers, api_waits, bench_inbox
+    from web import api_control, api_timers, api_waits, bench_inbox, idle_tests
+    threading.Thread(target=idle_tests.loop, args=[app], daemon=True).start()
     api_timers.start(app)
     api_waits.start(app)
     threading.Thread(target=bench_inbox.loop, args=[app], daemon=True).start()

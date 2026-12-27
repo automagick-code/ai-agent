@@ -21,11 +21,9 @@ export function timersTab(redraw, tell) {
     h("div", { class: "muted small" }, `${{ remind: "Reminder", check: `Check without the model, tells you ${r.tell}` }[r.do] || "The model does it"} · ${r.says} · ${when(r)}${r.ran ? ` · ran ${r.ran} times` : ""}${r.folder ? ` · in ${r.folder}` : ""}`), r.command ? h("div", { class: "small" }, h("code", {}, r.command), r.then ? ` Then the model: ${r.then}` : "") : ""),
   h("div", { class: "row" }, link(r.on ? "Switch off" : "Switch on", () => send({ switch: { id: r.id, on: !r.on } })), link("Do it now", () => send({ now: r.id })),
     link("Delete", async () => await ask("Delete this timer?") && send({ remove: r.id }))));
-  return [h("p", { class: "muted small" }, "Things to be done later, or again and again. You can also just say it in a chat: \"remind me at 5\", \"every Monday at 9 look for news about X\". "
-    + "As long as a timer is set, the app stays open in the background when you close its window, without the model loaded. If the PC was off, it is done once when the app runs again. "
-    + "Nobody is there to click Allow, so what needs your yes is not done, and you are told."),
-  h("div", { class: "perm-card" }, list.rows.length ? list.rows.map(one) : h("div", { class: "muted small" }, "No timers yet.")),
-  h("h3", {}, "New timer"), addBox(redraw, send)];
+  return [h("h1", {}, "Your timers"),
+  h("div", { class: "perm-card" }, list.rows.length ? list.rows.map(one) : h("div", { class: "muted small pad-y" }, "None yet.")),
+  h("h1", {}, "New timer"), addBox(redraw, send)];
 }
 
 function addBox(redraw, send) {
@@ -51,7 +49,7 @@ function addBox(redraw, send) {
   const check = form.do === "check" ? [h("div", { class: "row" }, input("command", "text", { "aria-label": "Command", placeholder: "Command, for example: Get-ChildItem C:\\out", style: "flex:1" })),
     h("div", { class: "row" }, "Tell me", choose("tell", [["change", "when its answer changes"], ["works", "when it starts to work"], ["fails", "when it starts to fail"], ["always", "each time"]], "When it tells you")),
     h("div", { class: "row" }, input("then", "text", { "aria-label": "What the model does then", placeholder: "Then the model should… (may stay empty)", style: "flex:1" }))] : "";
-  return h("div", { class: "perm-card" }, what, flows, check, h("div", { class: "row" }, choose("do", [["work", "The model does it"], ["check", "Only a command, without the model"], ["remind", "Only remind me"]], "What happens"),
+  return h("div", { class: "perm-card pad form-card" }, what, flows, check, h("div", { class: "row" }, choose("do", [["work", "The model does it"], ["check", "Only a command, without the model"], ["remind", "Only remind me"]], "What happens"),
     choose("how", [["once", "Once"], ["days", "On weekdays"], ["every", "Again and again"]], "How often"), ...parts),
   h("div", { class: "row" }, h("button", { type: "button", class: "btn small primary", onclick: add }, "Add timer")));
 }

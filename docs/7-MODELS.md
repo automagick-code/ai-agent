@@ -77,3 +77,9 @@ Before two models are compared for real: the settings of the maker first ("Find 
 
 ## Changing the model by itself (0.8.0; OFF as it comes; page Models, Which for what)
 `core/switcher.py`: Off / Ask me / By itself. Only at the start of a job: the loaded model names the kind of work, the table or his own choice (`config/model_choice.json`) names the model. Not in the middle, not while another chat works, not in tests or timed jobs, not when the other copy holds the card. When the new one does not start, the one before is loaded again. Tried with fakes only: the first real change is to be tried with him. Test of both judgements with the real model: `{"do":"compose","set":"lang","part":"learning"}`.
+
+## Model library: a page of the app's own (0.12.0)
+`static/js/hub_detail.js` + `readme.js`: name, facts, files (here / Download), and the description drawn by the app (Markdown and harmless HTML, nothing else). `hf.card`, `/api/hf/card`: kept in cache/hub_cards, shown at once, renewed after a day. The live page of Hugging Face is the second tab. A model whose name Hugging Face does not know says so instead of "page not found".
+
+## Tests while he is away (0.12.0, switch models.idle, OFF)
+`web/idle_tests.py`, only in his copy and only while the workshop is closed. Away = no mouse, keyboard or model for 15 minutes, no download, no timed job due (one in the future does not count). Each model: quick speed test, then the tests of the kinds of work it has not done. He comes back: broken off, his model is loaded again. A model that does not load is noted (config/idle_tests.json), a test without a result is tried twice. Tried with pretended servers; NOT on his PC.
