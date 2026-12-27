@@ -35,7 +35,27 @@ def parse(keys: str) -> tuple[int, int]:
     return sum(MODS[m] for m in set(mods)), code
 
 
-def write(desk, text: str, pause: float, down=lambda: False, sleep=time.sleep) -> int:
+def rest(c: str, each: float, style: str) -> float:
+    """Seconds after the letter c. human: uneven, a little longer between words, longer after a sentence; the average stays about the same."""
+    if style != "human":
+        return each * random.uniform(.6, 1.4)
+    long = 9 if c in ".!?\n" else 5 if c in ",;:" else 1.6 if c == " " else .55
+    return max(each * .2, random.gauss(each * long, each * long * .35))
+
+
+def line(desk, way: str) -> None:
+    """A new line: Enter, Shift+Enter or a blank."""
+    if way == "space":
+        return desk.char(" ")
+    if way == "shift":
+        desk.key(16, True)
+    desk.key(13, True)
+    desk.key(13, False)
+    if way == "shift":
+        desk.key(16, False)
+
+
+def write(desk, text: str, pause: float, down=lambda: False, sleep=time.sleep, style: str = "even", enter: str = "enter") -> int:
     """Types it. down(): are the keys he pressed still held? Then nothing is typed yet, else Ctrl would go along. Gives the number of letters typed."""
     end = time.monotonic() + 5
     while down():
@@ -46,14 +66,15 @@ def write(desk, text: str, pause: float, down=lambda: False, sleep=time.sleep) -
     for c in text.replace("\r\n", "\n").replace("\r", "\n")[:MOST]:
         if desk.escape() or _state["stop"] or desk.active() != window:      # he stopped it, or another window came to the front
             break
-        if c in "\n\t":
-            code = 13 if c == "\n" else 9
-            desk.key(code, True)
-            desk.key(code, False)
+        if c == "\n":
+            line(desk, enter)
+        elif c == "\t":
+            desk.key(9, True)
+            desk.key(9, False)
         elif c >= " ":
             desk.char(c)
         n += 1
-        sleep(pause * random.uniform(.6, 1.4))
+        sleep(rest(c, pause, style))
     return n
 
 
@@ -67,7 +88,8 @@ def _pressed(app) -> None:
         desk, opt = desktop.Desktop(), options.Options(app.settings.load())
         if opt("typist.where") == "listed" and program_rules.name(desk.program(desk.active())) not in program_rules.letters(app.base):
             return
-        write(desk, clipboard.paste(), 1 / max(1, float(opt("typist.speed"))), lambda: any(desk.u.GetAsyncKeyState(k) & 0x8000 for k in (16, 17, 18, 91, 92)))
+        time.sleep(float(opt("typist.wait")))
+        write(desk, clipboard.paste(), 1 / max(1, float(opt("typist.speed"))), lambda: any(desk.u.GetAsyncKeyState(k) & 0x8000 for k in (16, 17, 18, 91, 92)), style=str(opt("typist.style")), enter=str(opt("typist.enter")))
     except (ValueError, OSError) as exc:
         log.warning("typing the clipboard: %s", exc)
     finally:

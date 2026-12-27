@@ -157,7 +157,7 @@ class Letters(unittest.TestCase):
             d.program = lambda i: r"C:\x\putty.exe"
             filled = []
             d.act = lambda w, c, text: filled.append(text) or True
-            access = NS(base=base, opt=lambda k: 30, project=None)
+            access = NS(base=base, opt=lambda k: {"typist.speed": 30, "typist.style": "even", "typist.enter": "shift"}.get(k), project=None)
             with mock.patch.object(hands.his_hands, "of", lambda *a: None):
                 h = hands.Hands(d, "q", sleep=lambda s: None, way="any", access=access)
                 h.do({"op": "type", "window": "notes", "on": "name", "text": "ab"})
@@ -169,5 +169,12 @@ class Letters(unittest.TestCase):
                 self.assertIn("letter by letter from the clipboard", said)
                 self.assertEqual("".join(x for x in d.log if isinstance(x, str)), "abfrom clip")
                 self.assertNotIn("from clip", said)
+                d.log.clear()
+                h.do({"op": "type", "window": "notes", "text": "a\nb", "speed": 9, "style": "human"})
+                self.assertEqual(d.log, ["a", (16, True), (13, True), (13, False), (16, False), "b"])
+                h.do({"op": "type", "window": "notes", "text": "\n", "new_line": "space"})
+                self.assertEqual(d.log[-1], " ")
+                with self.assertRaises(ValueError):
+                    h.do({"op": "type", "window": "notes", "text": "x", "style": "funny"})
                 program_rules.put_letters(base, "putty", False)
                 self.assertEqual(program_rules.letters(base), [])

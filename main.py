@@ -81,7 +81,7 @@ def main() -> None:
     again = "--restart" in sys.argv
     if not again and already_running(USUAL_PORT):
         logging.info("already running: showing its window")
-        open_window(f"http://127.0.0.1:{USUAL_PORT}/")
+        open_window(f"http://127.0.0.1:{USUAL_PORT}/" + ("workshop" if which_copy.workshop(BASE) else ""))
         return
     settled = home.settle(BASE)           # once: his chats leave the agent's folder, before anything opens them
     if settled:
@@ -91,7 +91,7 @@ def main() -> None:
     notes.move_old(BASE)                  # once: what the old memory system still held
     srv, usual = serve(app, again)
     app.shutdown = lambda: srv.shutdown()
-    url = f"http://127.0.0.1:{srv.server_address[1]}/"
+    url = f"http://127.0.0.1:{srv.server_address[1]}/" + ("workshop" if which_copy.workshop(BASE) else "")      # the browser groups windows by address without the port: with a path of its own the workshop gets a button of its own in the taskbar (12-27)
     logging.info("serving %s (models: %s, server: %s)", url, app.models_dir(), app.server_path() or "not found")
     if not (again and usual) and "--quiet" not in sys.argv:             # after a restart the old window reloads itself
         threading.Timer(0.4, open_window, [url]).start()

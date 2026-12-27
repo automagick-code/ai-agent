@@ -42,7 +42,7 @@ export async function showGood(where) {
   let got;
   try { got = await api("/api/best"); await load(); } catch (e) { return where.replaceChildren(h("p", { class: "warn" }, e.message)); }
   const HOW = "How much each model gets right, for each kind of work: real little jobs with a right answer. Two models are only compared by tests both have done; closer than 5 points counts as equal, then the faster one wins. Which one is taken you choose under Chat, Roles. A kind of work is a small text file; your own go into " + got.folder + ", built like those in catalog\\model_roles.";
-  const when = got.workshop ? "This is the workshop: it runs these tests by itself, day and night, with the model that is loaded (Bench, Keep testing)." : "The workshop runs them by itself while it is open, with the model that is loaded. Without the workshop this copy can do it while you are away:";
+  const when = got.workshop ? "This is the workshop: it runs these tests by itself, day and night, with the model that is loaded (Bench, Keep testing)." : "The workshop runs them by itself while \"Keep testing\" is on there, with the model that is loaded. Else this copy can do it while you are away:";
   const paint = () => {
     const idle = st.data.groups.flatMap((g) => g.items).find((x) => x.id === "models.idle");
     where.replaceChildren(head("Who runs these tests, and when", "", HOW), h("div", { class: "perm-card" }, h("div", { class: "pad-y" }, when), got.workshop ? "" : settingRow(idle), got.idle ? h("div", { class: "muted small pad-y" }, got.idle) : ""),

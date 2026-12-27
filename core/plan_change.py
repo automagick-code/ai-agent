@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import copy
 
-from . import plan_cards as pc
+from . import alike, plan_cards as pc
 
 KINDS = {"add_before": "new cards before this card", "add_after": "new cards after this card or, with the number of a goal, at the end of that goal", "instead": "new cards in the place of this card (another way, or cut into pieces)",
          "again": "this finished or failed card is done once more, because something was wrong or is known better now", "drop": "this card or goal is not needed any more", "new_goal": "a new goal after this goal", "fill": "the cards of a goal that was left open until now"}
@@ -130,8 +130,16 @@ def put_in(plan: dict, said: dict) -> tuple[dict, list[str]]:
             for x in c["cards"]:
                 x["tried"] = list(card["tried"])
     replaced = {c["at"] for c, _, card in todo if c["do"] == "instead" and card is not None}
+    ended = [alike.parts(x.get("title")) for g in plan.get("goals") or [] for x in g.get("cards") or [] if x.get("state") in ("not done", "dropped")]
+
+    def worn(x: dict) -> bool:
+        """Three times it was put in and given up or dropped: the same card once more brings nothing (test "bikes" 12-27: one question eight times, for a file that was not there)."""
+        a = alike.parts(x.get("title"))
+        return sum(1 for b in ended if a[1] == b[1] and alike.overlap(a[0], b[0]) >= .7) >= 3
     for c, g, card in todo:
-        do, fresh = c["do"], [{**x, "know": [c["why"]]} for x in c.get("cards") or []]
+        do, fresh = c["do"], [{**x, "know": [c["why"]]} for x in c.get("cards") or [] if not worn(x)]
+        if do in ("new_goal", "fill") and not fresh:
+            continue
         if do == "again" and c["at"] in replaced:
             continue                                  # there are new cards in its place already
         if do == "fill" and card is not None:

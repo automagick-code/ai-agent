@@ -53,7 +53,7 @@ def tell(app, where: Path | None = None) -> None:
     file = _file(which_copy.workshop(app.base), where)
     file.parent.mkdir(parents=True, exist_ok=True)
     temp = file.with_suffix(".tmp")
-    temp.write_text(json.dumps({"at": time.time(), "pid": os.getpid(), "his": _last["his"], "wants": _last["wants"],
+    temp.write_text(json.dumps({"at": time.time(), "pid": os.getpid(), "his": _last["his"], "wants": _last["wants"], "testing": bool(getattr(app, "testing", False)),
                                 "model": {k: own[k] for k in ("state", "key", "label", "port", "exe", "ctx", "gpu_layers")} if own else None}), encoding="utf-8")
     os.replace(temp, file)
 

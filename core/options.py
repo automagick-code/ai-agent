@@ -169,7 +169,7 @@ GROUPS = [
     ]),
     ("models", "Changing the model", [
         _c("models.switch", "Switch to the best model for the job", "At the start of a job the loaded model says what kind of work it is. Did another one do better there in the tests below, or did you choose one: it is loaded, which takes about a minute. Never in the middle of a job, never while another chat works, not in timed jobs. New: not tried much yet.", "off", ("off", "Off"), ("ask", "Ask me"), ("auto", "By itself")),
-        _b("models.idle", "Test models while I am away", "New models, and those with tests missing, get their quick speed test and the tests of the kinds of work by themselves. It begins when nobody touched mouse or keyboard and nobody used the model for a quarter of an hour, and loads one model after the other. Come back or is a timed job due: it stops, and the model you had is loaded again, which takes up to a minute. A timed job that lies in the future does not hold it up. While the workshop is open, that one does the tests.", False),
+        _b("models.idle", "Test models while I am away", "New models, and those with tests missing, get their quick speed test and the tests of the kinds of work by themselves. It begins when nobody touched mouse or keyboard and nobody used the model for a quarter of an hour, and loads one model after the other. Come back or is a timed job due: it stops, and the model you had is loaded again, which takes up to a minute. A timed job that lies in the future does not hold it up. While the workshop runs tests, this waits.", False),
     ]),
     ("app", "Running", [
         _b("app.tray", "Icon by the clock", "The app goes on when you close its window: timed jobs, long work, talking to its page from the browser. A click on the icon opens the window again, a right click has Quit. Off: closing the window ends the app and unloads the model.", False),
@@ -178,6 +178,9 @@ GROUPS = [
         _b("typist.on", "Type my clipboard with a key", "For windows where pasting does not work: press the keys, and what is on this PC's clipboard is typed letter by letter into the window in front. Esc, the same keys again, or changing the window stops it. It also types into password boxes, for it is you who presses.", False),
         _c("typist.where", "Works in", "Only listed programs: those that stand under \"Letter by letter\" above. Everywhere else the keys do nothing.", "all", ("listed", "Only listed programs"), ("all", "Every program")),
         _t("typist.keys", "The keys", "Ctrl, Alt, Shift or Win, and one letter, number or F1 to F12.", "ctrl+alt+v"),
+        _c("typist.style", "How it types", "Like a person: uneven, with longer rests after a sentence and between words. The speed below stays the average.", "even", ("even", "Even"), ("human", "Like a person")),
+        _c("typist.enter", "New line", "What is pressed where the text has a new line. Many chat boxes send the message at Enter; there Shift+Enter makes the new line.", "enter", ("space", "A blank"), ("shift", "Shift+Enter"), ("enter", "Enter")),
+        _n("typist.wait", "Wait before it begins", "Time to click into the right box after you pressed the keys.", 0, 0, 30, "seconds"),
         _n("typist.speed", "Speed", "Slow programs and remote windows lose letters when it is too fast. It counts for your key and for the model.", 30, 2, 200, "letters a second"),
     ]),
     ("notice", "Messages", [

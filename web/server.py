@@ -127,7 +127,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._host_ok():
             return self._json(403, {"error": "Unexpected host."})
         path = parsed.path
-        if method == "GET" and path == "/":
+        if method == "GET" and path in ("/", "/workshop"):
             return self._index()
         if method == "GET" and path.startswith("/static/"):
             return self._static(path[len("/static/"):])

@@ -88,6 +88,7 @@ def step(app) -> str:
     """Every 20 seconds, from the inbox when nothing waits there."""
     from core import awake, shared_model, which_copy
     from . import api_bench, api_speed
+    app.testing = on(app) or bool(api_bench._state.get("running"))      # his copy looks at it: web/idle_tests.py
     if on(app):
         awake.nudge()                                 # the PC must not fall asleep over it
     running = bool(api_bench._state.get("running"))

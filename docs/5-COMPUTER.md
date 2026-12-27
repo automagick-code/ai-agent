@@ -85,3 +85,4 @@ Page Computer use, Browser, Forms, "What it gets": from where (filled in by the 
 
 ## Letter by letter (0.13.0, his word 12-27 09:09)
 `computer` op type: `letters: true` (one letter after the other, speed typist.speed), `clipboard: true` (the user's clipboard instead of text; the model does not see it). `program_rules.letters`: programs in which it always types like that. His own key: `typist.where` = listed: only in those programs. So a job flow can say "type my clipboard into X, letter by letter".
+How it types can be set (0.13.1): speed, even or like a person, what a new line is (Enter, Shift+Enter, a blank), a wait before; for his key under Programs, for one job in words (op type: speed, style, new_line). `typist.rest`, `typist.line`.

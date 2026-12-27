@@ -10,7 +10,7 @@ import re
 import time
 import urllib.request
 
-from . import his_browser, his_hands, live, program_rules
+from . import his_browser, his_hands, live, program_rules, typist
 from .policy import NotRun
 
 OWN = re.compile(r"^(?:Symphony|Local Agent)\b")
@@ -346,7 +346,7 @@ class Hands:
             if c.get("secret"):
                 raise ValueError("That is a password box. You never type there: op password puts in the one the app keeps for this program; else the user types it.")
             box = self.window(args.get("window"))
-            if not letters and not c.get("value") and c["type"] in ("Edit", "ComboBox", "Document") and self.direct(box, c, text):
+            if not (letters or args.get("speed") or args.get("style")) and not c.get("value") and c["type"] in ("Edit", "ComboBox", "Document") and self.direct(box, c, text):
                 return self.after(f"Filled {len(text)} characters into {c['type']} {c['name']!r} directly, without the keyboard.")
             self.click(args)
             self.sent = 0                             # the click may be done once more, the letters not
@@ -357,7 +357,13 @@ class Hands:
             self.guard.write(text)
         elif his_browser.address(text) and re.search(r"(?:explorer|searchhost|searchapp|startmenuexperiencehost)\.exe$", getattr(self.d, "program", lambda i: "")(w["id"]), re.I):
             raise ValueError("That would open it in the user's own browser. " + his_browser.say(bool(self.access and self.access.opt("browser.on"))))
-        done = self.write(text, w["id"], args.get("slow") is True or self.way == "human", 1 / max(1, float(self.access.opt("typist.speed") if self.access else 30)) if letters else 0)
+        opt, how = (self.access.opt if self.access else lambda k: {"typist.speed": 30, "typist.style": "even", "typist.enter": "enter"}[k]), None
+        if letters or args.get("speed") or args.get("style") or args.get("new_line"):
+            style, enter = str(args.get("style") or opt("typist.style")).lower(), str(args.get("new_line") or opt("typist.enter")).lower()
+            if style not in ("even", "human") or enter not in ("enter", "shift", "space"):
+                raise ValueError("style is even or human; new_line is enter, shift (Shift+Enter) or space.")
+            how = (1 / max(.5, min(float(args.get("speed") or opt("typist.speed")), 500)), style, enter)
+        done = self.write(text, w["id"], args.get("slow") is True or self.way == "human", how)
         return self.after(f"Typed {done} characters{', letter by letter' if letters else ''}{' from the clipboard' if args.get('clipboard') is True else ''}.")
 
     def belongs(self, args: dict) -> tuple[dict, dict, dict]:
@@ -383,8 +389,8 @@ class Hands:
         logins.change(self.access.base, row["id"], used=time.time())
         return self.after(f"The kept password for {row['name']} is in the box. You do not see it.")
 
-    def write(self, text: str, id_: int, slow: bool = False, each: float = 0) -> int:
-        """each: seconds after every letter. slow: with the small uneven pauses of a person; some programs drop letters that come all at once."""
+    def write(self, text: str, id_: int, slow: bool = False, how: tuple | None = None) -> int:
+        """how: (seconds for a letter, even or human, what a new line is), core/typist.py. slow: with the small uneven pauses of a person; some programs drop letters that come all at once."""
         self.at = self.d.cursor()
         for n, c in enumerate(text.replace("\r\n", "\n")):
             if n % 5 == 0:
@@ -392,13 +398,15 @@ class Hands:
                 if self.d.active() != id_:
                     raise Stopped(f"STOPPED after {n} characters: another window came to the front ({self.d.title(self.d.active())[:80]!r}).")
             self.sent += 1
-            if c in "\n\t":
+            if c == "\n" and how:
+                typist.line(self.d, how[2])
+            elif c in "\n\t":
                 code = 13 if c == "\n" else 9
                 self.d.key(code, True)
                 self.d.key(code, False)
             else:
                 self.d.char(c)
-            self.sleep(max(.03, random.gauss(.17, .06)) + (random.uniform(.1, .4) if c in ".,!?\n" else 0) if slow else each * random.uniform(.6, 1.4) or .004)
+            self.sleep(max(.03, random.gauss(.17, .06)) + (random.uniform(.1, .4) if c in ".,!?\n" else 0) if slow and not how else typist.rest(c, *how[:2]) if how else .004)
         return len(text)
 
     def op_key(self, args: dict) -> str:

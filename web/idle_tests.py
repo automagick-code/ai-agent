@@ -1,4 +1,4 @@
-"""TESTS WHILE HE IS AWAY (his word 12-27 08:41): a new model, and one with tests missing, gets its quick speed test and the tests of the kinds of work by itself. Switch: models.idle, off as it comes. Only in his own copy, and only while the workshop is closed (that one tests by itself, web/keep_testing.py).
+"""TESTS WHILE HE IS AWAY (his word 12-27 08:41): a new model, and one with tests missing, gets its quick speed test and the tests of the kinds of work by itself. Switch: models.idle, off as it comes. Only in his own copy, and not while the workshop tests (web/keep_testing.py); an open workshop with nothing to do is no hindrance.
 Away = nobody touched mouse or keyboard and nobody used the model for a quarter of an hour, nothing is downloading, no test of his own runs. A timed job that lies in the future does not count; one that is due does.
 Comes he back, or is a timed job due: the test is broken off and the model that was loaded before is loaded again. A speed test goes on later where it stood; another test begins anew.
 Results go where the workshop's go: the table of the speed test, and core/model_roles.py. Nothing of it lands in his chats. The settings of a model are never changed by it."""
@@ -156,7 +156,7 @@ def _begin(app, key: str, kind: str, name: str) -> str:
 def step(app) -> str:
     if which_copy.workshop(app.base):
         return ""
-    why = ("it is switched off" if not on(app) else "the workshop is open and does the tests" if shared_model.other(app) else "the model of another program is used" if other_backend.on(app.base) else busy(app))
+    why = ("it is switched off" if not on(app) else "the workshop is testing" if shared_model.other(app).get("testing") else "the model of another program is used" if other_backend.on(app.base) else busy(app))
     if _now["doing"]:
         if _runs(app):
             if why and not _now["doing"].get("stopped"):

@@ -279,6 +279,25 @@ def _trimmed(text: str) -> list[str]:
     return lines
 
 
+def _slip(lines: list[str], want: list[str]):
+    """(where, the real lines) when old_text has the same words in the same order as ONE place and only a sign or two is wrong: a quote left out, two brackets the wrong way round. Else None.
+    His model wrote the same wrong sign six times in a row and could not get out of it (test "logs", 12-27)."""
+    words = [re.findall(r"\w+", w) for w in want]
+    if sum(map(len, words)) < 3 or sum(len("".join(w)) for w in words) < 12:
+        return None
+    fits = []
+    for i in range(len(lines) - len(want) + 1):
+        real = lines[i:i + len(want)]
+        if all(re.findall(r"\w+", r) == w for r, w in zip(real, words)):
+            fits.append((i, real))
+    if len(fits) != 1:
+        return None
+    signs = lambda rows_: re.sub(r"\s+", "", "".join(rows_))      # noqa: E731
+    a, b = signs(want), signs(fits[0][1])
+    off = sum(max(i2 - i1, j2 - j1) for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if tag != "equal")
+    return fits[0] if off <= 3 else None
+
+
 def _closest(lines: list[str], want: list[str]) -> str:
     """The part of the file most like what was asked for, as it really is."""
     wanted = [w.strip() for w in want]
@@ -342,6 +361,13 @@ def replace(text: str, old: str, new: str) -> tuple[str, int, int, str]:
     if len(places) > 1:
         raise ValueError(f"old_text fits {len(places)} places if spacing is ignored (lines "
                          + ", ".join(str(p[0] + 1) for p in places[:12]) + "). Nothing was changed. Put more lines in old_text.")
+    if (slip := _slip(plain, want)):
+        at, real = slip
+        fix = {w.strip(): r.strip() for w, r in zip(want, real) if w.strip() != r.strip()}
+        put = "\n".join(_indent(x) + fix[x.strip()] if x.strip() in fix else x for x in _trimmed(new))
+        if put != "\n".join(real):
+            made, first, lines_now, _ = replace(text, "\n".join(real), put)
+            return made, first, lines_now, " (A sign was wrong in old_text; the file's own line was taken, also in new_text: " + "; ".join(fix.values())[:300] + ")"
     raise ValueError("old_text is not in the file, so nothing was changed. " + _closest(plain, want))
 
 
