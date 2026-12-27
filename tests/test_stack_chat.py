@@ -115,7 +115,7 @@ class Chat(unittest.TestCase):
     def test_a_message_in_between(self):
         self.say("take care of the shop", STEPS, "Which one do you want?")
         last = self.say("the blue one", "Good, blue.", end("1"), "Shall I write it in English?")
-        self.assertIn("The user has your answer. Now go on.", str([m["content"] for m in last]))
+        self.assertIn("he has not answered. Go on.", str([m["content"] for m in last]))
         self.assertIn('The user said here: "the blue one', str([m["content"] for m in last]))
         self.assertEqual(self.state().number(self.state().here), "2")      # the message moved nothing
         self.assertEqual(self.state().get(2)["said"], ["the blue one [you answered: Good, blue.]"])    # without the note about the clock
@@ -228,7 +228,7 @@ class Chat(unittest.TestCase):
         (self.root / "huge.py").write_text("".join(f"def part_{n}(a):\n    return '{'y' * 70}'\n\n\n" for n in range(400)))
         r = lambda want, path="long.py", **more: ("read_file", {"path": path, "want": want, **more})
         got = self.tools(self.say("look", r("*"), r("*"), r("part_7"), r("zebra"), r("zebra"), r("", start_line=1, end_line=70), r("part_390", "huge.py"), r("part_3", "main.py"), "Well?"))
-        self.assertIn("It has 160 lines. The first ones:]\n1| def part_0(a):\n2|", got[0])
+        self.assertIn("It has 160 lines. The names in it, with line numbers:]\n1 def part_0(a);", got[0])
         self.assertIn("157 def part_39(a)", got[0])
         self.assertNotIn("return a + 20", got[0])
         self.assertIn("return a + 20", got[1])
@@ -258,7 +258,7 @@ class Chat(unittest.TestCase):
         self.enterContext(mock.patch.object(stack_chat.live, "say", lambda text: said.append(text) or real(text)))
         last = self.say("take care of the shop", STEPS, self.BREAK, end("1"), self.MEND, end("1.1", "mended"), end("1"), "Well?")
         got, s = self.tools(last), self.state()
-        self.assertIn("[You are at step 1: read the shop.", got[1])
+        self.assertIn("[You are at step 1. Complete?", got[1])
         self.assertIn("Step 1 is not complete yet. The app looked (the tests)", got[2])
         self.assertIn("AssertionError: 4.9 != 3.9", got[2])
         self.assertIn("YOU ARE HERE", got[4])

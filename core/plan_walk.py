@@ -3,6 +3,7 @@ It answers with changes (core/plan_change.py), they are put in here. ask(system,
 from __future__ import annotations
 
 import re
+import time
 
 from . import plan_cards as pc
 from . import plan_change as change
@@ -14,6 +15,15 @@ BIG = re.compile(r"\b(?:whole|entire|all|every|everything|rebuild|rewrite|port|r
 CALM = ("coding", "write", "other")                    # work after the plan: it finds nothing out, so there is seldom news for the plan
 NEWS = re.compile(r"\b(?:fail\w*|could ?n[o']t|can ?not|can't|not (?:possible|found|there|done|needed|installed|clear)|missing|blocked|denied|already|instead|also|as well|later|still|left|beside|questions?|asked?)\b", re.I)
 BACK = {v: k for k, v in TO.items()}
+
+
+ORDERS = re.compile(r"\b(?:please|(?:can|could|would|will) (?:you|it|we)|(?<!if i )want|need|should|shall|must|make|add|change|instead|rather|put|leave|forget|stop|skip|use|do not|don'?t|better|no,)\b", re.I)
+
+
+def only_asks(text: str) -> bool:
+    """A question and nothing else ("sorry quick one, what is the capital of australia? kim asks")."""
+    text = " ".join(str(text).split())
+    return bool(re.search(r"\?(?: \S+){0,3}$", text)) and len(text) < 200 and not ORDERS.search(text)
 
 
 class Walk:
@@ -146,6 +156,7 @@ class Walk:
         newer = self.plan.get("newer") or []
         since = "\n\nWHAT THE USER SAID SINCE THE FIRST MESSAGE. The newest counts: where it goes further or says something else than the first message, it takes its place\n" + "\n".join(f"- {t}" for t in newer) if newer else ""
         text = f"THE PLAN AS IT STANDS\n{change.view(self.plan)}{since}\n\nWHAT HAPPENED\n{happened}"
+        began = time.monotonic()
         try:
             said = self.ask(change.system(self.known), text, change.shape())
             new, wrong = change.put_in(self.plan, said)
@@ -153,7 +164,7 @@ class Walk:
             self.s.event(f"PLANNER: no answer ({type(exc).__name__}: {exc})")
             return None
         self.plan = new
-        self.s.event("PLANNER: " + change.shown(said) + (f"\nCOULD NOT PUT IN: {wrong}" if wrong else ""))
+        self.s.event("PLANNER: " + change.shown(said) + (f"\nCOULD NOT PUT IN: {wrong}" if wrong else "") + f"\n[{time.monotonic() - began:.0f} s]")
         self.sync()
         return said
 
@@ -206,6 +217,8 @@ class Walk:
 
     def said(self, text: str) -> None:
         """He said something in the middle: the planner looks whether it changes the plan. The worker sees his words too and answers him."""
+        if only_asks(text):
+            return                                    # the worker answers it. As news for the plan it became a wish: a question about a price came back as a step eleven times (bikes), the time for an egg took ten steps out of the plan (trips, 12-27)
         said = self.tell(f"The user says: \"{text}\"")
         if not st.GO.match(text):                     # "Build only the questions now, and stop there" still counted a day later, against "now the points" (12-26)
             self.plan["newer"] = [*(self.plan.get("newer") or []), st.cut(" ".join(text.split()), 400)][-6:]
@@ -260,7 +273,7 @@ class Walk:
         """To a step; when it is one that always goes the same way, its small steps are put in first."""
         at = self.card(node)
         if self.small and at and at[1]["node"] == node["id"] and not node.get("parted") and not self.s.kids(node):
-            node["parted"], small = True, plan_parts.parts(node.get("card") or "", node["what"])
+            node["parted"], small = True, plan_parts.parts(node.get("card") or "", node["what"], self.s.get(self.top)["what"])
             if small and self.had(plan_parts.name(node["card"])):
                 node["short"], small = plan_parts.AGAIN.get(plan_parts.name(node["card"]), ""), []
             elif small and node["card"] == "coding" and any(c.get("his") and not c.get("state") for g in self.plan["goals"] for c in g.get("cards") or []):
@@ -276,7 +289,7 @@ class Walk:
         return any(n.get("set") == name for n in self.s.nodes if self.s.path(n)[0]["id"] == self.top)
 
     def put_parts(self, node: dict, words: list) -> dict | None:
-        made = [self.s.add(node["id"], w, "app", part=True, asks=n == 0 and words[0].startswith("Is it ")) for n, w in enumerate(words)]
+        made = [self.s.add(node["id"], w, "app", part=True, asks=n == 0 and words[0].startswith("Is ")) for n, w in enumerate(words)]
         if made:
             node["parted"], node["set"] = True, plan_parts.name(node.get("card") or "")
             self.s.event(f"THE APP put {len(made)} small steps under {self.s.number(node)}")

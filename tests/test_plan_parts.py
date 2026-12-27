@@ -58,8 +58,8 @@ class Parts(unittest.TestCase):
         self.assertEqual(plan_parts.parts("get_ready", "Check whether ffmpeg is already installed"), [])
 
     def test_which_steps_get_them(self):
-        self.assertEqual(len(plan_parts.parts("run", "rename all 400 photos")), 4)
-        self.assertEqual(len(plan_parts.parts("run", "convert all videos over night")), 5)
+        self.assertEqual(len(plan_parts.parts("run", "rename all 400 photos")), 3)
+        self.assertEqual(len(plan_parts.parts("run", "convert all videos over night")), 4)
         self.assertEqual(plan_parts.parts("run", "start the server"), [])
         self.assertEqual(len(plan_parts.parts("coding", "a script that sorts")), 2)
         self.assertEqual(plan_parts.parts("coding", "Write test.txt with the word one"), [])

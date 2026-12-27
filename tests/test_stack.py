@@ -65,7 +65,7 @@ class Place(unittest.TestCase):
     def test_he_says_something_in_between(self):
         s = self.job("a thing", "b thing")
         s.say("what is the capital of france")
-        self.assertIn("The user has your answer", s.stopped("Paris."))
+        self.assertIn("he has not answered", s.stopped("Paris."))
         self.assertEqual(s.number(s.here), "1")
         s.say("no, that is not right")
         self.assertIn("no, that is not right", s.block())
@@ -296,7 +296,7 @@ class Place(unittest.TestCase):
         s.note({"name": "run", "arguments": "{}"}, "ok")
         s.say("what is the capital of france")
         got = s.stopped("Paris.")
-        self.assertIn("Now go on with: \"take the program apart\"", got)
+        self.assertIn("Go on with: \"take the program apart\"", got)
         self.assertFalse(s.over)
         self.assertIn("still to do", s.stopped("No, none of it is there yet."))      # that closed the whole job on 12-25
         self.assertEqual(s.stopped("All of it is there."), "")

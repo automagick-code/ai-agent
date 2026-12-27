@@ -22,8 +22,7 @@ RULES = ("How to work here: you always have ONE job, the app keeps your place an
          "- Look only at what THIS step needs; the other steps have their own turn.\n"
          "- Your chat is cleared from time to time. Nothing is lost: your place, the results and what you did are shown again.\n"
          "- A fault that stands in the way of your step belongs to the step: mend it. Do not weigh for long whether you may.\n"
-         "- Before you make a program or tool of your own for something other people do too (take a program apart, read or convert a kind of file, drive another program): look on the web how it is usually done and with which program, "
-         "then look whether that program is here. It is: use it. It is not: ask the user whether to get it, and say what you would do without it.\n"
+         "- Something that finished programs do well (take a program apart, convert a kind of file, drive another program): look on the web which one is usual, then whether it is here, before you write your own. It is not here: ask the user whether to get it, and say what you would do without it.\n"
          "- Your thinking is not kept, only what you say. When you find something out, say it in one sentence beside your next call: what it is and where.")
 
 
@@ -57,6 +56,17 @@ GO = re.compile(r"^\W*(?:yes|ok(?:ay)?|go|go on|go ahead|continue|do it|fine|goo
 REFUSES = re.compile(r"\b(?:(?:was|were|is|are)(?:n't| not|n\u2019t| never) (?:part of|in) (?:your|the|what you)|(?:you|the user)(?: have)? (?:never|did not|didn't|didn\u2019t) ask(?:ed)?|never asked for|not (?:something |what )you asked|(?:extra|added) steps? (?:that|which|about))\b", re.I)
 WAITS = re.compile(r"\bneeds? (?:the user|him|he) to (?:name|choose|pick|decide|say|allow)\b|\b(?:wait(?:ing|s)?|blocked)\b[^.;]{0,30}\b(?:user|you|your|his|him|he)\b|\b(?:needs?|until|pending) (?:the user|his|your)(?:['\u2019]s)? (?:answer|reply|decision|choice|word)|\bwrote (?:him |the user |you )?(?:the|a|my) question\b", re.I)
 SHALL = re.compile(r"\b(?:want me to|shall i|should i|would you like me to|ready for me to|may i|can i)\s+(?:now\s+)?(?:continue|go on|proceed|carry on|keep going|move on|start with (?:step|the next))\b[^?\n]*\?\W*$", re.I)
+SHOWN = "What you wrote is on the user's screen. This is a note of the app, he has not answered."      # it said "The user has your answer": in 20 thoughts of the night of 12-26 the worker took that for an answer OF the user and looked for it
+OFFER = re.compile(r"\b(?:anything (?:else|specific)|something (?:else|specific|you(?:'d|\u2019d| would)? (?:like|need|want))|(?:help|assist)(?: you)? with)\b[^?\n]*\?\W*$", re.I)
+TAIL = re.compile(r"\?[\"'*_)\]]*\s*(?:\([^?]*\)\W*|(?:\n+\s*(?:[-*\u2022]|\d+[.)]|[A-D][.)])\s[^\n]*)+\W*)$")      # "What shall I take? (Options: ...)" or a list of the choices behind it
+
+
+def asks_him(text: str) -> bool:
+    """Its text ends with a question to him, also when the choices stand behind it. Else the app pushed it on, and it wrote the question again (fake_mp3, fake_labels 12-27)."""
+    text = str(text or "").strip()
+    return text.rstrip("*_`\"' ").endswith("?") or bool(TAIL.search(text))
+
+
 LONG_STEP = 30             # with a plan: so many commands and changes in one step, then it is asked what is still missing
 LONG_JOB = 10              # a job without steps: so many commands and changes, then it is asked whether it goes in circles
 # 12-26, d1-wrong1: 33 calls in 18 minutes for "which one of them was it"; from the 8th on every count said the same (all four), and it looked for a hidden meaning
@@ -437,7 +447,11 @@ class Stack:
         if (ends := SHALL.search(text)) and not re.search(r"\b(?:delet|remov|install|download|buy|pay|send|overwrit|replac|publish)", ends[0], re.I) and not self.held() and not node.get("pick") and node["parent"] and not node.get("shall"):
             node["shall"] = True                      # "want me to continue?" is no question: that is what the plan is for (12-26). Once for each step
             return f"{NOTE} Yes, go on, you need not ask for that. {self.brief()}"
-        if text.strip().endswith("?") or text.strip() and (self.held() or node.get("pick") and not node["said"]):
+        if not node["parent"] and not self.kids(node) and not node["log"] and not node["said"] and OFFER.search(text):      # "noted. anything else?" is the end, no question: left open, his next message fell into this job and was sent back twice (ev_said_before, 12-26)
+            self.shut(node, DONE, cut(" ".join(text.split()), RESULT))
+            self.over = not self.other()
+            return "" if self.over else self.stopped("")
+        if asks_him(text) or text.strip() and (self.held() or node.get("pick") and not node["said"]):
             self.event("it asks the user")
             return ""
         alone = not node["parent"] and not self.kids(node)
@@ -447,7 +461,7 @@ class Stack:
             return ""
         if alone and not node["clears"] and asked and node["said"] and node["log"]:
             self.nudges += 1                          # he asked something in the middle of the work: that answer is not the end of it
-            return f"{NOTE} The user has your answer. Now go on with: \"{cut(node['what'], min(4000, int(self.window * .3)))}\"\nDo now what is still missing. Only when nothing of it is missing, answer in a few sentences."
+            return f"{NOTE} {SHOWN} Go on with: \"{cut(node['what'], min(4000, int(self.window * .3)))}\"\nDo now what is still missing. Only when nothing of it is missing, answer in a few sentences."
         if alone and not node["clears"] and self.nudges == 1 and node["said"] and node["log"]:      # 12-25, 050131: "no, none of it is there yet" closed the whole job, and with it all its wishes were gone
             self.nudges += 1
             return f"{NOTE} Is something of what the user asked for still to do? Then do it now, with the tools. Is all of it done: step_finished with step 0."
@@ -458,7 +472,7 @@ class Stack:
                 return ""
             self.nudges += 1
             self.go_to(self.open_under(self.other()))
-            return f"{NOTE} The user has your answer. Another job was left open, go on with it.\n{self.brief()}"
+            return f"{NOTE} {SHOWN} Another job was left open, go on with it.\n{self.brief()}"
         if REFUSES.search(text) and node["parent"]:
             if self.walk and not node.get("refused"):
                 node["refused"] = True
@@ -473,7 +487,7 @@ class Stack:
             return ""
         if alone:
             return f"{NOTE} Your chat was cleared on the way, so look once more at what the user asked for:\n\"{cut(node['what'], int(self.window * .3))}\"{self.his(node)}\nAll of it is there: step_finished with step 0. Something is left: go on with it."
-        return f"{NOTE} {'The user has your answer. Now go on. ' if asked else 'You stopped, but the work goes on. '}{self.brief()}"
+        return f"{NOTE} {SHOWN + ' Go on. ' if asked else 'You stopped, but the work goes on. '}{self.brief()}"
 
     # ---------- what it is shown ----------
     def his(self, node: dict, most: int = 6000) -> str:
@@ -640,7 +654,7 @@ class Stack:
         if quiet and quiet % LONG_LOOK == 0:                              # 12-25, 031645: 170 harmless calls in the first of five steps, until the time was over
             return (f"\n[{quiet} calls in a row at step {self.number(node)} ({cut(node['what'], 70)}) and nothing was written. You know enough for this step: call step_finished now with what you found out, "
                     "what is still unclear goes into the result. Only when it can not be closed: add_steps, or need_first.]")
-        return f"\n[You are at step {self.number(node)}: {cut(node['what'], 70)}. Complete? Then step_finished, before anything of another step.]"
+        return f"\n[You are at step {self.number(node)}. Complete? Then step_finished first.]"
 
     def write(self, name: str, text: str) -> None:
         if self.keep:

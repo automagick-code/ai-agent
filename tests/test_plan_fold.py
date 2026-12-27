@@ -83,12 +83,12 @@ class Sets(unittest.TestCase):
     def test_each_set_once_in_a_job(self):
         s = walk("1. Rename all 400 photos by date. DONE WHEN: renamed\n2. Delete all the empty folders. DONE WHEN: gone\n3. Note the end. DONE WHEN: x")
         self.assertEqual(s.number(s.here), "1.1.1")
-        said = done(s, 4)
+        said = done(s, 3)
         self.assertIn("step 1.2:", said.lower())
-        self.assertIn("keep a way back first", said)  # his files are as safe as before
+        self.assertIn("try it with ONE", said)
         old = Stack(how=lambda n: pc.how(n, lambda n: ""))
         old.back(s.state())
-        self.assertIn("keep a way back first", old.brief())
+        self.assertIn("try it with ONE", old.brief())
         self.assertTrue(plan_walk.Walk.back(old, s.walk.state(), None, small=True).had("many"))
 
     def test_the_steps_of_an_install_on_the_way_come_once(self):

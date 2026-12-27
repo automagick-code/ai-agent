@@ -473,7 +473,7 @@ class Run:
                 if ready:                             # every step is closed and it tells him so
                     f.shut(f.at, "done")
                     f.over = True
-                if back and "Now go on with" not in more:
+                if back and "Go on with" not in more:
                     self.bad("his question in the middle of the work ended it")
                 once = alone and not back and not self.s.over and more and "Is something of what the user asked for still to do" in more      # asked once whether something is left: it stays open
                 if alone and not back and not once:

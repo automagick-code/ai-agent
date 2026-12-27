@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 from core import change_where, desk_run, gates, plan_cards, plan_walk, stack, stack_check, stack_kinds, today
-from core import find_text, record
+from core import find_text, record, stack_chat
 from tasks import confusion, fake_pc, long_jobs, long_look, playroom, small_jobs, worker
 
 DRY = {"dry_ghidra"}
@@ -42,7 +42,7 @@ class Reading:
 
     def cut(self, got: str, want: str, path: str, at: int) -> str:
         rows = re.findall(r"(?m)^[ \t]*(\d+)\| ?(.*)$", got)
-        if got.startswith("error:") or len(rows) <= 60:
+        if got.startswith("error:") or len(rows) <= stack_chat.LONG:
             return got
         if not find_text.ALL.match(want):
             found = find_text.in_file([r[1] for r in rows], want)
@@ -58,7 +58,7 @@ class Reading:
             return got
         self.shown = (path, at)
         said = "" if find_text.ALL.match(want) else f"\"{want}\" does not stand in this file. "
-        return f"[{path}: {said}It has {len(rows)} lines. What is in it, with line numbers:]\n{record.outline(got, 3000)}\n[Say in want what you need of it, or use start_line and end_line.]"
+        return record.inside(got, path, len(rows), said)
 
 
 def alone(chat: list, most: int) -> list:

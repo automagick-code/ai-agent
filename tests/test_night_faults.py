@@ -106,7 +106,7 @@ class Answers(unittest.TestCase):
         self.assertIn("there already", said)
 
     def test_his_program_is_not_swapped_in_silence(self):
-        self.assertIn("ask him", plan_parts.parts("get_ready", "Get frobnicate")[0])
+        self.assertIn("ask the user what to take", plan_parts.parts("get_ready", "Get frobnicate", "use frobnicate for it")[1])
 
     def test_small_steps_only_where_they_fit(self):
         self.assertEqual(plan_parts.parts("other", "Make that one change in the non-test source code only, copying the file first. Complete when: all of it is there"), [])

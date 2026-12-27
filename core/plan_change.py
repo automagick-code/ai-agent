@@ -161,6 +161,12 @@ def put_in(plan: dict, said: dict) -> tuple[dict, list[str]]:
         elif do == "drop" and card is None:
             g["state"] = "done" if g.get("state") == "done" else "dropped"
         elif card is None and fresh:                  # before or instead of a goal: its cards that are still to come make room, nothing done is lost
+            waits = [x for x in cards if x.get("state") not in ("done", "not done", "dropped")]
+            if do == "instead" and len(fresh) * 2 < len(waits):      # one new card for a whole goal: "answer the egg question" stood in the place of ten steps of work (trips, 12-27). It comes first, the others stay
+                wrong.append(f"instead at {c['at']}: that is a whole goal with {len(waits)} steps still to do; the new ones were put before them")
+                place = next(i for i, x in enumerate(cards) if x is waits[0])
+                cards[place + (waits[0].get("state") == "open"):place + (waits[0].get("state") == "open")] = fresh
+                continue
             if do == "instead":
                 for x in cards:
                     x.update({} if x.get("state") in ("done", "not done") else {"state": "dropped", "result": c["why"]})

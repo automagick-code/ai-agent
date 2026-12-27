@@ -15,7 +15,7 @@ from .policy import NotRun
 
 WANT = {"type": "string", "description": "What you look for in it: a name, a word, a|b. Only those parts come. You do not know the file: \"*\" shows what is in it."}
 READS = {"find", "read_file", "look_again", "search_files", "web_fetch", "code"}
-LONG, PAGES = 60, 10                          # more lines than this = parts or a list; so many pages of a file are searched
+LONG, PAGES = 150, 10                          # more lines than this = parts or a list; so many pages of a file are searched
 LABEL = re.compile(r"^\[(\w+), call \d+(: [A-Z ]+\])")
 LINES = re.compile(r"\W*(?:lines?\s*)?(\d+)\s*(?:,|-|to|\.\.)\s*(\d+)\W*", re.I)      # want "5,20": the worker means lines
 STOPPED = "NOT RUN: it was stopped before this ran."
@@ -47,8 +47,7 @@ class Reading:
             return got
         self.shown = (path.lower(), at)
         said = "" if every else f"\"{want}\": these words are not in the file. "
-        return (f"[{path}: {said}It has {len(rows)} lines. The first ones:]\n" + "\n".join(f"{n}| {x[:200]}" for n, x in rows[:3]) +
-                f"\n[What is in it, with line numbers:]\n{record.outline(got + more, 3000)}\n[Say in want what you look for, or give start_line and end_line.]")
+        return record.inside(got + more, path, len(rows), said)
 
 
 class Checks(stack_check.Checks):

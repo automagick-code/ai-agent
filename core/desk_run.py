@@ -30,6 +30,9 @@ SPEC = {"type": "function", "function": {"name": "run", "description": "Runs som
                                                                               "seconds": {"type": "integer", "description": "How long it may take. Say more for long work (an analysis, a big build), or let it run in the background and look at it later."}}}}}
 
 
+ABSENT = re.compile(r"(?:INFO: Could not find files for the given pattern\(s\)\.|No (?:installed )?package found matching input criteria\.?)[^\n]*$", re.I)
+SEARCHES = re.compile(r"\s*(?:where(?:\.exe)?\s|(?:Get-Command|gcm)\s|winget(?:\.exe)?\s+(?:list|search|show)\b)", re.I)
+
 class Said(str):
     """The answer for the model. ok; command, cwd: what really ran last; kind: why it failed; whole: the whole output; corrected: what was wrong before, "" = nothing; held: a mended command that was not allowed to run, and why it was made; call, got: for Record.note(). card: what was added about the program itself."""
     ok, command, cwd, kind, whole, corrected, held, wanted, card = False, "", "", "", "", "", "", "", ""
@@ -136,6 +139,8 @@ class Desk:
         text = sort.clean(output)
         if not ok and not text.strip() and harmless("run_command", {"command": built.text}, output):
             ok, output = True, "(it searched and found nothing)"
+        if not ok and ABSENT.match(text.strip()) and SEARCHES.match(built.text):      # "FAILED ... What it is: unsure" stood here 28 times; "it is not here" is what it had asked (12-27)
+            ok, output = True, f"It is not there: {text.strip()}"
         if not ok and "DirectoryExist,Microsoft.PowerShell.Commands.NewItemCommand" in output and not re.search(r"[;|\n]", built.text.strip()):
             ok, output = True, "The folder is there already, nothing to do."
         if ok and built.tests and (sort.NONE.search(text) or re.search(r"^FAILED \((?:failures|errors)=|^=+ .*\b\d+ failed\b", text, re.M)):
@@ -253,7 +258,7 @@ class Desk:
             if now.kind != NOT_ALLOWED and not fix.ran_already(one.text, now):      # a second mistake in the same line
                 queue[:0] = fix.by_code(one.text, one.cwd, self.root, now, self.windows, built.wish)
             reason = now.why
-        return self.answer(first, False, first_out, first_why, note=f"It can not be mended here{': ' + reason if reason else ''}." + (f" Tried: {'; '.join(tried)}." if tried else ""))
+        return self.answer(first, False, first_out, first_why, note=(f"The app tried {'; '.join(tried)}, that did not help" + (f": {reason}" if reason else "") + "." if tried else f"The app did not mend it: {reason}." if reason else ""))      # "It can not be mended here" stood under 49 answers; it was read as "nothing works on this PC" (12-27)
 
     def _known(self, built) -> list:
         out = [fix.Fix(good.text, good.cwd, good.why, good.words, good.tests, "card") for text, cwd, good in self.fixed if (text, cwd) == (built.text, built.cwd)]

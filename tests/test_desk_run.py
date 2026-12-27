@@ -347,8 +347,9 @@ class Mending(World):
         fake = Fake(other="exit code 2\nusage: frob\nerror: unrecognized arguments: --lits")
         said = self.desk("frob main.py --list", "frob main.py --lst", execute=fake, project=9).run("command", "frob main.py --lits")
         self.assertEqual((said.ok, len(self.ask.asked), len(fake.ran)), (False, 1, 2))
-        self.assertIn("It can not be mended here", said)
-        self.assertIn("Tried: frob main.py --list", said)
+        self.assertNotIn("can not be mended", said)
+        self.assertIn("that did not help", said)
+        self.assertIn("The app tried frob main.py --list", said)
 
     def test_never_the_same_twice_and_three_at_most(self):
         fake = Fake(other="exit code 1\nqux")

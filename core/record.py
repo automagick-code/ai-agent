@@ -28,6 +28,17 @@ def by_him(m: dict) -> bool:
     return m.get("role") == "user" and bool(m.get("content")) and not str(m.get("content")).lstrip().startswith(("[app note", "[check]"))
 
 
+NAMED = re.compile(r"(?m)^\s*(\d+)\| ?((?:class|def|async def|function|const|let|export)\b[^:{=\n]{0,70}|[A-Z_]{3,}\s*=.{0,60}|#+ .{0,60})")
+
+
+def inside(answer: str, path: str, lines: int, said: str = "") -> str:
+    """What the worker gets of a long file it wants "all" of: the names in it. A table or a log has none: its first lines stand there as lines (they came joined into one, and it took 300 lines for one, score 12-27)."""
+    if NAMED.search(answer):
+        return f"[{path}: {said}It has {lines} lines. The names in it, with line numbers:]\n{outline(answer, 3000)}\n[Say in want what you need of it, or give start_line and end_line. The same call once more gives the whole file.]"
+    rows = [r for r in answer.split("\n") if re.match(r"[ \t]*\d+\|", r)][:12]
+    return f"[{path}: {said}It has {lines} lines, these are the first {len(rows)}:]\n" + "\n".join(r[:300] for r in rows) + "\n[Say in want what you need of it, or give start_line and end_line. The same call once more gives the whole file.]"
+
+
 def outline(answer: str, most: int = 900) -> str:
     """What stays of a file that is put away: the names in it with their lines, so nobody has to read it again to know where something is."""
     found = [f"{m[1]} {m[2]}" for m in re.finditer(r"(?m)^\s*(\d+)\| ?((?:class|def|async def|function|const|let|export)\b[^:{=\n]{0,70}|[A-Z_]{3,}\s*=.{0,60}|#+ .{0,60})", answer)]
