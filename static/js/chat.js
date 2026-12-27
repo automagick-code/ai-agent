@@ -126,7 +126,9 @@ export async function news() {
   if (!got.length) return;
   const goes = [];
   for (const n of got) {
-    let c = chats.find((x) => x.id === n.chat) || chats.find((x) => x.id === "timers");
+    let c = chats.find((x) => x.id === n.chat);
+    if (!c && n.title) { c = { id: n.chat, title: n.title, messages: [] }; chats.unshift(c); activeId ||= c.id; }      // he wrote from his phone (core/reach)
+    c ||= chats.find((x) => x.id === "timers");
     if (!c) { c = { id: "timers", title: "Timers", messages: [] }; chats.unshift(c); activeId ||= c.id; }
     if (runs.has(c.id)) continue;       // not in the middle of a reply: it comes with the next look
     if (!c.messages.some((m) => m.news === n.id)) {

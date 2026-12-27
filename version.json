@@ -1,11 +1,11 @@
 {
- "version": "0.14.0",
+ "version": "0.15.0",
  "news": [
+  "Phone (Jobs): talk to your agent from anywhere, by a Telegram bot of your own or by e-mail. Only you are heard. Off until you set it up; the page says how, step by step.",
+  "Videos (Tools): finds copies in folders and subfolders, says what videos are about, sorts them after your yes, cuts short clips with titles and transitions, and makes files for DaVinci Resolve. Off until you switch it on.",
+  "Timed jobs can send their result to your phone.",
+  "Typing letter by letter: a shortest and a longest pause can be set.",
   "Backup and restore (General): settings, chats and projects apart, into one file. Off until you make one.",
-  "What it did (Jobs): each day at a glance, with \"Sum it up\", and every evening by itself when you switch that on.",
-  "The night's tests were read through: your own words now stand beside every planned step, a single wrong sign in a program is put right, and the planner asks less, so long jobs should go faster.",
-  "Typing letter by letter: speed, even or like a person, and what a new line is can be set, or said in a job flow.",
-  "The workshop has a button of its own in the taskbar.",
-  "Two faults found in the background tests are mended: a wrong sign in an edit no longer blocks the model, and a question that can not be answered is not asked again and again."
+  "What it did (Jobs): each day at a glance, with \"Sum it up\", and every evening by itself when you switch that on."
  ]
 }

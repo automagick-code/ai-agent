@@ -59,6 +59,8 @@ def form(args: dict) -> dict:
     """What the model or the page filled in, as a timer. ValueError says in plain words what is missing."""
     text = lambda k: str(args.get(k) or "").strip()   # noqa: E731
     e = {"what": text("what")[:2000], "do": text("do").lower() or "work", "date": text("date"), "time": text("time"), "every": text("every").lower()}
+    if args.get("phone") is True:                     # the result goes to his phone too (core/reach)
+        e["phone"] = True
     if text("workflow"):                              # a workflow file (core/planner.py): what may be empty
         e["workflow"] = text("workflow")[:500]
         e["do"], e["what"] = "work", e["what"] or f"Workflow {Path(e['workflow']).stem}"
@@ -164,7 +166,12 @@ def line(e: dict) -> str:
 
 # ---------- the list ----------
 def add(base, args: dict, chat: str = "", folder: str = "", now: datetime | None = None) -> dict:
+    from .reach import MARK as PHONE, may
     now, e = now or datetime.now(), form(args)
+    if chat.startswith(PHONE):                        # set from his phone: he is told there
+        e["phone"] = True
+    if may.outside(chat):                             # and it may do no more than he may from there
+        e["outside"] = True
     when = upcoming(e, now, True)
     if when <= now:
         raise ValueError(f"{when:%Y-%m-%d %H:%M} is over already; now it is {now:%Y-%m-%d %H:%M}.")
@@ -200,8 +207,8 @@ def remove(base, number) -> dict:
         return found
 
 
-def change(base, number, on: bool | None = None, now_: bool = False) -> dict:
-    """Switches one on or off, or makes it due now."""
+def change(base, number, on: bool | None = None, now_: bool = False, phone: bool | None = None) -> dict:
+    """Switches one on or off, or makes it due now. phone: its result goes to his phone, from now on or (with now_) this one time."""
     with _lock:
         d, now = _load(base), datetime.now()
         e = next((e for e in d["rows"] if str(e["id"]) == str(number)), None)
@@ -216,6 +223,10 @@ def change(base, number, on: bool | None = None, now_: bool = False) -> dict:
                 e["next"] = when.timestamp()
         if now_:
             e["on"], e["next"] = True, now.timestamp()
+            if phone:
+                e["phone_now"] = True
+        elif phone is not None:
+            e["phone"] = phone
         _save(base, d)
         return e
 
@@ -231,7 +242,7 @@ def due(base, now: datetime | None = None) -> list[dict]:
             if not e.get("on", True) or e["next"] > now.timestamp():
                 continue
             late = int((now.timestamp() - e["next"]) / 60)
-            out.append({**e, "late": late if late >= LATE else 0})
+            out.append({**e, "late": late if late >= LATE else 0, "phone": e.get("phone") or e.pop("phone_now", False)})
             if e["kind"] == "once":
                 d["rows"].remove(e)
             else:
@@ -259,15 +270,24 @@ def tool(base, args: dict, chat: str = "", folder: str = "") -> str:
 
 
 # ---------- news for him ----------
-def tell(base, chat: str, text: str, title: str, **more) -> None:
-    """Into the chat it came from (the page fetches it), into what the model of that chat is told next, and a note from Windows."""
-    from . import undo
-    chat = chat or "timers"                           # the page makes a chat of that name
+def bring(base, chat: str, text: str, **more) -> None:
+    """Something for the page to put into this chat. title: it makes the chat when there is none (core/reach)."""
     with _lock:
         d = _load(base)
         d["news"].append({"id": max([time.time_ns() // 1000, *(n["id"] + 1 for n in d["news"])]), "chat": chat, "text": text, "at": time.time(), **more})
         d["news"] = d["news"][-100:]
         _save(base, d)
+
+
+def tell(base, chat: str, text: str, title: str, **more) -> None:
+    """Into the chat it came from (the page fetches it), into what the model of that chat is told next, and a note from Windows."""
+    from . import undo
+    chat, phone = chat or "timers", more.pop("phone", False)      # the page makes a chat of that name
+    bring(base, chat, text, **more)
+    if phone:
+        from .reach import on, outbox
+        if on():
+            outbox.put(base, text, title)
     undo.say(base, chat, f"A timer rang meanwhile, and the user was shown this: {text[:1500]}")
     toast(title, text)
 
@@ -316,6 +336,14 @@ def order(e: dict) -> str:
             + (f" Work in the folder {e['folder']}" if e.get("folder") else "") + ")")
 
 
+def _worked(work, e: dict, chat: str, message: str) -> str:
+    if not e.get("outside"):
+        return work(chat, message)
+    from .reach import may                            # he set it from his phone: what is never done from outside is not done this way either
+    with may.from_outside(chat):
+        return work(chat, message)
+
+
 def check(base, e: dict, work) -> None:
     """The app runs the command and tells him only when it matters. then = what the model does with it at that moment."""
     from . import waits
@@ -333,10 +361,10 @@ def check(base, e: dict, work) -> None:
     text = f"**Check: {e['what']}**\n\n{'It works' if ok else 'It FAILED'}. The command said:\n```\n{said[-1500:] or '(nothing)'}\n```"
     if e.get("then"):
         try:
-            text += "\n\n" + work(f"{MARK}{e['id']}-{int(time.time())}", order({**e, "what": f"{e['then']}\n\nThis check led to it: {e['command']}\nIt {'works' if ok else 'failed'} and said:\n{said[-4000:]}"}))
+            text += "\n\n" + _worked(work, e, f"{MARK}{e['id']}-{int(time.time())}", order({**e, "what": f"{e['then']}\n\nThis check led to it: {e['command']}\nIt {'works' if ok else 'failed'} and said:\n{said[-4000:]}"}))
         except Exception as exc:
             text += f"\n\nWhat should follow did not work: {str(exc)[:300] or type(exc).__name__}"
-    tell(base, e.get("chat") or "", text, e["what"][:60])
+    tell(base, e.get("chat") or "", text, e["what"][:60], phone=e.get("phone"))
 
 
 def ring(base, e: dict, work) -> None:
@@ -345,7 +373,7 @@ def ring(base, e: dict, work) -> None:
     if e["do"] == "check":
         return check(base, e, work)
     if e["do"] == "remind":
-        return tell(base, e.get("chat") or "", f"{late}Reminder: {e['what']}", "Reminder")
+        return tell(base, e.get("chat") or "", f"{late}Reminder: {e['what']}", "Reminder", phone=e.get("phone"))
     try:
         chat = f"{MARK}{e['id']}-{int(time.time())}"
         if e.get("folder"):                           # it works in its project
@@ -353,11 +381,11 @@ def ring(base, e: dict, work) -> None:
             appdb.open_db(base)
             found = next((p for p in projects.listing() if p["root_path"] and Path(p["root_path"]) == Path(e["folder"])), None)
             projects.OfChat(base, chat, None)._keep(found and found["id"])
-        text = work(chat, order(e))
+        text = _worked(work, e, chat, order(e))
     except Exception as exc:
         log.exception("timer %s", e["id"])
         text = f"It did not work: {str(exc)[:300] or type(exc).__name__}"
-    tell(base, e.get("chat") or "", f"{late}**Timer: {e['what']}**\n\n{text}", e["what"][:60])
+    tell(base, e.get("chat") or "", f"{late}**Timer: {e['what']}**\n\n{text}", e["what"][:60], phone=e.get("phone"))
 
 
 def tidy(base, days: int = 7) -> None:

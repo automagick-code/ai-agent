@@ -147,6 +147,10 @@ class Changes:
         known["after"] = ""
         return True
 
+    def moved(self, path: Path, to: Path) -> None:
+        """A file went to another place (core/video/sorting.py): undo moves it back, nothing is copied. Call close() after the last one."""
+        self.files.append({"path": str(path), "copy": str(to), "before": _mark(to), "after": "", "moved": True})
+
     def event(self) -> dict | None:
         """For the chat page: what the Undo link is about."""
         files = self._all()
@@ -204,12 +208,20 @@ def _switch(base: Path, chat_id: str, id_: str, back: bool, gone_is_fine: bool =
                 shutil.copyfile(path, folder / f["made"])
             if want:
                 source = folder / copy            # a full path (in the trash) stays itself
+                if f.get("moved") and _mark(source) != f["before"]:
+                    left.append(f"{path.name}: it is not at {source} any more, or was changed there")
+                    continue
                 path.parent.mkdir(parents=True, exist_ok=True)
-                if source.is_dir() or (Path(copy).is_absolute() and source.stat().st_size > BIG):
+                if source.is_dir() or f.get("moved") or (Path(copy).is_absolute() and source.stat().st_size > BIG):
                     shutil.move(str(source), str(path))          # back as a whole; nothing is copied
                     trash.drop(base, str(source))
                 else:
                     shutil.copyfile(source, path)
+            elif f.get("moved"):                  # not back: once more to its new place
+                if Path(f["copy"]).exists():
+                    raise OSError(f"there is something at {f['copy']} already")
+                Path(f["copy"]).parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(path), f["copy"])
             else:
                 at = trash.put(base, path)
                 f["copy" if not back else "made"] = str(at)

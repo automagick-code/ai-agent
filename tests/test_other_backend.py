@@ -174,6 +174,11 @@ class Letters(unittest.TestCase):
                 self.assertEqual(d.log, ["a", (16, True), (13, True), (13, False), (16, False), "b"])
                 h.do({"op": "type", "window": "notes", "text": "\n", "new_line": "space"})
                 self.assertEqual(d.log[-1], " ")
+                rests = []
+                h.sleep = rests.append
+                h.do({"op": "type", "window": "notes", "text": "abcdefgh", "style": "100 - 300"})
+                self.assertTrue(all(.1 <= r <= .3 for r in rests[-9:-1]), rests)
+                h.sleep = lambda s: None
                 with self.assertRaises(ValueError):
                     h.do({"op": "type", "window": "notes", "text": "x", "style": "funny"})
                 program_rules.put_letters(base, "putty", False)

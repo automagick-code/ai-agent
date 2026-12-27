@@ -7,6 +7,8 @@ from pathlib import Path
 
 from . import agent_tools, asked, box, browse, cards, errors, guard, hands, important, lessons, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, tool_door, toolbox, undo, watch
 from .policy import NotRun
+from .reach import may as reach_may, tool as phone_tool
+from .video import tool as video
 
 _ran: dict[str, dict] = {}           # chat -> command -> what happened then
 
@@ -76,6 +78,10 @@ class Runner:
         return args, used, keep
 
     def gate(self, name: str, args: dict):
+        """The usual rules, and what counts on top while he writes from his phone."""
+        return reach_may.look(self.access, name, args, self._gate(name, args))
+
+    def _gate(self, name: str, args: dict):
         if name == "tool":
             op, own = str(args.get("op") or "find").lower(), str(args.get("name") or "")
             args = dict(args, op=op)
@@ -134,8 +140,12 @@ class Runner:
             return timers.tool(self.base, args, self.access.chat_id, self.folder())
         if name == "lesson":
             return lessons.tool(self.base, args)
+        if name == "phone":
+            return phone_tool.run(self.access, args)
         if name == "box":
             return box.run(self.access, args)
+        if name == "video":
+            return video.run(self.access, args)
         if name == "setting":
             return settings_tool.run(self.access, args)
         if name == "note":
@@ -307,7 +317,7 @@ class Runner:
     # ---------- after ----------
     def after(self, name: str, args: dict, ok: bool, result: str, fault: bool) -> str:
         """Writes the call down. Returns what the model should know about that, mostly nothing."""
-        if name in ("note", "timer", "ask_for_help", "tool", "roadmap", "setting", "lesson") or str(result).startswith("NOT RUN"):
+        if name in ("note", "timer", "ask_for_help", "tool", "roadmap", "setting", "lesson", "phone") or str(result).startswith("NOT RUN"):
             notes, self.notes = self.notes, []
             return "\n".join(notes)
         try:

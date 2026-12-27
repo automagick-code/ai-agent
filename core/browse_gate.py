@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from . import bridge, browse, browser_yes, click_rules, contacts, his_tab, job_pages, logins, my_details, site_rules
 from .policy import NotRun
+from .reach import may as reach_may
 
 
 PLAIN = False                                         # only for the tests: also a website without https
@@ -17,7 +18,7 @@ def gate(access, args: dict) -> dict | None:
 
 
 def _gate(access, args: dict) -> dict | None:
-    op = str(args.get("op") or "").strip().lower()
+    op, out, deeds = str(args.get("op") or "").strip().lower(), reach_may.outside(access.chat_id), []      # out: he writes from his phone, then every button is looked at, also where he said Allow (core/reach/may.py)
     if access.opt("browser.on") is not True or access.modes["web"] == "off" or access.opt("tool.browser") == "off":
         raise NotRun(browse.OFF)
     if op not in browse.OPS:
@@ -62,13 +63,14 @@ def _gate(access, args: dict) -> dict | None:
             if contacts.sends(access.chat_id, host, d, r):      # the very text he said yes to, to that contact
                 contacts.sent(access.chat_id)
                 r = []
-            deed, r = bool(r), click_rules.left(r, access.opt)
+            deed, r, deeds = bool(r), r if out else click_rules.left(r, access.opt), list(map(click_rules.kind, r))
             if r and all(access.opt("browser." + click_rules.kind(x)) == "words" for x in r):
                 words = {"kind": "deed", "host": host, "deeds": list(dict.fromkeys(map(click_rules.kind, r))), "button": d["name"]}
             why += [f"press {d['name'][:120]!r} on {host}: {'; '.join(r)}"] if r else []
             if r:
                 detail += [f"{name}: {value}" for name, value in d["fields"] if value and value != "not ticked"] + ["Around it on the page: " + d["around"][:400]]
-            if d.get("login") and d["kind"] in ("button", "link") and not site_rules.may_sign_in(access.base, access.chat_id, host):
+            if d.get("login") and d["kind"] in ("button", "link") and (out or not site_rules.may_sign_in(access.base, access.chat_id, host)):
+                deeds.append("login")
                 login, words = True, {"kind": "login", "host": host}
                 why.append(f"sign in on {host} with the login that stands in the form (your browser put it there; the model does not see the password). Your yes is kept on your list")
         elif op == "details" and not own:
@@ -96,5 +98,5 @@ def _gate(access, args: dict) -> dict | None:
         browse._opens[browse._key(access)] = (op, url, front)
     if not why:
         return None
-    return {"summary": "Wants to: " + "; ".join(why), "detail": "\n".join(x for x in detail if x)[:2500], "wait": access.opt("answers.wait"),
+    return {"summary": "Wants to: " + "; ".join(why), "detail": "\n".join(x for x in detail if x)[:2500], "wait": access.opt("answers.wait"), "deeds": deeds,
             **(browser_yes.spare(words, access.chat_id, access.base) if words and len(why) == 1 else {})}      # with anything else in the same question he is always asked

@@ -109,6 +109,11 @@ GROUPS = [
         _n("box.gb", "Memory of the box", "At most this much. Windows Sandbox needs at least 4.", 4, 1, 64, "GB"),
         _t("box.image", "Linux image", "Only for Docker: the small Linux it starts, here one with Python in it (about 45 MB). The button below gets it.", "python:3.12-slim"),
     ]),
+    ("video", "Working with videos", [
+        _b("video.on", "Work with videos", "The model gets one more tool, \"video\": it finds files and folders that are there twice, listens to and looks at your videos and says what they are about, proposes how to sort them, and cuts clips. Your videos are never changed; clips and lists go into the folder videos of the project. Nothing is moved or deleted without your yes. Everything runs on this PC.", False),
+        _n("video.pictures", "Pictures looked at per video", "When the loaded model can see: so many single pictures, spread over the video. Each takes some seconds. 0 = only what is said.", 8, 0, 40, "pictures"),
+        _c("video.when", "When it works through a folder", "Only while you are away: when nobody touched mouse and keyboard for 10 minutes. In any case it waits while a chat works, and other programs go first.", "any", ("away", "Only while I am away"), ("any", "At once")),
+    ]),
     ("input", "Using programs with a window", [
         _c("input.way", "How it works in programs", "What counts when you say nothing about it. In a message you can always say \"with the mouse and keyboard\", \"like a human\" or \"without the mouse\"; that counts for the chat. "
            "The fastest: buttons are pressed and boxes filled through Windows itself, the mouse only where that does not work. Like a human: slow enough to watch along, and for old programs that can not keep up.", "any",
@@ -178,7 +183,9 @@ GROUPS = [
         _b("typist.on", "Type my clipboard with a key", "For windows where pasting does not work: press the keys, and what is on this PC's clipboard is typed letter by letter into the window in front. Esc, the same keys again, or changing the window stops it. It also types into password boxes, for it is you who presses.", False),
         _c("typist.where", "Works in", "Only listed programs: those that stand under \"Letter by letter\" above. Everywhere else the keys do nothing.", "all", ("listed", "Only listed programs"), ("all", "Every program")),
         _t("typist.keys", "The keys", "Ctrl, Alt, Shift or Win, and one letter, number or F1 to F12.", "ctrl+alt+v"),
-        _c("typist.style", "How it types", "Like a person: uneven, with longer rests after a sentence and between words. The speed below stays the average.", "even", ("even", "Even"), ("human", "Like a person")),
+        _c("typist.style", "How it types", "Between two limits: each letter waits a random time between the shortest and the longest pause. Like a person: uneven, longer rests after a sentence and between words; the speed below stays the average.", "even", ("even", "Even"), ("range", "Between two limits"), ("human", "Like a person")),
+        _n("typist.least", "Shortest pause", "Only for Between two limits. 1000 is one second.", 40, 0, 60000, "milliseconds"),
+        _n("typist.most", "Longest pause", "Only for Between two limits.", 200, 0, 60000, "milliseconds"),
         _c("typist.enter", "New line", "What is pressed where the text has a new line. Many chat boxes send the message at Enter; there Shift+Enter makes the new line.", "enter", ("space", "A blank"), ("shift", "Shift+Enter"), ("enter", "Enter")),
         _n("typist.wait", "Wait before it begins", "Time to click into the right box after you pressed the keys.", 0, 0, 30, "seconds"),
         _n("typist.speed", "Speed", "Slow programs and remote windows lose letters when it is too fast. It counts for your key and for the model.", 30, 2, 200, "letters a second"),
@@ -188,6 +195,29 @@ GROUPS = [
         _n("backup.days", "Every", "The first one is made right after you switch it on.", 7, 1, 365, "days"),
         _n("backup.keep", "Keep the last", "Older ones that the app made by itself are deleted. Those you made with the button always stay.", 5, 1, 100, "backups"),
         _b("backup.projects", "Projects too", "Can be large: see the size above.", False),
+    ]),
+    ("phone", "Phone: how it behaves", [
+        _n("phone.minutes", "Look for mail every", "Only for e-mail. While a question waits for your answer it looks every half minute.", 5, 1, 240, "minutes"),
+        _n("phone.wait", "Waits for your yes", "When it asks you something on the phone. After that it goes on without it, and the question goes on the page Waiting for you.", 30, 1, 1440, "minutes"),
+        _n("phone.progress", "Sign of life every", "During long work: one line, what it is doing. 0 = never.", 15, 0, 240, "minutes"),
+        _n("phone.late", "Counts as old after", "Telegram and your mailbox keep what you write while the PC is off or asleep. What is older than this when the PC wakes is an old message.", 60, 5, 1440, "minutes"),
+        _c("phone.old", "Old messages", "It always says so when a message is old. Only tell me: nothing is done, you write it again if it still counts.", "ask", ("say", "Only tell me"), ("ask", "Ask me first"), ("do", "Do them")),
+        _t("phone.quiet_from", "Quiet from", "Like 22:00. In the quiet time nothing comes by itself: results of timed jobs and signs of life wait until it is over. Your own messages are answered at any time. Empty = no quiet time.", ""),
+        _t("phone.quiet_to", "Quiet until", "Like 07:30.", ""),
+        _n("phone.most", "Most messages by itself", "What a job may send you of its own accord. So a job that runs in circles does not ring all night.", 20, 1, 200, "an hour"),
+        _n("phone.file_mb", "Largest file", "In both directions the way itself has a limit too: Telegram gives 20 MB to the PC and 50 MB to you, a mail about 18 MB.", 20, 1, 50, "MB"),
+        _c("phone.files_out", "Send files to my phone", "They pass through Telegram or your mail provider. Files with keys and passwords are never sent. In timed jobs nobody is asked, so Ask me means no there.", "ask", ("no", "No"), ("ask", "Ask me"), ("yes", "Yes")),
+        _b("phone.awake", "Keep the PC awake", "A PC that sleeps can not hear you. On: it does not fall asleep while a way is switched on; the screen may go dark. It costs power day and night.", False),
+    ]),
+    ("phone_may", "What you may allow from the phone", [
+        *(_c(f"phone.may.{id_}", label, help_, usual, ("no", "Only at the PC"), ("ask", "Ask on the phone")) for id_, label, help_, usual in (
+            ("app", "Questions of the app", "Load another model for this job? Make a project of it?", "ask"),
+            ("files", "Change or delete files", "A copy is kept, so it can be undone.", "ask"),
+            ("commands", "Run commands and scripts", "Where the page Permissions says Ask.", "ask"),
+            ("sites", "Work on websites", "In your browser: a new website, forms, terms, cookies. Not signing in and not paying.", "no"),
+            ("programs", "Mouse and keyboard", "You can not see the screen from outside.", "no"),
+            ("send", "Send something out", "Git push, posts, uploads, mails to others, asking an outside model.", "no"),
+            ("install", "Install or remove", "Programs and code libraries.", "no"))),
     ]),
     ("notice", "Messages", [
         _b("notice.on", "Windows notifications", "A small Windows message when a reply took longer than a minute, or when it waits for Allow, and you are looking at something else.", True),

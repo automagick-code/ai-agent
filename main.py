@@ -17,7 +17,7 @@ if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 
 from core.app import App  # noqa: E402
-from core import autostart, home, mcp, notes, restore_start, say, self_update, shared_model, timers, tray, typist, which_copy  # noqa: E402
+from core import autostart, home, mcp, notes, reach, restore_start, say, self_update, shared_model, timers, tray, typist, which_copy  # noqa: E402
 from web.server import make_server  # noqa: E402
 from web import api_backup, api_updates  # noqa: E402
 
@@ -116,10 +116,12 @@ def main() -> None:
     threading.Thread(target=autostart.icon, args=[BASE], daemon=True).start()
     threading.Thread(target=api_updates.loop, args=[app], daemon=True).start()
     threading.Thread(target=api_backup.loop, args=[app], daemon=True).start()
-    from web import api_control, api_timers, api_waits, bench_inbox, idle_tests
+    from web import api_control, api_phone, api_timers, api_waits, bench_inbox, idle_tests
+    from core.video import jobs as video_jobs
     threading.Thread(target=idle_tests.loop, args=[app], daemon=True).start()
     api_timers.start(app)
     api_waits.start(app)
+    api_phone.start(app)
     threading.Thread(target=bench_inbox.loop, args=[app], daemon=True).start()
     if again or "--quiet" in sys.argv:    # 12-19 22:21: after a restart from the bench inbox no window came back and the app quit
         app.presence.first_wait = float("inf")   # mid-bench; a window that does come back and is closed still ends the app
@@ -132,8 +134,8 @@ def main() -> None:
             if gap > 30:                  # the PC was asleep: give the window time to check in
                 logging.info("woke after %.0f seconds", gap)
                 app.presence.ping()
-            gone = app.presence.expired() and not tray.on() and not bench_inbox.busy(app) and not getattr(app, "ringing", False)
-            if timers.waiting(app.base):  # something is to come: without a window only the model goes
+            gone = app.presence.expired() and not tray.on() and not bench_inbox.busy(app) and not video_jobs.busy() and not getattr(app, "ringing", False) and not reach.busy()
+            if timers.waiting(app.base) or reach.on():  # something is to come, or he may write from his phone: without a window only the model goes
                 if gone and not getattr(app, "resting", False):
                     api_control.rest(app)
                 elif not app.presence.expired() and getattr(app, "resting", False):

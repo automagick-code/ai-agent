@@ -359,9 +359,9 @@ class Hands:
             raise ValueError("That would open it in the user's own browser. " + his_browser.say(bool(self.access and self.access.opt("browser.on"))))
         opt, how = (self.access.opt if self.access else lambda k: {"typist.speed": 30, "typist.style": "even", "typist.enter": "enter"}[k]), None
         if letters or args.get("speed") or args.get("style") or args.get("new_line"):
-            style, enter = str(args.get("style") or opt("typist.style")).lower(), str(args.get("new_line") or opt("typist.enter")).lower()
-            if style not in ("even", "human") or enter not in ("enter", "shift", "space"):
-                raise ValueError("style is even or human; new_line is enter, shift (Shift+Enter) or space.")
+            style, enter = str(args.get("style") or typist.style_of(opt)).lower().replace(" ", ""), str(args.get("new_line") or opt("typist.enter")).lower()
+            if style not in ("even", "human") and not re.fullmatch(r"\d{1,5}-\d{1,5}", style) or enter not in ("enter", "shift", "space"):
+                raise ValueError("style is even, human, or the shortest and longest pause in milliseconds, like 40-200; new_line is enter, shift (Shift+Enter) or space.")
             how = (1 / max(.5, min(float(args.get("speed") or opt("typist.speed")), 500)), style, enter)
         done = self.write(text, w["id"], args.get("slow") is True or self.way == "human", how)
         return self.after(f"Typed {done} characters{', letter by letter' if letters else ''}{' from the clipboard' if args.get('clipboard') is True else ''}.")

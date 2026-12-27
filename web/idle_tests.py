@@ -12,6 +12,7 @@ from pathlib import Path
 from core import model_roles, other_backend, shared_model, timers, turns, which_copy
 from core.options import Options
 from core.store import JsonStore
+from core.video import jobs as video_jobs
 
 QUIET, EVERY, TRIES = 900, 10, 2                      # seconds of rest before it begins; between two looks; so often one test is tried with one model
 MINUTES = {"stack": 40, "chat": 20}
@@ -55,6 +56,8 @@ def busy(app) -> str:
         return "the window is closed"
     if getattr(app, "downloader", None) and app.downloader.status.get("state") == "running":
         return "a download is running"
+    if video_jobs.busy():
+        return "videos are being looked at"
     if not _now["doing"] and (api_bench._state.get("running") or api_speed.busy(app)):
         return "another test is running"
     return ""

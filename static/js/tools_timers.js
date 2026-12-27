@@ -1,9 +1,10 @@
 // Tools page, tab "Timers": what the app does later, or again and again (core/timers.py reckons the times and starts it).
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
+import { toggle } from "./opts.js";
 
 let list = null;
-let form = { command: "", tell: "change", then: "", workflow: "", what: "", do: "work", how: "once", date: "", time: "09:00", number: 1, every: "days", weekdays: [] };      // a half-filled form survives a redraw
+let form = { command: "", tell: "change", then: "", workflow: "", phone: false, what: "", do: "work", how: "once", date: "", time: "09:00", number: 1, every: "days", weekdays: [] };      // a half-filled form survives a redraw
 
 export const forgetTimers = () => { list = null; };
 
@@ -18,8 +19,8 @@ export function timersTab(redraw, tell) {
   const link = (text, onclick) => h("button", { type: "button", class: "link", onclick }, text);
   const when = (r) => (r.on ? "next: " + new Date(r.next * 1000).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "switched off");
   const one = (r) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, r.what),
-    h("div", { class: "muted small" }, `${{ remind: "Reminder", day: "The summary of the day, set on the page What it did", check: `Check without the model, tells you ${r.tell}` }[r.do] || "The model does it"} · ${r.says} · ${when(r)}${r.ran ? ` · ran ${r.ran} times` : ""}${r.folder ? ` · in ${r.folder}` : ""}`), r.command ? h("div", { class: "small" }, h("code", {}, r.command), r.then ? ` Then the model: ${r.then}` : "") : ""),
-  h("div", { class: "row" }, link(r.on ? "Switch off" : "Switch on", () => send({ switch: { id: r.id, on: !r.on } })), link("Do it now", () => send({ now: r.id })),
+    h("div", { class: "muted small" }, `${{ remind: "Reminder", day: "The summary of the day, set on the page What it did", check: `Check without the model, tells you ${r.tell}` }[r.do] || "The model does it"} · ${r.says} · ${when(r)}${r.ran ? ` · ran ${r.ran} times` : ""}${r.folder ? ` · in ${r.folder}` : ""}${r.phone ? " · the result goes to your phone" : ""}`), r.command ? h("div", { class: "small" }, h("code", {}, r.command), r.then ? ` Then the model: ${r.then}` : "") : ""),
+  h("div", { class: "row" }, list.phone || r.phone ? link(r.phone ? "Not to my phone" : "To my phone", () => send({ phone: { id: r.id, on: !r.phone } })) : "", link(r.on ? "Switch off" : "Switch on", () => send({ switch: { id: r.id, on: !r.on } })), link("Do it now", () => send({ now: r.id })),
     link("Delete", async () => await ask("Delete this timer?") && send({ remove: r.id }))));
   return [h("h1", {}, "Your timers"),
   h("div", { class: "perm-card" }, list.rows.length ? list.rows.map(one) : h("div", { class: "muted small pad-y" }, "None yet.")),
@@ -38,7 +39,7 @@ function addBox(redraw, send) {
     every: ["every", input("number", "number", { min: 1, "aria-label": "How many", style: "width:5em" }), choose("every", ["minutes", "hours", "days", "weeks", "months"].map((x) => [x, x]), "Unit"),
       ...(["minutes", "hours"].includes(form.every) ? [] : ["at", time])] }[form.how];
   const add = async () => {
-    const body = { what: form.what, do: form.do, ...(form.do === "check" ? { command: form.command, tell: form.tell, then: form.then } : {}), ...(form.do === "work" && form.workflow ? { workflow: form.workflow } : {}), ...(form.how === "once" ? { date: form.date, time: form.time } : form.how === "days" ? { weekdays: form.weekdays, time: form.time }
+    const body = { what: form.what, do: form.do, ...(form.phone && list.phone ? { phone: true } : {}), ...(form.do === "check" ? { command: form.command, tell: form.tell, then: form.then } : {}), ...(form.do === "work" && form.workflow ? { workflow: form.workflow } : {}), ...(form.how === "once" ? { date: form.date, time: form.time } : form.how === "days" ? { weekdays: form.weekdays, time: form.time }
       : { every: form.every, number: form.number, ...(["minutes", "hours"].includes(form.every) ? {} : { time: form.time }) }) };
     const kept = form.what;
     form.what = "";
@@ -51,5 +52,6 @@ function addBox(redraw, send) {
     h("div", { class: "row" }, input("then", "text", { "aria-label": "What the model does then", placeholder: "Then the model should… (may stay empty)", style: "flex:1" }))] : "";
   return h("div", { class: "perm-card pad form-card" }, what, flows, check, h("div", { class: "row" }, choose("do", [["work", "The model does it"], ["check", "Only a command, without the model"], ["remind", "Only remind me"]], "What happens"),
     choose("how", [["once", "Once"], ["days", "On weekdays"], ["every", "Again and again"]], "How often"), ...parts),
+  list.phone ? h("label", { class: "row" }, toggle(form.phone, (on) => { form.phone = on; }, "Send the result to my phone"), "Send the result to my phone") : "",
   h("div", { class: "row" }, h("button", { type: "button", class: "btn small primary", onclick: add }, "Add timer")));
 }

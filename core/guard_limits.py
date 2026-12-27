@@ -9,7 +9,7 @@ from . import danger, guard_yes, kinds
 from .guard_words import ASK_FIRST, NOT_HIS, clean, names, no_order, prose, sentences, taken_back
 
 NEVER = {"admin": "admin commands", "registry": "changes to the Windows registry", "power": "shutting down, formatting and the like"}
-SECURITY = re.compile(r"config[\\/]+settings\.json|bench_inbox|held\.json|guard\.json|/api/(?:agent|tools|settings|held|timers|mcp)|\b(?:127\.0\.0\.1|localhost):8765\b|Set-ExecutionPolicy|MpPreference|\bnetsh\b|advfirewall|NetFirewall"
+SECURITY = re.compile(r"config[\\/]+settings\.json|bench_inbox|held\.json|guard\.json|reach\.json|/api/(?:agent|tools|settings|held|timers|mcp|phone)|\b(?:127\.0\.0\.1|localhost):8765\b|Set-ExecutionPolicy|MpPreference|\bnetsh\b|advfirewall|NetFirewall"
                       r"|\b(?:icacls|cacls|takeown|Set-Acl|chmod)\b|LocalUser|LocalGroup|authorized_keys|sshd_config|drivers[\\/]etc[\\/]hosts|[\\/]\.claude\b", re.I)
 SECURITY_SAID = re.compile(r"\bpermissions?\b|\bfirewall\b|\bdefender\b|\bantivirus\b|\bsecurity\b|\badministrator\b|user account control", re.I)
 FROM_WEB = re.compile(r"\b(?:iex|Invoke-Expression)\b|\|\s*(?:sh|bash|python[\w.]*|powershell|pwsh|cmd)\b", re.I)

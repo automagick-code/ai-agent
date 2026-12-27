@@ -445,6 +445,10 @@ from . import api_backend, api_jobs, api_logins  # noqa: E402
 ROUTES.update(api_backend.ROUTES)
 ROUTES.update(api_jobs.ROUTES)
 ROUTES.update(api_logins.ROUTES)
+from . import api_phone  # noqa: E402
+ROUTES.update(api_phone.ROUTES)
+from . import api_video  # noqa: E402
+ROUTES.update(api_video.ROUTES)
 ROUTES.update(api_updates.ROUTES)
 from . import api_backup, api_day  # noqa: E402
 ROUTES.update(api_backup.ROUTES)

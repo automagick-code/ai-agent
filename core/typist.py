@@ -37,10 +37,17 @@ def parse(keys: str) -> tuple[int, int]:
 
 def rest(c: str, each: float, style: str) -> float:
     """Seconds after the letter c. human: uneven, a little longer between words, longer after a sentence; the average stays about the same."""
+    if m := re.fullmatch(r"(\d+)-(\d+)", style):      # "40-200": milliseconds, the shortest and the longest
+        return random.uniform(*sorted((int(m[1]), int(m[2])))) / 1000
     if style != "human":
         return each * random.uniform(.6, 1.4)
     long = 9 if c in ".!?\n" else 5 if c in ",;:" else 1.6 if c == " " else .55
     return max(each * .2, random.gauss(each * long, each * long * .35))
+
+
+def style_of(opt) -> str:
+    """As rest() wants it."""
+    return f"{int(opt('typist.least'))}-{int(opt('typist.most'))}" if opt("typist.style") == "range" else str(opt("typist.style"))
 
 
 def line(desk, way: str) -> None:
@@ -89,7 +96,7 @@ def _pressed(app) -> None:
         if opt("typist.where") == "listed" and program_rules.name(desk.program(desk.active())) not in program_rules.letters(app.base):
             return
         time.sleep(float(opt("typist.wait")))
-        write(desk, clipboard.paste(), 1 / max(1, float(opt("typist.speed"))), lambda: any(desk.u.GetAsyncKeyState(k) & 0x8000 for k in (16, 17, 18, 91, 92)), style=str(opt("typist.style")), enter=str(opt("typist.enter")))
+        write(desk, clipboard.paste(), 1 / max(1, float(opt("typist.speed"))), lambda: any(desk.u.GetAsyncKeyState(k) & 0x8000 for k in (16, 17, 18, 91, 92)), style=style_of(opt), enter=str(opt("typist.enter")))
     except (ValueError, OSError) as exc:
         log.warning("typing the clipboard: %s", exc)
     finally:

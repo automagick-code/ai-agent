@@ -51,6 +51,7 @@ A Windows app in Python (standard library only) with its own web page. It starts
 | Web | agent_web, search_chain, search_sources, headless, webguard |
 | Models | scanner, hf, hubview, model_config, catalog, launch, server, flagcheck, llama_builds, updates, updates_flags, updates_switch, modelpage, pagebook, speed/ |
 | Speaking to the model | voice (whisper.cpp on the processor, all on this PC, no sound is kept; the microphone in the chat downloads it on his click into `runtime/voice`) |
+| From his phone | `core/reach/` (see 4-TOOLS, Messages from outside), web/api_phone, static/js/phone.js |
 | Rest | notes, timers, projects, project_jobs, sheet, mcp/, chatstore, app, appdb |
 
 ## The page

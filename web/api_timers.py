@@ -4,12 +4,12 @@ from __future__ import annotations
 import threading
 import time
 
-from core import appdb, approvals, guard, planner, timers
+from core import appdb, approvals, guard, planner, reach, timers
 
 
 def _view(app) -> dict:
-    return {"rows": [{"id": e["id"], "what": e["what"], "do": e["do"], "says": timers.says(e), "next": e["next"], "on": e.get("on", True), "ran": e.get("ran", 0), "command": e.get("command", ""), "tell": timers.TELLS.get(e.get("tell"), ""), "then": e.get("then", ""), "folder": e.get("folder", "")} for e in timers.rows(app.base)],
-            "days": list(timers.DAYS), "workflows": planner.every_flow(app.base)}
+    return {"rows": [{"id": e["id"], "what": e["what"], "do": e["do"], "says": timers.says(e), "next": e["next"], "on": e.get("on", True), "ran": e.get("ran", 0), "command": e.get("command", ""), "tell": timers.TELLS.get(e.get("tell"), ""), "then": e.get("then", ""), "folder": e.get("folder", ""), "phone": e.get("phone") is True} for e in timers.rows(app.base)],
+            "days": list(timers.DAYS), "workflows": planner.every_flow(app.base), "phone": reach.on()}
 
 
 def get(app, req):
@@ -18,7 +18,7 @@ def get(app, req):
 
 
 def post(app, req):
-    """{add: {what, do, date, time, in_minutes, every, number, weekdays}}, {remove: id}, {switch: {id, on}} or {now: id}."""
+    """{add: {what, do, date, time, in_minutes, every, number, weekdays}}, {remove: id}, {switch: {id, on}}, {phone: {id, on}} (its result goes to his phone) or {now: id}."""
     b = req["body"]
     if isinstance(b.get("add"), dict):
         appdb.open_db(app.base)
@@ -30,6 +30,8 @@ def post(app, req):
         timers.remove(app.base, b["remove"])
     elif isinstance(b.get("switch"), dict):
         timers.change(app.base, b["switch"].get("id"), on=b["switch"].get("on") is True)
+    elif isinstance(b.get("phone"), dict):
+        timers.change(app.base, b["phone"].get("id"), phone=b["phone"].get("on") is True)
     elif "now" in b:
         timers.change(app.base, b["now"], now_=True)
     return _view(app)
