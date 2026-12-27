@@ -16,7 +16,7 @@ if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 
 from core.app import App  # noqa: E402
-from core import autostart, home, mcp, notes, say, shared_model, timers, tray, which_copy  # noqa: E402
+from core import autostart, home, mcp, notes, say, self_update, shared_model, timers, tray, which_copy  # noqa: E402
 from web.server import make_server  # noqa: E402
 from web import api_updates  # noqa: E402
 

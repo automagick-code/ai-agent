@@ -49,3 +49,7 @@ Projects/
 versions/
 *.bad
 *.tmp
+
+# databases are never part of the program
+*.db
+*.sqlite

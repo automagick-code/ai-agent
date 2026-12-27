@@ -26,6 +26,23 @@ def run(args: list[str]) -> subprocess.Popen:
     return subprocess.Popen([sys.executable, str(BASE / "main.py"), *args], cwd=BASE, creationflags=HIDDEN)
 
 
+def stay(app, args: list[str], every: float = 20, tries: int = 2000) -> None:
+    """The workshop only: a mistake in the newest code ends it at once, and nobody is there to start it again (12-27 01:19). It waits for the next change of the code and tries again."""
+    stamp = lambda: max(p.stat().st_mtime for d in ("core", "web") for p in [BASE / "main.py", *(BASE / d).rglob("*.py")])      # noqa: E731
+    for _ in range(tries):
+        before = stamp()
+        try:
+            if app.wait(every) == 0:
+                return
+        except subprocess.TimeoutExpired:
+            return                                    # it runs
+        logging.error("the workshop ended at once (code %s); waiting for a change of the code", app.returncode)
+        while stamp() == before:
+            time.sleep(every)
+        time.sleep(every / 2)                         # the other files of the change come too
+        app = run(args)
+
+
 def main(args: list[str]) -> None:
     from core import self_update, which_copy
     port, new = which_copy.port(BASE), ""
@@ -43,6 +60,8 @@ def main(args: list[str]) -> None:
             self_update.store(BASE).update(ready=None, said=f"The new version could not be put in place: {exc}")
     app = run(args)
     if not new:
+        if "--restart" in args and which_copy.workshop(BASE):
+            stay(app, args)
         return
     end, why = time.monotonic() + 60, "it gave no answer for a minute"
     while time.monotonic() < end:
