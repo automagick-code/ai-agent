@@ -181,6 +181,13 @@ GROUPS = [
         _c("models.switch", "Switch to the best model for the job", "At the start of a job the loaded model says what kind of work it is. Did another one do better there in the tests below, or did you choose one: it is loaded, which takes about a minute. Never in the middle of a job, never while another chat works, not in timed jobs. New: not tried much yet.", "off", ("off", "Off"), ("ask", "Ask me"), ("auto", "By itself")),
         _b("models.idle", "Test models while I am away", "New models, and those with tests missing, get their quick speed test and the tests of the kinds of work by themselves. It begins when nobody touched mouse or keyboard and nobody used the model for a quarter of an hour, and loads one model after the other. Come back or is a timed job due: it stops, and the model you had is loaded again, which takes up to a minute. A timed job that lies in the future does not hold it up. While the workshop runs tests, this waits.", False),
     ]),
+    ("activity", "The log", [
+        _b("activity.on", "Write down what the agent does", "One line for each thing it does on this PC, on this PC only. Off: nothing is written, and nothing is marked in the chat.", True),
+        _b("activity.mark", "Mark it in the chat too", "What is worth a look is red among the steps of the reply, the moment it happens.", True),
+        _n("activity.away", "You are away after", "So long without the mouse or a key in Symphony's window, or with another window in front. What it does then, it does on its own, and more of it counts as worth a look.", 5, 1, 240, "minutes"),
+        _n("activity.old", "A file is old after", "When it deletes a file that was not touched for so long, the line says so.", 30, 1, 3650, "days"),
+        _n("activity.days", "Keep the log for", "After that the lines go. The files themselves are kept as set under General, Storage.", 90, 1, 3650, "days"),
+    ]),
     ("app", "Running", [
         _b("app.tray", "Icon by the clock", "The app goes on when you close its window: timed jobs, long work, talking to its page from the browser. A click on the icon opens the window again, a right click has Quit. Off: closing the window ends the app and unloads the model.", False),
     ]),

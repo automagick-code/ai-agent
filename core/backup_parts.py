@@ -13,7 +13,7 @@ from . import home
 
 PARTS = {"settings": "Settings", "chats": "Chats", "undo": "Undo copies and the app's trash", "projects": "Projects"}
 REST = "_restore"                                     # where a restore lies ready until the next start
-CHATS = (*home.NAMES, "chats_old", "chat_also.json", "chat_folders.json", "guard.json", "outside_sent.json", "project_tools.json", "project_uses.json", "roadmap.json", "waits.json", "days.json")
+CHATS = (*home.NAMES, "chats_old", "chat_also.json", "chat_folders.json", "guard.json", "outside_sent.json", "project_tools.json", "project_uses.json", "roadmap.json", "waits.json", "days.json", "activity.db")
 UNDO = ("undo", "trash")
 OWN = ("home.json", "copy.json", "backup.json", "self_update.json", "updates.json", "relaunch.json", "storage_sizes.json", "browser_line.json", "browser_extension_key", "web_cookies.txt", "shortcut_icon", "bench_inbox", "idle_tests.json", "keep_testing.json", REST, "*.tmp", "*.new", "*.bad", "*.broken-*")      # stays with this copy of the app
 FLOWS = ("_workflows", "_manuals")                    # they stand in the folder for projects, but they are settings

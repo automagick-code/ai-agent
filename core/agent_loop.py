@@ -222,7 +222,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 result += f"\n{move}" if move else ""
             args = args if isinstance(args, dict) else {}
             detail = " ".join(str(args[k]) for k in ("op", "name", "path") if args.get(k)) if c["name"] == "code" else str(args.get("plan") or args.get("command") or args.get("path") or args.get("query") or args.get("url") or args.get("text") or args.get("sql") or args.get("name") or args.get("answer") or args.get("why") or "")
-            yield {"type": "tool", "name": c["name"], "detail": detail[:200], "ok": ok, "result": result[:600]}
+            yield {"type": "tool", "name": c["name"], "detail": detail[:200], "ok": ok, "result": result[:600], **(desk.log.mark() if hasattr(desk, "log") else {})}
             fault = not ok and not errors.harmless(c["name"], args, result)
             shown = result
             if desk:

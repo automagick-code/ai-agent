@@ -136,6 +136,7 @@ def held_post(app, req):
         project = projects.OfChat(app.base, item["chat"], access)
         desk = Runner(app.base, access, changes, project=project.number, folder=project.folder)
         if item["name"] in agent_tools.ACTION or mcp.owns(app.base, item["name"]):
+            desk.log.question = {"said": "you"}       # he has just pressed Allow
             return desk.execute(item["name"], item["args"])
         raise ValueError("This cannot be run from here.")
     item = held.settle(app.base, int(req["body"].get("id") or 0), req["body"].get("ok") is True, go)

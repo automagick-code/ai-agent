@@ -12,6 +12,7 @@ import * as voice from "./voice.js";
 import { answered, on as talks } from "./talk.js";
 import { leaves } from "./chat_delete.js";
 import * as waiting from "./waiting.js";
+import * as activity from "./activity.js";
 import { chatSearch } from "./chat_search.js";
 
 const KEY = "local-agent-chats-v1";
@@ -83,6 +84,7 @@ export async function init(showView) {
   activeId = chats[0]?.id || null;
   initPicker(showView);
   waiting.start({ title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, goOn, answered: asked });
+  activity.start({ chat: () => activeId, title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, page: () => showView("tools", "activity") });
   renderList();
   renderMessages();
   paintControls();
@@ -398,7 +400,7 @@ async function send(chat = null, given = "") {
       if (ev.type === "approve") { does(r, "Waiting for you: press Allow or Deny"); notice("It needs your yes", ev.summary); answered(`It needs your yes. ${ev.summary}`, true); }
       else if (ev.type === "reasoning") does(r, "Thinking");
       else if (ev.type === "content") does(r, "Writing the reply");
-      else if (ev.type === "tool") does(r, `Finished ${ev.name}`);
+      else if (ev.type === "tool") { does(r, `Finished ${ev.name}`); dispatchEvent(new Event("agent-step")); }
       else if (ev.type === "cut" && ev.state === "start") does(r, "Clearing the chat, the place in the work is kept");
       else if (ev.type === "cut") does(r, "Going on with the work");
       r.view.update();

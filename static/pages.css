@@ -126,3 +126,13 @@
 .teach-q { display: grid; gap: 4px; }
 .teach-sign > input { width: 100%; padding: 6px 10px; color: var(--text); background: var(--bg); border: 1px solid var(--line-hi); border-radius: var(--r-field); font: inherit; }
 [data-link] + [data-link], [data-service] + [data-service], [data-phone] + [data-phone] { border-top: 1px solid var(--line); }
+/* the log Activity (activity.js, act_line.js) */
+.act-top { flex-wrap: wrap; gap: 8px; margin-bottom: 14px; } .act-find { flex: 1 1 180px; min-width: 140px; }
+.act-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; background: var(--line-hi); } .act-dot.l1 { background: var(--accent); } .act-dot.l2 { background: #e5534b; }
+.act-row { border-top: 1px solid var(--line); padding: 6px 0; } .act-row > summary { display: flex; align-items: baseline; cursor: pointer; list-style: none; } .act-row.l0 { opacity: .7; }
+.act-time { flex: none; width: 66px; } .act-what { min-width: 0; overflow-wrap: anywhere; } .act-what > span { display: block; font-size: var(--fs-small); } .act-why { color: #ff8078; font-size: var(--fs-small); } .act-row.seen .act-why { color: var(--muted); } .act-row.seen .act-dot.l2 { background: none; box-shadow: inset 0 0 0 2px #e5534b; }
+.act-in { padding: 6px 0 8px 17px; display: grid; gap: 7px; } .act-in pre { margin: 0; max-height: 160px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-small); background: var(--bg); border-radius: 9px; padding: 7px 10px; }
+.act-file { gap: 10px; font-size: var(--fs-small); } .act-file .grow { overflow-wrap: anywhere; min-width: 0; } .act-do { flex-wrap: wrap; gap: 8px; font-size: var(--fs-small); } .act-pick { max-width: 210px; }
+.look-btn { color: #ff8078; } .tool-use.look { border-color: #e5534b; color: var(--text); } .look-mark { display: block; margin: 3px 0 1px; padding: 1px 10px; border: 1px solid #e5534b; border-radius: 99px; background: #e5534b22; color: #ff8078; font: inherit; font-size: var(--fs-small); cursor: pointer; text-align: left; }
+#actPanel { margin-top: 12px; } .act-side { border: 1px solid var(--line); border-radius: 14px; padding: 6px 10px; font-size: var(--fs-small); } .act-side > summary { cursor: pointer; } .act-side .act-rows { max-height: 46vh; overflow: auto; } .act-side .act-time { width: 56px; } .act-side .act-in { padding-left: 0; }
+.act-side .act-row > summary { flex-wrap: wrap; } .act-side .act-what { flex: 1 0 100%; padding-left: 17px; box-sizing: border-box; }

@@ -175,8 +175,9 @@ def add(base, kind: str, text: str) -> None:
 DAILY = ("Daily summary", """What was done today, in a few sentences.
 
 1. Call the tool search_chats with day: today. It lists the jobs, chats, files, what went wrong and what waits for me.
-2. Write at most eight short sentences: what was done and what came out, what went wrong, what waits for me. No list of tools, nothing I would not miss.
-3. Nothing was done: say only that.""")
+2. Is something there under "Worth a look": say that first, in plain words, and that it stands under Jobs, Activity, with a button to put files back.
+3. Then write at most eight short sentences: what was done and what came out, what went wrong, what waits for me. No list of tools, nothing I would not miss.
+4. Nothing was done: say only that.""")
 
 
 def ready_made(base) -> str:

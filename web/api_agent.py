@@ -161,6 +161,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
                 browse.done(access)
             steer.close(chat_id, inbox)
             fit.close()
+            desk.log.end()
             if project.id is not None:
                 try:
                     project_jobs.write(app.base, project.id)

@@ -13,9 +13,11 @@ _pending: dict[str, list] = {}
 
 def wait(info: dict):
     """Generator: yields the question, then pings (so a closed page is noticed). Returns True (allowed), False (denied) or None (no answer in time)."""
+    asked = info                             # core/activity.py reads in it who said yes
     if callable(info.get("guard")):          # the security bot: has he said yes already? (core/guard.py)
         go, why, quote = yield from live.call("Looking whether you allowed this already", info["guard"])
         if go is True:
+            asked["said"] = "guard"
             yield {"type": "tool", "name": "security bot", "detail": f"you said: {quote}"[:200], "ok": True, "result": f"Not asked again. {why}"[:600]}
             return True
         info = dict(info, detail=f"{info.get('detail') or ''}\n\nWhy you are asked: {why}".strip())
@@ -25,6 +27,7 @@ def wait(info: dict):
         yield dict({k: v for k, v in info.items() if not callable(v) and k != "wait"}, type="approve", id=key)
         for _ in range(int(info.get("wait") or WAIT_SECONDS)):
             if entry[0].wait(1):
+                asked["said"] = "you" if entry[1] else "no"
                 return entry[1]
             yield {"type": "ping"}
         return None                       # nobody answered

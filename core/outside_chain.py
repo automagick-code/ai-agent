@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 import time
 
-from . import home, live, outside, outside_clean, outside_keys, outside_send, plan_view
+from . import activity, home, live, outside, outside_clean, outside_keys, outside_send, plan_view
 
 _rest: dict = {}                                      # (service, model) -> not before
 _lock = threading.Lock()
@@ -87,6 +87,7 @@ def _file(base):
 def _keep(base, row: dict) -> None:
     with _lock:
         try:
+            activity.asked_outside(base, row)
             plan_view.save(_file(base), [{"at": time.time(), **row}, *plan_view.load(_file(base), [])][:KEPT])
         except (OSError, TypeError, ValueError):
             pass                                      # the list is for looking back; nothing depends on it

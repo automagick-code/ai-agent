@@ -9,7 +9,7 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import appdb, held, home, lessons, old_chats, timers
+from . import activity_view, appdb, held, home, lessons, old_chats, timers
 
 MARK = "**What it did"                                # how the evening's summary begins: it is not itself a thing that was done
 MOST = 200                                            # files of one chat that are named
@@ -129,7 +129,11 @@ def of(base, day: str) -> dict:
 
     bad = [{"what": r["what"], "why": _line(r["said"]), "times": 1, "chat": r["chat"]} for r in rang if r["bad"]] + [{"what": "The reply ended with an error", "why": e, "times": 1, "chat": r["chat"]} for r in asked for e in r["bad"]] + failed
     out = {"timed": rang, "chats": asked, "files": _files(base, a, b), "waiting": waiting, "learned": learned + tools, "failed": bad}
-    return {"day": day, "today": today, **{k: [named(r) if "chat" in r else r for r in v] for k, v in out.items()}}
+    try:
+        look = activity_view.text(base, day)
+    except (OSError, sqlite3.Error):
+        look = ""
+    return {"day": day, "today": today, "look": look, **{k: [named(r) if "chat" in r else r for r in v] for k, v in out.items()}}
 
 
 def text(d: dict) -> str:
@@ -139,6 +143,8 @@ def text(d: dict) -> str:
     def part(title: str, rows: list) -> None:
         if rows:
             out.append(f"{title}:\n" + "\n".join(f"- {r}" for r in rows[:25]) + (f"\n- and {len(rows) - 25} more" if len(rows) > 25 else ""))
+    if d.get("look"):
+        out.append(f"Worth a look, from the log (Jobs, Activity):\n{d['look']}")
     part("Timed jobs", [f"{r['what']}{' (failed)' if r['bad'] else ''}" + (f": {' '.join(r['said'].split())[:500]}" if r["said"] and r["kind"] != "news" else "") for r in d["timed"]])
     part("Chats, and what was asked there", [f"{r['title']}: {' | '.join(r['asks'])[:500]}" for r in d["chats"]])
     part("Files", [f"{r['title'] or 'a chat'}: " + ", ".join(f"{r['count'][k]} {k} ({', '.join(re.split(r'[\\/]', p)[-1] for p in r[k][:5])}{', ...' if r['count'][k] > 5 else ''})" for k in ("made", "changed", "deleted") if r["count"][k]) for r in d["files"]])

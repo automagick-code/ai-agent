@@ -29,7 +29,7 @@ export function take(m, ev) {
     return grow("text");
   }
   if (ev.type === "tool" || ev.type === "checked") {
-    const p = { kind: "tool", name: ev.name, detail: ev.detail, ok: ev.ok, result: ev.result, time: Date.now() };
+    const p = { kind: "tool", name: ev.name, detail: ev.detail, ok: ev.ok, result: ev.result, time: Date.now(), ...(ev.look ? { look: ev.look, why: ev.why } : {}) };
     m.parts.push(p);
     return p;
   }
@@ -73,8 +73,8 @@ function view(p) {
     update();
     return { el, update };
   }
-  const el = h("details", { class: "tool-use" + (p.ok ? "" : " failed") },
-    h("summary", {}, `${p.ok ? "🔧" : "⚠"} ${p.name} ${p.detail}`, clock(p.time)), h("div", { class: "think-text" }, p.result));
+  const el = h("details", { class: "tool-use" + (p.ok ? "" : " failed") + (p.look ? " look" : "") },
+    h("summary", {}, `${p.ok ? "🔧" : "⚠"} ${p.name} ${p.detail}`, clock(p.time), p.look ? h("button", { type: "button", class: "look-mark", title: "What it did, put back, or: this is fine", onclick: (e) => { e.preventDefault(); dispatchEvent(new CustomEvent("agent-open", { detail: p.look })); } }, p.why) : ""), h("div", { class: "think-text" }, p.result));
   return { el, update: () => {} };
 }
 

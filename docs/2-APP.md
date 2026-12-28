@@ -202,3 +202,12 @@ For docs/2-APP.md (Models):
 - The switch beside the button (on as it comes) counts for all three buttons that read a page. It is kept in the browser part of the app (localStorage page-parents).
 Not done: generation_config.json (the app reads no such file today). modelpage.pages() and read() are now used only by tests.
 Could not be tried: the real huggingface.co, a real browser reading the parents' pages, and his real model.
+
+## Activity: the log of what the agent did (0.23.0, his wish 12-27 16:46 and 16:57)
+- He wants to find out about a deleted or changed file at once, not years later, and to see what is UNEXPECTED: done while he was away, without a job that says so. Direct actions of his own are never written down.
+- `core/activity.py` Log: one per Runner. `Runner.execute` and `change_files` open `log.step(name, args)`; `log.files(...)` gets what was made, changed, deleted; `log.about(path)` how old a file was. `approvals.wait` writes into the question who said yes ("you", "guard"). `Runner.label` writes down what was refused. Questions to models outside come from `outside_chain._keep`. activity.db beside his chats. A fault of the log never stops the work.
+- `core/activity_rules.py`: reasons (codes) are kept with each line; the LEVEL is worked out when it is read, so a rule of his counts for old lines too. HARD reasons count always, the others only while he is away. PLANNED ones do not count when his words, a job flow or the timed job name the program or website. He pressed Allow: never red. Made and deleted again in one job: routine.
+- He is there: the page says so every 15 seconds (`/api/activity/here`), only when the window is in front and he has moved something in the last `activity.away` minutes. A timed job or a message from outside is always "away".
+- `core/activity_view.py`: the page, put back (`undo.switch` for the part of this step), files left lying about. `static/js/activity.js`, `act_line.js`: page Jobs, Activity; the box beside the chat; the red mark in a reply (`look`, `why` in the event "tool").
+- Test chats ("try...") are not written down. Tests: `tests/test_activity.py`.
+- Limits: what a program does by itself outside the watched folders is not seen ("may have done more"). Tools made by others (MCP) are one line each; what they do inside is not known.

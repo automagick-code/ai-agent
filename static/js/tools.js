@@ -27,6 +27,7 @@ import { home as arrangeHome } from "./arrange.js";
 import { phoneTab, forgetPhone } from "./phone.js";
 import { programsTab, forgetPrograms } from "./tools_programs.js";
 import { forgetVideos } from "./videos.js";
+import { activityTab, forgetActivity } from "./activity.js";
 
 const PAGES = {
   rules: () => rulesTab(),
@@ -35,7 +36,7 @@ const PAGES = {
   flows: () => flowsTab(draw, tell), programs: () => programsTab(draw, tell, groups(["input", "typist"])),
   tools: () => (at === MCP ? mcpPage() : opened() ? toolPage(opened(), { draw, tell, again, open: openIt, back: () => openIt(""), remove: opened().kind === "built in" ? null : removeIt }) : toolsTab()),
   research: () => [...[researchTab(draw, tell)].flat(), head("Settings", ""), ...groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !RESEARCH.includes(id)), false)],
-  phone: () => phoneTab(draw, tell),
+  phone: () => phoneTab(draw, tell), activity: () => [...activityTab(), ...groups(["activity"])],
   timers: () => timersTab(draw, tell), projects: () => projectTab(tell),
   plans: () => [...roadmapsTab(draw, tell), ...groups(["plan"])], bench: () => benchTab(draw, tell), find: () => found(find),
 };
@@ -62,7 +63,7 @@ export async function onShow(_state, sub) {
   const back = sub === "tools" && Boolean(at);         // from the page of a tool, also by the menu
   if (sub === "tools") { at = ""; forgetTool(); }
   if (sub && sub !== tab) { tab = sub; st.said = ""; document.querySelector("#view-tools").scrollTop = 0; }
-  voiceTop = null; forgetPhone(); forgetPrograms(); forgetLessons(); forgetFlowUse(); forgetSend(); forgetActs(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetRoadmaps(); forgetBrowser(); forgetVideos();
+  voiceTop = null; forgetPhone(); forgetPrograms(); forgetLessons(); forgetFlowUse(); forgetSend(); forgetActs(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetRoadmaps(); forgetBrowser(); forgetVideos(); forgetActivity();
   if (!st.data) st.said = "Loading\u2026";
   draw();                                             // what was there last time stands there at once
   if (back) view_().scrollTop = place.top;

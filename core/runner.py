@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from . import act_rules, agent_tools, asked, box, browse, cards, danger, errors, guard, hands, important, lessons, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, tool_door, toolbox, undo, watch
+from . import act_rules, activity, agent_tools, asked, box, browse, cards, danger, errors, guard, hands, important, lessons, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, tool_door, toolbox, undo, watch
 from .policy import NotRun
 from .reach import may as reach_may, tool as phone_tool
 from .video import tool as video
@@ -58,6 +58,7 @@ class Runner:
         changes.opt = access.opt                      # its copies follow his switches
         self.number, self.state, self.notes = calls, "", []
         cards.open_db(base)
+        self.log = activity.Log(self)             # every call is written down for the page Activity
         self.checker = None                       # set by api_agent: the project's tests
 
     # ---------- before ----------
@@ -80,7 +81,8 @@ class Runner:
 
     def gate(self, name: str, args: dict):
         """The usual rules, and what counts on top while he writes from his phone."""
-        return reach_may.look(self.access, name, args, self._gate(name, args))
+        self.log.question = question = reach_may.look(self.access, name, args, self._gate(name, args))
+        return question
 
     def _gate(self, name: str, args: dict):
         if name == "tool":
@@ -116,6 +118,10 @@ class Runner:
 
     # ---------- the call ----------
     def execute(self, name: str, args: dict) -> str:
+        with self.log.step(name, args):
+            return self._execute(name, args)
+
+    def _execute(self, name: str, args: dict) -> str:
         self.state, self.notes = "", []
         cards.check_limits(name, args, self.project())
         if name == "run_command":
@@ -155,11 +161,14 @@ class Runner:
             return mcp.call(self.base, name, args, self.opt, self.project())
         if name == "delete":
             path = self.access.writable(args["path"])
+            self.log.about(path)
             self.changes.step(f"delete {textfile.short(self.access, path)}")
             said = agent_tools.run(self.access, name, args)
             if self.access.last_trash:
                 self.changes.deleted(path, at=self.access.last_trash)
                 self.changes.close()
+            if not path.exists():
+                self.log.files(gone=[path])
             self.access.made(gone=[path])
             important.forget()
             return said + (" Checked: it is gone." if not path.exists() else "")
@@ -169,6 +178,7 @@ class Runner:
             self.changes.step(f"{name} {textfile.short(self.access, path)}")
             with self.changes.watch(path):
                 said = agent_tools.run(self.access, name, args)
+            self.log.files(**{"made" if new else "changed": [path]})
             if new:
                 self.access.made([path])
             return said
@@ -176,6 +186,10 @@ class Runner:
 
     def change_files(self, tool: str, rows: list) -> dict:
         """Several files in one step of undo: [(path, what stood there, what comes there, encoding)]. Returns {path: why not} for those that stayed as they were."""
+        with self.log.step(tool, {"path": ", ".join(str(r[0]) for r in rows[:6])}):
+            return self._change_files(tool, rows)
+
+    def _change_files(self, tool: str, rows: list) -> dict:
         wrong = {}
         self.changes.step(f"{tool} {', '.join(textfile.short(self.access, r[0]) for r in rows[:6])}")
         for path, before, made, encoding in rows:
@@ -185,6 +199,7 @@ class Runner:
                     raise ValueError("somebody changed it in the meantime. Send the call again")
                 with self.changes.watch(full):
                     textfile.save(full, made, encoding)
+                self.log.files(changed=[full])
             except (ValueError, OSError) as exc:
                 wrong[path] = str(exc)
         return wrong
@@ -209,6 +224,9 @@ class Runner:
         finally:
             if looking:
                 files, lists = looking.finish(self.changes)
+                self.log.files(**{k: lists[k] for k in ("made", "changed", "gone", "lost")}, was={p: at / 1e9 for seen in looking.before.values() for p, (_n, at) in seen.items() if p in lists["gone"] or p in lists["changed"]}, more=bool(looking.unwatched))
+            else:
+                self.log.files(more=True)
         if lists.get("gone"):
             important.forget()
         if files:
@@ -338,6 +356,7 @@ class Runner:
         self.number += 1
         if result.startswith("NOT RUN"):
             word, result = "NOT RUN", result[7:].lstrip(": ")
+            self.log.refused(name, args, result)
         elif ok and self.state == "running":
             word = "STILL RUNNING"
         elif ok:
