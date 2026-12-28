@@ -186,6 +186,14 @@ class Dictate(unittest.TestCase):
         for text in ("I can dictate anywhere now", "Talk to the agent about it", "Press enter"):
             self.assertIsNone(said_orders.order(text), text)
 
+    def test_modes_by_voice(self):
+        for text, do in {"Change to cursor mode.": "cursor", "Switch to the agent": "agent", "pin mode": "pin", "Go to pinned mode please": "pin", "switch to the microphone": "mic", "Headphones mode": "agent", "change it to dictation mode": "cursor"}.items():
+            self.assertEqual(said_orders.order(text, cursor=True)["do"], do, text)
+        for text in ("Agent", "The cursor", "Chat", "microphone", "change to the other window", "The agent mode is nice"):
+            self.assertIsNone(said_orders.order(text, cursor=True), text)
+        with mock.patch.object(api_voice.voice, "hear", lambda *a: "Hey agent, change to pin mode."):
+            self.assertEqual(api_voice.hear(self.app, {"body": {"sound": "", "box": "", "cursor": True}})["place"], "pin")
+
     def test_hey_agent_goes_to_the_agent(self):
         with mock.patch.object(api_voice.voice, "hear", lambda *a: "Hey agent, what time is it?"):
             got = api_voice.hear(self.app, {"body": {"sound": "", "box": "", "cursor": True}})
@@ -205,6 +213,9 @@ class TwoWindows(Desk):
 
     def kind(self, w):
         return "" if w in self.gone else super().kind(w)
+
+    def program(self, w):
+        return {7: r"C:\\Claude.exe", 8: "py.exe", 9: r"c:\\claude.exe"}.get(w, "")
 
     def idle(self):
         self.rest += .3
@@ -264,12 +275,37 @@ class Pinned(Dictate):
         self.desk.front = 8
         self.assertEqual(dictate_pin.pin(self.desk, True), "Claude")
 
+    def test_named(self):
+        self.desk.front = 8
+        got = said_orders.order("Pin Claude.", cursor=True)
+        self.assertEqual((got["do"], got["name"]), ("pin", "Claude"))
+        self.assertEqual(dictate_pin.pin(self.desk, True, "claude"), "Claude")
+        with self.assertRaisesRegex(ValueError, "Brave"):
+            dictate_pin.pin(self.desk, True, "Brave")
+
     def test_closed(self):
         dictate_pin.pin(self.desk)
         self.desk.front, self.desk.gone = 8, {7}
         got = self.say("Hello there.")
         self.assertTrue(got["missed"])
         self.assertEqual((self.copied, self.desk.text[8], dictate_pin.on()), (["Hello there."], "", False))
+
+    def test_found_again(self):
+        """After a restart the window has another number; its program is known (12-27 21:12)."""
+        dictate_pin.pin(self.desk)
+        like = dictate_pin.like()
+        dictate_pin.drop()
+        self.assertEqual(dictate_pin.again(self.desk, {}), "")
+        self.assertEqual(dictate_pin.again(self.desk, like), "Claude")
+        self.desk.front, self.desk.gone = 8, {7}      # Claude was closed and opened anew: window 9
+        self.desk.text[9] = ""
+        w = [{"id": 9, "title": "Other chat - Claude", "small": False}, {"id": 8, "title": "Symphony", "small": False}]
+        with mock.patch.object(self.desk, "windows", lambda: w):
+            self.say("Hello there.")
+            self.assertEqual((self.desk.text[9], dictate_pin._p["id"]), ("Hello there.", 9))
+            dictate_pin.drop()
+            w.append({**w[0], "id": 9, "title": "A second one - Claude"})
+            self.assertEqual(dictate_pin.again(self.desk, like), "")      # two of them: not guessed
 
     def test_orders(self):
         for text in ("Stay here.", "Pin this window", "Lock the window", "Keep it here", "keep typing in this window", "Pin it"):

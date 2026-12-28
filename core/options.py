@@ -242,6 +242,7 @@ GROUPS = [
     ("voice", "Speaking to the model", [
         _b("voice.write", "Spoken punctuation, no ums", "\"Comma\", \"period\", \"question mark\", \"quote ... end quote\", \"new line\" and \"new paragraph\" become signs, and um and uh are left out.", True),
         _b("voice.signs", "Only the punctuation I say", "Commas and full stops that were not said by name are left out, because the listener puts one at every pause. Question marks stay. Off: the listener's own signs stay too.", True),
+        _b("voice.live", "Words while you talk", "They appear about every second and are put right at the next pause. Not with a pinned window and not with \"Paste\". Off: they come at each pause only, which is less work for the processor.", True),
         _b("voice.orders", "Voice commands", "Said alone, between two pauses: \"send it\", \"scratch that\", \"backspace ten words\", \"delete the last sentence\", \"change lama to llama\", \"learn the word Ornith\" (also spelled), \"clear everything\", \"read it to me\", \"stop\", \"allow it\", \"go to sleep\". In the middle of a sentence they are ordinary words.", True),
         _t("voice.wake", "Wake words", "For talking without the mouse (the headphones beside the microphone): it only listens after these words. Two or three words that you do not say by chance work best.", "hey agent"),
         _t("voice.names", "Names it should know", "One per line, spelled as you want them: people, programs, projects. Or say: learn the word ...", "", True),

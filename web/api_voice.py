@@ -8,7 +8,7 @@ import os
 import threading
 import time
 
-from core import dictate, dictate_pin, ear_model, my_voice, options, said_aloud, said_orders, say, talking, teach, voice, voice_stay
+from core import dictate, dictate_pin, ear_model, live_text, my_voice, options, said_aloud, said_orders, talking, teach, voice, voice_stay
 
 _state = {"running": False, "text": "", "error": "", "stop": False}
 _lock, _one = threading.Lock(), threading.Lock()
@@ -75,10 +75,12 @@ def hear(app, req):
         except ValueError as exc:                     # it breaks: everything is written down as before, and he is told
             more = {"said": str(exc)}
         if sound is None:                             # nobody he wants to hear: not even written down
+            taken_back(opt, b)
             return {"text": "", "raw": "", "box": box, "do": "asleep" if asleep else "", "said": "", "last": str(b.get("last") or ""), "left": [] if asleep else left}
     with _one:
         raw = voice.hear(app.base, sound, str(opt("voice.file") or "") or str(opt("voice.model")), names)
     if unsure and not spoken and raw and said_orders.woke(raw, str(opt("voice.wake") or "")) is None:
+        taken_back(opt, b)
         return {"text": "", "raw": "", "box": box, "do": "asleep" if asleep else "", "said": "", "last": str(b.get("last") or ""), "left": [] if asleep else [[0, 0]], "short": raw[:60]}
     if asleep and who == "start" and said_orders.woke(raw, str(opt("voice.wake") or "")) is not None:      # whoever wakes it is the one it stays with
         voice_stay.begin(talk)
@@ -86,12 +88,22 @@ def hear(app, req):
             my_voice.sift(app.base, sound, strict, "all", stay={"talk": talk, "again": 1e9})
     if b.get("cursor") is True:
         if asleep or spoken or said_orders.woke(raw, str(opt("voice.wake") or "")) is None:
-            return {"left": left, **at_cursor(app, opt, raw, names, box, (b.get("ago") if isinstance(b.get("ago"), (int, float)) else 0) + time.monotonic() - came, asleep or bool(spoken))}
-        return {**told(app, opt, raw, names, box, "", False), "place": "agent"}      # "hey agent" while he dictates elsewhere: back to the agent
+            return {"left": left, **at_cursor(app, opt, raw, names, box, (b.get("ago") if isinstance(b.get("ago"), (int, float)) else 0) + time.monotonic() - came, asleep or bool(spoken), str(b.get("live") or ""))}
+        got = told(app, opt, raw, names, box, "", False)
+        return {**got, "place": got["do"] if got["do"] in ("cursor", "pin", "unpin", "mic") else "agent"}      # "hey agent" while he dictates elsewhere: back to the agent
     into = bool(spoken) and not asleep and not unsure and opt("voice.barge") is True and not talking.echo(raw, spoken)      # he talks into its answer
     got = lesson(told(app, opt, raw, names, box, str(b.get("last") or ""), asleep or bool(spoken) and not into), box)
     got = {**got, **({} if got["said"] else more), "left": left}
     return {**got, "raw": raw, "into": into} if spoken and not asleep else got
+
+
+def taken_back(opt, b: dict) -> None:
+    """The piece was somebody else's after all: the words that stand there already go again."""
+    if b.get("cursor") is True and b.get("live"):
+        was, _last = dictate.before()
+        there = live_text.end(str(b["live"]), was)
+        if there and not there["skip"]:
+            dictate.put(dictate.desk(), was, there["base"], "", "", 0, str(opt("voice.put")), str(opt("voice.line")))
 
 
 def lesson(got: dict, box: str) -> dict:
@@ -101,19 +113,26 @@ def lesson(got: dict, box: str) -> dict:
     return got
 
 
-def at_cursor(app, opt, raw: str, names: str, box: str, ago: float, asleep: bool) -> dict:
+def at_cursor(app, opt, raw: str, names: str, box: str, ago: float, asleep: bool, live: str = "") -> dict:
     """Dictate anywhere (core/dictate.py): typed into the window in front. The message box of the chat stays as it is. ago: seconds since he ended the sentence."""
     dictate.watch()
     was, last = dictate.before()
-    got = told(app, opt, raw, names, was, last, asleep, True)
+    base = was
+    if there := live_text.end(live, was):             # part of it stands there already, written while he talked
+        base, last, raw = there["base"], there["last"], live_text.rest(raw, there["skip"])
+    got = told(app, opt, raw, names, base, last, asleep, True)
+    if was[:1] == " " and base == "" and got["box"] and got["box"][0] not in " \n":      # the blank after a click, dictate.py put
+        got = {**got, "box": " " + got["box"]}
     out = {**got, "box": box, "last": ""}
+    if was != base and got["do"] in ("cursor", "agent", "pin", "unpin", "mic", "sleep", "quiet", "taught"):
+        dictate.put(dictate.desk(), was, base, "", "", 0, str(opt("voice.put")), str(opt("voice.line")))
     if got["do"] in ("asleep", "sleep", "quiet", "taught"):
         return {**out, "raw": raw}
-    if got["do"] in ("cursor", "agent", "pin", "unpin"):
+    if got["do"] in ("cursor", "agent", "pin", "unpin", "mic"):
         return {**out, "do": "", "place": got["do"]}
     key = "enter" if got["do"] == "send" else got.get("key", "")
     if got["box"] == was and not key:
-        return {**out, "do": ""}
+        return {**out, "do": "", **({"said": "Typed"} if there else {})}
     wrong = dictate.put(dictate.desk(), was, got["box"], got["last"], key, ago, str(opt("voice.put")), str(opt("voice.line")))
     return {**out, "do": "", "said": wrong or got["said"] or "Typed", "missed": bool(wrong), "pin": dictate_pin.name(), "slow": voice.last["way"]}
 
@@ -123,9 +142,18 @@ def pinned(app, req):
     b = req["body"]
     if b.get("on") is True:
         dictate.watch()
-        return {"pin": dictate_pin.pin(dictate.desk(), b.get("mine") is True)}
+        name = dictate_pin.pin(dictate.desk(), b.get("mine") is True, str(b.get("name") or "")[:60])
+        app.settings.update(pinned=dictate_pin.like())
+        return {"pin": name}
     dictate_pin.drop()
+    app.settings.update(pinned={})
     return {"pin": ""}
+
+
+def pin_again(app, req):
+    """The page begins to listen: the window he kept last time, when it can be found (his wish 12-27 21:12)."""
+    like = app.settings.load().get("pinned")
+    return {"pin": dictate_pin.again(dictate.desk(), like) if like and os.name == "nt" else dictate_pin.name()}
 
 
 def hears(app, req):
@@ -164,34 +192,10 @@ def told(app, opt, raw: str, names: str, box: str, last: str, asleep: bool, curs
     return {**out, "text": text.replace(said_aloud.CLOSES, '"'), "box": said_orders.join(box, text, opt("voice.signs") is True) if text else box, "last": text.replace(said_aloud.CLOSES, '"'), "do": "send" if send is not None else ""}
 
 
-def say_get(app, req):
-    return {**say.view(app.base), **{k: _state[k] for k in ("running", "text", "error")}}
-
-
-def say_post(app, req):
-    """{text, voice, speaker, speed} -> {wav}; {get: voice}, {remove: voice}, {stop: true} (the download), {windows: true}: Windows' own page for voices."""
-    b = req["body"]
-    if b.get("windows") is True:
-        if os.name == "nt":
-            os.startfile("ms-settings:speech")
-        return say_get(app, req)
-    if b.get("stop") is True:
-        _state["stop"] = True
-        return say_get(app, req)
-    if b.get("remove"):
-        say.remove(app.base, str(b["remove"]))
-        return say_get(app, req)
-    if b.get("get"):
-        id_ = str(b["get"])
-        _begin(lambda: say.install(app.base, id_, lambda t: _state.update(text=t), lambda: _state["stop"]))
-        return say_get(app, req)
-    return {"wav": say.speak(app.base, str(b.get("voice") or ""), int(b.get("speaker") or 0), str(b.get("text") or ""), float(b.get("speed") or 1))}
-
-
 def drop(app, req):
     """Takes a listening model off the disk."""
     voice.remove(app.base, str(req["body"].get("model") or ""))
     return status(app, req)
 
 
-ROUTES = {("GET", "/api/say"): say_get, ("POST", "/api/say"): say_post, ("POST", "/api/voice/drop"): drop, ("GET", "/api/voice"): status, ("POST", "/api/voice/get"): get, ("POST", "/api/voice"): hear, ("POST", "/api/voice/cursor"): watching, ("POST", "/api/voice/pin"): pinned, ("GET", "/api/voice/vad"): hears}
+ROUTES = {("POST", "/api/voice/drop"): drop, ("GET", "/api/voice"): status, ("POST", "/api/voice/get"): get, ("POST", "/api/voice"): hear, ("POST", "/api/voice/cursor"): watching, ("POST", "/api/voice/pin"): pinned, ("GET", "/api/voice/pin"): pin_again, ("GET", "/api/voice/vad"): hears}

@@ -436,6 +436,8 @@ from . import api_roadmap  # noqa: E402
 ROUTES.update(api_roadmap.ROUTES)
 from . import api_voice  # noqa: E402
 ROUTES.update(api_voice.ROUTES)
+from . import api_say, voice_live  # noqa: E402
+ROUTES.update({**voice_live.ROUTES, **api_say.ROUTES})
 from . import api_myvoice  # noqa: E402
 ROUTES.update(api_myvoice.ROUTES)
 from . import api_notice  # noqa: E402

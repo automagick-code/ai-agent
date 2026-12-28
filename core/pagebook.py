@@ -31,9 +31,9 @@ class Book:
             if not extra and any(mine == _same(o["settings"]) or (o["page"] == page and mine < _same(o["settings"]) and c["kind"] == o["kind"]) for o in self.configs if not o.get("picture")):
                 continue
             if up:
-                c = dict(c, settings=modelparents.carry(c["settings"], up["level"], self.configs))
+                c = dict(c, settings=modelparents.carry(c["settings"], up["level"], self.configs, up.get("same") is True))
             c = dict(c, level=up["level"] if up else 0, parent=up, id=max((o["id"] for o in self.configs), default=0) + 1, page=page, label=label, url=url,
-                     source=f"{page} ({label}{', parent model' if up else ''})" + (f", under \u201c{c['title']}\u201d" if c["title"] else ""), **(extra or {}))
+                     source=f"{page} ({label}{'' if not up else ', the original' if up.get('same') else ', parent model'})" + (f", under \u201c{c['title']}\u201d" if c["title"] else ""), **(extra or {}))
             self.configs.append(c)
             new.append(c)
         return new
@@ -53,7 +53,7 @@ def gather(repo: str, specs: dict, browser=None, url: str = "", readme=None, rea
         for p in found:
             address = f"{hf.BASE}/{p['repo']}"
             if p["level"] + level:
-                book.parents[p["repo"]] = {"level": p["level"] + level, "repo": p["repo"], "url": address, "sure": p["sure"], "how": p["how"]}
+                book.parents[p["repo"]] = {"level": p["level"] + level, "repo": p["repo"], "url": address, "sure": p["sure"], "how": p["how"], "same": p.get("same") is True and not level}
             if p["missed"] and (browser is None or "login" in p["missed"] or tags or readme is None) and p["level"] + level:
                 book.missed.append({"repo": p["repo"], "url": address, "why": modelparents.gone(p["missed"])})
             else:

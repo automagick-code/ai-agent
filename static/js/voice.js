@@ -5,6 +5,8 @@ import { asked, cleaning } from "./listen.js";
 import { leftOut } from "./left_out.js";
 import * as aloud from "./aloud.js";
 import * as talk from "./talk.js";
+import { panel } from "./talk_panel.js";
+import { choose } from "./audio_menu.js";
 import { speakers, listeners } from "./voices.js";
 import { head, pills, row } from "./opts.js";
 
@@ -28,7 +30,7 @@ function look(now) {
   state = now;
   const b = $("micBtn"), text = { idle: "Speak (Ctrl+Shift+Space)", on: "Listening. Click when you are done, Esc throws it away", busy: "Writing down what you said" }[now];
   b.className = `mic ${now}`;
-  b.title = text;
+  if (now === "on") choose("mic");                                          // also when he began it with the keys
   b.setAttribute("aria-label", text);
   b.setAttribute("aria-pressed", String(now === "on"));
 }
@@ -90,7 +92,7 @@ export const openSetup = async () => setup(await api("/api/voice"));
 
 /** The page Voice: everything about speaking and listening that is kept in this browser; the other switches stand below it. */
 export function voicePage(say) {
-  return [head("Microphone", "", "Two ways to speak, both beside the message box. The microphone: click, speak, click; the text stands in the box. The headphones: talk without the mouse; you see what you say, \"send it\" sends, and it answers aloud in a few sentences. \"Read it to me\" reads all of it, you can talk into its answer, \"go to sleep\" ends it and the wake words bring it back. All on this PC, no sound is kept."), h("div", { class: "perm-card" }, mics(), cleaner(), talk.panel()),
+  return [head("Microphone", "", "Two ways to speak, both beside the message box. The microphone: click, speak, click; the text stands in the box. The headphones: talk without the mouse; you see what you say, \"send it\" sends, and it answers aloud in a few sentences. \"Read it to me\" reads all of it, you can talk into its answer, \"go to sleep\" ends it and the wake words bring it back. All on this PC, no sound is kept."), h("div", { class: "perm-card" }, mics(), cleaner(), panel()),
     head("Listening models", "", "Turns your voice into text. It runs on the processor and in normal memory, never on the graphics card. Does it hear you wrong: take a larger one. Is it too slow: a smaller one. Names it never gets right: write them into \"Names it should know\" below, that helps most."), listeners(),
     h("h1", {}, "Reading aloud"), h("div", { class: "perm-card" }, aloud.panel()), h("h1", {}, "More voices"), speakers()];
 }

@@ -7,10 +7,12 @@ const FRAME = 512, BEFORE = 14, START = 4, SHORT = 6;                      // 32
 const PATIENCE = [[20, 0], [14, .25], [8, .6]];                            // a piece so long (seconds) needs only so much silence: he sees his words sooner, and talk in the room can not hold it open
 const FAR = .2;                                                            // speech much softer than his is the television or somebody else
 
-/** piece(samples) comes at each pause; level(0..1, speaking) about ten times a second. pause: seconds of silence that end a piece. vad: vad.js, null = by loudness alone.
+const PART = 26, STILL = 9;                                                // .8 seconds between two looks at the running piece; not once he is quiet for .3
+
+/** piece(samples, id) comes at each pause; part(samples, id), when it is set, about each second while he still talks; level(0..1, speaking) about ten times a second. pause: seconds of silence that end a piece. vad: vad.js, null = by loudness alone.
  *  By loudness a fan or the television looked like speech, because the browser turns the microphone up when he is silent: he waited 10 to 15 seconds for his words, and in noise half of them were lost (12-27 19:12). */
 export class Pieces {
-  constructor(piece, level = () => {}, pause = 1.1, vad = null) { Object.assign(this, { piece, level, pause, vad, rest: new Float32Array(0), old: [], now: null, floor: .004, top: 0, loud: 0, quiet: 0, many: 0, tick: 0 }); }
+  constructor(piece, level = () => {}, pause = 1.1, vad = null) { Object.assign(this, { piece, level, pause, vad, rest: new Float32Array(0), old: [], now: null, floor: .004, top: 0, loud: 0, quiet: 0, many: 0, tick: 0, id: 0, part: null }); }
 
   take(samples) {
     const all = new Float32Array(this.rest.length + samples.length);
@@ -35,13 +37,14 @@ export class Pieces {
       this.old.push(f);
       if (this.old.length > BEFORE + START) this.old.shift();
       this.loud = is ? this.loud + 1 : Math.max(0, this.loud - 1);
-      if (this.loud >= START) { this.now = this.old; this.old = []; this.quiet = 0; this.many = this.loud; this.top = v; }
+      if (this.loud >= START) { this.now = this.old; this.old = []; this.quiet = 0; this.many = this.loud; this.top = v; this.id += 1; }
       return;
     }
     if (is) this.top = Math.max(v, this.top * .998);                        // his loudness, forgotten slowly
     this.now.push(f);
     this.quiet = is ? 0 : this.quiet + 1;
     this.many += is ? 1 : 0;
+    if (this.part && this.now.length > 45 && this.now.length % PART === 0 && this.quiet < STILL) this.part(this.joined(this.now), `${this.born}-${this.id}`);
     const long = this.now.length * FRAME / RATE, enough = PATIENCE.find(([from]) => long >= from)?.[1] ?? this.pause;
     if (this.quiet * FRAME / RATE >= Math.min(enough, this.pause)) this.end();
   }
@@ -50,10 +53,11 @@ export class Pieces {
     const parts = this.now, good = this.many >= SHORT;
     this.now = null; this.loud = 0;
     if (!parts || !good) return;                                            // a click, a cough
-    const out = new Float32Array(parts.length * FRAME);
-    parts.forEach((p, n) => out.set(p, n * FRAME));
-    this.piece(out);
+    this.piece(this.joined(parts), `${this.born}-${this.id}`);
   }
+
+  born = Date.now();
+  joined(parts) { const out = new Float32Array(parts.length * FRAME); parts.forEach((p, n) => out.set(p, n * FRAME)); return out; }
 }
 
 let ears = null;

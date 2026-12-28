@@ -10,7 +10,7 @@ from core.video import jobs as video_jobs
 
 log = logging.getLogger("web")
 EVERY, DAY = 10, 86400                                # seconds between two looks at the clock; a day. Also on a new PC nothing goes by itself in the first day
-_now = {"text": ""}
+_now = {"text": "", "all": False}                      # all: "Install all" is not through yet; the page restarts the app only when it is
 _one = threading.Lock()                               # one download at a time
 
 
@@ -19,7 +19,8 @@ def fetch(app, id_: str) -> bool:
         try:
             return updates.fetch(app, id_, lambda t: _now.update(text=t))
         finally:
-            _now["text"] = ""
+            if not _now["all"]:
+                _now["text"] = ""
             updates_switch.tidy(app)
 
 
@@ -40,7 +41,7 @@ def tick(app) -> None:
     own = self_update.store(app.base).load()
     if now > own["looked"] + DAY / 4 and not which_copy.workshop(app.base):
         own_look(app, own["alone"])
-    for p in updates.parts(app):
+    for p in [] if _now["text"] else updates.parts(app):      # he is getting something himself: not the same thing twice (12-27 21:12)
         if updates.alone(d, p) and updates.open_(d, p) and now > d["later"].get(p["id"], 0) and not (p["id"] == "ffmpeg" and video_jobs.busy()):
             fetch(app, p["id"])
 
@@ -66,24 +67,27 @@ def own_get(app, version: str) -> None:
 
 
 def get_all(app) -> None:
+    """Symphony first (small, and what he waits for), then the parts. One that fails does not stop the others."""
     try:
-        d = updates.store(app).load()
-        for p in updates.parts(app):
-            if updates.open_(d, p):
+        with _one:
+            own = self_update.view(app.base)
+            if own["found"] and own["ready"] != own["found"]["version"]:
+                _now["text"] = f"Symphony {own['found']['version']}"
                 try:
-                    updates.fetch(app, p["id"], lambda t: _now.update(text=t))
-                except Exception:
-                    log.exception("fetching %s", p["id"])
-                _now["text"] = "Next one"
-        found = self_update.view(app.base)["found"]
-        if found:
-            _now["text"] = f"Getting {found['version']}"
-            self_update.fetch(app.base, found["version"])
-    except (ValueError, OSError, KeyError, SyntaxError) as exc:
-        self_update.store(app.base).update(said=f"It could not be fetched: {str(exc)[:300]}")
+                    self_update.fetch(app.base, own["found"]["version"])
+                except Exception as exc:
+                    log.exception("fetching the app")
+                    self_update.store(app.base).update(said=f"{own['found']['version']} could not be fetched: {str(exc)[:300]}")
+            for p in updates.parts(app):
+                if updates.open_(updates.store(app).load(), p):
+                    _now["text"] = p["name"]
+                    try:
+                        updates.fetch(app, p["id"], lambda t: _now.update(text=t))
+                    except Exception:
+                        log.exception("fetching %s", p["id"])
+            updates_switch.tidy(app)
     finally:
-        _now["text"] = ""
-        updates_switch.tidy(app)
+        _now.update(text="", all=False)
 
 
 def first(app) -> None:
@@ -115,7 +119,7 @@ def status(app, req):
         rows.append({"id": p["id"], "name": p["name"], "now": p["tag"], "newest": new["tag"] if new else "", "date": new["date"] if new else "", "mb": sum(f["size"] for f in new["files"]) // 1_000_000 if new else 0,
                      "newer": bool(new and updates.newer(new, p)), "open": bool(updates.open_(d, p)), "alone": updates.alone(d, p), "ready": (d["ready"].get(p["id"]) or {}).get("tag", ""),
                      "bad": d["bad"].get(p["id"], {}).get(new["tag"], "") if new else "", "error": d["error"].get(p["id"], ""), "back": back["tag"] if back else ""})
-    return {"parts": rows, "news": [n for n in d["news"] if not n["seen"]][-6:], "shown": updates.shown(app), "looked": d["looked"], "text": _now["text"], "own": self_update.view(app.base)}
+    return {"parts": rows, "news": [n for n in d["news"] if not n["seen"]][-6:], "shown": updates.shown(app), "looked": d["looked"], "text": _now["text"] or ("Next one" if _now["all"] else ""), "own": self_update.view(app.base)}
 
 
 def post(app, req):
@@ -140,7 +144,7 @@ def post(app, req):
     if b.get("all") is True:                          # everything there is, one after the other; the page restarts the app once at the end
         if _now["text"]:
             raise ValueError("Another download is running. Please try again in a moment.")
-        _now["text"] = "Starting"
+        _now.update(text="Starting", all=True)
         threading.Thread(target=get_all, args=(app,), daemon=True).start()
         return status(app, req)
     if isinstance(b.get("alone"), dict):

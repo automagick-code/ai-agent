@@ -51,6 +51,8 @@ export async function init(showView) {
     send: () => { if (ready) $("composer").requestSubmit(); }, tell: (text) => { $("talkHint").textContent = text; },
     allow: (yes) => { const b = [...document.querySelectorAll("#messages .ask-card")].at(-1)?.querySelectorAll("button")[yes ? 0 : 1]; b?.click(); return Boolean(b); },
   });
+  try { $("codeBtn").classList.toggle("hidden", localStorage.getItem("codeButton") !== "yes"); } catch { /* it stays away */ }
+  $("input").addEventListener("keydown", (e) => { if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "e") { e.preventDefault(); $("codeBtn").click(); } });
   $("codeBtn").onclick = () => {
     const box = $("input"), a = box.selectionStart, b = box.selectionEnd, t = box.value, nl = a && t[a - 1] !== "\n" ? "\n" : "";
     box.value = `${t.slice(0, a)}${nl}\`\`\`\n${t.slice(a, b)}\n\`\`\`${t.slice(b)}`;

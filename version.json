@@ -1,6 +1,11 @@
 {
- "version": "0.25.0",
+ "version": "0.26.0",
  "news": [
+  "One voice button beside the message box instead of five. Rest on it to see the choices: headphones or microphone, and where your words go. By voice: \"change to cursor mode\", \"agent mode\", \"pin mode\", \"microphone mode\", \"pin Claude\", alone or after \"hey agent\".",
+  "Words appear while you are still talking, and are put right at the next pause. Off: Chat, Voice, \"Words while you talk\". Headphones, cursor and the pinned window come back as you left them after a restart.",
+  "\"Install all\" takes Symphony first and restarts only when everything is there. The list in the Model library can be dragged. The code button is off as it comes: Appearance, or Ctrl+E.",
+  "Settings from a model's page: everything that works can be ticked, also what is not recommended. The page of the original counts as the same model as your quant.",
+  "Your model can take a word out of a whole project in one go, except where you say it must stay.",
   "Dictating: it now hears when you stop talking, also with a fan or the television on. Before, noise counted as speech and you waited 10 seconds or more. Below the box stands how long each sentence took.",
   "Dictate into one window while you click in another: say \"stay here\" in the text box you mean, or click Pin beside the headphones. \"Unpin\" ends it.",
   "Your model gets confused less on big jobs: a big step is cut into parts only once, the first small step says clearly \"make the change\", and Python it writes in the wrong place of a call runs all the same. A job no longer breaks off when a step of the plan is gone.",

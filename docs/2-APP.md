@@ -236,3 +236,11 @@ His second try (17:44): "period", "comma", "quote" with a pause before and behin
 
 0.25.0 (his note 19:12: 10 to 15 seconds until his words came). Measured on his PC: writing down takes 0.65 to 0.9 s, so that was not it, nor the tests at the processor. The page did not notice the END of his talking: the browser turns the microphone up in silence, a fan or the television was as loud as speech, and a piece ended only at 26 seconds. Loudness limits did not mend it (simulated rooms). Now Silero decides in the page (about 1 ms for each 32 ms): the end is noticed after 0.5 to 1.5 s in every simulated room, worst 2.8 s, 96 to 100 % of his words kept. A long piece needs less silence (`PATIENCE`). Pieces that wait are joined into one request. Below the box: "Typed, 1.9 seconds after your last word", with the slow way named.
 Kept window (`core/dictate_pin.py`, his wish 19:12): "stay here" / Pin; `there()` waits until his hands rest for half a second, brings the window to the front, sends all letters in one go (no clipboard), goes back. Clicks elsewhere do not touch `box`. "Unpin", "talk to the agent" or a closed window end it. Not tried on real Windows by us: the change of windows (`desktop.focus`), only he can.
+
+0.26.0 (his notes 21:12 to 21:24):
+- "Install all" (`web/api_updates.get_all`): Symphony first, holds `_one`; `_now["all"]` keeps the page waiting until the very end; the clock (`tick`) fetches nothing meanwhile. Before, Auto-update cleared the line in between and the page restarted too early.
+- `core/page_rest.py`: a box for every setting of a model's page that this llama-server takes; not for what the app sets itself (`OWN`). `modelparents`: `same` = the original a quant was packed from.
+- Listening comes back as he left it (`localStorage talkOn`, one page only: `navigator.locks`), the kept window by program and title (`dictate_pin.again`, setting `pinned`).
+- Words while he talks: `listen.js` part(), `web/voice_live.py`, `core/live_text.py`: what two answers in a row agree on, the last two words held back; at the pause `dictate.put` makes it right. Not with a kept window or "Paste". Option `voice.live`.
+- One voice button: `static/js/audio_menu.js`; modes by voice: `said_orders.MODE`, `PIN_TO`.
+- `core/word_everywhere.py`: change_where with `everywhere` and `but`; `which` takes file names. read_file want "9" = line 9.

@@ -1,8 +1,15 @@
 """Puts the settings the user ticked (from the model's page, web/api_modelpage.py) into the settings of one model."""
 from __future__ import annotations
 
-from core import configurator
+from core import configurator, flagcheck, page_rest
 from core.command import quoted, split_custom
+
+
+def _known(app, name: str) -> bool:
+    """A flag this llama-server has and the app does not set itself: his tick is enough."""
+    from .api_modelpage import specs
+    flags = specs(app)
+    return name.startswith("-") and flagcheck._norm(name) in flags and not page_rest.own(flags, name)
 
 
 def configure_apply(app, req):
@@ -19,7 +26,7 @@ def configure_apply(app, req):
         name = str(item.get("key", ""))
         if item.get("kind") == "setting" and name in ids:
             scope[name] = main.clean(ids[name], item["value"])
-        elif item.get("kind") == "custom" and (name in configurator.SAFE_EXTRA or name == "--ple"):
+        elif item.get("kind") == "custom" and (name in configurator.SAFE_EXTRA or name == "--ple" or _known(app, name)):
             if name in custom:
                 i = custom.index(name)
                 del custom[i:i + (2 if i + 1 < len(custom) and not custom[i + 1].startswith("-") else 1)]

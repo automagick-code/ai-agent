@@ -31,6 +31,10 @@ PLACE = [("pin", re.compile(r"(?:pin|lock|keep) (?:it |this |the |to |on |my )*(
          ("unpin", re.compile(r"un ?pin(?: (?:it|this|(?:the |this )?window))?|(?:let go of|release|unlock|free) (?:the |this )?window|follow (?:me|my (?:cursor|mouse))", re.I)),
          ("cursor", re.compile(r"(?:start |switch to )?(?:dictate|dictation|type|write) (?:anywhere|everywhere)(?: mode)?|(?:dictate|type|write) (?:where|at) (?:my|the) (?:cursor|mouse)(?: is)?", re.I)),
          ("agent", re.compile(r"(?:talk|speak|switch|go|dictate|back) (?:back )?to (?:the |my )?(?:agent|symphony)|(?:stop|end) (?:dictating|dictation|dictate)(?: anywhere)?", re.I))]
+# "change to cursor mode", "pin mode", "switch to the microphone" (his wish 12-27 21:24); alone or after the wake words
+MODE = re.compile(r"(?:(?:can you |could you )?(?:change|switch|go|set|turn|put)(?: it| yourself| me| over| back)* (?:in)?to )?(?:the |my )?(cursor|dictation|dictate|agent|chat|pin|pinned|pinning|pinned window|microphone|mic|headphones?|hands[- ]?free)(?: (mode|please))*", re.I)
+MODES = {"cursor": "cursor", "dictation": "cursor", "dictate": "cursor", "agent": "agent", "chat": "agent", "pin": "pin", "pinned": "pin", "pinning": "pin", "pinned window": "pin", "microphone": "mic", "mic": "mic"}
+PIN_TO = re.compile(r"pin (?:it )?(?:to )?(?:the )?(\w+(?: \w+){0,2}?)(?: window)?", re.I)      # "pin Claude": he names the window
 # a lesson (core/teach.py): "watch me", "I'll teach you something", "watch me do the weekly report"; "done teaching"
 TEACH = re.compile(r"(?:(?:ok(?:ay)?|now|hey) )*(?:watch me|(?:i(?:'ll| will| want to| am going to|'m going to) |let me )?(?:teach|show) you (?:something(?: new)?|a (?:new )?(?:job|task)|how to (?P<how>.+))|start teaching)(?: do (?P<do>.+))?", re.I)
 TAUGHT = re.compile(r"(?:(?:ok(?:ay)?|now|i'?m|i am|we'?re) )*(?:done|finished|stop|end) (?:teaching|showing(?: you)?|the lesson|watching(?: me)?)", re.I)
@@ -82,6 +86,10 @@ def order(raw: str, box: str = "", last: str = "", cursor: bool = False) -> dict
     for name, pattern in PLACE:
         if pattern.fullmatch(said):
             return {"box": box, "do": name, "said": ""}
+    if (m := MODE.fullmatch(said)) and (m[2] or m.start(1) > 4):      # the bare word "agent" or "the cursor" is text
+        return {"box": box, "do": MODES.get(m[1].lower(), "agent"), "said": ""}
+    if m := PIN_TO.fullmatch(said):
+        return {"box": box, "do": "pin", "name": m[1], "said": ""}
     if TAUGHT.fullmatch(said):
         return {"box": box, "do": "taught", "said": ""}
     if not cursor and (m := TEACH.fullmatch(said)):

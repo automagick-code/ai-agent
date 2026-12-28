@@ -200,7 +200,7 @@ pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 
 
 /* --- Model Hub --- */
 .hub-wrap { display: flex; height: 100%; min-height: 0; }
-.hub-wrap.collapsed .hub-left { display: none; }
+.hub-left.shut { display: none; }
 .hub-left { width: 250px; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 8px; min-height: 0; }
 .hub-pills { display: flex; gap: 6px; }
 #searchBox { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 5px 12px; outline: none; }

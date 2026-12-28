@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from core import configurator, flagcheck, hubbrowser, llama_builds, modelpage, modelpage_ask, pagebook, research
+from core import configurator, flagcheck, hubbrowser, llama_builds, modelpage, modelpage_ask, page_rest, pagebook, research
 from core.command import split_custom
 from web import api_modelpics
 
@@ -77,9 +77,11 @@ def read(app, req):
         shown = {r["key"] if r["kind"] == "custom" else api.ALL_IDS[r["key"]]["flag"] for r in rows}
         if "--cache-type-k" in shown:                 # one setting of the app stands for both
             shown.add("--cache-type-v")
+        reason = lambda s: _why(s, shown if c["kind"] != "benchmark" else set(), c["kind"], bad)                  # noqa: B023, E731
+        others, have = page_rest.rows(c, shown if c["kind"] != "benchmark" else set(), flags, api.ALL_CATALOG, saved, reason) if c["kind"] != "info" else ([], set())
         out.append({k: c.get(k) for k in ("id", "page", "label", "title", "kind", "url", "picture", "parent")} | {
-            "picked": c["id"] in picked, "proposals": rows if c["kind"] != "benchmark" else [],
-            "settings": [dict(s, state=_why(s, shown, c["kind"], bad)) for s in c["settings"]]})
+            "picked": c["id"] in picked, "proposals": rows if c["kind"] != "benchmark" else [], "others": others,
+            "settings": [dict(s, state=_why(s, shown, c["kind"], bad), box=s["flag"] in have) for s in c["settings"]]})
     lacks = list(dict.fromkeys(s["flag"] for c in book.configs if c["kind"] == "command" for s in c["settings"] if s["problem"].startswith("this llama-server does not have")))
     server = llama_builds.who_has(app.base, app.server_path(), lacks[:8])
     return {"pages": book.pages, "missed": book.missed, "configs": out, "note": note, "notes": [*book.notes, *([server] if server else [])], "why": why, "facts": facts, "says": book.says,

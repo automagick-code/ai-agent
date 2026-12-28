@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest import mock
 
-from core import hf, modelpage, modelpage_ask, modelparents, pagebook
+from core import hf, modelpage, modelpage_ask, modelparents, page_rest, pagebook
 from tests.test_speed import SPECS
 
 LINK = "https://huggingface.co/"
@@ -36,6 +36,23 @@ def offered(b):
 
 def names(b):
     return [p["repo"] for p in b.pages]
+
+
+class Same(unittest.TestCase):
+    """12-27 21:12: he looked at a packed file (GGUF), and the page of the original was treated as another model: most settings could not be ticked."""
+    PAGES = {"me/Own-GGUF": "---\nbase_model: maker/A\n---\n# Files", "maker/A": "---\nbase_model: maker/B\n---\n```\nllama-server --temp 0.6 --ubatch-size 512\n```", "maker/B": "```\nllama-server --top-p 0.9 --ubatch-size 256\n```"}
+
+    def test_the_original_of_a_packed_file_is_the_same_model(self):
+        b = book(self.PAGES, repo="me/Own-GGUF")
+        self.assertEqual({n: p["same"] for n, p in b.parents.items()}, {"maker/A": True, "maker/B": False})
+        self.assertEqual(offered(b), {("maker/A", "--temp"): "0.6", ("maker/A", "--ubatch-size"): "512", ("maker/B", "--top-p"): "0.9"})
+        self.assertIn("the original", b.configs[0]["source"])
+
+    def test_everything_that_works_can_be_ticked(self):
+        config = {"page": "maker/B", "label": "official", "settings": [{"flag": f, "value": v, "line": "x"} for f, v in (("--ubatch-size", "256"), ("--temp", "0.6"), ("--temp", "0.6"), ("--port", "80"), ("--nonsense", "1"), ("--threads", "eight"))]}
+        got, have = page_rest.rows(config, set(), SPECS, [{"id": "temp", "flag": "--temp", "type": "float", "label": "Temperature"}], {}, lambda s: "because")
+        self.assertEqual([(r["key"], r["value"], r["kind"], r["reason"]) for r in got], [("--ubatch-size", "256", "custom", "because"), ("temp", 0.6, "setting", "because")])
+        self.assertEqual(have, {"--ubatch-size", "--temp"})
 
 
 class Parents(unittest.TestCase):

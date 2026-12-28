@@ -57,7 +57,7 @@ def climb(repo: str, readme: Callable | None = None, tags: Callable | None = Non
     how: "tag" or "link". missed: why a page is not there. A page without a README has the text "" and no missed. up False: only this page."""
     tags = tags or (hf.bases if readme is None else None)
     readme = readme or hf.readme
-    out, todo, seen = [], [(repo, 0, True, "")], {repo.lower()}
+    out, todo, seen, same = [], [(repo, 0, True, "")], {repo.lower()}, {repo.lower()}      # same: this file and what it was packed from, one and the same model
     while todo:
         name, level, sure, how = todo.pop(0)
         text, missed, base, relation, asked = "", "", [], "", False
@@ -79,12 +79,14 @@ def climb(repo: str, readme: Callable | None = None, tags: Callable | None = Non
         if not found:
             (found, certain), by = linked(text, name), "link"
         packed = "gguf" in name.lower() or relation == "quantized"           # someone else's file of an existing model
-        out.append({"repo": name, "label": "community" if packed else "official", "text": text, "level": level, "sure": sure, "how": how, "missed": missed})
+        out.append({"repo": name, "label": "community" if packed else "official", "text": text, "level": level, "sure": sure, "how": how, "missed": missed, "same": name.lower() in same})
         if not up or level >= MOST_UP:
             continue
         for parent in found:
             if parent.lower() not in seen and len(seen) <= MOST_PARENTS and not _raw(name, parent):
                 seen.add(parent.lower())
+                if packed and name.lower() in same and len(found) == 1 and relation in ("", "quantized"):
+                    same.add(parent.lower())
                 todo.append((parent, level + 1, sure and certain, by))
     return out
 
@@ -101,14 +103,14 @@ def _same_value(a, b) -> bool:
         return a == b
 
 
-def carry(settings: list[dict], level: int, nearer: list[dict]) -> list[dict]:
+def carry(settings: list[dict], level: int, nearer: list[dict], same: bool = False) -> list[dict]:
     """The settings of a parent's page as they count for this model: what belongs to the parent's file stays there, and what a nearer page says
-    wins. nearer: the sets found so far. A setting that does not count gets a problem, like every other that is not offered."""
+    wins. same: it is the page of the original this file was packed from, the same model (12-27 21:12): all of it counts. nearer: the sets found so far. A setting that does not count gets a problem, like every other that is not offered."""
     out = []
     for s in settings:
         s = dict(s)
         if not s["problem"]:
-            if s["group"] not in CARRIED or s["flag"] in _FILES:
+            if not same and (s["group"] not in CARRIED or s["flag"] in _FILES):
                 s["problem"] = "belongs to the file of the parent model, not carried over"
             else:
                 has = [(c["level"], c["page"], o["value"]) for c in nearer if c["level"] < level and c["kind"] not in ("benchmark", "info") and not c.get("picture")

@@ -8,7 +8,7 @@ import difflib
 import re
 from pathlib import Path
 
-from . import checks, places as places_, same_text, textfile, find_text
+from . import checks, places as places_, same_text, textfile, find_text, word_everywhere
 from .code import index
 from .policy import NotRun
 
@@ -19,7 +19,9 @@ SPEC = {"type": "function", "function": {"name": NAME, "description": "Finds and
             "where": {"type": "string", "description": "A file or a folder, only when you know it."},
             "old": {"type": "string", "description": "The text that stands there now and shall go. Leave it out to rename what, or to replace a whole function."},
             "new": {"type": "string", "description": "What shall stand there instead: a text, a new name, or a whole new function. \"\" with old = delete old."},
-            "which": {"type": "string", "description": "Nothing = there must be only one such place. \"all\" = every place. Or the places you mean: \"shop.py:12, main.py:3\"."},
+            "which": {"type": "string", "description": "Nothing = there must be only one such place. \"all\" = every place. Or the places you mean: \"shop.py:12, main.py:3\". Or whole files: \"shop.py, main.py\"."},
+            "everywhere": {"type": "boolean", "description": "true = the word what goes out of the whole project and new takes its place: also inside longer names (find_client, Clients), in texts, comments and data, with the same capitals. One call for all files."},
+            "but": {"type": "string", "description": "What must stay as it is: files, folders or longer words. \"bank.py, docs/bank.md, client_id\"."},
             "why": {"type": "string", "description": "Only after the app said think twice."}}}}}
 MOST, LINES = 6000, 40                                # characters of an answer; lines shown of one place
 WORD = re.compile(r"[A-Za-z_$][\w$]*")
@@ -84,24 +86,51 @@ class Look:
             self.new = None                           # nothing to change was said: it only looks
         if self.old is not None and self.old == self.new:
             raise ValueError("old and new are the same, so there is nothing to change.")
-        self.which, self.named = self._which(given("which") or "")
+        self.all, but = str(args.get("everywhere")).lower() == "true", word_everywhere.split(given("but") or "")
+        self.which, self.named, self.only = "all" if self.all else "", [], []
+        if not self.all:
+            self.which, self.named, self.only = self._which(given("which") or "")
         self.texts, self.places, self.notes, self.also, self.done, self.new_lines = {}, [], [], {}, {}, {}
         self._read(given("where") or "")
+        self.but = [b for b in but if any(word_everywhere.in_files(self.name(p), [b]) for p in self.texts)]
+        self.stay = [b for b in but if b not in self.but]                 # no file: a word that stays
+        self.notes += [f"\"{b}\" in but is neither a file here nor a word that has \"{self.what}\" in it." for b in self.stay if self.what.lower() not in b.lower()]
+        self.spared = {p: t for p, (t, _) in self.texts.items() if word_everywhere.in_files(self.name(p), self.but)}
+        self.texts = {p: x for p, x in self.texts.items() if p not in self.spared}
+        if self.all:
+            return self._everywhere()
         self._find()
         self._choose()
 
+    def _everywhere(self) -> None:
+        if self.old is not None or not WORD.fullmatch(self.what) or not WORD.fullmatch((self.new or "").strip()):
+            raise ValueError("everywhere needs one word in what, one word in new, and no old.")
+        self.words = {}
+        for p, (text, _) in self.texts.items():
+            spots = word_everywhere.places(text, self.what, self.new.strip(), self.stay)
+            if spots:
+                self.words[p] = word_everywhere.forms(text, spots)
+                self.places += [Place(p, a, b, CHANGE, put) for a, b, put in spots]
+                twice = word_everywhere.clash(text, self.words[p])
+                if twice:
+                    self.notes.append(f"Mind: in {self.name(p)} there was {', '.join(twice[:5])} already. Look whether two things are called the same now.")
+        self._valid()
+
     # ---------- which files, which places ----------
     @staticmethod
-    def _which(text: str) -> tuple[str, list]:
+    def _which(text: str) -> tuple[str, list, list]:
         text = text.strip().strip("\"'")
         if text.lower() in ("", "one", "only one", "1", "the only one"):
-            return "one", []
+            return "one", [], []
         if text.lower() in ("all", "every", "*", "all places"):
-            return "all", []
+            return "all", [], []
         named = [(m[1].strip().replace("\\", "/").removeprefix("./"), int(m[2])) for m in re.finditer(r"([^,;\n]+?):(\d+)(?:-\d+)?(?=\s*(?:[,;\n]|$))", text)]
+        files = [] if named else word_everywhere.split(text)
+        if files and all(re.search(r"\.\w{1,8}$|/", x) for x in files):
+            return "files", [], files
         if not named:
-            raise ValueError("which is \"all\", or the places you mean: \"shop.py:12, main.py:3\". Leave it out when there is only one.")
-        return "named", named
+            raise ValueError("which is \"all\", or the places you mean: \"shop.py:12, main.py:3\", or whole files: \"shop.py, main.py\". Leave it out when there is only one.")
+        return "named", named, []
 
     def name(self, path: Path) -> str:
         return path.relative_to(self.root).as_posix() if path.is_relative_to(self.root) else path.as_posix()
@@ -147,6 +176,9 @@ class Look:
             there = [self.name(p) for p, (t, _) in self.texts.items() if same_text.pattern(self.new).search(t)]
             if there:
                 self.notes.append(f"Mind: {self.new.strip()} stood already in {', '.join(there[:8])}.")
+            longer = {w for t, _ in self.texts.values() for w in WORD.findall(t) if names[0].lower() in w.lower() and w != names[0]}
+            if longer:
+                self.notes.append(f"Only the whole word {names[0]} counts here. It is also a part of {', '.join(sorted(longer)[:6])}{' ...' if len(longer) > 6 else ''}. Shall these go too: everywhere true, and but for what must stay.")
 
     def _places(self, one: str, old: str | None, whole: bool, rename: bool) -> None:
         word, found = same_text.pattern(one), {}
@@ -281,6 +313,11 @@ class Look:
                 if x.state in (CHANGE, TEXT):
                     x.state = CHANGE if mine else LEFT
             self.notes += [f"There is no such place at {f}:{n}." for f, n in self.named if (f, n) not in hit]
+        if self.only:
+            for x in self.places:
+                if x.state in (CHANGE, TEXT):
+                    x.state = CHANGE if word_everywhere.in_files(self.name(x.path), self.only) else LEFT
+            self.notes += [f"\"{self.what}\" does not stand in {f}." for f in self.only if not any(word_everywhere.in_files(self.name(x.path), [f]) for x in self.places)]
         last = {}
         for x in self.places:                         # one inside of another: only the outer one can be changed
             if x.state == CHANGE and x.start < last.get(x.path, 0):
@@ -292,6 +329,9 @@ class Look:
             for x in todo:
                 x.state = LEFT
             self.notes.append(f"{len(todo)} places match and one was wanted, so nothing was changed. Say in which \"all\", or the ones you mean (\"{self.name(todo[0].path)}:{self._lines(todo[0])[0]}\").")
+        self._valid()
+
+    def _valid(self) -> None:
         for p in self.paths():                        # what would not be a program any more is not saved at all
             before = self.texts[p][0]
             wrong = checks.fault(p, self.made(p))
@@ -376,7 +416,20 @@ class Look:
                 out.append(f"{head} differs from the first (- only there, + only here):\n" + "\n".join(diff[:LINES]) + (f"\n   [{len(diff) - LINES} more lines]" if len(diff) > LINES else ""))
         return "\n".join(out)
 
+    def _said_everywhere(self) -> Said:
+        done = self.paths()
+        failed = list(dict.fromkeys(f"{self.name(x.path)}: {x.why}" for x in self.places if x.state == FAILED))
+        stays = {self.name(p): n for p, t in self.spared.items() if (n := t.lower().count(self.what.lower()))}
+        for w in self.stay:
+            if n := sum(len(re.findall(rf"(?<![\w$]){re.escape(w)}(?![\w$])", t, re.I)) for t, _ in self.texts.values()):
+                stays[w] = n
+        said = Said(word_everywhere.say(self, {self.name(p): self.words[p] for p in done}, failed, stays, word_everywhere.files_named(list(self.texts), self, self.but)))
+        said.files = self.files
+        return said
+
     def say(self) -> Said:
+        if self.all:
+            return self._said_everywhere()
         self.new_lines = {}
         by = {}
         for x in self.places:

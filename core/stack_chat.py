@@ -18,6 +18,7 @@ READS = {"find", "read_file", "look_again", "search_files", "web_fetch", "code"}
 LONG, PAGES = 150, 10                          # more lines than this = parts or a list; so many pages of a file are searched
 LABEL = re.compile(r"^\[(\w+), call \d+(: [A-Z ]+\])")
 LINES = re.compile(r"\W*(?:lines?\s*)?(\d+)\s*(?:,|-|to|\.\.)\s*(\d+)\W*", re.I)      # want "5,20": the worker means lines
+ONE = re.compile(r"\W*(?:lines?\s*)?(\d{1,5})(?:\s*[|,;]\s*(?:lines?\s*)?\d{1,5})*\W*", re.I)      # want "9" or "9|13": the lines with these numbers. It was taken for a text, and the worker thought all line numbers were wrong (12-27 20:27)
 STOPPED = "NOT RUN: it was stopped before this ran."
 
 
@@ -351,6 +352,13 @@ class Fit(ChatDesk):
         want = str(args.pop("want", "") or "")
         given = args.get("start_line") or args.get("end_line")
         lines = None if given else LINES.fullmatch(want)
+        if not given and not lines and ONE.fullmatch(want):
+            some = sorted(max(1, int(n)) for n in re.findall(r"\d+", want))
+            if some[-1] - some[0] <= 150:
+                got = str(inner("read_file", {**args, "start_line": max(1, some[0] - 3), "end_line": some[-1] + 3}))
+                if re.search(rf"(?m)^[ \t]*{some[0]}\|", got):
+                    self.reading.shown = (str(args.get("path") or "").lower(), self.s.at)
+                    return got + f"\n[These are the lines around line {want.strip()}. For the number as a text: want \"text {some[0]}\" with a word beside it.]"
         if lines:                                     # asked of the file itself: they may stand further down than one answer reaches
             first, last = sorted((max(1, int(lines[1])), max(1, int(lines[2]))))
             args, given, want = {**args, "start_line": first, "end_line": last}, True, ""

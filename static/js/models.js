@@ -1,6 +1,7 @@
 // Model Hub page: tabs, search, folder, collapse. The list is hub_list.js, the right side hub_detail.js.
 import { api, $ } from "./api.js";
 import { askText } from "./dialog.js";
+import { bar } from "./bars.js";
 import * as list from "./hub_list.js";
 import * as detail from "./hub_detail.js";
 
@@ -19,11 +20,7 @@ export function init() {
     clearTimeout(timer);
     timer = setTimeout(() => list.search($("searchBox").value.trim()), 350);
   };
-  $("hubCollapse").onclick = () => {
-    const closed = $("hubWrap").classList.toggle("collapsed");
-    $("hubCollapse").textContent = closed ? "»" : "«";
-    api("/api/appearance", { hub_collapsed: closed }).catch(() => {});
-  };
+  bar({ el: $("hubLeft"), grip: $("hubCollapse"), key: "bar-hub", side: "left", usual: 270, least: 150, most: () => 560, name: "the list of models" });
   $("hubFolder").onclick = pickFolder;
 }
 
@@ -52,10 +49,6 @@ async function load(refresh) {
 }
 
 export async function onShow() {
-  api("/api/settings").then((d) => {
-    $("hubWrap").classList.toggle("collapsed", !!d.settings.hub_collapsed);
-    $("hubCollapse").textContent = d.settings.hub_collapsed ? "»" : "«";
-  }).catch(() => {});
   await load(false);                                  // what is known at once; the disk is looked through behind it
   detail.watch();
   load(true);

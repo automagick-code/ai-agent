@@ -9,7 +9,7 @@ from . import typist
 
 REST = .5                                             # seconds without mouse and keyboard before the windows change
 MOST = 20                                             # he types and types: after so long a short gap has to do
-_p = {"id": 0, "title": ""}
+_p = {"id": 0, "title": "", "like": {}}                # like: how to know it again: {program, kind, title}
 
 
 def on() -> bool:
@@ -30,11 +30,17 @@ def _short(title: str) -> str:
     return (title.replace("\u2014", "-").replace("\u2013", "-").split(" - ")[-1].strip() or title.strip() or "This window")[:28]
 
 
-def pin(d, behind: bool = False) -> str:
-    """Keeps the window in front; behind: the one he used before it. Gives its name."""
+def pin(d, behind: bool = False, name_: str = "") -> str:
+    """Keeps the window in front; behind: the one he used before it. name_: the one he named ("pin Claude"). Gives its name."""
     from . import dictate
     front, take = d.active(), 0
-    if not behind:
+    if name_:
+        want = name_.lower()
+        rows = [w for w in d.windows() if d.kind(w["id"]) not in dictate.NOWHERE]
+        take = next((w["id"] for near in (lambda w: _short(w["title"]).lower() == want, lambda w: want in _short(w["title"]).lower(), lambda w: want in w["title"].lower()) for w in rows if near(w)), 0)
+        if not take:
+            raise ValueError(f"No open window is called \"{name_}\".")
+    elif not behind:
         take = front
     else:
         there = [w["id"] for w in d.windows() if not w["small"]]
@@ -44,8 +50,28 @@ def pin(d, behind: bool = False) -> str:
         raise ValueError("There is no window to keep. Click into the text box you mean, then say \"stay here\".")
     if take != _p["id"]:
         dictate._s.update(box="", last="", where=0)
-    _p.update(id=take, title=_short(d.title(take)))
+    _keep(d, take)
     return _p["title"]
+
+
+def _keep(d, take: int) -> None:
+    title = d.title(take)
+    _p.update(id=take, title=_short(title), like={"program": d.program(take), "kind": d.kind(take), "title": title})
+
+
+def like() -> dict:
+    return dict(_p["like"]) if on() else {}
+
+
+def again(d, like: dict) -> str:
+    """The kept window once more, after a restart or when its program was opened anew: numbers of windows change. Only when it is sure: the same title, or the program has just one window."""
+    if on() or not isinstance(like, dict) or not like.get("program"):
+        return name()
+    all_ = [w for w in d.windows() if d.program(w["id"]).lower() == str(like["program"]).lower() and d.kind(w["id"]) == like.get("kind") and "Symphony" not in w["title"]]
+    same = [w for w in all_ if w["title"] == like.get("title")] or all_
+    if len(same) == 1:
+        _keep(d, same[0]["id"])
+    return name()
 
 
 def drop() -> None:
@@ -73,10 +99,11 @@ def write(d, text: str, newline: str) -> int:
 def there(d, s: dict, put, keep, sleep=time.sleep) -> str:
     """put(quick) -> what it tells him, done in the kept window. keep(): the text into the clipboard. s: the state of core/dictate.py, "typing" = the watcher looks away."""
     if not d.kind(_p["id"]):
-        lost = _p["title"]
+        lost, was = _p["title"], like()
         drop()
-        keep()
-        return f"{lost} is closed. What you said is in the clipboard."
+        if not again(d, was):
+            keep()
+            return f"{lost} is closed. What you said is in the clipboard."
     if not away(d):                                   # he is in it himself
         return put(False)
     end = time.monotonic() + MOST

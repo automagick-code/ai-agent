@@ -490,7 +490,7 @@ class Stack:
             return ""
         if alone:
             return f"{NOTE} Your chat was cleared on the way, so look once more at what the user asked for:\n\"{cut(node['what'], int(self.window * .3))}\"{self.his(node)}\nAll of it is there: step_finished with step 0. Something is left: go on with it."
-        return f"{NOTE} {SHOWN + ' Go on. ' if asked else 'You stopped, but the work goes on. '}{self.brief()}"
+        return f"{NOTE} {SHOWN + ' Go on. You asked him something: take the reading you think most likely and do not weigh it again. ' if asked else 'You stopped, but the work goes on. '}{self.brief()}"
 
     # ---------- what it is shown ----------
     def his(self, node: dict, most: int = 6000) -> str:

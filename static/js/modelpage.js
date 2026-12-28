@@ -27,7 +27,7 @@ export async function readPage(quant, note, button, how = "", url = "", after = 
   const room = r.configs.find((c) => c.kind === "info");
   const live = r.pages.filter((p) => p.live).length;
   const dialog = h("dialog", { class: "dialog sug-dialog mp-dialog" }, h("h2", {}, "Settings on the model's pages"),
-    r.pages.length ? h("div", { class: "muted small" }, "Read: ", r.pages.map((p, i) => [i ? ", " : "", link(p.url, p.repo), ` (${p.parent ? "parent model, " : ""}${p.label}${p.live || !live ? "" : ", text only"})`]).flat(), ".") : "",
+    r.pages.length ? h("div", { class: "muted small" }, "Read: ", r.pages.map((p, i) => [i ? ", " : "", link(p.url, p.repo), ` (${p.parent ? (p.parent.same ? "the original of your file, " : "parent model, ") : ""}${p.label}${p.live || !live ? "" : ", text only"})`]).flat(), ".") : "",
     r.missed.length ? h("div", { class: "muted small" }, "Could not be read: ", r.missed.map((m, i) => [i ? ", " : "", link(m.url, m.repo), ` (${m.why.replace(/\.$/, "")})`]).flat(), ".") : "",
     guess(r.pages), !groups.length ? "" : h("p", { class: "small" }, "Tick what you want. A page often has several sets, for thinking on or off, or for each graphics card. Context and memory settings are for the author's PC: the speed test finds yours."),
     r.notes.map((t) => h("p", { class: "warn small" }, t)),
@@ -78,13 +78,19 @@ function group(c, boxes, pics) {
     box.onchange = () => { if (box.checked) boxes.forEach((b) => { if (b.box !== box && b.p.key === p.key) b.box.checked = false; }); };   // one value per setting
     return h("label", { class: "sug-row" }, box, h("div", {}, h("b", {}, `${p.label}: ${p.shown}`), same || c.picture ? "" : h("div", { class: "muted small" }, p.why)));
   });
-  const rest = c.settings.filter((s) => s.state !== "offered" && !(s.beaten && !s.beaten.same));
+  const others = (c.others || []).map((p) => {                            // not recommended, his choice all the same (12-27 21:12)
+    const box = h("input", { type: "checkbox" });
+    boxes.push({ p, box });
+    box.onchange = () => { if (box.checked) boxes.forEach((b) => { if (b.box !== box && b.p.key === p.key) b.box.checked = false; }); };
+    return h("label", { class: "sug-row" }, box, h("div", {}, h("b", {}, `${p.label}: ${p.shown}`), h("div", { class: "muted small" }, `${p.reason[0].toUpperCase()}${p.reason.slice(1)}.${c.picture ? "" : ` ${p.why}`}`)));
+  });
+  const rest = c.settings.filter((s) => s.state !== "offered" && !s.box && !(s.beaten && !s.beaten.same));
   const kind = c.kind === "benchmark" ? " · used to measure a score, not a recommendation" : "";
-  const body = h("div", { class: "mp-body" }, rows, beaten(c),
-    rest.length ? h("details", { open: !!c.picture }, h("summary", { class: "muted small" }, `Not offered (${rest.length})`), rest.map((s) => h("div", { class: "muted small" },
+  const body = h("div", { class: "mp-body" }, rows, others.length ? h("div", { class: "muted small mp-other" }, "Not recommended, but you can tick them") : "", others, beaten(c),
+    rest.length ? h("details", { open: !!c.picture }, h("summary", { class: "muted small" }, `Can not be set (${rest.length})`), rest.map((s) => h("div", { class: "muted small" },
       `${s.flag} ${s.value ?? ""}: ${s.state}.` + (c.picture ? "" : ` “${s.line.slice(0, 200)}”`)))) : "");
   return h("div", { class: "card-box" }, h("div", { class: "mp-head" }, h("b", { title: c.title }, c.title.length > 90 ? c.title.slice(0, 88) + "…" : c.title),
       rows.length > 1 ? h("button", { class: "link", type: "button", onclick: () => mine.forEach((b) => { b.checked = true; b.onchange(); }) }, "Tick this set") : ""),
-    h("div", { class: "muted small" }, c.parent ? ["From the parent model ", link(c.parent.url, leaf(c.parent.repo)), c.page === c.parent.repo ? "" : ` (${c.page})`, c.parent.sure ? "" : ", not certain", kind] : `${c.page} (${c.label})${kind}` + (c.picked ? " · picked by the model" : "")),
+    h("div", { class: "muted small" }, c.parent ? [c.parent.same ? "From the original of your file, " : "From the parent model ", link(c.parent.url, leaf(c.parent.repo)), c.page === c.parent.repo ? "" : ` (${c.page})`, c.parent.sure ? "" : ", not certain", kind] : `${c.page} (${c.label})${kind}` + (c.picked ? " · picked by the model" : "")),
     c.picture ? h("div", { class: "mp-pic" }, h("div", {}, h("div", { class: "warn small" }, "Read from a picture: please check"), body), pics.crop(c.picture)) : body);
 }

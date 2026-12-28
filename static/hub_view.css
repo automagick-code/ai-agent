@@ -32,6 +32,7 @@
 .mp-head b { flex: 1; min-width: 0; }
 .mp-says > div { margin-top: 4px; }
 .mp-body { margin-top: 6px; }
+.mp-other { margin-top: 10px; }
 .mp-beaten { margin-top: 4px; color: var(--muted); }
 .mp-parents { display: inline-flex; align-items: center; gap: 6px; }
 .mp-pic { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 14px; margin-top: 6px; }

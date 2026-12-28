@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from core import updates
+from core import self_update, updates
 from core.app import App
 from core.video import ffmpeg, jobs
 from web import api_updates
@@ -63,6 +63,27 @@ class Film(unittest.TestCase):
         while (self.row()["now"] != "8.0.10" or api_updates._now["text"]) and time.time() < end:
             time.sleep(.02)
         self.assertEqual(self.row()["now"], "8.0.10")
+
+    def test_install_all_takes_symphony_first_and_says_so_until_the_end(self):
+        """12-27 21:12: llama.cpp came twice and Symphony never, because Auto-update did the same in between and cleared the line the page waits for."""
+        self.here("8.0.9")
+        updates.look(self.app)
+        self_update.store(self.app.base).update(found={"version": "9.9.9", "news": []})
+        seen = []
+
+        def own(base, version):
+            seen.append(version)
+            api_updates.tick(self.app)                # Auto-update comes along in the middle
+            seen.append(bool(api_updates.status(self.app, {})["text"]))
+
+        def film(base, tell=None, get=None):
+            seen.append("film")
+            return "8.0.10"
+        with mock.patch.object(self_update, "fetch", own), mock.patch.object(ffmpeg, "install", film):
+            api_updates._now.update(text="Starting", all=True)
+            api_updates.get_all(self.app)
+        self.assertEqual(seen, ["9.9.9", True, "film"])
+        self.assertEqual(api_updates.status(self.app, {})["text"], "")
 
 
 if __name__ == "__main__":
