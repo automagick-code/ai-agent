@@ -95,3 +95,5 @@ textarea.prompt-box { min-height: 7em; max-height: 60vh; }
 @media (prefers-reduced-motion: reduce) { .mic.on { animation: none; } }
 .update-line { padding: 4px 16px; border-bottom: 1px solid var(--line); align-items: center; }
 .update-line .grow { flex: 1; }
+.left-out button { margin-left: 8px; } .left-out summary { cursor: pointer; } .left-out:empty { display: none; }
+.mine-read { font-size: calc(var(--fs-base) * 1.25); line-height: 1.5; } .mine-line { padding: 5px 0; } .mine-yes { color: var(--v-set); } .mine-no { color: var(--warn); }

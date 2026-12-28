@@ -3,17 +3,20 @@ from __future__ import annotations
 
 import base64
 import binascii
+import contextlib
 import os
 import threading
 import time
 
-from core import dictate, options, said_aloud, said_orders, say, talking, teach, voice
+from core import dictate, ear_model, my_voice, options, said_aloud, said_orders, say, talking, teach, voice, voice_stay
 
 _state = {"running": False, "text": "", "error": "", "stop": False}
 _lock, _one = threading.Lock(), threading.Lock()
 
 
 def status(app, req):
+    if options.Options(app.settings.load())("mine.who") != "all":
+        ear_model.warm(app.base)
     return {**voice.status(app.base), **{k: _state[k] for k in ("running", "text", "error")}, "send": bool(options.Options(app.settings.load())("voice.send")), "model": str(options.Options(app.settings.load())("voice.model")), "wake": str(options.Options(app.settings.load())("voice.wake") or ""),
             **{k: options.Options(app.settings.load())(f"voice.{k}") for k in ("turn", "far", "awake")}}
 
@@ -50,8 +53,8 @@ def _begin(fetch) -> None:
 
 
 def hear(app, req):
-    """{sound, box, last, asleep, spoken}. spoken: what it is reading aloud right now. box: what stands in the message box, last: what the last dictation put there. asleep: only the wake words count.
-    -> {text, raw, box, do, said, last}: the box as it is now, what the page still has to do (core/said_orders.py), what he is told."""
+    """{sound, box, last, asleep, spoken, mic, all, talk}. mic: from the microphone button. talk: the number of this conversation (core/voice_stay.py). all: he clicked on "take it in", whoever it was. spoken: what it is reading aloud right now. box: what stands in the message box, last: what the last dictation put there. asleep: only the wake words count.
+    -> {text, raw, box, do, said, last}: the box as it is now, what the page still has to do (core/said_orders.py), what he is told. left: what was left out because it was another voice, [[from, to]] in seconds (core/my_voice.py)."""
     b, came = req["body"], time.monotonic()
     try:
         sound = base64.b64decode(str(b.get("sound") or ""), validate=True)
@@ -59,15 +62,32 @@ def hear(app, req):
         raise ValueError("The sound could not be read.") from None
     opt = options.Options(app.settings.load())
     names, box = str(opt("voice.names") or ""), str(b.get("box") or "")
+    asleep, spoken = b.get("asleep") is True, str(b.get("spoken") or "")
+    left, unsure, more, talk = [], False, {}, str(b.get("talk") or "")[:40]
+    who, strict = str(opt("mine.who")), float(opt("mine.strict"))
+    if b.get("all") is not True and who != "all" and ear_model.ready(app.base) and not (who == "start" and asleep):
+        try:
+            got = my_voice.sift(app.base, sound, strict, str(opt("mine.short")), opt("mine.learn") is True, {"talk": f"mic-{came}" if b.get("mic") is True else talk, "again": float(opt("mine.again")) * 60} if who == "start" else None)
+            sound, left, unsure = got["sound"], got["left"], got["unsure"]
+        except ValueError as exc:                     # it breaks: everything is written down as before, and he is told
+            more = {"said": str(exc)}
+        if sound is None:                             # nobody he wants to hear: not even written down
+            return {"text": "", "raw": "", "box": box, "do": "asleep" if asleep else "", "said": "", "last": str(b.get("last") or ""), "left": [] if asleep else left}
     with _one:
         raw = voice.hear(app.base, sound, str(opt("voice.file") or "") or str(opt("voice.model")), names)
-    asleep, spoken = b.get("asleep") is True, str(b.get("spoken") or "")
+    if unsure and not spoken and raw and said_orders.woke(raw, str(opt("voice.wake") or "")) is None:
+        return {"text": "", "raw": "", "box": box, "do": "asleep" if asleep else "", "said": "", "last": str(b.get("last") or ""), "left": [] if asleep else [[0, 0]], "short": raw[:60]}
+    if asleep and who == "start" and said_orders.woke(raw, str(opt("voice.wake") or "")) is not None:      # whoever wakes it is the one it stays with
+        voice_stay.begin(talk)
+        with contextlib.suppress(ValueError):
+            my_voice.sift(app.base, sound, strict, "all", stay={"talk": talk, "again": 1e9})
     if b.get("cursor") is True:
         if asleep or spoken or said_orders.woke(raw, str(opt("voice.wake") or "")) is None:
-            return at_cursor(app, opt, raw, names, box, (b.get("ago") if isinstance(b.get("ago"), (int, float)) else 0) + time.monotonic() - came, asleep or bool(spoken))
+            return {"left": left, **at_cursor(app, opt, raw, names, box, (b.get("ago") if isinstance(b.get("ago"), (int, float)) else 0) + time.monotonic() - came, asleep or bool(spoken))}
         return {**told(app, opt, raw, names, box, "", False), "place": "agent"}      # "hey agent" while he dictates elsewhere: back to the agent
-    into = bool(spoken) and not asleep and opt("voice.barge") is True and not talking.echo(raw, spoken)      # he talks into its answer
+    into = bool(spoken) and not asleep and not unsure and opt("voice.barge") is True and not talking.echo(raw, spoken)      # he talks into its answer
     got = lesson(told(app, opt, raw, names, box, str(b.get("last") or ""), asleep or bool(spoken) and not into), box)
+    got = {**got, **({} if got["said"] else more), "left": left}
     return {**got, "raw": raw, "into": into} if spoken and not asleep else got
 
 

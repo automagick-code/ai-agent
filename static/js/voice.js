@@ -1,10 +1,12 @@
 // The microphone beside the message box: click, speak, click. What was said is put into the box as text. Everything happens on this PC (core/voice.py).
 import { api, h, $ } from "./api.js";
 import { RATE, encode } from "./wav.js";
+import { asked, cleaning } from "./listen.js";
+import { leftOut } from "./left_out.js";
 import * as aloud from "./aloud.js";
 import * as talk from "./talk.js";
 import { speakers, listeners } from "./voices.js";
-import { head, row } from "./opts.js";
+import { head, pills, row } from "./opts.js";
 
 const SILENT = 0.004;
 const MIC = "voiceMic";                     // kept in this browser only
@@ -38,7 +40,7 @@ async function start() {
   try {
     const v = await api("/api/voice");
     if (!v.ready) { look("idle"); return setup(v); }
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, ...(keep.get(MIC, "") ? { deviceId: { ideal: keep.get(MIC, "") } } : {}) } });
+    const stream = await navigator.mediaDevices.getUserMedia(asked(keep.get(MIC, "")));
     const parts = [];
     canceled = false;
     recorder = new MediaRecorder(stream);
@@ -60,10 +62,11 @@ async function heard(blob, send) {
   look("busy");
   tell("Writing down what you said");
   try {
-    const wav = await toWav(blob);
-    if (!wav) return tell("Nothing was heard. Is it the right microphone?");
-    const before = page.box(), r = await api("/api/voice", { sound: wav, box: before, last });
-    tell(r.said || (r.text || r.do || r.woke ? "" : "No words were heard."));
+    const samples = await toSound(blob);
+    if (!samples) return tell("Nothing was heard. Is it the right microphone?");
+    const before = page.box(), r = await api("/api/voice", { sound: encode(samples), box: before, last, mic: true });
+    leftOut(samples, r, page, (r, before) => talk.use(r, false, false, before));
+    tell(r.said || (r.text || r.do || r.woke || r.left?.length ? "" : "No words were heard."));
     await talk.use(r, false, false, before);
     last = r.last;
     if (r.text && send && r.do !== "send") page.send();
@@ -71,14 +74,14 @@ async function heard(blob, send) {
 }
 
 /** One channel, 16 kHz, 16 bit: what whisper.cpp reads. null = silence. */
-async function toWav(blob) {
+async function toSound(blob) {
   const ctx = new AudioContext({ sampleRate: RATE });
   try {
     const s = (await ctx.decodeAudioData(await blob.arrayBuffer())).getChannelData(0);
     let loud = 0;
     for (let i = 0; i < s.length; i += 400) { let sum = 0, n = Math.min(400, s.length - i); for (let k = 0; k < n; k++) sum += s[i + k] ** 2; loud = Math.max(loud, Math.sqrt(sum / n)); }
     if (loud < SILENT) return null;
-    return encode(s);
+    return s;
   } finally { ctx.close(); }
 }
 
@@ -87,7 +90,7 @@ export const openSetup = async () => setup(await api("/api/voice"));
 
 /** The page Voice: everything about speaking and listening that is kept in this browser; the other switches stand below it. */
 export function voicePage(say) {
-  return [head("Microphone", "", "Two ways to speak, both beside the message box. The microphone: click, speak, click; the text stands in the box. The headphones: talk without the mouse; you see what you say, \"send it\" sends, and it answers aloud in a few sentences. \"Read it to me\" reads all of it, you can talk into its answer, \"go to sleep\" ends it and the wake words bring it back. All on this PC, no sound is kept."), h("div", { class: "perm-card" }, mics(), talk.panel()),
+  return [head("Microphone", "", "Two ways to speak, both beside the message box. The microphone: click, speak, click; the text stands in the box. The headphones: talk without the mouse; you see what you say, \"send it\" sends, and it answers aloud in a few sentences. \"Read it to me\" reads all of it, you can talk into its answer, \"go to sleep\" ends it and the wake words bring it back. All on this PC, no sound is kept."), h("div", { class: "perm-card" }, mics(), cleaner(), talk.panel()),
     head("Listening models", "", "Turns your voice into text. It runs on the processor and in normal memory, never on the graphics card. Does it hear you wrong: take a larger one. Is it too slow: a smaller one. Names it never gets right: write them into \"Names it should know\" below, that helps most."), listeners(),
     h("h1", {}, "Reading aloud"), h("div", { class: "perm-card" }, aloud.panel()), h("h1", {}, "More voices"), speakers()];
 }
@@ -98,6 +101,10 @@ function mics() {
   navigator.mediaDevices?.enumerateDevices().then((all) => all.filter((d) => d.kind === "audioinput" && d.label && !["default", "communications"].includes(d.deviceId)).forEach((d) => pick.append(h("option", { value: d.deviceId, selected: d.deviceId === keep.get(MIC, "") }, d.label)))).catch(() => {});
   return row("Which one", "", pick);
 }
+
+/** What the browser does with the sound before anybody listens. */
+const cleaner = () => row("Cleaning of the sound", "Done by the browser. Echo: what comes out of your loudspeakers is taken out again, so it does not hear itself. All: also hiss and fans, and quiet speech is made louder, so the distance to the microphone counts less. Off or Echo only can sound better with a good headset. It counts from the next time you start to speak. Did you change it: teach it your voice again, for you sound a bit different then.",
+  pills([["off", "Off"], ["echo", "Echo only"], ["all", "All"]], cleaning(), (v) => keep.set("voiceClean", v), "Cleaning of the sound"));
 
 /** The first time: what would be downloaded, and from where. Nothing starts before his click. */
 function setup(v) {

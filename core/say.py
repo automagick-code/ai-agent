@@ -60,6 +60,21 @@ def _unpack(file: Path, to: Path) -> None:
         raise builds.Faulty(f"{file.name} can not be unpacked: {exc}") from exc
 
 
+def get_program(base, tell=lambda t: None, stop=lambda: False, get=None) -> None:
+    """The library alone; telling voices apart (core/ear_model.py) uses the same one."""
+    if library(base):
+        return
+    home(base).mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(dir=home(base), prefix=".new-"))
+    try:
+        builds._download(PROGRAM, work / "p.tar.bz2", tell, stop, get)
+        tell("Unpacking")
+        _unpack(work / "p.tar.bz2", work / "program")
+        os.replace(work / "program", home(base) / "program")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def install(base, id_: str, tell=lambda t: None, stop=lambda: False, get=None) -> None:
     if id_ not in VOICES:
         raise ValueError("There is no such voice.")
@@ -69,11 +84,7 @@ def install(base, id_: str, tell=lambda t: None, stop=lambda: False, get=None) -
         raise ValueError("Not enough room on the disk: 2 GB must be free.")
     work = Path(tempfile.mkdtemp(dir=top, prefix=".new-"))
     try:
-        if not library(base):
-            builds._download(PROGRAM, work / "p.tar.bz2", tell, stop, get)
-            tell("Unpacking")
-            _unpack(work / "p.tar.bz2", work / "program")
-            os.replace(work / "program", top / "program")
+        get_program(base, tell, stop, get)
         v = VOICES[id_]
         if not (folder(base, id_) / "tokens.txt").is_file():
             name = v["file"] + ".tar.bz2"
@@ -105,14 +116,17 @@ def _end() -> None:
             pass
 
 
+def python() -> Path:
+    exe = Path(sys.executable)
+    return exe.with_name("python.exe") if exe.name.lower() == "pythonw.exe" and exe.with_name("python.exe").is_file() else exe
+
+
 def _begin(base, id_: str) -> None:
     _end()
     lib = library(base)
     if not lib or id_ not in here(base):
         raise ValueError("This voice is not here yet. Page Voice, Reading aloud, has a button that gets it.")
-    exe = Path(sys.executable)
-    exe = exe.with_name("python.exe") if exe.name.lower() == "pythonw.exe" and exe.with_name("python.exe").is_file() else exe
-    process = subprocess.Popen([str(exe), str(Path(__file__).with_name("speaker.py")), str(lib), str(folder(base, id_)), str(max(2, min(6, (os.cpu_count() or 4) // 2)))],
+    process = subprocess.Popen([str(python()), str(Path(__file__).with_name("speaker.py")), str(lib), str(folder(base, id_)), str(max(2, min(6, (os.cpu_count() or 4) // 2)))],
                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     lines: queue.Queue = queue.Queue()
 

@@ -1,6 +1,7 @@
 {
- "version": "0.23.0",
+ "version": "0.24.0",
  "news": [
+  "Other voices (Chat, Voice): it stays with the voice that started talking, and leaves out other people and the television. Nothing to teach. Needs a small model: press \"Get it\" there. What was left out can be taken in with a click. \"Cleaning of the sound\" is the setting for hiss and echo.",
   "Activity (Jobs): everything the agent did on this PC, job by job, written down by the app itself. What is worth a look is red, there, in the chat and beside it, with \"Put back\", \"This is fine\" and a list of the files it left behind.",
   "\"Find settings on the model's page\" also looks at the model yours is built on, and takes its settings along. What your model's own page says counts first.",
   "Versions of llama.cpp: the newest two of each kind stay, older ones go. \"Remove old ones\" clears what is there now, after showing you the list.",

@@ -256,6 +256,14 @@ GROUPS = [
         _t("voice.file", "Your own model file", "Put any model file for whisper.cpp (ggml-....bin) into runtime\\voice and write its name here. Empty = the one in use in the list above.", ""),
         _c("voice.model", "Which one listens", "Works for those that were downloaded; the microphone in the chat does that the first time.", "small", *((k, k) for k in voice.MODELS)),
     ]),
+    ("mine", "Other voices", [
+        _c("mine.who", "Whose words count", "The one who starts: the first voice after you switched the headphones on, or after the wake words, and it stays with that voice; others and the television are left out. Nothing has to be taught. Only my voice: always yours, once you have taught it below. "
+           "A small line under the message box says what was left out, and a click takes it in all the same. All of this needs the small model above; without it everybody counts.", "start", ("all", "Everybody"), ("start", "The one who starts"), ("mine", "Only my voice")),
+        _n("mine.again", "Free for a new voice after", "With \"The one who starts\": when that voice was silent for so long, somebody else can take over. The first voice gets it back as soon as it speaks again.", 3, 1, 120, "minutes"),
+        _n("mine.strict", "How strict", "Is somebody else written down: to the right. Does it leave you out: to the left, or add a sample of how you sounded.", 5, 0, 10),
+        _c("mine.short", "Very short words", "\"Yes\", \"stop\", \"send it\": in about a second there is too little to hear whose voice it is. Right after my voice: they count when you said something longer in the last 30 seconds. With the wake words before them they always count, and \"stop\" always stops the reading.", "after", ("wake", "Only with the wake words"), ("after", "Right after my voice"), ("all", "Always")),
+        _b("mine.learn", "Learn more by itself", "When it is very sure that a long sentence was yours, it keeps a sample of it, eight at most. So it follows your voice through the year. You can remove them above under Learned by itself.", False),
+    ]),
     ("learn", "Learning from mistakes", [
         _b("learn.on", "Learn from failed commands", "When a command was wrong and the app found the form that works, it writes that down with the program and knows it the next time. It costs no time: the model is not asked. "
            "First it counts in this project, and everywhere once it helped in a second one. See, correct or remove it on the page Tools, under What it learned. Off: nothing new is written down, what it knows is still used.", True),

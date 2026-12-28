@@ -7,9 +7,10 @@ import { encode } from "./wav.js";
 import { Pieces, open } from "./listen.js";
 import * as aloud from "./aloud.js";
 import * as teach from "./teach.js";
+import { leftOut } from "./left_out.js";
 
 let end = null, state = "off", line = Promise.resolve(), waiting = 0, last = "", host = null, wake = "hey agent", idle = 0, beat = null, talks = false, told = 0, set = { turn: 0, far: 2, awake: 10 };
-let place = "agent", pause = 1.1, beats = 0;
+let place = "agent", pause = 1.1, beats = 0, conversation = "";
 try { place = localStorage.getItem("talkPlace") === "cursor" ? "cursor" : "agent"; } catch { /* usual */ }
 const PLACES = [["agent", "To the agent"], ["cursor", "Where my cursor is"]], SHORT = { agent: "Agent", cursor: "Cursor" }, CURSOR = "Dictating. Click into any text box and talk. \"Send it\" presses Enter, \"talk to the agent\" comes back here.";
 const TEXT = { asleep: () => `Asleep. Say "${wake}".`, awake: () => place === "cursor" ? CURSOR : "Listening. Say \"send it\" when you are done, \"go to sleep\" to end." };
@@ -66,7 +67,7 @@ async function start() {
     wake = v.wake || "hey agent"; set = { turn: v.turn, far: v.far, awake: v.awake }; told = Date.now();
     pause = Number(localStorage.getItem("voicePause")) || 1.1;
     end = await open(host.microphone(), new Pieces(heard, (l, s) => paint(l, s), pause));
-    last = "";
+    last = ""; conversation = String(Date.now());
     if (place === "cursor") watch(true);
     go("awake");
     tone(true);
@@ -95,7 +96,14 @@ function heard(samples) {
   waiting += 1;
   if (!asleep) host.tell("Writing down what you said");
   line = line.then(async () => {
-    try { const box = host.box(); if (end) await use(await api("/api/voice", { sound: encode(samples), box, last, asleep, spoken, ...(place === "cursor" ? { cursor: true, ago: (Date.now() - ended) / 1000 } : {}) }), asleep, during, box); } catch (e) { host.tell(e.message); }
+    try {
+      const box = host.box();
+      if (end) {
+        const r = await api("/api/voice", { sound: encode(samples), box, last, asleep, spoken, talk: conversation, ...(place === "cursor" ? { cursor: true, ago: (Date.now() - ended) / 1000 } : {}) });
+        leftOut(samples, r, host, (r, before) => use(r, false, false, before));
+        if (r.text || r.do || r.woke || r.place || r.said || !r.left?.length) await use(r, asleep, during, box);
+      }
+    } catch (e) { host.tell(e.message); }
     waiting -= 1;
     if (!waiting && state === "awake" && !aloud.speaking()) setTimeout(() => { if (!waiting && state === "awake") host.tell(TEXT.awake()); }, 1500);
   });

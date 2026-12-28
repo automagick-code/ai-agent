@@ -1,5 +1,6 @@
 """Orders by voice (core/said_orders.py) and what the page gets back (web/api_voice.py)."""
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
@@ -87,7 +88,7 @@ class Talk(unittest.TestCase):
 
     def test_the_route(self):
         app = App()
-        app.base = None
+        app.base = Path("nowhere")
         sound = {"sound": "", "box": "", "last": "", "spoken": "The tests pass now."}
         for raw, box, into in (("The tests pass now.", "", False), ("Please look at the other file.", "Please look at the other file", True), ("Stop.", "", False)):
             with mock.patch.object(api_voice.voice, "hear", return_value=raw):

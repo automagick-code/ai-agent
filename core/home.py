@@ -13,7 +13,7 @@ import shutil
 import time
 from pathlib import Path
 
-NAMES = ("chats.json", "chat_projects.json", "transcripts", "thinking", "stack", "undo", "trash", "memory.db*", "notes.json", "notes.broken-*", "made.json", "maps", "timers.json", "held.json", "checks", "prompts")
+NAMES = ("chats.json", "chat_projects.json", "transcripts", "thinking", "stack", "undo", "trash", "memory.db*", "notes.json", "notes.broken-*", "made.json", "maps", "timers.json", "held.json", "my_voice.json", "checks", "prompts")
 CHATS, WORK, BEFORE = "AgentChats", "AI-Projects", "AgentWork"      # BEFORE: how it was called for an hour
 _seen: dict = {}
 

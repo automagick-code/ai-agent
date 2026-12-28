@@ -211,3 +211,20 @@ Could not be tried: the real huggingface.co, a real browser reading the parents'
 - `core/activity_view.py`: the page, put back (`undo.switch` for the part of this step), files left lying about. `static/js/activity.js`, `act_line.js`: page Jobs, Activity; the box beside the chat; the red mark in a reply (`look`, `why` in the event "tool").
 - Test chats ("try...") are not written down. Tests: `tests/test_activity.py`.
 - Limits: what a program does by itself outside the watched folders is not seen ("may have done more"). Tools made by others (MCP) are one line each; what they do inside is not known.
+
+## Other voices (0.24.0, his words 12-27 08:59 and 16:31)
+He wants no lock to his voice: it should stay with the one who STARTED and not pick up the others. "Whose words count" (`mine.who`): everybody, the one who starts (usual), only my voice (taught). Without the small model everybody counts.
+- `core/ear.py`, `ear_model.py`: 3D-Speaker CAM++ zh_en advanced (Apache 2.0, looked up 12-27; 28 MB, by his click) in a process of its own, on the processor. `voice_match.py`: cuts a piece at its pauses and says which parts are whose. `my_voice.py`: the taught samples. `voice_stay.py`: the conversation: the first voice, more samples with every sure sentence, less strict while there are few (LOOSE), free for another after `mine.again` minutes of silence; the first voice has it back as soon as it speaks.
+- A conversation begins when the headphones are switched on (`talk`), with the wake words, and with each press of the microphone button. While it sleeps nothing is sifted, the wake words decide.
+- Left out = not even written down. `static/js/left_out.js`: the line under the message box with "Listen", "Take it in", "It was me" (goes on with that voice).
+- "Cleaning of the sound" is the browser's: echo, hiss, volume.
+Measured 12-27 with 40 actors of CREMA-D (one room and microphone, moods acted, only ONE or two sentences known at the start; "television" = simulated from across the room), 5 = usual strictness:
+| | 5 | 3 |
+|---|---|---|
+| his sentences left out by mistake | 3.2 % (1.5 % in part) | 0.8 % |
+| other people in the same room let in | 9.7 % | 21.7 % |
+| television let in | 4.2 % | 12.8 % |
+| his sentence and the television in one piece: his wholly kept / television wholly gone | 85 % / 88 % | 93 % / 71 % |
+Only my voice, with the six taught lines, 24 other actors, limits tuned on the same people: himself left out 0.7 % (3.5 % far away), others let in 17.7 % same room, 8.3 % television, 1.2 % real recordings of neighbors.
+Time on two processors: 2 seconds of speech 31 ms, 10 seconds 138 ms; 86 MB of memory while it is used.
+Not tried: Windows, his voice, a real television. Both speaking in the same moment can not be taken apart.
