@@ -244,3 +244,5 @@ Kept window (`core/dictate_pin.py`, his wish 19:12): "stay here" / Pin; `there()
 - Words while he talks: `listen.js` part(), `web/voice_live.py`, `core/live_text.py`: what two answers in a row agree on, the last two words held back; at the pause `dictate.put` makes it right. Not with a kept window or "Paste". Option `voice.live`.
 - One voice button: `static/js/audio_menu.js`; modes by voice: `said_orders.MODE`, `PIN_TO`.
 - `core/word_everywhere.py`: change_where with `everywhere` and `but`; `which` takes file names. read_file want "9" = line 9.
+
+0.27.0, a connection of his own kind (`core/reach/way_flow.py`): the model follows his reading flow and answers with a JSON list {from, time, text}; plain code decides what is new (`marks`), who counts (paired by the code, sender as shown) and whether the secret word is there. The sending flow gets the text between two lines and has to end with SENT. Answers go out when the model is free; questions with yes and no and files do not go this way. Runs through `api_timers._work`: what needs his yes is not done. Tests with a pretend model: `tests/test_phone_flow.py`. Real web mail: only he can try.

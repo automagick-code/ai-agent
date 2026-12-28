@@ -281,3 +281,43 @@ class Same(unittest.TestCase):
         self.assertTrue(same_text.pattern("f( 'a',b )").search('f("a", b)'))
         self.assertIsNone(same_text.pattern("return x").search("returnx"))
         self.assertIsNone(same_text.pattern("10").search("100"))
+
+
+class Everywhere(Change):
+    """A word goes out of the whole project (test "school", 12-27 20:27)."""
+
+    def clients(self):
+        self.put("clients.py", "CLIENT = 'client'\n\n\ndef find_client(rows, id):\n    \"\"\"The client with this id.\"\"\"\n    return [c for c in rows if c['client'] == id]\n")
+        self.put("bank.py", "def line(client):\n    return {'client_id': client['id']}\n")
+        self.put("send.py", "import bank\n\n\nclient_id = 1\nclients = []\nprint('Client', client_id)\n")
+        self.put("data.json", '{"clients": [{"client": 1}]}\n')
+
+    def test_everywhere(self):
+        self.clients()
+        said = self.go(what="client", new="member", everywhere=True, but="bank.py, client_id")
+        self.assertEqual(self.text("clients.py"), "MEMBER = 'member'\n\n\ndef find_member(rows, id):\n    \"\"\"The member with this id.\"\"\"\n    return [c for c in rows if c['member'] == id]\n")
+        self.assertEqual(self.text("bank.py"), "def line(client):\n    return {'client_id': client['id']}\n")
+        self.assertEqual(self.text("send.py"), "import bank\n\n\nclient_id = 1\nmembers = []\nprint('Member', client_id)\n")
+        self.assertEqual(self.text("data.json"), '{"members": [{"member": 1}]}\n')
+        for part in ("9 places changed in 3 files", "find_client -> find_member", "bank.py (3)", "client_id (2)", "rename clients.py to members.py"):
+            self.assertIn(part, said)
+        self.assertEqual(sorted(said.files), ["clients.py", "data.json", "send.py"])
+
+    def test_only_counts(self):
+        self.clients()
+        said = self.go(what="client", everywhere=True)
+        self.assertIn("client_id (3)", said)
+        self.assertIn("Nothing was changed", said)
+        self.assertIn("def find_client", self.text("clients.py"))
+
+    def test_whole_files_in_which(self):
+        self.clients()
+        said = self.go(what="client", new="member", which="bank.py")
+        self.assertIn("member['id']", self.text("bank.py"))
+        self.assertIn("everywhere true", said)
+        self.assertIn("'client'", self.text("clients.py"))
+        self.assertIn("does not stand in main.py", self.go(what="client", new="member", which="main.py, clients.py"))
+
+    def test_two_names_become_one(self):
+        self.put("a.py", "client = 1\nmember = 2\n")
+        self.assertIn("Mind: in a.py there was member already", self.go(what="client", new="member", everywhere=True))

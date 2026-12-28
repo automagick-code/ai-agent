@@ -209,7 +209,7 @@ GROUPS = [
         _b("backup.projects", "Projects too", "Can be large: see the size above.", False),
     ]),
     ("phone", "How they behave", [
-        _n("phone.minutes", "Look for mail every", "It works with a mail server (IMAP for reading, SMTP for sending), not with a web page. While a question waits for your answer it looks every half minute.", 5, 1, 240, "minutes"),
+        _n("phone.minutes", "Look for messages every", "E-mail works with a mail server (IMAP for reading, SMTP for sending), not with a web page. While a question waits for your answer it looks every half minute.", 5, 1, 240, "minutes"),
         _n("phone.wait", "Waits for your yes", "When it asks you something on the phone. After that it goes on without it, and the question goes into the queue on the page Permissions, Unanswered questions.", 30, 1, 1440, "minutes"),
         _n("phone.progress", "Sign of life every", "During long work you began from the phone: one line, what it is doing. 0 = never. For one job alone, write it into its job flow.", 0, 0, 240, "minutes"),
         _n("phone.late", "Counts as old after", "Telegram and your mailbox keep what you write while the PC is off or asleep. What is older than this when the PC wakes is an old message.", 60, 5, 1440, "minutes"),

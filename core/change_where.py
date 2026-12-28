@@ -20,8 +20,8 @@ SPEC = {"type": "function", "function": {"name": NAME, "description": "Finds and
             "old": {"type": "string", "description": "The text that stands there now and shall go. Leave it out to rename what, or to replace a whole function."},
             "new": {"type": "string", "description": "What shall stand there instead: a text, a new name, or a whole new function. \"\" with old = delete old."},
             "which": {"type": "string", "description": "Nothing = there must be only one such place. \"all\" = every place. Or the places you mean: \"shop.py:12, main.py:3\". Or whole files: \"shop.py, main.py\"."},
-            "everywhere": {"type": "boolean", "description": "true = the word what goes out of the whole project and new takes its place: also inside longer names (find_client, Clients), in texts, comments and data, with the same capitals. One call for all files."},
-            "but": {"type": "string", "description": "What must stay as it is: files, folders or longer words. \"bank.py, docs/bank.md, client_id\"."},
+            "everywhere": {"type": "boolean", "description": "true = the word what goes out of the whole project and new takes its place: also inside longer names (find_client, Clients), in texts, comments and data, with the same capitals. One call for all files; the answer counts what was changed, and one undo takes all of it back. Without new it only counts which words there are."},
+            "but": {"type": "string", "description": "What must stay as it is: files, folders or whole words. \"bank.py, docs/bank.md, client_id\": here client_id stays and next_client_id changes."},
             "why": {"type": "string", "description": "Only after the app said think twice."}}}}}
 MOST, LINES = 6000, 40                                # characters of an answer; lines shown of one place
 WORD = re.compile(r"[A-Za-z_$][\w$]*")
@@ -103,13 +103,16 @@ class Look:
         self._choose()
 
     def _everywhere(self) -> None:
-        if self.old is not None or not WORD.fullmatch(self.what) or not WORD.fullmatch((self.new or "").strip()):
+        self.words, only = {}, self.new is None      # only: nothing is changed, it counts
+        if self.old is not None or not WORD.fullmatch(self.what) or not only and not WORD.fullmatch(self.new.strip()):
             raise ValueError("everywhere needs one word in what, one word in new, and no old.")
-        self.words = {}
         for p, (text, _) in self.texts.items():
-            spots = word_everywhere.places(text, self.what, self.new.strip(), self.stay)
+            spots = word_everywhere.places(text, self.what, self.what if only else self.new.strip(), self.stay)
             if spots:
                 self.words[p] = word_everywhere.forms(text, spots)
+                if only:
+                    self.places += [Place(p, a, b, FITS) for a, b, _put in spots]
+                    continue
                 self.places += [Place(p, a, b, CHANGE, put) for a, b, put in spots]
                 twice = word_everywhere.clash(text, self.words[p])
                 if twice:
@@ -417,6 +420,13 @@ class Look:
         return "\n".join(out)
 
     def _said_everywhere(self) -> Said:
+        if self.new is None:
+            total: dict[str, int] = {}
+            for got in self.words.values():
+                for (one, _same), n in got.items():
+                    total[one] = total.get(one, 0) + n
+            return Said(f"\"{self.what}\" stands {sum(total.values())} times in {len(self.words)} files: " + ", ".join(f"{self.name(p)} ({sum(v.values())})" for p, v in list(self.words.items())[:40])
+                        + ".\nWords: " + ", ".join(f"{w} ({n})" for w, n in sorted(total.items(), key=lambda x: -x[1])[:80]) + ".\nNothing was changed. Say in new what it shall be, and in but what must stay.")
         done = self.paths()
         failed = list(dict.fromkeys(f"{self.name(x.path)}: {x.why}" for x in self.places if x.state == FAILED))
         stays = {self.name(p): n for p, t in self.spared.items() if (n := t.lower().count(self.what.lower()))}

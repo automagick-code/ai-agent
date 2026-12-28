@@ -64,7 +64,7 @@ TRIES = 4                                             # so often one thing may f
 GIVEN_UP = ("Step {at} was tried {n} times in all, each try is listed under it, and none worked. The app gives it up: no other way for it now. Say what becomes of the rest: drop only the steps that can not be done without it, everything else goes on. "
             "Can he decide something that would help (another program, leaving it out, doing one thing by hand)? Then a card choose for him in its place (instead), with what he can choose from.")
 LAST = "Every step of the plan is done. Before he is told so: go through what he asked for, one by one, also what he said later. Is something of it not there in the results? Then add what is missing. Is all of it there: no changes, and in \"means\" what he has now."
-TURN = ("Step {at} is about to begin, nothing of it is done yet. Look only at its size. One worker does it in one go, in at most an hour or two. Does it fit: no changes. Is it far more, with many parts or hundreds of functions or files: cut it now. "
+TURN = ("Step {at} is about to begin, nothing of it is done yet. Look only at its size. One worker does it in one go, in at most an hour or two. Does it fit: no changes. A word or name that changes in the whole project is ONE call of a tool, however many files: it fits. Is it far more, with many parts or hundreds of functions or files: cut it now. "
         "instead at {at} with the first part, and a new_goal for each other part in the order in which they need each other, the comparison of the whole last.")
 SIGN = {"done": "done", "not done": "NOT DONE", "open": "<== HERE", "dropped": "not needed"}
 

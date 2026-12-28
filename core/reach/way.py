@@ -68,7 +68,7 @@ class Way:
 def every() -> dict[str, type]:
     """id -> class, the files way_*.py in this folder."""
     out = {}
-    for m in sorted(pkgutil.iter_modules([str(__file__).replace("\\", "/").rsplit("/", 1)[0]]), key=lambda m: m.name != "way_telegram"):
+    for m in sorted(pkgutil.iter_modules([str(__file__).replace("\\", "/").rsplit("/", 1)[0]]), key=lambda m: ("way_telegram", "way_mail").index(m.name) if m.name in ("way_telegram", "way_mail") else 9):
         if m.name.startswith("way_"):
             cls = importlib.import_module(f"{__package__}.{m.name}").Way
             out[cls.id] = cls

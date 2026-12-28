@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import threading
 
-from .. import awake, which_copy
+from .. import awake, flows, which_copy
 from . import kept, live, outbox, own, way
 from .line import Line
 
@@ -12,8 +12,9 @@ log = logging.getLogger("reach")
 
 
 class Desk:
-    def __init__(self, app, run, ready) -> None:
-        self.app, self.run, self.ready, self.lines = app, run, ready, {}
+    def __init__(self, app, run, ready, flow=None) -> None:
+        """flow(chat, message) -> text: a small job of the model by itself, for connections made of job flows (way_flow.py)."""
+        self.app, self.run, self.ready, self.flow, self.lines = app, run, ready, flow, {}
         self._lock, self._pump, self._up = threading.RLock(), None, False
 
     @property
@@ -25,6 +26,7 @@ class Desk:
         conf = {**kept.conf(base, id_), "most": int(kept.opt(base, id_)("phone.file_mb")) * 1_000_000}
         cls = self.ways[id_]
         w = cls(base, conf, lambda field: kept.secret(base, id_, field), kept.State(base, id_))
+        w.work = self.flow
         w.id, w.title = id_, own.name(base, id_, cls)      # there can be two of a kind
         return w
 
@@ -90,4 +92,4 @@ class Desk:
                         "code": code["code"] if code else "", "ends": code["ends"] if code else 0,
                         "fields": [{**f, "secret": bool(f.get("secret")), "set": kept.there(base, id_, f["id"])} if f.get("secret") else {**f, "secret": False, "value": str(conf.get(f["id"]) or "")} for f in cls.fields], **own.view(base, id_, cls.id)})
         return {"ways": out, "workshop": which_copy.workshop(base), "first": outbox.usual(base), "note": kept.config(base).load()["note"] is True, "kinds": [{"id": k, "title": c.title, "about": c.about} for k, c in way.every().items()],
-                "starts": [{"id": k, "title": t, "help": x} for k, (t, x, _v) in own.START.items()], "strangers": kept.state(base).load()["strangers"][:20], "waiting": outbox.waiting(base)}
+                "starts": [{"id": k, "title": t, "help": x} for k, (t, x, _v) in own.START.items()], "strangers": kept.state(base).load()["strangers"][:20], "waiting": outbox.waiting(base), "flows": [f["name"] for f in flows.listing(base) if f["own"]]}

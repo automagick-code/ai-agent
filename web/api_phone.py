@@ -4,7 +4,8 @@ from __future__ import annotations
 import logging
 import time
 
-from core.reach import desk, kept, own
+from core import timers
+from core.reach import desk, kept, own, way
 
 _desk: list = []
 
@@ -17,6 +18,16 @@ def run(app):
         except Exception:                             # its fixed address is taken: then straight to the model
             port = app.server.status().get("port")
         return api_agent.run(app, port, messages, None, chat)
+    return work
+
+
+def flow(app):
+    """A job flow of his by itself, for a connection of his own kind (core/reach/way_flow.py). What needs his yes is not done."""
+    def work(name: str, message: str) -> str:
+        from . import api_bench, api_timers
+        if app.server.status().get("state") != "ready" or api_bench._state["running"]:
+            raise way.Later("It waits until a model is free.", 60)
+        return api_timers._work(app)(f"{timers.MARK}{name}-{int(time.time())}", message)
     return work
 
 
@@ -46,7 +57,7 @@ def ready(app):
 
 def of(app) -> desk.Desk:
     if not _desk or _desk[0].app is not app:
-        _desk[:] = [desk.Desk(app, run(app), ready(app))]
+        _desk[:] = [desk.Desk(app, run(app), ready(app), flow(app))]
     return _desk[0]
 
 
@@ -108,8 +119,8 @@ def post(app, req):
                 kept.put_secret(app.base, id_, name, text)
             else:
                 kept.configure(app.base, id_, **{name: str(text or "").strip()[:200]})
-        if {"token", "mine", "address"} & set(b["set"]):      # another bot or mailbox: who was trusted there is not trusted here
-            keep.put(user=None, name="", code=None, offset=0, valid=None, last=0, server="")
+        if {"token", "mine", "address", "read"} & set(b["set"]):      # another bot or mailbox: who was trusted there is not trusted here
+            keep.put(user=None, name="", code=None, offset=0, valid=None, last=0, server="", marks=None)
         d.sync(again=id_)
     if "on" in b:
         d.on(id_, b["on"] is True)

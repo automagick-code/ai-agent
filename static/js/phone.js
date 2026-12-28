@@ -47,7 +47,7 @@ async function keepTyped(w, send, quiet = false) {
 
 function one(w, send) {
   const box = (f) => row(f.label, f.help, h("span", { class: "answer-wrap" },
-    h("input", { type: f.secret ? "password" : "text", autocomplete: "off", spellcheck: "false", "aria-label": `${w.title}: ${f.label}`, placeholder: f.secret && f.set ? "Kept, locked by Windows" : f.hint, value: typed[key(w, f)] ?? f.value ?? "", style: "width:230px", disabled: d.workshop,
+    f.kind === "flow" ? h("select", { "aria-label": `${w.title}: ${f.label}`, disabled: d.workshop, onchange: (e) => send({ way: w.id, set: { [f.id]: e.target.value } }) }, h("option", { value: "" }, d.flows.length ? "Choose\u2026" : "None yet: Jobs, Job flows"), d.flows.map((n) => h("option", { value: n, selected: n === f.value }, n))) : h("input", { type: f.secret ? "password" : "text", autocomplete: "off", spellcheck: "false", "aria-label": `${w.title}: ${f.label}`, placeholder: f.secret && f.set ? "Kept, locked by Windows" : f.hint, value: typed[key(w, f)] ?? f.value ?? "", style: "width:230px", disabled: d.workshop,
       oninput: (e) => { typed[key(w, f)] = e.target.value; }, onchange: () => keepTyped(w, send, true) }),
     f.secret && f.set ? button("Remove", async () => await ask(`Remove this: ${f.label}?`) && send({ way: w.id, set: { [f.id]: "" } })) : ""));
   const code = w.code && !w.paired ? h("div", { class: "pad-y" }, w.pairing, " ", h("code", { class: "secret", style: "font-size:1.5em; letter-spacing:.12em" }, w.code),

@@ -90,7 +90,7 @@ def start(base, id_: str, which: str) -> None:
 
 def view(base, id_: str, kind: str) -> dict:
     opt = kept.opt(base, id_)
-    groups = [{"id": g, "title": title, "items": [dict(s, value=opt(s["id"])) for s in items if s["id"] != "phone.minutes" or kind == "mail"]} for g, title, items in options.GROUPS if g in GROUPS]
+    groups = [{"id": g, "title": title, "items": [dict(s, value=opt(s["id"])) for s in items if s["id"] != "phone.minutes" or kind in ("mail", "flow")]} for g, title, items in options.GROUPS if g in GROUPS]
     return {"groups": groups, "start": next((k for k, (_t, _h, v) in START.items() if all(opt(i) == x for i, x in v.items())), "")}
 
 
