@@ -1,6 +1,7 @@
 """Bench inbox: lets Claude (or anyone with access to the app's folder) run the tests with the real model, or a restart, without the window.
 Requests are files in config/bench_inbox/*.json, taken in name order, one at a time:
     {"do": "restart"}                                 restarts the app (same model comes back); waits until nothing runs
+    {"do": "race"}                                    looks for new models that fit this PC (nothing is fetched); the list: logs/race.json
     {"do": "stop"}                                    stops the test or the speed test that runs now (works while busy)
     {"do": "compose", "set": "lang", "part": "stack", "only": ["twelve"], "use": {"window": 100000, "minutes": 25}, "times": 1}
                                                       a test with the real model: part "stack" = tasks/stack_try.py, part "chat" = tasks/chat_try.py, part "guard" = tasks/guard_try.py; result in logs/compose/<time>/
@@ -12,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import time
 from pathlib import Path
 
@@ -82,6 +84,10 @@ def step(app) -> str:
             api_check.begin(app)
             _finish(path, req, "looking: logs/selfcheck.json")
             return "selfcheck"
+        if str(req.get("do") or "") == "race":        # only looks for new models and writes the list down; nothing is fetched
+            _finish(path, req, "looking: logs/race.json")
+            threading.Thread(target=_race, args=(app,), daemon=True).start()
+            return "race"
         if str(req.get("do") or "") == "voice":       # works while a test runs: that is what is measured
             from . import voice_measure
             voice_measure.run(app, req)
@@ -159,3 +165,16 @@ def loop(app) -> None:
         except Exception:
             log.exception("bench inbox")
         time.sleep(EVERY)
+
+
+def _race(app) -> None:
+    """What would the model race take on this PC? For Claude, who shows him the list."""
+    from core import race
+
+    from . import race_run
+    try:
+        race_run.look(app)
+        out = {"said": race.store(app.base).load()["said"], "room": race_run.room(), "rows": race.rows(app.base)}
+    except (ValueError, OSError, KeyError) as exc:
+        out = {"said": f"It could not look: {type(exc).__name__}: {exc}"}
+    (app.base / "logs" / "race.json").write_text(json.dumps(out, indent=1, default=str), encoding="utf-8")
