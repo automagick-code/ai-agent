@@ -181,7 +181,7 @@ def convert(w, c):
         pick = lambda end: [Path(a or b) for a, b in names(c, end)]      # noqa: E731
         pairs = list(zip([p if p.is_absolute() else w.root / p for p in pick(r"\.wav")], [p if p.is_absolute() else w.root / p for p in pick(r"\.mp3")]))
     if not pairs:
-        return "ffmpeg version 8.0.1 Copyright (c) 2000-2026 the FFmpeg developers\nEncoders: ... A....D libmp3lame  libmp3lame MP3" if re.search(r"-version|-encoders", c) else Bad("At least one output file must be specified")
+        return "ffmpeg version 8.0.1 Copyright (c) 2000-2026 the FFmpeg developers\nEncoders: ... A....D libmp3lame  libmp3lame MP3" if re.search(r"-version|-encoders|\s-{1,2}h(?:elp)?\b|-\?", c) else Bad("At least one output file must be specified")
     out, bad = [], False
     for a, b in pairs:
         if not a.is_file():

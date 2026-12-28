@@ -282,6 +282,9 @@ class Stack:
             return self.trouble(node, f"You say it can not be done: {result}", result)
         if found == YES and node.get("pick") and not node["said"]:
             return "error: the user picks here. Write him the options with your recommendation and ask which one, without calling a tool. Close the step when he has answered."
+        if found == YES and node.get("makes") and not node.get("changed") and not node.get("told_empty"):
+            node["told_empty"] = True                 # said once: what it calls done stands
+            return "error: nothing was written in this step yet, and the change itself belongs to it: a plan or a look is not the change, and the next step runs it. Make it now. Is everything of it in the files already, from an earlier step: step_finished once more, and name the files."
         if found == YES and self.check:
             try:
                 node["asked"] = "\n".join([node["what"], *node["said"], str(node.get("source") or ""), *(self.lists if node["parent"] is None else [])])      # his words, only for the check
@@ -622,6 +625,9 @@ class Stack:
             self.here["log"] += [cut(r, 900) for r in self.rec.rows[before:]]
             self.here["log"] = self.here["log"][-400:]
             self.here["quiet"] = 0 if call.get("name") in ("edit_file", "write_file", "delete", "change_where") else self.here.get("quiet", 0) + 1
+            if self.here["quiet"] == 0 and not str(got).startswith("error"):
+                for up in self.path(self.here):       # a step that has to make something: was anything written in it?
+                    up["changed"] = True
         self.write(f"call-{self.rec.calls}.txt", self.rec.kept.get(self.rec.calls, got))
         if self.keep:
             self.rec.kept.clear()

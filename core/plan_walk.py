@@ -122,12 +122,15 @@ class Walk:
         """How the steps stand now, into the plan."""
         for g in self.plan["goals"]:
             for c in g.get("cards") or []:
-                node = self.s.get(c["node"])
+                node = self.s.get(c.get("node"))
+                if not node:                          # its step is gone (test "score", 12-27: the whole job broke here)
+                    c["state"] = c.get("state") or "dropped"
+                    continue
                 c["state"] = BACK.get(node["state"], "")
                 if node["result"]:
                     c["result"] = node["result"]
-            up = self.s.get(g["node"])
-            if g.get("cards") and g.get("state") != "dropped":
+            up = self.s.get(g.get("node"))
+            if up and g.get("cards") and g.get("state") != "dropped":
                 g["state"] = "done" if up["state"] in (st.DONE, st.MISSED, st.SKIPPED) else ""
                 g["result"] = up["result"]
 
@@ -159,7 +162,7 @@ class Walk:
         began = time.monotonic()
         try:
             said = self.ask(change.system(self.known), text, change.shape())
-            new, wrong = change.put_in(self.plan, said)
+            new, wrong = change.put_in(self.plan, said, size)
         except (OSError, ValueError, KeyError, TypeError) as exc:      # no plan is worth stopping the work
             self.s.event(f"PLANNER: no answer ({type(exc).__name__}: {exc})")
             return None
@@ -185,7 +188,7 @@ class Walk:
             self.tell(f"Step {at[0]} is finished{'' if node['state'] == st.DONE else ', it was not needed'}. Result: {node['result']}{also}")
 
     def waiting_cards(self) -> bool:
-        return any(self.s.get(c["node"])["state"] in (st.WAITING, st.OPEN) for g in self.plan["goals"] for c in g.get("cards") or [] if c.get("node"))
+        return any((self.s.get(c["node"]) or {}).get("state") in (st.WAITING, st.OPEN) for g in self.plan["goals"] for c in g.get("cards") or [] if c.get("node"))
 
     def last(self, node: dict) -> bool:
         """Would the plan give this step up now?"""
@@ -289,7 +292,7 @@ class Walk:
         return any(n.get("set") == name for n in self.s.nodes if self.s.path(n)[0]["id"] == self.top)
 
     def put_parts(self, node: dict, words: list) -> dict | None:
-        made = [self.s.add(node["id"], w, "app", part=True, asks=n == 0 and words[0].startswith("Is ")) for n, w in enumerate(words)]
+        made = [self.s.add(node["id"], w, "app", part=True, asks=n == 0 and words[0].startswith("Is "), makes=w.startswith(plan_parts.MAKE)) for n, w in enumerate(words)]
         if made:
             node["parted"], node["set"] = True, plan_parts.name(node.get("card") or "")
             self.s.event(f"THE APP put {len(made)} small steps under {self.s.number(node)}")

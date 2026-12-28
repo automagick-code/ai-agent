@@ -1,6 +1,7 @@
 {
- "version": "0.24.2",
+ "version": "0.24.3",
  "news": [
+  "Your model gets confused less on big jobs: a big step is cut into parts only once, the first small step says clearly \"make the change\", and Python it writes in the wrong place of a call runs all the same. A job no longer breaks off when a step of the plan is gone.",
   "Dictating is about four times as quick: the listening model stays loaded. \"Period\" or \"open parentheses\" as the first word after a pause works, and so does a pair with a pause in the middle.",
   "Dictating: \"delete all that\", \"backspace the entire line\", \"delete everything in the box\" and \"undo\" work now, also in the same breath as text. \"Period\", \"comma\", \"quote\" work with a pause around them. Words no longer stick together after a click.",
   "Other voices (Chat, Voice): it stays with the voice that started talking, and leaves out other people and the television. Nothing to teach. Needs a small model: press \"Get it\" there. What was left out can be taken in with a click. \"Cleaning of the sound\" is the setting for hiss and echo.",

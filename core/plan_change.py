@@ -108,8 +108,8 @@ def find(plan: dict, at: str):
     return g, cards[int(card) - 1]
 
 
-def put_in(plan: dict, said: dict) -> tuple[dict, list[str]]:
-    """(the new plan, what could not be put in, in words for the model). All numbers mean the plan BEFORE the changes. Done work is never thrown away."""
+def put_in(plan: dict, said: dict, cut: bool = False) -> tuple[dict, list[str]]:
+    """(the new plan, what could not be put in, in words for the model). All numbers mean the plan BEFORE the changes. Done work is never thrown away. cut: these are the parts of a step that was too big: they are not asked for their size once more."""
     new, wrong, todo = copy.deepcopy(plan), [], []
     for c in said.get("changes") or []:
         try:
@@ -136,9 +136,20 @@ def put_in(plan: dict, said: dict) -> tuple[dict, list[str]]:
         """Three times it was put in and given up or dropped: the same card once more brings nothing (test "bikes" 12-27: one question eight times, for a file that was not there)."""
         a = alike.parts(x.get("title"))
         return sum(1 for b in ended if a[1] == b[1] and alike.overlap(a[0], b[0]) >= .7) >= 3
+    going = {id(card) for c, _, card in todo if c["do"] in ("instead", "drop") and card is not None}
+    ahead = [alike.parts(x.get("title")) for g in new["goals"] if g.get("state") != "dropped" for x in g.get("cards") or [] if not x.get("state") and id(x) not in going and x["card"] != "use"]
+
+    def twice(x: dict) -> bool:
+        """The same card is still to come, or came with this very answer (test "school" 12-27: one step cut into four parts, and each part once more as a goal of its own; then every one of them was cut again, ten rounds, four minutes)."""
+        a = alike.parts(x.get("title"))
+        if x["card"] == "use" or len(a[0]) < 3:
+            return False
+        there = any(a[1] == b[1] and alike.overlap(a[0], b[0]) >= .9 for b in ahead)
+        ahead.append(a)
+        return there
     for c, g, card in todo:
-        do, fresh = c["do"], [{**x, "know": [c["why"]]} for x in c.get("cards") or [] if not worn(x)]
-        if do in ("new_goal", "fill") and not fresh:
+        do, fresh = c["do"], [{**x, "know": [c["why"]], **({"sized": "cut"} if cut else {})} for x in c.get("cards") or [] if not worn(x) and not twice(x)]
+        if do in ("new_goal", "fill") and not fresh or do == "instead" and c.get("cards") and not fresh and cut:
             continue
         if do == "again" and c["at"] in replaced:
             continue                                  # there are new cards in its place already

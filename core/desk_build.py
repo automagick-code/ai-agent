@@ -285,7 +285,7 @@ def program(root: Path, target: str, args: list, windows: bool = WINDOWS) -> Bui
     else:
         hit = nearest(target, root, have)
         if not hit:
-            raise ValueError(f"There is no file {target} in the project. There are: " + ", ".join(have[:30]))
+            raise ValueError(f"There is no file {target}: you have not written it, or it was taken away. Write it first (write_file), or run the lines without a file: what \"python file\", target \"-c\", args: [the code]. In the project are: " + ", ".join(have[:30]))
         if len(hit) > 1:
             raise ValueError(f"Which {target}? " + ", ".join(hit[:12]))
         name, path = hit[0], root / hit[0]
@@ -308,6 +308,30 @@ def program(root: Path, target: str, args: list, windows: bool = WINDOWS) -> Bui
     else:
         parts = [name if Path(name).is_absolute() else f"./{name}", *args]
     return Built(line(parts, windows), cwd, parts, more)
+
+
+def typed_code(args: dict, root) -> str:
+    """The Python lines of a call that has no file: in "typed", in "args", or a whole python -c "..." as target. "" = it is a usual call (12-27: 14 of 23 calls that ran nothing were of these)."""
+    what, target = str(args.get("what") or "").strip().lower(), str(args.get("target") or "").strip()
+    if what not in ("python", "python file", "python command", "python code", "code", "file", "script", "command"):
+        return ""
+    if code := compiles(target):
+        return code if what != "command" else ""
+    there = target and target != "-c" and not (Path(root) / target).is_dir() and nearest(target, root)
+    if there or what == "command" and target:
+        return ""
+    for given in (args.get("typed"), args.get("args")):
+        lines = [str(x) for x in given] if isinstance(given, list) else [str(given)] if given else []
+        lines = lines[1:] if lines[:1] == ["-c"] else lines
+        code = "\n".join(lines).strip()
+        if not re.search(r"\bimport \w|\bprint\(|^\w+ ?= ?\S|^for |^with |^from \w", code, re.M):
+            continue
+        try:
+            compile(code, "x", "exec")
+            return code
+        except (SyntaxError, ValueError):
+            continue
+    return ""
 
 
 def relative(path: Path) -> bool:

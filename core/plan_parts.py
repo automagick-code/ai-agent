@@ -32,6 +32,10 @@ AGAIN = {"many": "Many files again: try it with ONE, then all, then count.", "ge
          "workflow": "The way was worked out in this job already: only what is new goes into workflows/, no second file for the same thing."}
 
 
+# "Look what is there already, then make or change it" was read as "only look": closed as "planned the rename", and at "now run it" nothing was there to run. The longest confusion of 12-27 (test "school": 3,800 tokens, five times)
+MAKE = "MAKE THE WHOLE CHANGE now, not only a plan for it:"
+
+
 def name(kind: str) -> str:
     """Which set a kind of step gets."""
     return "many" if kind in ("run", "other") else kind
@@ -69,5 +73,5 @@ def parts(kind: str, words: str, his: str = "") -> list[str]:
                 "Write it down in workflows/NAME.md: what it is for, what it needs, the exact commands with blanks, what to do when it fails.",
                 "Follow what is written there on ANOTHER small case, word by word. Mend in the file what did not fit."]
     if kind == "coding" and PROGRAM.search(words) and not LOOKS.search(words):
-        return ["Look what is there already, then make or change it.", "Run it like he would, on a small real example, and see that it does what was asked."]
+        return [MAKE + " " + re.split(r"\s(?:what|where|right[ _]when):", words)[0].strip().rstrip(".")[:160] + ". Look at what is there first, then write it.", "Run it like he would, on a small real example, and see that it does what was asked."]
     return []

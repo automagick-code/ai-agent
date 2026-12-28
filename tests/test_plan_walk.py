@@ -84,7 +84,7 @@ class Walk(unittest.TestCase):
         self.done("1.1")
         s.say("B")
         self.assertIn("part one", self.done("1.2"))
-        self.assertEqual(sum("about to begin" in h for h in self.heard), 2)      # the giant, and the first part once
+        self.assertEqual(sum("about to begin" in h for h in self.heard), 1)      # the giant; its parts are not cut once more (12-27)
         self.assertIn("part two", self.done(s.number(s.here)))
 
     def test_his_wish_in_the_middle_and_a_planner_that_is_silent(self):

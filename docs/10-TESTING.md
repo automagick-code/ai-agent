@@ -99,3 +99,14 @@ Without conf_side_question, whose third round was broken off (8 of 8 before and 
 | Words of doubt | 131 (170, 168, 56) | 57 (46, 25, 99) |
 Clear only for "the file is not there" (4, 4, 2 of 7 before; 5, 5, 7 after). The third round after was no better than before: the song 2 of 6, the signs 5 of 7. So: a help, not a cure.
 Still open: the planner makes up numbers and passes them on as "Known already"; it finds files of older tests in the playground; "You stopped, but the work goes on" after it rightly waits; the pretend `ffmpeg -h` answers with a fault (the test's mistake).
+
+## Review of 12-27, 18:20 to 19:10: runs 2026-12-27_1034 to _1817 (last run read: 2026-12-27_181755)
+Many runs of the afternoon were broken off by shipping new versions and by his copy reloading (10054, "stopped", "parked"): do not count them. What was OUR fault:
+1. The small steps of the app: "Look what is there already, then make or change it." was read as "only look". The worker closed it with "Planned the rename", and at "Run it like he would" nothing was there to run. Test school, 5 of the 10 longest doubts of the day (up to 3,800 tokens each). Now "MAKE THE WHOLE CHANGE now, not only a plan for it: ...", and closing it with nothing written is sent back once (`plan_parts.MAKE`, `stack.finished`).
+2. The question "is this step too big?" was asked for the PARTS too, and each part came twice (as cards and as goals of their own): ten rounds, about four minutes, "has been tried many times without finishing" though nothing had been tried. Now parts are not asked again, and the same card is not put in twice (`plan_change.put_in`, cut, twice).
+3. 23 calls of `run` that ran nothing: 14 had the Python itself in typed or args, or the name of a file never written. The app now runs the lines (`desk_build.typed_code`) and says how (target "-c").
+4. Test score broke with "NoneType is not subscriptable": a card whose step was gone (`plan_walk.read`).
+5. The pretend ffmpeg answered `-h` with a fault (test fault, mended in tasks/fake_pc.py).
+Not ours: real gaps in what he asks (a file that is not there, "EUR" in the list but not at euros). There it thinks long and then asks or decides, which is right.
+Planner against no planner, only runs that were not broken off (few, so only a hint): office 12 of 12 in 10.3 min with, 4.0 without; twelve 13 of 14 in 21.7 min with, 12 of 14 in 14.4 without. For small jobs the planner costs time and brings nothing; look at this next with more runs.
+Before (school, planner, 17:49): 10 of 12, 24.3 min, 96 turns, 145 calls.
