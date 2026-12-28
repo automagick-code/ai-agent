@@ -77,6 +77,11 @@ def step(app) -> str:
             keep_testing.switch(app, False)
             _finish(path, req, "keep testing: off")
             return "keep"
+        if str(req.get("do") or "") == "selfcheck":
+            from . import api_check
+            api_check.begin(app)
+            _finish(path, req, "looking: logs/selfcheck.json")
+            return "selfcheck"
         if str(req.get("do") or "") == "voice":       # works while a test runs: that is what is measured
             from . import voice_measure
             voice_measure.run(app, req)

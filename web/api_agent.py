@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, browse, cards, chat, chat_folder, checks, contacts, context_budget, flows, guard, hands, home, lastsent, learn_program, lessons, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack_chat, steer, switcher, tool_words,
+from core import (agent_loop, agent_tools, appdb, approvals, asked, browse, cards, chat, chat_folder, checks, contacts, context_budget, flows, guard, hands, home, lastsent, learn_program, lessons, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack, stack_chat, steer, switcher, tool_words,
                   thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun

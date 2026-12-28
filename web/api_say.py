@@ -27,7 +27,7 @@ def say_post(app, req):
         return say_get(app, req)
     if b.get("get"):
         id_ = str(b["get"])
-        voice_page._begin(lambda: say.install(app.base, id_, lambda t: _state.update(text=t), lambda: voice_page._state["stop"]))
+        voice_page._begin(lambda: say.install(app.base, id_, lambda t: voice_page._state.update(text=t), lambda: voice_page._state["stop"]))
         return say_get(app, req)
     return {"wav": say.speak(app.base, str(b.get("voice") or ""), int(b.get("speaker") or 0), str(b.get("text") or ""), float(b.get("speed") or 1))}
 
