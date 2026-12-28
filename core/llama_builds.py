@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -36,12 +37,21 @@ def exe_in(folder: Path) -> Path | None:
     return next((p for n in ("llama-server.exe", "llama-server") for p in [*folder.glob(n), *folder.glob("*/" + n), *folder.glob("*/*/" + n)]), None)
 
 
+def hidden(base) -> list[str]:
+    """What he took off the list (core/llama_keep.py)."""
+    try:
+        return [os.path.normcase(os.path.abspath(x)) for x in json.loads((Path(base) / "config" / "updates.json").read_text(encoding="utf-8")).get("hidden") or []]
+    except (OSError, ValueError, AttributeError, TypeError):
+        return []
+
+
 def installed(base, current: str = "") -> list[dict]:
     """Every build in runtime/: its folder, name, source, whether it is the one in use."""
-    out, root = [], home(base)
+    out, root, off = [], home(base), hidden(base)
     for folder in sorted(root.glob("llama.cpp*")) if root.is_dir() else []:
         exe = exe_in(folder) if folder.is_dir() else None
-        if not exe:
+        used = bool(exe and current) and Path(current).resolve() == exe.resolve()
+        if not exe or not used and os.path.normcase(os.path.abspath(exe)) in off:
             continue
         info = {}
         try:
@@ -52,7 +62,7 @@ def installed(base, current: str = "") -> list[dict]:
                 info = {"tag": hit[1], "source": "official"} if hit else {}
             except OSError:
                 pass
-        out.append({"folder": str(folder), "exe": str(exe), "tag": info.get("tag", "unknown"), "source": info.get("source", ""), "at": info.get("at") or info.get("date") or "", "files": info.get("files") or [], "used": bool(current) and Path(current).resolve() == exe.resolve()})
+        out.append({"folder": str(folder), "exe": str(exe), "tag": info.get("tag", "unknown"), "source": info.get("source", ""), "at": info.get("at") or info.get("date") or "", "files": info.get("files") or [], "page": info.get("page") or "", "used": used})
     return out
 
 

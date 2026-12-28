@@ -15,6 +15,8 @@ import logging
 import time
 from pathlib import Path
 
+from core import shared_model
+
 from . import keep_testing
 
 log = logging.getLogger(__name__)
@@ -84,7 +86,13 @@ def step(app) -> str:
             _finish(path, req, "stopping the run (it ends within a minute)" if busy else "nothing was running")
             return "stop"
     if api_bench._state.get("running") or api_speed.busy(app):
+        app.testing = True
+        if shared_model.his_tests(app):               # a test of "keep testing" is parked for the tests of his copy, a wanted one is ended first
+            keep_testing.step(app)
         return "busy"
+    if shared_model.his_tests(app):
+        return keep_testing.step(app)
+    app.testing = True                                # said before it begins: his copy looks at it (web/idle_tests.py)
     path = waiting[0]
     try:
         req = json.loads(path.read_text(encoding="utf-8"))

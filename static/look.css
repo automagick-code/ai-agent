@@ -69,7 +69,8 @@ details.perm-card > summary { cursor: pointer; padding: 6px 0; }
 #settingsForm input { width: 100%; }
 .answer-wrap > .voice-model { order: 9; display: inline-flex; flex-direction: row-reverse; align-items: center; gap: 6px; }
 :is(.page, .ms-extra, dialog) .ms-ctrl :is(input, select, textarea) { border: 0; background: none; padding: 0; min-height: 0; border-radius: 0; }
-#buildsBox .row { margin: 5px 0; }
+#buildsBox .row { margin: 5px 0; } #buildsFold { padding: 4px 18px; border-radius: 14px; } #buildsBox .perm-row:last-child { border-bottom: 0; }
+#buildsBox input:not([type=checkbox]) { background: var(--bg); color: var(--text); border: 1px solid var(--line-hi); border-radius: 99px; padding: 5px 13px; font: inherit; font-size: var(--fs-small); min-height: 30px; box-sizing: border-box; } #buildsBox input[type=number] { width: 74px; } #buildsBox .path { width: 340px; max-width: 100%; }
 /* a list that shows each font and size as it looks (static/js/look_pick.js), and a side menu text size of his own */
 .own-side .sidebar :is(.nav-item, .nav-group, .nav-sub, .chat-item, .side-label), .own-side #settingsNav :is(.nav-group, .nav-sub) { font-size: var(--fs-side); }
 .pick-btn { flex: none; width: 230px; max-width: 100%; min-height: 30px; display: flex; align-items: center; gap: 8px; text-align: left; background: var(--bg); color: var(--text); border: 1px solid var(--line-hi); border-radius: 99px; padding: 4px 13px; cursor: pointer; } .pick-btn::after { content: "\25BE"; margin-left: auto; color: var(--muted); } .pick-btn:is(:hover, [data-open]) { border-color: var(--accent); } .pick-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

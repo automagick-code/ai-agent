@@ -123,7 +123,8 @@ def step(app) -> str:
     """Every 20 seconds, from the inbox when nothing waits there."""
     from core import awake, shared_model, which_copy
     from . import api_bench, api_speed
-    app.testing = on(app) or bool(api_bench._state.get("running"))      # his copy looks at it: web/idle_tests.py
+    theirs = shared_model.his_tests(app)
+    app.testing = bool(api_bench._state.get("running")) or api_speed.busy(app) or on(app) and not theirs      # his copy looks at it and begins only when this is False: web/idle_tests.py
     if on(app):
         awake.nudge()                                 # the PC must not fall asleep over it
     running = bool(api_bench._state.get("running"))
@@ -132,12 +133,17 @@ def step(app) -> str:
         if running and _last["mine"]:
             api_bench._state["stop"], _last["parked"] = True, True      # it goes on with it afterwards
             return "gives way"
+    if theirs and running and _last["mine"]:          # the tests of his copy change the model: this one is parked first and goes on after them
+        api_bench._state["stop"], _last["parked"] = True, True
+        return "gives way"
     if running or api_speed.busy(app):
         return "busy"
     if not _last["mine"] and (kept := _store(app).load().get("mine")):      # the app was restarted since
         _last["mine"] = tuple(kept)
     if _last["mine"]:
         _write_down(app)
+    if theirs:
+        return "his copy tests"
     if on(app) and which_copy.workshop(app.base) and app.server.status().get("state") in ("idle", "error") and not shared_model.other(app) and time.time() - _last["load"] > 600:
         _last["load"] = time.time()                   # his copy is closed: the workshop loads the model itself
         _load(app)

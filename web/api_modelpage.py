@@ -35,7 +35,7 @@ def _why(setting: dict, shown: set, kind: str, bad: list[str]) -> str:
 
 def read(app, req):
     """body: quant, url (a page the user is looking at), ask (true: the loaded model also says which sets fit), again (the pages were read
-    already; show them with what the pictures gave). Changes nothing."""
+    already; show them with what the pictures gave), parents (false: only its own page, not those of the models it is built on). Changes nothing."""
     from web import api
     b = req["body"]
     key, url = str(b.get("quant", "")), str(b.get("url", ""))
@@ -49,7 +49,7 @@ def read(app, req):
     book = kept(app, key, url) if b.get("ask") or b.get("again") else None
     if book is None:
         browser = hubbrowser.of(app)
-        book = pagebook.gather(model["id"], flags, browser if browser.exe() else None, url)
+        book = pagebook.gather(model["id"], flags, browser if browser.exe() else None, url, **({} if b.get("parents", True) else {"parents": False}))
         if not browser.exe():
             book.notes.append("Only the text file of the page was read, without pictures and linked guides: " + hubbrowser.NONE)
         app.page_book = (time.monotonic(), (key, url), book)
@@ -77,12 +77,12 @@ def read(app, req):
         shown = {r["key"] if r["kind"] == "custom" else api.ALL_IDS[r["key"]]["flag"] for r in rows}
         if "--cache-type-k" in shown:                 # one setting of the app stands for both
             shown.add("--cache-type-v")
-        out.append({k: c.get(k) for k in ("id", "page", "label", "title", "kind", "url", "picture")} | {
+        out.append({k: c.get(k) for k in ("id", "page", "label", "title", "kind", "url", "picture", "parent")} | {
             "picked": c["id"] in picked, "proposals": rows if c["kind"] != "benchmark" else [],
             "settings": [dict(s, state=_why(s, shown, c["kind"], bad)) for s in c["settings"]]})
     lacks = list(dict.fromkeys(s["flag"] for c in book.configs if c["kind"] == "command" for s in c["settings"] if s["problem"].startswith("this llama-server does not have")))
     server = llama_builds.who_has(app.base, app.server_path(), lacks[:8])
-    return {"pages": book.pages, "configs": out, "note": note, "notes": [*book.notes, *([server] if server else [])], "why": why, "facts": facts, "says": book.says,
+    return {"pages": book.pages, "missed": book.missed, "configs": out, "note": note, "notes": [*book.notes, *([server] if server else [])], "why": why, "facts": facts, "says": book.says,
             "pictures": [{k: p[k] for k in ("name", "alt", "heading", "page")} for p in book.pictures],
             "readers": api_modelpics.offer(app) if book.pictures else None}
 

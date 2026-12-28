@@ -106,6 +106,17 @@ def readme(repo: str) -> str:
         return r.read(200_000).decode("utf-8", "replace")
 
 
+def bases(repo: str) -> dict:
+    """{base: [the models it was made from], relation}, as Hugging Face itself has it: the card data, else the tags (base_model:quantized:x/y)."""
+    with _open(f"{BASE}/api/models/{_check(repo)}") as r:
+        data = json.load(r)
+    info = data.get("cardData") if isinstance(data.get("cardData"), dict) else {}
+    said = info.get("base_model") or []
+    tags = [t.split(":")[1:] for t in data.get("tags") or [] if str(t).startswith("base_model:")]
+    names = [*(said if isinstance(said, list) else [said]), *(t[-1] for t in tags)]
+    return {"base": list(dict.fromkeys(n for n in map(str, names) if REPO_RE.match(n))), "relation": str(info.get("base_model_relation") or next((t[0] for t in tags if len(t) > 1), ""))}
+
+
 def card(repo: str, cache: Path, fresh: bool = False) -> dict:
     """What the page of a model needs: repo_info and the description. What was read before is shown at once ("old": it is more than a day old, ask again with fresh); without internet it stays."""
     file = Path(cache) / (_check(repo).replace("/", "--") + ".json")

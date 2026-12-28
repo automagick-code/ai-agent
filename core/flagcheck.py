@@ -167,7 +167,7 @@ def known(prefix: list[str], cwd, cache_dir) -> tuple[dict, str]:
     text = kept.get(bid)
     if not isinstance(text, str):
         text = ask(prefix, cwd)
-        kept = dict(list(kept.items())[-3:])           # two builds side by side, and the ones before them
+        kept = dict(list(kept.items())[-11:])          # every version on this PC, and the ones before them
         kept[bid] = text
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(kept), encoding="utf-8")
@@ -196,9 +196,14 @@ def check_catalog(specs: dict, entries: list[dict]) -> list[str]:
 
 def check_saved(specs: dict, entries: list[dict], data: dict) -> list[str]:
     """data = ModelConfig._data(). One sentence per saved setting that this build would refuse."""
+    return [f"{x['where']}, {x['label']}: {x['why']}." for x in find_saved(specs, entries, data)]
+
+
+def find_saved(specs: dict, entries: list[dict], data: dict) -> list[dict]:
+    """The same, for a page that can act on it: {where, label, why, bucket, key, id}: where in data it stands. id in the box "custom" = [flag, value]."""
     by, out = {e["id"]: e for e in entries}, []
 
-    def values(where: str, scope: dict) -> None:
+    def values(where: str, scope: dict, bucket: str, model: str) -> None:
         for key, value in scope.items():
             e = by.get(key)
             if not e:
@@ -212,20 +217,20 @@ def check_saved(specs: dict, entries: list[dict], data: dict) -> list[str]:
                 if e.get("transform") and why.endswith("needs a value"):
                     why = ""
                 if why:
-                    out.append(f"{where}, {e['label']}: {why}.")
+                    out.append({"where": where, "label": e["label"], "why": why, "bucket": bucket, "key": model, "id": key})
 
-    values("Settings for all models", data.get("app") or {})
+    values("Settings for all models", data.get("app") or {}, "app", "")
     for key, scope in (data.get("quants") or {}).items():
-        values(key, scope if isinstance(scope, dict) else {})
+        values(key, scope if isinstance(scope, dict) else {}, "quants", key)
     for bucket, name in (("custom", "extra arguments box"),):
         for key, text in (data.get(bucket) or {}).items():
             if not isinstance(text, str):
                 continue
             try:
-                found = check_args(specs, split_custom(text))
+                found = [(why, [flag, value]) for flag, value in pairs(specs, split_custom(text)) if (why := check(specs, flag, value))]
             except ValueError as exc:
-                found = [str(exc)]
-            out += [f"{'All models' if key == '_all' else key}, {name}: {why}." for why in found]
+                found = [(str(exc), None)]
+            out += [{"where": "All models" if key == "_all" else key, "label": name, "why": why, "bucket": bucket, "key": key, "id": at} for why, at in found]
     return out
 
 

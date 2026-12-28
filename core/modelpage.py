@@ -43,7 +43,8 @@ def front(text: str) -> dict:
     head = m[1] if m else ""
     one = re.search(r"^base_model:[ \t]*(\S+)[ \t]*$", head, re.M)
     many = re.search(r"^base_model:[ \t]*\n((?:[ \t]*-[ \t]*\S+[ \t]*\n?)+)", head, re.M)
-    names = [one[1]] if one else re.findall(r"-[ \t]*(\S+)", many[1]) if many else []
+    inline = re.search(r"^base_model:[ \t]*\[([^\]]*)\]", head, re.M)
+    names = re.split(r"[\s,]+", inline[1].strip()) if inline else [one[1]] if one else re.findall(r"-[ \t]*(\S+)", many[1]) if many else []
     relation = re.search(r"^base_model_relation:[ \t]*(\S+)", head, re.M)
     return {"base": [n.strip("\"'") for n in names if hf.REPO_RE.match(n.strip("\"'"))], "relation": relation[1] if relation else ""}
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import threading
 
-from core import engine, flagcheck, launch, llama_builds
+from core import engine, flagcheck, launch, llama_builds, llama_keep, updates
 
 _state = {"running": False, "text": "", "error": "", "done": "", "stop": False}
 _lock = threading.Lock()
@@ -23,8 +23,8 @@ def _problems(app, exe: str) -> list[str]:
 def status(app, req):
     with _lock:
         now = {k: _state[k] for k in ("running", "text", "error", "done")}
-    own = str(app.settings.load().get("server_path") or "")
-    return {**now, "path": own if own and not any(b["exe"] == own for b in llama_builds.installed(app.base)) else "", "builds": llama_builds.installed(app.base, app.server_path()), "sources": {k: v[1] for k, v in llama_builds.SOURCES.items()}}
+    own, d = str(app.settings.load().get("server_path") or ""), updates.store(app).load()
+    return {**now, "path": own if own and not any(b["exe"] == own for b in llama_builds.installed(app.base)) else "", "builds": llama_keep.view(app), "keep": llama_keep.count(d), "hidden": d["hidden"], "fit": engine.by_itself(app), "sources": {k: v[1] for k, v in llama_builds.SOURCES.items()}}
 
 
 def look(app, req):
@@ -48,6 +48,7 @@ def get(app, req):
     def work():
         try:
             build = llama_builds.install(app.base, llama_builds.newest(source), lambda t: _state.update(text=t), lambda: _state["stop"])
+            updates.store(app).change(lambda d: {"ours": [*d["ours"], build["folder"]]})      # it goes by itself when newer ones have come (core/llama_keep.py)
             bad = _problems(app, build["exe"])
             card = engine.usable(app, build["exe"])     # 12-25: a build without NVIDIA's own files starts fine and leaves the card alone
             _state.update(done=f"{build['tag']} is here and starts" + (f", BUT {card}. " if card else " and uses the graphics card. ") + (f"{len(bad)} of your saved settings would not work with it: " + "; ".join(bad)[:600] if bad else "All your saved settings work with it.")
@@ -88,6 +89,26 @@ def path(app, req):
     return {"ok": True, "text": "Saved. It counts from the next time a model is loaded."}
 
 
+def tidy(app, req):
+    """How many stay, a version off the list or on it again, another version by itself or not; what "Remove old ones" would remove, and doing it (folders = what he was shown)."""
+    from web import api_speed
+    b, box = req["body"], updates.store(app)
+    if "keep" in b:
+        box.update(keep=llama_keep.count({"keep": b["keep"]}))
+    if "fit" in b:
+        box.update(fit=b["fit"] is True)
+    if b.get("hide") or b.get("back"):
+        llama_keep.hide(app, str(b.get("hide") or b["back"]), bool(b.get("hide")))
+    said = {}
+    if b.get("folders"):
+        api_speed.refuse_while_busy(app)              # it measures every version that is here
+        with _lock:
+            if _state["running"]:
+                raise ValueError("A download is running. Wait for it, or stop it first.")
+        said = llama_keep.remove(app, [str(x) for x in b["folders"]])
+    return {"old": llama_keep.old(app), **said}
+
+
 def one(app, req):
     """Which version runs this model, and why. POST with exe: he chooses it for this model ("" = the app chooses)."""
     from web import api
@@ -100,4 +121,4 @@ def one(app, req):
     return engine.view(app, found[1]["key"], launch.plan(app, api.ALL_CATALOG, *found)["args"])
 
 
-ROUTES = {("GET", "/api/engine"): one, ("POST", "/api/engine"): one, ("GET", "/api/llama"): status, ("POST", "/api/llama/look"): look, ("POST", "/api/llama/get"): get, ("POST", "/api/llama/stop"): stop, ("POST", "/api/llama/use"): use, ("POST", "/api/llama/path"): path}
+ROUTES = {("GET", "/api/engine"): one, ("POST", "/api/engine"): one, ("GET", "/api/llama"): status, ("POST", "/api/llama/look"): look, ("POST", "/api/llama/get"): get, ("POST", "/api/llama/stop"): stop, ("POST", "/api/llama/use"): use, ("POST", "/api/llama/path"): path, ("POST", "/api/llama/tidy"): tidy}

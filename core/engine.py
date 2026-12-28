@@ -77,6 +77,23 @@ def usable(app, exe) -> str:
     return "it does not use the graphics card" + (f" ({missing})" if missing else "")
 
 
+def by_itself(app) -> bool:
+    """His switch: another version that is here is taken when a setting of the model needs it. It has always done so (12-25), so it comes on."""
+    from .updates import store
+    return store(app).load().get("fit") is not False
+
+
+def fitting(app, args: list[str], used: str) -> tuple[dict | None, list[str]]:
+    """(the newest other version here that takes all of args and sees the card, why the others do not)."""
+    refused = []
+    for b in reversed([b for b in llama_builds.installed(app.base, used) if not b["used"]]):
+        why = next(iter(fit(app, b["exe"], args)), "") or usable(app, b["exe"])
+        if not why:
+            return b, refused
+        refused.append(f"{name(b)}: {why}")
+    return None, refused
+
+
 def choose(app, key: str, args: list[str]) -> tuple[str, str]:
     """(program, why it is not simply the one in use). "" = the one in use, and it fits."""
     used = app.server_path()
@@ -92,12 +109,11 @@ def choose(app, key: str, args: list[str]) -> tuple[str, str]:
     bad = fit(app, used, args) if others else []
     if not bad:
         return used, gone.strip()
-    refused = []
-    for b in reversed(others):                        # the newest first
-        why = next(iter(fit(app, b["exe"], args)), "") or usable(app, b["exe"])
-        if not why:
-            return b["exe"], f"{gone}Runs with {name(b)}, because of a setting of this model: with the one in use, {bad[0]}."
-        refused.append(f"{name(b)}: {why}")
+    b, refused = fitting(app, args, used)
+    if b and by_itself(app):
+        return b["exe"], f"{gone}Runs with {name(b)}, because of a setting of this model: with the one in use, {bad[0]}."
+    if b:
+        return used, f"{gone}A setting of this model does not work with the llama.cpp in use: {bad[0]}. {name(b)} on this PC knows it: choose it for this model."
     return used, f"{gone}No llama.cpp here fits all settings of this model. The one in use: {bad[0]}. " + ". ".join(refused) + "."
 
 

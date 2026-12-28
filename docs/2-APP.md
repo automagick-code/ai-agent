@@ -185,3 +185,20 @@ Not done or not tried
 - While a lesson runs and his words go to the agent, words that are no order become a remark. With "where my cursor is" they are typed as usual.
 - Not done: what is copied is not read ("Ctrl+V, paste what was copied"; into a known box the text itself is read). Touch and pen are not seen. The agent working at the same time would be written down too. Programs run as administrator can not be watched.
 - ONLY HE CAN TRY (no Windows here): all of teach_eyes.py and teach_look.py: does "Teach a job" start without an error; are buttons named rightly in Notepad, Explorer, Brave; menus that close on the click; two screens and enlarged display; typing with Shift, Caps Lock and accents; a password box in Brave (must say "Fill the password"); wheel; through Sunshine and Moonlight. Also how good the real model's questions and steps are.
+
+## llama.cpp versions, settings that do not fit, taking turns (0.22.0)
+- core/llama_keep.py: which versions stay: of each kind (official, Unsloth) the newest and the one before ("How many to keep", config/updates.json `keep`), and always the usual one, one chosen for a model, one that runs (either copy), the one to go back to, one that waits. What the app fetches from now on (updates and "Get it") goes by itself; the pile from before only with "Remove old ones (N, X GB)", which lists them first. A version the app did not fetch is never deleted, only "Take off the list" (`hidden`), with "Put it back".
+- core/saved_fit.py + static/js/saved_fit.js (last box of the speed test): each saved setting that does not work, by name and model, judged by the version THAT model runs with. Offers: that version for this model, get the newest, take the setting away (asks first).
+- Switch "Choose a fitting llama.cpp by itself" (`fit` in updates.json): the app has done this since 12-25 (core/engine.py, choose), so it is ON as it comes. Off = the usual one is always taken. To ship it off: `"fit": False` in EMPTY of core/updates.py.
+- Turns: his copy writes "tests" into model-yours.json when it wants the model for tests or runs them (idle tests, or a speed test or bench he started). The workshop then parks the test of "keep testing", inbox tests wait, and it stops saying "testing"; only then the idle tests begin. Afterwards the parked test goes on. BOTH copies need this version; with an older workshop his idle tests wait as before.
+- Not tried: a real Windows PC, two real copies at the same time, a real download with "Get the newest".
+
+## Find settings also reads the models it is built on (0.22.0)
+For docs/2-APP.md (Models):
+- "Find settings on the model's page" also reads the models it is built on (core/modelparents.py): base_model from the README, else Hugging Face's card data and tags (hf.bases), else a link in the description near words such as "based on". At most 4 up and 8 parents, no loops.
+- A nearer page wins for each setting; the losing value stands in one short line. From a parent only sampling, context and template or thinking settings are carried over; memory, GPU layers and draft helper stay "Not offered" with the reason.
+- A merge, or a parent known only from one single link in a short description, is marked "not certain". Private and missing pages are listed with their link.
+- The "-Base" page of the same makers is not read: it is the model before it was trained to chat.
+- The switch beside the button (on as it comes) counts for all three buttons that read a page. It is kept in the browser part of the app (localStorage page-parents).
+Not done: generation_config.json (the app reads no such file today). modelpage.pages() and read() are now used only by tests.
+Could not be tried: the real huggingface.co, a real browser reading the parents' pages, and his real model.

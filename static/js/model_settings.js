@@ -3,7 +3,7 @@ import { api, h, $ } from "./api.js";
 import { origin, settingRow } from "./setting_row.js";
 import { loadQuant, stopModel } from "./playbtn.js";
 import { drawList } from "./model_list.js";
-import { readPage } from "./modelpage.js";
+import { parentSwitch, readPage } from "./modelpage.js";
 import { showSpeed, hideSpeed } from "./speed.js";
 import { showGood } from "./best.js";
 import { bar } from "./bars.js";
@@ -27,6 +27,7 @@ export function init() {
   $("msTest").ontoggle = () => { if ($("msTest").open) showSpeed($("speedBox")); else hideSpeed(); };
   $("msGood").ontoggle = () => { if ($("msGood").open) showGood($("goodBox")); };
   $("msPage").onclick = () => readPage(current, note, $("msPage"), "", "", async () => { await draw(); await preview(); });
+  $("msPage").after(parentSwitch());
   $("msSpeed").onclick = useSpeed;
   $("msCopy").onclick = copyFrom;
   $("msDefault").onclick = () => choose("");

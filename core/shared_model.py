@@ -1,5 +1,6 @@
 """ONE MODEL FOR BOTH COPIES. The graphics card holds the big model only once, so the copy that has loaded it says so in a small file, and the other one uses it too (his word, 12-26 20:06).
 - Each copy writes its own file every two seconds: the model it runs, when he used it last, and whether it needs the card for itself.
+- The tests of the two copies take turns: his says "tests", the workshop parks its own and stops saying "testing", only then his begin and change the model.
 - His copy comes first: when it wants to load a model and the workshop has one, the workshop lets go. The workshop loads one itself only while his copy is closed."""
 from __future__ import annotations
 
@@ -53,7 +54,7 @@ def tell(app, where: Path | None = None) -> None:
     file = _file(which_copy.workshop(app.base), where)
     file.parent.mkdir(parents=True, exist_ok=True)
     temp = file.with_suffix(".tmp")
-    temp.write_text(json.dumps({"at": time.time(), "pid": os.getpid(), "his": _last["his"], "wants": _last["wants"], "testing": bool(getattr(app, "testing", False)),
+    temp.write_text(json.dumps({"at": time.time(), "pid": os.getpid(), "his": _last["his"], "wants": _last["wants"], "testing": bool(getattr(app, "testing", False)), "tests": bool(getattr(app, "idle_tests", False)),
                                 "model": {k: own[k] for k in ("state", "key", "label", "port", "exe", "ctx", "gpu_layers")} if own else None}), encoding="utf-8")
     os.replace(temp, file)
 
@@ -104,6 +105,11 @@ def make_room(app, where: Path | None = None, seconds: float = 40) -> None:
 def he_works(app, within: float, where: Path | None = None) -> bool:
     """Has he used the model in the other copy a moment ago?"""
     return bool(_last["on"] or where) and time.time() - float(other(app, where).get("his") or 0) < within
+
+
+def his_tests(app, where: Path | None = None) -> bool:
+    """Does his copy want the model for its own tests, or run them (web/idle_tests.py)? The workshop then parks its test and waits (12-27)."""
+    return bool(_last["on"] or where) and which_copy.workshop(app.base) and other(app, where).get("tests") is True
 
 
 def loop(app) -> None:

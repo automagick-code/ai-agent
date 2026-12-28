@@ -10,7 +10,7 @@
 .page > .perm-card:first-child, .page > .hidden:first-child + .perm-card { margin-top: 14px; }
 .page .perm-card, .page .card-box { border-radius: 14px; padding: 4px 18px; margin: 0 0 12px; }
 .page :is(.perm-card, .card-box).pad, .page .card-box { padding: 14px 18px; }
-.page .perm-row, .ms-extra .perm-row { padding: 11px 0; min-height: 46px; gap: 14px; border-bottom: 1px solid var(--line); }
+.page .perm-row, .ms-extra .perm-row, #buildsBox .perm-row { padding: 11px 0; min-height: 46px; gap: 14px; border-bottom: 1px solid var(--line); }
 .page .perm-card > .perm-row:last-child, .page .perm-card > div > .perm-row:last-child { border-bottom: 0; }
 .page .perm-text > b, .page .perm-row > b, .place-name, .update-row b { font-size: calc(var(--fs-base) * 1.04); font-weight: 560; }
 .page .perm-text > .muted { margin-top: 2px; line-height: 1.4; }

@@ -2,9 +2,8 @@
 from __future__ import annotations
 
 import threading
-from pathlib import Path
 
-from core import flagcheck, vram
+from core import saved_fit, vram
 from core.speed import report
 from core.speed.session import KV, Tuner
 
@@ -94,8 +93,15 @@ def back(app, req):
 def flags(app, req):
     """Do the saved settings still work with the llama-server that is installed now?"""
     from web import api
-    prefix, cwd = app.server.launcher()
-    return flagcheck.report(prefix, cwd, Path(app.base) / "config", api.ALL_CATALOG, app.model_config._data())
+    return saved_fit.view(app, api.ALL_CATALOG)
+
+
+def drop(app, req):
+    """One saved setting is taken away: only by his click."""
+    from web import api
+    b = req["body"]
+    saved_fit.drop(app, api.ALL_CATALOG, str(b.get("bucket") or ""), str(b.get("key") or ""), b.get("id"))
+    return saved_fit.view(app, api.ALL_CATALOG)
 
 
 def card(app, req):
@@ -106,4 +112,4 @@ def card(app, req):
 
 ROUTES = {("GET", "/api/speed"): status, ("GET", "/api/speed/view"): view, ("POST", "/api/speed/start"): start, ("POST", "/api/speed/resume"): resume,
           ("POST", "/api/speed/cancel"): cancel, ("POST", "/api/speed/use"): use, ("POST", "/api/speed/back"): back,
-          ("GET", "/api/speed/flags"): flags, ("GET", "/api/speed/card"): card}
+          ("GET", "/api/speed/flags"): flags, ("POST", "/api/speed/flags/drop"): drop, ("GET", "/api/speed/card"): card}

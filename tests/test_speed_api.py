@@ -73,7 +73,7 @@ class Routes(unittest.TestCase):
         self.assertIn("--load-mode mlock", got["saved"][0])
 
     def test_model_page_picked_by_the_model_then_applied(self):
-        with mock.patch.object(hf, "readme", card), mock.patch("core.modelpage.pages.__defaults__", (card,)), mock.patch("core.modelpage.read.__defaults__", (card,)):
+        with mock.patch.object(hf, "readme", card), mock.patch.object(hf, "bases", side_effect=ValueError("HTTP 404")), mock.patch("core.modelpage.pages.__defaults__", (card,)), mock.patch("core.modelpage.read.__defaults__", (card,)):
             got = self.call("POST", "/api/modelpage", quant=KEY)
             self.assertFalse([p for c in got["configs"] for p in c["proposals"] if p["tick"]], "nothing is ticked unasked")
             coding = next(c for c in got["configs"] if "precise coding" in c["title"])

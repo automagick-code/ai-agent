@@ -7,7 +7,7 @@ import os
 import shutil
 from pathlib import Path
 
-from . import engine, llama_builds, updates_flags, voice
+from . import engine, llama_builds, llama_keep, updates_flags, voice
 from .updates import bad, newer, parts, pins, same, say, store
 
 log = logging.getLogger("web")
@@ -125,17 +125,13 @@ def watch(app) -> str:
 
 # ---------- clearing away ----------
 def tidy(app) -> None:
-    """Deletes a version only when the updater fetched it itself and nothing needs it: not in use, not the one to go back to, not waiting."""
+    """Deletes a version only when the updater fetched it itself and nothing needs it: not in use, not the one to go back to, not waiting, not one of the newest that stay (core/llama_keep.py)."""
     d = store(app).load()
-    needed = [app.server_path(), *pins(app).values(), str(voice.program(app.base) or ""), *(b[k] for b in d["back"].values() for k in ("exe", "new")), *(r["exe"] for r in d["ready"].values())]
+    needed = [app.server_path(), *pins(app).values(), str(voice.program(app.base) or ""), *(b[k] for b in d["back"].values() for k in ("exe", "new")), *(r["exe"] for r in d["ready"].values()),
+              *llama_keep.needed(app), *llama_keep.newest(app, llama_builds.installed(app.base))]
     for folder in map(Path, d["ours"]):
         if folder.parent not in (llama_builds.home(app.base), voice.home(app.base)) or folder.is_symlink() or any(folder.resolve() in Path(x).resolve().parents for x in needed if x):
             continue
-        gone = folder.with_name(f".old-{folder.name}")
-        try:
-            if folder.is_dir():
-                os.replace(folder, gone)              # fails as a whole while one of its files is in use: then the next time
-        except OSError:
+        if not llama_keep.away(folder):               # one of its files is in use: then the next time
             continue
-        shutil.rmtree(gone, ignore_errors=True)
         store(app).change(lambda now, folder=folder: {"ours": [x for x in now["ours"] if x != str(folder)]})

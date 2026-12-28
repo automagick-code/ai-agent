@@ -1,4 +1,4 @@
-"""TESTS WHILE HE IS AWAY (his word 12-27 08:41): a new model, and one with tests missing, gets its quick speed test and the tests of the kinds of work by itself. Switch: models.idle, off as it comes. Only in his own copy, and not while the workshop tests (web/keep_testing.py); an open workshop with nothing to do is no hindrance.
+"""TESTS WHILE HE IS AWAY (his word 12-27 08:41): a new model, and one with tests missing, gets its quick speed test and the tests of the kinds of work by itself. Switch: models.idle, off as it comes. Only in his own copy. They take turns with the tests of the workshop (web/keep_testing.py): those are parked for them and go on afterwards.
 Away = nobody touched mouse or keyboard and nobody used the model for a quarter of an hour, nothing is downloading, no test of his own runs. A timed job that lies in the future does not count; one that is due does.
 Comes he back, or is a timed job due: the test is broken off and the model that was loaded before is loaded again. A speed test goes on later where it stood; another test begins anew.
 Results go where the workshop's go: the table of the speed test, and core/model_roles.py. Nothing of it lands in his chats. The settings of a model are never changed by it."""
@@ -17,7 +17,7 @@ from core.video import jobs as video_jobs
 QUIET, EVERY, TRIES = 900, 10, 2                      # seconds of rest before it begins; between two looks; so often one test is tried with one model
 MINUTES = {"stack": 40, "chat": 20}
 log = logging.getLogger("web")
-_now = {"doing": None, "home": None, "used": 0.0, "text": "", "loading": ""}      # home: the model he had loaded ("" = none), None = nothing was changed yet
+_now = {"doing": None, "home": None, "used": 0.0, "text": "", "loading": "", "asked": False}      # home: the model he had loaded ("" = none), None = nothing was changed yet
 
 
 def _store(app) -> JsonStore:
@@ -157,10 +157,25 @@ def _begin(app, key: str, kind: str, name: str) -> str:
 
 
 def step(app) -> str:
+    """One look. Meanwhile the workshop is told whether the model is wanted here (core/shared_model.py): it parks its own test, and only when it says so this one begins."""
+    from . import api_bench, api_speed
     if which_copy.workshop(app.base):
         return ""
-    why = ("it is switched off" if not on(app) else "the workshop is testing" if shared_model.other(app).get("testing") else "the model of another program is used" if other_backend.on(app.base) else busy(app))
+    said, want = "", True
+    try:
+        said = _step(app)
+        want = said in ("asks the workshop", "waits for the workshop")
+        return said
+    finally:                                          # until his own model is back; a test he started by hand needs the model just as much
+        app.idle_tests = bool(want or _now["doing"] or _now["home"] is not None or api_speed.busy(app) or api_bench._state.get("running"))
+
+
+def _step(app) -> str:
+    why = ("it is switched off" if not on(app) else "the model of another program is used" if other_backend.on(app.base) else busy(app))
+    shop = {} if why else shared_model.other(app)
+    theirs = bool(shop.get("testing"))
     if _now["doing"]:
+        why = why or ("the workshop is testing" if theirs else "")
         if _runs(app):
             if why and not _now["doing"].get("stopped"):
                 _now["doing"]["stopped"] = True
@@ -170,6 +185,7 @@ def step(app) -> str:
             return why or "busy"
         _end(app)
     if why:
+        _now["asked"] = False
         if _now["home"] is not None:
             _go_home(app)
         return why
@@ -178,6 +194,10 @@ def step(app) -> str:
         if _now["home"] is not None:
             _go_home(app)
         return "nothing is missing"
+    if theirs or shop and _now["home"] is None and not _now.get("asked"):      # asked first, begun at a later look: the workshop has parked its test by then
+        _now["asked"] = True
+        return "waits for the workshop" if theirs else "asks the workshop"
+    _now["asked"] = False
     return _begin(app, *todo[0])
 
 

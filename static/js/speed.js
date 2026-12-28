@@ -2,13 +2,15 @@
 import { api, h } from "./api.js";
 import { readPage } from "./modelpage.js";
 import { info } from "./opts.js";
+import { showFit, hideFit } from "./saved_fit.js";
 import * as tokens from "./tokens.js";
 
-let box = null, st = null, seen = null, flags = null, models = null, timer = null, open = 0, tell = "";
+const fits = h("div", {});                             // its own box: a redraw here must not take it away (saved_fit.js)
+let box = null, st = null, seen = null, models = null, timer = null, open = 0, tell = "";
 const form = { quant: "", ctx: "", kv: "" };
 
 export function showSpeed(where) { box = where; tell = ""; refresh(true); }
-export function hideSpeed() { clearTimeout(timer); box = null; }
+export function hideSpeed() { clearTimeout(timer); hideFit(); box = null; }
 
 async function refresh(first) {
   clearTimeout(timer);
@@ -23,7 +25,7 @@ async function refresh(first) {
     const id = st.running ? st.sid : open || st.sessions[0]?.id;
     seen = id ? await api("/api/speed/view?id=" + id) : null;
     draw();
-    if (first) api("/api/speed/flags").then((f) => { flags = f; draw(); }).catch(() => {});
+    if (first) showFit(fits);
   } catch (e) { tell = e.message; draw(); }
   if (box && st?.running) timer = setTimeout(refresh, 3000);
 }
@@ -39,7 +41,7 @@ function draw() {
   if (!box) return;
   const word = (d) => d.textContent.split(" ")[0], unfolded = [...box.querySelectorAll("details[open]")].map(word);
   box.replaceChildren(h("div", { class: "card-box" }, st?.running ? progress() : starter(), tell ? h("p", { class: "warn" }, tell) : ""),
-    seen ? result(seen) : "", older(), flagBox());
+    seen ? result(seen) : "", older(), fits);
   box.querySelectorAll("details").forEach((d) => { if (unfolded.includes(word(d))) d.open = true; });     // a redraw must not fold a list shut
 }
 
@@ -123,12 +125,4 @@ function older() {
   if (!st || st.running || st.sessions.length < 2) return "";
   return h("details", {}, h("summary", { class: "muted small" }, "Earlier tests of this model"), st.sessions.map((s) => h("button", { class: "link", type: "button", style: "display:block",
     onclick: () => { open = s.id; refresh(); } }, `${s.created} · ${s.mode} · context ${s.ctx || "auto"} · ${s.kv} · ${s.headline || s.state}`)));
-}
-
-function flagBox() {
-  if (!flags) return "";
-  const list = [...flags.saved, ...flags.catalog];
-  return h("div", { class: "card-box" }, h("div", { class: flags.saved.length ? "warn" : "small" }, (flags.new ? "llama-server was changed. " : "") + flags.text),
-    list.length ? h("details", { open: flags.saved.length > 0 }, h("summary", { class: "muted small" }, `Settings this llama-server does not take (${list.length})`),
-      list.map((x) => h("div", { class: "muted small" }, x))) : "");
 }

@@ -1,6 +1,10 @@
 {
- "version": "0.21.0",
+ "version": "0.22.0",
  "news": [
+  "\"Find settings on the model's page\" also looks at the model yours is built on, and takes its settings along. What your model's own page says counts first.",
+  "Versions of llama.cpp: the newest two of each kind stay, older ones go. \"Remove old ones\" clears what is there now, after showing you the list.",
+  "Speed test: a saved setting that a llama.cpp does not know is named, with its model, and can be mended right there.",
+  "\"Test models while I am away\" and the tests of the workshop take turns.",
   "Teach a job (Jobs, Job flows): do a task once while the app watches, say why you do it, and your model writes the steps down as a job flow. New, not tried on a real PC yet.",
   "Permissions is one page. Undo has a switch for changed and one for deleted files; the trash and the disk space stand under General, Storage. \"Waiting for you\" stands above the chat list.",
   "Roles: all in one list, each with its text. Planning can have a model, each case of the Helper has its own text, and each note says who gets it.",

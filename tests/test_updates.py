@@ -143,7 +143,7 @@ class Good(Base):
             self.release(tag)
             self.day()
         api_updates.fetch(self.app, "official")
-        self.assertEqual(self.folders(), ["llama.cpp", "llama.cpp-official-b12000", "llama.cpp-official-b13200"])
+        self.assertEqual(self.folders(), ["llama.cpp", "llama.cpp-official-b12000", "llama.cpp-official-b13100", "llama.cpp-official-b13200"])      # the newest and the one before stay (12-27)
         self.start()
         self.release("b13300")
         self.day()

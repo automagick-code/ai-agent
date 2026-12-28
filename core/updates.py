@@ -15,7 +15,8 @@ from .store import JsonStore
 from .video import ffmpeg, jobs as video_jobs
 
 NAMES = {"official": "llama.cpp (official)", "unsloth": "llama.cpp (Unsloth)", "whisper": "whisper.cpp (the microphone)", "ffmpeg": "ffmpeg (videos)"}
-EMPTY = {"alone": {}, "first": 0, "looked": 0, "found": {}, "error": {}, "later": {}, "bad": {}, "ready": {}, "back": {}, "watch": None, "ours": [], "news": [], "last": 0}
+EMPTY = {"alone": {}, "first": 0, "looked": 0, "found": {}, "error": {}, "later": {}, "bad": {}, "ready": {}, "back": {}, "watch": None, "ours": [], "news": [], "last": 0,
+         "keep": 2, "hidden": [], "fit": True}         # core/llama_keep.py: so many of each kind stay, taken off the list; core/engine.py: another llama.cpp by itself when a setting needs it
 HEARS = ("-m", "-f", "-nt", "-np", "-l", "-t")        # what core/voice.py starts whisper-cli with
 
 
