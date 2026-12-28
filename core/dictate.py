@@ -9,7 +9,7 @@ import os
 import threading
 import time
 
-from . import typist
+from . import dictate_pin, typist
 
 NOWHERE = ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd")      # the desktop and the bar at the bottom: no text goes there
 KEYS = {"enter": 13, "tab": 9, "escape": 27}
@@ -30,13 +30,14 @@ def desk():
 
 def look(d, now: float) -> None:
     """One look of the watcher."""
-    front, seen = d.active(), _s["seen"]
+    front, seen, away = d.active(), _s["seen"], dictate_pin.away(d)      # away: he works elsewhere, his clicks there do not touch our text
     if not seen or seen[-1][1] != front:
         seen.append((now, front))
         del seen[:-60]
-        _s["touched"] = True
+        if not dictate_pin.on():
+            _s["touched"] = True
     # every key is asked each time, else an old press would count later
-    if any([d.u.GetAsyncKeyState(k) & 0x8000 for k in TOUCH]) and not _s["typing"]:
+    if any([d.u.GetAsyncKeyState(k) & 0x8000 for k in TOUCH]) and not _s["typing"] and not away:
         _s["touched"] = True
 
 
@@ -105,7 +106,13 @@ def put(d, was: str, box: str, last: str = "", key: str = "", ago: float = 0.0, 
     """Makes `was` (what stands there from us) into `box`, then presses the key. Gives what he is told, "" = all went well."""
     if copy is None:
         from .clipboard import copy
-    front, meant = d.active(), front_at(ago)
+    if dictate_pin.on():
+        return dictate_pin.there(d, _s, lambda quick: _put(d, was, box, last, key, 0, "quick" if quick and way != "paste" else way, newline, copy), lambda: copy(box[len(os.path.commonprefix((was, box))):].strip()))
+    return _put(d, was, box, last, key, front_at(ago), way, newline, copy)
+
+
+def _put(d, was: str, box: str, last: str, key: str, meant: int, way: str, newline: str, copy) -> str:
+    front = d.active()
     keep = len(os.path.commonprefix((was, box)))
     off, new = len(was) - keep, box[keep:]
     if not front or d.kind(front) in NOWHERE or meant and front != meant:
@@ -129,6 +136,8 @@ def put(d, was: str, box: str, last: str = "", key: str = "", ago: float = 0.0, 
         if way == "paste" and new:
             _paste(d, new)
             done = len(new)
+        elif way == "quick" and new:
+            done = dictate_pin.write(d, new, newline)
         else:
             done = typist.write(d, new, .004, lambda: any([d.u.GetAsyncKeyState(k) & 0x8000 for k in (16, 17, 18, 91, 92)]), enter=newline) if new else 0
         if done < len(new):

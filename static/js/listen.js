@@ -1,11 +1,16 @@
-// Cuts what the microphone hears into pieces, at the pauses. No model: it measures how loud it is against the room. Whisper then writes each piece down, and Silero there throws out what is no voice.
+// Cuts what the microphone hears into pieces, at the pauses. Whether somebody speaks says a small model here in the page (vad.js). Whisper then writes each piece down, and Silero there throws out what is no voice.
 import { RATE, loudness } from "./wav.js";
+import { Vad, parse } from "./vad.js";
+import { api } from "./api.js";
 
-const FRAME = 480, BEFORE = 14, START = 5, SHORT = 9, MOST = 26;            // 30 ms; kept from before the first word; loud frames that begin a piece; that a piece needs; seconds of the longest one
+const FRAME = 512, BEFORE = 14, START = 4, SHORT = 6;                      // 32 ms; kept from before the first word; frames of speech that begin a piece; that a piece needs
+const PATIENCE = [[20, 0], [14, .25], [8, .6]];                            // a piece so long (seconds) needs only so much silence: he sees his words sooner, and talk in the room can not hold it open
+const FAR = .2;                                                            // speech much softer than his is the television or somebody else
 
-/** piece(samples) comes at each pause; level(0..1, speaking) about ten times a second. pause: seconds of silence that end a piece. */
+/** piece(samples) comes at each pause; level(0..1, speaking) about ten times a second. pause: seconds of silence that end a piece. vad: vad.js, null = by loudness alone.
+ *  By loudness a fan or the television looked like speech, because the browser turns the microphone up when he is silent: he waited 10 to 15 seconds for his words, and in noise half of them were lost (12-27 19:12). */
 export class Pieces {
-  constructor(piece, level = () => {}, pause = 1.1) { Object.assign(this, { piece, level, pause, rest: new Float32Array(0), old: [], now: null, floor: .004, loud: 0, quiet: 0, many: 0, tick: 0 }); }
+  constructor(piece, level = () => {}, pause = 1.1, vad = null) { Object.assign(this, { piece, level, pause, vad, rest: new Float32Array(0), old: [], now: null, floor: .004, top: 0, loud: 0, quiet: 0, many: 0, tick: 0 }); }
 
   take(samples) {
     const all = new Float32Array(this.rest.length + samples.length);
@@ -15,23 +20,30 @@ export class Pieces {
     this.rest = all.slice(i);
   }
 
-  frame(f) {
-    const v = loudness(f), is = v > Math.max(.008, this.floor * 3);
+  speech(f, v) {
+    if (this.vad) return this.vad.step(f) > (this.now ? .35 : .5) && v > Math.max(.0015, this.now ? this.top * FAR : 0);
+    const is = v > Math.max(.008, this.floor * 3);
     if (!is) this.floor = this.floor * .97 + v * .03;                       // the room, learned while nobody speaks
     else if (!this.now) this.floor = Math.min(this.floor * 1.01, .05);      // a noise that stays becomes part of the room
+    return is;
+  }
+
+  frame(f) {
+    const v = loudness(f), is = this.speech(f, v);
     if (++this.tick % 3 === 0) this.level(Math.min(1, v * 8), Boolean(this.now));
     if (!this.now) {
       this.old.push(f);
       if (this.old.length > BEFORE + START) this.old.shift();
       this.loud = is ? this.loud + 1 : Math.max(0, this.loud - 1);
-      if (this.loud >= START) { this.now = this.old; this.old = []; this.quiet = 0; this.many = this.loud; }
+      if (this.loud >= START) { this.now = this.old; this.old = []; this.quiet = 0; this.many = this.loud; this.top = v; }
       return;
     }
+    if (is) this.top = Math.max(v, this.top * .998);                        // his loudness, forgotten slowly
     this.now.push(f);
     this.quiet = is ? 0 : this.quiet + 1;
     this.many += is ? 1 : 0;
-    const long = this.now.length * FRAME / RATE;
-    if (this.quiet * FRAME / RATE >= (long > MOST ? .25 : this.pause) || long > MOST + 8) this.end();
+    const long = this.now.length * FRAME / RATE, enough = PATIENCE.find(([from]) => long >= from)?.[1] ?? this.pause;
+    if (this.quiet * FRAME / RATE >= Math.min(enough, this.pause)) this.end();
   }
 
   end() {
@@ -42,6 +54,15 @@ export class Pieces {
     parts.forEach((p, n) => out.set(p, n * FRAME));
     this.piece(out);
   }
+}
+
+let ears = null;
+/** The model for vad.js, once for the page; null when it is not on the PC: then loudness has to do. */
+async function vad() {
+  ears ??= api("/api/voice/vad").then((r) => (r.data ? parse(Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0)).buffer) : null)).catch(() => null);
+  const w = await ears;
+  if (!w) { ears = null; return null; }
+  try { return new Vad(w); } catch { return null; }
 }
 
 const read = (key, usual) => { try { return JSON.parse(localStorage.getItem(key)) ?? usual; } catch { return usual; } };
@@ -55,6 +76,7 @@ export function asked(device) {
 
 /** Opens the microphone. Returns stop(). */
 export async function open(device, pieces) {
+  if (pieces.pause && !pieces.vad) pieces.vad = await vad();
   const stream = await navigator.mediaDevices.getUserMedia(asked(device));
   const ctx = new AudioContext({ sampleRate: RATE }), from = ctx.createMediaStreamSource(stream);
   await ctx.audioWorklet.addModule("/static/js/listen_worklet.js");

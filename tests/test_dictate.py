@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from core import dictate, options, said_orders
+from core import dictate, dictate_pin, options, said_orders
 from web import api_voice
 
 
@@ -190,6 +190,95 @@ class Dictate(unittest.TestCase):
         with mock.patch.object(api_voice.voice, "hear", lambda *a: "Hey agent, what time is it?"):
             got = api_voice.hear(self.app, {"body": {"sound": "", "box": "", "cursor": True}})
         self.assertEqual((got["place"], got["box"], self.desk.text[7]), ("agent", "what time is it?", ""))
+
+
+class TwoWindows(Desk):
+    def __init__(self):
+        super().__init__()
+        self.went, self.rest, self.gone = [], 9.0, set()
+
+    def windows(self):
+        return [{"id": w, "title": self.title(w), "small": False} for w in (self.front, *(x for x in (7, 8) if x != self.front))]
+
+    def title(self, w):
+        return {7: "New chat - Claude", 8: "Symphony"}.get(w, "")
+
+    def kind(self, w):
+        return "" if w in self.gone else super().kind(w)
+
+    def idle(self):
+        self.rest += .3
+        return self.rest
+
+    def focus(self, w):
+        self.went.append(w)
+        self.front = w
+        return True
+
+
+class Pinned(Dictate):
+    """12-27 19:12: his words go on to Claude while he clicks through Symphony. All that holds without it holds with it, too (the tests above run once more)."""
+    def setUp(self):
+        super().setUp()
+        self.desk = TwoWindows()
+        for p in (mock.patch.object(dictate_pin.time, "sleep"),):
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(dictate_pin.drop)
+
+    def click(self):
+        self.desk.u.down = {1}
+        dictate.look(self.desk, time.monotonic())
+        self.desk.u.down = set()
+
+    def test_words_go_there_and_he_comes_back(self):
+        self.assertEqual(self.say("Stay here.")["place"], "pin")
+        self.assertEqual(dictate_pin.pin(self.desk), "Claude")
+        self.desk.front = 8
+        self.say("Hello Claude.")
+        self.click()
+        self.say("I am in the settings.")
+        got = self.say("Scratch that.")
+        self.assertEqual((self.desk.text[7], self.desk.text[8], self.desk.front), ("Hello Claude.", "", 8))
+        self.assertEqual((got["pin"], got["missed"], self.copied), ("Claude", False, []))
+        self.assertEqual(self.desk.went, [7, 8] * 3)
+        self.say("One. New line. Two. Send it.")
+        self.assertEqual(self.desk.text[7], "Hello Claude. One\nTwo.\n")
+
+    def test_a_click_in_the_kept_window_counts(self):
+        dictate_pin.pin(self.desk)
+        self.say("Hello.")
+        self.click()
+        self.say("Scratch that.")
+        self.assertEqual(self.desk.text[7], "Hello.")
+
+    def test_waits_until_his_hands_rest(self):
+        dictate_pin.pin(self.desk)
+        self.desk.front, self.desk.rest = 8, -3.0
+        self.say("Hello.")
+        self.assertGreaterEqual(self.desk.rest, dictate_pin.REST)
+        self.assertEqual(self.desk.text[7], "Hello.")
+
+    def test_the_button_takes_the_window_before(self):
+        dictate._s["seen"] = [(1, 7), (2, 1), (3, 8)]
+        self.desk.front = 8
+        self.assertEqual(dictate_pin.pin(self.desk, True), "Claude")
+
+    def test_closed(self):
+        dictate_pin.pin(self.desk)
+        self.desk.front, self.desk.gone = 8, {7}
+        got = self.say("Hello there.")
+        self.assertTrue(got["missed"])
+        self.assertEqual((self.copied, self.desk.text[8], dictate_pin.on()), (["Hello there."], "", False))
+
+    def test_orders(self):
+        for text in ("Stay here.", "Pin this window", "Lock the window", "Keep it here", "keep typing in this window", "Pin it"):
+            self.assertEqual(said_orders.order(text, cursor=True)["do"], "pin", text)
+        for text in ("Unpin.", "Unpin the window", "Un pin it", "Let go of the window", "Follow my cursor"):
+            self.assertEqual(said_orders.order(text, cursor=True)["do"], "unpin", text)
+        for text in ("Stay here until I come back", "I pin this window to the wall", "The sun"):
+            self.assertIsNone(said_orders.order(text, cursor=True), text)
+        self.assertEqual(said_orders.order("Sun.", cursor=True)["do"], "send")
 
 
 if __name__ == "__main__":

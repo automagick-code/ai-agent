@@ -150,9 +150,14 @@ class Desktop:
         if self.u.IsIconic(id_):
             self.u.ShowWindow(id_, 9)
         if self.active() != id_ and not self.u.SetForegroundWindow(id_):
-            self.key(18, True)                        # Windows lets only the program the user works with do this; a touch of Alt makes us that one
-            self.key(18, False)
-            self.u.SetForegroundWindow(id_)
+            for other in (True, False):               # Windows lets only the program the user works with do this; a touch of Alt makes us that one. With a key that does nothing beside it, no menu opens
+                self.key(18, True)
+                if other:
+                    self.key(0xE8, True)
+                    self.key(0xE8, False)
+                self.key(18, False)
+                if self.u.SetForegroundWindow(id_):
+                    break
         return self.active() == id_
 
     def under(self, x: int, y: int) -> int:
@@ -192,11 +197,11 @@ class Desktop:
         self._send(_Input(1, _Union(ki=_Key(code, self.u.MapVirtualKeyW(code, 0), flags, 0, None))))
 
     def char(self, text: str) -> None:
-        """One letter, whatever keyboard is set."""
+        """One letter, whatever keyboard is set. Several = in one go, nothing of his can come in between."""
         data = text.encode("utf-16-le")
-        for n in range(0, len(data), 2):
-            unit = int.from_bytes(data[n:n + 2], "little")
-            self._send(_Input(1, _Union(ki=_Key(0, unit, 4, 0, None))), _Input(1, _Union(ki=_Key(0, unit, 6, 0, None))))
+        units = [int.from_bytes(data[n:n + 2], "little") for n in range(0, len(data), 2)]
+        if units:
+            self._send(*[_Input(1, _Union(ki=_Key(0, unit, flag, 0, None))) for unit in units for flag in (4, 6)])
 
     own = his = None                                  # when this app, and when anybody else, last touched mouse or keyboard (milliseconds of Windows' clock)
 

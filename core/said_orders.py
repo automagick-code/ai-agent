@@ -9,7 +9,7 @@ from core import said_aloud
 NUMBERS = {w: n for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())} | {"a": 1, "the last": 1, "last": 1, "thirty": 30, "forty": 40, "fifty": 50, "a couple of": 2, "a few": 3}
 _N = r"(\d+|" + "|".join(sorted(map(re.escape, NUMBERS), key=len, reverse=True)) + ")"
 _DEL = r"(?:back\s?space|delete|erase|remove|take (?:back|out)|go back)"
-SEND = re.compile(r"(?:ok(?:ay)? |now |please )*(?:send (?:it|that|this|now|message|the message|it now|it off)|send|over and out)", re.I)
+SEND = re.compile(r"(?:ok(?:ay)? |now |please )*(?:sen[dt] (?:it|that|this|now|message|the message|it now|it off)|send|over and out)|sent|sen|sun", re.I)      # his "Send." came as "Sun" (12-27 17:46)
 LAST = re.compile(r"(?:^|(?<=[.?!,])\s*|\s)(?:ok(?:ay)?,? |now,? |please,? )*(send (?:it|that|this|now|the message|it now|it off))[.!]*\s*$", re.I)
 ORDERS = [
     ("back", re.compile(rf"{_DEL} (?:the )?(?:last )?{_N} words?", re.I)), ("back1", re.compile(rf"{_DEL}(?: the| that)?(?: last)? word", re.I)),
@@ -27,7 +27,9 @@ ORDERS = [
     ("louder", re.compile(r"(?:speak |talk )?(?:louder|speak up)(?: please)?", re.I)), ("softer", re.compile(r"(?:speak |talk )?(?:softer|quieter)(?: please)?", re.I)),
 ]
 # where his words go (core/dictate.py)
-PLACE = [("cursor", re.compile(r"(?:start |switch to )?(?:dictate|dictation|type|write) (?:anywhere|everywhere)(?: mode)?|(?:dictate|type|write) (?:where|at) (?:my|the) (?:cursor|mouse)(?: is)?", re.I)),
+PLACE = [("pin", re.compile(r"(?:pin|lock|keep) (?:it |this |the |to |on |my )*(?:window|program|here)|pin (?:it|this)|(?:stay|keep (?:typing|writing|dictating)) (?:here|(?:in|on|with) (?:this|the) (?:window|program))", re.I)),
+         ("unpin", re.compile(r"un ?pin(?: (?:it|this|(?:the |this )?window))?|(?:let go of|release|unlock|free) (?:the |this )?window|follow (?:me|my (?:cursor|mouse))", re.I)),
+         ("cursor", re.compile(r"(?:start |switch to )?(?:dictate|dictation|type|write) (?:anywhere|everywhere)(?: mode)?|(?:dictate|type|write) (?:where|at) (?:my|the) (?:cursor|mouse)(?: is)?", re.I)),
          ("agent", re.compile(r"(?:talk|speak|switch|go|dictate|back) (?:back )?to (?:the |my )?(?:agent|symphony)|(?:stop|end) (?:dictating|dictation|dictate)(?: anywhere)?", re.I))]
 # a lesson (core/teach.py): "watch me", "I'll teach you something", "watch me do the weekly report"; "done teaching"
 TEACH = re.compile(r"(?:(?:ok(?:ay)?|now|hey) )*(?:watch me|(?:i(?:'ll| will| want to| am going to|'m going to) |let me )?(?:teach|show) you (?:something(?: new)?|a (?:new )?(?:job|task)|how to (?P<how>.+))|start teaching)(?: do (?P<do>.+))?", re.I)

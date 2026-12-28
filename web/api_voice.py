@@ -8,7 +8,7 @@ import os
 import threading
 import time
 
-from core import dictate, ear_model, my_voice, options, said_aloud, said_orders, say, talking, teach, voice, voice_stay
+from core import dictate, dictate_pin, ear_model, my_voice, options, said_aloud, said_orders, say, talking, teach, voice, voice_stay
 
 _state = {"running": False, "text": "", "error": "", "stop": False}
 _lock, _one = threading.Lock(), threading.Lock()
@@ -109,13 +109,29 @@ def at_cursor(app, opt, raw: str, names: str, box: str, ago: float, asleep: bool
     out = {**got, "box": box, "last": ""}
     if got["do"] in ("asleep", "sleep", "quiet", "taught"):
         return {**out, "raw": raw}
-    if got["do"] in ("cursor", "agent"):
+    if got["do"] in ("cursor", "agent", "pin", "unpin"):
         return {**out, "do": "", "place": got["do"]}
     key = "enter" if got["do"] == "send" else got.get("key", "")
     if got["box"] == was and not key:
         return {**out, "do": ""}
     wrong = dictate.put(dictate.desk(), was, got["box"], got["last"], key, ago, str(opt("voice.put")), str(opt("voice.line")))
-    return {**out, "do": "", "said": wrong or got["said"] or "Typed", "missed": bool(wrong)}
+    return {**out, "do": "", "said": wrong or got["said"] or "Typed", "missed": bool(wrong), "pin": dictate_pin.name(), "slow": voice.last["way"]}
+
+
+def pinned(app, req):
+    """{on, mine}: his words keep going to one window, or follow his cursor again. mine: the page itself is in front (he clicked the button), so the window behind it is meant."""
+    b = req["body"]
+    if b.get("on") is True:
+        dictate.watch()
+        return {"pin": dictate_pin.pin(dictate.desk(), b.get("mine") is True)}
+    dictate_pin.drop()
+    return {"pin": ""}
+
+
+def hears(app, req):
+    """The small model that hears whether somebody speaks, for static/js/vad.js. Empty when it is not here."""
+    file = voice.vad(app.base)
+    return {"data": base64.b64encode(file.read_bytes()).decode() if file else ""}
 
 
 def watching(app, req):
@@ -178,4 +194,4 @@ def drop(app, req):
     return status(app, req)
 
 
-ROUTES = {("GET", "/api/say"): say_get, ("POST", "/api/say"): say_post, ("POST", "/api/voice/drop"): drop, ("GET", "/api/voice"): status, ("POST", "/api/voice/get"): get, ("POST", "/api/voice"): hear, ("POST", "/api/voice/cursor"): watching}
+ROUTES = {("GET", "/api/say"): say_get, ("POST", "/api/say"): say_post, ("POST", "/api/voice/drop"): drop, ("GET", "/api/voice"): status, ("POST", "/api/voice/get"): get, ("POST", "/api/voice"): hear, ("POST", "/api/voice/cursor"): watching, ("POST", "/api/voice/pin"): pinned, ("GET", "/api/voice/vad"): hears}

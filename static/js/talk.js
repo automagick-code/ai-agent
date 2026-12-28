@@ -9,17 +9,18 @@ import * as aloud from "./aloud.js";
 import * as teach from "./teach.js";
 import { leftOut } from "./left_out.js";
 
-let end = null, state = "off", line = Promise.resolve(), waiting = 0, last = "", host = null, wake = "hey agent", idle = 0, beat = null, talks = false, told = 0, set = { turn: 0, far: 2, awake: 10 };
+let end = null, state = "off", queue = [], working = false, waiting = 0, pinned = "", last = "", host = null, wake = "hey agent", idle = 0, beat = null, talks = false, told = 0, set = { turn: 0, far: 2, awake: 10 };
 let place = "agent", pause = 1.1, beats = 0, conversation = "";
 try { place = localStorage.getItem("talkPlace") === "cursor" ? "cursor" : "agent"; } catch { /* usual */ }
 const PLACES = [["agent", "To the agent"], ["cursor", "Where my cursor is"]], SHORT = { agent: "Agent", cursor: "Cursor" }, CURSOR = "Dictating. Click into any text box and talk. \"Send it\" presses Enter, \"talk to the agent\" comes back here.";
-const TEXT = { asleep: () => `Asleep. Say "${wake}".`, awake: () => place === "cursor" ? CURSOR : "Listening. Say \"send it\" when you are done, \"go to sleep\" to end." };
+const ENOUGH = 16000 * 25;                                                  // pieces that wait are written down together, up to 25 seconds
+const TEXT = { asleep: () => `Asleep. Say "${wake}".`, awake: () => place === "cursor" ? (pinned ? `Your words go to ${pinned}, wherever you click. "Unpin" ends that.` : CURSOR) : "Listening. Say \"send it\" when you are done, \"go to sleep\" to end." };
 
 /** page: { box(): text, set(text), send(), answer(): last answer, allow(yes): boolean, tell(text), busy(), far(): how far the work is } */
 export function init(page) {
   host = page;
   $("talkBtn").onclick = () => (state === "off" ? start() : stop());
-  $("talkBtn").before(chooser("by-mic hidden"));
+  $("talkBtn").before(h("span", { class: "talk-where hidden" }, chooser("by-mic"), keeper()));
   aloud.onChange(paint);
 }
 export const on = () => state !== "off";
@@ -30,9 +31,21 @@ export function setPlace(to) {
   const was = place; place = to;
   try { localStorage.setItem("talkPlace", to); } catch { /* not kept */ }
   last = "";
+  if (to === "agent" && pinned) { pinned = ""; api("/api/voice/pin", { on: false }).catch(() => {}); }
   if (state !== "off") { if (to === "cursor") watch(true); else if (was === "cursor") watch(false); if (to !== was) tone(to === "cursor"); host.tell(TEXT[state]()); }
   paint();
 }
+
+/** One window keeps his words while he clicks elsewhere (core/dictate_pin.py). mine: he clicked here, so the window he used before is meant. */
+export async function pin(on_, mine = document.hasFocus()) {
+  try {
+    pinned = (await api("/api/voice/pin", { on: on_, mine })).pin;
+    if (on_ && place !== "cursor") return setPlace("cursor");
+    if (state !== "off") { tone(on_); host.tell(TEXT[state]()); }
+  } catch (e) { host.tell(e.message); }
+  paint();
+}
+const keeper = (text = "") => h("button", { type: "button", class: "step talk-pin", "data-free": text || "Pin", onclick: (e) => { e.currentTarget.blur(); pin(!pinned, true); } });
 
 /** Two buttons, one lit: beside the headphones while it listens, and on the page Voice. */
 const chooser = (more = "") => h("span", { class: "steps talk-place " + more, role: "group", "aria-label": "Where your words go" }, PLACES.map(([id, text]) => h("button", { type: "button", class: "step", "data-place": id, onclick: (e) => { setPlace(id); e.currentTarget.blur(); }, title: text }, more ? SHORT[id] : text)));
@@ -44,7 +57,8 @@ function paint(level = 0, speaking = false) {
   b.title = text; b.setAttribute("aria-label", text); b.setAttribute("aria-pressed", String(state !== "off"));
   b.style.setProperty("--level", typeof level === "number" ? level.toFixed(2) : 0);
   b.classList.toggle("speaking", speaking === true);
-  document.querySelector(".talk-place.by-mic")?.classList.toggle("hidden", state === "off");
+  document.querySelector(".talk-where")?.classList.toggle("hidden", state === "off");
+  for (const p of document.querySelectorAll(".talk-pin")) { p.textContent = pinned ? `Pinned: ${pinned}` : p.dataset.free; p.classList.toggle("selected", Boolean(pinned)); p.setAttribute("aria-pressed", String(Boolean(pinned))); p.title = pinned ? "Your words go there, wherever you click. Click to let it go." : "Your words stay with the window you used last, while you click elsewhere. By voice, in that window: \"stay here\"."; }
   for (const s of document.querySelectorAll(".talk-place .step")) { const lit = s.dataset.place === place; s.classList.toggle("selected", lit); s.setAttribute("aria-pressed", String(lit)); }
   for (const s of document.querySelectorAll(".talk-on")) s.checked = state !== "off";
 }
@@ -93,20 +107,32 @@ export function stop() { if (place === "cursor") watch(false); end?.(); end = nu
 function heard(samples) {
   const during = aloud.speaking(), spoken = aloud.spoken(), asleep = state === "asleep", ended = Date.now() - pause * 1000;
   if (asleep && samples.length > 16000 * 12) return;                         // a talk in the room, no call
-  waiting += 1;
+  const before = queue.at(-1);
+  if (before && before.asleep === asleep && before.spoken === spoken && !asleep && before.samples.length + samples.length < ENOUGH) { const both = new Float32Array(before.samples.length + samples.length); both.set(before.samples); both.set(samples, before.samples.length); Object.assign(before, { samples: both, ended }); }
+  else { queue.push({ samples, during, spoken, asleep, ended }); waiting += 1; }
   if (!asleep) host.tell("Writing down what you said");
-  line = line.then(async () => {
-    try {
-      const box = host.box();
-      if (end) {
-        const r = await api("/api/voice", { sound: encode(samples), box, last, asleep, spoken, talk: conversation, ...(place === "cursor" ? { cursor: true, ago: (Date.now() - ended) / 1000 } : {}) });
-        leftOut(samples, r, host, (r, before) => use(r, false, false, before));
-        if (r.text || r.do || r.woke || r.place || r.said || !r.left?.length) await use(r, asleep, during, box);
-      }
-    } catch (e) { host.tell(e.message); }
-    waiting -= 1;
-    if (!waiting && state === "awake" && !aloud.speaking()) setTimeout(() => { if (!waiting && state === "awake") host.tell(TEXT.awake()); }, 1500);
-  });
+  work();
+}
+
+/** One request after the other, so that everything stands in the order he said it. */
+async function work() {
+  if (working) return;
+  working = true;
+  while (queue.length) { await write(queue.shift()); waiting -= 1; }
+  working = false;
+  if (state === "awake" && !aloud.speaking()) setTimeout(() => { if (!waiting && state === "awake") host.tell(TEXT.awake()); }, 2500);
+}
+
+async function write({ samples, during, spoken, asleep, ended }) {
+  try {
+    const box = host.box();
+    if (!end) return;
+    const r = await api("/api/voice", { sound: encode(samples), box, last, asleep, spoken, talk: conversation, ...(place === "cursor" ? { cursor: true, ago: (Date.now() - ended) / 1000 } : {}) });
+    if (place === "cursor" && typeof r.pin === "string" && r.pin !== pinned) { pinned = r.pin; paint(); }
+    if (r.said && place === "cursor" && !r.missed) r.said = `${r.said}, ${((Date.now() - ended) / 1000).toFixed(1)} seconds after your last word${r.slow ? `. It took ${r.slow}` : ""}`;
+    leftOut(samples, r, host, (r_, before) => use(r_, false, false, before));
+    if (r.text || r.do || r.woke || r.place || r.said || !r.left?.length) await use(r, asleep, during, box);
+  } catch (e) { host.tell(e.message); }
 }
 
 /** What came back is done. before: the box as it was sent; what he typed meanwhile stays. */
@@ -122,6 +148,7 @@ export async function use(r, asleep, during, before) {
   if (r.box !== before) host.set(host.box() === before ? r.box : r.text ? `${host.box().trimEnd()} ${r.text}` : host.box());
   if (r.said) host.tell(r.said);
   if (r.missed) tone(false);
+  if (r.place === "pin" || r.place === "unpin" || r.do === "pin" || r.do === "unpin") return void pin((r.place || r.do) === "pin");
   const to = r.place || (r.do === "cursor" || r.do === "agent" ? r.do : "");
   if (to) { setPlace(to); if (!on()) return void start(); if (r.do === to || !r.box.trim()) return; }
   const step = { slower: ["rate", -.2], faster: ["rate", .2], louder: ["volume", .2], softer: ["volume", -.2] }[r.do];
@@ -142,7 +169,8 @@ export function answered(text, asks = false) { if (on()) { idle = Date.now(); al
 export function panel() {
   setTimeout(paint);
   const top = [row("Listen", "The same as the headphones in the chat. It goes on when you use another program, as long as this window is open.", h("input", { type: "checkbox", class: "switch talk-on", role: "switch", "aria-label": "Listen", onchange: (e) => (e.target.checked ? start() : stop()) })),
-    row("Your words go", "\"To the agent\": into the message box of the chat. \"Where my cursor is\": click into a text box of any program and talk; the text is typed there after each pause. By voice: \"dictate anywhere\" and \"talk to the agent\" (or \"hey agent\"). Nothing is sent before you say \"send it\" or \"press enter\". \"Scratch that\" and \"change lama to llama\" work on what it has typed since your last click. A program that runs as administrator takes no text.", chooser())];
+    row("Your words go", "\"To the agent\": into the message box of the chat. \"Where my cursor is\": click into a text box of any program and talk; the text is typed there after each pause. By voice: \"dictate anywhere\" and \"talk to the agent\" (or \"hey agent\"). Nothing is sent before you say \"send it\" or \"press enter\". \"Scratch that\" and \"change lama to llama\" work on what it has typed since your last click. A program that runs as administrator takes no text.", chooser()),
+    row("Keep one window", "Your words go on into one window while you click through another program: click into its text box and say \"stay here\", or click this button and it takes the window you used last. When your hands rest for half a second, that window comes to the front for a moment, takes the text, and you are back where you were. \"Unpin\" or a second click ends it.", keeper("Pin the window I used last"))];
   const shown = h("b", {}, localStorage.getItem("voicePause") || "1.1");
   return [...top, row("Pause before it is written down", "Counts while you talk without the mouse. It only decides when a piece of what you said is put into the box. It never sends, and it never ends the listening: that is \"Go to sleep after\" below. The microphone button (dictation) has no pause at all: it listens until you click it again.",
     h("span", { class: "answer-wrap" }, h("input", { type: "range", min: .6, max: 10, step: .1, value: shown.textContent, "aria-label": "Pause before it is written down", oninput: (e) => { shown.textContent = e.target.value; try { localStorage.setItem("voicePause", e.target.value); } catch { /* usual */ } } }), h("span", {}, shown, " seconds")))];
