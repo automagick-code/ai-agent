@@ -15,6 +15,9 @@ _lock, _one = threading.Lock(), threading.Lock()
 
 
 def status(app, req):
+    if (req.get("query") or {}).get("soon"):                      # he switches the headphones or the microphone on
+        opt = options.Options(app.settings.load())
+        voice.warm(app.base, str(opt("voice.file") or "") or str(opt("voice.model")))
     if options.Options(app.settings.load())("mine.who") != "all":
         ear_model.warm(app.base)
     return {**voice.status(app.base), **{k: _state[k] for k in ("running", "text", "error")}, "send": bool(options.Options(app.settings.load())("voice.send")), "model": str(options.Options(app.settings.load())("voice.model")), "wake": str(options.Options(app.settings.load())("voice.wake") or ""),

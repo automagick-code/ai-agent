@@ -10,14 +10,28 @@ _AS_WORD = r"(?<!\ba )(?<!\ban )(?<!\bthe )(?<!\bthis )(?<!\bthat )(?<!\bone )(?
 _NOT_OF = r"(?!\s+(?:of|to|for|between|in|is|was|key|button|sign|character|mark|separated)\b)"
 SIGNS = [(r"question mark", "?"), (r"exclamation (?:mark|point)", "!"), (r"semi[- ]?colon", ";"), (r"comma", ","), (r"full stop|period", "."), (r"colon", ":")]
 LINES = [(r"new paragraph", "\n\n"), (r"new line|newline|next line", "\n")]
-OPEN, CLOSE = r"(?:open(?:ing)? )?quotes?(?: marks?)?|open quotation marks?", r"(?:end|close|closing) quotes?(?: marks?)?|un ?quote"
+OPEN, CLOSE = r"(?:open(?:ing)? )?quotes?(?: marks?)?|open quotation marks?", r"(?:end|closed?|closing) quotes?(?: marks?)?|un ?quote"
 _END = r"[\s,.;:]*"
+CLOSES = "\ue010"                                     # a closing quote that belongs to the words before it; core/said_orders.py join makes a " of it
+
+
+_PAREN, _SHUT = r"(?:parenthes[ie]s|parens?|brackets?)", r"(?:closed?|closing|end)"
+_START = "\ue011"                                     # stands before a piece that begins with a sign
+
+
+def _halves(text: str) -> str:
+    """One half of a pair, because he paused in the middle: "open parentheses is that right" ... "closed parentheses is working" (his second try, 12-27 18:08). And a sign as the first word of a piece: "period it does not"."""
+    text = re.sub(rf"[\s,.]*\bopen(?:ing)? {_PAREN}(?!\w)[\s,.:]*", " (", text, flags=re.I)
+    text = re.sub(rf"[\s,]*(?<!\bthe )\b{_SHUT} {_PAREN}(?!\w)[,.]?", ")", text, flags=re.I)
+    text = re.sub(r"[\s,]*\b(?:(?:end|closed?|closing) quotes?(?: marks?)?|un ?quote)(?!\w)[,.]?", CLOSES, text, flags=re.I)
+    text = re.sub(r"^\s*(?:open(?:ing)? )?quote\b(?!\s+(?:from|of|by|for|is|was|marks? (?:is|are))\b)[\s,.:]*(?=\S)", '"', text, flags=re.I)
+    return _START + " " + text if re.match(r"\s*(?:question mark|exclamation (?:mark|point)|semi ?colon|comma|full stop|period|colon[,.])\b", text, re.I) else text
 
 
 def _pairs(text: str) -> str:
     """quote ... end quote, open parenthesis ... close parenthesis: only when both were said."""
     text = re.sub(rf"(?<!\w)(?:{OPEN})\b(?!\s+(?:from|of|by|for)\b)[\s,.:]*(.+?){_END}\b(?:{CLOSE})\b", lambda m: f'"{m[1].strip()}"', text, flags=re.I | re.S)
-    return re.sub(rf"(?<!\w)open (?:parenthes[ie]s|bracket)\b[\s,.:]*(.+?){_END}\bclose (?:parenthes[ie]s|bracket)\b", lambda m: f"({m[1].strip()})", text, flags=re.I | re.S)
+    return re.sub(rf"(?<!\w)open (?:parenthes[ie]s|bracket)\b[\s,.:]*(.+?){_END}\bclosed? (?:parenthes[ie]s|bracket)\b", lambda m: f"({m[1].strip()})", text, flags=re.I | re.S)
 
 
 # while his own signs are looked for they stand as these, so that the listener's guesses can be told apart
@@ -32,7 +46,7 @@ def low(word: str) -> str:
 
 def signs(text: str, only: bool = False) -> str:
     """only: the listener's own full stops and commas go, just those he says by name stay (his word, 12-26 16:54: it puts one at every pause). Question marks stay, they are mostly right."""
-    text = _pairs(text)
+    text = _halves(_pairs(text))
     for word, sign in LINES:
         text = re.sub(rf"[ ,.]*{_AS_WORD}\b(?:{word})\b[ ,.]*", sign, text, flags=re.I)
     for word, sign in SIGNS:                          # whisper puts its own signs around the word: they go
@@ -42,12 +56,12 @@ def signs(text: str, only: bool = False) -> str:
         text = re.sub(r"(?<=[\w\"')])[.,;:\u2026]+(?=\s|$)", "", text)
     text = re.sub(f"[{''.join(_BACK)}](?=[^\\s{''.join(_BACK)}])", lambda m: m[0] + " ", text)
     text = re.sub("[" + "".join(_BACK) + "]", lambda m: _BACK[m[0]], text)
+    text = text.replace(_START, "").strip(" ") if text.startswith(_START) else text
     return re.sub(r"([.?!]\s+|\n)([a-z])", lambda m: m[1] + m[2].upper(), text)
 
 
-CLOSES = "\ue010"                                     # a closing quote that belongs to the words before it; core/said_orders.py join makes a " of it
-_ALONE = [(r"question mark", "?"), (r"exclamation (?:mark|point)", "!"), (r"semi ?colon", ";"), (r"comma", ","), (r"full stop|period", "."), (r"colon", ":"), (r"(?:end|close|closing|un) ?quotes?(?: marks?)?", CLOSES), (r"(?:open(?:ing)? )?quotes?(?: marks?)?", ' "'),
-          (r"open (?:parenthes[ie]s|bracket)", " ("), (r"close (?:parenthes[ie]s|bracket)", ")"), (r"(?:a )?(?:space|blank)", " "), (r"new paragraph", "\n\n"), (r"new line|newline|next line", "\n")]
+_ALONE = [(r"question mark", "?"), (r"exclamation (?:mark|point)", "!"), (r"semi ?colon", ";"), (r"comma", ","), (r"full stop|period", "."), (r"colon", ":"), (r"(?:end|closed?|closing|un) ?quotes?(?: marks?)?", CLOSES), (r"(?:open(?:ing)? )?quotes?(?: marks?)?", ' "'),
+          (r"open(?:ing)? (?:parenthes[ie]s|parens?|brackets?)", " ("), (r"(?:closed?|closing|end) (?:parenthes[ie]s|parens?|brackets?)", ")"), (r"(?:a )?(?:space|blank)", " "), (r"new paragraph", "\n\n"), (r"new line|newline|next line", "\n")]
 
 
 def alone(text: str) -> str:

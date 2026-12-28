@@ -38,7 +38,7 @@ async function start() {
   aloud.stop();
   look("busy");
   try {
-    const v = await api("/api/voice");
+    const v = await api("/api/voice?soon=1");
     if (!v.ready) { look("idle"); return setup(v); }
     const stream = await navigator.mediaDevices.getUserMedia(asked(keep.get(MIC, "")));
     const parts = [];

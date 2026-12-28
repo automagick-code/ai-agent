@@ -7,7 +7,7 @@ import os
 import shutil
 from pathlib import Path
 
-from . import engine, llama_builds, llama_keep, updates_flags, voice
+from . import engine, llama_builds, llama_keep, updates_flags, voice, voice_server
 from .updates import bad, newer, parts, pins, same, say, store
 
 log = logging.getLogger("web")
@@ -61,6 +61,7 @@ def _voice(app, name: str) -> None:
     path = voice.home(app.base) / "use.json"
     path.with_suffix(".tmp").write_text(json.dumps({"folder": name}), encoding="utf-8")
     os.replace(path.with_suffix(".tmp"), path)
+    voice_server.stop()                               # the next sentence starts the new one
 
 
 # ---------- going back ----------

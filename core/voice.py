@@ -3,6 +3,7 @@ Runs on the processor, so the graphics card stays free for the model. The progra
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import shutil
@@ -13,7 +14,9 @@ import wave
 from pathlib import Path
 
 from . import llama_builds as builds
+from . import voice_server
 
+log = logging.getLogger(__name__)
 PROGRAM = "whisper-bin-x64.zip"
 FROM = "ggerganov/whisper.cpp"                        # the makers' own models on Hugging Face
 MODELS = {"small": ("ggml-small.en.bin", 488, "English. A few seconds for a sentence. Good for most. Begin with this one."),
@@ -59,6 +62,7 @@ def models(base) -> list[str]:
 
 def remove(base, model: str) -> None:
     if model in MODELS:
+        voice_server.stop()                           # it holds the file
         (home(base) / MODELS[model][0]).unlink(missing_ok=True)
 
 
@@ -171,6 +175,20 @@ def helps(exe) -> str:
 _vad_known: dict[str, bool] = {}
 
 
+def _known(names: str) -> str:
+    known = ", ".join(n.strip() for n in re.split(r"[,\n]", names) if n.strip())[:400]
+    return f"{known}." if known else ""
+
+
+def warm(base, model: str = "") -> None:
+    """He is about to speak: the model is loaded on the side."""
+    own = home(base) / model if re.fullmatch(r"[\w.-]+\.bin", model) else None
+    here = models(base)
+    name = own.name if own and own.is_file() else MODELS[model if model in here else here[0]][0] if here else ""
+    if name and program(base):
+        voice_server.warm(base, home(base) / name, vad(base))
+
+
 def _more(base, exe, names: str) -> list[str]:
     """Voice detection when it is here and this program knows it, and the names it should know."""
     if str(exe) not in _vad_known:
@@ -178,8 +196,8 @@ def _more(base, exe, names: str) -> list[str]:
             _vad_known[str(exe)] = "--vad-model" in helps(exe)
         except (OSError, subprocess.SubprocessError):
             _vad_known[str(exe)] = False
-    known = ", ".join(n.strip() for n in re.split(r"[,\n]", names) if n.strip())[:400]
-    return (["--vad", "--vad-model", str(vad(base))] if vad(base) and _vad_known[str(exe)] else []) + (["--prompt", f"{known}."] if known else [])
+    known = _known(names)
+    return (["--vad", "--vad-model", str(vad(base))] if vad(base) and _vad_known[str(exe)] else []) + (["--prompt", known] if known else [])
 
 
 def hear(base, sound: bytes, model: str = "", names: str = "") -> str:
@@ -205,4 +223,8 @@ def hear(base, sound: bytes, model: str = "", names: str = "") -> str:
         if seconds > LONGEST:
             raise ValueError(f"That was longer than {LONGEST // 60} minutes.")
         name = own.name if own and own.is_file() else MODELS[model][0]
+        try:                                          # the quick way: the model stays loaded (core/voice_server.py)
+            return clean(voice_server.hear(base, sound, home(base) / name, vad(base), seconds, _known(names)))
+        except voice_server.Away as exc:
+            log.info("listening the old way: %s", exc)
         return clean(_run([str(exe), "-m", str(home(base) / name), "-f", str(file), "-nt", "-np", "-l", "en" if ".en." in name else "auto", "-t", str(max(2, min(8, (os.cpu_count() or 4) // 2))), *_more(base, exe, names)], 60 + seconds * 4))

@@ -44,5 +44,18 @@ class Around(unittest.TestCase):
             self.assertEqual(toast.call_count, n)
 
 
+class HalfPieces(unittest.TestCase):
+    """His second try, 12-27 18:08: he pauses before a sign, so the piece begins with it, and a pair stands in two pieces."""
+    def test_signs_at_the_start_of_a_piece(self):
+        from core.said_orders import join
+        box = ""
+        for piece in ("See how that works out.", "Period, it does not seem.", "Open parentheses is that my punctuation?", "Closed parentheses is working.", "He said", "quote I am here", "end quote and left", "period"):
+            box = join(box, write(piece, "", True, True), True)
+        self.assertEqual(box, 'See how that works out. It does not seem (is that my punctuation?) is working he said "I am here" and left.')
+
+    def test_words_stay_words(self):
+        for text in ("Period of time", "Quote of the day is nice", "Comma is a sign", "I opened the brackets", "The end parentheses are missing", "A period piece", "Colon cancer is bad", "Close the bracket"):
+            self.assertEqual(write(text, "", True, True), text)
+
 if __name__ == "__main__":
     unittest.main()

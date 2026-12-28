@@ -62,7 +62,7 @@ function tone(up) {
 
 async function start() {
   try {
-    const v = await api("/api/voice");
+    const v = await api("/api/voice?soon=1");
     if (!v.ready) return host.setup(v);
     wake = v.wake || "hey agent"; set = { turn: v.turn, far: v.far, awake: v.awake }; told = Date.now();
     pause = Number(localStorage.getItem("voicePause")) || 1.1;

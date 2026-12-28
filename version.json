@@ -1,6 +1,7 @@
 {
- "version": "0.24.1",
+ "version": "0.24.2",
  "news": [
+  "Dictating is about four times as quick: the listening model stays loaded. \"Period\" or \"open parentheses\" as the first word after a pause works, and so does a pair with a pause in the middle.",
   "Dictating: \"delete all that\", \"backspace the entire line\", \"delete everything in the box\" and \"undo\" work now, also in the same breath as text. \"Period\", \"comma\", \"quote\" work with a pause around them. Words no longer stick together after a click.",
   "Other voices (Chat, Voice): it stays with the voice that started talking, and leaves out other people and the television. Nothing to teach. Needs a small model: press \"Get it\" there. What was left out can be taken in with a click. \"Cleaning of the sound\" is the setting for hiss and echo.",
   "Activity (Jobs): everything the agent did on this PC, job by job, written down by the app itself. What is worth a look is red, there, in the chat and beside it, with \"Put back\", \"This is fine\" and a list of the files it left behind.",
