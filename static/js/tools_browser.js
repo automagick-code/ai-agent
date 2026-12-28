@@ -1,5 +1,6 @@
 // Page "Your browser": the switch, how the extension gets into his browser, and ONE list of websites: "All websites" on top, below it each of his, and every one opens (core/site_own.py; his word 12-27 14:00).
 import { api, h } from "./api.js";
+import { manner, said } from "./manner.js";
 import { head, st as set, settingRow, info } from "./opts.js";
 
 let st = null, fresh = { name: "", what: "use" };
@@ -21,10 +22,10 @@ export function browserTab(redraw, tell) {
     h("p", { class: "muted small" }, "It works in Chrome, Edge and Brave. The browser warns that it can read websites: it only talks to this app on this PC, and the app only lets the model onto websites you said yes to. Was it connected before? Then your browser is just closed."));
   const name = h("input", { value: fresh.name, "aria-label": "Website", placeholder: "Website, such as example.com", autocomplete: "off", oninput: (e) => { fresh.name = e.target.value; } });
   const fold = (id, title, right, body) => h("div", { class: "with-sub" }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("button", { type: "button", class: "link tool-name", "aria-expanded": String(open.has(id)), onclick: () => { if (open.has(id)) open.delete(id); else open.add(id); redraw(); } }, `${open.has(id) ? "\u25be" : "\u25b8"} ${title}`), right.note ? h("div", { class: "muted small" }, right.note) : ""), h("span", { class: "answer-wrap" }, right.control)), open.has(id) ? h("div", { class: "sub-rows" }, body()) : "");
-  const rules = st.rules.map((r) => { const n = Object.keys(r.own).length; return fold(r.name, r.name, { note: n ? `${n} thing${n > 1 ? "s" : ""} set apart from the others` : "", control: pick(r.what, (what) => send({ rule: { name: r.name, what } }), [["", "take off the list"]]) }, () => site(r, usual, send)); });
+  const rules = st.rules.map((r) => { const n = Object.keys(r.own).length; return fold(r.name, r.name, { note: [n ? `${n} thing${n > 1 ? "s" : ""} set apart from the others` : "", said(st.manner[`site ${r.name}`])].filter(Boolean).join(", "), control: pick(r.what, (what) => send({ rule: { name: r.name, what } }), [["", "take off the list"]]) }, () => [...site(r, usual, send), ...manner(st.manner[`site ${r.name}`] || {}, st.manner.browser || {}, (put) => send({ manner: { kind: "site", name: r.name, put } }), r.name)]); });
   return [...top, line,
     head("Websites", "", "One list for the whole app. For a website that is not here it asks you in the chat; your yes puts it here. Click a name: everything can be set for that website alone. What you do not set there follows \"All websites\"."),
-    h("div", { class: "perm-card" }, fold("*", "All websites", { note: "What counts where nothing else is set.", control: "" }, () => usual.map(settingRow)), rules,
+    h("div", { class: "perm-card" }, fold("*", "All websites", { note: ["What counts where nothing else is set.", said(st.manner.browser)].filter(Boolean).join(" "), control: "" }, () => [...usual.map(settingRow), ...manner(st.manner.browser || {}, null, (put) => send({ manner: { kind: "browser", put } }), "your browser")]), rules,
       h("div", { class: "row pad-y", style: "flex-wrap:wrap" }, name, pick(fresh.what, (what) => { fresh.what = what; }), button("Add", async () => { const n = fresh.name.trim(); if (n && await send({ rule: fresh })) { open.add(st.rules.find((x) => n.includes(x.name))?.name || n); fresh = { name: "", what: "use" }; redraw(); } }, true)))];
 }
 

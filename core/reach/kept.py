@@ -65,9 +65,9 @@ class State:
         self.store.change(lambda now: {"ways": {**now["ways"], self.way: {**(now["ways"].get(self.way) or {}), **values}}})
 
     # ---------- the code that makes him known ----------
-    def new_code(self) -> str:
-        code = "".join(secrets.choice(LETTERS) for _ in range(8))
-        self.put(code={"code": code, "ends": time.time() + CODE_LIVES, "tries": 0})
+    def new_code(self, signs: int = 8, lives: int = CODE_LIVES) -> str:
+        code = "".join(secrets.choice(LETTERS) for _ in range(signs))
+        self.put(code={"code": code, "ends": time.time() + lives, "tries": 0})
         return code
 
     def code(self) -> dict | None:

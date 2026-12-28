@@ -21,7 +21,7 @@ class Line(Reply):
         self.app, self.way, self.keep, self.run, self.ready = app, way, way.keep, run, ready
         self.end, self.halted, self.queue, self.asks, self.old = threading.Event(), threading.Event(), queue.Queue(), {}, []
         self.state, self.bad, self.connected = "Connecting", False, False
-        self.what, self.doing, self.since, self.chat, self.dead = "", "", 0.0, "", False
+        self.what, self.doing, self.since, self.chat, self.dead, self.so_far, way.line = "", "", 0.0, "", False, "", self
         self.threads = [threading.Thread(target=f, daemon=True, name=f"reach-{way.id}") for f in (self._listen, self._work)]
 
     def opt(self):
@@ -57,7 +57,7 @@ class Line(Reply):
             except Exception as exc:                  # no internet, the PC slept, an odd answer: never the end
                 if not isinstance(exc, OSError):
                     log.exception("way %s", self.way.id)
-                pause = 2.0 if time.monotonic() - began > 60 else min(pause * 2, 120)
+                pause = 2.0 if time.monotonic() - began > 60 else min(pause * 2, self.way.AGAIN)
                 self.bad, self.state, wait = True, f"{str(exc)[:200] or type(exc).__name__}. It is tried again by itself.", pause
             self.connected = False
             self.end.wait(wait)

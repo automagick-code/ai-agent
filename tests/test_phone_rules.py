@@ -151,7 +151,7 @@ class Out(Phone):
         self.assertTrue(arrived._is_wav(got["sound"]))
 
     def test_a_third_way_is_one_more_file(self):
-        self.assertEqual(list(way.every())[:2], ["telegram", "mail"])
+        self.assertEqual(list(way.every())[:3], ["telegram", "page", "mail"])
         for cls in way.every().values():
             self.assertTrue(cls.title and cls.about and cls.steps and cls.open and cls.pairing and cls.fields)
 

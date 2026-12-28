@@ -7,7 +7,7 @@ import re
 import secrets
 import time
 
-from . import agent_web, bridge, browser_yes, his_tab, job_pages, logins, my_details, save_bubble, site_own, site_rules
+from . import agent_web, bridge, browser_yes, his_tab, job_pages, logins, manner, my_details, save_bubble, site_own, site_rules
 from .policy import NotRun
 
 OPS = ("open", "here", "read", "click", "fill", "details", "password", "new_password", "back", "close")
@@ -131,7 +131,7 @@ def _run(access, args: dict) -> str:
             site_rules.allow(access.base, access.chat_id, "login " + host)
         tab.wants.pop(passed[2], None)
         button = str(tab.describe(n).get("name") or "") if tab.within else ""
-        tab.click(n, passed[2], passed[3])
+        tab.click(n, passed[2], passed[3], manner.here(access, host=host, browser=True))
         if tab.within:
             site_own.used(access.base, host, button)
             tab.within = False
@@ -144,7 +144,8 @@ def _run(access, args: dict) -> str:
     if op in ("password", "new_password"):
         return _secret(access, tab, op, n, args, host, passed)
     if op == "fill":
-        shown = tab.fill(n, str(args.get("text") or ""))
+        text = str(args.get("text") or "")
+        shown = tab.fill(n, text, manner.here(access, host=host, browser=True).rests(text))
         if tab.what and host != OWN and my_details.way(access.base) != "off":
             my_details.typed(access.base, tab.what, shown, host, "model")
         return f"Filled in number {n}. It holds now: {shown[:300]!r}." if shown else f"Filled in number {n}."

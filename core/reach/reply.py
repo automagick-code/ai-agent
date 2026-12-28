@@ -28,7 +28,7 @@ class Reply:
             finally:
                 live["work"] -= 1
                 live["until"] = time.monotonic() + STAYS
-                self.what = self.doing = self.chat = ""
+                self.what = self.doing = self.chat = self.so_far = ""
 
     def _late(self) -> None:
         """What he wrote while the PC was off or asleep: never done without a word about it."""
@@ -80,9 +80,9 @@ class Reply:
                 if kind == "approve":
                     open_ = self._question(ev, opt, held)
                 elif kind == "tool":
-                    text, self.doing = "", f"Last step: {ev.get('name')} {str(ev.get('detail') or '')[:100]}".strip()
+                    text, self.so_far, self.doing = "", "", f"Last step: {ev.get('name')} {str(ev.get('detail') or '')[:100]}".strip()
                 elif kind == "content":
-                    text += ev.get("text", "")
+                    self.so_far = text = text + ev.get("text", "")
                 elif kind == "error":
                     raise ValueError(ev.get("message") or "the model stopped")
                 elif kind == "status" and str(ev.get("text")).startswith("Waiting for its turn") and not waited:
@@ -92,7 +92,7 @@ class Reply:
                     shown = now
                     self._sign()
                 every = float(opt("phone.progress")) * 60
-                if every and now - last > every and not self.asks and not outbox.quiet(opt):
+                if every and not self.way.LIVE and now - last > every and not self.asks and not outbox.quiet(opt):
                     last = now
                     self.tell(f"Still at it. {self.doing}".strip())
         finally:

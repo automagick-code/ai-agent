@@ -1,11 +1,11 @@
 """His side of working in his browser (Computer use, Browser): is the extension there, his list of websites, his details for forms."""
 from __future__ import annotations
 
-from core import bridge, browser_list, browser_yes, ext_lock, his_browser, my_details, program_rules, site_own, site_rules
+from core import bridge, browser_list, browser_yes, ext_lock, his_browser, manner, my_details, program_rules, site_own, site_rules
 
 
 def _view(app, said: str = "") -> dict:
-    return {"said": said, **bridge.status(), "folder": str(app.base / "extension"), "rules": [{"name": k, "what": v, "own": site_own.load(app.base).get(k, {})} for k, v in site_rules.rules(app.base).items()],
+    return {"said": said, **bridge.status(), "manner": manner.load(app.base), "folder": str(app.base / "extension"), "rules": [{"name": k, "what": v, "own": site_own.load(app.base).get(k, {})} for k, v in site_rules.rules(app.base).items()],
             "known": [{"what": r["what"], "label": my_details.LABEL[r["what"]], "value": r["value"], "sites": r["sites"], "by": r.get("by", [])} for k, _l in my_details.FIELDS for r in my_details.rows(app.base) if r["what"] == k], "list": browser_list.look(app.base).get("said", ""),
             "kinds": [list(f) for f in my_details.FIELDS], "forms": [{"name": k, "what": v, **{"from": [], "fields": {}, **my_details.own(app.base, k)}} for k, v in my_details.sites(app.base).items()], "waiting": my_details.waiting(app.base)}
 
@@ -19,11 +19,14 @@ def post(app, req):
     b, said = req["body"], ""
     if isinstance(b.get("own"), dict):               # what counts on this one website: {name, put}
         site_own.change(app.base, str(b["own"].get("name")), b["own"]["put"] if isinstance(b["own"].get("put"), dict) else {})
+    elif isinstance(b.get("manner"), dict):         # how it uses mouse and keyboard there: {kind: browser or site, name, put}
+        manner.change(app.base, manner.place(str(b["manner"].get("kind")), str(b["manner"].get("name") or "")), b["manner"]["put"] if isinstance(b["manner"].get("put"), dict) else {})
     elif isinstance(b.get("rule"), dict):
         name, what = site_rules.entry(site_rules.typed(b["rule"].get("name"))), str(b["rule"].get("what") or "")
         site_rules.rule(app.base, name, what)
         if not what:
             site_own.drop(app.base, name)
+            manner.change(app.base, manner.place("site", name), None)
         for one, on in ((name, what in ("use", "login")), (f"login {name}", what == "login")):      # taken back: what he wrote in a chat before counts no more
             (browser_yes.given if on else browser_yes.taken_back)(app.base, one)
     elif isinstance(b.get("forget"), dict) and b["forget"].get("what"):
@@ -51,14 +54,17 @@ def programs_get(app, req):
         open_ = sorted({program_rules.name(desk.program(w["id"])) for w in desk.windows()} - {""})
     except (OSError, ValueError, RuntimeError, AttributeError):
         open_ = []
-    return {"rules": [{"name": k, "what": v} for k, v in program_rules.rules(app.base).items()], "letters": program_rules.letters(app.base), "open": [p for p in open_ if not his_browser.is_browser(p)], "names": program_rules.KNOWN}
+    what, ways = program_rules.rules(app.base), {k[8:]: v for k, v in manner.load(app.base).items() if k.startswith("program ")}
+    return {"rules": [{"name": k, "what": what.get(k, ""), "own": ways.get(k, {})} for k in sorted({*what, *ways})], "open": [p for p in open_ if not his_browser.is_browser(p)], "names": program_rules.KNOWN}
 
 
 def programs_post(app, req):
-    """{name, what}: allow, ask, never, or "" = off the list. {name, letters: true | false}: type letter by letter there."""
-    if "letters" in req["body"]:
-        program_rules.put_letters(app.base, req["body"].get("name"), req["body"]["letters"] is True)
-        return programs_get(app, req)
+    """{name, what}: allow, ask, never, or "" = as for all programs. {name, put: {...}}: how it uses mouse and keyboard there (core/manner.py). {name, drop: true}: off the list."""
+    b = req["body"]
+    if isinstance(b.get("put"), dict) or b.get("drop") is True:
+        manner.change(app.base, manner.place("program", b.get("name")), None if b.get("drop") else b["put"])
+        if not b.get("drop"):
+            return programs_get(app, req)
     program_rules.put(app.base, req["body"].get("name"), str(req["body"].get("what") or ""))
     return programs_get(app, req)
 

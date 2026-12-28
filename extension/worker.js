@@ -150,8 +150,8 @@ const DO = {
   },
   async state({ tab }) { return state(tab); },
   async run({ tab, op, args }) { return run(tab, op, args); },
-  async click({ tab, number, key, asked }) {
-    const at = await run(tab, "aim", [number, key]), k = known(tab);
+  async click({ tab, number, key, asked, hand }) {                          // hand: like a hand does it: the way there, another spot than the middle, how long the button is held (core/manner.py)
+    const off = hand ? [hand.dx, hand.dy] : [0, 0], at = await run(tab, "aim", [number, key, ...off]), k = known(tab);
     if (at.how !== "ok") return { how: at.how };
     k.yes = Boolean(asked);
     let real = false;
@@ -159,9 +159,11 @@ const DO = {
       await chrome.debugger.attach({ tabId: tab }, "1.3");
       await say(tab, "Page.enable");
       const spot = { x: at.x, y: at.y, button: "left", clickCount: 1 };
-      if (at.free && await run(tab, "still", [number, key])) {             // nothing slid over it meanwhile
+      for (const [x, y, ms] of hand?.way || []) { await say(tab, "Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "none" }); await wait(ms); }
+      if (at.free && await run(tab, "still", [number, key, ...off])) {             // nothing slid over it meanwhile
         real = true;
         await say(tab, "Input.dispatchMouseEvent", { ...spot, type: "mousePressed" });
+        if (hand) await wait(hand.hold);
         say(tab, "Input.dispatchMouseEvent", { ...spot, type: "mouseReleased" }).catch(() => {});
       }
     } catch { /* another program is looking at this tab: pressed the plain way */ }
@@ -170,6 +172,20 @@ const DO = {
     try { await chrome.debugger.detach({ tabId: tab }); } catch { /* gone already */ }
     k.yes = false;
     return { how, ...(await state(tab)) };
+  },
+  async type({ tab, number, text, rests, first, last }) {                   // letter by letter; the app sends it in pieces, so that he can stop it
+    if (first) { const how = await run(tab, "begin", [number]); if (how !== "ok") return how; try { await chrome.debugger.attach({ tabId: tab }, "1.3"); } catch { return "plain"; } }
+    let how = "ok";
+    try {
+      for (let i = 0; i < text.length; i++) {
+        if (!await run(tab, "typing", [number])) { how = "lost"; break; }      // the page took the cursor away: nothing goes into another box
+        const c = text[i];
+        if (c >= " " && c <= "~") { await say(tab, "Input.dispatchKeyEvent", { type: "keyDown", text: c, unmodifiedText: c, key: c }); await say(tab, "Input.dispatchKeyEvent", { type: "keyUp", key: c }); } else await say(tab, "Input.insertText", { text: c });
+        await wait(rests[i]);
+      }
+    } catch { how = "lost"; }
+    if (last || how !== "ok") try { await chrome.debugger.detach({ tabId: tab }); } catch { /* gone already */ }
+    return how;
   },
   async secret({ tab, number, text, host, both }) {                         // a password he keeps in the app: only into password boxes, only on the website it belongs to
     const boxes = both ? (await run(tab, "passes", [number])).map(([n]) => n) : [number], f = await chrome.webNavigation.getFrame({ tabId: tab, frameId: 0 });

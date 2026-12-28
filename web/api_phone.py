@@ -80,7 +80,7 @@ def get(app, req):
 
 
 def post(app, req):
-    """{way, set: {field: text}}, {way, forget: field}, {way, on}, {way, pair: true}, {way, unpair: true}, {way, test: true}, {first: way}, {strangers: "forget"}, {note: true}, {add: kind}, {way, name}, {way, option: {id: value}} (for this one alone), {way, start: set}, {way, remove: true}."""
+    """{way, set: {field: text}}, {way, forget: field}, {way, on}, {way, pair: true}, {way, unpair: true}, {way, drop: number of one phone}, {way, test: true}, {first: way}, {strangers: "forget"}, {note: true}, {add: kind}, {way, name}, {way, option: {id: value}} (for this one alone), {way, start: set}, {way, remove: true}."""
     b, d = req["body"], of(app)
     if b.get("strangers") == "forget":
         kept.state(app.base).update(strangers=[])
@@ -127,12 +127,15 @@ def post(app, req):
     if b.get("pair") is True:
         if id_ not in d.lines or d.lines[id_].dead:
             raise ValueError("Switch it on first, so that it can hear the code.")
-        keep.new_code()
+        keep.new_code(*d.ways[id_].CODE)
         d.lines[id_].way.look()
     if b.get("unpair") is True:
         keep.put(user=None, name="", code=None)
+        (d.lines[id_].way if id_ in d.lines else d.make(id_)).forget()
         if id_ in d.lines:
             d.lines[id_].halt()
+    if b.get("drop"):
+        (d.lines[id_].way if id_ in d.lines else d.make(id_)).forget(str(b["drop"]))
     if b.get("test") is True:
         if id_ not in d.lines or not keep("user"):
             raise ValueError("Switch it on and pair it first.")

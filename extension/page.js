@@ -109,11 +109,19 @@ own.fill = (n, text) => {
   else put(el, el.localName === "input" ? text.replace(/[\r\n]+/g, " ") : text);
   return ["ok", secret(el) ? "" : value(el), globalThis.__field(el, d.name)];
 };
+/** Typing letter by letter (worker.js, type): the same refusals as fill; what stands in the box is marked, so the first letter replaces it. "plain" = this kind is filled at once. */
+own.begin = (n) => {
+  const el = els[n - 1], d = own.describe(n); if (!d) return "gone"; if (d.off || el.readOnly) return "grey"; if (!d.seen) return "hidden"; if (secret(el)) return "secret"; if (card(el)) return "card";
+  if (d.kind !== "textbox" || el.localName === "input" && !/^(text|search|email|tel|url|)$/.test(el.type)) return "plain";
+  own.dirty = true; el.scrollIntoView({ block: "center", behavior: "instant" }); el.focus(); if (el.isContentEditable) getSelection().selectAllChildren(el); else el.select(); return own.typing(n) ? "ok" : "plain";
+};
+own.typing = (n) => { const el = els[n - 1], a = active(); return Boolean(el) && (a === el || el.isContentEditable && el.contains(a)) && !secret(el) && !card(el); };
+own.typed = (n) => { const el = els[n - 1], d = own.describe(n); return d ? ["ok", value(el), globalThis.__field(el, d.name)] : ["gone"]; };
 const ready = (n, key) => { const d = own.describe(n); return !d ? "gone" : key !== d.key ? "changed" : d.off ? "grey" : !d.seen ? "hidden" : "ok"; };
 const alone = (el) => { if (el.localName === "a") el.target = "_self"; if (el.form) { el.form.setAttribute("target", "_self"); el.removeAttribute("formtarget"); } };       // no second window
-const spot = (el) => { const r = el.getClientRects()[0] || el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; let top = document.elementFromPoint(x, y); while (top?.shadowRoot) { const in_ = top.shadowRoot.elementFromPoint(x, y); if (!in_ || in_ === top) break; top = in_; } return { x, y, free: Boolean(top) && (top === el || el.contains(top) || top.control === el) }; };
-own.aim = (n, key) => { const how = ready(n, key); if (how !== "ok") return { how }; const el = els[n - 1]; alone(el); el.scrollIntoView({ block: "center", behavior: "instant" }); return { how, ...spot(el) }; };
-own.still = (n, key) => ready(n, key) === "ok" && spot(els[n - 1]).free;
+const spot = (el, dx = 0, dy = 0) => { const r = el.getClientRects()[0] || el.getBoundingClientRect(), x = r.x + r.width / 2 + dx, y = r.y + r.height / 2 + dy; let top = document.elementFromPoint(x, y); while (top?.shadowRoot) { const in_ = top.shadowRoot.elementFromPoint(x, y); if (!in_ || in_ === top) break; top = in_; } return { x, y, w: r.width, h: r.height, free: Boolean(top) && (top === el || el.contains(top) || top.control === el) }; };
+own.aim = (n, key, dx, dy) => { const how = ready(n, key); if (how !== "ok") return { how }; const el = els[n - 1]; alone(el); el.scrollIntoView({ block: "center", behavior: "instant" }); return { how, ...spot(el, dx, dy) }; };
+own.still = (n, key, dx, dy) => ready(n, key) === "ok" && spot(els[n - 1], dx, dy).free;
 own.size = () => [document.readyState, document.body ? document.body.textContent.length : 0, location.href];
 own.wall = () => ({ human: own.human(), text: document.body ? document.body.innerText.slice(0, 1600) : "" });
 // ---------- for mouse and keyboard (core/his_hands.py): what is under the mouse, what has the keyboard, where things are ----------

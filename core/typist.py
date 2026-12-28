@@ -1,6 +1,6 @@
 """TYPE MY CLIPBOARD (his wish, asked again 12-27): he presses the keys (usual Ctrl+Alt+V) and the text of the clipboard is typed letter by letter into the window in front, for places where pasting does not work.
 Off as it comes. Esc or pressing the keys again stops it. It is this PC's clipboard; through Moonlight the other PC's clipboard has keys of its own there (Ctrl+Alt+Shift+V).
-The model can do it too, in a job flow or when he says so: tool computer, op type, clipboard true and letters true (core/hands.py). Programs in which it always types like that: core/program_rules.py, letters.
+The model can do it too, in a job flow or when he says so: tool computer, op type, clipboard true and letters true (core/hands.py). What is set apart for a program or his browser (core/manner.py) counts for his key there too.
 Windows gives a key to one program only: the workshop never takes it."""
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import re
 import threading
 import time
 
-from . import options, program_rules, which_copy
+from . import options, which_copy
 
 log = logging.getLogger(__name__)
 MODS = {"alt": 1, "ctrl": 2, "shift": 4, "win": 8}
@@ -50,6 +50,17 @@ def style_of(opt) -> str:
     return f"{int(opt('typist.least'))}-{int(opt('typist.most'))}" if opt("typist.style") == "range" else str(opt("typist.style"))
 
 
+def usual(opt, own: dict) -> tuple[float, str, str]:
+    """(seconds for a letter, style, new line) for his key: its own settings, and before them what is set for the program in front."""
+    kind = own.get("type", "quick")
+    if kind == "quick":
+        style = style_of(opt)
+    else:
+        style = {"person": "human", "range": f"{int(own.get('least', opt('input.least')))}-{int(own.get('most', opt('input.most')))}"}.get(kind, kind)
+    speed = own.get("speed") or (opt("typist.speed") if kind == "quick" else opt("input.speed"))
+    return 1 / max(1, float(speed)), style, str(own.get("enter") or opt("typist.enter"))
+
+
 def line(desk, way: str) -> None:
     """A new line: Enter, Shift+Enter or a blank."""
     if way == "space":
@@ -86,17 +97,20 @@ def write(desk, text: str, pause: float, down=lambda: False, sleep=time.sleep, s
 
 
 def _pressed(app) -> None:
-    from . import clipboard, desktop
+    from . import clipboard, desktop, his_browser, manner
     if _state["typing"]:
         _state["stop"] = True
         return
     _state.update(typing=True, stop=False)
     try:
         desk, opt = desktop.Desktop(), options.Options(app.settings.load())
-        if opt("typist.where") == "listed" and program_rules.name(desk.program(desk.active())) not in program_rules.letters(app.base):
+        program = str(desk.program(desk.active()) or "")
+        own = manner.of(app.base, program, browser=his_browser.is_browser(program))
+        if opt("typist.where") == "listed" and own.get("type", "quick") == "quick":
             return
+        each, style, enter = usual(opt, own)
         time.sleep(float(opt("typist.wait")))
-        write(desk, clipboard.paste(), 1 / max(1, float(opt("typist.speed"))), lambda: any(desk.u.GetAsyncKeyState(k) & 0x8000 for k in (16, 17, 18, 91, 92)), style=style_of(opt), enter=str(opt("typist.enter")))
+        write(desk, clipboard.paste(), each, lambda: any(desk.u.GetAsyncKeyState(k) & 0x8000 for k in (16, 17, 18, 91, 92)), style=style, enter=enter)
     except (ValueError, OSError) as exc:
         log.warning("typing the clipboard: %s", exc)
     finally:

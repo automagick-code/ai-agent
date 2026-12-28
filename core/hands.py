@@ -7,11 +7,10 @@ import base64
 import json
 import random
 import re
-import random
 import time
 import urllib.request
 
-from . import his_browser, his_hands, live, pointer, program_rules, typist
+from . import his_browser, his_hands, live, manner, pointer, program_rules, typist
 from .policy import NotRun
 
 OWN = re.compile(r"^(?:Symphony|Local Agent)\b")
@@ -67,7 +66,9 @@ class Hands:
         self.access, self.guard = access, None        # guard: when it works in the tab of the job in his browser
         self.quiet, self.sent = quiet, 0              # sent: clicks and keys of this action that are out already
         self.d, self.chat, self.sleep, self.eyes, self.at = desk, chat, sleep, eyes, None
-        self.way = _way.get(chat) or (way if way in WAYS else "any")
+        self.usual = way if way in WAYS else "any"
+        self.how = manner.Manner({}, getattr(access, "opt", None), _way.get(chat, ""), self.usual)      # how it moves and types; anew for each window
+        self.way = self.how.way
 
     # ---------- the user wins ----------
     def free(self) -> None:
@@ -97,15 +98,9 @@ class Hands:
                 place, still = now, self.quiet
         return waited
 
-    def set(self, id_: str, usual: str) -> str:
-        """How he wants the mouse (page Programs). "like a human" said in the chat counts more."""
-        if self.way == "human":
-            return {"input.path": "person", "input.spot": "random"}.get(id_, usual if not self.access else str(self.access.opt(id_)))
-        return str(self.access.opt(id_)) if self.access else usual
-
     def go(self, x: int, y: int) -> None:
         """There in small steps: some programs miss a pointer that jumps, and he can follow it (core/pointer.py)."""
-        for a, b, rest in pointer.path(self.d.cursor(), (x, y), self.set("input.path", "even"), self.set("input.pace", "normal")):
+        for a, b, rest in pointer.path(self.d.cursor(), (x, y), self.how("path"), self.how("pace")):
             self.d.move(a, b)
             self.at = self.d.cursor()
             self.sleep(rest)
@@ -137,6 +132,9 @@ class Hands:
             raise NotRun(f"The user has put {program_rules.name(self.program(found['id']))} on his list of programs you never touch. Do not try another way.")
         if not self.guard and self.his(found["id"]):
             raise ValueError(his_browser.say(bool(self.access and self.access.opt("browser.on"))))
+        if self.access:                               # what is set apart for this program or website
+            self.how = manner.Manner(manner.of(self.access.base, self.program(found["id"]), str(getattr(self.guard, "host", "") or ""), bool(self.guard)), self.access.opt, _way.get(self.chat, ""), self.usual)
+            self.way = self.how.way
         return found
 
     def program(self, id_: int) -> str:
@@ -194,7 +192,7 @@ class Hands:
             c = self.control(w, args[on])
             if not c.get("on", True):
                 raise ValueError(f"{c['type']} {c['name']!r} is grey: it can not be used now.")
-            return *pointer.spot(c, self.set("input.spot", "middle")), f"{c['type']} {c['name'] or c['value']!r}"
+            return *pointer.spot(c, self.how("spot")), f"{c['type']} {c['name'] or c['value']!r}"
         if args.get(x) is None or args.get(y) is None:
             raise ValueError("Where? Give on (a number of the last look, or a name), or x and y.")
         a, b = int(args[x]), int(args[y])
@@ -216,6 +214,8 @@ class Hands:
             raise ValueError("op is one of: " + ", ".join(n[3:] for n in dir(self) if n.startswith("op_")))
         if op not in TOUCH:
             return run(args)
+        if op in ("click", "type") and self.access:
+            self.window(args.get("window"))           # its own way there
         waited, self.sent = self.wait() if self.way != "any" or op not in ("click", "type") else 0.0, 0
         for _ in range(20):
             try:
@@ -285,7 +285,7 @@ class Hands:
         for _ in range(times):
             self.sent += 1
             self.d.button(button, True)
-            self.sleep(random.uniform(.05, .13) if self.set("input.path", "even") == "person" else .04)
+            self.sleep(random.uniform(.05, .13) if self.how("path") == "person" else .04)
             self.d.button(button, False)
             self.sleep(.06)
         return self.after(f"{'Double click' if times > 1 else 'Click' if button == 'left' else 'Right click'} on {name}.")
@@ -341,13 +341,15 @@ class Hands:
             text = clipboard.paste()[:20_000]
         if not text:
             raise ValueError("The clipboard has no text." if args.get("clipboard") is True else "text is empty.")
-        letters = args.get("letters") is True or bool(self.access and program_rules.name(self.program(self.window(args.get("window"))["id"])) in program_rules.letters(self.access.base))
+        self.window(args.get("window"))               # how it types there
+        slow = args.get("slow") is True
+        how = self.how.typing(str(args.get("style") or ("human" if slow else "")), args.get("speed") or (6 if slow else None), str(args.get("new_line") or ""), args.get("letters") is True)
         if args.get("on") not in (None, ""):
             c = self.control(self.window(args.get("window")), args["on"])
             if c.get("secret"):
                 raise ValueError("That is a password box. You never type there: op password puts in the one the app keeps for this program; else the user types it.")
             box = self.window(args.get("window"))
-            if not (letters or args.get("speed") or args.get("style")) and not c.get("value") and c["type"] in ("Edit", "ComboBox", "Document") and self.direct(box, c, text):
+            if how is None and not c.get("value") and c["type"] in ("Edit", "ComboBox", "Document") and self.direct(box, c, text):
                 return self.after(f"Filled {len(text)} characters into {c['type']} {c['name']!r} directly, without the keyboard.")
             self.click(args)
             self.sent = 0                             # the click may be done once more, the letters not
@@ -358,14 +360,8 @@ class Hands:
             self.guard.write(text)
         elif his_browser.address(text) and re.search(r"(?:explorer|searchhost|searchapp|startmenuexperiencehost)\.exe$", getattr(self.d, "program", lambda i: "")(w["id"]), re.I):
             raise ValueError("That would open it in the user's own browser. " + his_browser.say(bool(self.access and self.access.opt("browser.on"))))
-        opt, how = (self.access.opt if self.access else lambda k: {"typist.speed": 30, "typist.style": "even", "typist.enter": "enter"}[k]), None
-        if letters or args.get("speed") or args.get("style") or args.get("new_line"):
-            style, enter = str(args.get("style") or typist.style_of(opt)).lower().replace(" ", ""), str(args.get("new_line") or opt("typist.enter")).lower()
-            if style not in ("even", "human") and not re.fullmatch(r"\d{1,5}-\d{1,5}", style) or enter not in ("enter", "shift", "space"):
-                raise ValueError("style is even, human, or the shortest and longest pause in milliseconds, like 40-200; new_line is enter, shift (Shift+Enter) or space.")
-            how = (1 / max(.5, min(float(args.get("speed") or opt("typist.speed")), 500)), style, enter)
-        done = self.write(text, w["id"], args.get("slow") is True or self.way == "human", how)
-        return self.after(f"Typed {done} characters{', letter by letter' if letters else ''}{' from the clipboard' if args.get('clipboard') is True else ''}.")
+        done = self.write(text, w["id"], how)
+        return self.after(f"Typed {done} characters{', letter by letter' if how else ''}{' from the clipboard' if args.get('clipboard') is True else ''}.")
 
     def belongs(self, args: dict) -> tuple[dict, dict, dict]:
         """(window, password box, the kept login) for op password. The program decides, not what its window says."""
@@ -386,12 +382,12 @@ class Hands:
         self.sent = 0
         self.free()
         self.front(w)
-        self.write(logins.text_of(row), w["id"])
+        self.write(logins.text_of(row), w["id"], self.how.typing())
         logins.change(self.access.base, row["id"], used=time.time())
         return self.after(f"The kept password for {row['name']} is in the box. You do not see it.")
 
-    def write(self, text: str, id_: int, slow: bool = False, how: tuple | None = None) -> int:
-        """how: (seconds for a letter, even or human, what a new line is), core/typist.py. slow: with the small uneven pauses of a person; some programs drop letters that come all at once."""
+    def write(self, text: str, id_: int, how: tuple | None = None) -> int:
+        """how: (seconds for a letter, even or human, what a new line is), core/typist.py; None: all at once. Some programs drop letters that come all at once."""
         self.at = self.d.cursor()
         for n, c in enumerate(text.replace("\r\n", "\n")):
             if n % 5 == 0:
@@ -407,7 +403,7 @@ class Hands:
                 self.d.key(code, False)
             else:
                 self.d.char(c)
-            self.sleep(max(.03, random.gauss(.17, .06)) + (random.uniform(.1, .4) if c in ".,!?\n" else 0) if slow and not how else typist.rest(c, *how[:2]) if how else .004)
+            self.sleep(typist.rest(c, *how[:2]) if how else .004)
         return len(text)
 
     def op_key(self, args: dict) -> str:

@@ -87,7 +87,7 @@ class Desk:
         for id_, cls in own.listed(base, self.ways).items():
             conf, keep, line = kept.conf(base, id_), kept.State(base, id_), self.lines.get(id_)
             code = keep.code()
-            out.append({"id": id_, "kind": cls.id, "title": own.name(base, id_, cls), "about": cls.about, "steps": list(cls.steps), "open": cls.open, "pairing": cls.pairing, "on": line is not None,
+            out.append({**(line.way if line else self.make(id_)).shown(), "id": id_, "kind": cls.id, "title": own.name(base, id_, cls), "about": cls.about, "steps": list(cls.steps), "open": cls.open, "pairing": cls.pairing, "on": line is not None,
                         "state": line.state if line else "", "bad": bool(line and line.bad), "connected": bool(line and line.connected), "paired": str(keep("name") or keep("user") or "") if keep("user") else "",
                         "code": code["code"] if code else "", "ends": code["ends"] if code else 0,
                         "fields": [{**f, "secret": bool(f.get("secret")), "set": kept.there(base, id_, f["id"])} if f.get("secret") else {**f, "secret": False, "value": str(conf.get(f["id"]) or "")} for f in cls.fields], **own.view(base, id_, cls.id)})

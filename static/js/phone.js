@@ -31,10 +31,12 @@ export function phoneTab(redraw, tell) {
 function line(w, send, redraw, on) {
   const flip = async (v) => { if (v && !await keepTyped(w, send)) return; if (!await send({ way: w.id, on: v })) { open = w.id; redraw(); } };
   return h("div", { "data-phone": w.id }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("button", { type: "button", class: "link tool-name", "aria-expanded": String(open === w.id), onclick: () => { open = open === w.id ? "" : w.id; redraw(); } }, open === w.id ? "\u25be " : "\u25b8 ", h("b", {}, w.title)),
-    h("div", { class: w.bad ? "warn small" : "muted small" }, w.on ? [w.state, w.paired ? "" : "not paired yet"].filter(Boolean).join(", ") : "Off")), toggle(w.on, flip, `${w.title} on`)),
+    h("div", { class: w.bad ? "warn small" : "muted small" }, w.on ? links([w.state, w.paired ? "" : "not paired yet"].filter(Boolean).join(", ")) : "Off")), toggle(w.on, flip, `${w.title} on`)),
   open === w.id ? h("div", { class: "pad-y" }, one(w, send), rules(w, send, on)) : said[w.id] && said.bad ? h("p", { class: "warn", role: "status" }, said[w.id]) : "");
 }
 
+/** Addresses in a text can be clicked: Tailscale asks for his OK on a page of its own. */
+const links = (text) => text.split(/(https:\/\/[^\s,]+|login\.tailscale\.com\/admin\/dns|tailscale\.com\/download)/).map((t, n) => n % 2 ? h("a", { href: t.startsWith("https") ? t : `https://${t}`, target: "_blank", rel: "noopener" }, t) : t);
 const key = (w, f) => `${w.id}.${f.id}`;
 /** What he typed and has not kept yet. */
 async function keepTyped(w, send, quiet = false) {
@@ -50,12 +52,14 @@ function one(w, send) {
     f.kind === "flow" ? h("select", { "aria-label": `${w.title}: ${f.label}`, disabled: d.workshop, onchange: (e) => send({ way: w.id, set: { [f.id]: e.target.value } }) }, h("option", { value: "" }, d.flows.length ? "Choose\u2026" : "None yet: Jobs, Job flows"), d.flows.map((n) => h("option", { value: n, selected: n === f.value }, n))) : h("input", { type: f.secret ? "password" : "text", autocomplete: "off", spellcheck: "false", "aria-label": `${w.title}: ${f.label}`, placeholder: f.secret && f.set ? "Kept, locked by Windows" : f.hint, value: typed[key(w, f)] ?? f.value ?? "", style: "width:230px", disabled: d.workshop,
       oninput: (e) => { typed[key(w, f)] = e.target.value; }, onchange: () => keepTyped(w, send, true) }),
     f.secret && f.set ? button("Remove", async () => await ask(`Remove this: ${f.label}?`) && send({ way: w.id, set: { [f.id]: "" } })) : ""));
-  const code = w.code && !w.paired ? h("div", { class: "pad-y" }, w.pairing, " ", h("code", { class: "secret", style: "font-size:1.5em; letter-spacing:.12em" }, w.code),
+  const several = Array.isArray(w.phones);      // the phone page knows several phones, each with its own key
+  const code = w.code && (several || !w.paired) ? h("div", { class: "pad-y" }, w.qr ? h("img", { class: "qr", alt: "The picture for the camera of your phone", src: `data:image/svg+xml,${encodeURIComponent(w.qr)}` }) : "", w.pairing, " ", w.url ? h("div", {}, h("code", {}, w.url)) : "", h("code", { class: "secret", style: "font-size:1.5em; letter-spacing:.12em" }, w.code),
     h("div", { class: "muted small" }, `It counts once, until ${new Date(w.ends * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. This page shows when it has arrived.`)) : "";
-  return h("div", {}, h("div", { class: "muted small" }, w.about), h("details", { open: !w.on && !w.paired }, h("summary", {}, "How to set it up"), h("ol", {}, w.steps.map((s) => h("li", {}, s)))),
+  return h("div", {}, h("div", { class: "muted small" }, w.about), h("details", { open: !w.on && !w.paired }, h("summary", {}, "How to set it up"), h("ol", {}, w.steps.map((s) => h("li", {}, links(s))))),
     row("Name", "", h("input", { value: w.title, "aria-label": "Name of the connection", onchange: (e) => send({ way: w.id, name: e.target.value }) })), ...w.fields.map(box),
     row("Who it listens to", "", h("span", { class: "answer-wrap" }, h("span", { class: "muted" }, w.paired ? `Listens only to ${w.paired}` : "Not paired yet: nobody is listened to"),
-      w.paired ? button("Forget it", async () => await ask("It then listens to nobody until you pair a phone again. Forget it?") && send({ way: w.id, unpair: true })) : button(w.code ? "New code" : "Make the code", () => send({ way: w.id, pair: true })))), code,
+      w.paired ? button(several ? "Forget all" : "Forget it", async () => await ask("It then listens to nobody until you pair a phone again. Forget it?") && send({ way: w.id, unpair: true })) : button(w.code ? "New code" : "Make the code", () => send({ way: w.id, pair: true })), several && w.paired ? button(w.code ? "New code" : "Add a phone", () => send({ way: w.id, pair: true })) : "")), code,
+    ...(several ? w.phones.map((p) => row(p.name, `Paired ${clock(p.since)}, last seen ${clock(p.seen)}`, button("Remove", async () => await ask(`Remove ${p.name}? It can not reach Symphony any more until you pair it again.`) && send({ way: w.id, drop: p.id })))) : []),
     row("Test", "", button("Send me a test", () => send({ way: w.id, test: true }, "Sent. Look there."))),
     said[w.id] ? h("p", { class: said.bad ? "warn" : "note", role: "status" }, said[w.id]) : "", h("div", { class: "muted small pad-y" }, w.open));
 }

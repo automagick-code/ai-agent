@@ -3,7 +3,7 @@
 A tab the app opened can only show websites on the list: every other address is stopped before it loads. A tab of his own (op here) is not fenced, there the address is looked at before every step."""
 from __future__ import annotations
 
-from . import bridge
+from . import bridge, live
 
 BAD = {"gone": "That number is not on the page any more. Read the page again (op read).", "changed": "The page changed since you looked at it. Read it again (op read), then press the right number.", "grey": "It is grey: it can not be used now.",
        "hidden": "It is not to be seen on the page now. Read the page again.", "secret": "That is a password box. You never type there. The user's browser fills in its own kept login by itself; is the box empty: op password (number) puts in the one the app keeps for this website, op new_password makes one for a new account. Else ask the user to sign in there himself.",
@@ -18,6 +18,7 @@ class Tab:
         self.held, self.said, self.passed, self.wall, self.wants = "", [], None, "", {}
         self._url = self._doc = self.declined = self.what = ""      # what: what the box filled last asks for (name, e-mail ...)
         self.within = False                           # the payment looked at last is inside his limit (site_own.py)
+        self.mouse = (300.0, 200.0)                   # where the mouse was on this page last (core/manner.py)
         self.failed = self.fresh = False              # fresh: the app has just typed a new password there
 
     def _take(self, got: dict) -> dict:
@@ -64,21 +65,50 @@ class Tab:
             raise ValueError(BAD["gone"])
         return d
 
-    def click(self, number: int, key: str, asked: bool) -> None:
-        self.said = []
-        got = bridge.call("click", 40, tab=self.id, number=number, key=key, asked=asked)
+    def click(self, number: int, key: str, asked: bool, manner=None) -> None:
+        """manner: how it is done on this website (core/manner.py); None or the fastest = pressed at once."""
+        self.said, hand = [], None
+        if manner and manner.way != "any":
+            at = self.run("aim", number, key)
+            if at.get("how") == "ok" and at.get("w"):
+                hand = manner.press(self.mouse, at)
+                self.mouse = tuple(hand["way"][-1][:2])
+        got = bridge.call("click", 40, tab=self.id, number=number, key=key, asked=asked, **({"hand": hand} if hand else {}))
         if got["how"] != "ok":
             raise ValueError(BAD.get(got["how"], BAD["gone"]))
         self._take(got)
         if self.declined:                             # the next press of the same button asks him that question
             self.wants[key] = self.declined
 
-    def fill(self, number: int, text: str) -> str:
-        how = self.run("fill", number, text) or ["gone"]
+    def fill(self, number: int, text: str, rests: list | None = None) -> str:
+        """rests: milliseconds after each letter, then it is typed; empty = filled at once."""
+        how = self._type(number, text, rests) if text and rests else None
+        how = how or self.run("fill", number, text) or ["gone"]
         if how[0] != "ok":
             raise ValueError(BAD.get(how[0], BAD["gone"]))
         self.what = str(how[2] if len(how) > 2 else "")
         return how[1]
+
+    def _type(self, number: int, text: str, rests: list) -> list | None:
+        """None = this box can not be typed into like that: it is filled."""
+        text, at = text.replace("\r\n", "\n"), 0
+        while at < len(text):
+            to, spent = at, 0
+            while to < len(text) and to - at < 60 and spent < 4000:
+                spent, to = spent + rests[min(to, len(rests) - 1)], to + 1
+            stop = live.stopped()
+            how = bridge.call("type", 40, tab=self.id, number=number, text="" if stop else text[at:to], rests=rests[at:to], first=at == 0, last=stop or to >= len(text))
+            if how == "plain":
+                return None
+            if how == "lost":
+                raise ValueError(f"The page took the cursor out of the box while it was typed. About {at} of {len(text)} letters are in it. Read the page again (op read).")
+            if how != "ok":
+                return [how]
+            if stop:
+                raise ValueError("The user stopped it. The text is only partly in the box.")
+            live.say(f"Typing into the page: {to} of {len(text)} letters")
+            at = to
+        return self.run("typed", number)
 
     def secret(self, number: int, text: str, host: str, both: bool) -> int:
         """A kept password into its box (both: into every password box of the form). Gives how many it went into."""

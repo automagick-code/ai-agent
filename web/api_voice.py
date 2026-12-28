@@ -8,7 +8,7 @@ import os
 import threading
 import time
 
-from core import dictate, dictate_pin, ear_model, live_text, my_voice, options, said_aloud, said_orders, talking, teach, voice, voice_stay
+from core import dictate, dictate_pin, ear_model, live_text, manner, my_voice, options, said_aloud, said_orders, talking, teach, voice, voice_stay
 
 _state = {"running": False, "text": "", "error": "", "stop": False}
 _lock, _one = threading.Lock(), threading.Lock()
@@ -75,12 +75,12 @@ def hear(app, req):
         except ValueError as exc:                     # it breaks: everything is written down as before, and he is told
             more = {"said": str(exc)}
         if sound is None:                             # nobody he wants to hear: not even written down
-            taken_back(opt, b)
+            taken_back(app, opt, b)
             return {"text": "", "raw": "", "box": box, "do": "asleep" if asleep else "", "said": "", "last": str(b.get("last") or ""), "left": [] if asleep else left}
     with _one:
         raw = voice.hear(app.base, sound, str(opt("voice.file") or "") or str(opt("voice.model")), names)
     if unsure and not spoken and raw and said_orders.woke(raw, str(opt("voice.wake") or "")) is None:
-        taken_back(opt, b)
+        taken_back(app, opt, b)
         return {"text": "", "raw": "", "box": box, "do": "asleep" if asleep else "", "said": "", "last": str(b.get("last") or ""), "left": [] if asleep else [[0, 0]], "short": raw[:60]}
     if asleep and who == "start" and said_orders.woke(raw, str(opt("voice.wake") or "")) is not None:      # whoever wakes it is the one it stays with
         voice_stay.begin(talk)
@@ -97,13 +97,13 @@ def hear(app, req):
     return {**got, "raw": raw, "into": into} if spoken and not asleep else got
 
 
-def taken_back(opt, b: dict) -> None:
+def taken_back(app, opt, b: dict) -> None:
     """The piece was somebody else's after all: the words that stand there already go again."""
     if b.get("cursor") is True and b.get("live"):
         was, _last = dictate.before()
         there = live_text.end(str(b["live"]), was)
         if there and not there["skip"]:
-            dictate.put(dictate.desk(), was, there["base"], "", "", 0, str(opt("voice.put")), str(opt("voice.line")))
+            dictate.put(dictate.desk(), was, there["base"], "", "", 0, manner.put_way(app.base, dictate.desk(), opt), str(opt("voice.line")))
 
 
 def lesson(got: dict, box: str) -> dict:
@@ -125,7 +125,7 @@ def at_cursor(app, opt, raw: str, names: str, box: str, ago: float, asleep: bool
         got = {**got, "box": " " + got["box"]}
     out = {**got, "box": box, "last": ""}
     if was != base and got["do"] in ("cursor", "agent", "pin", "unpin", "mic", "sleep", "quiet", "taught"):
-        dictate.put(dictate.desk(), was, base, "", "", 0, str(opt("voice.put")), str(opt("voice.line")))
+        dictate.put(dictate.desk(), was, base, "", "", 0, manner.put_way(app.base, dictate.desk(), opt), str(opt("voice.line")))
     if got["do"] in ("asleep", "sleep", "quiet", "taught"):
         return {**out, "raw": raw}
     if got["do"] in ("cursor", "agent", "pin", "unpin", "mic"):
@@ -133,7 +133,7 @@ def at_cursor(app, opt, raw: str, names: str, box: str, ago: float, asleep: bool
     key = "enter" if got["do"] == "send" else got.get("key", "")
     if got["box"] == was and not key:
         return {**out, "do": "", **({"said": "Typed"} if there else {})}
-    wrong = dictate.put(dictate.desk(), was, got["box"], got["last"], key, ago, str(opt("voice.put")), str(opt("voice.line")))
+    wrong = dictate.put(dictate.desk(), was, got["box"], got["last"], key, ago, manner.put_way(app.base, dictate.desk(), opt), str(opt("voice.line")))
     return {**out, "do": "", "said": wrong or got["said"] or "Typed", "missed": bool(wrong), "pin": dictate_pin.name(), "slow": voice.last["way"]}
 
 

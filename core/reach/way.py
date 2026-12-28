@@ -38,6 +38,8 @@ class Way:
     pairing = ""                                      # what he does with the code
     fields: tuple = ()                                # what he fills in: {"id", "label", "help", "secret", "hint"}
     LONGEST = 3900                                    # of one message
+    CODE = (8, 600)                                   # the code for pairing: how many signs, and how many seconds it counts
+    LIVE, AGAIN, line = False, 120, None              # he sees what it is doing without a message; the longest wait in seconds before the next try; its line.Line
 
     def __init__(self, base, conf: dict, secret, keep) -> None:
         """conf: his fields that are no secrets. secret(id) -> str. keep: kept.State of this way."""
@@ -61,6 +63,13 @@ class Way:
     def busy(self) -> None:
         """A sign that it is being worked on, where there is one."""
 
+    def forget(self, phone: str = "") -> None:
+        """What else has to go when he takes the pairing back. phone: only this one, where a way knows several."""
+
+    def shown(self) -> dict:
+        """What the page on the PC shows beside the usual."""
+        return {}
+
     def look(self) -> None:
         """Look now, not only at the next time."""
 
@@ -68,7 +77,7 @@ class Way:
 def every() -> dict[str, type]:
     """id -> class, the files way_*.py in this folder."""
     out = {}
-    for m in sorted(pkgutil.iter_modules([str(__file__).replace("\\", "/").rsplit("/", 1)[0]]), key=lambda m: ("way_telegram", "way_mail").index(m.name) if m.name in ("way_telegram", "way_mail") else 9):
+    for m in sorted(pkgutil.iter_modules([str(__file__).replace("\\", "/").rsplit("/", 1)[0]]), key=lambda m: ("way_telegram", "way_page", "way_mail", "way_flow").index(m.name) if m.name in ("way_telegram", "way_page", "way_mail", "way_flow") else 9):
         if m.name.startswith("way_"):
             cls = importlib.import_module(f"{__package__}.{m.name}").Way
             out[cls.id] = cls

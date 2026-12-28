@@ -1,0 +1,156 @@
+"""HOW IT USES MOUSE AND KEYBOARD, FOR EACH PLACE (his wish 12-27 23:46: "a per program setting for use like a human, or per web page, or for the browser, and typing like a human ... we have it for paste, but need it for everything").
+The settings of the group input count everywhere. A program, his browser as a whole and a single website can each have their own; what is not set there follows the wider one: website, then the browser, then everywhere. config/manner.json: {"program notepad": {"way": "human"}, "browser": {...}, "site example.com": {...}}.
+What he says in a chat ("like a human") counts before all of it. It is there for programs and pages that lose letters or wait for a real mouse, and because he likes to watch along; a check that asks whether a person sits there stays his (page.js, own.human)."""
+from __future__ import annotations
+
+import random
+import re
+from pathlib import Path
+
+from . import pointer, program_rules, site_rules, typist
+from .store import JsonStore
+
+CHOICES = {"way": ("any", "hands", "human"), "path": ("jump", "even", "person"), "pace": ("slow", "normal", "quick"), "spot": ("middle", "random"), "type": ("quick", "even", "range", "person"), "enter": ("enter", "shift", "space"),
+           "put": ("letters", "paste")}               # put: only for programs, how his dictated words get there (voice.put)
+NUMBERS = {"speed": (1, 200), "least": (0, 60000), "most": (0, 60000)}
+USUAL = {"way": "hands", "path": "even", "pace": "normal", "spot": "middle", "type": "quick", "speed": 30, "least": 40, "most": 200, "enter": "enter"}      # without any settings (tests)
+PERSON = {"way": "human", "path": "person", "spot": "random", "type": "person"}
+LONGEST = 240                                         # seconds for one box of a website; a longer text goes faster
+
+
+def _store(base) -> JsonStore:
+    return JsonStore(Path(base) / "config" / "manner.json")
+
+
+def _old(base) -> None:
+    """The list "letter by letter" of before 0.29: each of its programs becomes one that types evenly."""
+    file = Path(base) / "config" / "program_letters.json"
+    if file.exists():
+        names = program_rules.old_letters(base)
+        _store(base).change(lambda now: {f"program {n}": {"type": "even", **(now.get(f"program {n}") or {})} for n in names})
+        file.unlink(missing_ok=True)
+
+
+def load(base) -> dict:
+    _old(base)
+    out = {}
+    for place, d in _store(base).load().items():
+        if isinstance(d, dict) and (row := {k: v for k, v in d.items() if _fits(k, v)}):
+            out[str(place)] = row
+    return out
+
+
+def _fits(k: str, v) -> bool:
+    if k in CHOICES:
+        return v in CHOICES[k]
+    return k in NUMBERS and isinstance(v, (int, float)) and not isinstance(v, bool) and NUMBERS[k][0] <= v <= NUMBERS[k][1]
+
+
+def place(kind: str, name: str = "") -> str:
+    if kind == "browser":
+        return "browser"
+    if kind == "program":
+        name = program_rules.name(name)
+        if not re.fullmatch(r"[\w .+()\-]{1,60}", name):
+            raise ValueError("Write the name of the program's file, such as notepad.")
+        return f"program {name}"
+    if kind == "site":
+        return f"site {site_rules.entry(site_rules.typed(name))}"
+    raise ValueError("program, browser or site.")
+
+
+def change(base, where: str, put: dict | None) -> None:
+    """put: {name: value, "" = as everywhere}; None = all of it goes."""
+    now = dict(load(base).get(where) or {})
+    for k, v in (put or {}).items():
+        if k not in CHOICES and k not in NUMBERS:
+            raise ValueError("That can not be set for one place.")
+        now.pop(k, None)
+        if v in ("", None):
+            continue
+        if k in NUMBERS:
+            try:
+                v = float(str(v).replace(",", "."))
+            except ValueError:
+                raise ValueError("Type a number.") from None
+            v = int(v) if v == int(v) else v
+        if not _fits(k, v):
+            raise ValueError(f"Type a number from {NUMBERS[k][0]} to {NUMBERS[k][1]}." if k in NUMBERS else "There is no such answer.")
+        now[k] = v
+    _store(base).change(lambda d: {where: now if put is not None else {}})
+
+
+def of(base, program: str = "", host: str = "", browser: bool = False) -> dict:
+    """What is set apart for this place."""
+    rows = load(base)
+    if host or browser:
+        fit = max((n[5:] for n in rows if n.startswith("site ") and host and (n[5:] == site_rules.entry(host) or site_rules.fits(host, [n[5:]]))), key=len, default="")
+        return {**rows.get("browser", {}), **(rows.get(f"site {fit}", {}) if fit else {})}
+    return rows.get(f"program {program_rules.name(program)}", {}) if program else {}
+
+
+def letters(base) -> list[str]:
+    """Programs in which letters are typed one by one: his key can be kept to these."""
+    return sorted(n[8:] for n, d in load(base).items() if n.startswith("program ") and d.get("type", "quick") != "quick")
+
+
+def put_way(base, desk, opt) -> str:
+    """letters or paste: how his dictated words get into the program in front."""
+    try:
+        own = of(base, str(desk.program(desk.active()) or "")).get("put")
+    except (OSError, AttributeError, ValueError):
+        own = None
+    return str(own or opt("voice.put"))
+
+
+class Manner:
+    """What counts now at one place. said: what he said in this chat ("" = nothing), usual: the settings (id -> value) or None."""
+
+    def __init__(self, own: dict, usual=None, said: str = "", way: str = "") -> None:
+        self.own, self.usual = own, usual
+        self.way = said or own.get("way") or way or self._usual("way")
+        self.said = said
+
+    def _usual(self, k: str):
+        got = self.usual(f"input.{k}") if self.usual else None
+        return USUAL[k] if got is None else got
+
+    def __call__(self, k: str):
+        if self.said == "human" and k in PERSON:
+            return PERSON[k]
+        got = self.own.get(k)
+        got = self._usual(k) if got is None else got
+        return "person" if k == "type" and got == "quick" and self.way == "human" else got
+
+    def typing(self, style: str = "", speed=None, enter: str = "", letters: bool = False) -> tuple | None:
+        """(seconds for a letter, style as typist.rest wants it, new line), None = all at once. What the model was told to give comes first."""
+        kind = style.lower().replace(" ", "") or str(self("type"))
+        if kind == "quick" and not (letters or speed or enter):
+            return None
+        kind = {"quick": "even", "person": "human", "range": f"{int(self('least'))}-{int(self('most'))}"}.get(kind, kind)
+        enter = enter.lower() or str(self("enter"))
+        if kind not in ("even", "human") and not re.fullmatch(r"\d{1,5}-\d{1,5}", kind) or enter not in CHOICES["enter"]:
+            raise ValueError("style is even, human, or the shortest and longest pause in milliseconds, like 40-200; new_line is enter, shift (Shift+Enter) or space.")
+        return 1 / max(.5, min(float(speed or self("speed")), 500)), kind, enter
+
+    # ---------- for the tool browser: the same, sent to the extension ----------
+    def press(self, start: tuple, box: dict) -> dict:
+        """How to go to a button of a page and press it. box: its middle, width and height in the page's points."""
+        c = {"type": box.get("type") or "Button", "rect": [box["x"] - box["w"] / 2, box["y"] - box["h"] / 2, box["x"] + box["w"] / 2, box["y"] + box["h"] / 2]}
+        x, y = pointer.spot(c, self("spot")) if box["w"] > 6 and box["h"] > 6 else (box["x"], box["y"])
+        way = pointer.path((round(start[0]), round(start[1])), (round(x), round(y)), self("path"), self("pace"))
+        return {"way": [[a, b, round(s * 1000)] for a, b, s in way], "dx": x - box["x"], "dy": y - box["y"], "hold": round(random.uniform(50, 130)) if self("path") == "person" else 40}
+
+    def rests(self, text: str) -> list[int]:
+        """Milliseconds after each letter; [] = all at once."""
+        how = self.typing()
+        if how is None:
+            return []
+        out = [typist.rest(c, *how[:2]) * 1000 for c in text]
+        less = min(1.0, LONGEST * 1000 / max(1.0, sum(out)))
+        return [round(x * less) for x in out]
+
+
+def here(access, way: str = "", program: str = "", host: str = "", browser: bool = False) -> Manner:
+    from . import hands
+    return Manner(of(access.base, program, host, browser) if access else {}, access.opt if access else None, hands._way.get(getattr(access, "chat_id", ""), "") if access else "", way)

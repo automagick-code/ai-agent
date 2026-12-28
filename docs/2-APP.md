@@ -252,3 +252,6 @@ Kept window (`core/dictate_pin.py`, his wish 19:12): "stay here" / Pin; `there()
 - `core/pointer.py`: way, speed and spot of the mouse (input.path, input.pace, input.spot).
 - `core/selfcheck.py`: "Check Symphony"; also `{"do":"selfcheck"}` in the inbox -> `logs/selfcheck.json`. On his PC on 12-27: all right.
 - Results of comparisons name the model now. The check of "school" no longer counts the backup folder.
+
+## Another model in the middle of a job (0.29.0; OFF: `models.inside`)
+`core/switcher.Inside`: before a step of a plan it asks whether the job of that step (its role) has a model that does it better; it changes only when at least `models.steps` steps in a row want it, and the model from before comes back at the end (`back()` in `web/api_agent._run`). `agent_loop.run(between=...)` calls it between two rounds. Tried with pretend models only.

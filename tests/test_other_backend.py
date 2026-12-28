@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest import mock
 
-from core import chat, clipboard, hands, other_backend as ob, pagepics, program_rules, secret_box, shared_model, usage
+from core import chat, clipboard, hands, manner, other_backend as ob, pagepics, secret_box, shared_model, usage
 from core.server import ModelServer
 from core.store import JsonStore
 from tests.test_hands import Fake
@@ -157,13 +157,13 @@ class Letters(unittest.TestCase):
             d.program = lambda i: r"C:\x\putty.exe"
             filled = []
             d.act = lambda w, c, text: filled.append(text) or True
-            access = NS(base=base, opt=lambda k: {"typist.speed": 30, "typist.style": "even", "typist.enter": "shift"}.get(k), project=None)
+            access = NS(base=base, opt=lambda k: {"input.enter": "shift"}.get(k), project=None)
             with mock.patch.object(hands.his_hands, "of", lambda *a: None):
                 h = hands.Hands(d, "q", sleep=lambda s: None, way="any", access=access)
                 h.do({"op": "type", "window": "notes", "on": "name", "text": "ab"})
                 self.assertEqual(filled, ["ab"])                             # through Windows, at once
                 self.assertIn("letter by letter", h.do({"op": "type", "window": "notes", "on": "name", "text": "ab", "letters": True}))
-                program_rules.put_letters(base, r"C:\x\PuTTY.exe", True)
+                manner.change(base, manner.place("program", r"C:\x\PuTTY.exe"), {"type": "even"})
                 with mock.patch.object(clipboard, "paste", lambda: "from clip"):
                     said = h.do({"op": "type", "window": "notes", "on": "name", "clipboard": True})
                 self.assertIn("letter by letter from the clipboard", said)
@@ -181,5 +181,5 @@ class Letters(unittest.TestCase):
                 h.sleep = lambda s: None
                 with self.assertRaises(ValueError):
                     h.do({"op": "type", "window": "notes", "text": "x", "style": "funny"})
-                program_rules.put_letters(base, "putty", False)
-                self.assertEqual(program_rules.letters(base), [])
+                manner.change(base, "program putty", None)
+                self.assertEqual(manner.letters(base), [])

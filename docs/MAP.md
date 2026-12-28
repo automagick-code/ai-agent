@@ -121,6 +121,7 @@ The work itself: nothing here knows about the page.
 - `core/llama_builds.py` llama.cpp from inside the app:
 - `core/llama_keep.py` Which versions of llama.cpp stay on this PC (his note 12-27 16:14:
 - `core/logins.py` Passwords for websites and programs, kept by the app and locked by Windows (config/logins.json).
+- `core/manner.py` HOW IT USES MOUSE AND KEYBOARD, FOR EACH PLACE (his wish 12-27 23:46:
 - `core/mcp/client.py` One conversation with one MCP server:
 - `core/mcp/config.py` config/mcp.json, in the shape every project's README uses:
 - `core/mcp/deck.py` Every tool of an MCP server is one of the app's own cards (kind "mcp"), and a server is a pack of them.
@@ -195,6 +196,12 @@ The work itself: nothing here knows about the page.
 - `core/reach/orders.py` The short orders that begin with /.
 - `core/reach/outbox.py` What goes to his phone without a question of his:
 - `core/reach/own.py` EACH CONNECTION BY ITSELF (his wish, 12-27):
+- `core/reach/page_calls.py` What a paired phone can ask the phone page for.
+- `core/reach/page_feed.py` What was said on the phone page, kept in phone_page.json beside his chats:
+- `core/reach/page_net.py` How the phone reaches the phone page:
+- `core/reach/page_server.py` The small server of the phone page:
+- `core/reach/page_sign.py` Who may speak on the phone page.
+- `core/reach/qr.py` A QR code out of a text, as an SVG picture (ISO 18004:
 - `core/reach/reply.py` The work for a message from his phone:
 - `core/reach/talk.py` The chat behind a way:
 - `core/reach/telegram_api.py` The few calls of Telegram's bot service that are needed (core.telegram.org/bots/api), with nothing but Python's own urllib.
@@ -202,6 +209,7 @@ The work itself: nothing here knows about the page.
 - `core/reach/way.py` What a way to his phone has to be able to do.
 - `core/reach/way_flow.py` HIS OWN KIND OF CONNECTION, by two job flows (his wish 12-27):
 - `core/reach/way_mail.py` E-MAIL:
+- `core/reach/way_page.py` THE PHONE PAGE (his wish, 12-27:
 - `core/reach/way_telegram.py` TELEGRAM:
 - `core/recipes.py` Tools the agent made itself.
 - `core/record.py` THE RECORD:
@@ -426,6 +434,7 @@ The page.
 - `static/js/long_chats.js` The box "When a chat gets long" on the Roles page:
 - `static/js/look.js` His own colors, fonts and sizes (Settings > Appearance).
 - `static/js/look_pick.js` A list to choose from where every line shows what it is, as in Word:
+- `static/js/manner.js` How it uses mouse and keyboard at one place:
 - `static/js/md.js` A small, safe Markdown reader for model cards:
 - `static/js/model_list.js` Left-side model list.
 - `static/js/model_picker.js` The model list that opens from the model name under the message box.

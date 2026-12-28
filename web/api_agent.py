@@ -53,12 +53,12 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         told = [*messages[:-1], dict(messages[-1], content=f"{job}\n\n(The app has done it already: {done} Just tell him so.)")] if done else messages
         if (more := outside_plan.first(chat_id)) and not done:
             told = [*messages[:-1], dict(messages[-1], content=job + more)]
-        yield from _run(app, port, told, max_tokens, chat_id, ready, place, road)
+        yield from _run(app, port, told, max_tokens, chat_id, ready, place, road, load)
 
     return turns.take(chat_id, job, whole)
 
 
-def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "", ready: str = "", place: str = "", road=None):
+def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "", ready: str = "", place: str = "", road=None, load=None):
     """Events for one reply. messages: the chat as the browser knows it, his new message last."""
     access, settings = permissions.Access(app, chat_id), app.settings.load()
     typed = [] if chat_id.startswith(timers.MARK) else asked.by_him(messages)      # his own words; what a timer says was written by the model
@@ -142,8 +142,9 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
         inbox = steer.open_for(chat_id)
         said = ""                                     # the reply's text after its last tool step
         thought = thinking.Recorder(app.base, chat_id, messages)
+        inside = switcher.Inside(app, port, access, chat_id, fit, load) if load else None
         try:
-            for ev in agent_loop.run(port, messages, specs, fit.execute(tool), max_tokens, gate=gate, ctx=ctx, fit=fit, inbox=inbox, checks=checker, desk=desk, helper=helper):
+            for ev in agent_loop.run(port, messages, specs, fit.execute(tool), max_tokens, gate=gate, ctx=ctx, fit=fit, inbox=inbox, checks=checker, desk=desk, helper=helper, between=inside):
                 thought.feed(ev)
                 said = "" if ev.get("type") == "tool" else said + ev.get("text", "") if ev.get("type") == "content" else said
                 yield ev
@@ -157,6 +158,8 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
                 yield {"type": "content", "text": more}
         finally:
             thought.flush()
+            if inside:
+                inside.back()
             if browse._key(access) in browse._tabs and (access.trial or access.opt("browser.tabs") == "close") and not stack.asks_him(said):      # he may still need the page when he is asked something
                 browse.done(access)
             steer.close(chat_id, inbox)

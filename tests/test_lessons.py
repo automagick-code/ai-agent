@@ -106,6 +106,43 @@ class Switching(Base):
         self.assertTrue(any("did not start" in str(e.get("detail")) for e in out))
 
 
+class InTheMiddle(Base):
+    """One plans, one codes, then back (12-27 23:14)."""
+    def go(self, cards, at=0, chosen="", steps=2, inside=True, yes=True, way="auto"):
+        server, loaded = Server(), []
+
+        def load(key):
+            loaded.append(key)
+            server.now = {"state": "ready", "key": key, "label": key}
+        app = SimpleNamespace(base=self.base, server=server, find_quant=lambda k: ({"name": k[0]}, {"quant": "Q4", "key": k}))
+        access = SimpleNamespace(opt={"models.switch": way, "models.inside": inside, "models.steps": steps}.get, trial=False)
+        plan = {"goals": [{"cards": [{"card": c, "state": ""} for c in cards]}]}
+        s = SimpleNamespace(here={"id": 0}, walk=SimpleNamespace(plan=plan, kind=lambda n: cards[n["id"]]))
+        switcher.choose(self.base, "coding", chosen)
+
+        def wait(info):
+            yield {"type": "approve", **info}
+            return yes
+        best = lambda a, role: {"coding": "b::Q4", "writing": "a::Q4"}.get(role, "")      # noqa: E731
+        with mock.patch.object(switcher, "best", best), mock.patch.object(switcher.usage, "context_size", lambda p: None), mock.patch.object(switcher.approvals, "wait", wait):
+            one = switcher.Inside(app, 1, access, "c1", SimpleNamespace(s=s), load, lambda s: None)
+            for n in range(at, len(cards)):
+                s.here = {"id": n}
+                list(one())
+                list(one())                           # a second turn in the same step
+                plan["goals"][0]["cards"][n]["state"] = "done"
+            one.back()
+        return loaded
+
+    def test_there_and_back(self):
+        self.assertEqual(self.go(["look", "coding", "coding", "run", "write"]), ["b::Q4", "a::Q4"])
+        self.assertEqual(self.go(["coding", "coding"]), ["b::Q4", "a::Q4"])      # back at the end
+        self.assertEqual(self.go(["look", "coding", "write"]), [])      # one step is not worth it
+        self.assertEqual(self.go(["look", "coding", "write"], chosen="b::Q4"), ["b::Q4", "a::Q4"])      # he chose it
+        self.assertEqual(self.go(["coding", "coding"], inside=False), [])
+        self.assertEqual(self.go(["coding"] * 4, way="ask", yes=False), [])
+
+
 class Box(Base):
     def access(self, **more):
         opt = options.Options({"agent": {"box.on": True, **more}})

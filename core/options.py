@@ -123,6 +123,12 @@ GROUPS = [
         _c("input.path", "How the mouse moves", "Like a person: a slight bend, slower at both ends, a short rest before the click. Straight: evenly. Jump: it is there at once, which some programs miss.", "person", ("jump", "Jump"), ("even", "Straight"), ("person", "Like a person")),
         _c("input.pace", "How fast it moves", "Across the whole screen: about four seconds, two, or one.", "normal", ("slow", "Slow"), ("normal", "Normal"), ("quick", "Quick")),
         _c("input.spot", "Where in a button it clicks", "Another spot each time: inside the button, more often near its middle, never at the edge. In a text box behind the text that stands there. Tabs, sliders and the like are always clicked in the middle.", "random", ("middle", "The middle"), ("random", "Another spot each time")),
+        _c("input.type", "How it types", "All at once: the fastest, a box is filled in one go. Evenly, between two limits, or like a person: letter by letter, a person with uneven pauses, longer after a sentence. With \"like a human\" above it types like a person in any case.", "quick",
+           ("quick", "All at once"), ("even", "Evenly"), ("range", "Between two limits"), ("person", "Like a person")),
+        _n("input.speed", "How fast it types", "For Evenly and Like a person, on average. A quick typist reaches about 8.", 8, 1, 200, "letters a second"),
+        _n("input.least", "Shortest pause between letters", "Only for Between two limits. 1000 is one second.", 40, 0, 60000, "milliseconds"),
+        _n("input.most", "Longest pause between letters", "Only for Between two limits.", 200, 0, 60000, "milliseconds"),
+        _c("input.enter", "New line in what it types", "Many chat boxes send the message at Enter; there Shift+Enter makes the new line.", "enter", ("space", "A blank"), ("shift", "Shift+Enter"), ("enter", "Enter")),
         _n("input.quiet", "Pause while you use the PC", "When you touch the mouse or the keyboard, the model stops using them and goes on this long after your last input. Holding Esc stops it for good.", 15, 2, 600, "seconds"),
     ]),
     ("plan", "Plans", [
@@ -181,7 +187,9 @@ GROUPS = [
         _t("send.rules", "Do not send this sort of thing", "One line each, in your own words: \"do not say what the project is about\", \"nothing about money or my family\". Before a text goes to an outside model, your own model reads it against these lines. Does it break one, it is reworded or you see it first, with the words in question.", "", True),
     ]),
     ("models", "Changing the model", [
-        _c("models.switch", "Switch to the best model for the job", "At the start of a job the loaded model says what kind of work it is. Did another one do better there in the tests below, or did you choose one: it is loaded, which takes about a minute. Never in the middle of a job, never while another chat works, not in timed jobs. New: not tried much yet.", "off", ("off", "Off"), ("ask", "Ask me"), ("auto", "By itself")),
+        _c("models.switch", "Switch to the best model for the job", "At the start of a job the loaded model says what kind of work it is. Did another one do better there in the tests below, or did you choose one: it is loaded, which takes about a minute. In the middle of a job only with the switch below, never while another chat works, not in timed jobs. New: not tried much yet.", "off", ("off", "Off"), ("ask", "Ask me"), ("auto", "By itself")),
+        _b("models.inside", "Also in the middle of a job", "Between two steps of a plan: the step that begins is programming and another model does that better, so it is loaded, does those steps, and afterwards the one from before comes back. Each change costs a minute or two, because the new one has to be loaded and read the job.", False),
+        _n("models.steps", "Worth it from", "So many steps of that kind have to lie ahead. A model that you chose yourself for a kind of work is loaded for a single step too.", 2, 1, 10, "steps"),
         _b("models.idle", "Test models while I am away", "New models, and those with tests missing, get their quick speed test and the tests of the kinds of work by themselves. It begins when nobody touched mouse or keyboard and nobody used the model for a quarter of an hour, and loads one model after the other. Come back or is a timed job due: it stops, and the model you had is loaded again, which takes up to a minute. A timed job that lies in the future does not hold it up. While the workshop runs tests, this waits.", False),
     ]),
     ("race", "How the race works", [
@@ -202,14 +210,14 @@ GROUPS = [
     ]),
     ("typist", "Type my clipboard", [
         _b("typist.on", "Type my clipboard with a key", "For windows where pasting does not work: press the keys, and what is on this PC's clipboard is typed letter by letter into the window in front. Esc, the same keys again, or changing the window stops it. It also types into password boxes, for it is you who presses.", False),
-        _c("typist.where", "Works in", "Only listed programs: those that stand under \"Letter by letter\" above. Everywhere else the keys do nothing.", "all", ("listed", "Only listed programs"), ("all", "Every program")),
+        _c("typist.where", "Works in", "Only listed programs: those above that have their own \"How it types\". Everywhere else the keys do nothing.", "all", ("listed", "Only listed programs"), ("all", "Every program")),
         _t("typist.keys", "The keys", "Ctrl, Alt, Shift or Win, and one letter, number or F1 to F12.", "ctrl+alt+v"),
         _c("typist.style", "How it types", "Between two limits: each letter waits a random time between the shortest and the longest pause. Like a person: uneven, longer rests after a sentence and between words; the speed below stays the average.", "even", ("even", "Even"), ("range", "Between two limits"), ("human", "Like a person")),
         _n("typist.least", "Shortest pause", "Only for Between two limits. 1000 is one second.", 40, 0, 60000, "milliseconds"),
         _n("typist.most", "Longest pause", "Only for Between two limits.", 200, 0, 60000, "milliseconds"),
         _c("typist.enter", "New line", "What is pressed where the text has a new line. Many chat boxes send the message at Enter; there Shift+Enter makes the new line.", "enter", ("space", "A blank"), ("shift", "Shift+Enter"), ("enter", "Enter")),
         _n("typist.wait", "Wait before it begins", "Time to click into the right box after you pressed the keys.", 0, 0, 30, "seconds"),
-        _n("typist.speed", "Speed", "Slow programs and remote windows lose letters when it is too fast. It counts for your key and for the model.", 30, 2, 200, "letters a second"),
+        _n("typist.speed", "Speed", "Slow programs and remote windows lose letters when it is too fast.", 30, 2, 200, "letters a second"),
     ]),
     ("backup", "Backup", [
         _b("backup.auto", "Back up by itself", "While the app runs, it makes a new backup of settings and chats in the folder above when the last one is old enough. Is the drive not there, it tries again every hour and says so here.", False),

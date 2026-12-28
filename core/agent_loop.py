@@ -93,11 +93,11 @@ def refused(question: dict, answer: bool | None) -> str:
 
 def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], str],
         max_tokens: int | None = None, gate: Callable | None = None, ctx: int | None = None,
-        fit=None, inbox=None, checks=None, desk=None, helper=None) -> Iterator[dict[str, Any]]:
+        fit=None, inbox=None, checks=None, desk=None, helper=None, between=None) -> Iterator[dict[str, Any]]:
     """messages: the whole history; what happens is added to it, so the caller has it afterwards (see transcript.py).
     fit: the chat as the model sees it, made anew from the history before each turn, and what happens when it wants to stop (see stack_chat.py).
     checks: looks after changed files and runs the project's tests (see checks.py).
-    desk: labels every answer (see runner.py). helper: asks an outside model when it is stuck (see outside_help.py)."""
+    desk: labels every answer (see runner.py). helper: asks an outside model when it is stuck (see outside_help.py). between: what happens before each turn (switcher.Inside)."""
     failures: dict[str, int] = {}
     same: dict[tuple, int] = {}
     watch, circles = errors.Watch(), in_circles.Watch()
@@ -106,6 +106,8 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
     while True:     # no round limit: long jobs run until done, stopped by the user, or stuck
         if inbox:
             messages += inbox.take()        # what the user sent while we were working
+        if between:
+            yield from between()
         cutting = bool(fit and fit.due(messages, specs))
         if cutting:
             yield {"type": "cut", "state": "start"}

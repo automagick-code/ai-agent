@@ -80,3 +80,4 @@ details.perm-card > summary { cursor: pointer; padding: 6px 0; }
 .pick-list { flex: 1; min-height: 0; overflow: auto; outline: none; } .pick-foot:empty { display: none; }
 .pick-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; padding: 3px 10px; border-radius: 9px; cursor: pointer; white-space: pre; overflow: hidden; line-height: 1.35; font-size: calc(var(--fs-base) * 1.15); } .pick-item small { color: var(--muted); } .pick-item.muted { white-space: normal; }
 .pick-item:hover, .pick-item.at { background: var(--panel2); } .pick-item.chosen { color: var(--accent); } .pick-list:focus .pick-item.at { box-shadow: inset 0 0 0 1px var(--line-hi); }
+.qr { display: block; width: 220px; height: 220px; border-radius: 10px; margin: 8px 0; image-rendering: pixelated; }

@@ -13,7 +13,7 @@ MOST = 60
 def chat(keep) -> str:
     """Its number; a new one when there is none."""
     if not (now := keep("chat")):
-        now = f"{MARK}{keep.way}-{int(time.time() * 10)}"[:40]
+        now = f"{MARK}{keep.way}"[:26] + f"-{int(time.time() * 1000)}"      # the time stays whole: two chats in one second must not be one
         keep.put(chat=now, log=[], begun=time.strftime("%b %d, %H:%M"))
     return now
 
