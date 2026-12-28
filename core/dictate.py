@@ -14,9 +14,11 @@ from . import typist
 NOWHERE = ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd")      # the desktop and the bar at the bottom: no text goes there
 KEYS = {"enter": 13, "tab": 9, "escape": 27}
 TOUCH = (1, 2, 4, 8, 9, 13, 27, *range(33, 41), 46, *range(48, 58), *range(65, 91))      # mouse buttons, and the keys that move the cursor or write
+CHORDS = {"line": ((), 35, (16,), 36, (), 8), "box": ((17,), 65, (), 8), "undo": ((17,), 90)}      # End, Shift+Home, Backspace; Ctrl+A, Backspace; Ctrl+Z
+ON = 90                                               # seconds: so long a sentence goes on behind the one before, with a blank between them
 QUIET = 150                                           # seconds without a word from the page, then the watcher ends
 _one = threading.Lock()
-_s = {"box": "", "last": "", "seen": [], "touched": False, "typing": False, "until": 0.0, "thread": None}
+_s = {"box": "", "last": "", "seen": [], "touched": False, "typing": False, "until": 0.0, "thread": None, "at": 0.0, "where": 0}
 
 
 def desk():
@@ -79,6 +81,17 @@ def _press(d, code: int) -> None:
     d.key(code, False)
 
 
+def _chord(d, name: str) -> None:
+    steps = CHORDS[name]
+    for held, code in zip(steps[::2], steps[1::2]):
+        for k in held:
+            d.key(k, True)
+        _press(d, code)
+        for k in held:
+            d.key(k, False)
+        time.sleep(.02)
+
+
 def _paste(d, text: str) -> None:
     from . import clipboard
     clipboard.copy(text)
@@ -100,6 +113,10 @@ def put(d, was: str, box: str, last: str = "", key: str = "", ago: float = 0.0, 
             copy(new.strip())
         why = "No text box is in front." if not front or front == meant or not meant else "Another window came to the front."
         return why + (" What you said is in the clipboard." if new.strip() else " Nothing was done.")
+    if key in CHORDS:                                 # this very order may take away what he wrote himself: he said the line, or the box
+        off, new = 0, ""
+    elif new and not was and _s["where"] == front and time.monotonic() - _s["at"] < ON and new[0] not in " \n,.;:?!":
+        new, box = " " + new, " " + box               # he clicked or pressed a key in between: "lineDelete" was one word (12-27)
     typist._state["stop"] = False
     _s["typing"] = True
     try:
@@ -122,8 +139,8 @@ def put(d, was: str, box: str, last: str = "", key: str = "", ago: float = 0.0, 
             time.sleep(.12)                           # the program first takes the letters
             if d.active() != front:
                 return "Another window came to the front, so the key was not pressed."
-            _press(d, KEYS[key])
-        _s.update(box="" if key else box, last="" if key else last)
+            _chord(d, key) if key in CHORDS else _press(d, KEYS[key])
+        _s.update(box="" if key else box, last="" if key else last, at=time.monotonic(), where=0 if key else front)
         time.sleep(.03)                               # the watcher must not take our own last key for his
         return ""
     finally:

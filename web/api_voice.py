@@ -136,8 +136,13 @@ def told(app, opt, raw: str, names: str, box: str, last: str, asleep: bool, curs
             app.settings.change(lambda now: {"agent": options.change(now, {"voice.names": f"{names.strip()}\n{did['learn']}".strip()})})
         return {**out, **{k: v for k, v in did.items() if k != "learn"}, "last": ""}
     send = said_orders.ends_with_send(raw) if opt("voice.orders") is True else None
-    text = said_aloud.write(raw if send is None else send, names, opt("voice.write") is True, opt("voice.signs") is True)
-    return {**out, "text": text, "box": said_orders.join(box, text, opt("voice.signs") is True) if text else box, "last": text, "do": "send" if send is not None else ""}
+    write, raw = lambda t: said_aloud.write(t, names, opt("voice.write") is True, opt("voice.signs") is True), raw if send is None else send
+    if opt("voice.orders") is True and (did := said_orders.mixed(raw, box, last, write, opt("voice.signs") is True)):
+        return {**out, **did, "said": "Taken back", "do": "send" if send is not None else ""}
+    text = write(raw)
+    if text and text in "?!" and box.rstrip().endswith(text):      # the listener had put it there already
+        text = ""
+    return {**out, "text": text.replace(said_aloud.CLOSES, '"'), "box": said_orders.join(box, text, opt("voice.signs") is True) if text else box, "last": text.replace(said_aloud.CLOSES, '"'), "do": "send" if send is not None else ""}
 
 
 def say_get(app, req):

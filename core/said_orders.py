@@ -34,6 +34,13 @@ TEACH = re.compile(r"(?:(?:ok(?:ay)?|now|hey) )*(?:watch me|(?:i(?:'ll| will| wa
 TAUGHT = re.compile(r"(?:(?:ok(?:ay)?|now|i'?m|i am|we'?re) )*(?:done|finished|stop|end) (?:teaching|showing(?: you)?|the lesson|watching(?: me)?)", re.I)
 KEY = re.compile(r"(?:press|hit|push) (?:the )?(enter|return|tab|escape)(?: key)?", re.I)
 AT_CURSOR = ("back", "back1", "sentence", "scratch", "clear", "change", "learn", "sleep", "quiet")      # "allow it" or "slower" said to another program is text
+# his own way of saying it (12-27 17:43, all of it came out as text): "delete all that", "backspace the entire line"
+_GO = r"(?:back ?space|delete|erase|remove|clear|scratch|cancel|take (?:back|out|away)|get rid of|wipe)"
+WIPE = [("box", re.compile(rf"{_GO} (?:everything|all(?: of)?(?: the)?(?: text)?|the (?:entire |whole )?(?:text|thing)) (?:in|from|out of) (?:the|this|that) (?:entire |whole )?(?:text ?)?(?:box|field|window)|{_GO} the (?:entire|whole) (?:text ?)?(?:box|field)|select (?:all|everything) and {_GO}(?: it)?", re.I)),
+        ("line", re.compile(rf"{_GO}(?: and)? (?:out )?(?:the |that |this )?(?:entire |whole |full |last |current )*line", re.I)),
+        ("clear", re.compile(rf"{_GO} (?:all (?:of )?(?:that|this|it)|that all|this all|it all|everything|all|the (?:whole|entire) thing|(?:everything|all|what) (?:that )?i(?: just| have)? (?:said|wrote|dictated))", re.I))]
+AGAIN = re.compile(r"undo|undo it|control z|bring it back|put it back", re.I)
+_SOFT = re.compile(r"^(?:(?:and|ok|okay|now|please|no|just|then|so) )+|(?: (?:please|now|again))+$", re.I)
 PAGE = ("sleep", "quiet", "read", "readbox", "allow", "deny", "slower", "faster", "louder", "softer")      # the page does these (static/js/talk.js)
 
 
@@ -60,6 +67,16 @@ def order(raw: str, box: str = "", last: str = "", cursor: bool = False) -> dict
         return None
     if SEND.fullmatch(said):
         return {"box": box, "do": "send", "said": ""}
+    plain = _SOFT.sub("", said)
+    plain = re.sub(r"^(.+?)(?: (?:and )?\1)+$", r"\1", plain, flags=re.I)      # said twice, because it did not work at once
+    for name, pattern in WIPE:
+        if pattern.fullmatch(plain):
+            if cursor and name != "clear":
+                return {"box": "", "do": "key", "key": name, "said": "The line is gone" if name == "line" else "Empty again"}
+            left = box.rstrip()
+            return {"box": left[:left.rfind("\n") + 1].rstrip() if name == "line" else "", "do": "", "said": "The line is gone" if name == "line" else "Empty again"}
+    if cursor and AGAIN.fullmatch(plain):
+        return {"box": box, "do": "key", "key": "undo", "said": "Undone"}
     for name, pattern in PLACE:
         if pattern.fullmatch(said):
             return {"box": box, "do": name, "said": ""}
@@ -99,9 +116,32 @@ def order(raw: str, box: str = "", last: str = "", cursor: bool = False) -> dict
 
 def join(box: str, text: str, only: bool = False) -> str:
     """What was said goes behind what stands there."""
+    inside = re.search(r'(?:^|[\s(])["(]$', box)      # right behind an opening quote
+    if text[:1] in (said_aloud.CLOSES, ")", " ") or inside:
+        return (box if text == " " else box.rstrip()) + text.replace(said_aloud.CLOSES, '"')
+    text = text.replace(said_aloud.CLOSES, '"')
     if only and box.strip() and not re.search(r"[.?!:\n]\s*$", box):
         text = re.sub(r"^[\w']+", lambda m: said_aloud.low(m[0]), text)      # the sentence goes on after a pause
     return text if not box.strip() else box.rstrip() + ("" if text[:1] in ",.;:?!\n" else "\n" if box.endswith("\n") else " ") + text
+
+
+def mixed(raw: str, box: str, last: str, write, only: bool = True) -> dict | None:
+    """Orders in the same breath as text, each a sentence of its own: "... on Monday. Scratch that. On Tuesday." write: makes writing of what is text. Only for taking back, so that a wrong guess costs one sentence. None = there is no order in it."""
+    bits = [b for b in re.split(r"(?<=[.?!,])\s+", raw.strip()) if b]
+    did = [bool((o := order(b, "a b", "b")) and not o["do"] and not o.get("learn") and o["said"] and not re.match(r"\W*(?:change|replace|correct)\b", b, re.I)) for b in bits]
+    if len(bits) < 2 or not any(did):
+        return None
+    text = []
+    for b, is_order in [*zip(bits, did), ("", True)]:
+        if not is_order:
+            text.append(b)
+            continue
+        if text and (new := write(" ".join(text))):
+            box, last = join(box, new, only), new
+        text = []
+        if b:
+            box, last = order(b, box, last)["box"], ""
+    return {"box": box, "last": last.replace(said_aloud.CLOSES, '"')}
 
 
 def spelled(text: str) -> str:

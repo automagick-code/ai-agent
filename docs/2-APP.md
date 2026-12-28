@@ -228,3 +228,6 @@ Measured 12-27 with 40 actors of CREMA-D (one room and microphone, moods acted, 
 Only my voice, with the six taught lines, 24 other actors, limits tuned on the same people: himself left out 0.7 % (3.5 % far away), others let in 17.7 % same room, 8.3 % television, 1.2 % real recordings of neighbors.
 Time on two processors: 2 seconds of speech 31 ms, 10 seconds 138 ms; 86 MB of memory while it is used.
 Not tried: Windows, his voice, a real television. Both speaking in the same moment can not be taken apart.
+
+0.24.1, his first real try (17:43, dictating to Claude): "delete all that", "backspace the entire line" came out as text, "lineDelete" as one word. Now `said_orders.WIPE`: any word for deleting with "all that", "the line", "the box". Line and box are done by keys (`dictate.CHORDS`) and may take away what he wrote himself, because he names them. The same order said twice in one piece counts once. After a click in the same window a blank goes before the next words (90 seconds).
+His second try (17:44): "period", "comma", "quote" with a pause before and behind came out as words: `said_aloud.alone` makes signs of a piece that holds nothing else. `said_orders.mixed`: taking back works in the same breath as text, when it is a sentence of its own.

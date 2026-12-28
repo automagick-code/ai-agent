@@ -1,6 +1,7 @@
 {
- "version": "0.24.0",
+ "version": "0.24.1",
  "news": [
+  "Dictating: \"delete all that\", \"backspace the entire line\", \"delete everything in the box\" and \"undo\" work now, also in the same breath as text. \"Period\", \"comma\", \"quote\" work with a pause around them. Words no longer stick together after a click.",
   "Other voices (Chat, Voice): it stays with the voice that started talking, and leaves out other people and the television. Nothing to teach. Needs a small model: press \"Get it\" there. What was left out can be taken in with a click. \"Cleaning of the sound\" is the setting for hiss and echo.",
   "Activity (Jobs): everything the agent did on this PC, job by job, written down by the app itself. What is worth a look is red, there, in the chat and beside it, with \"Put back\", \"This is fine\" and a list of the files it left behind.",
   "\"Find settings on the model's page\" also looks at the model yours is built on, and takes its settings along. What your model's own page says counts first.",

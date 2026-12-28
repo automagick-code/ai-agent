@@ -45,6 +45,24 @@ def signs(text: str, only: bool = False) -> str:
     return re.sub(r"([.?!]\s+|\n)([a-z])", lambda m: m[1] + m[2].upper(), text)
 
 
+CLOSES = "\ue010"                                     # a closing quote that belongs to the words before it; core/said_orders.py join makes a " of it
+_ALONE = [(r"question mark", "?"), (r"exclamation (?:mark|point)", "!"), (r"semi ?colon", ";"), (r"comma", ","), (r"full stop|period", "."), (r"colon", ":"), (r"(?:end|close|closing|un) ?quotes?(?: marks?)?", CLOSES), (r"(?:open(?:ing)? )?quotes?(?: marks?)?", ' "'),
+          (r"open (?:parenthes[ie]s|bracket)", " ("), (r"close (?:parenthes[ie]s|bracket)", ")"), (r"(?:a )?(?:space|blank)", " "), (r"new paragraph", "\n\n"), (r"new line|newline|next line", "\n")]
+
+
+def alone(text: str) -> str:
+    """He pauses before and behind a sign, so it comes as a piece of its own: "Period." (his first try, 12-27 17:44: it stood there as a word). "" = there are other words in it."""
+    rest, out = " ".join(re.sub(r"[.,;:!?\u2026\"-]+", " ", text).split()), ""
+    while rest:
+        for word, sign in _ALONE:
+            if m := re.match(rf"(?:{word})(?!\w)\s*", rest, re.I):
+                out, rest = out + sign, rest[m.end():]
+                break
+        else:
+            return ""
+    return out.lstrip(" ") or out[:1]
+
+
 def fillers(text: str) -> str:
     text = re.sub(rf"(^|[.?!]\s+)(?:{FILLERS.pattern}[\s,.]*)+(\w)", lambda m: m[1] + m[2].upper(), text, flags=re.I)      # "Um, so ..." begins with So
     text = re.sub(rf"(?:\s*,)?\s*{FILLERS.pattern}(?:\s*(?:,|\.(?=\s+[a-z])))?", "", text, flags=re.I)
@@ -55,6 +73,8 @@ def fillers(text: str) -> str:
 
 def write(text: str, names: str = "", clean: bool = True, only: bool = False) -> str:
     """names: how his own words are spelled, one per line or with commas: written his way, capitals and all."""
+    if clean and (sign := alone(text)):
+        return sign
     if clean:
         text = fillers(signs(text, only))
         if only:                                      # what an um left standing between two pauses

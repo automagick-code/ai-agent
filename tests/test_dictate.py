@@ -56,7 +56,7 @@ class Settings:
 
 class Dictate(unittest.TestCase):
     def setUp(self):
-        dictate._s.update(box="", last="", seen=[], touched=False, typing=False)
+        dictate._s.update(box="", last="", seen=[], touched=False, typing=False, where=0)
         self.desk, self.copied = Desk(), []
         self.app = SimpleNamespace(settings=Settings(), base=Path(tempfile.gettempdir()))
         for p in (mock.patch.object(dictate, "desk", lambda: self.desk), mock.patch.object(dictate, "watch"), mock.patch("core.clipboard.copy", self.copied.append), mock.patch.object(dictate.typist, "rest", lambda *a: 0)):
@@ -120,6 +120,52 @@ class Dictate(unittest.TestCase):
     def test_the_bar_is_no_text_box(self):
         self.desk.front = 1
         self.assertTrue(self.say("Hello.")["missed"])
+
+    def test_his_own_ways_to_say_delete(self):
+        """12-27 17:43: all of these came out as text."""
+        for text in ("Delete all that.", "delete all of that", "Clear all that", "Backspace everything", "delete what I just said", "and delete all that please"):
+            self.assertEqual(said_orders.order(text, "x", "", True), {"box": "", "do": "", "said": "Empty again"}, text)
+        for text in ("Backspace the entire line.", "Delete the entire line", "delete the whole line", "Backspace and the entire line".replace("and ", ""), "Delete the entire line, delete the entire line.", "erase that line"):
+            self.assertEqual(said_orders.order(text, "x", "", True)["key"], "line", text)
+        self.assertEqual(said_orders.order("Delete everything in the box", "x", "", True)["key"], "box")
+        self.assertEqual(said_orders.order("Undo", "x", "", True)["key"], "undo")
+        self.assertEqual(said_orders.order("delete the entire line", "one\ntwo words")["box"], "one")
+        for text in ("Delete the line in the file", "Please delete everything I sent you about the garden", "He said delete all that and more", "The entire line is wrong"):
+            self.assertIsNone(said_orders.order(text, "x", "", True), text)
+
+    def test_signs_with_a_pause_before_and_behind(self):
+        """12-27 17:44: "period", "comma", "quote" each alone between two pauses stood there as words."""
+        self.app.settings.d["voice.signs"] = True
+        for piece in ("Hello Claude.", "Comma.", "He said.", "Quote.", "Hello there.", "End quote.", "Period.", "Next one", "Exclamation point.", "New line.", "Bye"):
+            self.say(piece)
+        self.assertEqual(self.desk.text[7], 'Hello Claude, he said "Hello there". Next one!\nBye')
+
+    def test_an_order_in_the_same_breath(self):
+        self.say("Old words")
+        self.say("I come on Monday. Scratch that. I come on Tuesday.")
+        self.assertEqual(self.desk.text[7], "Old words I come on Tuesday.")
+        self.say("No, not this. Delete all that. Good morning. Send it.")
+        self.assertEqual(self.desk.text[7], "Good morning.\n")
+        self.say("He told me to delete that file, and I did.")
+        self.assertTrue(self.desk.text[7].endswith("He told me to delete that file, and I did."))
+
+    def test_the_line_goes_by_keys(self):
+        self.say("Testing dictation.")
+        self.desk.keys.clear()
+        self.say("Delete the entire line.")
+        self.assertEqual(self.desk.keys, [35, 16, 36, 8])
+        self.assertEqual(dictate._s["box"], "")
+
+    def test_a_blank_after_a_click(self):
+        self.say("Testing one line")
+        dictate._s["touched"] = True
+        self.say("Delete is a word")
+        self.assertEqual(self.desk.text[7], "Testing one line Delete is a word")
+        self.say("Scratch that")
+        self.assertEqual(self.desk.text[7], "Testing one line")
+        self.say("Send it")
+        self.say("New sentence")
+        self.assertTrue(self.desk.text[7].endswith("\nNew sentence"))
 
     def test_paste(self):
         self.app.settings.d["voice.put"] = "paste"
