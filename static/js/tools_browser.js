@@ -9,7 +9,7 @@ export const forgetBrowser = () => { st = null; };
 const WHAT = [["use", "may work there"], ["login", "may work there and sign in"], ["never", "never"]];
 
 export function browserTab(redraw, tell) {
-  const items = set.data.groups.find((g) => g.id === "browser").items, first = ["browser.on", "browser.tabs"], usual = items.filter((x) => !first.includes(x.id));
+  const items = set.data.groups.find((g) => g.id === "browser").items, first = ["browser.on", "browser.place", "browser.tabs"], usual = items.filter((x) => !first.includes(x.id));
   const top = [head("Working in your browser", ""), h("div", { class: "perm-card" }, items.filter((x) => first.includes(x.id)).map(settingRow))];
   const load = () => api("/api/browser").then((d) => { st = d; redraw(); if (!d.there) return api("/api/browser", { connect: true }); }).catch((e) => tell(e.message, true));
   if (!st) { load(); return [...top, h("p", { class: "muted small" }, "Loading…")]; }
@@ -26,7 +26,10 @@ export function browserTab(redraw, tell) {
   return [...top, line,
     head("Websites", "", "One list for the whole app. For a website that is not here it asks you in the chat; your yes puts it here. Click a name: everything can be set for that website alone. What you do not set there follows \"All websites\"."),
     h("div", { class: "perm-card" }, fold("*", "All websites", { note: ["What counts where nothing else is set.", said(st.manner.browser)].filter(Boolean).join(" "), control: "" }, () => [...usual.map(settingRow), ...manner(st.manner.browser || {}, null, (put) => send({ manner: { kind: "browser", put } }), "your browser")]), rules,
-      h("div", { class: "row pad-y", style: "flex-wrap:wrap" }, name, pick(fresh.what, (what) => { fresh.what = what; }), button("Add", async () => { const n = fresh.name.trim(); if (n && await send({ rule: fresh })) { open.add(st.rules.find((x) => n.includes(x.name))?.name || n); fresh = { name: "", what: "use" }; redraw(); } }, true)))];
+      h("div", { class: "row pad-y", style: "flex-wrap:wrap" }, name, pick(fresh.what, (what) => { fresh.what = what; }), button("Add", async () => { const n = fresh.name.trim(); if (n && await send({ rule: fresh })) { open.add(st.rules.find((x) => n.includes(x.name))?.name || n); fresh = { name: "", what: "use" }; redraw(); } }, true))),
+    ...(st.ways.length ? [head("What works on which website", "", "Filled in by itself: when its tools failed on a website and your browser did it, or only mouse and keyboard, that is remembered, and it begins there the next time. After a month it tries again whether an easier way works now. What you choose here stays."),
+      h("div", { class: "perm-card" }, st.ways.map((w) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, w.name), h("div", { class: "muted small" }, w.his ? "Set by you" : `${w.why} ${new Date(w.at * 1000).toLocaleDateString([], { month: "short", day: "numeric" })}`)),
+        h("select", { "aria-label": `What works on ${w.name}`, onchange: (e) => send({ way: { name: w.name, way: e.target.value } }) }, [["tools", "Its tools"], ["browser", "Your browser"], ["human", "Like a person"], ["", "Forget it"]].map(([v, t]) => h("option", { value: v, selected: v === w.way }, t))))))] : [])];
 }
 
 /** One website: the same rows as for all, each with "as for all websites" on top. */

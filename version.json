@@ -1,6 +1,10 @@
 {
- "version": "0.30.0",
+ "version": "0.31.0",
  "news": [
+  "One way after the other on the web: first its tools, then your browser, then like a person, with a picture of the page, mouse and keyboard. How far it may go by itself: Tools, web_search, \"When a way to the web fails\".",
+  "What worked on a website is remembered, and it begins there the next time. The list, to change or forget: Computer use, Browser, \"What works on which website\".",
+  "It looks before it says that a page is broken: your model can see a picture of the page in the browser now, and does so by itself when it works like a person.",
+  "Its pages stand in a window of their own, so you can watch and see the same as the model. Other choices: Computer use, Browser, \"Where its page stands\".",
   "Questions of your model: a line to say something with your answer. \"Allow, and tell it this\", \"Change it first\" (it is not run, your model does it your way), \"Deny, and tell it this\". \"Why?\" lets it say why it needs this; write a question into the line and it answers that. The same in \"Waiting for you\".",
   "The chat stays at its end again: after a question was answered, everything that came next fell off the bottom.",
   "Model race, after its first real search: also finds the packings that squeeze a model better, so that a good one fits after all; knows models with experts that do not say so in their name; leaves out tiny ones and those that make pictures, films or voices.",

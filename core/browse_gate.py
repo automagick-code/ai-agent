@@ -23,7 +23,7 @@ def _gate(access, args: dict) -> dict | None:
         raise NotRun(browse.OFF)
     if op not in browse.OPS:
         raise ValueError("op is one of: " + ", ".join(browse.OPS))
-    if op in ("read", "back", "close"):
+    if op in ("read", "look", "back", "close"):
         return None
     why, detail, key, deed, login, words, front = [], [], "", False, False, None, None      # deed: he is asked about this very button; words: what his words may allow
     if op in ("open", "here"):

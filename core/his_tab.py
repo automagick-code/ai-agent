@@ -3,6 +3,8 @@
 A tab the app opened can only show websites on the list: every other address is stopped before it loads. A tab of his own (op here) is not fenced, there the address is looked at before every step."""
 from __future__ import annotations
 
+import base64
+
 from . import bridge, live
 
 BAD = {"gone": "That number is not on the page any more. Read the page again (op read).", "changed": "The page changed since you looked at it. Read it again (op read), then press the right number.", "grey": "It is grey: it can not be used now.",
@@ -18,6 +20,7 @@ class Tab:
         self.held, self.said, self.passed, self.wall, self.wants = "", [], None, "", {}
         self._url = self._doc = self.declined = self.what = ""      # what: what the box filled last asks for (name, e-mail ...)
         self.within = False                           # the payment looked at last is inside his limit (site_own.py)
+        self.place = "tab"                            # where the app opens it: tab (behind), window (of its own), front
         self.mouse = (300.0, 200.0)                   # where the mouse was on this page last (core/manner.py)
         self.failed = self.fresh = False              # fresh: the app has just typed a new password there
 
@@ -43,7 +46,7 @@ class Tab:
 
     def go(self, url: str) -> None:
         self.said = []
-        self._take(bridge.call("open", 60, tab=None if self.his else self.id, url=url, hosts=self.hosts()))
+        self._take(bridge.call("open", 60, tab=None if self.his else self.id, url=url, hosts=self.hosts(), place=self.place))
         self.his = False
 
     def take(self, url: str) -> None:
@@ -55,6 +58,13 @@ class Tab:
     def back(self) -> None:
         self.said = []
         self._take(bridge.call("back", 40, tab=self.id))
+
+    def picture(self) -> bytes:
+        """The visible part of the page, as a JPEG."""
+        got = str(bridge.call("shot", 30, tab=self.id) or "")
+        if len(got) < 100:
+            raise ValueError("The browser gave no picture of the page. Use op read.")
+        return base64.b64decode(got)
 
     def read(self) -> dict:
         return self.run("read") or {}

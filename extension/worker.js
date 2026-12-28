@@ -119,14 +119,21 @@ chrome.debugger.onEvent.addListener((from, method, p) => {
   say(from.tabId, "Page.handleJavaScriptDialog", { accept: yes }).catch(() => {});
 });
 
+/** The window the app made for its pages, when it is still there. */
+async function ownWindow() {
+  for (const k of [...tabs.values()].reverse()) if (k.window) try { return (await chrome.windows.get(k.window)).id; } catch { /* he closed it */ }
+  return 0;
+}
+
 const DO = {
-  async open({ tab, url, hosts }) {
+  async open({ tab, url, hosts, place }) {                                 // place: tab (behind), window (one of its own, not in front), front
     if (!tab || !tabs.has(tab)) {
       const windows = await chrome.windows.getAll({ windowTypes: ["normal"] });
-      const made = windows.length ? await chrome.tabs.create({ active: false, url: "about:blank", windowId: (windows.find((w) => w.focused && !w.incognito) || windows.find((w) => !w.incognito) || windows[0]).id }) : (await chrome.windows.create({ focused: false, url: "about:blank" })).tabs[0];
+      const mine = place === "window" ? await ownWindow() : 0;
+      const made = place === "window" ? (mine ? await chrome.tabs.create({ active: true, url: "about:blank", windowId: mine }) : (await chrome.windows.create({ focused: false, url: "about:blank", width: 1200, height: 900 })).tabs[0]) : windows.length ? await chrome.tabs.create({ active: place === "front", url: "about:blank", windowId: (windows.find((w) => w.focused && !w.incognito) || windows.find((w) => !w.incognito) || windows[0]).id }) : (await chrome.windows.create({ focused: false, url: "about:blank" })).tabs[0];
       tab = made.id;
-      tabs.set(tab, {});
-      try {
+      tabs.set(tab, { window: place === "window" ? made.windowId : 0 });
+      if (place !== "window") try {                                        // a group would pull it into the window he works in
         const old = (await chrome.tabGroups.query({ title: "Agent", windowId: made.windowId }))[0];
         const group = await chrome.tabs.group({ tabIds: tab, ...(old ? { groupId: old.id } : {}) });
         if (!old) await chrome.tabGroups.update(group, { title: "Agent", color: "green" });
@@ -147,6 +154,15 @@ const DO = {
     if (t.url !== url || t.incognito) throw new Error("changed");
     if (!tabs.has(tab)) tabs.set(tab, { his: true });
     return state(tab);
+  },
+  async shot({ tab }) {                                                    // the visible part of the page, as he sees it
+    try {
+      await chrome.debugger.attach({ tabId: tab }, "1.3");
+      try { const got = await Promise.race([say(tab, "Page.captureScreenshot", { format: "jpeg", quality: 80 }), wait(8000)]); if (got?.data) return got.data; }
+      finally { await chrome.debugger.detach({ tabId: tab }).catch(() => {}); }
+    } catch { /* another program is looking at this tab: the other way */ }
+    const t = await chrome.tabs.get(tab);
+    return t.active ? (await chrome.tabs.captureVisibleTab(t.windowId, { format: "jpeg", quality: 80 })).split(",")[1] : "";
   },
   async state({ tab }) { return state(tab); },
   async run({ tab, op, args }) { return run(tab, op, args); },

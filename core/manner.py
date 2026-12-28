@@ -84,8 +84,10 @@ def of(base, program: str = "", host: str = "", browser: bool = False) -> dict:
     """What is set apart for this place."""
     rows = load(base)
     if host or browser:
+        from . import ladder
+        learned = {"way": "human"} if host and ladder.way_of(base, host).get("way") == "human" else {}      # it was found out that only this works there
         fit = max((n[5:] for n in rows if n.startswith("site ") and host and (n[5:] == site_rules.entry(host) or site_rules.fits(host, [n[5:]]))), key=len, default="")
-        return {**rows.get("browser", {}), **(rows.get(f"site {fit}", {}) if fit else {})}
+        return {**rows.get("browser", {}), **learned, **(rows.get(f"site {fit}", {}) if fit else {})}
     return rows.get(f"program {program_rules.name(program)}", {}) if program else {}
 
 

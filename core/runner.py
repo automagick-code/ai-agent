@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from . import act_rules, activity, agent_tools, asked, box, browse, cards, danger, errors, guard, hands, important, lessons, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, tool_door, toolbox, undo, watch
+from . import act_rules, activity, agent_tools, asked, box, browse, cards, danger, errors, guard, hands, important, ladder, lessons, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, tool_door, toolbox, undo, watch
 from .policy import NotRun
 from .reach import may as reach_may, tool as phone_tool
 from .video import tool as video
@@ -119,7 +119,19 @@ class Runner:
     # ---------- the call ----------
     def execute(self, name: str, args: dict) -> str:
         with self.log.step(name, args):
-            return self._execute(name, args)
+            known = ""
+            try:
+                if known := ladder.before(self.access, name, args):
+                    raise ValueError(known)
+                said = self._execute(name, args)
+            except NotRun:
+                raise
+            except (ValueError, OSError) as exc:      # this way failed: is there a next one? (core/ladder.py)
+                if not known and (hint := ladder.after(self.access, name, args, str(exc), True)):
+                    exc.args = (f"{exc}\n[{hint}]",)
+                raise
+            hint = ladder.after(self.access, name, args, said, False) if name in ("web_fetch", "web_search", "browser", "computer") else ""
+            return f"{said}\n[{hint}]" if hint else said
 
     def _execute(self, name: str, args: dict) -> str:
         self.state, self.notes = "", []

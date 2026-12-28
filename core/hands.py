@@ -38,15 +38,15 @@ class Stopped(ValueError):
     pass
 
 
-def look_at(png: bytes, question: str) -> dict:
+def look_at(png: bytes, question: str, kind: str = "png", what: str = "a picture of a window on a PC") -> dict:
     """One question about a picture, beside the chat. x and y in thousandths, so it does not matter how big the picture is."""
     port = port_of[0]
     if not port:
         raise ValueError("no model is loaded")
-    text = (f"This is a picture of a window on a PC.\n{question}\n\nanswer: in a few plain sentences, only what is to be seen. x, y: when the question is about one thing in the picture, its middle, "
+    text = (f"This is {what}.\n{question}\n\nanswer: in a few plain sentences, only what is to be seen. x, y: when the question is about one thing in the picture, its middle, "
             "x from 0 (left edge) to 1000 (right edge), y from 0 (top) to 1000 (bottom); else -1.")
     shape = {"type": "object", "properties": {"answer": {"type": "string"}, "x": {"type": "integer"}, "y": {"type": "integer"}}, "required": ["answer", "x", "y"]}
-    body = {"messages": [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(png).decode()}}, {"type": "text", "text": text}]}],
+    body = {"messages": [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": f"data:image/{kind};base64," + base64.b64encode(png).decode()}}, {"type": "text", "text": text}]}],
             "max_tokens": 1500, "temperature": 0, "stream": False, "chat_template_kwargs": {"enable_thinking": False}, "response_format": {"type": "json_schema", "json_schema": {"name": "seen", "schema": shape}}}
     request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(request, timeout=180) as r:

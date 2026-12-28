@@ -110,6 +110,7 @@ The work itself: nothing here knows about the page.
 - `core/job_pages.py` Web pages the job made itself, in a tab of his browser that does not come to the front:
 - `core/jobkill.py` Windows:
 - `core/kinds.py` What does a terminal command do?
+- `core/ladder.py` THE WAY IN, ONE AFTER THE OTHER (his wish 12-28 00:24):
 - `core/lastsent.py` Keeps the last request sent to the model, for the "What the model sees" button.
 - `core/launch.py` Plans the FULL llama-server command once.
 - `core/learn.py` LEARNING, the one way there is:
