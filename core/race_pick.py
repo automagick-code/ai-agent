@@ -26,6 +26,9 @@ def bits(q: dict, params: float) -> float:
     return float(m[1] or m[2]) + .5 if m else 0
 
 
+TALKS = {"", "text-generation", "image-text-to-text", "any-to-any", "conversational", "text2text-generation"}      # what a page says it is for; the rest makes pictures, films, voices
+
+
 def is_moe(repo: str, arch: str = "") -> bool:
     return bool(EXPERTS.search(repo.rsplit("/", 1)[-1]) or "moe" in (arch or "").lower())
 
@@ -85,6 +88,8 @@ def found(since: str, have: set[str], wish: str = "") -> list[dict]:
             repo, made = m["id"], str(m.get("createdAt") or "")[:10]
             name, fam = repo.rsplit("/", 1)[-1], family(repo)
             base = next((t.split(":")[-1] for t in m.get("tags") or [] if str(t).startswith("base_model:")), "")
+            if str(m.get("pipeline_tag") or "") not in TALKS:
+                continue
             odd = ODD.search(name)
             if odd and not any(w in name.lower() for w in words) or fam in seen or base and family(base) in seen or made < since:
                 continue

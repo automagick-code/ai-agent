@@ -60,14 +60,21 @@ def settle(app, key: str) -> None:
 
 
 # ---------- the list ----------
+def _stays(r: dict) -> bool:
+    """On the list whatever a new look finds: what he named or pressed, and what is or was tested."""
+    return r["state"] not in ("found", "skipped") or bool(r.get("his") or r.get("go"))
+
+
 def look(app) -> int:
     """New ones on the list; how many."""
     base, wish = app.base, str(opt(app, "race.wish") or "")
     card, ram = room()
-    have = {race_pick.family(r["repo"]) for r in race.rows(base)} | {race_pick.family(m["name"]) for m in app.get_scan()["models"]} | {race_pick.family(m["id"].split("::")[0]) for m in app.get_scan()["models"]}
+    have = {race_pick.family(r["repo"]) for r in race.rows(base) if _stays(r)} | {race_pick.family(m["name"]) for m in app.get_scan()["models"]} | {race_pick.family(m["id"].split("::")[0]) for m in app.get_scan()["models"]}
     since = time.strftime("%Y-%m-%d", time.gmtime(time.time() - MONTHS * DAY))
     new = []
-    for f in race_pick.found(since, have, wish)[:LOOKED * 2]:
+    fresh = race_pick.found(since, have, wish)[:LOOKED * 2]
+    race.store(base).change(lambda now: {"rows": [r for r in now["rows"] if _stays(r)]})      # the rest was looked at anew just now: pages and rules change
+    for f in fresh:
         if len([n for n in new if n["quant"]]) >= LOOKED:
             break
         try:
