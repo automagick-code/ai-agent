@@ -29,6 +29,7 @@ MODELS = {"small": ("ggml-small.en.bin", 488, "English. A few seconds for a sent
 TITLES = {"small": "Small", "base": "Base", "tiny": "Tiny", "medium": "Medium", "best": "Large Turbo", "turbo8": "Large Turbo, bigger file", "large": "Large"}
 VAD_FROM = "ggml-org/whisper-vad"                     # Silero: hears where somebody speaks, so silence is not turned into invented words; under 1 MB, on the processor
 QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+last = {"way": ""}                                    # "" = the model was kept loaded; else why not
 LONGEST = 600                                         # seconds
 NOISE = re.compile(r"\[[^\]\n]{0,40}\]|\((?:[a-z ]{0,30}(?:music|noise|silence|sound|applause|laugh|cough|sigh|typing|click)[a-z ]{0,20})\)|\u266a+", re.I)
 
@@ -151,7 +152,7 @@ def install(base, model: str, tell=lambda t: None, stop=lambda: False, get=build
 
 def _run(command: list, wait: float) -> str:
     try:
-        done = subprocess.run(command, capture_output=True, timeout=wait, cwd=str(Path(command[0]).parent), creationflags=QUIET)
+        done = subprocess.run(command, capture_output=True, timeout=wait, cwd=str(Path(command[0]).parent), creationflags=QUIET | voice_server.FIRST)
     except subprocess.TimeoutExpired:
         raise ValueError("Listening took too long. Say less at a time, or choose a smaller voice model.") from None
     except OSError as exc:
@@ -224,7 +225,9 @@ def hear(base, sound: bytes, model: str = "", names: str = "") -> str:
             raise ValueError(f"That was longer than {LONGEST // 60} minutes.")
         name = own.name if own and own.is_file() else MODELS[model][0]
         try:                                          # the quick way: the model stays loaded (core/voice_server.py)
+            last["way"] = ""
             return clean(voice_server.hear(base, sound, home(base) / name, vad(base), seconds, _known(names)))
         except voice_server.Away as exc:
+            last["way"] = f"the slow way ({exc})"
             log.info("listening the old way: %s", exc)
         return clean(_run([str(exe), "-m", str(home(base) / name), "-f", str(file), "-nt", "-np", "-l", "en" if ".en." in name else "auto", "-t", str(max(2, min(8, (os.cpu_count() or 4) // 2))), *_more(base, exe, names)], 60 + seconds * 4))

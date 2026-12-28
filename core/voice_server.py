@@ -17,6 +17,7 @@ from . import jobkill
 log = logging.getLogger(__name__)
 IDLE = 600                                            # seconds without a word, then the memory is free again
 QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+FIRST = getattr(subprocess, "HIGH_PRIORITY_CLASS", 0)      # a language model beside it keeps every core busy; listening is short and he waits for it (12-27 19:12: 10 to 15 seconds)
 LEAST, SPARE = 512, 128                               # audio_ctx: 50 for each second; with less room it begins to invent words, measured, see docs/2-APP.md
 _lock = threading.RLock()
 _now: dict = {"proc": None, "port": 0, "key": None, "at": 0.0, "bad": {}, "timer": None}
@@ -74,7 +75,7 @@ def _begin(base, model: Path, vad: Path | None) -> None:
     stop()
     port = free_port()
     command = [str(program), "-m", str(model), "--host", "127.0.0.1", "--port", str(port), "-t", str(threads()), "-l", "en" if ".en." in model.name else "auto", "-nt", *(["--vad", "-vm", str(vad)] if vad else [])]
-    proc = subprocess.Popen(command, cwd=str(program.parent), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=QUIET)
+    proc = subprocess.Popen(command, cwd=str(program.parent), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=QUIET | FIRST)
     try:
         jobkill.attach(proc)
     except Exception as exc:                          # it only means that it is not closed by itself when the app crashes

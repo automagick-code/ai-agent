@@ -81,7 +81,7 @@ def _begin(base) -> None:
     if not ready(base):
         raise ValueError("The model that tells voices apart is not here yet. Page Voice, Other voices, has a button that gets it.")
     process = subprocess.Popen([str(say.python()), str(Path(__file__).with_name("ear.py")), str(say.library(base)), str(file(base)), str(max(1, min(4, (os.cpu_count() or 4) // 2)))],
-                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "HIGH_PRIORITY_CLASS", 0))
     lines: queue.Queue = queue.Queue()
 
     def listen() -> None:
