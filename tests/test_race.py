@@ -87,7 +87,7 @@ class Round(Idle):
         results = lambda: [{"model": m, "label": m, "test": t, "right": self.marks.get(m, 0), "of": 10, "minutes": 1, "wrong_yes": 0} for m, t in self.kept]      # noqa: E731
         for p in (mock.patch.object(model_roles, "results", results), mock.patch.object(race_run, "room", lambda: (12, 31)), mock.patch.object(race_run, "FREE", 0),
                   mock.patch.object(race_pick, "found", lambda *a: [{"repo": "new/One-GGUF", "made": "2026-12-20", "downloads": 5}]),
-                  mock.patch.object(hf, "repo_info", lambda r: {"repo": r, "facts": {"params": 4e9}, "quants": quants(Q4=.0000025)[:0] + [{"quant": "Q4", "size": 2.4e9, "files": []}]}),
+                  mock.patch.object(hf, "repo_info", lambda r: {"repo": r, "facts": {"params": 8e9}, "quants": quants(Q4=.0000025)[:0] + [{"quant": "Q4", "size": 4.8e9, "files": []}]}),
                   mock.patch.object(race_run, "speeds", lambda app: {}), mock.patch.object(race_run, "settle", lambda *a: None), mock.patch.object(race_run.shutil, "disk_usage", lambda p: NS(free=1e12)),
                   mock.patch.object(api_hub, "model_delete", self.delete)):
             p.start()
@@ -150,6 +150,25 @@ class Round(Idle):
 for name in [n for n in dir(Idle) if n.startswith("test_")]:      # they run in their own file
     setattr(Round, name, None)
 del Idle
+
+
+class FromTheFirstRealSearch(unittest.TestCase):
+    """12-28: what the first look on his PC put on the list."""
+
+    def test_names_and_old_packing(self):
+        for name in ("x/medgemma-2-26B-A4B-it-GGUF", "x/LFM3-1.7B-DFlash2-GGUF", "x/TheDrummer_Amuse-30B-GGUF", "x/Qwen4-35B-A3B-OBLITERATED-GGUF"):
+            self.assertTrue(race_pick.ODD.search(name), name)
+        self.assertFalse(race_pick.ODD.search("Nemotron-Labs-Cascade-3-30B-A3B-GGUF"))
+        self.assertTrue(race_pick.is_moe("x/Agent-Venus-35BA3B-GGUF") and race_pick.is_moe("x/Y-30B-A3B-GGUF"))
+        rows = [{"quant": "Q4_1", "size": 20.1e9}, {"quant": "Q4_K_M", "size": 19.4e9}]
+        self.assertEqual(race_pick.choose(rows, 31.6e9, True, 12, 31)[0]["quant"], "Q4_K_M")
+        self.assertEqual(race_pick.choose(rows[:1], 31.6e9, True, 12, 31)[0]["quant"], "Q4_1")
+
+    def test_tiny_ones_only_when_he_names_them(self):
+        info = {"facts": {"params": 1.7e9}, "quants": [{"quant": "Q6_K", "size": 1.4e9}]}
+        with mock.patch.object(race_pick.hf, "repo_info", return_value=info):
+            self.assertEqual(race_pick.look("x/Tiny-1.7B-GGUF", 12, 31, False, True)["quant"], "")
+            self.assertEqual(race_pick.look("x/Tiny-1.7B-GGUF", 12, 31, False)["quant"], "Q6_K")
 
 
 if __name__ == "__main__":

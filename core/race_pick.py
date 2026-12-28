@@ -9,11 +9,13 @@ import urllib.parse
 from . import hf
 
 MAKERS = ("unsloth", "ggml-org", "bartowski", "lmstudio-community")      # they pack nearly every new model, and pack it properly; asked in this order
-ODD = re.compile(r"uncensor|ablit|heretic|derestrict|roleplay|\brp\b|nsfw|erotic|lora|adapter|distill|merge|draft|speculat|embed|rerank|guard|vision-only|ocr|tts|asr|audio|image|video|coder-?next-?base|-base\b", re.I)
-EXPERTS = re.compile(r"moe|\bA\d+(?:\.\d+)?B\b", re.I)
+ODD = re.compile(r"uncensor|ablit|obliterat|drummer|persona|companion|medgemma|medical|dflash|dspark|eagle|heretic|derestrict|roleplay|\brp\b|nsfw|erotic|lora|adapter|distill|merge|draft|speculat|embed|rerank|guard|vision-only|ocr|tts|asr|audio|image|video|coder-?next-?base|-base\b", re.I)
+EXPERTS = re.compile(r"moe|(?:\b|\dB)A\d+(?:\.\d+)?B\b", re.I)
 CARD_FREE, RAM_SHARE = 2.0, .4                        # GB of the card for the text it reads and the screen; the share of main memory experts may take
 LOW, LOW_BIG = 3.4, 3.0                               # bits for each number: below that a model gets silly; a big one bears a little less
-BEST_MOE, BEST_DENSE = 5.3, 6.8                       # more bits than that cost speed and bring next to nothing
+SMALL = 7e9                                           # a model with fewer numbers can not beat those he has: only when he names it
+OLD = re.compile(r"(?:^|[^A-Z])Q\d_[01]$", re.I)      # old ways of packing: only when the page has nothing newer
+BEST_MOE, BEST_DENSE = 5.7, 6.8                       # more bits than that cost speed and bring next to nothing
 
 
 def bits(q: dict, params: float) -> float:
@@ -31,6 +33,7 @@ def is_moe(repo: str, arch: str = "") -> bool:
 def choose(quants: list[dict], params: float, moe: bool, card: float, ram: float, slow: bool = False) -> tuple[dict | None, str, bool]:
     """(the quant, why in words, crawls). card, ram: GB there are. slow: a dense one that does not fit may be tried for planning."""
     rows = [(q, q["size"] / 1e9, bits(q, params)) for q in quants if not q.get("helper") and q["size"]]
+    rows = [r for r in rows if not OLD.search(r[0]["quant"])] or rows
     low = LOW_BIG if params > 25e9 else LOW
     rows = [r for r in rows if r[2] >= low]
     if not rows:
@@ -69,7 +72,7 @@ def _list(**query) -> list[dict]:
 def found(since: str, have: set[str], wish: str = "") -> list[dict]:
     """New models packed by makers that pack properly, the most talked about first. since: "2026-10-01"; have: families he has or had. wish: words he is after; then odd ones count too when he names them."""
     rows, seen = [], set(have)
-    asks = [dict(author=a, filter="gguf", sort="trendingScore", limit=40) for a in MAKERS] + [dict(filter="gguf", pipeline_tag="text-generation", sort="trendingScore", limit=60)]
+    asks = [dict(author=a, filter="gguf", sort="trendingScore", limit=40) for a in MAKERS] + [dict(author=a, filter="gguf", sort="downloads", limit=80) for a in MAKERS[:2]] + [dict(filter="gguf", pipeline_tag="text-generation", sort="trendingScore", limit=60)]
     words = [w for w in re.findall(r"[\w.]{3,}", wish.lower())]
     missed = 0
     for ask in asks:
@@ -94,10 +97,13 @@ def found(since: str, have: set[str], wish: str = "") -> list[dict]:
     return sorted(rows, key=lambda r: (-r["wished"], -r["talked"]))
 
 
-def look(repo: str, card: float, ram: float, slow: bool) -> dict:
-    """Everything needed to decide about one model, or why not."""
+def look(repo: str, card: float, ram: float, slow: bool, small: bool = False) -> dict:
+    """Everything needed to decide about one model, or why not. small: tiny ones are left out."""
     info = hf.repo_info(repo)
     facts = info["facts"]
     moe = is_moe(repo, facts.get("arch") or "")
-    q, why, crawls = choose(info["quants"], float(facts.get("params") or 0), moe, card, ram, slow)
+    params = float(facts.get("params") or 0)
+    q, why, crawls = choose(info["quants"], params, moe, card, ram, slow)
+    if q and small and 0 < params < SMALL:
+        q, why = None, f"too small to beat yours ({params / 1e9:.1f} billion numbers)"
     return {"repo": repo, "quant": q["quant"] if q else "", "gb": round(q["size"] / 1e9, 1) if q else 0, "why": why, "slow": crawls, "moe": moe, "params": facts.get("params") or 0, "license": facts.get("license") or ""}

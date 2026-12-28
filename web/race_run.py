@@ -10,7 +10,7 @@ import time
 from core import ask_model, hardware, model_roles, race, race_pick, timers
 from core.options import Options
 
-DAY, MONTHS, LOOKED = 86400, 75, 12                   # days back a model may be old; so many are looked at closely
+DAY, MONTHS, LOOKED = 86400, 150, 12                   # days back a model may be old; so many are looked at closely
 FREE = 30                                             # GB that stay free on the disk
 log = logging.getLogger("web")
 _busy = {"looking": False}
@@ -71,7 +71,7 @@ def look(app) -> int:
         if len([n for n in new if n["quant"]]) >= LOOKED:
             break
         try:
-            new.append({**f, **race_pick.look(f["repo"], card, ram, opt(app, "race.slow") is True)})
+            new.append({**f, **race_pick.look(f["repo"], card, ram, opt(app, "race.slow") is True, not f.get("wished"))})
         except ValueError as exc:
             log.info("race: %s: %s", f["repo"], exc)
     good = [n for n in new if n["quant"]]
