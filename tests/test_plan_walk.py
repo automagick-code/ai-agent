@@ -55,6 +55,15 @@ class Walk(unittest.TestCase):
         self.done("0", "all")
         self.assertTrue(s.over)
 
+    def test_you_decide_is_said_once(self):
+        s = self.start(("turn of goal 3", change({"do": "fill", "at": "3", "cards": [card("use", workflow="w", on="x")]})))
+        pc.start(s)
+        s.say("You decide. Take the simplest way.")
+        self.done("1.1", "A and B")
+        said = self.done("1.2", "A, he left it to me")
+        self.assertNotIn("the user picks here", said)
+        self.assertIn("step 2.1", said)
+
     def test_what_is_missing_comes_first_and_then_the_step_again(self):
         s = self.start(("no java", change({"do": "add_before", "at": "1.1", "cards": [card("get_ready", "Java", what="java")]}, notes=[{"at": "2.1", "note": "java is in C:\\j"}])))
         said = self.done("1.1", "no java here", found="no")

@@ -1,6 +1,7 @@
 {
- "version": "0.31.1",
+ "version": "0.31.2",
  "news": [
+  "\"You decide\" counts for the whole job: your model no longer asks again at every step where you could choose.",
   "A yes to a website counts for all of it: ebay.com with signin.ebay.com and the rest. Switch: Computer use, Browser, \"A yes counts for the whole website\".",
   "One way after the other on the web: first its tools, then your browser, then like a person, with a picture of the page, mouse and keyboard. How far it may go by itself: Tools, web_search, \"When a way to the web fails\".",
   "What worked on a website is remembered, and it begins there the next time. The list, to change or forget: Computer use, Browser, \"What works on which website\".",

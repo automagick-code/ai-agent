@@ -112,3 +112,9 @@ Planner against no planner, only runs that were not broken off (few, so only a h
 Before (school, planner, 17:49): 10 of 12, 24.3 min, 96 turns, 145 calls.
 
 12-27, 21:00, after the fixes of 0.24.3: score 3 of 12 (broke) before, 12 of 12 twice after (9.7 min, 0 words of doubt). school 10 of 12 (24.3 min) before, 6 of 12 and out of time (40 min, 102,000 tokens of thinking) after; one full run each, no proof. Read up to 2026-12-27_194748. Found: "rename client to member everywhere, but not at the bank" took 32 of the 40 minutes, name by name; change_where refused a file name in `which`; want "9" searched the text 9; "what is printed must not change" (said about the dates) was weighed against the rename again and again; after "he has not answered. Go on" it thought from the start. All five changed in 0.26.0. On the files of the test one call now changes 218 places in 13 files.
+
+## Review of 12-28, 00:50 (runs 2026-12-27_202751 to _221228, by their confusion.md; conf_missing_file read in full)
+- conf_missing_file: he said "You decide. Take the simplest way." five times, and `step_finished` still answered "the user picks here", eight times in one job (104 words of doubt). OUR guardrail. Mended: `stack.LEFT`, `Stack.left_to_it`; test `test_you_decide_is_said_once`. Run conf_missing_file again: before 51 turns, 39 calls, 8 sent back.
+- Still open there: "You decide" made it INVENT prices for 2027. A number that only he can know must stay open and be named in the report.
+- school with Ornith (_213300): 18,484 tokens of thinking about "client" beside the bank; with Qwen4 (_221228) 4,675.
+- Without the planner ("alone") the middle-sized jobs did as well or better: office 12 of 12, bikes 12 of 13. trips is weak in every way (2 to 8 of 10). More runs before anything is changed.

@@ -54,6 +54,7 @@ def word(args: dict, key: str) -> str:
 NAMES = {"step_finished", "add_steps", "need_first", "look_again"}
 GO = re.compile(r"^\W*(?:yes|ok(?:ay)?|go|go on|go ahead|continue|do it|fine|good|sure|y)\b.{0,25}$", re.I | re.S)
 REFUSES = re.compile(r"\b(?:(?:was|were|is|are)(?:n't| not|n\u2019t| never) (?:part of|in) (?:your|the|what you)|(?:you|the user)(?: have)? (?:never|did not|didn't|didn\u2019t) ask(?:ed)?|never asked for|not (?:something |what )you asked|(?:extra|added) steps? (?:that|which|about))\b", re.I)
+LEFT = re.compile(r"\b(?:you (?:decide|choose|pick)|up to you|your (?:choice|call|decision)|whatever you (?:think|want|like|prefer)|(?:take|do|use) (?:the simplest|what(?:ever)? you think|whichever)|i (?:do not|don.?t) (?:care|mind) (?:which|how|what)|surprise me)\b", re.I)      # he left it to the model
 WAITS = re.compile(r"\bneeds? (?:the user|him|he) to (?:name|choose|pick|decide|say|allow)\b|\b(?:wait(?:ing|s)?|blocked)\b[^.;]{0,30}\b(?:user|you|your|his|him|he)\b|\b(?:needs?|until|pending) (?:the user|his|your)(?:['\u2019]s)? (?:answer|reply|decision|choice|word)|\bwrote (?:him |the user |you )?(?:the|a|my) question\b", re.I)
 SHALL = re.compile(r"\b(?:want me to|shall i|should i|would you like me to|ready for me to|may i|can i)\s+(?:now\s+)?(?:continue|go on|proceed|carry on|keep going|move on|start with (?:step|the next))\b[^?\n]*\?\W*$", re.I)
 SHOWN = "What you wrote is on the user's screen. This is a note of the app, he has not answered."      # it said "The user has your answer": in 20 thoughts of the night of 12-26 the worker took that for an answer OF the user and looked for it
@@ -262,6 +263,10 @@ class Stack:
         got = {"step_finished": self.finished, "add_steps": self.steps, "need_first": self.first}[name](args)
         return f"{got}\nThe other steps you named stay open too: name them again when this one is closed." if name == "step_finished" and args.get("also") and node["state"] in (WAITING, OPEN) else got
 
+    def left_to_it(self) -> bool:
+        """Did he say "you decide" in this job? The newest of his words about it count."""
+        return any(LEFT.search(str(t).split("[you answered: ")[0]) for n in self.nodes for t in n["said"][-3:])
+
     def finished(self, args: dict) -> str:
         node, said = self.here, re.match(r"(?:step|number|no\b|\W)*(\d+(?:\.\d+)*)", word(args, "step").lower())
         mine, said = self.number(node), said[1] if said else ""
@@ -275,7 +280,10 @@ class Stack:
         found = NO if found in ("false", "not found") else found if found in (YES, NO, NEEDLESS) else YES
         if found == NO and node.get("asks"):          # it was a question: no is an answer
             found, result = YES, cut(result if re.match(r"\W*no", result, re.I) else f"No. {result}", RESULT)
-        if found != NEEDLESS and not node["said"] and WAITS.search(f"{node['looked_for']} {result}"):
+        if (left := self.left_to_it()) and node.get("pick"):
+            node["pick"] = False                      # asked again and again although he had said "you decide" (review of 12-28: refused eight times in one job)
+            self.event("he left the choice to it")
+        if found != NEEDLESS and not node["said"] and not left and WAITS.search(f"{node['looked_for']} {result}"):
             node["pick"], found = True, YES           # "waiting for your answer" and closed in one breath: the next steps went on without him; as "not found" the planner made the same question again, five times (12-26)
             self.event("it waits for his answer")
         if found == NO:
