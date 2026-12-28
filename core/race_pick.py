@@ -12,7 +12,8 @@ MAKERS = ("unsloth", "ggml-org", "bartowski", "lmstudio-community")      # they 
 ODD = re.compile(r"uncensor|ablit|obliterat|drummer|persona|companion|medgemma|medical|dflash|dspark|eagle|heretic|derestrict|roleplay|\brp\b|nsfw|erotic|lora|adapter|distill|merge|draft|speculat|embed|rerank|guard|vision-only|ocr|tts|asr|audio|image|video|coder-?next-?base|-base\b", re.I)
 EXPERTS = re.compile(r"moe|(?:\b|\dB)A\d+(?:\.\d+)?B\b", re.I)
 CARD_FREE, RAM_SHARE = 2.0, .4                        # GB of the card for the text it reads and the screen; the share of main memory experts may take
-LOW, LOW_BIG = 3.4, 3.0                               # bits for each number: below that a model gets silly; a big one bears a little less
+LOW, LOW_BIG = 3.4, 2.8                               # bits for each number: below that a model gets silly; a big one bears a little less
+ROUGH = re.compile(r"(?:^|[^A-Z])I?Q1(?:\D|$)", re.I)      # one bit for most numbers: the whole file looks larger than its numbers are good
 SMALL = 7e9                                           # a model with fewer numbers can not beat those he has: only when he names it
 OLD = re.compile(r"(?:^|[^A-Z])Q\d_[01]$", re.I)      # old ways of packing: only when the page has nothing newer
 BEST_MOE, BEST_DENSE = 5.7, 6.8                       # more bits than that cost speed and bring next to nothing
@@ -33,10 +34,56 @@ def is_moe(repo: str, arch: str = "") -> bool:
     return bool(EXPERTS.search(repo.rsplit("/", 1)[-1]) or "moe" in (arch or "").lower())
 
 
+def has_experts(base: str) -> bool:
+    """Many a mixture of experts does not say so in its name (Inkling 2 Mini): its own settings file does."""
+    if not hf.REPO_RE.match(base or ""):
+        return False
+    try:
+        with hf._open(f"{hf.BASE}/{base}/raw/main/config.json") as r:
+            return bool(re.search(r'"(?:num_experts|num_local_experts|n_routed_experts|num_experts_per_tok|moe_[a-z_]+)"\s*:\s*[1-9]', r.read(300_000).decode("utf-8", "replace")))
+    except (ValueError, OSError):                     # behind a click, or no such file
+        return False
+
+
+def others(base: str, not_: str) -> list[str]:
+    """Other packings of the same model, the most used first: some squeeze it better, so that it fits after all."""
+    if not hf.REPO_RE.match(base or ""):
+        return []
+    try:
+        got = _list(filter=f"base_model:quantized:{base}", sort="downloads", limit=25)
+    except ValueError:
+        return []
+    return [m["id"] for m in got if m["id"] != not_ and "gguf" in [str(t).lower() for t in m.get("tags") or []] and not ODD.search(m["id"].rsplit("/", 1)[-1])][:6]
+
+
+def look_all(f: dict, card: float, ram: float, slow: bool, small: bool = False) -> dict:
+    """look(), and when it does not fit: has it experts, does another packing fit? f: a line of found()."""
+    got = look(f["repo"], card, ram, slow, small)
+    if got["quant"] and not got["slow"] or got["params"] < SMALL and small:
+        return got
+    base = f.get("base") or ""
+    moe = got["moe"] or has_experts(base)
+    if moe and not got["moe"]:
+        got = look(f["repo"], card, ram, slow, small, True)
+        if got["quant"]:
+            return got
+    if got["params"] > 60e9:                          # no packing makes that fit
+        return got
+    for repo in others(base, f["repo"]):
+        try:
+            other = look(repo, card, ram, False, small, moe)
+        except ValueError:
+            continue
+        if other["quant"]:
+            return other
+    return got
+
+
 def choose(quants: list[dict], params: float, moe: bool, card: float, ram: float, slow: bool = False) -> tuple[dict | None, str, bool]:
     """(the quant, why in words, crawls). card, ram: GB there are. slow: a dense one that does not fit may be tried for planning."""
     rows = [(q, q["size"] / 1e9, bits(q, params)) for q in quants if not q.get("helper") and q["size"]]
     rows = [r for r in rows if not OLD.search(r[0]["quant"])] or rows
+    rows = [r for r in rows if not ROUGH.search(r[0]["quant"])]
     low = LOW_BIG if params > 25e9 else LOW
     rows = [r for r in rows if r[2] >= low]
     if not rows:
@@ -102,11 +149,11 @@ def found(since: str, have: set[str], wish: str = "") -> list[dict]:
     return sorted(rows, key=lambda r: (-r["wished"], -r["talked"]))
 
 
-def look(repo: str, card: float, ram: float, slow: bool, small: bool = False) -> dict:
+def look(repo: str, card: float, ram: float, slow: bool, small: bool = False, moe: bool = False) -> dict:
     """Everything needed to decide about one model, or why not. small: tiny ones are left out."""
     info = hf.repo_info(repo)
     facts = info["facts"]
-    moe = is_moe(repo, facts.get("arch") or "")
+    moe = moe or is_moe(repo, facts.get("arch") or "")
     params = float(facts.get("params") or 0)
     q, why, crawls = choose(info["quants"], params, moe, card, ram, slow)
     if q and small and 0 < params < SMALL:

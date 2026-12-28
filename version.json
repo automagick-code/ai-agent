@@ -1,6 +1,7 @@
 {
- "version": "0.29.0",
+ "version": "0.29.1",
  "news": [
+  "Model race, after its first real search: also finds the packings that squeeze a model better, so that a good one fits after all; knows models with experts that do not say so in their name; leaves out tiny ones and those that make pictures, films or voices.",
   "Like a person, everywhere you want it: the mouse and the typing can be set for each program, for your browser as a whole and for each website (Computer use: click the name of a program or website). Like a person, the fastest, or each thing on its own: how the mouse moves, where it clicks, how it types and how fast. A program can also have its own way for dictated words, letters or paste. Your browser's extension loads itself anew for this.",
   "Symphony on your phone: a page of its own in your phone's browser, brought there by Tailscale. You see the answer while it is written, say yes or no, send photos, start jobs. Nothing is opened in your firewall. Off as it comes: Security, Trusted connections, Add Phone page; it tells you the four steps.",
   "Another model in the middle of a job: when a step of a plan is something your other model does better, it is loaded for those steps, and then the one from before comes back. Off as it comes: Models, \"Also in the middle of a job\".",

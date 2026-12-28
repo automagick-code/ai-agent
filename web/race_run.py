@@ -78,9 +78,10 @@ def look(app) -> int:
         if len([n for n in new if n["quant"]]) >= LOOKED:
             break
         try:
-            new.append({**f, **race_pick.look(f["repo"], card, ram, opt(app, "race.slow") is True, not f.get("wished"))})
+            new.append({**f, **race_pick.look_all(f, card, ram, opt(app, "race.slow") is True, not f.get("wished"))})
         except ValueError as exc:
             log.info("race: %s: %s", f["repo"], exc)
+    new = list({n["repo"]: n for n in new}.values())
     good = [n for n in new if n["quant"]]
     order = _order(app, good, wish)
     for n in new:

@@ -164,6 +164,23 @@ class FromTheFirstRealSearch(unittest.TestCase):
         self.assertEqual(race_pick.choose(rows, 31.6e9, True, 12, 31)[0]["quant"], "Q4_K_M")
         self.assertEqual(race_pick.choose(rows[:1], 31.6e9, True, 12, 31)[0]["quant"], "Q4_1")
 
+    def test_one_bit_is_never_taken(self):
+        rows = [{"quant": "IQ1_M", "size": 21.8e9}, {"quant": "UD-IQ1_S", "size": 20e9}]
+        self.assertIsNone(race_pick.choose(rows, 56.4e9, True, 12, 31)[0])
+        self.assertEqual(race_pick.choose([*rows, {"quant": "Q3_K_M", "size": 22e9}], 56.4e9, True, 12, 31)[0]["quant"], "Q3_K_M")
+
+    def test_another_packing_that_fits(self):
+        pages = {"u/Muse-30B-GGUF": [{"quant": "Q3_K_S", "size": 12.4e9}], "i/Muse-30B-RCO-GGUF": [{"quant": "IQ3_XXS", "size": 9.94e9}, {"quant": "IQ2_XS", "size": 8.2e9}]}
+        info = lambda r: {"facts": {"params": 27.9e9}, "quants": pages[r]}   # noqa: E731
+        f = {"repo": "u/Muse-30B-GGUF", "base": "meta/Muse-30B"}
+        with mock.patch.object(race_pick.hf, "repo_info", info), mock.patch.object(race_pick, "has_experts", lambda b: False), mock.patch.object(race_pick, "_list", lambda **q: [{"id": "i/Muse-30B-RCO-GGUF", "tags": ["gguf"]}]):
+            got = race_pick.look_all(f, 12, 31, False, True)
+            self.assertEqual((got["repo"], got["quant"]), ("i/Muse-30B-RCO-GGUF", "IQ3_XXS"))
+        pages["u/Muse-30B-GGUF"] = [{"quant": "Q4_K_M", "size": 17e9}]
+        with mock.patch.object(race_pick.hf, "repo_info", info), mock.patch.object(race_pick, "has_experts", lambda b: True):
+            got = race_pick.look_all(f, 12, 31, False, True)
+            self.assertEqual((got["quant"], got["moe"]), ("Q4_K_M", True))
+
     def test_tiny_ones_only_when_he_names_them(self):
         info = {"facts": {"params": 1.7e9}, "quants": [{"quant": "Q6_K", "size": 1.4e9}]}
         with mock.patch.object(race_pick.hf, "repo_info", return_value=info):
