@@ -149,6 +149,11 @@ class Building(World):
             (root / "package.json").write_text("{}")
             desk_build.build("tests", "", (), root)
 
+    def test_the_form_taken_for_the_command(self):
+        for target, args in (("command", ["-Command", "Copy-Item -Recurse a b"]), ("command", ["Copy-Item -Recurse a b"]), ("powershell", ["-NoProfile", "-Command", "Copy-Item -Recurse a b"])):
+            self.assertEqual(desk_build.build("command", target, args, self.root, windows=True).text, "Copy-Item -Recurse a b")
+        self.assertEqual(desk_build.build("command", "git", ["status"], self.root, windows=True).text, "git status")
+
     def test_programs(self):
         self.assertEqual(self.text("program", "", ()), ("python main.py", ""))
         self.assertEqual(self.text("program", "main.py say 1", ["b"]), ("python main.py say 1 b", ""))

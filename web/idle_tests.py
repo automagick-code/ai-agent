@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 from pathlib import Path
 
@@ -64,11 +65,20 @@ def busy(app) -> str:
     return ""
 
 
+NO_TALK = re.compile(r"(?:^|[-_/ ])(?:bge|e5|gte|embed\w*|nomic-embed\w*|rerank\w*|minilm)(?:[-_ .]|$)", re.I)
+
+
+def talks(m: dict) -> bool:
+    """A model that only compares meanings (bge-small) can not do a job: ten minutes of the night of 12-28 went into one."""
+    arch = str((m.get("info") or {}).get("architecture") or "").lower()
+    return "bert" not in arch and "embedding" not in arch and arch != "clip" and not NO_TALK.search(m["name"])
+
+
 def missing(app) -> list[tuple[str, str, str]]:
     """(model, kind, name) of what is not done yet: the starred model first; for each the speed test, then the tests of the kinds of work, each test once."""
     from . import api_bench, api_speed
     star, kept, parts = app.settings.load().get("starred", ""), _store(app).load(), api_bench.parts()
-    keys = [q["key"] for m in app.get_scan()["models"] for q in m["quants"]]
+    keys = [q["key"] for m in app.get_scan()["models"] if talks(m) for q in m["quants"]]
     done = {(r["model"], r["test"]) for r in model_roles.results()}
     tests = list(dict.fromkeys(" ".join(t) for r in model_roles.roles(app.base) for t in r["tests"] if t[0] in parts and t[1] in parts[t[0]]["names"]))
     speed = {s["quant"] for s in api_speed.tuner(app).table.sessions() if s["state"] == "done"}

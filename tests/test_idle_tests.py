@@ -152,3 +152,9 @@ class Rest(unittest.TestCase):
         text = roles.read(self.base, "Do it all")
         self.assertTrue("find_files" in text and "ai agent" not in text and "mine" in text, text)
         self.assertNotIn("Security reviewer", roles.names(self.base))
+
+
+class OnlyThoseThatTalk(unittest.TestCase):
+    def test_which(self):
+        for name, arch, want in (("bge-small-en-v1.5", "bert", False), ("bge-small-en-v1.5", None, False), ("nomic-embed-text-v2", None, False), ("Gemma-Embedding", "gemma-embedding", False), ("Qwen4-35B-A3B", "qwen4moe", True), ("Ornith-1.5-35B-A3B", None, True)):
+            self.assertEqual(it.talks({"name": name, "info": {"architecture": arch}}), want, name)

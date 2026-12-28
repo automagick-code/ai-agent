@@ -1,6 +1,7 @@
 {
- "version": "0.31.2",
+ "version": "0.31.3",
  "news": [
+  "Mended: a command that your model wrote into the wrong place was run as a program that does not exist; and a small clash between the two copies of Symphony. \"Test models while I am away\" leaves out models that can not talk (bge-small).",
   "\"You decide\" counts for the whole job: your model no longer asks again at every step where you could choose.",
   "A yes to a website counts for all of it: ebay.com with signin.ebay.com and the rest. Switch: Computer use, Browser, \"A yes counts for the whole website\".",
   "One way after the other on the web: first its tools, then your browser, then like a person, with a picture of the page, mouse and keyboard. How far it may go by itself: Tools, web_search, \"When a way to the web fails\".",

@@ -118,3 +118,7 @@ Before (school, planner, 17:49): 10 of 12, 24.3 min, 96 turns, 145 calls.
 - Still open there: "You decide" made it INVENT prices for 2027. A number that only he can know must stay open and be named in the report.
 - school with Ornith (_213300): 18,484 tokens of thinking about "client" beside the bank; with Qwen4 (_221228) 4,675.
 - Without the planner ("alone") the middle-sized jobs did as well or better: office 12 of 12, bikes 12 of 13. trips is weak in every way (2 to 8 of 10). More runs before anything is changed.
+- School with 0.31.1 (01:04 to 01:47): three runs, all parked after about 6 minutes because the model was needed elsewhere: 2, 7 and 8 of 12 so far. They count for nothing until they are finished.
+- Read there: `run {"what":"command","target":"command","args":["-Command","Copy-Item ..."]}` was run as a program called "command" (twice in one job). Mended in `desk_build.build`. The planner dropped the step that makes notes/output_before.txt and later steps needed it: it noticed by itself and put it back.
+- School finished with Qwen4 and 0.31.2 (02:09): 12 of 12 for the first time, 13 minutes, 110 turns, 4 sent back. The five finished ones before it: 8, 10, 10, 10, 10. Part of that is the test itself (it no longer counts the backup folder, since 0.28.0). One run: no proof.
+- conf_missing_file on 0.31.2 was parked after 6 turns: whether "you decide" helps is OPEN. From 02:13 on his own copy tested models ("Test models while I am away"), the workshop waited, as it should.

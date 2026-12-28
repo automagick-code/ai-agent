@@ -56,7 +56,14 @@ def tell(app, where: Path | None = None) -> None:
     temp = file.with_suffix(".tmp")
     temp.write_text(json.dumps({"at": time.time(), "pid": os.getpid(), "his": _last["his"], "wants": _last["wants"], "testing": bool(getattr(app, "testing", False)), "tests": bool(getattr(app, "idle_tests", False)),
                                 "model": {k: own[k] for k in ("state", "key", "label", "port", "exe", "ctx", "gpu_layers")} if own else None}), encoding="utf-8")
-    os.replace(temp, file)
+    for again in range(5):
+        try:
+            os.replace(temp, file)
+            return
+        except PermissionError:                       # Windows: the other copy reads it at this very moment
+            if again < 4:
+                time.sleep(.05)
+    log.debug("the file for the other copy was busy")      # in two seconds it is written anew
 
 
 def step(app, where: Path | None = None) -> str:

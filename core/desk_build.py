@@ -367,6 +367,10 @@ def build(what: str, target: str, args, root, windows: bool = WINDOWS) -> Built:
     if what != "command":
         raise ValueError("what is one of: " + ", ".join(KINDS))
     text = str(target or "").strip()
+    if args and re.fullmatch(r"command(?: line)?|cmd|shell|(?:powershell|pwsh)(?:\.exe)?|", text, re.I):      # target: "command", args: ["-Command", "Copy-Item ..."]: the words of the form taken for the command (review of 12-28)
+        rest = [a for a in args if not re.fullmatch(r"-(?:Command|c|NoProfile|NoLogo|NonInteractive)|/c", a, re.I)]
+        if len(rest) == 1 and " " in rest[0].strip():
+            text, args = rest[0].strip(), []
     if not text:
         raise ValueError("The command is empty: write it as target.")
     if windows:
