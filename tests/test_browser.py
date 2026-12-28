@@ -409,5 +409,21 @@ class Page(Folder):
         self.assertTrue(policy.ACT)
 
 
+class WholeWebsite(unittest.TestCase):
+    """12-28 00:38: a yes to signin.ebay.com is a yes to ebay.com."""
+
+    def test_the_website_of_a_name(self):
+        for name, want in (("signin.ebay.com", "ebay.com"), ("www.ebay.com", "ebay.com"), ("ebay.com", "ebay.com"), ("a.b.ebay.co.uk", "ebay.co.uk"), ("ebay.co.uk", "ebay.co.uk"),
+                           ("ann.github.io", "ann.github.io"), ("x.ann.github.io", "ann.github.io"), ("shop.myshopify.com", "shop.myshopify.com"), ("sites.google.com", "sites.google.com"), ("mail.google.com", "google.com")):
+            self.assertEqual(site_rules.whole(name), want, name)
+        self.assertFalse(site_rules.fits("sites.google.com", ["google.com"]))      # anybody can make a page there
+        self.assertTrue(site_rules.fits("mail.google.com", ["google.com"]))
+
+    def test_the_switch(self):
+        from types import SimpleNamespace as NS
+        self.assertEqual(site_rules.asked(NS(opt=lambda k: True), "signin.ebay.com"), "ebay.com")
+        self.assertEqual(site_rules.asked(NS(opt=lambda k: False), "signin.ebay.com"), "signin.ebay.com")
+
+
 if __name__ == "__main__":
     unittest.main()

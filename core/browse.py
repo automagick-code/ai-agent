@@ -99,8 +99,8 @@ def _run(access, args: dict) -> str:
             raise NotRun("This was not looked at first. Send it again.")
         url, front = passed[1:]
         if not job_pages.mine(url) and not site_rules.fits(name := site_rules.host(url), site_rules.listed(access.base, access.chat_id)):
-            browser_yes.given(access.base, site_rules.entry(name))
-            site_rules.allow(access.base, access.chat_id, site_rules.entry(name))
+            browser_yes.given(access.base, site_rules.asked(access, name))
+            site_rules.allow(access.base, access.chat_id, site_rules.asked(access, name))
         old = _tabs.get(_key(access))
         if op == "here":
             tab = his_tab.Tab(_hosts(access), front)
@@ -135,8 +135,8 @@ def _run(access, args: dict) -> str:
     host = here(access, tab)
     if op == "click":
         if passed[4]:                                 # his yes to signing in with the login his browser keeps
-            browser_yes.given(access.base, "login " + host)
-            site_rules.allow(access.base, access.chat_id, "login " + host)
+            browser_yes.given(access.base, "login " + site_rules.asked(access, host))
+            site_rules.allow(access.base, access.chat_id, "login " + site_rules.asked(access, host))
         tab.wants.pop(passed[2], None)
         button = str(tab.describe(n).get("name") or "") if tab.within else ""
         tab.click(n, passed[2], passed[3], manner.here(access, host=host, browser=True))
@@ -187,8 +187,8 @@ def _secret(access, tab, op: str, n: int, args: dict, host: str, passed: tuple) 
     if op == "password":
         row = logins.find(access.base, host, str(args.get("text") or ""), site=True)
         if passed[4]:
-            browser_yes.given(access.base, "login " + host)
-            site_rules.allow(access.base, access.chat_id, "login " + host)
+            browser_yes.given(access.base, "login " + site_rules.asked(access, host))
+            site_rules.allow(access.base, access.chat_id, "login " + site_rules.asked(access, host))
     else:
         user = next((v for name, v in d["fields"] if v and re.search(r"mail|user|login", name, re.I) and "not shown" not in v), "") or next((v for _n, v in d["fields"] if "@" in v), "")
         row = logins.fresh(access.base, site_rules.entry(host), user, access.opt, str(args.get("text") or ""), int(d.get("most") or 0))

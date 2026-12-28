@@ -40,8 +40,8 @@ def _gate(access, args: dict) -> dict | None:
         if not own and site_rules.never(access.base, host):
             raise NotRun(f"The user has put {host} on his list of websites you never touch in the browser. Do not try another way.")
         if not own and not site_rules.fits(host, site_rules.listed(access.base, access.chat_id)):
-            words = {"kind": "site", "host": site_rules.entry(host)}
-            why.append(f"work in your browser on {site_rules.entry(host)}. Your yes puts it on your list of websites")
+            words = {"kind": "site", "host": site_rules.asked(access, host)}
+            why.append(f"work in your browser on {site_rules.asked(access, host)}. Your yes puts it on your list of websites")
             detail += [site_rules.odd(host)]
         why += [] if own or op == "here" else click_rules.left(click_rules.address(url), site_own.opt(access.base, host, access.opt))
         detail.append(job_pages.shown(url)[:500])
@@ -79,7 +79,7 @@ def _gate(access, args: dict) -> dict | None:
                 detail += [f"{name}: {value}" for name, value in d["fields"] if value and value != "not ticked"] + ["Around it on the page: " + d["around"][:400]]
             if d.get("login") and d["kind"] in ("button", "link") and (out or not site_rules.may_sign_in(access.base, access.chat_id, host)):
                 deeds.append("login")
-                login, words = True, {"kind": "login", "host": host}
+                login, words = True, {"kind": "login", "host": site_rules.asked(access, host)}
                 why.append(f"sign in on {host} with the login that stands in the form (your browser put it there; the model does not see the password). Your yes is kept on your list")
         elif op == "details" and not own:
             if (says := my_details.says(access.base, host)) == "never":
@@ -95,7 +95,7 @@ def _gate(access, args: dict) -> dict | None:
             if op == "password":
                 row = logins.find(access.base, host, str(args.get("text") or ""), site=True)
                 if not site_rules.may_sign_in(access.base, access.chat_id, host):
-                    login, words = True, {"kind": "login", "host": host}
+                    login, words = True, {"kind": "login", "host": site_rules.asked(access, host)}
                     why.append(f"put the password the app keeps for {row['name']}{' (' + row['user'] + ')' if row.get('user') else ''} into the form on {host}. The model does not see it. Your yes is kept on your list")
     if not why and "ask" in (access.modes["web"], access.opt("tool.browser")):
         why.append(f"work in your browser: {op}")

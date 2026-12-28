@@ -13,7 +13,10 @@ from pathlib import Path
 LOCAL = (".localhost", ".local", ".lan", ".home", ".internal", ".home.arpa", ".corp", ".intranet", ".fritz.box")
 # many people have a website of their own under these names: a yes to one of them is no yes to all
 SHARED = {"github.io", "gitlab.io", "pages.dev", "workers.dev", "netlify.app", "vercel.app", "web.app", "firebaseapp.com", "herokuapp.com", "onrender.com", "blogspot.com",
-          "wordpress.com", "tumblr.com", "weebly.com", "wixsite.com", "neocities.org", "glitch.me", "replit.app", "repl.co", "surge.sh", "azurewebsites.net", "cloudfront.net", "amazonaws.com", "myshopify.com", "ngrok.io", "ngrok-free.app", "duckdns.org"}
+          "wordpress.com", "tumblr.com", "weebly.com", "wixsite.com", "neocities.org", "glitch.me", "replit.app", "repl.co", "surge.sh", "azurewebsites.net", "cloudfront.net", "amazonaws.com", "myshopify.com", "ngrok.io", "ngrok-free.app", "duckdns.org",
+          "sharepoint.com", "atlassian.net", "zendesk.com", "notion.site", "substack.com", "carrd.co", "itch.io", "myportfolio.com", "square.site", "webflow.io", "framer.app"}
+# pages that anybody can make, under the name of a big website: only a yes to exactly this one counts
+APART = {"sites.google.com", "script.google.com", "storage.googleapis.com", "sites.google.cn"}
 SECOND = {"co", "com", "org", "net", "ac", "gov", "edu", "or", "ne", "go"}         # co.uk, com.br: endings, not websites
 _lock = threading.RLock()
 
@@ -68,12 +71,28 @@ def _narrow(name: str) -> bool:
 
 
 def fits(name: str, listed) -> bool:
-    return any(name == one or (not _narrow(one) and name.endswith("." + one)) for one in listed)
+    return any(name == one or (not _narrow(one) and name not in APART and name.endswith("." + one)) for one in listed)
 
 
 def entry(name: str) -> str:
     """What goes on the list for a website he said yes to."""
     return name[4:] if name.startswith("www.") and "." in name[4:] else name
+
+
+def whole(name: str) -> str:
+    """The website as a whole (his word 12-28 00:38: "approve by top level domain ... ebay.com"): signin.ebay.com and pages.ebay.co.uk give ebay.com and ebay.co.uk. Under a name that many people share it stays one step narrower."""
+    if name in APART:
+        return name
+    parts = name.split(".")
+    for n in range(2, len(parts)):
+        if not _narrow(".".join(parts[-n:])):
+            return ".".join(parts[-n:])
+    return name
+
+
+def asked(access, name: str) -> str:
+    """What his yes in a chat puts on the list: the whole website, or only this part of it (browser.whole)."""
+    return whole(name) if access.opt("browser.whole") is not False else entry(name)
 
 
 def odd(name: str) -> str:
