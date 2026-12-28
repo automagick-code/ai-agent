@@ -3,6 +3,7 @@ import { api, sse, h, $ } from "./api.js";
 import { initPicker, pickerState } from "./model_picker.js";
 import { toHistory } from "./history.js";
 import { message, take } from "./reply.js";
+import { askBox } from "./askbox.js";
 import { follow } from "./follow.js";
 import * as meter from "./ctxmeter.js";
 import * as plan from "./plan_panel.js";
@@ -281,14 +282,13 @@ function changedLine(m) {
 }
 
 function askCard(m) {
-  const reply = async (ok) => {
-    const id = m.ask.id;
+  const card = askBox(m.ask, async (ok, note, change) => {
+    const id = m.ask.id, r = run();
     delete m.ask;
-    try { await api("/api/agent/approve", { id, ok }); } catch (e) { m.error = e.message; }
-  };
-  const card = h("div", { class: "ask-card" }, h("b", {}, m.ask.summary), h("pre", { class: m.ask.tall ? "tall" : "" }, m.ask.detail),
-    h("button", { type: "button", class: "btn primary small", onclick: () => { card.remove(); reply(true); } }, "Allow"),
-    h("button", { type: "button", class: "btn small", onclick: () => { card.remove(); reply(false); } }, "Deny"));
+    card.remove();
+    if (note && r?.said) r.said(note);
+    try { await api("/api/agent/approve", { id, ok, note, change }); } catch (e) { m.error = e.message; }
+  });
   return card;
 }
 
@@ -358,11 +358,7 @@ async function send(chat = null, given = "") {
   runs.set(c.id, r);
   renderList();
   if (active() === c) { renderMessages(); paintControls(currentServerState); showDoing(); }
-  r.steer = async () => {
-    const text = $("input").value.trim();
-    let sent = false;
-    try { sent = (await api("/api/chat/note", { chat: c.id, text })).ok; } catch { /* handled below */ }
-    if (!sent) { $("chatHint").textContent = "Could not send that now (it needs a tool switched on). It is still in the box."; return; }
+  r.said = (text) => {                                       // your words stand in the chat, and it goes on below them
     // what it wrote so far stays above; your message comes under it, and it goes on below that
     if (reply.parts.length || reply.ask) {
       reply.done = Date.now();
@@ -381,6 +377,14 @@ async function send(chat = null, given = "") {
     begin();
     if (active() === c) $("messages").append(r.view.el);
     if (ask) { reply.ask = ask; r.view.update(); }
+    saveChats();
+  };
+  r.steer = async () => {
+    const text = $("input").value.trim();
+    let sent = false;
+    try { sent = (await api("/api/chat/note", { chat: c.id, text })).ok; } catch { /* handled below */ }
+    if (!sent) { $("chatHint").textContent = "Could not send that now (it needs a tool switched on). It is still in the box."; return; }
+    r.said(text);
     $("input").value = "";
     fitInput();
     if (active() === c) stick.jump();

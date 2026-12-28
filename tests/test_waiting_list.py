@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from core import agent_tools, approvals, cards, held, options, permissions, runner, trash, turns, undo, waiting
+from core import agent_loop, agent_tools, approvals, cards, held, options, permissions, runner, steer, trash, turns, undo, waiting
 from web import api_tools
 
 
@@ -29,6 +29,63 @@ class Base(unittest.TestCase):
 
     def app(self, **agent):
         return SimpleNamespace(base=self.base, settings=Settings(folders=[str(self.work)], agent=agent))
+
+
+class WithWords(Base):
+    """12-28 00:15: "reply to an ask with something like yes, but ..."."""
+
+    def ask(self, **answer):
+        question = {"summary": "Wants to: install", "detail": "pip install thing", "wait": 30, "reason": "The page needs it."}
+        got = []
+
+        def work():
+            got.append((yield from approvals.wait(question)))
+            got.append(steer.open_for("7").take())
+        gen = turns.take("7", "a job", work)
+        ev = next(e for e in gen if e["type"] == "approve")
+        self.assertEqual((ev["reason"], waiting.rows(self.base)[0]["reason"]), ("The page needs it.", "The page needs it."))
+        approvals.answer(ev["id"], **answer)
+        list(gen)
+        return got[0], question, got[1]
+
+    def test_yes_with_words_runs_and_the_model_reads_them(self):
+        yes, _q, notes = self.ask(allowed=True, note="yes, but only for this project")
+        self.assertIs(yes, True)
+        self.assertIn("yes, but only for this project", notes[0]["content"])
+        own = notes[0]["content"].split("\n__NOTE__")[0].removeprefix(steer.PREFIX)
+        self.assertEqual(own, "yes, but only for this project")      # the security bot counts his words only, not what the app wrote beside them
+
+    def test_change_it_first_does_not_run(self):
+        yes, q, _ = self.ask(allowed=True, note="take version 2", change=True)
+        self.assertIs(yes, False)
+        said = agent_loop.refused(q, yes)
+        self.assertTrue(said.startswith("NOT RUN: "))
+        self.assertIn("take version 2", said)
+        self.assertNotIn("Do not retry", said)
+
+    def test_no_with_words_and_without(self):
+        yes, q, _ = self.ask(allowed=False, note="use the one that is here")
+        self.assertIn("use the one that is here", agent_loop.refused(q, yes))
+        yes, q, notes = self.ask(allowed=False)
+        self.assertIn("The user denied this", agent_loop.refused(q, yes))
+        self.assertEqual(notes, [])
+
+    def test_why(self):
+        gen = turns.take("8", "a job", lambda: approvals.wait({"summary": "Wants to: install", "detail": "pip install thing", "wait": 30}))
+        ev = next(e for e in gen if e["type"] == "approve")
+        approvals._story["8"] = lambda: [{"role": "system", "content": "RULES"}, {"role": "user", "content": "Read the table"}]
+        self.addCleanup(approvals._story.pop, "8", None)
+        asked = []
+        with mock.patch("core.ask_model.asker", lambda port: lambda q, shape, system="": asked.append(q) or {"answer": "Because of the table."}):
+            self.assertEqual(approvals.why(ev["id"], 1), "Because of the table.")
+            approvals.why(ev["id"], 1, "Is it safe?")
+        self.assertIn("Read the table", asked[0])
+        self.assertNotIn("RULES", asked[0])
+        self.assertIn("Is it safe?", asked[1])
+        approvals.answer(ev["id"], False)
+        list(gen)
+        with self.assertRaises(ValueError):
+            approvals.why(ev["id"], 1)
 
 
 class List(Base):

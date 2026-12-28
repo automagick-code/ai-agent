@@ -255,3 +255,7 @@ Kept window (`core/dictate_pin.py`, his wish 19:12): "stay here" / Pin; `there()
 
 ## Another model in the middle of a job (0.29.0; OFF: `models.inside`)
 `core/switcher.Inside`: before a step of a plan it asks whether the job of that step (its role) has a model that does it better; it changes only when at least `models.steps` steps in a row want it, and the model from before comes back at the end (`back()` in `web/api_agent._run`). `agent_loop.run(between=...)` calls it between two rounds. Tried with pretend models only.
+
+## Questions with words, and the chat at its end (0.30.0, his word 12-28 00:15)
+`static/js/askbox.js` is the one box for a question, in the chat and in "Waiting for you". `POST /api/agent/approve {id, ok, note, change}`: his words go to the model as a message of his (`steer.add`, his words alone before `__NOTE__`, so the security bot counts only them), and into the refusal (`agent_loop.refused`). change = not run, the model makes the changed call; that one goes past the rules anew. `POST /api/agent/why {id, ask}`: `approvals.why` asks the loaded model beside the chat with the last messages of that chat (`approvals._story`).
+`static/js/follow.js`: when a card went away the browser moved the text, and that was taken for his scrolling up. Now only a move without a change of size counts as his, and the box is watched for changes of its height. Seen in Chrome at 700, 960 and 1920 before and after (`e2e/askc.py`).

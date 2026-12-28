@@ -5,21 +5,27 @@ export function follow(box) {
   const end = () => box.scrollHeight - box.clientHeight;
   box.addEventListener("wheel", (e) => { if (e.deltaY < 0 && end() > 0) on = false; }, { passive: true });
   box.addEventListener("keydown", (e) => { if (["ArrowUp", "PageUp", "Home"].includes(e.key)) on = false; });
+  let high = 0, room = 0;                                    // how much there was, and how much of it could be seen, the last time
+  const note = () => { seen = box.scrollTop; high = box.scrollHeight; room = box.clientHeight; };
+  const added = () => {
+    if (!on || due) return;
+    due = true;
+    requestAnimationFrame(() => { due = false; if (on) { box.scrollTop = end(); note(); } });
+  };
   box.addEventListener("scroll", () => {
-    const top = box.scrollTop;
-    if (top < seen - 1) on = false;                          // it went up, and we never do that
+    const top = box.scrollTop, less = box.scrollHeight < high || box.clientHeight !== room;
+    if (top < seen - 1 && !less) on = false;                 // you went up. When a card went away or the window changed, the browser moved it: that is no wish of yours
     if (end() - top < 8 && top >= seen) on = true;           // back at the end
-    seen = top;
+    const again = on && less && end() - top > 2;
+    note();
+    if (again) added();
   }, { passive: true });
+  new ResizeObserver(added).observe(box);                    // the box below grew, a panel came, the window got smaller: the end stays in sight
   return {
     get on() { return on; },
     // After something was added. Once per frame, so it does not shake.
-    added() {
-      if (!on || due) return;
-      due = true;
-      requestAnimationFrame(() => { due = false; if (on) { box.scrollTop = end(); seen = box.scrollTop; } });
-    },
+    added,
     // Your own message, or another chat: go to the end whatever was before.
-    jump() { on = true; box.scrollTop = end(); seen = box.scrollTop; },
+    jump() { on = true; box.scrollTop = end(); note(); },
   };
 }

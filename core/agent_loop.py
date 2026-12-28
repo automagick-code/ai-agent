@@ -83,6 +83,10 @@ def stuck(messages: list, call: dict, error: str) -> str:
 def refused(question: dict, answer: bool | None) -> str:
     """What the model is told when the user did not say yes."""
     reason = "The user did not answer in time" if answer is None else "The user denied this"
+    if question.get("note") and question.get("change"):
+        return f"NOT RUN: not yet. The user does not say no, he wants it changed first. His words: \"{question['note']}\". Do it that way now: make the changed call."
+    if question.get("note"):
+        return f"NOT RUN: {reason} and says: \"{question['note']}\". This is not an error. Do what he says there; do not run it another way."
     if question.get("no"):                            # what a no means for this one (a new tool: go on without it)
         return f"NOT RUN: {reason}. {question['no']}"
     if answer is None and question.get("hold"):
@@ -201,6 +205,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 asked = c["name"] == "ask_contact" and helper      # he sees its exact text there (outside_help.py)
                 question = gate(c["name"], args) if gate and not hand and not asked else None
                 if question:
+                    question.setdefault("reason", " ".join(str(args.get("why") or text or "").split())[-400:])      # what it said itself before the call
                     answer = yield from approvals.wait(question)
                     if answer is not True:
                         denied = refused(question, answer)

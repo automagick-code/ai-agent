@@ -59,24 +59,23 @@ def others(base: str, not_: str) -> list[str]:
 def look_all(f: dict, card: float, ram: float, slow: bool, small: bool = False) -> dict:
     """look(), and when it does not fit: has it experts, does another packing fit? f: a line of found()."""
     got = look(f["repo"], card, ram, slow, small)
+    base = f.get("base") or ""
+    if not got["moe"] and got["params"] > 15e9 and has_experts(base):
+        got = look(f["repo"], card, ram, slow, small, True)
+    moe = got["moe"]
     if got["quant"] and not got["slow"] or got["params"] < SMALL and small:
         return got
-    base = f.get("base") or ""
-    moe = got["moe"] or has_experts(base)
-    if moe and not got["moe"]:
-        got = look(f["repo"], card, ram, slow, small, True)
-        if got["quant"]:
-            return got
     if got["params"] > 60e9:                          # no packing makes that fit
         return got
+    fit = []
     for repo in others(base, f["repo"]):
         try:
             other = look(repo, card, ram, False, small, moe)
         except ValueError:
             continue
         if other["quant"]:
-            return other
-    return got
+            fit.append(other)
+    return max(fit, key=lambda x: x["gb"], default=got)      # the least squeezed one that fits
 
 
 def choose(quants: list[dict], params: float, moe: bool, card: float, ram: float, slow: bool = False) -> tuple[dict | None, str, bool]:

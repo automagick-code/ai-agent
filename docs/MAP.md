@@ -402,6 +402,7 @@ The page.
 - `static/js/api_page.js` The model server:
 - `static/js/app.js` Page shell:
 - `static/js/arrange.js` ARRANGE (his word 12-27 11:52):
+- `static/js/askbox.js` The box "It needs your yes" (core/approvals.py), in the chat and in the window "Waiting for you":
 - `static/js/audio_menu.js` One button for the voice beside the message box (his word 12-27 21:22:
 - `static/js/backup.js` Page General, block "Backup" (core/backup.py, core/restore.py):
 - `static/js/bars.js` The two bars beside the chat:

@@ -141,6 +141,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     def listening():
         inbox = steer.open_for(chat_id)
         said = ""                                     # the reply's text after its last tool step
+        approvals._story[chat_id] = lambda: messages
         thought = thinking.Recorder(app.base, chat_id, messages)
         inside = switcher.Inside(app, port, access, chat_id, fit, load) if load else None
         try:
@@ -158,6 +159,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
                 yield {"type": "content", "text": more}
         finally:
             thought.flush()
+            approvals._story.pop(chat_id, None)
             if inside:
                 inside.back()
             if browse._key(access) in browse._tabs and (access.trial or access.opt("browser.tabs") == "close") and not stack.asks_him(said):      # he may still need the page when he is asked something
@@ -200,8 +202,16 @@ def last_sent(app, req):
 
 
 def approve(app, req):
-    approvals.answer(str(req["body"].get("id", "")), req["body"].get("ok") is True)
+    """{id, ok, note: his words with it, change: true = not run, but done anew in his way}"""
+    b = req["body"]
+    approvals.answer(str(b.get("id", "")), b.get("ok") is True, str(b.get("note") or ""), b.get("change") is True)
     return {"ok": True}
+
+
+def why(app, req):
+    """{id, ask}: the model says why it needs this, or answers his question about it. It stands still meanwhile, so it is free for that."""
+    st = app.server.status()
+    return {"text": approvals.why(str(req["body"].get("id", "")), st.get("port") if st.get("state") == "ready" else 0, str(req["body"].get("ask") or ""))}
 
 
 def undo_post(app, req):
@@ -242,4 +252,4 @@ def options_post(app, req):
 
 
 ROUTES = {("GET", "/api/lastsent"): last_sent, ("GET", "/api/agent/options"): options_get, ("POST", "/api/agent/options"): options_post,
-          ("POST", "/api/agent/approve"): approve, ("POST", "/api/undo"): undo_post}
+          ("POST", "/api/agent/approve"): approve, ("POST", "/api/agent/why"): why, ("POST", "/api/undo"): undo_post}

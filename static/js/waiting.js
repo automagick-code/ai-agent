@@ -1,5 +1,6 @@
 // "Waiting for you (3)" on top of the chat list: every question from all chats in one window, answered in any order (core/waiting.py). With nothing waiting it is not there.
 import { api, h, $ } from "./api.js";
+import { askBox } from "./askbox.js";
 
 let list = [], known = new Set(), hands = null, box = null, drawn = "", said = "", busy = new Set(), turn = 0;
 const key = (x) => `${x.kind}:${x.id}`;
@@ -36,16 +37,18 @@ function paint() {
 
 function one(x) {
   const title = hands.title(x.chat), off = busy.has(key(x)), but = (label, act, more = "") => h("button", { type: "button", class: `btn small${more}`, disabled: off, "data-w": key(x) + label, onclick: act }, label);
-  return h("div", { class: "ask-card" }, h("div", { class: "muted small" }, `${title || (x.chat.startsWith("timer-") ? "A timed job" : "A chat that is not in the list")} \u00b7 ${when(x.at)}${x.kind === "ask" ? " \u00b7 the chat stands still until you answer" : x.kind === "held" ? " \u00b7 it went on without this" : ""}`),
-    h("b", {}, x.summary), x.detail ? h("pre", {}, x.detail) : "",
+  const head = h("div", { class: "muted small" }, `${title || (x.chat.startsWith("timer-") ? "A timed job" : "A chat that is not in the list")} \u00b7 ${when(x.at)}${x.kind === "ask" ? " \u00b7 the chat stands still until you answer" : x.kind === "held" ? " \u00b7 it went on without this" : ""}`),
+    tail = title ? h("button", { type: "button", class: "link", onclick: () => { box.closest("dialog").close(); hands.open(x.chat); } }, "Go to it") : "";
+  if (x.kind === "ask") return askBox(x, (ok, note, change) => answer(x, ok, note, change), { head, tail, off, key: key(x) });
+  return h("div", { class: "ask-card" }, head, h("b", {}, x.summary), x.detail ? h("pre", {}, x.detail) : "",
     x.kind === "plan" ? but("Go on", () => answer(x, true), " primary") : [but("Allow", () => answer(x, true), " primary"), but(x.kind === "held" ? "No" : "Deny", () => answer(x, false))],
-    title ? h("button", { type: "button", class: "link", onclick: () => { box.closest("dialog").close(); hands.open(x.chat); } }, "Go to it") : "");
+    tail);
 }
 
-async function answer(x, ok) {
+async function answer(x, ok, note = "", change = false) {
   busy.add(key(x)); said = ""; paint();
   try {
-    if (x.kind === "ask") { await api("/api/agent/approve", { id: x.id, ok }); hands.answered(x.id); }
+    if (x.kind === "ask") { await api("/api/agent/approve", { id: x.id, ok, note, change }); hands.answered(x.id); }
     else if (x.kind === "held") { const { item } = await api("/api/held", { id: x.id, ok }); if (item.state === "failed") said = `Allowed, but it failed: ${item.result}`; }
     else hands.goOn(x.chat);
     list = list.filter((y) => key(y) !== key(x));

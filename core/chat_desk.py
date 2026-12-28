@@ -70,6 +70,8 @@ class ChatDesk:
                 except queue.Empty:
                     yield event
                     continue
+                if args.get("why") and "reason" not in box["question"]:
+                    box["question"]["reason"] = " ".join(str(args["why"]).split())[:400]      # what it said itself
                 answer = yield from approvals.wait(box["question"])
                 box["answer"] = True if answer is True else refused(box["question"], answer)
                 box["there"].set()
