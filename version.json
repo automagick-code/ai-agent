@@ -1,6 +1,7 @@
 {
- "version": "0.19.0",
+ "version": "0.20.0",
  "news": [
+  "Dictate anywhere: click the headphones beside the message box, choose \"Cursor\", click into any text box of any program and talk. \"Send it\" presses Enter, \"talk to the agent\" comes back. Also under Chat, Voice.",
   "Arrange (General, Appearance): drag rows and headings, make headings of your own, move pages and groups in the menu. \"As it was\" brings the usual order back.",
   "Permissions: every row opens. Its parts have answers of their own (install yes, uninstall ask), and you add lines of your own, for good, until a day, or one time.",
   "Websites (Computer use, Browser): one list. Click a website and set everything for it alone, with words of its own. Buying: \"Allow up to an amount\", only for these words, so many times.",

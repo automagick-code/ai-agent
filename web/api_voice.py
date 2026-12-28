@@ -5,8 +5,9 @@ import base64
 import binascii
 import os
 import threading
+import time
 
-from core import options, said_aloud, said_orders, say, talking, voice
+from core import dictate, options, said_aloud, said_orders, say, talking, voice
 
 _state = {"running": False, "text": "", "error": "", "stop": False}
 _lock, _one = threading.Lock(), threading.Lock()
@@ -51,7 +52,7 @@ def _begin(fetch) -> None:
 def hear(app, req):
     """{sound, box, last, asleep, spoken}. spoken: what it is reading aloud right now. box: what stands in the message box, last: what the last dictation put there. asleep: only the wake words count.
     -> {text, raw, box, do, said, last}: the box as it is now, what the page still has to do (core/said_orders.py), what he is told."""
-    b = req["body"]
+    b, came = req["body"], time.monotonic()
     try:
         sound = base64.b64decode(str(b.get("sound") or ""), validate=True)
     except (binascii.Error, ValueError):
@@ -61,12 +62,39 @@ def hear(app, req):
     with _one:
         raw = voice.hear(app.base, sound, str(opt("voice.file") or "") or str(opt("voice.model")), names)
     asleep, spoken = b.get("asleep") is True, str(b.get("spoken") or "")
+    if b.get("cursor") is True:
+        if asleep or spoken or said_orders.woke(raw, str(opt("voice.wake") or "")) is None:
+            return at_cursor(app, opt, raw, names, box, (b.get("ago") if isinstance(b.get("ago"), (int, float)) else 0) + time.monotonic() - came, asleep or bool(spoken))
+        return {**told(app, opt, raw, names, box, "", False), "place": "agent"}      # "hey agent" while he dictates elsewhere: back to the agent
     into = bool(spoken) and not asleep and opt("voice.barge") is True and not talking.echo(raw, spoken)      # he talks into its answer
     got = told(app, opt, raw, names, box, str(b.get("last") or ""), asleep or bool(spoken) and not into)
     return {**got, "raw": raw, "into": into} if spoken and not asleep else got
 
 
-def told(app, opt, raw: str, names: str, box: str, last: str, asleep: bool) -> dict:
+def at_cursor(app, opt, raw: str, names: str, box: str, ago: float, asleep: bool) -> dict:
+    """Dictate anywhere (core/dictate.py): typed into the window in front. The message box of the chat stays as it is. ago: seconds since he ended the sentence."""
+    dictate.watch()
+    was, last = dictate.before()
+    got = told(app, opt, raw, names, was, last, asleep, True)
+    out = {**got, "box": box, "last": ""}
+    if got["do"] in ("asleep", "sleep", "quiet"):
+        return {**out, "raw": raw}
+    if got["do"] in ("cursor", "agent"):
+        return {**out, "do": "", "place": got["do"]}
+    key = "enter" if got["do"] == "send" else got.get("key", "")
+    if got["box"] == was and not key:
+        return {**out, "do": ""}
+    wrong = dictate.put(dictate.desk(), was, got["box"], got["last"], key, ago, str(opt("voice.put")), str(opt("voice.line")))
+    return {**out, "do": "", "said": wrong or got["said"] or "Typed", "missed": bool(wrong)}
+
+
+def watching(app, req):
+    """The page listens for the cursor, or no longer."""
+    dictate.watch(req["body"].get("on") is True)
+    return {"ok": True}
+
+
+def told(app, opt, raw: str, names: str, box: str, last: str, asleep: bool, cursor: bool = False) -> dict:
     out = {"text": "", "raw": raw, "box": box, "do": "", "said": "", "last": last}
     said = said_orders.woke(raw, str(opt("voice.wake") or ""))
     if asleep and said is None:
@@ -76,7 +104,7 @@ def told(app, opt, raw: str, names: str, box: str, last: str, asleep: bool) -> d
         if not said:
             return out
         raw = said
-    if opt("voice.orders") is True and (did := said_orders.order(raw, box, last)):
+    if opt("voice.orders") is True and (did := said_orders.order(raw, box, last, cursor)):
         if did.get("learn") and did["learn"] not in said_aloud.listed(names):
             app.settings.change(lambda now: {"agent": options.change(now, {"voice.names": f"{names.strip()}\n{did['learn']}".strip()})})
         return {**out, **{k: v for k, v in did.items() if k != "learn"}, "last": ""}
@@ -115,4 +143,4 @@ def drop(app, req):
     return status(app, req)
 
 
-ROUTES = {("GET", "/api/say"): say_get, ("POST", "/api/say"): say_post, ("POST", "/api/voice/drop"): drop, ("GET", "/api/voice"): status, ("POST", "/api/voice/get"): get, ("POST", "/api/voice"): hear}
+ROUTES = {("GET", "/api/say"): say_get, ("POST", "/api/say"): say_post, ("POST", "/api/voice/drop"): drop, ("GET", "/api/voice"): status, ("POST", "/api/voice/get"): get, ("POST", "/api/voice"): hear, ("POST", "/api/voice/cursor"): watching}

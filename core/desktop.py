@@ -88,6 +88,12 @@ class Desktop:
         self.u.GetWindowTextW(id_, text, 300)
         return text.value
 
+    def kind(self, id_: int) -> str:
+        """What Windows calls this sort of window ("Shell_TrayWnd" = the bar at the bottom)."""
+        text = ctypes.create_unicode_buffer(100)
+        self.u.GetClassNameW(id_, text, 100)
+        return text.value
+
     def owner(self, id_: int) -> int:
         """The number of the program a window belongs to."""
         pid = ctypes.c_ulong(0)

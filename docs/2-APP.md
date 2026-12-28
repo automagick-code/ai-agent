@@ -123,3 +123,9 @@ General (Updates and start with ffmpeg, Appearance) · Security (Connections, Tr
 ## Arrange (0.19.0, his word 12-27 11:52)
 General, Appearance, "Arrange". `static/js/arrange.js`: pages draw themselves as always; right after, a MutationObserver puts rows and headings into his order (settings.json, "layout"). Things are known by their words (heading, name of the row), so what a new version brings or renames simply stands at its usual place. Rows move inside the same page; pages and groups in the menu (`nav.js` uses `arrange.menu(NAV)`). Own headings stand on top when new. `home()` puts rows back before a page is drawn anew, because some pages keep parts (voice). Not arrangeable: Model settings and Model library (they are no lists of rows). Tried on all 20 pages in Chromium: nothing lost, nothing twice.
 A new page needs nothing for this, when it uses `head()` and `.perm-card` with `.perm-row`.
+
+## Dictate anywhere (0.20.0, his wish 12-27 15:55)
+He mostly has the mouse and his voice, no keyboard. The headphones (`static/js/talk.js`) have two places for his words: `agent` (the message box) and `cursor` (any program). Changed beside the headphones, on the page Voice, or by voice (`said_orders.PLACE`; "hey agent" goes back too).
+- The page listens and sends `cursor: true` and `ago` (seconds since the sentence ended); `web/api_voice.py at_cursor` writes it down, `core/dictate.py put` types it. A watcher looks 40 times a second which window is in front and whether a button or key was pressed (not which).
+- Rules: only into the window that was in front when he ended the sentence, else the text goes to the clipboard and a low tone sounds. Enter only when he says so. Corrections change only what was typed since his last click or key: old text and new text are compared, the rest is taken back with Backspace.
+- `voice.put` paste is for Moonlight. Tests: `tests/test_dictate.py`. A real microphone and real programs: only he can try.

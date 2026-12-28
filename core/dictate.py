@@ -1,0 +1,130 @@
+"""DICTATE ANYWHERE (his wish, 12-27 15:42 and 15:55): what he says is typed where his cursor is, in any program. The page listens (static/js/talk.js), web/api_voice.py writes it down, this types it.
+- Only into the window that was in front when he finished the sentence. Has he changed it meanwhile, nothing is typed; the text waits in the clipboard.
+- Enter is pressed only when he says so ("send it", "press enter"); "new line" is Shift+Enter, because in a chat Enter would send.
+- box = what THIS has typed since his last click or key. "Scratch that" and "change X to Y" work on that and on nothing else, so it can never delete what he wrote himself.
+A small watcher sees which window is in front and THAT a button or key was pressed. Which key it was is not kept."""
+from __future__ import annotations
+
+import os
+import threading
+import time
+
+from . import typist
+
+NOWHERE = ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd")      # the desktop and the bar at the bottom: no text goes there
+KEYS = {"enter": 13, "tab": 9, "escape": 27}
+TOUCH = (1, 2, 4, 8, 9, 13, 27, *range(33, 41), 46, *range(48, 58), *range(65, 91))      # mouse buttons, and the keys that move the cursor or write
+QUIET = 150                                           # seconds without a word from the page, then the watcher ends
+_one = threading.Lock()
+_s = {"box": "", "last": "", "seen": [], "touched": False, "typing": False, "until": 0.0, "thread": None}
+
+
+def desk():
+    if os.name != "nt":
+        raise ValueError("Dictating into other programs works only on Windows.")
+    from . import desktop
+    return desktop.Desktop()
+
+
+def look(d, now: float) -> None:
+    """One look of the watcher."""
+    front, seen = d.active(), _s["seen"]
+    if not seen or seen[-1][1] != front:
+        seen.append((now, front))
+        del seen[:-60]
+        _s["touched"] = True
+    # every key is asked each time, else an old press would count later
+    if any([d.u.GetAsyncKeyState(k) & 0x8000 for k in TOUCH]) and not _s["typing"]:
+        _s["touched"] = True
+
+
+def watch(on: bool = True) -> None:
+    """The page says it every now and then while it listens."""
+    if not on:
+        _s["until"] = 0.0
+        return
+    d = desk()
+    with _one:
+        _s["until"] = time.monotonic() + QUIET
+        if _s["thread"] and _s["thread"].is_alive():
+            return
+        _s.update(seen=[], touched=True)
+
+        def work():
+            while time.monotonic() < _s["until"]:
+                look(d, time.monotonic())
+                time.sleep(.025)
+        _s["thread"] = threading.Thread(target=work, daemon=True)
+        _s["thread"].start()
+
+
+def before() -> tuple[str, str]:
+    """(what it typed here, the last piece of it). Empty after a click, a key or another window."""
+    if _s["touched"]:
+        _s.update(box="", last="", touched=False)
+    return _s["box"], _s["last"]
+
+
+def front_at(ago: float) -> int:
+    """The window that was in front so many seconds ago; 0 = not known."""
+    at, found = time.monotonic() - max(0.0, ago), 0
+    for when, window in _s["seen"]:
+        if when <= at or not found:
+            found = window
+    return found
+
+
+def _press(d, code: int) -> None:
+    d.key(code, True)
+    d.key(code, False)
+
+
+def _paste(d, text: str) -> None:
+    from . import clipboard
+    clipboard.copy(text)
+    d.key(17, True)
+    _press(d, 86)
+    d.key(17, False)
+    time.sleep(.15)
+
+
+def put(d, was: str, box: str, last: str = "", key: str = "", ago: float = 0.0, way: str = "letters", newline: str = "shift", copy=None) -> str:
+    """Makes `was` (what stands there from us) into `box`, then presses the key. Gives what he is told, "" = all went well."""
+    if copy is None:
+        from .clipboard import copy
+    front, meant = d.active(), front_at(ago)
+    keep = len(os.path.commonprefix((was, box)))
+    off, new = len(was) - keep, box[keep:]
+    if not front or d.kind(front) in NOWHERE or meant and front != meant:
+        if new.strip():
+            copy(new.strip())
+        why = "No text box is in front." if not front or front == meant or not meant else "Another window came to the front."
+        return why + (" What you said is in the clipboard." if new.strip() else " Nothing was done.")
+    typist._state["stop"] = False
+    _s["typing"] = True
+    try:
+        for _ in range(off):
+            if d.active() != front or d.escape():
+                _s.update(box="", last="")
+                return "Stopped."
+            _press(d, 8)
+            time.sleep(.004)
+        if way == "paste" and new:
+            _paste(d, new)
+            done = len(new)
+        else:
+            done = typist.write(d, new, .004, lambda: any([d.u.GetAsyncKeyState(k) & 0x8000 for k in (16, 17, 18, 91, 92)]), enter=newline) if new else 0
+        if done < len(new):
+            _s.update(box="", last="")
+            copy(new[done:])
+            return "Stopped. The rest is in the clipboard."
+        if key:
+            time.sleep(.12)                           # the program first takes the letters
+            if d.active() != front:
+                return "Another window came to the front, so the key was not pressed."
+            _press(d, KEYS[key])
+        _s.update(box="" if key else box, last="" if key else last)
+        time.sleep(.03)                               # the watcher must not take our own last key for his
+        return ""
+    finally:
+        _s["typing"] = False

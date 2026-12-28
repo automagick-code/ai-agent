@@ -26,6 +26,11 @@ ORDERS = [
     ("slower", re.compile(r"(?:speak|talk|read) (?:more slowly|slower)|slower(?: please)?", re.I)), ("faster", re.compile(r"(?:speak|talk|read) (?:faster|more quickly)|faster(?: please)?", re.I)),
     ("louder", re.compile(r"(?:speak |talk )?(?:louder|speak up)(?: please)?", re.I)), ("softer", re.compile(r"(?:speak |talk )?(?:softer|quieter)(?: please)?", re.I)),
 ]
+# where his words go (core/dictate.py)
+PLACE = [("cursor", re.compile(r"(?:start |switch to )?(?:dictate|dictation|type|write) (?:anywhere|everywhere)(?: mode)?|(?:dictate|type|write) (?:where|at) (?:my|the) (?:cursor|mouse)(?: is)?", re.I)),
+         ("agent", re.compile(r"(?:talk|speak|switch|go|dictate|back) (?:back )?to (?:the |my )?(?:agent|symphony)|(?:stop|end) (?:dictating|dictation|dictate)(?: anywhere)?", re.I))]
+KEY = re.compile(r"(?:press|hit|push) (?:the )?(enter|return|tab|escape)(?: key)?", re.I)
+AT_CURSOR = ("back", "back1", "sentence", "scratch", "clear", "change", "learn", "sleep", "quiet")      # "allow it" or "slower" said to another program is text
 PAGE = ("sleep", "quiet", "read", "readbox", "allow", "deny", "slower", "faster", "louder", "softer")      # the page does these (static/js/talk.js)
 
 
@@ -44,16 +49,22 @@ def _find(box: str, wrong: str) -> re.Match | None:
     return hits[-1] if hits else None
 
 
-def order(raw: str, box: str = "", last: str = "") -> dict | None:
-    """raw: all he said between two pauses. None = it is text. {"box", "do", "said"}: the box as it is now, what the page still does, what he is told."""
+def order(raw: str, box: str = "", last: str = "", cursor: bool = False) -> dict | None:
+    """raw: all he said between two pauses. None = it is text. {"box", "do", "said"}: the box as it is now, what the page still does, what he is told.
+    cursor: he dictates into another program; box is what was typed there."""
     said = _bare(raw)
     if not said or len(said) > 200:
         return None
     if SEND.fullmatch(said):
         return {"box": box, "do": "send", "said": ""}
+    for name, pattern in PLACE:
+        if pattern.fullmatch(said):
+            return {"box": box, "do": name, "said": ""}
+    if cursor and (m := KEY.fullmatch(said)):
+        return {"box": box, "do": "key", "key": {"return": "enter"}.get(m[1].lower(), m[1].lower()), "said": ""}
     for name, pattern in ORDERS:
         m = pattern.fullmatch(said)
-        if not m:
+        if not m or cursor and name not in AT_CURSOR:
             continue
         if name in PAGE:
             return {"box": box, "do": name, "said": ""}
