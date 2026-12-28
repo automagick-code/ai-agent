@@ -1,6 +1,10 @@
 {
- "version": "0.27.0",
+ "version": "0.28.0",
  "news": [
+  "Model race (Models): new models against yours. It finds those that fit your card and memory, takes one at a time, tests it while you are away with the same tests as yours, removes it when it is better at nothing, and writes a report when it is worth keeping. Off as it comes: \"Only suggest\" or \"By itself\". You can name models yourself.",
+  "The mouse: like a person, straight or at once; three speeds; another spot in the button each time. Computer use, Programs.",
+  "Better tools for programming, in any project: your model reads C, C++, C#, Java, Go, Rust, Lua and more, builds projects and gets the mistakes one by one, and after each change the app looks through all the code for names that are missing and calls that do not fit.",
+  "Check Symphony (General, at the bottom): goes through every part on your PC and says what does not work.",
   "Trusted connections, \"Add Your own\": two job flows of yours, one that reads new messages and one that answers, such as web mail in your browser. With a secret word, pairing, and permissions of its own.",
   "One voice button beside the message box instead of five. Rest on it to see the choices: headphones or microphone, and where your words go. By voice: \"change to cursor mode\", \"agent mode\", \"pin mode\", \"microphone mode\", \"pin Claude\", alone or after \"hey agent\".",
   "Words appear while you are still talking, and are put right at the next pause. Off: Chat, Voice, \"Words while you talk\". Headphones, cursor and the pinned window come back as you left them after a restart.",

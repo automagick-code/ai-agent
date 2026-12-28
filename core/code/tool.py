@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import codemap, flow, index, live, views
+from . import codemap, faults, flow, index, live, views
 
-OPS = ("map", "find", "show", "outline", "callers", "trace", "impact", "live")
+OPS = ("check", "map", "find", "show", "outline", "callers", "trace", "impact", "live")
 SIGNS = (".git", "AGENTS.md", "pyproject.toml", "package.json", "setup.py", "requirements.txt", "Cargo.toml", "go.mod")
 
 
@@ -94,6 +94,9 @@ def _run(base: Path, access, args: dict, project_folder=None) -> str:
         file = _path(access, home, path)
         calls, ended, said = live.run(root, file, args.get("args") or "", args.get("test") or "")
         return live.tell(calls, ended, said, name)
+    if op == "check":
+        rows = faults.look(root)
+        return f"Looked through the code of {root.name} without running it: " + ("no name is missing, every import and call fits. (Python and JavaScript only; what a program does wrong, the tests show.)" if not rows else f"{len(rows)} mistakes that show only when the line is reached:\n" + "\n".join(f"- {f}:{n}: {w}" for f, n, w in rows[:40]) + (f"\n... and {len(rows) - 40} more" if len(rows) > 40 else ""))
     graph = index.load(base, root)
     if not graph.files:
         raise ValueError(f"No code files in {root}. Give path.")

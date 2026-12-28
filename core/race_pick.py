@@ -1,0 +1,103 @@
+"""Which new models are worth a try on THIS PC, and in which size (model race, his wish 12-27 23:14 and 23:17). Plain code reckons; the local model may only put the list in order (web/race_run.py).
+A mixture of experts may put a part into main memory and stays quick; a dense one has to fit into the card, or it crawls at 2 to 8 words a second."""
+from __future__ import annotations
+
+import json
+import re
+import urllib.parse
+
+from . import hf
+
+MAKERS = ("unsloth", "ggml-org", "bartowski", "lmstudio-community")      # they pack nearly every new model, and pack it properly; asked in this order
+ODD = re.compile(r"uncensor|ablit|heretic|derestrict|roleplay|\brp\b|nsfw|erotic|lora|adapter|distill|merge|draft|speculat|embed|rerank|guard|vision-only|ocr|tts|asr|audio|image|video|coder-?next-?base|-base\b", re.I)
+EXPERTS = re.compile(r"moe|\bA\d+(?:\.\d+)?B\b", re.I)
+CARD_FREE, RAM_SHARE = 2.0, .4                        # GB of the card for the text it reads and the screen; the share of main memory experts may take
+LOW, LOW_BIG = 3.4, 3.0                               # bits for each number: below that a model gets silly; a big one bears a little less
+BEST_MOE, BEST_DENSE = 5.3, 6.8                       # more bits than that cost speed and bring next to nothing
+
+
+def bits(q: dict, params: float) -> float:
+    """Bits for each number, by the real size; the name of a quant says little today."""
+    if params:
+        return q["size"] * 8 / params
+    m = re.search(r"(?:^|[^A-Z])I?Q(\d)|(?:BF|F)(16|32)", q["quant"].upper())
+    return float(m[1] or m[2]) + .5 if m else 0
+
+
+def is_moe(repo: str, arch: str = "") -> bool:
+    return bool(EXPERTS.search(repo.rsplit("/", 1)[-1]) or "moe" in (arch or "").lower())
+
+
+def choose(quants: list[dict], params: float, moe: bool, card: float, ram: float, slow: bool = False) -> tuple[dict | None, str, bool]:
+    """(the quant, why in words, crawls). card, ram: GB there are. slow: a dense one that does not fit may be tried for planning."""
+    rows = [(q, q["size"] / 1e9, bits(q, params)) for q in quants if not q.get("helper") and q["size"]]
+    low = LOW_BIG if params > 25e9 else LOW
+    rows = [r for r in rows if r[2] >= low]
+    if not rows:
+        return None, "no usable size on its page", False
+    fits, most = max(card - CARD_FREE, 1), max(card - CARD_FREE, 1) + ram * RAM_SHARE
+    inside = [r for r in rows if r[1] <= fits]
+    if inside and (not moe or max(r[2] for r in inside) >= 4.3):
+        top = [r for r in inside if r[2] <= BEST_DENSE] or [min(inside, key=lambda r: r[2])]
+        q, gb, b = max(top, key=lambda r: r[1])
+        return q, f"{gb:.1f} GB, fits into the card as a whole ({b:.1f} bits)", False
+    if moe:
+        there = [r for r in rows if r[1] <= most]
+        if there:
+            top = [r for r in there if r[2] <= BEST_MOE] or [min(there, key=lambda r: r[2])]
+            q, gb, b = max(top, key=lambda r: r[1])
+            return q, f"{gb:.1f} GB, its experts partly in main memory ({b:.1f} bits)", False
+        return None, f"too big: the smallest usable size has {min(r[1] for r in rows):.0f} GB, about {most:.0f} GB fit", False
+    there = [r for r in rows if r[1] <= most]
+    if slow and there:
+        q, gb, b = min(there, key=lambda r: (abs(r[2] - 4.5), r[1]))
+        return q, f"{gb:.1f} GB, does not fit into the card: slow, only tried for planning ({b:.1f} bits)", True
+    return None, f"it has to fit into the card ({fits:.0f} GB) and does not: it would crawl", False
+
+
+def family(name: str) -> str:
+    """unsloth/Qwen4-35B-A3B-GGUF and Qwen/Qwen4-35B-A3B are the same model."""
+    return re.sub(r"[-_.](?:gguf|i1|imatrix|qat|it|instruct|chat|bf16|fp16|int4|int8)\b", "", name.rsplit("/", 1)[-1].lower()).strip("-_. ")
+
+
+def _list(**query) -> list[dict]:
+    with hf._open(f"{hf.BASE}/api/models?{urllib.parse.urlencode(query)}") as r:
+        got = json.load(r)
+    return [m for m in got if isinstance(m, dict) and hf.REPO_RE.match(str(m.get("id") or ""))] if isinstance(got, list) else []
+
+
+def found(since: str, have: set[str], wish: str = "") -> list[dict]:
+    """New models packed by makers that pack properly, the most talked about first. since: "2026-10-01"; have: families he has or had. wish: words he is after; then odd ones count too when he names them."""
+    rows, seen = [], set(have)
+    asks = [dict(author=a, filter="gguf", sort="trendingScore", limit=40) for a in MAKERS] + [dict(filter="gguf", pipeline_tag="text-generation", sort="trendingScore", limit=60)]
+    words = [w for w in re.findall(r"[\w.]{3,}", wish.lower())]
+    missed = 0
+    for ask in asks:
+        try:
+            got = _list(**ask)
+        except ValueError:
+            missed += 1
+            continue
+        for m in got:
+            repo, made = m["id"], str(m.get("createdAt") or "")[:10]
+            name, fam = repo.rsplit("/", 1)[-1], family(repo)
+            base = next((t.split(":")[-1] for t in m.get("tags") or [] if str(t).startswith("base_model:")), "")
+            odd = ODD.search(name)
+            if odd and not any(w in name.lower() for w in words) or fam in seen or base and family(base) in seen or made < since:
+                continue
+            if "author" not in ask and repo.split("/")[0].lower() not in MAKERS and (not base or repo.split("/")[0].lower() != base.split("/")[0].lower()) and not (m.get("downloads") or 0) > 200_000:
+                continue
+            seen |= {fam, *([family(base)] if base else [])}
+            rows.append({"repo": repo, "made": made, "talked": float(m.get("trendingScore") or 0), "downloads": m.get("downloads") or 0, "base": base, "wished": any(w in name.lower() for w in words)})
+    if missed == len(asks):
+        raise ValueError("Hugging Face did not answer.")
+    return sorted(rows, key=lambda r: (-r["wished"], -r["talked"]))
+
+
+def look(repo: str, card: float, ram: float, slow: bool) -> dict:
+    """Everything needed to decide about one model, or why not."""
+    info = hf.repo_info(repo)
+    facts = info["facts"]
+    moe = is_moe(repo, facts.get("arch") or "")
+    q, why, crawls = choose(info["quants"], float(facts.get("params") or 0), moe, card, ram, slow)
+    return {"repo": repo, "quant": q["quant"] if q else "", "gb": round(q["size"] / 1e9, 1) if q else 0, "why": why, "slow": crawls, "moe": moe, "params": facts.get("params") or 0, "license": facts.get("license") or ""}

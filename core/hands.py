@@ -7,10 +7,11 @@ import base64
 import json
 import random
 import re
+import random
 import time
 import urllib.request
 
-from . import his_browser, his_hands, live, program_rules, typist
+from . import his_browser, his_hands, live, pointer, program_rules, typist
 from .policy import NotRun
 
 OWN = re.compile(r"^(?:Symphony|Local Agent)\b")
@@ -96,17 +97,18 @@ class Hands:
                 place, still = now, self.quiet
         return waited
 
+    def set(self, id_: str, usual: str) -> str:
+        """How he wants the mouse (page Programs). "like a human" said in the chat counts more."""
+        if self.way == "human":
+            return {"input.path": "person", "input.spot": "random"}.get(id_, usual if not self.access else str(self.access.opt(id_)))
+        return str(self.access.opt(id_)) if self.access else usual
+
     def go(self, x: int, y: int) -> None:
-        """There in small steps: some programs miss a pointer that jumps."""
-        a, b = self.d.cursor()
-        far, human = ((x - a) ** 2 + (y - b) ** 2) ** .5, self.way == "human"
-        steps = max(1, min(60, int(far // 12))) if human else max(1, min(25, int(far // 40)))
-        for n in range(1, steps + 1):
-            part = n / steps
-            part = part * part * (3 - 2 * part) if human else part       # slow at the start and at the end, so that he can follow it
-            self.d.move(round(a + (x - a) * part), round(b + (y - b) * part))
+        """There in small steps: some programs miss a pointer that jumps, and he can follow it (core/pointer.py)."""
+        for a, b, rest in pointer.path(self.d.cursor(), (x, y), self.set("input.path", "even"), self.set("input.pace", "normal")):
+            self.d.move(a, b)
             self.at = self.d.cursor()
-            self.sleep(.014 if human else .008)
+            self.sleep(rest)
             self.free()
 
     def direct(self, w: dict, c: dict, text: str | None = None) -> bool:
@@ -192,8 +194,7 @@ class Hands:
             c = self.control(w, args[on])
             if not c.get("on", True):
                 raise ValueError(f"{c['type']} {c['name']!r} is grey: it can not be used now.")
-            r = c["rect"]
-            return (r[0] + r[2]) // 2, (r[1] + r[3]) // 2, f"{c['type']} {c['name'] or c['value']!r}"
+            return *pointer.spot(c, self.set("input.spot", "middle")), f"{c['type']} {c['name'] or c['value']!r}"
         if args.get(x) is None or args.get(y) is None:
             raise ValueError("Where? Give on (a number of the last look, or a name), or x and y.")
         a, b = int(args[x]), int(args[y])
@@ -284,7 +285,7 @@ class Hands:
         for _ in range(times):
             self.sent += 1
             self.d.button(button, True)
-            self.sleep(.04)
+            self.sleep(random.uniform(.05, .13) if self.set("input.path", "even") == "person" else .04)
             self.d.button(button, False)
             self.sleep(.06)
         return self.after(f"{'Double click' if times > 1 else 'Click' if button == 'left' else 'Right click'} on {name}.")

@@ -210,6 +210,20 @@ class Graph:
             self.out[source].append(link)
             self.into[target].append(link)
 
+    def _by_name(self, file: str, calls) -> None:
+        """C, C#, Java, Lua and so on (parse_other.py): who calls whom by the name. Sure when only one has it, or when the class is said."""
+        for line, scope, expr in calls:
+            of, _, last = expr.rpartition(".")
+            fits = [k for k in self.by_name.get(last, ()) if self.files[self.defs[k]["file"]]["lang"] == "other"]
+            if not fits:
+                continue
+            mine = scope.rpartition(".")[0]
+            best = ([k for k in fits if of and f".{self.defs[k]['q']}".endswith(f".{of}.{last}")] or ([k for k in fits if self.defs[k]["file"] == file and self.defs[k]["q"] == f"{mine}.{last}".lstrip(".")] if not of or of in ("this", "self") else [])
+                    or [k for k in fits if self.defs[k]["file"] == file and not of] or fits)
+            for key in best if len(best) <= 4 else ():
+                if len(best) == 1 or last not in COMMON:
+                    self._add(f"{file}::{scope}", key, line, "call", len(best) == 1)
+
     def _link(self) -> None:
         for name, data in self.files.items():
             for path, expr, _line in data["routes"]:
@@ -242,6 +256,7 @@ class Graph:
             for path, scope, line in data["urls"]:
                 for key in self.routes.get(path, ()):
                     self._add(f"{name}::{scope}", key, line, "web", len(self.routes[path]) == 1)
+            self._by_name(name, data.get("calls") or ())
         for _ in range(4):                           # an argument may be passed on again and again
             before = sum(len(v) for v in handed.values())
             for name, scope, value, line, slot in given:

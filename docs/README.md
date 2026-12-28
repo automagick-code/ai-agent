@@ -12,6 +12,8 @@ Started 2026-12-25. One file for each part of the app. What stands here is how i
 | 7-MODELS.md | Models, settings, llama.cpp versions, speed test |
 | 8-WORKING-PLANS.md | The planner: goals, cards for each kind of job, healing. DESIGN |
 | 9-PROJECTS.md | The project around it: folder, across chats, files at hand. DESIGN |
+| MAP.md | Every file with one sentence, made by itself |
+| CHANGING.md | How to change something, step by step |
 | 10-TESTING.md | How things are tested, and what the tests showed |
 | LESSONS.md | What went wrong and the rule from it. Read before building |
 | ARCHIVE.md | Every old idea and old file: what it was, why it went, how to get it back |

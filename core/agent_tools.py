@@ -36,7 +36,7 @@ SPECS = [
     _spec("read", "query_database", "Look inside a SQLite .db file (read only). Use this, not a script. Without sql: all "
           "tables and columns. With sql: one SELECT; every value comes with its column's real name.", "path",
           path="string", sql="string"),
-    _spec("read", "code", "Understand a project's code without reading whole files. op: map (overview), find (where name is), "
+    _spec("read", "code", "Understand a project's code without reading whole files. op: check (looks through ALL the code without running it: names that are not there, imports and calls that do not fit; use it after a change over several files), map (overview), find (where name is), "
           "show (one function's text), outline (path: what is in a file), callers (who uses name), trace (what name leads "
           "to, depth 1-6), impact (what may break if name changes, and its tests), live (RUN path, a Python script or test "
           "file, and list the functions that really ran; name: only under this function; test: one test; args: for the "

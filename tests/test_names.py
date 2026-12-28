@@ -58,6 +58,11 @@ class Names(unittest.TestCase):
                 out += [f"{f.name}: {n} from {src}" for n in (x.split(" as ")[0].strip() for x in names.split(",")) if n and (have is None or n not in have)]
         self.assertEqual(out, [])
 
+    def test_every_file_says_what_it_is_for(self):
+        from tools import make_map
+        silent = [line for line in make_map.make().splitlines() if line.startswith("- ") and line.endswith("`")]
+        self.assertEqual(silent, [])
+
 
 if __name__ == "__main__":
     unittest.main()

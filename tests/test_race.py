@@ -1,0 +1,156 @@
+"""The model race (core/race.py, core/race_pick.py, web/race_run.py): what fits, who wins, and that only what the race fetched goes."""
+import unittest
+from types import SimpleNamespace as NS
+from unittest import mock
+
+from core import hf, model_roles, race, race_pick
+from tests.test_idle_tests import Idle
+from web import api_hub, api_race, race_run
+
+GB = 1e9
+
+
+def quants(**sizes):
+    return [{"quant": k, "size": v * GB, "files": []} for k, v in sizes.items()]
+
+
+class Pick(unittest.TestCase):
+    """His PC: 12 GB on the card, 31 GB of main memory."""
+
+    def pick(self, params, moe, slow=False, **sizes):
+        q, why, crawls = race_pick.choose(quants(**sizes), params * GB, moe, 12, 31, slow)
+        return (q or {}).get("quant"), crawls, why
+
+    def test_experts_may_go_into_main_memory(self):
+        self.assertEqual(self.pick(35, True, Q2=11, Q3_K_M=16, Q4_K_M=21, Q5=25, Q8=37)[0], "Q4_K_M")
+        self.assertIn("too big", self.pick(120, True, Q3=52, Q4=65)[2])
+
+    def test_a_dense_one_has_to_fit(self):
+        self.assertEqual(self.pick(14, False, Q4=8.4, Q5=9.9, Q8=15)[0], "Q5")
+        self.assertEqual(self.pick(4, False, Q4=2.5, Q6=3.3, Q8=4.3, F16=8)[0], "Q6")
+        name, _slow, why = self.pick(30, False, Q2=11, Q4=18)
+        self.assertIsNone(name)
+        self.assertIn("crawl", why)
+        self.assertEqual(self.pick(30, False, True, Q2=9, Q4=17, Q6=25)[:2], ("Q4", True))
+
+    def test_the_real_size_counts_not_the_name(self):
+        self.assertEqual(self.pick(27, False, TERNARY=5.5, Q4=16)[0], None)      # 1.6 bits: hardly the same model any more
+        self.assertAlmostEqual(race_pick.bits({"quant": "UD-IQ4_XS", "size": 17.5 * GB}, 35 * GB), 4, 1)
+
+    def test_the_list(self):
+        def m(id_, made="2026-12-10", base="", talked=1, n=10):
+            return {"id": id_, "createdAt": made + "T0", "tags": [f"base_model:quantized:{base}"] if base else [], "trendingScore": talked, "downloads": n}
+        got = {"unsloth": [m("unsloth/New-9B-GGUF", base="maker/New-9B", talked=5), m("unsloth/Old-9B-GGUF", "2025-01-01"), m("unsloth/Mine-7B-GGUF"), m("unsloth/New-9B-Uncensored-GGUF")],
+               "bartowski": [m("bartowski/maker_New-9B-GGUF", base="maker/New-9B", talked=9)], None: [m("nobody/Magic-9B-GGUF", talked=99), m("maker2/Big-GGUF", base="maker2/Big", talked=7)]}
+        with mock.patch.object(race_pick, "_list", lambda **q: got.get(q.get("author"), [])):
+            rows = race_pick.found("2026-10-01", {"mine-7b"})
+            self.assertEqual([r["repo"] for r in rows], ["maker2/Big-GGUF", "unsloth/New-9B-GGUF"])
+            self.assertEqual(race_pick.found("2026-10-01", {"mine-7b"}, "I want New-9B-uncensored")[0]["repo"].split("/")[0], "unsloth")
+
+
+ROLE = {"id": "coding", "name": "Coding", "tests": [("chat", "one"), ("chat", "two")], "counts": "right, then speed", "about": ""}
+
+
+class Judge(unittest.TestCase):
+    def go(self, new, old, speeds=None):
+        rows = [{"model": m, "label": m, "test": f"chat {t}", "right": r, "of": 10, "minutes": mins, "wrong_yes": 0} for m, marks in (("n", new), ("o", old)) for t, (r, mins) in zip(("one", "two"), marks)]
+        with mock.patch.object(model_roles, "results", lambda: rows), mock.patch.object(model_roles, "roles", lambda b: [ROLE]):
+            return race.compare("", "n", ["o"], speeds or {})
+
+    def test_better_worse_and_faster(self):
+        c = self.go([(10, 5), (9, 5)], [(7, 5), (8, 5)])
+        self.assertTrue(c["keep"])
+        self.assertIn("Better at Coding: 95 % right instead of 75 %", race.words(c, str))
+        self.assertFalse(self.go([(5, 1), (5, 1)], [(9, 5), (9, 5)], {"n": 90, "o": 30})["keep"])      # quick and silly
+        self.assertTrue(self.go([(9, 5), (9, 5)], [(9, 5), (9, 5)], {"n": 36, "o": 30})["keep"])       # as clever and a fifth faster
+        self.assertFalse(self.go([(9, 5), (9, 5)], [(9, 5), (9, 5)], {"n": 31, "o": 30})["keep"])
+
+
+class Round(Idle):
+    """The whole way, with a pretend internet: list, fetch, test, judge, remove."""
+
+    def setUp(self):
+        super().setUp()
+        self.speed["done"] = ["a::Q4", "b::Q8"]
+        self.kept += [("a::Q4", "chat one"), ("a::Q4", "chat two")]
+        self.models = self.app.get_scan()["models"]
+        for m in self.models:
+            m["id"] = m["name"].lower()
+        self.gone, self.marks = [], {"a::Q4": 8}
+        self.app.get_scan = lambda: {"models": self.models}
+        self.app.invalidate_scan = lambda: None
+        self.app.models_dir = lambda: self.base
+        self.app.find_quant = lambda k: True
+        self.down = NS(status={"state": "idle", "repo": ""}, start=self.fetch, cancel=lambda: None)
+        self.app.downloader = self.down
+        self.app.settings.update(agent={"race.how": "self"})
+        results = lambda: [{"model": m, "label": m, "test": t, "right": self.marks.get(m, 0), "of": 10, "minutes": 1, "wrong_yes": 0} for m, t in self.kept]      # noqa: E731
+        for p in (mock.patch.object(model_roles, "results", results), mock.patch.object(race_run, "room", lambda: (12, 31)), mock.patch.object(race_run, "FREE", 0),
+                  mock.patch.object(race_pick, "found", lambda *a: [{"repo": "new/One-GGUF", "made": "2026-12-20", "downloads": 5}]),
+                  mock.patch.object(hf, "repo_info", lambda r: {"repo": r, "facts": {"params": 4e9}, "quants": quants(Q4=.0000025)[:0] + [{"quant": "Q4", "size": 2.4e9, "files": []}]}),
+                  mock.patch.object(race_run, "speeds", lambda app: {}), mock.patch.object(race_run, "settle", lambda *a: None), mock.patch.object(race_run.shutil, "disk_usage", lambda p: NS(free=1e12)),
+                  mock.patch.object(api_hub, "model_delete", self.delete)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def fetch(self, folder, repo, quant):
+        self.down.status = {"state": "running", "repo": repo, "done": 1, "total": 2}
+
+    def delete(self, app, req):
+        self.gone.append(req["body"]["model"])
+        self.models[:] = [m for m in self.models if m["id"] != req["body"]["model"]]
+
+    def round(self, right):
+        self.marks["new/One-GGUF::Q4"] = right
+        said = [self.go(2)]
+        self.assertEqual(race.now(self.base)["state"], "getting", said)
+        self.assertEqual(self.go(), "a download is running")
+        self.down.status["state"] = "done"
+        self.models.append({"name": "One", "id": "one", "quants": [{"key": "new/One-GGUF::Q4", "quant": "Q4"}]})
+        for _ in range(60):
+            said.append(self.go())
+            self.bench["running"] = False
+            if self.speed["on"]:
+                self.speed.update(on=False, done=[*self.speed["done"], self.speed["key"]])
+            if race.rows(self.base)[0]["state"] in ("kept", "gone", "failed"):
+                break
+        for _ in range(4):
+            self.go()
+        return race.rows(self.base)[0]
+
+    def test_a_worse_one_goes_again(self):
+        r = self.round(3)
+        self.assertEqual((r["state"], self.gone), ("gone", ["one"]))
+        self.assertIn("Worse at", r["report"])
+        self.assertEqual(self.app.server.st["key"], "a::Q4")      # his own is loaded again
+        self.assertEqual([m["id"] for m in self.models], ["a", "b"])
+
+    def test_a_better_one_stays(self):
+        r = self.round(10)
+        self.assertEqual((r["state"], r["good"], self.gone), ("kept", True, []))
+        self.assertIn("Better at R: 100 % right instead of 80 %", r["report"])
+
+    def test_only_suggest_waits_for_his_click(self):
+        self.app.settings.update(agent={"race.how": "suggest"})
+        race_run.look(self.app)
+        self.go(5)
+        self.assertEqual(race.rows(self.base)[0]["state"], "found")
+        self.app.settings.update(agent={"race.how": "suggest", "models.idle": True})
+        self.speed["done"].append("b::Q8")
+        api_race.post(self.app, {"body": {"go": "new/One-GGUF"}})
+        self.go()
+        self.assertEqual(race.rows(self.base)[0]["state"], "getting")
+
+    def test_his_own_is_never_removed(self):
+        race.put(self.base, "new/One-GGUF", state="testing", key="a::Q4", before=["a::Q4", "b::Q8"])
+        self.assertIn("yours before", race_run._away(self.app, race.now(self.base)))
+        self.assertEqual(self.gone, [])
+
+
+for name in [n for n in dir(Idle) if n.startswith("test_")]:      # they run in their own file
+    setattr(Round, name, None)
+del Idle
+
+
+if __name__ == "__main__":
+    unittest.main()

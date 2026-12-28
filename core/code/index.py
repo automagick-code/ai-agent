@@ -10,19 +10,18 @@ import threading
 import time
 from pathlib import Path
 
-from . import parse_js, parse_py
+from . import parse_js, parse_other, parse_py
 from .links import Graph
 from .. import home
 
-VERSION = 2
+VERSION = 3
 PY, JS = {".py", ".pyw"}, {".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"}
 OTHER = {".html", ".css", ".c", ".cpp", ".h", ".hpp", ".cs", ".java", ".go", ".rs", ".bat", ".ps1", ".vbs", ".php",
-         ".rb", ".kt", ".swift", ".lua", ".sh"}
+         ".rb", ".kt", ".swift", ".lua", ".sh", ".cc"}
 CODE = PY | JS | OTHER
 SKIP = {"__pycache__", "node_modules", "site-packages", "venv", "env", "dist", "build", "python3152", "Models",
         "runtime", "_old", "_ready", "archive"}
 MAX_FILES, MAX_BYTES, MAX_SECONDS = 4000, 500_000, 20
-_NAMES = re.compile(r"^\s*(?:[\w<>\[\]]+\s+)*?(?:class|struct|interface|func|fn|function|def|sub)\s+([A-Za-z_]\w*)", re.I)
 _open: dict[str, tuple] = {}         # folder -> (what the files looked like, Graph)
 _lock = threading.RLock()
 
@@ -62,27 +61,17 @@ def files(root: Path):
             return
 
 
-def _plain(text: str) -> dict:
-    """Other languages: names and lines only."""
-    defs = []
-    for n, line in enumerate(text.splitlines(), 1):
-        m = _NAMES.match(line)
-        if m:
-            defs.append({"q": m[1], "name": m[1], "kind": "function", "line": n, "end": n, "args": "", "doc": "",
-                         "params": [], "locals": [], "in_class": False})
-    for a, b in zip(defs, defs[1:]):
-        a["end"] = max(a["line"], b["line"] - 1)
-    if defs:
-        defs[-1]["end"] = max(defs[-1]["line"], len(text.splitlines()))
-    return {"lang": "other", "doc": "", "defs": defs, "uses": [], "imports": {}, "types": {}, "routes": [], "urls": [],
-            "gets": {}, "words": []}
+def _plain(text: str, kind: str = "") -> dict:
+    """Other languages: functions, classes, and who calls whom by name. Pages, styles and batch files: only their lines."""
+    made = parse_other.parse(text, kind) if kind in parse_other.BRACES | parse_other.ENDS else {"lang": "other", "doc": "", "defs": []}
+    return {**made, "uses": [], "imports": {}, "types": {}, "routes": [], "urls": [], "gets": {}, "words": []}
 
 
 def read(path: Path, old: dict | None = None) -> dict:
     text = path.read_bytes().decode("utf-8-sig", "replace").replace("\r\n", "\n")
     kind = path.suffix.lower()
     try:
-        made = parse_py.parse(text) if kind in PY else parse_js.parse(text) if kind in JS else _plain(text)
+        made = parse_py.parse(text) if kind in PY else parse_js.parse(text) if kind in JS else _plain(text, kind)
     except (SyntaxError, ValueError, RecursionError) as exc:      # half-edited: keep what was known, and say so
         made = dict(old or _plain(text), error=f"does not parse: {exc}"[:160])
     return dict(made, lines=len(text.splitlines()))

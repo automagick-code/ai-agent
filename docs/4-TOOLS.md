@@ -129,3 +129,9 @@ Careful as it comes, but every answer is his, for good, for one thing, or one ti
 - **Its tabs** (`browser.tabs`): close or leave them when a job is done; a test always closes them; they stay when it has asked him something.
 - Still fixed, on purpose: reaching for the extension's key past the app, checks whether a human is there, typing a bank card number, passwords the model would see, and a folder copied into itself.
 NOT tried: a real shop.
+
+## Code tools for any project (12-27, 0.28.0)
+- `core/code/parse_other.py`: functions, classes and who calls whom for C, C++, C#, Java, Kotlin, Go, Rust, Swift, PHP, Lua, Ruby, PowerShell, shell. No real parser; good enough to find one's way, also in what Ghidra gives out.
+- `core/code/faults.py`, `code` op check: names nobody made, imports and calls that do not fit, for Python and JavaScript, without running anything. The app also does it by itself before the first and after the last change of a reply and hands back only what is NEW (`core/checks.py`). Tried on pip, numpy and eslint: hardly a false alarm.
+- `core/desk_projects.py`, `run` what "build": dotnet, cargo, go, gradle, maven, cmake, make, npm, tsc. The compiler's text becomes one line for each mistake with its line of code.
+- `docs/MAP.md` is made by `tools/make_map.py`; `docs/CHANGING.md` says how to change the app.

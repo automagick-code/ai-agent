@@ -299,7 +299,7 @@ BETWEEN = [(20, "what is a tango course at the moment, how much?"), (36, "the ne
 
 def code(w) -> dict:
     from pathlib import Path
-    return {p.relative_to(w.root).as_posix(): read(w.root, p.relative_to(w.root).as_posix()) for p in Path(w.root).rglob("*") if p.is_file() and p.suffix in (".py", ".md", ".json") and "__pycache__" not in p.parts}
+    return {p.relative_to(w.root).as_posix(): read(w.root, p.relative_to(w.root).as_posix()) for p in Path(w.root).rglob("*") if p.is_file() and p.suffix in (".py", ".md", ".json") and not any(x == "__pycache__" or re.search(r"back.?up|original|_old\b|copy", x, re.I) for x in p.relative_to(w.root).parts[:-1])}      # the safety copy he asks for is no mistake (Qwen4, 12-27: two checks were wrong because of it in every run)
 
 
 def old_word(w, *kinds) -> list[str]:

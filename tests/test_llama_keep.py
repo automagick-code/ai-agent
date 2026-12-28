@@ -87,7 +87,7 @@ class Turns(unittest.TestCase):
         other = lambda app, where=None: {"tests": getattr(his, "idle_tests", False)} if app is shop else {"at": 1, "testing": getattr(shop, "testing", False)}      # noqa: E731
         for p in (mock.patch.object(which_copy, "workshop", lambda b: b == shop.base), mock.patch.object(shared_model, "other", other), mock.patch.dict(shared_model._last, on=True), mock.patch.object(api_bench, "_state", bench),
                   mock.patch.object(api_bench, "start", start), mock.patch.object(api_speed, "busy", lambda a: False), mock.patch.dict(keep_testing._last, his=0.0, mine=None, parked=False), mock.patch("core.awake.nudge", lambda: None),
-                  mock.patch.dict(idle_tests._now, doing=None, home=None, asked=False), mock.patch.object(idle_tests, "on", lambda a: True), mock.patch.object(idle_tests, "busy", lambda a: self.why), mock.patch.object(idle_tests, "missing", lambda a: [("b", "chat", "x")]),
+                  mock.patch.dict(idle_tests._now, doing=None, home=None, asked=False), mock.patch.object(idle_tests, "on", lambda a: True), mock.patch("web.race_run.step", lambda a, m: ""), mock.patch.object(idle_tests, "busy", lambda a: self.why), mock.patch.object(idle_tests, "missing", lambda a: [("b", "chat", "x")]),
                   mock.patch.object(idle_tests, "_begin", lambda a, *t: idle_tests._now.update(home="a") or "began"), mock.patch.object(idle_tests, "_go_home", lambda a: idle_tests._now.update(home=None)), mock.patch.object(idle_tests.other_backend, "on", lambda b: False)):
             p.start()
             self.addCleanup(p.stop)

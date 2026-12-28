@@ -12,13 +12,13 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import checks
+from . import checks, desk_projects
 from .code.live import python_for
 
 WINDOWS = os.name == "nt"
 START = Path(__file__).with_name("desk_start.py")
-KINDS = ("tests", "program", "python file", "command")
-SECONDS = {"tests": 120, "program": 60, "python file": 60, "command": 60}
+KINDS = ("tests", "build", "program", "python file", "command")
+SECONDS = {"tests": 120, "build": 300, "program": 60, "python file": 60, "command": 60}
 SKIP = {"__pycache__", ".git", "node_modules", ".venv", "venv", ".mypy_cache", ".pytest_cache"}
 PORTABLE = any(Path(sys.executable).parent.glob("python*._pth"))      # the Python that comes with the app: it does not look in the folder of a script for imports
 STARTS = re.compile(r"((?:^|[;&|\n(]|\bthen\b)\s*(?:&\s*)?(?:python3?|py)(?:\.exe)?\s+)(?=(?:\"[^\"\n]+\.pyw?\"|'[^'\n]+\.pyw?'|[^\s\"';|&-][^\s\"';|&]*\.pyw?)(?:\s|$|[;&|)]))", re.I)
@@ -246,12 +246,10 @@ def _others(root: Path, target: str, windows: bool) -> Built:
         parts = ["npm", "test", "--silent", *(["--", target] if target.strip() else [])]
     elif any(re.search(r"\.test\.[cm]?js$", f) for f in files(root)):
         parts = ["node", "--test", *([target] if target.strip() else [])]
-    elif (root / "Cargo.toml").is_file():
-        parts = ["cargo", "test", "--quiet", *words(target)]
-    elif (root / "go.mod").is_file():
-        parts = ["go", "test", "./..."]
+    elif other := desk_projects.tests(root, target.strip(), windows):
+        parts = other
     else:
-        raise ValueError("The project has no tests yet: no test_*.py, no \"test\" in the scripts of a package.json.")
+        raise ValueError("The project has no tests yet: no test_*.py, no \"test\" in the scripts of a package.json, no project of another language with tests.")
     return Built(line(parts, windows), root, parts, tests=True)
 
 
@@ -356,6 +354,9 @@ def build(what: str, target: str, args, root, windows: bool = WINDOWS) -> Built:
         target = ""                                   # it took "target: nothing = all" at its word, 8 of 8 times (12-24)
     if what in ("test", "tests"):
         return tests(root, " ".join([str(target or ""), *args]), windows)
+    if what in ("build", "compile"):
+        parts, more = desk_projects.build(root, " ".join([str(target or ""), *args]).strip(), windows)
+        return Built(line(parts, windows), root, parts, more)
     if what in ("python", "python file", "file", "script") and re.match(r"(?:.*[\\/])?test_\w+\.py$", str(target or "").strip()):
         file = nearest(target, root)
         said = (root / file[0]).read_text(encoding="utf-8", errors="replace") if file else ""

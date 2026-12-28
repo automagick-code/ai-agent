@@ -9,7 +9,7 @@ import os
 import time
 from pathlib import Path
 
-from core import model_roles, other_backend, shared_model, timers, turns, which_copy
+from core import model_roles, other_backend, race, shared_model, timers, turns, which_copy
 from core.options import Options
 from core.store import JsonStore
 from core.video import jobs as video_jobs
@@ -25,7 +25,8 @@ def _store(app) -> JsonStore:
 
 
 def on(app) -> bool:
-    return Options(app.settings.load())("models.idle") is True
+    from . import race_run
+    return Options(app.settings.load())("models.idle") is True or race_run.on(app)
 
 
 def untouched() -> float:
@@ -71,10 +72,18 @@ def missing(app) -> list[tuple[str, str, str]]:
     done = {(r["model"], r["test"]) for r in model_roles.results()}
     tests = list(dict.fromkeys(" ".join(t) for r in model_roles.roles(app.base) for t in r["tests"] if t[0] in parts and t[1] in parts[t[0]]["names"]))
     speed = {s["quant"] for s in api_speed.tuner(app).table.sessions() if s["state"] == "done"}
-    out = []
-    for key in sorted(keys, key=lambda k: k != star):
+    out, runner = [], race.now(app.base)              # the one in the model race goes first; it alone when the switch for all others is off
+    mine = runner.get("key") if runner else None
+    if mine:
+        from . import race_run
+        quick, full = race_run.tests(app, tests), tests
+    if Options(app.settings.load())("models.idle") is not True:
+        keys = [k for k in keys if mine and k in (mine, star)]
+    for key in sorted(keys, key=lambda k: (k != mine, k != star)):
         if key in kept["bad"]:
             continue
+        if mine:
+            tests = quick if key == mine else full
         out += [(key, "speed", "")] if key not in speed else []
         out += [(key, *t.split(" ", 1)) for t in tests if (key, t) not in done]
     return [x for x in out if kept["tried"].get("|".join(x), 0) < TRIES]
@@ -96,8 +105,11 @@ def _runs(app) -> bool:
 def _end(app) -> None:
     """A test has ended: what it found is kept."""
     d, _now["doing"] = _now["doing"], None
-    if d["kind"] == "speed" or d.get("stopped"):
+    if d.get("stopped"):
         return
+    if d["kind"] == "speed":
+        from . import race_run
+        return race_run.settle(app, d["key"])
     try:
         text = (Path(d["folder"]) / "summary.md").read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -189,6 +201,11 @@ def _step(app) -> str:
         if _now["home"] is not None:
             _go_home(app)
         return why
+    from . import race_run
+    if _now["home"] is None and race.now(app.base) is not None and not theirs:
+        _now["home"] = (lambda st: st.get("key", "") if st["state"] in ("ready", "starting") else "")(app.server.status())
+    if said := race_run.step(app, missing):
+        return said
     todo = missing(app)
     if not todo:
         if _now["home"] is not None:

@@ -15,8 +15,9 @@ from pathlib import Path
 
 from . import approvals, live, shell
 from . import home as own_home
-from .code import index
+from .code import faults, index
 from .code.live import python_for
+from .code.tool import SIGNS
 
 ROUNDS, SECONDS = 3, 240
 CHANGES = {"write_file", "edit_file", "delete"}
@@ -174,7 +175,13 @@ class Checker:
         self.refused: set[Path] = set()
         self.dirty: set[Path] = set()
         self.files: dict[Path, bool] = {}        # changed files -> was it valid before?
+        self.names: dict[Path, list] = {}        # folder of a project -> the mistakes that stood in its code before the first change (core/code/faults.py)
         self.rounds = 0
+
+    def _project(self, path: Path) -> Path:
+        """The folder around it that looks like a project, not all of his projects."""
+        top = self._top(path)
+        return next((f for f in path.parents if (f == top or top in f.parents) and any((f / s).exists() for s in SIGNS)), top if top == self.top else path.parent)
 
     def _path(self, name: str, args: dict) -> Path | None:
         if not self.on or name not in CHANGES or not args.get("path"):
@@ -232,6 +239,9 @@ class Checker:
                 pass
         if path.suffix.lower() not in index.PY | index.JS:
             return
+        root = self._project(path)
+        if root not in self.names:
+            self.names[root] = (yield from live.call("Looking through the code once before the first change", faults.look, root))
         found = find_tests(path, self._top(path))
         if not found or found[0] in self.homes or found[0] in self.refused:
             return
@@ -278,13 +288,19 @@ class Checker:
 
     def finish(self):
         """The model thinks it is done. Returns what it still has to fix, or "". Shows the result on the page."""
-        if not self.dirty and not self.rounds:
+        if not self.dirty and not self.rounds and not self.names:
             broken = self._broken()
             if not broken:
                 return ""
         else:
             broken = self._broken()
         trouble, shown = [f"This file is no longer valid: {b}" for b in broken], list(broken)
+        for root, before in [] if broken else self.names.items():      # what nobody ran yet: a name that is not there any more, a call that does not fit
+            left = yield from live.call("Looking through the code after the changes", faults.new, root, before)
+            if left:
+                yield self._say(False, f"{len(left)} places that can not work", "\n".join(left[:20]))
+                shown += left[:4]
+                trouble.append("Found without running it, new since your changes (such a line fails when it is reached, also when all tests pass):\n" + "\n".join(f"- {x}" for x in left[:20]))
         for home in sorted(self.dirty):
             start, first = self.homes[home], self.first.get(home)
             if first and "none" in first:

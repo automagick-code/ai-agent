@@ -95,7 +95,7 @@ def _write_down(app) -> None:
         m = [None, got["right"], got["of"], "finished"]
     if way and not _last["parked"] and m:
         with (Path(app.base) / "logs" / "compare.jsonl").open("a", encoding="utf-8") as f:
-            f.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M"), "way": way["way"], "test": name, "right": int(m[1]), "of": int(m[2]), "how": m[3], "minutes": round((time.time() - began) / 60, 1), "folder": Path(folder).name, **_how_it_went(folder, name)}) + "\n")
+            f.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M"), "model": app.server.status().get("key", ""), "way": way["way"], "test": name, "right": int(m[1]), "of": int(m[2]), "how": m[3], "minutes": round((time.time() - began) / 60, 1), "folder": Path(folder).name, **_how_it_went(folder, name)}) + "\n")
     if not way and not _last["parked"]:
         model_roles.keep(app.server.status(), part, name, text, (time.time() - began) / 60)
     wrong = re.search(r"(?m)^not right: (.+)$", text)
@@ -109,7 +109,7 @@ def _write_down(app) -> None:
     new = not file.exists()
     with file.open("a", encoding="utf-8") as f:
         f.write(("# Keep testing\n| When | Test | Right | How it ended | Minutes | Not right | Folder |\n|---|---|---|---|---|---|---|\n" if new else "")
-                + f"| {time.strftime('%m-%d %H:%M')} | {name}{" (" + way["way"] + ")" if way else ""} | {said} | {(time.time() - began) / 60:.0f} | {(wrong[1] if wrong else '')[:200].replace('|', '/')} | {Path(folder).name} |\n")
+                + f"| {time.strftime('%m-%d %H:%M')} | {name}{" (" + way["way"] + ")" if way else ""}, {str(app.server.status().get("key", "")).split("/")[-1][:40]} | {said} | {(time.time() - began) / 60:.0f} | {(wrong[1] if wrong else '')[:200].replace('|', '/')} | {Path(folder).name} |\n")
 
 
 def _load(app) -> None:

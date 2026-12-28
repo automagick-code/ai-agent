@@ -120,6 +120,9 @@ GROUPS = [
         _c("input.way", "How it works in programs", "What counts when you say nothing about it. In a message you can always say \"with the mouse and keyboard\", \"like a human\" or \"without the mouse\"; that counts for the chat. "
            "The fastest: buttons are pressed and boxes filled through Windows itself, the mouse only where that does not work. Like a human: slow enough to watch along, and for old programs that can not keep up.", "any",
            ("any", "The fastest that works"), ("hands", "Mouse and keyboard only"), ("human", "Mouse and keyboard, like a human")),
+        _c("input.path", "How the mouse moves", "Like a person: a slight bend, slower at both ends, a short rest before the click. Straight: evenly. Jump: it is there at once, which some programs miss.", "person", ("jump", "Jump"), ("even", "Straight"), ("person", "Like a person")),
+        _c("input.pace", "How fast it moves", "Across the whole screen: about four seconds, two, or one.", "normal", ("slow", "Slow"), ("normal", "Normal"), ("quick", "Quick")),
+        _c("input.spot", "Where in a button it clicks", "Another spot each time: inside the button, more often near its middle, never at the edge. In a text box behind the text that stands there. Tabs, sliders and the like are always clicked in the middle.", "random", ("middle", "The middle"), ("random", "Another spot each time")),
         _n("input.quiet", "Pause while you use the PC", "When you touch the mouse or the keyboard, the model stops using them and goes on this long after your last input. Holding Esc stops it for good.", 15, 2, 600, "seconds"),
     ]),
     ("plan", "Plans", [
@@ -180,6 +183,12 @@ GROUPS = [
     ("models", "Changing the model", [
         _c("models.switch", "Switch to the best model for the job", "At the start of a job the loaded model says what kind of work it is. Did another one do better there in the tests below, or did you choose one: it is loaded, which takes about a minute. Never in the middle of a job, never while another chat works, not in timed jobs. New: not tried much yet.", "off", ("off", "Off"), ("ask", "Ask me"), ("auto", "By itself")),
         _b("models.idle", "Test models while I am away", "New models, and those with tests missing, get their quick speed test and the tests of the kinds of work by themselves. It begins when nobody touched mouse or keyboard and nobody used the model for a quarter of an hour, and loads one model after the other. Come back or is a timed job due: it stops, and the model you had is loaded again, which takes up to a minute. A timed job that lies in the future does not hold it up. While the workshop runs tests, this waits.", False),
+    ]),
+    ("race", "How the race works", [
+        _c("race.how", "Model race", "Looks once a day for new models on Hugging Face that fit your card and memory, takes the most promising one, tests it while you are away with the same tests as yours, and removes it again when it is better at nothing. One at a time. \"Only suggest\": it makes the list, you press \"Try it\". \"By itself\": it downloads too, 5 to 25 GB for each model.", "off", ("off", "Off"), ("suggest", "Only suggest"), ("self", "By itself")),
+        _t("race.wish", "What you are after", "In your own words, or names: \"good at coding\", \"Gemma\", \"long planning\". Your model puts the list in order by it. Empty = coding, planning and using tools.", ""),
+        _b("race.slow", "Also slow ones, for planning only", "A model that does not fit into the card as a whole and has no experts writes only 2 to 8 words a second. It is then tested for planning alone.", False),
+        _b("race.remove", "Remove what is better at nothing", "Better = more right in one kind of work, or as good and at least a tenth faster. Only what the race itself fetched is ever removed. Off: all of them stay.", True),
     ]),
     ("activity", "The log", [
         _b("activity.on", "Write down what the agent does", "One line for each thing it does on this PC, on this PC only. Off: nothing is written, and nothing is marked in the chat.", True),

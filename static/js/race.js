@@ -1,0 +1,30 @@
+// Page Models, "Model race" (core/race.py, web/race_run.py): new models against his own, one at a time, and the report on each.
+import { api, h } from "./api.js";
+import { ask } from "./dialog.js";
+import { row } from "./opts.js";
+
+let d = null, timer = 0, said = "", typed = "";
+export const forgetRace = () => { d = null; said = ""; clearTimeout(timer); };
+const button = (label, onclick, more = "") => h("button", { type: "button", class: "btn small " + more, onclick }, label);
+const day = (at) => (at ? new Date(at * 1000).toLocaleDateString([], { month: "short", day: "numeric" }) : "");
+const short = (repo) => h("a", { href: `https://huggingface.co/${repo}`, target: "_blank", rel: "noreferrer" }, h("b", {}, repo.split("/")[1].replace(/-GGUF$/i, "")));
+
+/** settings: the rows of the group "race" from tools.js. */
+export function raceTab(redraw, tell, settings) {
+  if (!d) { api("/api/race").then((got) => { d = got; redraw(); }).catch((e) => tell(e.message, true)); return [h("p", { class: "muted small" }, "Loading\u2026"), ...settings]; }
+  const send = async (body) => { try { d = await api("/api/race", body); said = ""; } catch (e) { said = e.message; } redraw(); };
+  clearTimeout(timer);
+  if (d.looking || d.rows.some((r) => ["getting", "testing"].includes(r.state))) timer = setTimeout(async () => { const here = document.querySelector("[data-race]"); if (!here) return; if (here.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return redraw(); d = await api("/api/race").catch(() => d); redraw(); }, d.looking ? 1500 : 6000);
+  const of = (...states) => d.rows.filter((r) => states.includes(r.state));
+  const card = (title, rows, line, empty = "") => (rows.length || empty ? h("div", { class: "perm-card" }, h("h2", {}, title), rows.length ? rows.map(line) : h("div", { class: "muted small pad-y" }, empty)) : "");
+  const line = (r, more, ...buttons) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, short(r.repo), h("span", { class: "muted small" }, `  ${[r.quant, r.gb ? `${r.gb} GB` : "", r.slow ? "slow" : ""].filter(Boolean).join(" \u00b7 ")}`), h("div", { class: "muted small" }, more)), h("span", { class: "answer-wrap" }, buttons));
+  const under = (r) => line(r, r.state === "getting" ? `Downloading: ${d.total ? `${Math.round(100 * d.done / d.total)} %` : "begins"}` : `Being tested while you are away. ${d.left ? `${d.left} tests to go.` : ""}`, button("Stop", async () => await ask(`Stop with ${r.repo}?`) && send({ stop: r.repo })));
+  return [h("div", { "data-race": "" },
+    card("Now", of("getting", "testing"), under),
+    card("Worth keeping", of("kept"), (r) => line(r, [r.good === false ? h("span", {}, "Better at nothing. ") : "", r.report, r.ended ? ` ${day(r.ended)}.` : ""], button("Remove", async () => await ask(`Remove ${r.repo} from this PC, ${r.gb} GB?`) && send({ remove: r.repo }))), d.rows.length ? "None yet." : ""),
+    card("Next", of("found"), (r) => line(r, `${r.why}.${r.made ? ` Out since ${r.made}.` : ""}${r.go ? " Is tried next." : ""}`, r.go ? button("Not next", () => send({ go: r.repo, on: false })) : button("Try it", () => send({ go: r.repo })), button("No", () => send({ skip: r.repo }))), "Nothing on the list. Press \"Look for new ones\", or name one below."),
+    h("div", { class: "perm-card" }, row("Look for new ones", d.said || "New models of the last ten weeks that fit your card and memory.", button(d.looking ? "Looking\u2026" : "Look for new ones", () => send({ look: true }))),
+      row("One you name", "The name from Hugging Face, maker/model. The app picks the size that fits this PC best.", h("form", { class: "answer-wrap", onsubmit: (e) => { e.preventDefault(); if (typed.trim()) { const name = typed; typed = ""; send({ add: name }); } } }, h("input", { value: typed, placeholder: "unsloth/Name-GGUF", spellcheck: "false", "aria-label": "Model by name", style: "width:230px", oninput: (e) => { typed = e.target.value; } }), h("button", { class: "btn small" }, "Add"))),
+      said ? h("p", { class: "warn", role: "status" }, said) : "", h("div", { class: "muted small pad-y" }, d.card ? `This PC: ${d.card} GB on the card, ${d.ram} GB of main memory. Models with experts (MoE) may use a part of main memory; dense ones have to fit into the card.` : "No graphics card was found.")),
+    h("details", { class: "perm-card" }, h("summary", {}, `Lost, or does not fit (${of("gone", "failed", "skipped").length})`), of("gone", "failed", "skipped").map((r) => line(r, [r.report || r.said || r.why || "", r.ended ? ` ${day(r.ended)}.` : ""], button("Forget it", () => send({ forget: r.repo })))))), ...settings].filter(Boolean);
+}

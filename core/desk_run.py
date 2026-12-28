@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from . import desk_build as build, learn_program
-from . import desk_card
+from . import desk_card, desk_projects
 from . import desk_fix as fix
 from . import desk_say as say
 from . import desk_sort as sort
@@ -23,7 +23,7 @@ TRIES, MOST = 3, 180
 WHOLE = "\n\n[the whole output:]\n"
 STOPS = re.compile(r"\b(?:taskkill|tskill|Stop-Process|spps|pkill|killall)\b|(?:^|[;&|]\s*)kill\s+-?\w", re.I)
 SPEC = {"type": "function", "function": {"name": "run", "description": "Runs something of the project; the app finds out how it is started here and writes the command itself. what \"tests\": the project's tests (leave target out for all of them, or a test file, or the name of one test). "
-        "what \"program\": starts a program of the project (target: its file, leave it out for the main one; args: its arguments, one entry each, no quotes around them). what \"python file\": one Python file that is there already, the same way; a few lines of Python without a file: target \"-c\", args: [the code]. what \"command\": a command line of your own as target. "
+        "what \"build\": builds or compiles a project of another language (C#, C++, Rust, Go, Java, TypeScript ...) and lists each mistake once, with its line of code. what \"program\": starts a program of the project (target: its file, leave it out for the main one; args: its arguments, one entry each, no quotes around them). what \"python file\": one Python file that is there already, the same way; a few lines of Python without a file: target \"-c\", args: [the code]. what \"command\": a command line of your own as target. "
         "The answer says WORKED or FAILED, the real command, and what matters of the output.",
         "parameters": {"type": "object", "required": ["what"], "properties": {"what": {"type": "string", "enum": list(build.KINDS)}, "target": {"type": "string"}, "args": {"type": "array", "items": {"type": "string"}},
                                                                               "typed": {"type": "array", "items": {"type": "string"}, "description": "For a program that asks: what is typed into it, one entry for each line."},
@@ -293,7 +293,7 @@ class Desk:
         rows = [f"{'WORKED' if ok else 'FAILED'}: {built.text}{where}{'   (it is still running)' if running else ''}", corrected]
         if not ok and why:
             rows.append(f"What it is: {why.kind}. {why.why[:1].upper()}{why.why[1:]}.")
-        rows += [note, "" if output.startswith("NOT RUN") and why else say.part(output, built.tests), built.why]
+        rows += [note, "" if output.startswith("NOT RUN") and why else say.part(output, built.tests, built.cwd if desk_projects.COMPILES.search(built.text) else None), built.why]
         if output.startswith("NOT RUN"):
             rows.append(output[:600])
         card = self.cards.lines(built, not ok and (not why or why.kind in (COMMAND, UNSURE))) if self.cards and not output.startswith("NOT RUN") else ""

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 
+from . import desk_projects
 from .desk_sort import BLOCK, clean
 
 MOST, EACH = 3500, 900
@@ -52,9 +53,9 @@ def long(text: str, most: int = MOST) -> str:
     return cut("\n".join([*map(short, rows[:12]), f"[... {len(rows) - 40} of {len(rows)} lines left out" + (f"; {len(middle)} of them with an error or a warning{', the first 12' if len(middle) > 12 else ''}:" if middle else "") + "]", *middle[:12], *(["[...]"] if middle else []), *map(short, rows[-28:])]), most * 2)
 
 
-def part(output: str, testing: bool) -> str:
+def part(output: str, testing: bool, root=None) -> str:
     files = "\n".join(re.findall(r"^\[(?:Files in )[^\n]*\]", str(output), re.M))
     text = clean(output).strip()
     text = "" if text == "(done, no output)" else text
-    said = testing and tests(text) or long(text) or "(it said nothing)"
+    said = testing and tests(text) or root and desk_projects.mistakes(text, root) or long(text) or "(it said nothing)"
     return said + (f"\n{files}" if files else "")

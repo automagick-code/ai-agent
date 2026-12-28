@@ -1,0 +1,567 @@
+# Map: which file does what
+Made by `tools/make_map.py` from the first sentence of each file. Do not edit: change the file instead. How the parts work together stands in the other files of this folder; how to change something: `CHANGING.md`.
+
+## core
+The work itself: nothing here knows about the page.
+
+- `core/act_rules.py` EVERY PERMISSION OPENS (his word 12-27 11:52:
+- `core/activity.py` THE LOG OF WHAT THE AGENT DOES ON THIS PC (his wish, 12-27 16:46):
+- `core/activity_rules.py` WHAT IS WORTH A LOOK (his wish, 12-27 16:46 and 16:57):
+- `core/activity_view.py` The page Activity:
+- `core/agent_loop.py` Talks to llama-server with tools:
+- `core/agent_tools.py` The agent's tools:
+- `core/agent_web.py` Reading web pages, and the plain HTTP that web search uses (see search_chain.py).
+- `core/alike.py` Do two saved texts say the same?
+- `core/apiproxy.py` Pass-through that gives the model ONE fixed address for other programs, and records requests for the API page.
+- `core/app.py` The App object:
+- `core/appdb.py` The app's own database, config/memory.db:
+- `core/approvals.py` Waits for the user to press Allow or Deny.
+- `core/ask_model.py` One question to the loaded model beside a chat, with the answer held to a JSON shape by llama-server.
+- `core/asked.py` Did HE ask for it, in his own words in this chat?
+- `core/autostart.py` STARTS WITH WINDOWS (his wish, 12-26):
+- `core/awake.py` The PC does not fall asleep while a reply is being worked on (his go, 12-26).
+- `core/backup.py` BACKUP (his word, 12-27):
+- `core/backup_parts.py` WHAT BELONGS TO A BACKUP and where it stands (core/backup.py writes it, core/restore.py and restore_start.py put it back).
+- `core/box.py` THE SANDBOX (his letter I, last on the list; OFF as it comes):
+- `core/bridge.py` The line to the small extension in his own browser (the folder extension).
+- `core/browse.py` The tool "browser":
+- `core/browse_gate.py` May this step in his browser be done?
+- `core/browser_list.py` Looks once a day into the list his browser keeps for filling in forms (a file on this PC, "Web Data"), when he switched that on (forms.list, off as it comes).
+- `core/browser_yes.py` Did he say yes in the chat already?
+- `core/cards.py` A card for every tool:
+- `core/catalog.py` Reads the settings catalog (catalog/*.json) and checks it for mistakes.
+- `core/change_where.py` FIND + COMPARE + EDIT IN ONE REQUEST (his word, 12-24):
+- `core/chat.py` Chat with the running llama-server (OpenAI-style streaming endpoint).
+- `core/chat_desk.py` The commands of the chat with tools go over the command desk (core/desk_run.py):
+- `core/chat_folder.py` A FOLDER FOR EVERY CHAT (his wish, 12-26; a switch, off at first):
+- `core/chatstore.py` Save and load chats from a JSON file on disk.
+- `core/checks.py` Looks after the model's changes:
+- `core/click_rules.py` What does this button do?
+- `core/clipboard.py` Read and write the Windows clipboard through PowerShell (keeps non-English text intact).
+- `core/code/codemap.py` The map:
+- `core/code/faults.py` Mistakes in a project that can be seen without running it:
+- `core/code/flow.py` How the code hangs together, as short text:
+- `core/code/index.py` The index of one project's code.
+- `core/code/links.py` Who calls what.
+- `core/code/live.py` The live trace:
+- `core/code/names.py` Small shared question about file names.
+- `core/code/parse_js.py` Reads one JavaScript or TypeScript file with simple patterns:
+- `core/code/parse_other.py` Reads C, C++, C#, Java, Kotlin, Go, Rust, Swift, PHP, Lua, Ruby, PowerShell and shell well enough to find one's way:
+- `core/code/parse_py.py` Reads one Python file:
+- `core/code/tool.py` The agent's `code` tool:
+- `core/code/tracer.py` Runs inside the traced program:
+- `core/code/views.py` The answers of the `code` tool, as short text:
+- `core/command.py` Turns catalog + saved values into llama-server arguments.
+- `core/configurator.py` Turns ideas for settings into a checked list.
+- `core/contacts.py` CONTACTS (his wish, 12-26 15:21):
+- `core/context_budget.py` Keeps a plain chat inside the model's context.
+- `core/danger.py` A safety net for terminal commands:
+- `core/day.py` WHAT IT DID on one day (his word, 12-27:
+- `core/day_say.py` THE DAY IN A FEW SENTENCES:
+- `core/db.py` The app's SQLite database:
+- `core/dbview.py` Looks inside a SQLite database.
+- `core/desk_build.py` The command desk builds the command itself:
+- `core/desk_card.py` TOOL CARDS for the command desk:
+- `core/desk_fix.py` Mends a command that was wrong:
+- `core/desk_help.py` Asks a program for its own help and reads it, by plain code.
+- `core/desk_projects.py` Projects that are not Python:
+- `core/desk_run.py` THE COMMAND DESK:
+- `core/desk_say.py` What the model gets to read of an answer:
+- `core/desk_sort.py` Why did a command fail?
+- `core/desk_start.py` Starts Python the way every normal Python does, for the portable Python of the app, which looks for imports neither in the current folder nor beside the script nor in PYT
+- `core/desktop.py` Windows itself, for core/hands.py:
+- `core/devtools.py` Talks to a Chromium browser over its DevTools protocol:
+- `core/dictate.py` DICTATE ANYWHERE (his wish, 12-27 15:42 and 15:55):
+- `core/dictate_pin.py` One window keeps his words (his wish, 12-27 19:12):
+- `core/ear.py` Runs in a process of its own (core/ear_model.py starts it) and keeps the small model loaded that tells voices apart:
+- `core/ear_model.py` The small model that tells voices apart (3D-Speaker CAM++, Apache 2.0:
+- `core/engine.py` Which llama.cpp runs THIS model?
+- `core/errors.py` A tool that fails twice gets its cause looked for, instead of being retried blindly.
+- `core/ext_lock.py` The lock between the app and the extension in his browser (12-26, his word:
+- `core/file_labels.py` What a model file is called when its name says no size ("Model-APEX-Quality.gguf"):
+- `core/find_text.py` THE APP SEARCHES ITSELF (his word, 12-24 16:18 and 16:40):
+- `core/fitreport.py` Reads llama-server's log:
+- `core/flagcheck.py` Asks a llama-server which flags IT knows (its own --help), then checks a flag + value against that list.
+- `core/flows.py` JOB FLOWS (page Jobs, Job flows; his word 12-26 22:53:
+- `core/folder_safe.py` MAY A FOLDER OF A CHAT GO?
+- `core/gates.py` GATES (his idea, 12-25 16:22):
+- `core/gguf.py` Minimal GGUF header reader.
+- `core/gpu.py` Total video memory in MiB (NVIDIA only; 12 GB is assumed if it cannot be read).
+- `core/guard.py` THE SECURITY BOT (his wish, 12-26):
+- `core/guard_limits.py` THE SECURITY BOT'S LIMITS, in code:
+- `core/guard_log.py` What the security bot decided (core/guard.py), with the reason:
+- `core/guard_steps.py` For the security bot (core/guard.py):
+- `core/guard_words.py` His words, read by the app for the security bot (core/guard_limits.py):
+- `core/guard_yes.py` A SHORT YES (his wish, 12-26):
+- `core/hands.py` The tool "computer":
+- `core/hardware.py` The numbers in the bar at the top:
+- `core/headless.py` Opens a page in a hidden browser (Brave first, else Edge or Chrome) and hands back the finished page, JavaScript and all.
+- `core/held.py` The user's list:
+- `core/help_request.py` A ready-made question for a stronger model, when the local one is stuck.
+- `core/hf.py` Hugging Face:
+- `core/his_browser.py` No mouse, no keys and no command of the model goes to the user's browser (12-26).
+- `core/his_hands.py` Mouse and keyboard in his browser (his word, 12-26 15:44:
+- `core/his_tab.py` One tab in his own browser, for one chat, worked through the extension (bridge.py):
+- `core/home.py` WHERE HIS OWN THINGS ARE KEPT (his word, 12-25 19:21 and 19:23):
+- `core/hubbrowser.py` One hidden browser for the Model hub:
+- `core/hubview.py` The page shown in the Model hub:
+- `core/important.py` Important files:
+- `core/in_circles.py` The model goes round in circles in its own thinking:
+- `core/job_pages.py` Web pages the job made itself, in a tab of his browser that does not come to the front:
+- `core/jobkill.py` Windows:
+- `core/kinds.py` What does a terminal command do?
+- `core/lastsent.py` Keeps the last request sent to the model, for the "What the model sees" button.
+- `core/launch.py` Plans the FULL llama-server command once.
+- `core/learn.py` LEARNING, the one way there is:
+- `core/learn_program.py` LEARN A PROGRAM (his go, 12-25 21:54):
+- `core/leave_check.py` WHAT HE DOES NOT WANT TO BE SENT, in his own loose words (his wish, 12-26 20:23):
+- `core/lessons.py` LESSONS (his letter H, built 12-26 after everything else):
+- `core/live.py` Anything slow runs on the side, so the screen always shows what is happening.
+- `core/live_text.py` Words while he still talks (his wish 12-27 21:12):
+- `core/llama_builds.py` llama.cpp from inside the app:
+- `core/llama_keep.py` Which versions of llama.cpp stay on this PC (his note 12-27 16:14:
+- `core/logins.py` Passwords for websites and programs, kept by the app and locked by Windows (config/logins.json).
+- `core/mcp/client.py` One conversation with one MCP server:
+- `core/mcp/config.py` config/mcp.json, in the shape every project's README uses:
+- `core/mcp/deck.py` Every tool of an MCP server is one of the app's own cards (kind "mcp"), and a server is a pack of them.
+- `core/mcp/httpwire.py` An MCP server behind a web address.
+- `core/mcp/result.py` What a server sent back, as text for the model.
+- `core/mcp/schema.py` A tool's inputs:
+- `core/mcp/servers.py` The servers that run:
+- `core/mcp/stdio.py` An MCP server that is a program on this PC:
+- `core/mcp/wire.py` What both ways of talking to an MCP server share:
+- `core/mine.py` Which files did the agent make itself?
+- `core/model_config.py` Per-quant settings stored as JSON:
+- `core/model_roles.py` WHICH MODEL FOR WHAT (his plan F, 12-26).
+- `core/modelpage.py` Reads a model's own Hugging Face page (and the page of the model it was made from) and finds the run settings written there.
+- `core/modelpage_ask.py` Lets the loaded model pick between the configs found on a model's page.
+- `core/modelparents.py` Which model a model is built on, from its own page up to the makers' page:
+- `core/moved_paths.py` PATHS AFTER A MOVE:
+- `core/my_details.py` What goes into forms:
+- `core/my_voice.py` ONLY MY VOICE (his wish, 12-27:
+- `core/new_tests.py` A new test that shows a change has to fail on the program as it was before (agreed 12-25).
+- `core/notes.py` The user's notes:
+- `core/old_chats.py` Nothing he or the model said gets lost (his go, 12-26):
+- `core/one_sign.py` One sign wrong and the whole program is dead:
+- `core/options.py` Every switch and number of the tool system, in one list.
+- `core/other_backend.py` ANOTHER PROGRAM'S MODEL SERVER (his wish 12-27 09:09:
+- `core/outside.py` OUTSIDE MODELS AS ADVISERS (his wish, 12-26):
+- `core/outside_chain.py` Several outside services in a row, like the web search (search_chain.py):
+- `core/outside_clean.py` Before a text leaves this PC:
+- `core/outside_help.py` THE HELPER:
+- `core/outside_keys.py` The keys of the outside services, locked by Windows (secret_box.py).
+- `core/outside_plan.py` THE ARCHITECT:
+- `core/outside_send.py` ONE question to ONE outside service, as each of them wants it (their documentation, looked up 12-26).
+- `core/outside_services.py` The services under "Models on the internet":
+- `core/outside_text.py` What an outside model is told, and how its answer is laid before the local model:
+- `core/own_words.py` The exact words a step comes from.
+- `core/page_rest.py` What stands on a model's page and is not recommended by the app:
+- `core/pagebook.py` Everything a model's pages say about running it:
+- `core/pagepics.py` Lets a model that can see read the pictures of a model's page:
+- `core/pageread.py` Reads a page the way it looks when finished (its scripts have run, folded parts are open):
+- `core/pageread_js.py` The script that turns a finished page into text (written like a README, so modelpage.find() can read it), pictures and links.
+- `core/pagetables.py` Settings that stand in tables, and what a page says about speculative decoding (MTP, draft models).
+- `core/paths.py` Where things live:
+- `core/permissions.py` Whole groups of tools (allow / ask / off), the folders, and everything policy.py needs to know about a path.
+- `core/places.py` What kind of place is a file in?
+- `core/plan_cards.py` The kinds of work a plan is made of (docs/8-WORKING-PLANS.md).
+- `core/plan_change.py` A plan that is under way:
+- `core/plan_fold.py` FEWER STEPS (12-26):
+- `core/plan_parts.py` SMALL STEPS THE APP PUTS IN (his yes, 12-25 20:23):
+- `core/plan_text.py` A new plan in the model's own words (the winner of 12-25, tasks/plan_ways.py):
+- `core/plan_view.py` The files behind the Plan panel:
+- `core/plan_walk.py` THE PLANNER AT WORK:
+- `core/planner.py` THE PLANNER IN A CHAT:
+- `core/pointer.py` How the mouse goes to a button, and where in it it clicks (his wish 12-27 10:49 and 23:14):
+- `core/policy.py` May this tool call run?
+- `core/procs.py` Which programs did a command start, and did one of them open a window?
+- `core/program_rules.py` His list of programs for mouse and keyboard (page Computer use, Browser):
+- `core/project_also.py` SEVERAL PROJECTS (his wish, 12-25 21:41 and 21:59).
+- `core/project_drop.py` TAKING A PROJECT AWAY (his word 12-27 07:38).
+- `core/project_jobs.py` THE JOBS OF A PROJECT, over all its chats:
+- `core/project_shelf.py` WHAT A PROJECT KEEPS (his word, 12-25 21:57):
+- `core/project_tools.py` TOOLS BY PROJECT (his word, 12-25 22:08):
+- `core/projects.py` Projects:
+- `core/prompts.py` System prompt files:
+- `core/race.py` THE MODEL RACE (his wish 12-27 23:14 and 23:17):
+- `core/race_pick.py` Which new models are worth a try on THIS PC, and in which size (model race, his wish 12-27 23:14 and 23:17).
+- `core/reach/arrived.py` What came with a message:
+- `core/reach/desk.py` Switches the ways on and off, and sends what waits in the outbox.
+- `core/reach/kept.py` What is kept for the ways to his phone.
+- `core/reach/line.py` One way at work.
+- `core/reach/mail_text.py` What he wrote in a mail, and what only came along:
+- `core/reach/mail_trust.py` IS THIS MAIL FROM HIM?
+- `core/reach/may.py` WHAT MAY BE ANSWERED FROM OUTSIDE.
+- `core/reach/orders.py` The short orders that begin with /.
+- `core/reach/outbox.py` What goes to his phone without a question of his:
+- `core/reach/own.py` EACH CONNECTION BY ITSELF (his wish, 12-27):
+- `core/reach/reply.py` The work for a message from his phone:
+- `core/reach/talk.py` The chat behind a way:
+- `core/reach/telegram_api.py` The few calls of Telegram's bot service that are needed (core.telegram.org/bots/api), with nothing but Python's own urllib.
+- `core/reach/tool.py` The tool "phone":
+- `core/reach/way.py` What a way to his phone has to be able to do.
+- `core/reach/way_flow.py` HIS OWN KIND OF CONNECTION, by two job flows (his wish 12-27):
+- `core/reach/way_mail.py` E-MAIL:
+- `core/reach/way_telegram.py` TELEGRAM:
+- `core/recipes.py` Tools the agent made itself.
+- `core/record.py` THE RECORD:
+- `core/recycle.py` Delete = send to the Windows Recycle Bin, so a mistake can be undone.
+- `core/reqlog.py` Keeps the last 200 model requests in memory (never written to disk:
+- `core/research.py` Reads a model's own pages and asks the loaded model which llama-server flags they recommend.
+- `core/resolve.py` Decides each setting's value and where it came from.
+- `core/restore.py` PUTTING A BACKUP BACK, first half (the app runs):
+- `core/restore_look.py` LOOKING INTO A BACKUP before anything is done with it:
+- `core/restore_start.py` PUTTING A BACKUP BACK, second half:
+- `core/roadmap.py` THE ROADMAP OF A PROJECT:
+- `core/roadmap_chat.py` THE ROADMAP IN A CHAT:
+- `core/roadmap_words.py` What he says about the roadmap, read by plain code:
+- `core/role_cards.py` ROLES IN ONE PLACE (his word 12-27 12:44 and 13:10):
+- `core/role_texts.py` THE APP'S OWN TEXTS, open for him (his word 12-27:
+- `core/roles.py` The texts of the app's own roles Main ("Do it all"), Plain chat and Compressor:
+- `core/runlog.py` Append one chat session to logs/last-run.md.
+- `core/runner.py` Runs the agent's tool calls for one reply:
+- `core/runtests.py` Runs a project's tests in its own Python and writes the result as JSON.
+- `core/said_aloud.py` What he dictated, made into writing by plain code, no model:
+- `core/said_orders.py` What he says TO the box instead of into it:
+- `core/same_text.py` Is this the text the worker means?
+- `core/save_bubble.py` After the app has made a new password and the account was made, his browser asks in a small window of its own whether to keep it.
+- `core/saved_fit.py` Do his saved settings work with the llama.cpp that runs them?
+- `core/say.py` Voices that sound better than those of Windows, all on this PC (his word, 12-26 22:11:
+- `core/scanner.py` Find models.
+- `core/search_chain.py` Web search from many sources, one at a time and spaced out, the way a person searches.
+- `core/search_sources.py` Every place a web search can come from.
+- `core/secret_box.py` Keeps short secrets (keys, passwords) on disk so that only this Windows user on this PC can open them (DPAPI).
+- `core/self_update.py` NEW VERSIONS OF THE APP ITSELF, for the copy he uses.
+- `core/selfcheck.py` Does every part of the app work on THIS PC?
+- `core/send_rules.py` SENDING OUT, KIND BY KIND (his word 12-27 00:58):
+- `core/sendable.py` What goes to the model server, as bytes it can read.
+- `core/server.py` Starts, watches and stops one llama-server process.
+- `core/settings_tool.py` The tool "setting":
+- `core/shared_model.py` ONE MODEL FOR BOTH COPIES.
+- `core/sheet.py` The project sheet:
+- `core/shell.py` Runs one terminal command:
+- `core/signs.py` What a text on the screen means, read by the app itself:
+- `core/site_own.py` WHAT COUNTS ON ONE WEBSITE (his word 12-27 14:00):
+- `core/site_rules.py` On which websites the agent may work in his browser:
+- `core/speaker.py` Runs in a process of its own (core/say.py starts it) and keeps one voice loaded, so the first word comes at once:
+- `core/specstats.py` Speculative decoding:
+- `core/speed/apply.py` Splits a launch into speed settings and the rest; "Use this" writes the winner into the model's settings; "Back to before" undoes it.
+- `core/speed/breakeven.py` Guessing tokens ahead (speculative decoding):
+- `core/speed/measure.py` The measuring prompts and what a running llama-server says about its own speed.
+- `core/speed/planner.py` Which settings to try, in which order.
+- `core/speed/report.py` The result of a speed test as readable text (logs/speed/speed_<n>.md).
+- `core/speed/session.py` Runs a speed test in a thread:
+- `core/speed/spec.py` Speculative decoding (guessing tokens ahead):
+- `core/speed/table.py` The trial table:
+- `core/speed/trial.py` One trial:
+- `core/speed/verdict.py` Reads llama-server's log after a trial:
+- `core/stack.py` THE STACK (his word, 12-24 19:32):
+- `core/stack_also.py` ONE REPORT, SEVERAL STEPS (12-26):
+- `core/stack_chat.py` Every chat with tools works this way:
+- `core/stack_check.py` THE CHECKS OF THE STACK:
+- `core/stack_check_words.py` For stack_check.py:
+- `core/stack_kinds.py` Own instructions for some kinds of jobs (his word, 12-24 19:01 and 19:32):
+- `core/stack_view.py` What the Plan panel shows of a stack (core/stack.py), and his clicks on their way back into it.
+- `core/steer.py` Notes the user sends while the model is working.
+- `core/step_before.py` WHAT IS THERE ALREADY (12-26):
+- `core/storage.py` WHAT TAKES UP HOW MUCH, and deleting chats (his wish, 12-26 18:47).
+- `core/store.py` Tiny JSON file store.
+- `core/summarize.py` Asks the loaded model to turn old messages into notes (uses the 'Compressor' role).
+- `core/switcher.py` CHANGING THE MODEL FOR A KIND OF WORK (his word 12-26:
+- `core/talking.py` Talking back and forth (static/js/talk.js):
+- `core/teach.py` TEACH A JOB (his wish, 12-27:
+- `core/teach_eyes.py` What he does on this PC, for a lesson (core/teach.py):
+- `core/teach_flow.py` The job flow out of a lesson (core/teach.py):
+- `core/teach_lesson.py` One lesson while it runs (core/teach.py):
+- `core/teach_look.py` Which control is under the mouse, which one takes the keys:
+- `core/teach_run.py` The thread of a lesson (core/teach_lesson.py):
+- `core/teach_words.py` What he did, as plain sentences the model can follow (core/teach.py):
+- `core/textcalls.py` Tool calls a model writes as plain text (it forgets the real call):
+- `core/textfile.py` Text files as the model sees them:
+- `core/thinking.py` The model's thinking, saved per chat (config/thinking/<chat>.jsonl), so a run can be read afterwards:
+- `core/this_app.py` The app looks after itself:
+- `core/timers.py` Timers:
+- `core/today.py` The date.
+- `core/tool_cards_copy.py` THE TOOLS THE AGENT MADE, in a backup of the settings alone.
+- `core/tool_door.py` A TOOL THE AGENT MADE MAY USE TOOLS OF MCP SERVERS INSIDE (his word 12-27 07:46).
+- `core/tool_words.py` HIS OWN WORDS FOR A TOOL, and the job flow it follows (his word 12-27 00:58:
+- `core/toolbox.py` The "tool" tool:
+- `core/toolkit.py` The coding help:
+- `core/transcript.py` Each chat's full history, tool steps included, kept between replies.
+- `core/trash.py` Deleted files:
+- `core/tray.py` The icon by the clock (his plan I, 12-26).
+- `core/turns.py` TAKING TURNS (his go, 12-25 21:54):
+- `core/typist.py` TYPE MY CLIPBOARD (his wish, asked again 12-27):
+- `core/uia.py` The controls of a window as Windows names them for screen readers (UI Automation), asked directly through COM, without any other program.
+- `core/undo.py` Every file the model changes is copied first, so one click puts it all back.
+- `core/updates.py` Updates (his design, 12-26):
+- `core/updates_flags.py` Updates:
+- `core/updates_switch.py` Updates, last part, at the start of the app before a model is loaded:
+- `core/usage.py` How full the context is, from llama-server's replies.
+- `core/video/about.py` WHAT A VIDEO IS ABOUT, by the loaded model:
+- `core/video/copies.py` WHAT IS THERE TWICE (any kind of file, needs no ffmpeg).
+- `core/video/edits.py` THE EDIT LIST:
+- `core/video/facts.py` WHAT CAN BE MEASURED in a video (ffprobe), where the picture changes, and single pictures out of it.
+- `core/video/ffmpeg.py` ffmpeg:
+- `core/video/jobs.py` LONG WORK WITH VIDEOS:
+- `core/video/looks.py` LOOKS THE SAME, IS ANOTHER FILE:
+- `core/video/overview.py` ONE VIDEO, OR ALL IN A FOLDER:
+- `core/video/pieces.py` ONE PIECE OF A CLIP, or one title card:
+- `core/video/render.py` FROM THE EDIT LIST TO A CLIP (H.264, ready for YouTube).
+- `core/video/resolve.py` FOR FINISHING BY HAND:
+- `core/video/shelf.py` WHAT IS KNOWN ALREADY, so that nothing is done twice:
+- `core/video/sorting.py` WHAT GOES WHERE:
+- `core/video/tool.py` THE TOOL "video" as the model sees it:
+- `core/video/twins.py` WHOLE FOLDERS THAT ARE THERE TWICE, worked out from the groups of identical files (copies.py).
+- `core/video/walk.py` Walking through folders with thousands of files:
+- `core/video/words.py` WHAT IS SAID IN A VIDEO, with time marks:
+- `core/video/work.py` THE JOBS, one function each:
+- `core/voice.py` SPEAKING TO THE MODEL (his wish, 12-25 20:56:
+- `core/voice_match.py` ONLY MY VOICE, the reckoning (his wish, 12-27):
+- `core/voice_server.py` LISTENING WITHOUT LOADING THE MODEL EACH TIME (his word, 12-27 18:08:
+- `core/voice_stay.py` STAY WITH THE VOICE THAT STARTED (his word, 12-27 16:31:
+- `core/vram.py` Watches the video memory of every NVIDIA card while something runs, and remembers the highest value per card.
+- `core/waiting.py` WAITING FOR YOU:
+- `core/waits.py` STOP HERE UNTIL ...
+- `core/watch.py` What did a command do to the files?
+- `core/watchdog.py` Decides when the app window is gone, so the app can stop the model and exit.
+- `core/webguard.py` The only way out for the hidden browser:
+- `core/which_copy.py` TWO COPIES of the app (his go, 12-26 20:06):
+- `core/word_everywhere.py` One word goes out of a whole project:
+
+## web
+What the page asks: one file for each part, its addresses stand in ROUTES at the end.
+
+- `web/api.py` API routes.
+- `web/api_activity.py` The page Activity (core/activity.py):
+- `web/api_agent.py` The chat.
+- `web/api_backend.py` Page Models, Connections:
+- `web/api_backup.py` Page General, block Backup:
+- `web/api_bench.py` The tests with the real model:
+- `web/api_browser.py` His side of working in his browser (Computer use, Browser):
+- `web/api_chat.py` System prompt routes, and the fixed API address with its request list.
+- `web/api_chat_folder.py` The folder a chat has of its own (core/chat_folder.py):
+- `web/api_check.py` The button "Check Symphony" on the page General (core/selfcheck.py), and the same for the bench inbox:
+- `web/api_configure.py` Puts the settings the user ticked (from the model's page, web/api_modelpage.py) into the settings of one model.
+- `web/api_control.py` Sending a note to a working model, restarting the app, and loading the starred model at start.
+- `web/api_day.py` Page Jobs, What it did (core/day.py, core/day_say.py).
+- `web/api_ext.py` What the extension in his browser calls (extension/worker.js):
+- `web/api_general.py` Pages General and Storage:
+- `web/api_hub.py` Hub API routes:
+- `web/api_hubview.py` The page panel of the Model hub (core/hubview.py).
+- `web/api_jobs.py` Pages Job flows and Web search (the places), checking the notes, taking a project off the list.
+- `web/api_llama.py` App page, part "llama.cpp":
+- `web/api_logins.py` Page Keys, the passwords the app keeps (core/logins.py).
+- `web/api_mcp.py` Tools page, tab MCP:
+- `web/api_modelpage.py` "Read the model's page":
+- `web/api_modelpics.py` Reading the pictures of a model's page with a model that can see.
+- `web/api_myvoice.py` Page Voice, "Other voices" (core/my_voice.py):
+- `web/api_notes.py` The user's notes, a look at the start of a chat, and what happens when a chat gets long.
+- `web/api_notice.py` A small Windows message when a long reply is done or waits for his Allow, and he is looking at something else (the page knows that, static/js/chat.js).
+- `web/api_outside.py` The page "Outside help":
+- `web/api_phone.py` Page Jobs, "Phone":
+- `web/api_plan.py` The Plan panel beside the chat:
+- `web/api_projects.py` Projects for the chat page:
+- `web/api_race.py` Page Models, "Model race" (web/race_run.py).
+- `web/api_roadmap.py` The roadmap of a project on the page:
+- `web/api_roles.py` Page Chat, Roles:
+- `web/api_say.py` Reading aloud:
+- `web/api_speed.py` Settings page, part Speed:
+- `web/api_teach.py` Teach a job (core/teach.py):
+- `web/api_timers.py` The clock's side of the app (core/timers.py):
+- `web/api_tools.py` The Tools page:
+- `web/api_updates.py` Updates:
+- `web/api_video.py` Page Videos (core/video):
+- `web/api_video_lists.py` Page Videos, the lists:
+- `web/api_voice.py` The microphone in the chat (core/voice.py, static/js/voice.js):
+- `web/api_waits.py` Stop here until ...
+- `web/bench_inbox.py` Bench inbox:
+- `web/idle_tests.py` TESTS WHILE HE IS AWAY (his word 12-27 08:41):
+- `web/keep_testing.py` KEEP TESTING (his word, 12-26 16:54:
+- `web/race_run.py` The model race at work (core/race.py):
+- `web/server.py` HTTP layer:
+- `web/voice_live.py` The running piece, before he makes a pause (core/live_text.py).
+- `web/voice_measure.py` How long does listening take on THIS PC, also while a test keeps the processor busy?
+
+## static/js
+The page.
+
+- `static/js/act_line.js` One line of the log Activity:
+- `static/js/act_row.js` Permissions, one row of "One by one", opened:
+- `static/js/activity.js` "Activity":
+- `static/js/aloud.js` Reads answers aloud on this PC:
+- `static/js/api.js` Shared helpers:
+- `static/js/api_page.js` The model server:
+- `static/js/app.js` Page shell:
+- `static/js/arrange.js` ARRANGE (his word 12-27 11:52):
+- `static/js/audio_menu.js` One button for the voice beside the message box (his word 12-27 21:22:
+- `static/js/backup.js` Page General, block "Backup" (core/backup.py, core/restore.py):
+- `static/js/bars.js` The two bars beside the chat:
+- `static/js/best.js` How well each model did the tests for a kind of work (core/model_roles.py).
+- `static/js/chat.js` Chat page.
+- `static/js/chat_delete.js` The question before a chat is deleted that has a folder of its own:
+- `static/js/chat_search.js` The search over the chat list:
+- `static/js/check.js` Page General, "Check Symphony" (core/selfcheck.py):
+- `static/js/choices.js` A question at the end of an answer gets buttons:
+- `static/js/copybtn.js` Copy icon (two overlapping squares).
+- `static/js/ctxmeter.js` How full the model's memory is with this chat:
+- `static/js/dialog.js` Questions in the look of the app, in place of the small grey boxes of the browser ("127.0.0.1:8765 says", 12-27).
+- `static/js/dropdown.js` Custom dropdown — replaces <select>.
+- `static/js/flow_pick.js` "Follow this job flow":
+- `static/js/flows.js` Page "Job flows":
+- `static/js/follow.js` Keeps the chat at its end while text comes in, but only as long as you are there.
+- `static/js/fonts.js` Which fonts are on this PC (Settings > Appearance).
+- `static/js/formsites.js` Page "Forms":
+- `static/js/history.js` Convert chat messages to API history, enriching assistant messages with tool results.
+- `static/js/hub_detail.js` Model Hub right side:
+- `static/js/hub_list.js` Model Hub left column:
+- `static/js/hub_view.js` Model Hub:
+- `static/js/keys.js` Page Security, "Connections":
+- `static/js/left_out.js` Under the message box:
+- `static/js/lessons.js` Page "Lessons" (core/lessons.py):
+- `static/js/links.js` Part of the page Security, "Connections" (web/api_backend.py):
+- `static/js/listen.js` Cuts what the microphone hears into pieces, at the pauses.
+- `static/js/listen_worklet.js` Hands the sound of the microphone over in pieces of about a tenth of a second.
+- `static/js/llama_builds.js` Model settings:
+- `static/js/long_chats.js` The box "When a chat gets long" on the Roles page:
+- `static/js/look.js` His own colors, fonts and sizes (Settings > Appearance).
+- `static/js/look_pick.js` A list to choose from where every line shows what it is, as in Word:
+- `static/js/md.js` A small, safe Markdown reader for model cards:
+- `static/js/model_list.js` Left-side model list.
+- `static/js/model_picker.js` The model list that opens from the model name under the message box.
+- `static/js/model_settings.js` Model Settings page:
+- `static/js/modelpage.js` "Find settings on the model's page":
+- `static/js/modelpage_pics.js` The pictures of a model's page:
+- `static/js/models.js` Model Hub page:
+- `static/js/my_voice.js` Page Voice, "Other voices" (stay with the one who starts, or only his):
+- `static/js/my_voice_teach.js` Teaching it his voice:
+- `static/js/nav.js` The menu of the settings:
+- `static/js/notes.js` Notes, a section of the page Roles:
+- `static/js/opts.js` The settings that come from the server (core/options.py):
+- `static/js/outside.js` Parts of the pages Roles and Connections:
+- `static/js/pages.js` The small pages of the settings:
+- `static/js/passwords.js` Page "Passwords":
+- `static/js/perms.js` Page "Permissions", one page for all of it (his word, 12-27):
+- `static/js/phone.js` Page Security, "Trusted connections" (core/reach, web/api_phone.py):
+- `static/js/places.js` Page "Web search":
+- `static/js/plan_add.js` The little box where he writes a new step:
+- `static/js/plan_card.js` The card of one step:
+- `static/js/plan_drag.js` Dragging a step in the Plan panel:
+- `static/js/plan_folds.js` Which steps he folded by hand, for each chat, kept in this browser.
+- `static/js/plan_go.js` Will a step go or not, and why, in his words:
+- `static/js/plan_panel.js` The plan beside the chat:
+- `static/js/plan_steps.js` The rows of the plan (core/stack_view.py):
+- `static/js/plan_until.js` "Stop here until ...":
+- `static/js/playbtn.js` ONE play/stop button, used everywhere.
+- `static/js/project_more.js` The window "Project":
+- `static/js/project_pick.js` Which project a chat belongs to:
+- `static/js/race.js` Page Models, "Model race" (core/race.py, web/race_run.py):
+- `static/js/readme.js` The description of a model (README.md on Hugging Face) as a clean page of the app's own:
+- `static/js/reply.js` One message on the chat page.
+- `static/js/restart.js` Restarting on purpose:
+- `static/js/roadmap.js` The roadmap of the project, over the plan:
+- `static/js/roadmap_card.js` The window of one item of the roadmap:
+- `static/js/roadmaps.js` Page Jobs, "Planning":
+- `static/js/role_help.js` The Helper on the page Roles:
+- `static/js/role_text.js` The app's own text of a role:
+- `static/js/roles.js` Page Chat, "Roles":
+- `static/js/saved_fit.js` Speed test, last box:
+- `static/js/send_out.js` Permissions, the row "Send out":
+- `static/js/setting_row.js` Draws ONE setting row from a catalog entry.
+- `static/js/settings.js` Page "General":
+- `static/js/speed.js` App page, part "Speed":
+- `static/js/storage.js` Page "Storage":
+- `static/js/talk.js` Talking without the mouse:
+- `static/js/talk_panel.js` Talking without the mouse, the rows on the page Voice.
+- `static/js/teach.js` "Teach a job":
+- `static/js/tokens.js` Sizes of the model's memory, the way people say them:
+- `static/js/tool_open.js` The lower half of a tool's own page (tool_page.js):
+- `static/js/tool_page.js` ONE PLACE FOR A TOOL (his word 12-27 11:52):
+- `static/js/tool_texts.js` What a built-in tool is called and what it does, for him.
+- `static/js/tool_when.js` His own words for a tool, as many lines as he likes, each with its own "when" (core/tool_words.py).
+- `static/js/tools.js` The pages that draw themselves from the server's list of settings (core/options.py):
+- `static/js/tools_bench.js` Tools page, tab "Bench":
+- `static/js/tools_browser.js` Page "Your browser":
+- `static/js/tools_card.js` One tool's card:
+- `static/js/tools_learned.js` Tools page, tab "Tools":
+- `static/js/tools_lists.js` Three lists:
+- `static/js/tools_mcp.js` Tools page, tab "MCP":
+- `static/js/tools_programs.js` Page "Other programs":
+- `static/js/tools_research.js` Tools page, tab "Research":
+- `static/js/tools_timers.js` Tools page, tab "Timers":
+- `static/js/updates.js` Page General, part "Updates" (web/api_updates.py).
+- `static/js/vad.js` Does somebody speak in these 32 milliseconds?
+- `static/js/videos.js` The page of the tool "video" (core/video):
+- `static/js/videos_lists.js` Page "Videos":
+- `static/js/voice.js` The microphone beside the message box:
+- `static/js/voices.js` Page Voice:
+- `static/js/waiting.js` "Waiting for you (3)" on top of the chat list:
+- `static/js/wav.js` One channel, 16 kHz, 16 bit, as text:
+
+## extension
+The extension for his browser.
+
+- `extension/fields.js` What a box of a form asks for:
+- `extension/fill.js` Only on the websites he keeps a password for in the app (page Passwords):
+- `extension/learn.js` Only there when he switched on "Also what I type myself":
+- `extension/lock.js` The lock on the line to the app (core/ext_lock.py is the other side).
+- `extension/page.js` What runs inside a page, in a world of its own that the page's scripts can not reach:
+- `extension/worker.js` The agent's hands in his own browser.
+
+## tasks
+Tests with the real model.
+
+- `tasks/browser_real.py` Working in his browser, tried with a real one:
+- `tasks/chat_try.py` The real chat with the real model:
+- `tasks/confusion.py` WHAT CONFUSED IT (his word, 12-27 10:34:
+- `tasks/dry_ghidra.py` A DRY RUN of a big job:
+- `tasks/dry_pages.py` The pretend web for tasks/dry_ghidra.py:
+- `tasks/dry_rough.py` The rough C of the pretend old program shopcalc.exe, as Ghidra would show it (for tasks/dry_ghidra.py), one text per function.
+- `tasks/dry_safe.py` Runs Python code the model wrote, for tasks/dry_ghidra.py.
+- `tasks/dry_shell.py` The pretend Windows shell for tasks/dry_ghidra.py:
+- `tasks/dry_shopcalc.py` The pretend old program shopcalc.exe in Python, so any arguments get a true answer:
+- `tasks/everyday.py` Ordinary messages the way he dictates them, each with hidden checks.
+- `tasks/fake_pc.py` Speedrun (his idea, 12-25 12:33):
+- `tasks/guard_cases.py` What he may write before something runs, for the security bot (core/guard.py):
+- `tasks/guard_try.py` THE SECURITY BOT WITH THE REAL MODEL:
+- `tasks/input_try.py` Does the tool "computer" (core/hands.py, core/desktop.py) work on this PC?
+- `tasks/leave_try.py` Does the local model see what he does not want to be sent (core/leave_check.py)?
+- `tasks/lesson_try.py` Two small judgements of the local model:
+- `tasks/long_bikes.py` Long job 10:
+- `tasks/long_club.py` Long job 4:
+- `tasks/long_data.py` Long job 5:
+- `tasks/long_forty.py` THE test of whether a worker finds back to its place:
+- `tasks/long_jobs.py` The long jobs with hidden checks, each in a file of its own (tasks/long_*.py).
+- `tasks/long_kit.py` What the long test jobs (tasks/long_jobs.py) are built with:
+- `tasks/long_logs.py` Long job 2:
+- `tasks/long_look.py` How a long job stands:
+- `tasks/long_office.py` The first long job (12-24):
+- `tasks/long_office_files.py` The files of the small office program (the job in tasks/long_office.py):
+- `tasks/long_prove.py` Proves the long jobs without a model:
+- `tasks/long_school.py` Long job 7:
+- `tasks/long_score.py` Long job 3:
+- `tasks/long_shop.py` Long job 1:
+- `tasks/long_till.py` Long job 9:
+- `tasks/long_trips.py` Long job 8:
+- `tasks/long_words.py` Long job 6:
+- `tasks/plan_cases.py` SITUATIONS for the planner (his idea, 12-25 12:38):
+- `tasks/plan_story.py` A STORY:
+- `tasks/plan_try.py` PLANS ON PAPER:
+- `tasks/plan_ways.py` WAYS TO MAKE A PLAN, side by side (his ideas, 12-25 16:22, 16:32, 17:40).
+- `tasks/playroom.py` A fresh folder for one test, with a runner that can not change anything outside of it, and the looks into it afterwards that the hidden checks need.
+- `tasks/shell_trial.py` Runs the kinds of commands that really went wrong (the saved chats of 12-14) in cmd, in PowerShell and in Auto, and counts.
+- `tasks/small_jobs.py` SMALL TESTS FOR ONE CONFUSION EACH (his word, 12-27 10:34).
+- `tasks/spoken_try.py` Does the model answer in a way that can be read aloud (core/talking.py)?
+- `tasks/stack_try.py` Real model on the stack (core/stack.py).
+- `tasks/step_cases.py` NEXT MOVE (his ideas, 12-25 14:44):
+- `tasks/unittest_here.py` Runs unittest with the current folder on the import path (12-21:
+- `tasks/web_trial.py` Asks every web search source once and prints which ones work from this PC.
+- `tasks/worker.py` The model at work in a test:
+
+## tools
+Small helpers for building.
+
+- `tools/help_for.py` Prints only one flag's entry from catalog/llama-help.txt.
+- `tools/make_map.py` Writes docs/MAP.md:
+- `tools/make_symphony.py` ONCE, 12-26:
+- `tools/report.py` Writes logs/speed_report.txt:
