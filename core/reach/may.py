@@ -10,6 +10,7 @@ import threading
 
 from .. import guard_limits, guard_steps, kinds, places
 from ..policy import NotRun
+from . import kept, own
 
 NEVER = {"money": ("Money", "Pay, buy, order, subscribe."), "secrets": ("Passwords and keys", "Reading, typing or making them, and signing in somewhere."),
          "security": ("Security and Windows itself", "Settings of this app, permissions, firewall, registry, administrator, shutting down."), "final": ("Delete without a copy", "Also throwing away saved work in git.")}
@@ -18,26 +19,40 @@ _STOP = (("money", "money"), ("password", "secrets"), ("security", "security"), 
 _DEED = {"pay": "money", "account": "secrets", "terms": "sites", "cookies": "sites", "post": "send", "delete": "final", "confirm": "sites"}
 _LEAVES = re.compile(r"LEAVES YOUR PC")
 _APP = re.compile(r"^(?:Load .* for this\?|Make (?:a project called|this a project called)|Put these on a roadmap)")
-_chats: dict[str, int] = {}
+_chats: dict[str, list] = {}                          # chat -> [how often, the connection it came by]
 _lock = threading.Lock()
 
 
 @contextlib.contextmanager
-def from_outside(chat: str):
-    """While this chat works for a message from his phone."""
+def from_outside(chat: str, way: str = ""):
+    """While this chat works for a message from his phone. way: the connection; as it comes, the one in the name of the chat."""
     with _lock:
-        _chats[chat] = _chats.get(chat, 0) + 1
+        row = _chats.setdefault(chat, [0, ""])
+        row[0], row[1] = row[0] + 1, way or own.way_of(chat) or row[1]
     try:
         yield
     finally:
         with _lock:
-            _chats[chat] -= 1
-            if not _chats[chat]:
+            _chats[chat][0] -= 1
+            if not _chats[chat][0]:
                 del _chats[chat]
 
 
 def outside(chat: str) -> bool:
     return bool(chat) and chat in _chats
+
+
+def way(chat: str) -> str:
+    """The connection this chat works for now, "" = none."""
+    return (_chats.get(chat) or [0, ""])[1]
+
+
+def rules(access):
+    """The settings of the connection it came by. One that he removed allows nothing any more."""
+    if not (id_ := way(access.chat_id)):
+        return access.opt
+    opt = kept.opt(access.base, id_)
+    return opt if own.there(access.base, id_) else lambda name: "no" if name.startswith("phone.may.") or name == "phone.files_out" else opt(name)
 
 
 def _stopped(why: str) -> str:
@@ -78,7 +93,7 @@ def kind(access, name: str, args: dict, question: dict | None) -> str:
         return "secrets" if op == "password" else _stopped(guard_steps.window(access, args)) or "programs"
     if name in ("write_file", "edit_file", "delete", "read_file", "list_folder", "search_files", "find_files", "query_database"):
         path = str(args.get("path") or "")
-        return "security" if guard_limits.SECURITY.search(path) else "secrets" if path and places.secret(path) else "files"
+        return "security" if guard_limits.SECURITY.search(path) else "secrets" if path and places.secret(path) else "final" if name == "delete" and access.opt("keep.gone") is False else "files"
     if name == "video":
         return "files"
     if name == "sandbox":
@@ -98,19 +113,21 @@ def look(access, name: str, args: dict, question: dict | None) -> dict | None:
     if not outside(access.chat_id):
         return question
     what = kind(access, name, args, question)
-    allowed = access.opt(f"phone.may.{what}")
+    opt = rules(access)
+    own.gate_talk(opt, name)
+    allowed = opt(f"phone.may.{what}")
     if what in NEVER and allowed != "no":             # his own choice on the page Trusted connections (12-27: nothing is locked)
         if allowed == "yes" and question is None:
             return None
         question = question or {"summary": f"Wants to: {NEVER[what][0].lower()} ({name})", "detail": str(args.get("command") or args)[:1500]}
-        return {**question, "reach": what, "wait": int(access.opt("phone.wait")) * 60}
+        return {**question, "reach": what, "wait": int(opt("phone.wait")) * 60}
     if what in NEVER:
         raise NotRun(_not(f"{NEVER[what][0]}: the user has set that this is only done at the PC", question))
     if question is None:
         return None
-    if access.opt(f"phone.may.{what}") != "ask":
+    if allowed != "ask":
         raise NotRun(_not(f"This needs the user's yes, and {SAY[what]} is not to be answered from the phone", question))
-    return {**question, "reach": what, "wait": int(access.opt("phone.wait")) * 60}
+    return {**question, "reach": what, "wait": int(opt("phone.wait")) * 60}
 
 
 def _not(why: str, question: dict | None) -> str:
@@ -124,5 +141,7 @@ def event(ev: dict, opt) -> bool:
     text = str(ev.get("summary") or "")
     if "reach" in ev:
         return True                                   # look() has been there already
+    if opt("phone.only_talk") is True:
+        return False
     what = "send" if _LEAVES.search(text) else "commands" if text.startswith("Wants to run the project's tests") else "app" if _APP.match(text) else ""
     return bool(what) and opt(f"phone.may.{what}") == "ask"

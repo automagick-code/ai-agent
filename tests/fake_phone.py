@@ -149,6 +149,7 @@ class Phone(unittest.TestCase):
                   mock.patch.dict(os.environ, {"LOCAL_AGENT_QUIET": "1"}), mock.patch.object(way_telegram.Way, "WAIT", 0), mock.patch.object(line.Line, "opt", self.fast)):
             self.enterContext(p)
         appdb.open_db(self.base)
+        kept.config(self.base).update(note=True)      # who else writes is noted only where he wants it
         outbox._sent.clear()
         self.desk = api_phone.of(self.app)
         self.addCleanup(self.away)

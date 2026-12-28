@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, browse, cards, chat, chat_folder, checks, contacts, context_budget, flows, guard, hands, home, lastsent, learn_program, lessons, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, role_cards, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack_chat, steer, switcher, tool_words,
-                  talking, thinking, timers, today, toolkit, transcript, turns, undo, usage)
+from core import (agent_loop, agent_tools, appdb, approvals, asked, browse, cards, chat, chat_folder, checks, contacts, context_budget, flows, guard, hands, home, lastsent, learn_program, lessons, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack_chat, steer, switcher, tool_words,
+                  thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun
 
@@ -79,7 +79,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     projects.adopt(*access.roots, access.project)
     project = projects.OfChat(app.base, chat_id, access)
     project.heard(job)
-    system = f"{roles.render(app, access=access)}\n{notes.block(app.base, project.number())}{sheet.note(app.base, project.number())}{chat_folder.note(app.base, chat_id)}{project_jobs.note(app.base, project.id, chat_id)}{roadmap.told(app.base, project.id)}{project_shelf.note(project.id)}{project_also.note(app.base, chat_id)}{learn_program.note(app.base, access.trial)}".strip()
+    system = f"{roles.render(app, access=access, project=project.number())}\n{notes.block(app.base, project.number())}{sheet.note(app.base, project.number())}{chat_folder.note(app.base, chat_id)}{project_jobs.note(app.base, project.id, chat_id)}{roadmap.told(app.base, project.id)}{project_shelf.note(project.id)}{project_also.note(app.base, chat_id)}{learn_program.note(app.base, access.trial)}".strip()
     if not specs:
         messages = ([{"role": "system", "content": system}] if system else []) + messages
         return runlog.record(app.base, messages, _plain(app, port, messages, max_tokens, ctx), access.trial)
@@ -96,10 +96,10 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
                          said=lambda: [*typed, *asked.on_the_way(messages[begun:])])
     desk.checker = checker = checks.Checker(app.base, access, project.folder() or None, on=permissions.check_edits(settings))
     fit = stack_chat.Fit(app.base, chat_id, ctx or 32000, _part(settings, "trim_at", 70, 30, 95), root=str(access.roots[0]), desk=desk, project=project.number,
-                         planner=planner.Planner(port, str(access.roots[0]), shared=planner.shared(app.base, access.trial), small=bool(access.opt("plan.parts")), ready=ready, told=role_cards.told(app.base, "planning"),
+                         planner=planner.Planner(port, str(access.roots[0]), shared=planner.shared(app.base, access.trial), small=bool(access.opt("plan.parts")), ready=ready, told=role_cards.told(app.base, "planning", project.number()),
                                                  first_red=access.opt("plan.begin") == "wait" and not chat_id.startswith("timer-"), later_red=access.opt("plan.added") == "wait" and not chat_id.startswith("timer-"))
                          if planner.on(access) else None, trial=access.trial, road=road)
-    specs = fit.specs(tool_words.add(app.base, cards.describe(specs, project.number())))
+    specs = fit.specs(tool_words.add(app.base, cards.describe(specs, project.number()), project.number()))
 
     helper = fit.outside = outside_help.Helper(app.base, access, fit, lambda: [project.number(), *project_also.of(app.base, chat_id)])
 
@@ -123,7 +123,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
             system, specs = saved[0] if saved[0] and (project.id is None or not place or str(access.roots[0]) in saved[0]) else system, first      # another project: its folder has to stand there
     learned, ids = lessons.under(app.base, job) if access.opt("learn.lessons") is True and not access.trial else ("", [])
     if messages and messages[-1].get("role") == "user":
-        messages = [*messages[:-1], dict(messages[-1], content=today.under(str(messages[-1].get("content", ""))) + flows.under(app.base, job) + role_cards.under(app.base, job) + learned + talking.under(chat_id) + (f" {told}" if talking.under(chat_id) and (told := role_cards.told(app.base, "talking")) else ""))]
+        messages = [*messages[:-1], dict(messages[-1], content=today.under(str(messages[-1].get("content", ""))) + flows.under(app.base, job) + role_cards.under(app.base, job, project.number()) + tool_words.under(app.base, job, [x["function"]["name"] for x in specs]) + learned + role_texts.talk(app.base, chat_id, project.number()))]
     messages = [{"role": "system", "content": fit.system(system)}, *messages]
     begun = len(messages)                             # what comes after this is of this reply
 

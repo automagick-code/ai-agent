@@ -3,8 +3,8 @@
 .look-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 0; }
 .look-row input[type=color] { width: 40px; height: 22px; padding: 0; border: 1px solid var(--line-hi); border-radius: var(--r-field); background: none; cursor: pointer; }
 .look-row input[type=number] { width: 60px; } .look-row input[type=text] { width: 120px; }
-#messages .text { font-family: var(--font-chat), var(--font); font-size: var(--fs-chat); }
-#input { font-family: var(--font-chat), var(--font); font-size: var(--fs-chat); }
+#messages .text { font-family: var(--font-chat), var(--font), "Segoe UI", system-ui, sans-serif; font-size: var(--fs-chat); }
+#input { font-family: var(--font-chat), var(--font), "Segoe UI", system-ui, sans-serif; font-size: var(--fs-chat); }
 .smooth body { text-rendering: geometricPrecision; -webkit-font-smoothing: antialiased; }
 .set-find { flex: 1; min-width: 140px; }
 .set-find, .look-row input:is([type=text], [type=number]) { background: var(--bg); border: 1px solid var(--line-hi); border-radius: var(--r-field); padding: 3px 8px; }
@@ -70,3 +70,12 @@ details.perm-card > summary { cursor: pointer; padding: 6px 0; }
 .answer-wrap > .voice-model { order: 9; display: inline-flex; flex-direction: row-reverse; align-items: center; gap: 6px; }
 :is(.page, .ms-extra, dialog) .ms-ctrl :is(input, select, textarea) { border: 0; background: none; padding: 0; min-height: 0; border-radius: 0; }
 #buildsBox .row { margin: 5px 0; }
+/* a list that shows each font and size as it looks (static/js/look_pick.js), and a side menu text size of his own */
+.own-side .sidebar :is(.nav-item, .nav-group, .nav-sub, .chat-item, .side-label), .own-side #settingsNav :is(.nav-group, .nav-sub) { font-size: var(--fs-side); }
+.pick-btn { flex: none; width: 230px; max-width: 100%; min-height: 30px; display: flex; align-items: center; gap: 8px; text-align: left; background: var(--bg); color: var(--text); border: 1px solid var(--line-hi); border-radius: 99px; padding: 4px 13px; cursor: pointer; } .pick-btn::after { content: "\25BE"; margin-left: auto; color: var(--muted); } .pick-btn:is(:hover, [data-open]) { border-color: var(--accent); } .pick-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pick-face { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-box { position: fixed; z-index: 60; width: 320px; max-width: calc(100vw / var(--zoom, 1.2) - 16px); display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--panel); border: 1px solid var(--line-hi); border-radius: 14px; box-shadow: 0 12px 40px #0009; }
+.pick-box > input { flex: none; background: var(--bg); border: 1px solid var(--line-hi); border-radius: 99px; padding: 5px 13px; } .pick-box > input:focus { border-color: var(--accent); outline: none; }
+.pick-list { flex: 1; min-height: 0; overflow: auto; outline: none; } .pick-foot:empty { display: none; }
+.pick-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; padding: 3px 10px; border-radius: 9px; cursor: pointer; white-space: pre; overflow: hidden; line-height: 1.35; font-size: calc(var(--fs-base) * 1.15); } .pick-item small { color: var(--muted); } .pick-item.muted { white-space: normal; }
+.pick-item:hover, .pick-item.at { background: var(--panel2); } .pick-item.chosen { color: var(--accent); } .pick-list:focus .pick-item.at { box-shadow: inset 0 0 0 1px var(--line-hi); }

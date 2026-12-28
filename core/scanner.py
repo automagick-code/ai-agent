@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from . import gguf
+from .file_labels import labels, repo_name
 
 SKIP_DIRS = {"blobs", ".locks", ".cache", "refs", "__pycache__"}
 QUANT_RE = re.compile(
@@ -150,15 +151,20 @@ def scan(models_dir: str | Path) -> dict[str, Any]:
             if mid in used_ids:
                 mid += "@" + Path(group["dir"]).name
         used_ids.add(mid)
-        quants, seen, keys = [], set(), set()
+        quants, seen, keys = [], set(), {}
+        bare = [f for f in group["files"] if f["bare"]]
+        if repo:                                      # the name says no size: what it says instead, like the list from Hugging Face
+            for f, label in zip(bare, labels([f["base"] for f in bare], [repo_name(repo), *(f["base"] for f in group["files"] if not f["bare"])])):
+                f["quant"] = label or (f["quant"] if f["quant"] != "unknown" else f["base"])
+        # the key stays what it was when the name could not be read yet: his settings, the star and the tests hang on it. Several such files: the oldest comes first, so that one downloaded later does not take over the settings of the first
+        for f in sorted(group["files"], key=lambda f: (f["mtime"], f["size"])) if len(bare) > 1 else group["files"]:
+            was = f["was"][1]
+            keys[f"{was}#{len(keys)}" if was in keys else was] = f["path"]
         for f in group["files"]:
-            q, was = f["quant"], f["was"][1]
+            q, was = f["quant"], next(k for k, path in keys.items() if path == f["path"])
             if q in seen:
                 q = f"{q}#{len(seen)}"
-            if was in keys:                           # the key stays what it was when the name could not be read yet: his settings, the star and the tests hang on it
-                was = f"{was}#{len(keys)}"
             seen.add(q)
-            keys.add(was)
             quants.append({"key": f"{mid}::{was}", "quant": q, "file": f["name"], "path": str(f["path"]),
                            "size_gb": size_gb(f["size"]), "shards": f["shards"], "mmproj": projector_for(f),
                            "helpers": sorted(drafts.get(repo or group["dir"], []))})
@@ -182,7 +188,8 @@ def _assemble_shards(entries: list[dict], warnings: list[str]) -> list[dict]:
         stem = re.sub(r"\.gguf$", "", e["name"], flags=re.I)
         stem = m["base"] if (m := SHARD_RE.match(stem)) else stem
         was = (base, quant) if QUANT_RE.search(stem) else (stem, "unknown")
-        if quant == "unknown":
+        e["bare"] = quant == "unknown"
+        if e["bare"]:
             quant = FILE_TYPES.get((e["meta"] or {}).get("file_type"), "unknown")
         e.update(base=base, quant=quant, was=was, shards=1)
         if n is None:

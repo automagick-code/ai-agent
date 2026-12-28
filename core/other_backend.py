@@ -17,7 +17,7 @@ from pathlib import Path
 from . import secret_box
 from .store import JsonStore
 
-EMPTY = {"on": False, "address": "", "key": "", "model": "", "ctx": 32768}
+EMPTY = {"on": False, "address": "", "key": "", "model": "", "ctx": 32768, "mode": "", "kept": []}      # mode: "server" = he has chosen it, see mode(); kept: setups under a name
 USUAL = [["http://127.0.0.1:8888", "Unsloth Studio"], ["http://127.0.0.1:1234", "LM Studio"], ["http://127.0.0.1:11434", "Ollama"], ["http://127.0.0.1:8080", "llama-server"]]      # where they listen as they come
 OURS = {"id_slot", "cache_prompt", "return_progress", "timings_per_token", "reasoning_format"}      # only llama.cpp knows these
 FRESH = 10
@@ -213,7 +213,9 @@ def put(base, b: dict) -> None:
     """{on, address, key, model, ctx}; what is missing stays as it is."""
     d = store(base).load()
     if "address" in b:
-        d["address"] = clean(b["address"]) if str(b["address"]).strip() else ""
+        was, d["address"] = d["address"], clean(b["address"]) if str(b["address"]).strip() else ""
+        if d["address"] != was:
+            d["key"] = ""                             # a key never goes to another address
     if str(b.get("key") or "").strip():
         d["key"] = secret_box.seal(str(b["key"]).strip())
     if b.get("forget_key") is True:
@@ -222,6 +224,10 @@ def put(base, b: dict) -> None:
         d["model"] = str(b["model"])[:200].strip()
     if "ctx" in b:
         d["ctx"] = max(2048, min(int(b["ctx"] or 32768), 4_000_000))
+    if "sealed" in b:                                 # out of a kept setup (load_kept), together with its own address
+        d["key"] = b["sealed"]
+    if b.get("mode") in ("", "server"):
+        d["mode"] = b["mode"]
     if "on" in b:
         d["on"] = b["on"] is True
         if d["on"]:
@@ -235,7 +241,36 @@ def put(base, b: dict) -> None:
         _live[str(base)].checked["at"] = _live[str(base)].kept["at"] = 0.0
 
 
+def mode(base) -> str:
+    """Which of the three he uses: all (Symphony alone), server (for other programs too), other (the model of another program)."""
+    d = store(base).load()
+    return "other" if d["on"] is True else "server" if d["mode"] == "server" else "all"
+
+
+def keep(base, name: str) -> None:
+    """The setup as it stands now, under a name. The same name again: it takes the place of the old one."""
+    name, d = " ".join(str(name or "").split())[:40], store(base).load()
+    if not name:
+        raise ValueError("Give it a name.")
+    rest = [k for k in d["kept"] if k["name"].lower() != name.lower()]
+    if len(rest) >= 20:
+        raise ValueError("At most 20. Remove one first.")
+    store(base).update(kept=[*rest, {"name": name, "mode": mode(base), **{k: d[k] for k in ("address", "key", "model", "ctx")}}])
+
+
+def drop(base, name: str) -> None:
+    store(base).change(lambda d: {"kept": [k for k in d["kept"] if k["name"] != name]})
+
+
+def load_kept(base, name: str) -> dict:
+    """What put() has to be told to bring it back. Its key comes along, for its own address only."""
+    row = next((k for k in store(base).load()["kept"] if k["name"] == name), None)
+    if not row:
+        raise ValueError("There is no such setup.")
+    return {"on": row["mode"] == "other", "mode": "server" if row["mode"] == "server" else "", "address": row["address"], "sealed": row["key"], "model": row["model"], "ctx": row["ctx"]}
+
+
 def view(base) -> dict:
     d = store(base).load()
     r = _live.get(str(base))
-    return {"on": d["on"], "address": d["address"], "key": bool(d["key"]), "model": d["model"], "ctx": d["ctx"], "why": r.checked["why"] if d["on"] and r else "", "usual": USUAL}
+    return {"on": d["on"], "address": d["address"], "key": bool(d["key"]), "model": d["model"], "ctx": d["ctx"], "why": r.checked["why"] if d["on"] and r else "", "usual": USUAL, "mode": mode(base), "kept": [{k: x[k] for k in ("name", "mode", "address", "model")} for x in d["kept"]]}

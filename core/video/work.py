@@ -99,7 +99,7 @@ def to_trash(base, report: Path, wanted: list, writable, put=trash.put):
                     if isinstance(exc, ffmpeg.Stopped):
                         raise
                     bad.append(f"{path}: {exc}")
-        return f"{done} copies are in the trash now, {copies.gb(size)}. They can be put back: Permissions, Undo and trash." + (f" Left alone ({len(bad)}): " + "; ".join(bad[:5]) if bad else "")
+        return f"{done} copies are in the trash now, {copies.gb(size)}. They can be put back: General, Storage." + (f" Left alone ({len(bad)}): " + "; ".join(bad[:5]) if bad else "")
     return work
 
 

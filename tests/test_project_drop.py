@@ -48,6 +48,20 @@ class Drop(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Another project"):
             project_drop.show(self.base, self.id)
 
+    def test_a_hidden_one_is_deleted_with_its_folder(self):
+        project_drop.hide(self.base, self.id)
+        d = project_drop.look(self.base, self.id, self.access)
+        self.assertEqual((d["name"], d["folder"], d["files"], d["stays"]), ("Copies", str(self.work / "Copies"), 1, ""))
+        project_drop.delete(self.base, self.id, self.access, self.told(self.id))
+        self.assertFalse((self.work / "Copies").exists())
+        self.assertEqual(project_drop.hidden(self.base), [])
+
+    def test_a_hidden_one_leaves_a_folder_another_uses(self):
+        project_drop.hide(self.base, self.id)
+        projects.find_or_make("New", str(self.work / "Copies"))
+        project_drop.delete(self.base, self.id, self.access, self.told(self.id))
+        self.assertTrue((self.work / "Copies" / "a.txt").exists())
+
     def test_delete_takes_its_own_things_and_nothing_else(self):
         d = project_drop.look(self.base, self.id, self.access)
         self.assertEqual((d["files"], d["stays"], [c["title"] for c in d["chats"]], d["cards"], d["notes"]), (1, "", ["mine"], 1, 1))

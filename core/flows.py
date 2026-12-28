@@ -145,8 +145,8 @@ def way_for(base, place: str) -> str:
     return text(base, name) if name else ""
 
 
-def for_kind(base, card: str) -> str:
-    return "\n".join(filter(None, [role_cards.for_step(base, card), *(way_for(base, f"role:{role}") for role, kinds in ROLE_KINDS.items() if card in kinds and role_cards.on(base, role))]))
+def for_kind(base, card: str, project=None) -> str:
+    return "\n".join(filter(None, [role_cards.for_step(base, card, project), *(way_for(base, f"role:{role}") for role, kinds in ROLE_KINDS.items() if card in kinds and role_cards.on(base, role))]))
 
 
 # ---------- his additions to the kinds of steps ----------

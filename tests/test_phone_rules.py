@@ -15,18 +15,18 @@ from tests.fake_phone import Phone
 class Rules(Phone):
     def setUp(self):
         super().setUp()
-        self.access = permissions.Access(self.app, "phone-x-1")
-        self.desk_ = runner.Runner(self.base, self.access, undo.Changes(self.base, "phone-x-1"))
+        self.access = permissions.Access(self.app, "phone-telegram-1")
+        self.desk_ = runner.Runner(self.base, self.access, undo.Changes(self.base, "phone-telegram-1"))
 
     def gate(self, name, outside=True, **args):
         """"" = it runs, "ask" = he is asked on the phone, else why not."""
-        self.access = self.desk_.access = permissions.Access(self.app, "phone-x-1")
+        self.access = self.desk_.access = permissions.Access(self.app, "phone-telegram-1")
         self.desk_.opt = self.access.opt
         try:
             if not outside:
                 got = self.desk_.gate(name, args)
             else:
-                with may.from_outside("phone-x-1"):
+                with may.from_outside("phone-telegram-1"):
                     got = self.desk_.gate(name, args)
         except policy.NotRun as exc:
             return str(exc)
@@ -75,14 +75,14 @@ class Rules(Phone):
 
     def test_a_timer_set_from_the_phone_may_no_more(self):
         self.all_yes()
-        with may.from_outside("phone-x-1"):
+        with may.from_outside("phone-telegram-1"):
             with self.assertRaises(policy.NotRun):
                 self.desk_.gate("run_command", {"command": "shutdown /s"})      # what web/api_agent.py asks for a timer with a command
-            e = timers.add(self.base, {"what": "clean up", "in_minutes": 5}, "phone-x-1")
+            e = timers.add(self.base, {"what": "clean up", "in_minutes": 5}, "phone-telegram-1")
         self.assertTrue(e["outside"] and e["phone"])
         seen = []
         timers.ring(self.base, e, lambda chat, message: seen.append(may.outside(chat)) or "ok")
-        self.assertEqual((seen, may.outside("phone-x-1")), ([True], False))
+        self.assertEqual((seen, may.outside("phone-telegram-1")), ([True], False))
         self.assertNotIn("outside", timers.add(self.base, {"what": "b", "in_minutes": 5}, "c1"))
 
     def test_websites(self):

@@ -23,7 +23,7 @@ class Look(unittest.TestCase):
         for name in re.findall(r'^\s*\["(--[\w-]+)"|, \["(--[\w-]+)"', (STATIC / "js" / "look.js").read_text(encoding="utf-8"), re.M):
             name = "".join(name)
             self.assertIn(name + ":", css)
-            self.assertIn(f"var({name})", css + (STATIC / "look.css").read_text(encoding="utf-8"))
+            self.assertTrue(f"var({name})" in css + "".join((STATIC / f).read_text(encoding="utf-8") for f in ("look.css", "pages.css")), name)
 
 
 if __name__ == "__main__":

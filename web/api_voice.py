@@ -7,7 +7,7 @@ import os
 import threading
 import time
 
-from core import dictate, options, said_aloud, said_orders, say, talking, voice
+from core import dictate, options, said_aloud, said_orders, say, talking, teach, voice
 
 _state = {"running": False, "text": "", "error": "", "stop": False}
 _lock, _one = threading.Lock(), threading.Lock()
@@ -67,8 +67,15 @@ def hear(app, req):
             return at_cursor(app, opt, raw, names, box, (b.get("ago") if isinstance(b.get("ago"), (int, float)) else 0) + time.monotonic() - came, asleep or bool(spoken))
         return {**told(app, opt, raw, names, box, "", False), "place": "agent"}      # "hey agent" while he dictates elsewhere: back to the agent
     into = bool(spoken) and not asleep and opt("voice.barge") is True and not talking.echo(raw, spoken)      # he talks into its answer
-    got = told(app, opt, raw, names, box, str(b.get("last") or ""), asleep or bool(spoken) and not into)
+    got = lesson(told(app, opt, raw, names, box, str(b.get("last") or ""), asleep or bool(spoken) and not into), box)
     return {**got, "raw": raw, "into": into} if spoken and not asleep else got
+
+
+def lesson(got: dict, box: str) -> dict:
+    """While he teaches a job (core/teach.py), words that are no order are his remark to what he does and do not go into the message box."""
+    if got["text"] and teach.say(got["text"]):
+        return {**got, "text": "", "box": box, "last": "", "do": "", "said": "Noted for the lesson"}
+    return got
 
 
 def at_cursor(app, opt, raw: str, names: str, box: str, ago: float, asleep: bool) -> dict:
@@ -77,7 +84,7 @@ def at_cursor(app, opt, raw: str, names: str, box: str, ago: float, asleep: bool
     was, last = dictate.before()
     got = told(app, opt, raw, names, was, last, asleep, True)
     out = {**got, "box": box, "last": ""}
-    if got["do"] in ("asleep", "sleep", "quiet"):
+    if got["do"] in ("asleep", "sleep", "quiet", "taught"):
         return {**out, "raw": raw}
     if got["do"] in ("cursor", "agent"):
         return {**out, "do": "", "place": got["do"]}

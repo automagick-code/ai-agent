@@ -6,6 +6,7 @@ import threading
 import time
 
 from core import self_update, updates, updates_switch, which_copy
+from core.video import jobs as video_jobs
 
 log = logging.getLogger("web")
 EVERY, DAY = 10, 86400                                # seconds between two looks at the clock; a day. Also on a new PC nothing goes by itself in the first day
@@ -40,7 +41,7 @@ def tick(app) -> None:
     if now > own["looked"] + DAY / 4 and not which_copy.workshop(app.base):
         own_look(app, own["alone"])
     for p in updates.parts(app):
-        if updates.alone(d, p) and updates.open_(d, p) and now > d["later"].get(p["id"], 0):
+        if updates.alone(d, p) and updates.open_(d, p) and now > d["later"].get(p["id"], 0) and not (p["id"] == "ffmpeg" and video_jobs.busy()):
             fetch(app, p["id"])
 
 

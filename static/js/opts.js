@@ -1,5 +1,6 @@
 // The settings that come from the server (core/options.py): loading, saving, and how one looks. Used by every page of the settings, so a new setting there shows up by itself on the page its group belongs to (nav.js, GROUPS).
 import { api, h } from "./api.js";
+import { titleOf, textsOf } from "./tool_texts.js";
 
 export const st = { data: null, old: null, said: "", bad: false };
 let drawn = () => {};
@@ -92,10 +93,11 @@ export function groups(ids, leave = [], titles = true, helps = {}) {
 export function found(find) {
   const words = find.toLowerCase().split(/\s+/).filter(Boolean), has = (...texts) => words.every((w) => texts.join(" ").toLowerCase().includes(w)), out = [];
   const add = (title, rows) => rows.length && out.push(head(title, ""), h("div", { class: "perm-card" }, rows));
-  add("Permissions: what it may do", st.data.acts.filter((a) => has(a.label, a.help, "permissions")).map((a) => row(a.label, a.help, answer(a, a.label))));
+  add("Permissions: one by one", st.data.acts.filter((a) => has(a.label, a.help, "permissions")).map((a) => row(a.label, a.help, answer(a, a.label))));
   add("Permissions: files, by where they are", st.data.places.filter((p) => has(p.label, p.help, "permissions")).map((p) => row(p.label, p.help, h("span", { class: "answer-wrap" }, p.cells.map((c, i) => [["Read ", "Change ", "Delete "][i], answer(c, p.label)]).flat()))));
-  for (const g of st.data.groups) add(g.title, g.items.filter((s) => has(s.label, s.help, g.title)).map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, s.value !== s.default ? reset(s.id) : "", control(s)))));
-  add("Tools", st.data.tools.filter((x) => has(x.name, x.about)).map((x) => row(x.name, x.about, pills(x.kind === "built in" ? [["on", "On"], ["ask", "Ask"], ["off", "Off"]] : [["named", "When I name it"], ["on", "On"], ["ask", "Ask"], ["off", "Off"]], x.state, (v) => save({ ["tool." + x.name]: v })))));
+  for (const g of st.data.groups.filter((x) => !["phone", "phone_may"].includes(x.id))) add(      // those stand with each connection: Security, Trusted connections
+    g.title, g.items.filter((s) => has(s.label, s.help, g.title)).map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, s.value !== s.default ? reset(s.id) : "", control(s)))));
+  add("Tools", st.data.tools.filter((x) => has(x.name, titleOf(x.name), x.about, ...textsOf(x))).map((x) => row(titleOf(x.name), textsOf(x)[0], pills(x.kind === "built in" ? [["on", "On"], ["ask", "Ask"], ["off", "Off"]] : [["named", "When I name it"], ["on", "On"], ["ask", "Ask"], ["off", "Off"]], x.state, (v) => save({ ["tool." + x.name]: v })))));
   return out.length ? out : h("p", { class: "muted" }, "Nothing here has these words. Colors and fonts are under Appearance, updates under General, what belongs to one model under Models.");
 }
 

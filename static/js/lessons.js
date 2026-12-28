@@ -1,6 +1,7 @@
 // Page "Lessons" (core/lessons.py): what the model learned, in words. Its proposals stand on top until he says keep or no. And what is missing for the sandbox (core/box.py).
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
+import { info } from "./opts.js";
 
 let d = null, draft = null, box = null;
 export const forgetLessons = () => { d = null; box = null; };
@@ -15,8 +16,7 @@ export function lessonsTab(redraw, tell, settings) {
       h("textarea", { rows: 5, maxlength: 700, style: "width:100%", "aria-label": "Text", placeholder: "What goes wrong, and what works", oninput: (e) => { draft.text = e.target.value; } }, draft.text || ""),
       h("div", { class: "row" }, button("Keep", async () => { const put = draft; draft = null; if (!await send({ put })) { draft = put; redraw(); } }, "primary"), button("Cancel", () => { draft = null; redraw(); })));
   };
-  const one = (r) => draft?.id === r.id ? editor() : h("div", { class: "perm-row" + (r.on || r.waits ? "" : " off") }, h("div", { class: "perm-text" }, h("b", {}, r.topic), h("div", { class: "small" }, r.text), r.old ? h("div", { class: "muted small" }, h("b", {}, "Takes the place of: "), r.old) : "",
-    h("div", { class: "muted small" }, `Counts for: ${r.when}. From ${r.by}, ${new Date(r.at * 1000).toLocaleDateString()}.` + (r.used ? ` Went along ${r.used} times.` : r.waits ? "" : " Not used yet.")),
+  const one = (r) => draft?.id === r.id ? editor() : h("div", { class: "perm-row" + (r.on || r.waits ? "" : " off") }, h("div", { class: "perm-text" }, h("b", {}, r.topic), info(`Counts for: ${r.when}. From ${r.by}, ${new Date(r.at * 1000).toLocaleDateString()}.` + (r.used ? ` Went along ${r.used} times.` : r.waits ? "" : " Not used yet.")), h("div", { class: "small" }, r.text), r.old ? h("div", { class: "muted small" }, h("b", {}, "Takes the place of: "), r.old) : "",
     r.weak ? h("div", { class: "warn small" }, `It does not seem to help: in ${r.wrong} of ${r.used} jobs things went wrong all the same. Change it or remove it.`) : r.idle ? h("div", { class: "muted small" }, "Not used for two months. It can go.") : ""),
   h("span", { class: "answer-wrap" }, r.waits ? button("Keep", () => send({ id: r.id, keep: true }), "primary") : h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: r.on, onchange: (e) => send({ id: r.id, on: e.target.checked }) }), h("span", {}, "On")),
     button("Change", () => { draft = { id: r.id, topic: r.topic, when: r.when, text: r.text }; redraw(); }), button(r.waits ? "No" : "Remove", async () => (r.waits || await ask(`Remove "${r.topic}"?`)) && send({ id: r.id, drop: true }))));

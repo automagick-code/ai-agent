@@ -31,9 +31,9 @@ def load(base) -> dict:
     d = _store(base).load()
     on = _dict(d.get("on"))
     own = [{"id": str(s["id"]), "kind": "openai", "name": str(s.get("name") or s["id"]), "url": str(s["url"])} for s in d.get("own") or [] if isinstance(s, dict) and s.get("id") and s.get("url")] if isinstance(d.get("own"), list) else []
-    from . import contacts
+    from . import contacts, outside_services
     people = [c for c in map(contacts.clean, d.get("contacts") if isinstance(d.get("contacts"), list) else []) if c]
-    services = [{"id": k, "kind": k, "name": n, "url": u} for k, (n, u) in FIXED.items()] + own
+    services = outside_services.ready(d) + own
     roles = {}
     for role in ROLES:
         r = _dict(_dict(d.get("roles")).get(role))
@@ -58,7 +58,7 @@ def local(url: str) -> bool:
 
 def free(service: dict, model: str) -> bool:
     """Known to cost nothing. Everything else counts as paid."""
-    return service["kind"] == "openrouter" and model.endswith(":free") or local(service["url"])
+    return service["kind"] == "openrouter" and service["url"] == FIXED["openrouter"][1] and model.endswith(":free") or local(service["url"])
 
 
 def why_not(base, now: dict, row: dict) -> str:
@@ -138,21 +138,12 @@ def _rows(rows, services: set) -> list[dict]:
 def change(base, b: dict) -> None:
     """One click of his. Keys do not come this way."""
     store, now = _store(base), load(base)
+    from . import outside_services
     ids, op = {s["id"] for s in now["services"]}, b.get("op")
     if op == "service" and b.get("service") in ids:
         store.change(lambda d: {"on": {**_dict(d.get("on")), b["service"]: b.get("on") is True}})
-    elif op == "add":
-        url, name = _address(b.get("url")), " ".join(str(b.get("name") or "").split())[:40]
-        own = [s for s in now["services"] if s["id"] not in FIXED]
-        if len(own) >= MOST_OWN:
-            raise ValueError(f"At most {MOST_OWN} addresses of your own.")
-        id_ = next(f"own-{n}" for n in range(1, 99) if f"own-{n}" not in ids)
-        outside_keys.remove(base, id_)                # a new address never gets the key of an old one
-        store.change(lambda d: {"on": {**_dict(d.get("on")), id_: False}, "own": [*(d.get("own") or []), {"id": id_, "name": name or urllib.parse.urlsplit(url).hostname, "url": url}]})
-    elif op == "drop" and b.get("service") in ids - set(FIXED):
-        outside_keys.remove(base, b["service"])
-        store.change(lambda d: {"own": [s for s in d.get("own") or [] if s.get("id") != b["service"]], "on": {k: v for k, v in _dict(d.get("on")).items() if k != b["service"]},
-                                "roles": {k: {**_dict(r), "line": [x for x in _dict(r).get("line") or [] if x.get("service") != b["service"]]} for k, r in _dict(d.get("roles")).items()}})
+    elif op in outside_services.OPS:
+        outside_services.change(base, b)
     elif op == "role" and b.get("role") in ROLES:
         new = {**{k: b[k] is True for k in ("on", "several") if k in b}, **({"line": _rows(b["line"], ids | {c["id"] for c in now["contacts"]})} if "line" in b else {})}
         store.change(lambda d: {"roles": {**_dict(d.get("roles")), b["role"]: {**_dict(_dict(d.get("roles")).get(b["role"])), **new}}})

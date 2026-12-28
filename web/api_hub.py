@@ -11,17 +11,10 @@ from core import hf
 ROUTES = {}
 
 
-def _is_installed(app, repo: str, quant_name: str) -> bool:
-    """Check if a quant for this repo is already scanned locally."""
-    scan = app.get_scan()
-    for model in scan.get("models", []):
-        if model["id"] == repo:
-            for q in model["quants"]:
-                key = q["key"]
-                # key format is "repo::quant_name"
-                if "::" in key and key.rsplit("::", 1)[-1] == quant_name:
-                    return True
-    return False
+def _is_installed(app, repo: str, files: list) -> bool:
+    """Is one of these files on this PC already? By their names: a label can change."""
+    names = {f["name"].rsplit("/", 1)[-1] for f in files}
+    return any(q["file"] in names for m in app.get_scan().get("models", []) if m["id"] == repo for q in m["quants"])
 
 
 def hub_search(app, req):
@@ -33,7 +26,7 @@ def hub_repo_info(app, req):
     repo = str(req["query"].get("repo", ""))
     info = hf.repo_info(repo)
     for quant in info["quants"]:
-        quant["installed"] = _is_installed(app, repo, quant["quant"])
+        quant["installed"] = _is_installed(app, repo, quant["files"])
     return info
 
 

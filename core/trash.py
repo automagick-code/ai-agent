@@ -156,6 +156,17 @@ def _remove(row: dict) -> None:
         pass
 
 
+def empty(base: Path) -> int:
+    """His button: everything in it is gone for good, and what was deleted can not be undone any more."""
+    with _lock:
+        rows = listing(base)
+        for row in rows:
+            _remove(row)
+        left = [r for r in rows if Path(r["at"]).exists()]      # open in another program: it stays on the list
+        _save(base, left)
+        return len(rows) - len(left)
+
+
 def tidy(base: Path, days: float, most: float, free: float) -> int:
     """Older than days go; then the oldest, until the space (most, in bytes) and the free disk (free) are fine.
     What was deleted in the last day always stays, however full the disk is."""

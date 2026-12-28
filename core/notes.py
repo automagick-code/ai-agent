@@ -1,7 +1,7 @@
 """The user's notes: short texts that go along at the start of every new chat, for all projects or for one.
 All in one file that can be read and changed by hand: config/notes.json. Nothing is scored, aged or added on its own.
 
-One note: id, text, project (its number, or null = all projects), on, by (user, model or old memory), added (the day)."""
+One note: id, text, project (its number, or null = all projects), roles (ids of the page Roles; none = at the start of every chat, as "main" does too), on, by (user, model or old memory), added (the day)."""
 from __future__ import annotations
 
 import json
@@ -45,7 +45,7 @@ def _clean(data) -> dict:
         if project is not None and type(project) is not int:          # it must not quietly become a note for every project
             raise ValueError("a note with an unknown project")
         rows.append({"id": number, "text": n["text"], "project": project, "on": n.get("on") is not False,
-                     "by": str(n.get("by") or "user"), "added": str(n.get("added") or "")})
+                     "roles": [str(r)[:40] for r in n["roles"]] if isinstance(n.get("roles"), list) else [], "by": str(n.get("by") or "user"), "added": str(n.get("added") or "")})
     last = data.get("last")
     return {"moved": data.get("moved") is True, "last": max(top, last if type(last) is int else 0), "notes": rows}
 
@@ -109,7 +109,7 @@ def _plain(text: str) -> str:
     return " ".join(text.lower().split()).rstrip(" .") or text
 
 
-def add(base: Path, text: str, project: int | None = None, by: str = "user") -> tuple[dict, bool]:
+def add(base: Path, text: str, project: int | None = None, by: str = "user", roles=()) -> tuple[dict, bool]:
     """(the note, is it new). The same words for the same project are not saved twice."""
     text = _text(text)
     with _lock:
@@ -118,14 +118,14 @@ def add(base: Path, text: str, project: int | None = None, by: str = "user") -> 
         if same:
             return same, False
         data["last"] += 1                           # a number is never used again
-        note = {"id": data["last"], "text": text, "project": project, "on": True, "by": by, "added": date.today().isoformat()}
+        note = {"id": data["last"], "text": text, "project": project, "on": True, "roles": list(roles), "by": by, "added": date.today().isoformat()}
         data["notes"].append(note)
         _save(base, data)
         return note, True
 
 
 def change(base: Path, number: int, **what) -> dict:
-    """text, project, on: what is given is changed."""
+    """text, project, roles, on: what is given is changed."""
     with _lock:
         data = _load(base)
         note = _find(data, number)
@@ -134,6 +134,8 @@ def change(base: Path, number: int, **what) -> dict:
             note["text"] = text if text == note["text"] else _text(text)      # a long old one can still be moved to a project
         if "project" in what:
             note["project"] = what["project"]
+        if "roles" in what:
+            note["roles"] = list(what["roles"] or [])
         if "on" in what:
             note["on"] = what["on"] is True
         _save(base, data)
@@ -153,7 +155,7 @@ def block(base: Path, project_id: int | None = None) -> str:
     """The notes that are on, for the start of a chat: those for all projects and those for this one. "" = none.
     When they do not all fit, the oldest stay out and the text says so."""
     try:
-        rows = [n for n in listing(base) if n["on"] and n["text"].strip() and n["project"] in (None, project_id)]
+        rows = [n for n in listing(base) if n["on"] and n["text"].strip() and n["project"] in (None, project_id) and (not n["roles"] or "main" in n["roles"])]
     except OSError as exc:                          # a file that is locked for a moment must not stop a chat
         logging.warning("notes: %s", exc)
         return ""
@@ -169,6 +171,15 @@ def block(base: Path, project_id: int | None = None) -> str:
     left = len(rows) - len(lines)
     said = [f"({left} older {'note' if left == 1 else 'notes'} left out: no room. The tool note with op list shows them.)"] if left else []
     return "\n".join([HEAD, *lines, *said])
+
+
+def for_role(base: Path, role: str, project_id: int | None = None) -> str:
+    """The notes he gave to this role alone; they go along with its words (role_cards.extras)."""
+    try:
+        return "\n".join(f"- {n['text'].strip()}" for n in listing(base) if n["on"] and role in n["roles"] and n["project"] in (None, project_id))[:ROOM]
+    except OSError as exc:
+        logging.warning("notes: %s", exc)
+        return ""
 
 
 # ---------- the model's tool ----------

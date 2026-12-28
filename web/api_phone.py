@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import time
 
-from core.reach import desk, kept, may
+from core.reach import desk, kept, own
 
 _desk: list = []
 
@@ -57,15 +57,27 @@ def start(app) -> None:
         logging.getLogger("reach").exception("the ways to his phone")
 
 
+def _twice(base, d, id_: str, new: dict) -> None:
+    """One bot or mailbox in two connections: each would take the other's messages."""
+    for i in own.listed(base, d.ways):
+        if i != id_ and (new.get("token") and "".join(str(new["token"]).split()) == kept.secret(base, i, "token") or new.get("address") and str(new["address"]).strip().lower() == str(kept.conf(base, i).get("address") or "").lower()):
+            raise ValueError("Another connection has this one already.")
+
+
 def get(app, req):
     return {**of(app).view()}
 
 
 def post(app, req):
-    """{way, set: {field: text}}, {way, forget: field}, {way, on}, {way, pair: true}, {way, unpair: true}, {way, test: true}, {first: way}, {strangers: "forget"}."""
+    """{way, set: {field: text}}, {way, forget: field}, {way, on}, {way, pair: true}, {way, unpair: true}, {way, test: true}, {first: way}, {strangers: "forget"}, {note: true}, {add: kind}, {way, name}, {way, option: {id: value}} (for this one alone), {way, start: set}, {way, remove: true}."""
     b, d = req["body"], of(app)
     if b.get("strangers") == "forget":
         kept.state(app.base).update(strangers=[])
+    if "note" in b:
+        kept.config(app.base).update(note=b["note"] is True)
+    if "add" in b:
+        new = own.add(app.base, str(b["add"]))
+        return {**get(app, req), "added": new}
     if "first" in b:
         kept.config(app.base).update(first=b["first"] if b["first"] in d.ways else "")
     id_ = str(b.get("way") or "")
@@ -73,8 +85,22 @@ def post(app, req):
         return get(app, req)
     if id_ not in d.ways:
         raise ValueError("There is no such way.")
+    if b.get("remove") is True:
+        d.remove(id_)
+        return get(app, req)
+    if "name" in b:
+        own.named(app.base, id_, b["name"])
+        if id_ in d.lines:
+            d.lines[id_].way.title = own.name(app.base, id_, d.ways[id_])
+    if "start" in b:
+        own.start(app.base, id_, str(b["start"]))
+    if isinstance(b.get("option"), dict):
+        own.put(app.base, id_, b["option"])
+        if "phone.file_mb" in b["option"]:
+            d.sync(again=id_)
     keep, fields = kept.State(app.base, id_), {f["id"]: f for f in d.ways[id_].fields}
     if isinstance(b.get("set"), dict):
+        _twice(app.base, d, id_, b["set"])
         for name, text in b["set"].items():
             if name not in fields:
                 raise ValueError("There is no such box.")
@@ -98,7 +124,7 @@ def post(app, req):
             d.lines[id_].halt()
     if b.get("test") is True:
         if id_ not in d.lines or not keep("user"):
-            raise ValueError("Switch it on and pair your phone first.")
+            raise ValueError("Switch it on and pair it first.")
         try:
             d.lines[id_].way.say("This is a test from Symphony. It works. Write /help to see what you can do here.")
         except Exception as exc:

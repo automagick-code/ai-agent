@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 
-from core import act_rules, agent_web, appdb, box, flows, lessons, notes, options, permissions, planner, project_drop, projects, search_chain, send_rules, tool_words, turns
+from core import act_rules, agent_web, appdb, box, flows, lessons, notes, options, permissions, planner, project_drop, projects, role_texts, search_chain, send_rules, tool_words, turns
 
 SHAPE = {"type": "object", "additionalProperties": False, "required": ["notes"], "properties": {"notes": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["id", "say", "why"], "properties": {
     "id": {"type": "integer"}, "say": {"type": "string", "enum": ["keep", "look", "drop"]}, "why": {"type": "string"}}}}}}
@@ -120,10 +120,11 @@ def flow_use(app, req):
 
 
 def words(app, req):
-    """{name, text}: his own words for a tool."""
+    """{name, text}: his own words for a tool, or {name, lines: [{text, when, of}]} (core/tool_words.py)."""
     if "name" in req["body"]:
-        tool_words.put(app.base, str(req["body"]["name"]), req["body"].get("text"))
-    return {"words": tool_words.load(app.base)}
+        tool_words.put(app.base, str(req["body"]["name"]), req["body"]["lines"] if isinstance(req["body"].get("lines"), list) else req["body"].get("text"))
+    appdb.open_db(app.base)
+    return {"words": tool_words.lines(app.base), "projects": [{"id": p["id"], "name": p["name"]} for p in projects.listing()], "roles": role_texts.names(app.base)}
 
 
 def acts(app, req):

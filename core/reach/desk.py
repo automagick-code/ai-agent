@@ -5,7 +5,7 @@ import logging
 import threading
 
 from .. import awake, which_copy
-from . import kept, live, outbox, way
+from . import kept, live, outbox, own, way
 from .line import Line
 
 log = logging.getLogger("reach")
@@ -13,13 +13,20 @@ log = logging.getLogger("reach")
 
 class Desk:
     def __init__(self, app, run, ready) -> None:
-        self.app, self.run, self.ready, self.lines, self.ways = app, run, ready, {}, way.every()
+        self.app, self.run, self.ready, self.lines = app, run, ready, {}
         self._lock, self._pump, self._up = threading.RLock(), None, False
+
+    @property
+    def ways(self) -> dict:
+        return own.every(self.app.base)
 
     def make(self, id_: str):
         base = self.app.base
-        conf = {**kept.conf(base, id_), "most": int(kept.opt(base)("phone.file_mb")) * 1_000_000}
-        return self.ways[id_](base, conf, lambda field: kept.secret(base, id_, field), kept.State(base, id_))
+        conf = {**kept.conf(base, id_), "most": int(kept.opt(base, id_)("phone.file_mb")) * 1_000_000}
+        cls = self.ways[id_]
+        w = cls(base, conf, lambda field: kept.secret(base, id_, field), kept.State(base, id_))
+        w.id, w.title = id_, own.name(base, id_, cls)      # there can be two of a kind
+        return w
 
     def sync(self, again: str = "") -> None:
         """Brings what runs in line with what he has switched on. again: this way starts anew, its fields have changed."""
@@ -47,14 +54,13 @@ class Desk:
         wait = threading.Event()
         while not wait.wait(every):
             try:
-                opt = kept.opt(self.app.base)
-                up = bool(self.lines) and opt("phone.awake") is True
+                up = any(kept.opt(self.app.base, i)("phone.awake") is True for i in list(self.lines))
                 if up != self._up:                    # the PC stays awake while a way is on, if he wants that
                     self._up = up
                     awake.begin() if up else awake.end()
                 ready = {i: x.way for i, x in list(self.lines.items()) if x.connected and x.keep("user")}
                 if ready:
-                    outbox.pump(self.app.base, ready, opt)
+                    outbox.pump(self.app.base, ready)
             except Exception:
                 log.exception("the outbox")
 
@@ -66,13 +72,22 @@ class Desk:
         kept.configure(self.app.base, id_, on=on)
         self.sync()
 
+    def remove(self, id_: str) -> None:
+        with self._lock:
+            cls = self.ways[id_]
+            if line := self.lines.pop(id_, None):
+                line.close()
+            own.remove(self.app.base, id_, cls)
+        self.sync()
+
     def view(self) -> dict:
         base, out = self.app.base, []
-        for id_, cls in self.ways.items():
+        for id_, cls in own.listed(base, self.ways).items():
             conf, keep, line = kept.conf(base, id_), kept.State(base, id_), self.lines.get(id_)
             code = keep.code()
-            out.append({"id": id_, "title": cls.title, "about": cls.about, "steps": list(cls.steps), "open": cls.open, "pairing": cls.pairing, "on": line is not None,
+            out.append({"id": id_, "kind": cls.id, "title": own.name(base, id_, cls), "about": cls.about, "steps": list(cls.steps), "open": cls.open, "pairing": cls.pairing, "on": line is not None,
                         "state": line.state if line else "", "bad": bool(line and line.bad), "connected": bool(line and line.connected), "paired": str(keep("name") or keep("user") or "") if keep("user") else "",
                         "code": code["code"] if code else "", "ends": code["ends"] if code else 0,
-                        "fields": [{**f, "secret": bool(f.get("secret")), "set": kept.there(base, id_, f["id"])} if f.get("secret") else {**f, "secret": False, "value": str(conf.get(f["id"]) or "")} for f in cls.fields]})
-        return {"ways": out, "workshop": which_copy.workshop(base), "first": kept.config(base).load()["first"], "strangers": kept.state(base).load()["strangers"][:20], "waiting": outbox.waiting(base)}
+                        "fields": [{**f, "secret": bool(f.get("secret")), "set": kept.there(base, id_, f["id"])} if f.get("secret") else {**f, "secret": False, "value": str(conf.get(f["id"]) or "")} for f in cls.fields], **own.view(base, id_, cls.id)})
+        return {"ways": out, "workshop": which_copy.workshop(base), "first": outbox.usual(base), "note": kept.config(base).load()["note"] is True, "kinds": [{"id": k, "title": c.title, "about": c.about} for k, c in way.every().items()],
+                "starts": [{"id": k, "title": t, "help": x} for k, (t, x, _v) in own.START.items()], "strangers": kept.state(base).load()["strangers"][:20], "waiting": outbox.waiting(base)}

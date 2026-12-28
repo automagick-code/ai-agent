@@ -1,4 +1,4 @@
-"""What the security bot decided (core/guard.py), with the reason: he sees it on the tab Permissions. Kept in config/guard.json, the newest 200."""
+"""What the security bot decided (core/guard.py), with the reason: he sees it on the page Permissions. Kept in config/guard.json, the newest 200."""
 from __future__ import annotations
 
 import json

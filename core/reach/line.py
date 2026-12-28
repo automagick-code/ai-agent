@@ -25,7 +25,7 @@ class Line(Reply):
         self.threads = [threading.Thread(target=f, daemon=True, name=f"reach-{way.id}") for f in (self._listen, self._work)]
 
     def opt(self):
-        return kept.opt(self.app.base)
+        return kept.opt(self.app.base, self.way.id)
 
     def start(self) -> None:
         for t in self.threads:

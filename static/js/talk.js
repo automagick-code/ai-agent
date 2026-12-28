@@ -6,6 +6,7 @@ import { row } from "./opts.js";
 import { encode } from "./wav.js";
 import { Pieces, open } from "./listen.js";
 import * as aloud from "./aloud.js";
+import * as teach from "./teach.js";
 
 let end = null, state = "off", line = Promise.resolve(), waiting = 0, last = "", host = null, wake = "hey agent", idle = 0, beat = null, talks = false, told = 0, set = { turn: 0, far: 2, awake: 10 };
 let place = "agent", pause = 1.1, beats = 0;
@@ -117,6 +118,7 @@ export async function use(r, asleep, during, before) {
   if (to) { setPlace(to); if (!on()) return void start(); if (r.do === to || !r.box.trim()) return; }
   const step = { slower: ["rate", -.2], faster: ["rate", .2], louder: ["volume", .2], softer: ["volume", -.2] }[r.do];
   if (step) { aloud.change({ [step[0]]: aloud.settings()[step[0]] + step[1] }); return void aloud.read("Like this?"); }
+  if (r.do === "teach" || r.do === "taught") return void teach.said(r.do, r.name, host.tell);
   if (r.do === "send") { if (host.box().trim()) { last = ""; host.send(); } }
   else if (r.do === "sleep") { aloud.stop(); if (on()) { go("asleep"); tone(false); } }
   else if (r.do === "quiet") aloud.stop();

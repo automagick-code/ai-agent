@@ -66,7 +66,8 @@ def newest(get=builds._get) -> dict:
             sha = str(a.get("digest") or "").removeprefix("sha256:")
             if not sha:
                 raise ValueError(f"GitHub lists no fingerprint for {a['name']}, so it can not be checked. Nothing was downloaded.")
-            return {"tag": tag, "page": r.get("html_url") or "", "files": [{"name": a["name"], "url": a["browser_download_url"], "size": int(a.get("size") or 0), "sha256": sha}]}
+            at = str(r.get("published_at") or "")
+            return {"tag": tag, "at": at, "date": at[:10], "page": r.get("html_url") or "", "files": [{"name": a["name"], "url": a["browser_download_url"], "size": int(a.get("size") or 0), "sha256": sha}]}
     raise ValueError("None of the last releases has the file for Windows.")
 
 
@@ -91,9 +92,18 @@ def install(base, tell=lambda t: None, stop=lambda: False, get=builds._get) -> s
         tell("Trying it")
         if "ffmpeg version" not in go([str(exe), "-version"], seconds=60)[0]:
             raise builds.Faulty("The ffmpeg that was downloaded does not start.")
-        (work / "program" / "from.json").write_text(json.dumps({"tag": release["tag"], "page": release["page"]}), encoding="utf-8")
-        shutil.rmtree(top / "program", ignore_errors=True)
-        os.replace(work / "program", top / "program")
+        (work / "program" / "from.json").write_text(json.dumps({"tag": release["tag"], "at": release["at"], "page": release["page"]}), encoding="utf-8")
+        if (top / "program").exists():                # moved aside as a whole: while it is at work that fails, and the old one stays complete
+            try:
+                os.replace(top / "program", work / "old")
+            except OSError as exc:
+                raise ValueError("ffmpeg is at work right now. Try again when it is done.") from exc
+        try:
+            os.replace(work / "program", top / "program")
+        except OSError:
+            if (work / "old").exists():
+                os.replace(work / "old", top / "program")
+            raise
         return release["tag"]
     finally:
         shutil.rmtree(work, ignore_errors=True)

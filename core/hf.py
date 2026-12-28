@@ -15,6 +15,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from .file_labels import labels, repo_name
 from .scanner import parse_name, is_helper
 
 BASE = "https://huggingface.co"
@@ -51,11 +52,32 @@ def search(text: str) -> list[dict]:
         return [{"repo": m["id"], "downloads": m.get("downloads", 0)} for m in json.load(r)]
 
 
+def _named(sets: dict[tuple, list], repo: str) -> list[tuple[str, list]]:
+    """[(label, files)], no label twice: a download is asked for by it."""
+    by: dict[str, list] = {}
+    for key in sets:
+        by.setdefault(key[0], []).append(key)
+    bases, out, seen = [repo_name(repo), *(k[1] for k in sets if k[0] != "unknown")], [], set()
+    for quant, keys in by.items():
+        if quant == "unknown":
+            names = [name or k[1] for name, k in zip(labels([k[1] for k in keys], bases), keys)]
+        elif len(keys) > 1:                           # the same size of two different files
+            parts = labels([k[1] for k in keys], []) if len({k[1] for k in keys}) == len(keys) else [k[3].removesuffix(".gguf") for k in keys]
+            names = [f"{quant} {part}" for part in parts]
+        else:
+            names = [quant]
+        for name, key in zip(names, keys):
+            label = name if name not in seen else f"{name} {key[3]}"
+            seen.add(label)
+            out.append((label, sets[key]))
+    return out
+
+
 def repo_info(repo: str) -> dict:
     """{repo, sha, quants: [{quant, files: [{name, size}], size}], mmproj: {name, size} | None}."""
     with _open(f"{BASE}/api/models/{_check(repo)}?blobs=true") as r:
         data = json.load(r)
-    quants: dict[str, list] = {}
+    sets: dict[tuple, list] = {}                      # one entry for each file; only the parts of a split model stay together
     projectors, helpers = [], []
     for item in data.get("siblings", []):
         name, size = item.get("rfilename", ""), item.get("size") or 0
@@ -68,10 +90,11 @@ def repo_info(repo: str) -> dict:
             helpers.append({"quant": "draft helper: " + leaf[:-5], "files": [{"name": name, "size": size}], "size": size,
                             "helper": True})
         else:
-            quants.setdefault(parse_name(leaf)[1], []).append({"name": name, "size": size})
+            base, quant, _n, total = parse_name(leaf)
+            sets.setdefault((quant, base, total, name.rpartition("/")[0] if total else name), []).append({"name": name, "size": size})
     projectors.sort(key=lambda p: (0 if re.search(r"(?<!B)F16", p["name"], re.I) else 1, p["name"]))
     rows = [{"quant": q, "files": sorted(f, key=lambda x: x["name"]), "size": sum(x["size"] for x in f)}
-            for q, f in quants.items()]
+            for q, f in _named(sets, repo)]
     facts = {"downloads": data.get("downloads") or 0, "likes": data.get("likes") or 0, "changed": str(data.get("lastModified") or "")[:10], "license": next((t[8:] for t in data.get("tags") or [] if t.startswith("license:")), ""),
              "kind": str(data.get("pipeline_tag") or "").replace("-", " "), "arch": str((data.get("gguf") or {}).get("architecture") or ""), "context": (data.get("gguf") or {}).get("context_length") or 0, "params": (data.get("gguf") or {}).get("total") or 0}
     return {"repo": repo, "facts": facts, "sha": data.get("sha") or "main", "quants": sorted(rows, key=lambda x: x["size"]) + sorted(helpers, key=lambda x: x["size"]),
@@ -91,7 +114,7 @@ def card(repo: str, cache: Path, fresh: bool = False) -> dict:
     except (OSError, ValueError):
         kept = None
     if kept and not fresh:
-        return {**kept, "old": time.time() - kept["at"] > 86400 or not kept["text"]}
+        return {**kept, "old": time.time() - kept["at"] > 86400 or not kept["text"] or any(q["quant"] == "unknown" for q in kept["quants"])}
     info = repo_info(repo)
     try:
         text = readme(repo)

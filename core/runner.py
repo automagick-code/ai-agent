@@ -55,6 +55,7 @@ class Runner:
         self.said, self.tool_asked = said or (lambda: []), False
         self.base, self.access, self.changes, self.opt = base, access, changes, access.opt
         self.project, self.folder = project or (lambda: None), folder or (lambda: "")
+        changes.opt = access.opt                      # its copies follow his switches
         self.number, self.state, self.notes = calls, "", []
         cards.open_db(base)
         self.checker = None                       # set by api_agent: the project's tests
@@ -285,7 +286,7 @@ class Runner:
         if op == "list":
             lines = [(f"{r['id']} checkpoint \"{r['name']}\"" if r["name"] else r["id"]) + f", {_ago(time.time() - (r['time'] or 0))} ago"
                      + (f", {r['what']}" if r["what"] else "") + ": " + (", ".join(short(f) for f in r["files"][:10]) or "no files") for r in rows[:20]]
-            return "Newest first. op back takes back the top one.\n" + "\n".join(lines) if lines else "Nothing has been changed in this chat."
+            return "Newest first. op back takes back the top one.\n" + "\n".join(lines) if lines else "Nothing that can be taken back was changed in this chat." + self._no_copies()
         if op != "back":
             raise ValueError("op is list, checkpoint or back.")
         wanted, only = str(args.get("name") or args.get("id") or "").strip(), ""
@@ -304,7 +305,7 @@ class Runner:
         else:
             last = next((r for r in rows if r["files"]), None)
             if not last:
-                raise ValueError("There is nothing left to take back in this chat.")
+                raise ValueError("There is nothing left to take back in this chat." + self._no_copies())
             ids, said = [last["id"]], "the last step" + (f" ({last['what']})" if last["what"] else "")
         out = undo.switch(self.base, chat, "-".join(reversed(ids)), True, tell=False, only=only)
         self.changes.checkpoint()
@@ -314,6 +315,10 @@ class Runner:
             raise ValueError(f"Could not take back {said}: " + ("; ".join(out["left"]) or "its files are already like that") + ".")
         return (f"Took back {said}. " + "; ".join(now[:20]) + "." + (" Left alone: " + "; ".join(out["left"]) + "." if out["left"] else "")
                 + " op back again goes one more step back.")
+
+    def _no_copies(self) -> str:
+        off = [what for id_, what in (("keep.change", "changed files"), ("keep.gone", "deleted files"), ("keep.watch", "commands")) if self.opt(id_) is False]
+        return f" (The user has switched undo off for {', '.join(off)}.)" if off else ""
 
     # ---------- after ----------
     def after(self, name: str, args: dict, ok: bool, result: str, fault: bool) -> str:

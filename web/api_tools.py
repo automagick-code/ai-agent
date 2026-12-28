@@ -148,6 +148,9 @@ def trash_get(app, req):
 
 
 def trash_post(app, req):
+    if req["body"].get("empty") is True:
+        gone = trash.empty(app.base)
+        return dict(trash_get(app, req), said=f"{gone} deleted for good.")
     said = trash.back(app.base, str(req["body"].get("at", "")))
     return dict(trash_get(app, req), said=f"Back at {said}")
 

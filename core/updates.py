@@ -1,5 +1,5 @@
 """Updates (his design, 12-26): each part has one switch, "update by itself". Once a day the newest version is fetched beside the old one while everything goes on; its --help is compared with his settings; the next start of the app uses it (core/updates_switch.py).
-Parts: llama.cpp (official or Unsloth's, each only when it is in use) and whisper.cpp. Python, the models and the app itself are only shown. Kept in config/updates.json, which the model's tools can not write."""
+Parts: llama.cpp (official or Unsloth's, each only when it is in use) and whisper.cpp; and ffmpeg when the app got it itself: nothing runs with it all the time, so a new one is used at once. Python, the models and the app itself are only shown. Kept in config/updates.json, which the model's tools can not write."""
 from __future__ import annotations
 
 import json
@@ -12,8 +12,9 @@ from pathlib import Path
 
 from . import engine, llama_builds, updates_flags, voice
 from .store import JsonStore
+from .video import ffmpeg, jobs as video_jobs
 
-NAMES = {"official": "llama.cpp (official)", "unsloth": "llama.cpp (Unsloth)", "whisper": "whisper.cpp (the microphone)"}
+NAMES = {"official": "llama.cpp (official)", "unsloth": "llama.cpp (Unsloth)", "whisper": "whisper.cpp (the microphone)", "ffmpeg": "ffmpeg (videos)"}
 EMPTY = {"alone": {}, "first": 0, "looked": 0, "found": {}, "error": {}, "later": {}, "bad": {}, "ready": {}, "back": {}, "watch": None, "ours": [], "news": [], "last": 0}
 HEARS = ("-m", "-f", "-nt", "-np", "-l", "-t")        # what core/voice.py starts whisper-cli with
 
@@ -34,8 +35,14 @@ def number(tag: str) -> int:
     return int(hit[1]) if hit else -1
 
 
+def _dots(tag: str) -> list[int]:
+    return [int(x) for x in re.findall(r"\d+", str(tag))]
+
+
 def newer(new: dict, now: dict) -> bool:
     """Never an older one: first the number, then (Unsloth gives several the same number) when it came out."""
+    if now.get("id") == "ffmpeg":                     # 8.0.1
+        return _dots(new["tag"]) > _dots(now["tag"])
     a, b = number(new["tag"]), number(now["tag"])
     if new["tag"] == now["tag"] or a < 0:
         return False
@@ -68,6 +75,8 @@ def parts(app) -> list[dict]:
         except (OSError, ValueError):
             kept = {}
         out.append({"id": "whisper", "name": NAMES["whisper"], "tag": str(kept.get("tag") or "unknown"), "at": str(kept.get("at") or ""), "exe": str(exe), "folder": str(voice.folder(app.base)), "files": [], "used": True})
+    if (film := ffmpeg.status(app.base))["own"]:
+        out.append({"id": "ffmpeg", "name": NAMES["ffmpeg"], "tag": film["tag"] or "unknown", "at": "", "exe": film["path"], "folder": str(ffmpeg.home(app.base)), "files": [], "used": True})
     return out
 
 
@@ -109,7 +118,7 @@ def look(app) -> None:
     found, wrong = {}, {}
     for p in parts(app):
         try:
-            found[p["id"]] = voice.newest(llama_builds._get) if p["id"] == "whisper" else llama_builds.newest(p["id"], None, p)
+            found[p["id"]] = {"whisper": voice, "ffmpeg": ffmpeg}[p["id"]].newest(llama_builds._get) if p["id"] in ("whisper", "ffmpeg") else llama_builds.newest(p["id"], None, p)
         except (ValueError, OSError, KeyError, TypeError) as exc:
             wrong[p["id"]] = str(exc)[:300]
     store(app).change(lambda d: {"found": {**d["found"], **found}, "error": wrong, "looked": time.time()})
@@ -142,6 +151,12 @@ def fetch(app, id_: str, tell=lambda t: None) -> bool:
         return False
     tag, name = new["tag"], p["name"]
     try:
+        if id_ == "ffmpeg":
+            if video_jobs.busy():
+                raise ValueError("a video is being worked on right now")
+            tag = ffmpeg.install(app.base, lambda t: tell(f"{name}: {t}"), get=llama_builds._get)
+            say(app, f"{name} was updated from {p['tag']} to {tag}.", part=id_)
+            return True
         got = _get(app, p, new, lambda t: tell(f"{name} {tag}: {t}"))
         why = _wrong(app, p, got["exe"])
         if why:

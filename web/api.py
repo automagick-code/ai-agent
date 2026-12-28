@@ -455,6 +455,8 @@ ROUTES.update(api_phone.ROUTES)
 from . import api_video  # noqa: E402
 ROUTES.update(api_video.ROUTES)
 ROUTES.update(api_updates.ROUTES)
+from . import api_teach  # noqa: E402
+ROUTES.update(api_teach.ROUTES)
 from . import api_backup, api_day  # noqa: E402
 ROUTES.update(api_backup.ROUTES)
 ROUTES.update(api_day.ROUTES)

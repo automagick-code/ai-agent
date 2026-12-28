@@ -18,7 +18,7 @@ const mine = () => (layout.pages[page] ||= { order: [], own: [], rows: {} });
 export async function start(settings, menu) {
   redrawMenu = menu;
   const kept = (await settings).settings.layout;
-  if (kept && typeof kept === "object") Object.assign(layout, { pages: kept.pages || {}, menu: Array.isArray(kept.menu) ? kept.menu : [] });
+  if (kept && typeof kept === "object") Object.assign(layout, { pages: kept.pages || {}, menu: Array.isArray(kept.menu) ? kept.menu.map((g) => ({ ...g, pages: (g.pages || []).map((n) => (n === "What it may do" ? "Permissions" : n)) })) : [] });      // its name until 0.20
   redrawMenu();
   apply();
 }

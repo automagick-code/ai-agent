@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import secrets
 import threading
+import time
 
 from . import live
 
@@ -19,7 +20,7 @@ def wait(info: dict):
             return True
         info = dict(info, detail=f"{info.get('detail') or ''}\n\nWhy you are asked: {why}".strip())
     key = secrets.token_hex(8)
-    entry = _pending[key] = [threading.Event(), False]
+    entry = _pending[key] = [threading.Event(), False, {"summary": str(info.get("summary") or ""), "detail": str(info.get("detail") or ""), "at": time.time(), "chat": ""}]
     try:
         yield dict({k: v for k, v in info.items() if not callable(v) and k != "wait"}, type="approve", id=key)
         for _ in range(int(info.get("wait") or WAIT_SECONDS)):
@@ -29,6 +30,17 @@ def wait(info: dict):
         return None                       # nobody answered
     finally:
         _pending.pop(key, None)
+
+
+def belongs(key: str, chat: str) -> None:
+    """The chat a question came from (core/turns.py tells)."""
+    if entry := _pending.get(key):
+        entry[2]["chat"] = chat
+
+
+def waiting() -> list[dict]:
+    """Every question that waits for a click now, the oldest first."""
+    return [{"id": key, **entry[2]} for key, entry in list(_pending.items()) if not entry[0].is_set()]
 
 
 def answer(key: str, allowed: bool) -> None:

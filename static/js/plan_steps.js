@@ -40,8 +40,8 @@ export function list(plan, hands) {
     const below = all(i), shut = below.length > 0 && folded(hands.chat(), i.id), now = i.now || shut && below.some((k) => k.now);      // folded: the row shows that the work is in it
     const { go, why } = goes(plan, i), color = go === null ? "" : go ? " goes" : " stops", no = number(plan, i) || i.number;
     const look = now ? "now" : { done: "done", "not needed": "dropped", "not done": "half", open: "path" }[i.stands] || "wait";
-    const about = [i.text || i.what, why, i.done_when && `Complete when: ${i.done_when}`, i.pending, i.result && `Result: ${i.result}`].filter(Boolean).join("\n");
-    const mark = now ? (plan.held ? "‖" : "▶") : i.hold && LEFT.includes(i.stands) ? "‖" : MARK[i.stands];
+    const asks = i.now && hands.asks?.(), about = [i.text || i.what, asks && "It waits for your answer.", why, i.done_when && `Complete when: ${i.done_when}`, i.pending, i.result && `Result: ${i.result}`].filter(Boolean).join("\n");
+    const mark = now ? (plan.held || asks ? "‖" : "▶") : i.hold && LEFT.includes(i.stands) ? "‖" : MARK[i.stands];
     const tree = below.length ? h("button", { type: "button", class: "plan-fold", "data-k": "f" + i.id, "aria-expanded": String(!shut), title: shut ? `Show the ${below.length} under it` : "Fold what is under it", "aria-label": `What is under step ${no}`,
       onclick: () => { fold(hands.chat(), i.id, !shut); hands.again(); } }, shut ? `▸${below.length}` : "▾") : "";
     const sign = h("span", { class: "plan-mark", "aria-hidden": "true" }, mark), flips = !now && switches(plan, i);

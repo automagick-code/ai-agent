@@ -5,7 +5,7 @@ import logging
 import threading
 import time
 
-from core import appdb, chatstore, guard, permissions, plan_view, project_jobs, projects, timers, waits
+from core import appdb, chatstore, guard, permissions, plan_view, project_jobs, projects, timers, waiting, waits
 
 log = logging.getLogger("web")
 _seen = [0.0]                                         # when a page asked for news last: then the page sends "go on" itself
@@ -21,6 +21,11 @@ def folder_of(app, chat: str) -> str:
 def targets(app, req):
     appdb.open_db(app.base)
     return {"jobs": waits.targets(app.base, permissions.Access(app).trial)}
+
+
+def mine(app, req):
+    """Everything that waits for him, from all chats (static/js/waiting.js)."""
+    return {"waiting": waiting.rows(app.base)}
 
 
 def post(app, req):
@@ -75,4 +80,4 @@ def start(app) -> None:
     threading.Thread(target=loop, daemon=True).start()
 
 
-ROUTES = {("GET", "/api/waits"): targets, ("POST", "/api/waits"): post}
+ROUTES = {("GET", "/api/waits"): targets, ("GET", "/api/waits/mine"): mine, ("POST", "/api/waits"): post}

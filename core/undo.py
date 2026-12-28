@@ -47,6 +47,7 @@ class Changes:
     def __init__(self, base: Path, chat_id: str) -> None:
         self.base, self.chat_id, self.parts = base, chat_id, []
         self.missed: list[str] = []       # changed, but could not be copied
+        self.opt = lambda _id: True       # his switches "Undo for changed files" and "Undo for deleted files"; the Runner puts the real ones here
         self._start()
 
     def _start(self, name: str = "") -> None:
@@ -87,6 +88,9 @@ class Changes:
     @contextlib.contextmanager
     def watch(self, path: Path):
         """Around one change: copy the file before it, note what it became after it."""
+        if self.opt("keep.change") is False:
+            yield
+            return
         known = self._find(path)
         copy, before = None, ""
         if not known:
@@ -112,6 +116,8 @@ class Changes:
 
     # what a command did (see watch.py); these return False when it cannot be undone
     def created(self, path: Path) -> bool:
+        if self.opt("keep.change") is False:
+            return False
         known = self._find(path)
         if known:
             known["after"] = _mark(path)
@@ -120,6 +126,8 @@ class Changes:
         return True
 
     def replaced(self, path: Path, copy: Path) -> bool:
+        if self.opt("keep.change") is False:
+            return False
         known = self._find(path)
         if not known:
             name = f"{len(self.files)}-c.before"
@@ -136,6 +144,8 @@ class Changes:
 
     def deleted(self, path: Path, copy: Path | None = None, at: Path | None = None) -> bool:
         """copy: a copy that goes to the trash now. at: where the deleted thing already is."""
+        if self.opt("keep.gone") is False:
+            return False
         known = self._find(path)
         try:
             at = at or trash.put(self.base, path, copy)

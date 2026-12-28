@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 
 from pathlib import Path
 
@@ -240,6 +241,9 @@ def run(access: Access, name: str, args: dict) -> str:
             path = access.writable(args["path"])
             _there(access, path)
             access.last_trash = None
+            if access.opt("keep.gone") is False:       # his switch "Undo for deleted files" is off
+                shutil.rmtree(path) if path.is_dir() and not path.is_symlink() else path.unlink()
+                return f"Deleted {path} for good. No copy is kept, because the user switched undo for deleted files off."
             if access.opt("keep.delete") == "bin":
                 return f"{path} {recycle.recycle(path)}."
             access.last_trash = trash.put(access.base, path)

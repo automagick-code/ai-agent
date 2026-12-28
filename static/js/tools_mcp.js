@@ -2,6 +2,8 @@
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
 import { openCard, addForm } from "./tools_card.js";
+import { head, info } from "./opts.js";
+import { textsOf } from "./tool_texts.js";
 
 let st = null, timer = null, busy = false;
 const open = new Set(), draft = { text: "", name: "" };
@@ -23,8 +25,7 @@ export function mcpTab(redraw, tell, pills) {
   const tools = { redraw, tell, pills, send, refresh: () => get(redraw, tell) };
   return [
     h("h1", {}, "Add a server"),
-    addCard(tools), st.servers.length ? h("h1", {}, "Your servers") : "", ...st.servers.map((s) => serverCard(s, tools)),
-    st.servers.length ? h("p", { class: "muted small" }, "Kept in " + st.file + ". That file can hold your keys, so do not share it.") : ""];
+    addCard(tools), st.servers.length ? head("Your servers", "", "Kept in " + st.file + ". That file can hold your keys, so do not share it.") : "", ...st.servers.map((s) => serverCard(s, tools))];
 }
 
 async function get(redraw, tell) {
@@ -73,9 +74,8 @@ function serverCard(s, tools) {
     [["on", "On"], ["ask", "Ask"], ["off", "Off"]].map(([v, label]) => h("option", { value: v }, label)));
   all.onchange = () => all.value && tools.send("/api/mcp/tool", { op: "all", name: s.name, value: all.value });
   return h("div", { class: "perm-card mcp-server" },
-    h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, s.name), h("span", { class: "small mcp-state " + (COLOR[s.state] || "") }, "  " + (s.on ? s.words : "switched off")),
-      h("div", { class: "muted small" }, (s.web ? "Web address: " : "Runs: "), h("code", {}, s.shown)),
-      s.state === "running" ? h("div", { class: "muted small" }, [s.about, `${s.tools.length} tools`, s.tokens ? `takes about ${s.tokens} tokens of the model's memory in every chat` : "takes no memory of the model", "MCP " + s.version].filter(Boolean).join(" · ")) : ""),
+    h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, s.name), s.state === "running" ? info([s.about, `${s.tools.length} tools`, s.tokens ? `takes about ${s.tokens} tokens of the model's memory in every chat` : "takes no memory of the model", "MCP " + s.version].filter(Boolean).join(" · ")) : "", h("span", { class: "small mcp-state " + (COLOR[s.state] || "") }, "  " + (s.on ? s.words : "switched off")),
+      h("div", { class: "muted small" }, (s.web ? "Web address: " : "Runs: "), h("code", {}, s.shown))),
     tools.pills([["on", "On"], ["off", "Off"]], s.on ? "on" : "off", act)),
     ...s.warnings.map((w) => h("p", { class: "warn small" }, w)),
     s.error ? h("p", { class: "warn small mcp-error" }, s.error) : "",
@@ -99,10 +99,9 @@ function toolRow(t, { send, tell, pills, refresh }) {
   seconds.value = t.seconds;
   seconds.onchange = () => send("/api/mcp/tool", { op: "seconds", name: t.name, value: seconds.value });
   const set = async (v) => { try { await api("/api/tools", { set: { ["tool." + t.name]: v } }); await refresh(); } catch (e) { tell(e.message, true); } };
-  const inputs = Object.entries(t.inputs);
-  return h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, t.tool), h("span", { class: "muted small" }, t.calls ? `  works ${t.works}% of the last ${t.calls}` : ""),
-    h("div", { class: "muted small clamp", title: t.text }, t.about),
-    t.claims.length ? h("div", { class: "muted small" }, `The server claims: ${t.claims.join(", ")}. The app does not check that.`) : "",
+  const inputs = Object.entries(t.inputs), [line, rest] = textsOf({ about: t.about || "" });
+  const behind = [t.text && t.text !== line ? t.text : rest, t.calls ? `It worked in ${t.works}% of the last ${t.calls} uses.` : "", t.claims.length ? `The server claims: ${t.claims.join(", ")}. The app does not check that.` : ""].filter(Boolean).join(" ");
+  return h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, t.tool), behind ? info(behind) : "", h("div", { class: "muted small" }, line),
     t.check === "changed" ? h("div", { class: "warn small" }, h("b", {}, "Changed, and off until you accept it."), ...t.difference.map((d) => h("pre", {}, d)),
       h("button", { type: "button", class: "btn small", onclick: () => send("/api/mcp/tool", { op: "accept", name: t.name }) }, "Accept the change")) : "",
     t.check === "gone" ? h("div", { class: "muted small" }, "The server has this tool no more. It is not offered.") : "",

@@ -21,7 +21,7 @@ export async function leaves(id, title, stop) {
     const what = d.goes === "all" ? [h("p", {}, `Its folder goes too: ${d.folder}`),
       h("p", {}, d.files ? `${files(d.files)}, ${d.helpers} of them helper files.` : "It is empty."),
       d.results.length ? h("p", {}, h("b", {}, "Files made for you: "), few(d.results)) : "",
-      h("p", { class: "muted small" }, `It lies in the app's trash for ${d.days} days (Tools, tab Trash). There you can put it back.`)]
+      h("p", { class: "muted small" }, `It lies in the app's trash for ${d.days} days (General, Storage). There you can put it back.`)]
       : d.goes === "helpers" ? [h("p", {}, `${files(d.helpers)} the model made for itself go to the app's trash for ${d.days} days.`), h("p", {}, `The rest of the folder stays, because ${d.why}.`), h("p", { class: "muted small" }, d.folder)]
         : [h("p", {}, `Its folder stays, because ${d.why}.`), h("p", { class: "muted small" }, d.folder)];
     const button = (text, act, main) => h("button", { type: "button", class: "btn small" + (main ? " primary" : ""), onclick: act }, text);

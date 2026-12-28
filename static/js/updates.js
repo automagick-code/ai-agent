@@ -2,7 +2,7 @@
 import { api, h } from "./api.js";
 import { restart } from "./restart.js";
 
-let film = null;                                       // ffmpeg, for videos: got and removed here (his word 12-27)
+let film = null;                                       // ffmpeg, for videos: got here; once the app has it, it is a part like the others (core/updates.py)
 let box = null, st = null, tell = "", timer = null, wanted = "", all = false;      // wanted: the version he pressed Install for; when it is here the app restarts by itself
 
 const button = (text, onclick, more = "") => h("button", { type: "button", class: `btn small ${more}`, onclick }, text);
@@ -15,7 +15,7 @@ async function refresh() {
   clearTimeout(timer);
   if (!box) return;
   try { st = await api("/api/updates"); film = (await api("/api/video").catch(() => null))?.ffmpeg || film; } catch (e) { tell = e.message; }
-  if (all && st && !st.text) { all = false; if (st.own.ready || st.parts.some((p) => p.ready)) { tell = ""; draw(); await restart("Putting in the updates"); } else tell = st.own.said || "Nothing could be fetched."; }
+  if (all && st && !st.text) { all = false; if (st.own.ready || st.parts.some((p) => p.ready)) { tell = ""; draw(); await restart("Putting in the updates"); } else tell = st.own.said || (st.parts.some((p) => p.open) ? "Nothing could be fetched." : ""); }
   if (wanted && st?.own.ready === wanted) { const v = wanted; wanted = ""; tell = ""; draw(); await restart(`Putting in version ${v}`); } else if (wanted && !st?.text) { wanted = ""; tell = st?.own.said || "It could not be fetched."; }
   draw();
   if (box) timer = setTimeout(refresh, st?.text || film?.running ? 700 : 10000);
@@ -59,7 +59,7 @@ function draw() {
     wanted ? h("div", { class: "small", role: "status" }, `Downloading ${wanted}: ${own.loaded} MB. Then Symphony restarts by itself, which takes about half a minute.`, h("div", { class: "bar moving" }, h("div", {}))) : own.said ? h("div", { class: "muted small" }, own.said) : ""];
   box.replaceChildren(h("div", { class: "perm-card" },
     h("div", { class: "row update-top" }, button("Look for new versions", look), h("span", { class: "muted small grow" }, st.text || tell || when), open_ > 1 && !st.text && !wanted && !all ? button(`Install all ${open_}`, () => { all = true; send({ all: true })(); }, "primary") : "", h("span", { class: "muted small" }, "Auto-update")),
-    ...mine, ...st.parts.map((p) => line(p.name, p.now, stands(p), [p.back ? button(`Go back to ${p.back}`, send({ back: p.id })) : "", p.open && !st.text ? button("Install", send({ get: p.id }), "primary") : ""], alone(p.alone, (on) => ({ alone: { id: p.id, on } }), p.name))),
-    film ? line("ffmpeg (videos)", film.tag || "", film.running ? film.text : film.error || (film.ready ? (film.own ? "Here, in runtime\\ffmpeg." : "It was on this PC already, that one is used.") : "Not here. Measures, cuts and joins videos. Free (GPLv3), about 110 MB, from github.com/GyanD/codexffmpeg."), [film.running ? button("Stop", movie("stop")) : film.ready ? (film.own ? button("Get the newest", movie("get")) : "") : button("Get ffmpeg", movie("get"), "primary"), film.own && !film.running ? button("Remove", movie("remove")) : ""], "") : "",
+    ...mine, ...st.parts.map((p) => line(p.name, p.now, stands(p), [p.id === "ffmpeg" && !st.text ? button("Remove", movie("remove")) : "", p.back ? button(`Go back to ${p.back}`, send({ back: p.id })) : "", p.open && !st.text ? button("Install", send({ get: p.id }), "primary") : ""], alone(p.alone, (on) => ({ alone: { id: p.id, on } }), p.name))),
+    film && !st.parts.some((p) => p.id === "ffmpeg") ? line("ffmpeg (videos)", film.tag || "", film.running ? film.text : film.error || (film.ready ? "It was on this PC already, that one is used" : `Not here. Measures, cuts and joins videos. Free (GPLv3), about ${film.mb} MB, from ${film.from}`), film.running ? button("Stop", movie("stop")) : film.ready ? "" : button("Get ffmpeg", movie("get")), "") : "",
     ...st.news.filter((n) => !/^Symphony \S+ is out/.test(n.text)).map((n) => h("div", { class: "row small" }, h("span", { class: "grow" }, n.text), button("OK", send({ seen: n.id }))))));
 }

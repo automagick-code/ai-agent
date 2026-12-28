@@ -14,15 +14,20 @@ LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"           # none that look alike
 
 
 def config(base) -> JsonStore:
-    return JsonStore(Path(base) / "config" / "reach.json", {"ways": {}, "first": ""})
+    return JsonStore(Path(base) / "config" / "reach.json", {"ways": {}, "first": "", "note": False})
 
 
 def state(base) -> JsonStore:
     return JsonStore(home.kept(base) / "phone.json", {"ways": {}, "outbox": [], "strangers": []})
 
 
-def opt(base) -> options.Options:
-    return options.Options(JsonStore(Path(base) / "config" / "settings.json").load())
+def opt(base, way: str = "") -> options.Options:
+    """The settings; way: as they count for this one connection (own.py)."""
+    got = options.Options(JsonStore(Path(base) / "config" / "settings.json").load())
+    mine = conf(base, way).get("own") if way else None
+    if isinstance(mine, dict):
+        got.saved = {**got.saved, **{k: v for k, v in mine.items() if k.startswith("phone.")}}
+    return got
 
 
 def conf(base, way: str) -> dict:
@@ -83,7 +88,9 @@ class State:
         return False
 
     def stranger(self, who: str, why: str) -> None:
-        """Somebody it does not listen to. He sees who and how often, never what they wrote."""
+        """Somebody it does not listen to. He sees who and how often, never what they wrote. Only while he has switched that on."""
+        if config(self.base).load()["note"] is not True:
+            return
         who, why = " ".join(str(who).split())[:80] or "nobody", why[:160]
 
         def note(now):

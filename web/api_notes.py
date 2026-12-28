@@ -1,29 +1,7 @@
-"""Roles (switchable prompts), the user's notes, and what happens when a chat gets long."""
+"""The user's notes, a look at the start of a chat, and what happens when a chat gets long."""
 from __future__ import annotations
 
-from core import appdb, notes, projects, roles
-
-
-def roles_get(app, req):
-    name = str(req["query"].get("name") or roles.current(app))
-    return {"roles": roles.names(app.base), "current": roles.current(app), "name": name,
-            "text": roles.read(app.base, name), "builtin": name in roles.SEED}
-
-
-def roles_post(app, req):
-    b = req["body"]
-    name = str(b.get("name", "")).strip()
-    if b.get("delete"):
-        roles.reset_or_delete(app.base, name)
-    elif b.get("text") is not None:
-        if len(str(b["text"])) > 50000:
-            raise ValueError("That prompt is too long.")
-        roles.save(app.base, name, str(b["text"]))
-    if b.get("select"):
-        if name not in roles.names(app.base):
-            raise ValueError("No such role.")
-        app.settings.update(role=name)
-    return roles_get(app, {"query": {"name": name if name in roles.names(app.base) else ""}})
+from core import appdb, notes, projects, role_texts, roles
 
 
 def preview(app, req):
@@ -33,7 +11,7 @@ def preview(app, req):
 
 def notes_get(app, req):
     appdb.open_db(app.base)
-    return {"notes": notes.listing(app.base), "projects": [{"id": p["id"], "name": p["name"]} for p in projects.listing()],
+    return {"notes": notes.listing(app.base), "projects": [{"id": p["id"], "name": p["name"]} for p in projects.listing()], "roles": role_texts.names(app.base),
             "broken": notes.broken(app.base), "longest": notes.LONGEST, "room": notes.ROOM}
 
 
@@ -47,16 +25,23 @@ def _project(app, value) -> int | None:
     return value
 
 
+def _roles(app, value) -> list[str]:
+    """Those that are there; none = every chat."""
+    return [r["id"] for r in role_texts.names(app.base) if r["id"] in (value if isinstance(value, list) else [])]
+
+
 def notes_post(app, req):
-    """{add: {text, project}}, {change: {id, text?, project?, on?}} or {remove: id}."""
+    """{add: {text, project, roles?}}, {change: {id, text?, project?, roles?, on?}} or {remove: id}."""
     b, said = req["body"], ""
     if isinstance(b.get("add"), dict):
-        note, new = notes.add(app.base, b["add"].get("text"), _project(app, b["add"].get("project")))
+        note, new = notes.add(app.base, b["add"].get("text"), _project(app, b["add"].get("project")), roles=_roles(app, b["add"].get("roles")))
         said = "" if new else f"Note {note['id']} says this already{'' if note['on'] else ' (it is switched off)'}."
     elif isinstance(b.get("change"), dict):
-        what = {k: b["change"][k] for k in ("text", "project", "on") if k in b["change"]}
+        what = {k: b["change"][k] for k in ("text", "project", "roles", "on") if k in b["change"]}
         if "project" in what:
             what["project"] = _project(app, what["project"])
+        if "roles" in what:
+            what["roles"] = _roles(app, what["roles"])
         notes.change(app.base, b["change"].get("id"), **what)
     elif "remove" in b:
         notes.remove(app.base, b["remove"])
@@ -79,6 +64,6 @@ def long_post(app, req):
     return long_get(app, req)
 
 
-ROUTES = {("GET", "/api/roles"): roles_get, ("POST", "/api/roles"): roles_post, ("GET", "/api/prompt/preview"): preview,
+ROUTES = {("GET", "/api/prompt/preview"): preview,
           ("GET", "/api/notes"): notes_get, ("POST", "/api/notes"): notes_post,
           ("GET", "/api/long-chats"): long_get, ("POST", "/api/long-chats"): long_post}

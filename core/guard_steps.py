@@ -45,7 +45,7 @@ def final(access, command: str, cwd) -> str:
             return why
     if "delete" not in acts:
         return ""
-    if not access.opt("keep.watch") or re.search(r"\bClear-RecycleBin\b|\bsdelete\b", command, re.I):
+    if not access.opt("keep.watch") or access.opt("keep.gone") is False or re.search(r"\bClear-RecycleBin\b|\bsdelete\b", command, re.I):
         return "no copy is kept, so it is deleted for good"
     areas, skip = watch.areas(access, command, where), {s.lower() for s in access.opt.lines("keep.skip")}
     for name, way, _line in touched:

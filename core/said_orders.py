@@ -29,6 +29,9 @@ ORDERS = [
 # where his words go (core/dictate.py)
 PLACE = [("cursor", re.compile(r"(?:start |switch to )?(?:dictate|dictation|type|write) (?:anywhere|everywhere)(?: mode)?|(?:dictate|type|write) (?:where|at) (?:my|the) (?:cursor|mouse)(?: is)?", re.I)),
          ("agent", re.compile(r"(?:talk|speak|switch|go|dictate|back) (?:back )?to (?:the |my )?(?:agent|symphony)|(?:stop|end) (?:dictating|dictation|dictate)(?: anywhere)?", re.I))]
+# a lesson (core/teach.py): "watch me", "I'll teach you something", "watch me do the weekly report"; "done teaching"
+TEACH = re.compile(r"(?:(?:ok(?:ay)?|now|hey) )*(?:watch me|(?:i(?:'ll| will| want to| am going to|'m going to) |let me )?(?:teach|show) you (?:something(?: new)?|a (?:new )?(?:job|task)|how to (?P<how>.+))|start teaching)(?: do (?P<do>.+))?", re.I)
+TAUGHT = re.compile(r"(?:(?:ok(?:ay)?|now|i'?m|i am|we'?re) )*(?:done|finished|stop|end) (?:teaching|showing(?: you)?|the lesson|watching(?: me)?)", re.I)
 KEY = re.compile(r"(?:press|hit|push) (?:the )?(enter|return|tab|escape)(?: key)?", re.I)
 AT_CURSOR = ("back", "back1", "sentence", "scratch", "clear", "change", "learn", "sleep", "quiet")      # "allow it" or "slower" said to another program is text
 PAGE = ("sleep", "quiet", "read", "readbox", "allow", "deny", "slower", "faster", "louder", "softer")      # the page does these (static/js/talk.js)
@@ -60,6 +63,10 @@ def order(raw: str, box: str = "", last: str = "", cursor: bool = False) -> dict
     for name, pattern in PLACE:
         if pattern.fullmatch(said):
             return {"box": box, "do": name, "said": ""}
+    if TAUGHT.fullmatch(said):
+        return {"box": box, "do": "taught", "said": ""}
+    if not cursor and (m := TEACH.fullmatch(said)):
+        return {"box": box, "do": "teach", "name": (m["how"] or m["do"] or "")[:60], "said": ""}
     if cursor and (m := KEY.fullmatch(said)):
         return {"box": box, "do": "key", "key": {"return": "enter"}.get(m[1].lower(), m[1].lower()), "said": ""}
     for name, pattern in ORDERS:

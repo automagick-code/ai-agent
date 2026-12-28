@@ -1,6 +1,14 @@
 {
- "version": "0.20.0",
+ "version": "0.21.0",
  "news": [
+  "Teach a job (Jobs, Job flows): do a task once while the app watches, say why you do it, and your model writes the steps down as a job flow. New, not tried on a real PC yet.",
+  "Permissions is one page. Undo has a switch for changed and one for deleted files; the trash and the disk space stand under General, Storage. \"Waiting for you\" stands above the chat list.",
+  "Roles: all in one list, each with its text. Planning can have a model, each case of the Helper has its own text, and each note says who gets it.",
+  "Connections: a pasted key is kept at once, every service can be changed or removed. \"Where the model runs\": one of three, and setups kept under a name.",
+  "Trusted connections: each has its own permissions and behavior, with ready sets to start from. Strangers are no longer noted unless you want that.",
+  "Appearance: fonts and sizes show themselves in the list, and there are sizes for page titles, headings and the menu.",
+  "Tools: short texts, and going back brings you to the same place. Your own words for a tool can count for one project, one role, or certain words only.",
+  "Model library: files with unusual names are listed one by one instead of as one \"unknown\". ffmpeg has Auto-update.",
   "Dictate anywhere: click the headphones beside the message box, choose \"Cursor\", click into any text box of any program and talk. \"Send it\" presses Enter, \"talk to the agent\" comes back. Also under Chat, Voice.",
   "Arrange (General, Appearance): drag rows and headings, make headings of your own, move pages and groups in the menu. \"As it was\" brings the usual order back.",
   "Permissions: every row opens. Its parts have answers of their own (install yes, uninstall ask), and you add lines of your own, for good, until a day, or one time.",

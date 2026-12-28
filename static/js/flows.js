@@ -3,6 +3,7 @@ import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
 import { head } from "./opts.js";
 import * as chat from "./chat.js";
+import { teachPart } from "./teach.js";
 
 let d = null, draft = null;                             // draft: { was, name, text } while one is written
 export const forgetFlows = () => { d = null; };
@@ -24,7 +25,7 @@ export function flowsTab(redraw, tell) {
       f.own ? button("Delete", async () => await ask(`Delete the flow ${f.name}? It goes to the app's trash.`) && send({ remove: f.name })) : ""));
   const kind = (k) => { const box = h("textarea", { rows: k.adds ? 4 : 2, "aria-label": `Your additions for ${KIND[k.id] || k.id}`, placeholder: "Your additions, for example: always keep my file names as they are", style: "width:100%", onchange: () => send({ kind: k.id, text: box.value }) }, k.adds);
     return h("details", { class: "flow", open: Boolean(k.adds) }, h("summary", {}, h("b", {}, KIND[k.id] || k.id), h("span", { class: "muted small" }, k.adds ? "  with your additions" : "")), h("div", { class: "muted small" }, `Taken when ${k.when}.`), h("ol", { class: "small" }, k.steps.map((s) => h("li", {}, s))), box); };
-  return [head("Your flows", draft ? "" : button("New flow", () => { draft = { was: "", name: "", text: "" }; redraw(); }, "primary")),
+  return [...teachPart(redraw, tell, () => { d = null; redraw(); }), head("Your flows", draft ? "" : button("New flow", () => { draft = { was: "", name: "", text: "" }; redraw(); }, "primary")),
     draft ? editor() : "", h("div", { class: "perm-card" }, d.flows.length ? d.flows.map(one) : h("div", { class: "muted small pad-y" }, "None yet.")),
     head("How the app does each kind of work", "", "The planner cuts a job into steps of these kinds and puts these instructions in. What you write below one is added to it, in every job. Research has a page of its own, where you can change the whole text."),
     h("div", { class: "perm-card" }, d.kinds.map(kind))];

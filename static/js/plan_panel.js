@@ -5,6 +5,7 @@ import { single, title } from "./plan_go.js";
 import * as steps from "./plan_steps.js";
 import * as card from "./plan_card.js";
 import * as meter from "./ctxmeter.js";
+import { asks } from "./waiting.js";
 
 const EVERY = 2000;
 let chat = "", busy = false;         // which chat is on the screen, and is it being worked in
@@ -65,7 +66,7 @@ async function send(body) {
 const again = () => { drawn = ""; paint(); };
 const pick = (id) => { picked = picked === id ? null : id; trouble = ""; again(); };
 
-const hands = { send, pick, again, chat: () => chat, plan: () => plan, picked: () => picked, trouble: () => trouble, busy: () => busy, go: () => speak("go on"),
+const hands = { send, pick, again, asks: () => asks(chat), chat: () => chat, plan: () => plan, picked: () => picked, trouble: () => trouble, busy: () => busy, go: () => speak("go on"),
   took: (got) => { plan = got; trouble = ""; again(); }, fail: (text) => { trouble = text; again(); } };
 
 function paint() {
@@ -78,7 +79,7 @@ function paint() {
   if (picked && picked !== "job" && !plan.items.some((i) => i.id === picked)) picked = null;
   card.paint(hands);
   if (adding !== null && drawn) return;           // he is typing: nothing moves under his hands
-  const { at, chat: room, ...rest } = plan, key = JSON.stringify([rest, picked, trouble, adding !== null, busy]);
+  const { at, chat: room, ...rest } = plan, key = JSON.stringify([rest, picked, trouble, adding !== null, busy, asks(chat)]);
   if (key === drawn) return;
   drawn = key;
   const focus = el.contains(document.activeElement) ? document.activeElement.dataset.k : null, top = el.querySelector(".plan-list")?.scrollTop || 0;
@@ -94,7 +95,7 @@ function full() {
   const wait = plan.held && !busy;
   return [
     h("button", { type: "button", class: "plan-head" + (picked === "job" ? " picked" : ""), "data-k": "job", title: `You asked for: ${plan.said.join("\n\n")}`, onclick: () => pick("job") },
-      h("b", {}, "Plan"), h("span", { class: "plan-where", role: "status" }, plan.held ? "waiting" : plan.running ? "working" : plan.open ? "paused" : "ended"), h("span", { class: "plan-count" }, `${plan.done}/${plan.total}`)),
+      h("b", {}, "Plan"), h("span", { class: "plan-where", role: "status" }, plan.held || asks(chat) ? "waiting" : plan.running ? "working" : plan.open ? "paused" : "ended"), h("span", { class: "plan-count" }, `${plan.done}/${plan.total}`)),
     wait ? h("div", { class: "plan-wait", title: plan.where }, h("span", {}, plan.where), h("button", { type: "button", class: "btn small primary", "data-k": "goon", onclick: () => speak("go on") }, "Go on")) : "",
     trouble && !picked ? h("div", { class: "warn small", role: "alert" }, trouble) : "",
     h("div", { class: "plan-list" }, steps.list(plan, hands),

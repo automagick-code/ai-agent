@@ -44,7 +44,8 @@ def _cards(id_: int) -> list[dict]:
 
 def look(base, id_, access) -> dict:
     """What would go, for the question."""
-    p = _one(id_)
+    row = next((r for r in hidden(base) if r["id"] == int(id_ or 0)), None)      # a hidden one: its folder is written down in our own list
+    p = {**row, "root_path": row["folder"]} if row else _one(id_)
     folder, why, files = Path(p["root_path"]) if p["root_path"] else None, "", 0
     if folder:
         try:
@@ -116,5 +117,6 @@ def delete(base, id_, access, told: dict, busy=()) -> str:
     sheet.open_db(base)
     with db.conn() as c:
         c.execute("DELETE FROM project_sheets WHERE project_id=?", (now["id"],))
+    _keep(base, {k: v for k, v in _folders(base).items() if k != str(now["id"])})
     projects.retire(now["id"], f"{now['name']} (went with its chat)")
     return f"{now['name']} is deleted" + (f", with {n} chat{'s' if n != 1 else ''}" if n else "") + (". Its folder is in the app's trash." if gone_folder else f". Its folder stays, because {now['stays']}." if now["folder"] else ".")

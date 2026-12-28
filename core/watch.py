@@ -109,6 +109,8 @@ class Watch:
                     self.unwatched.append(area)
                     continue
                 self.before[area] = seen
+                if self.opt("keep.change") is False and self.opt("keep.gone") is False:
+                    continue                          # nothing is kept: it only looks, so that the model hears what its command did
                 store, old, now = self._store(area), self._known(area), {}
                 store.mkdir(parents=True, exist_ok=True)
                 limit, room = float(self.opt("keep.copy")) * 1e6, float(self.opt("keep.gb")) * 1e9
@@ -119,7 +121,7 @@ class Watch:
                         room -= size
                         continue
                     if size > limit or size > room:
-                        if not self.quiet.match(os.path.basename(path)):
+                        if self.opt("keep.gone") is not False and not self.quiet.match(os.path.basename(path)):
                             self._link(path)
                         continue
                     try:

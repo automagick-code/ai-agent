@@ -30,7 +30,7 @@ ACTS = [
 
 # ---------- files, by where they are ----------
 PLACES = [
-    ("mine", "Files it made itself", "Recently made by the agent (see Copies: days).", ("yes", "yes", "yes")),
+    ("mine", "Files it made itself", "Recently made by the agent. How long they count so: click the name.", ("yes", "yes", "yes")),
     ("project", "Your opened folders", "The folders in the list at the bottom of this page.", ("yes", "yes", "yes")),
     ("important", "Important files", "Databases, the most used code files, and what the project sheet marks.", ("yes", "yes", "think")),
     ("outside", "Elsewhere on this PC", "Anything that fits no other row.", ("yes", "think", "think")),
@@ -126,11 +126,11 @@ GROUPS = [
         _c("plan.where", "Planner", "In which chats it works. It makes a plan when you say plan, step by step or workflow, or when a wish has several parts, and it repairs the plan on the way.", "always",
            ("test", "Test chats only"), ("always", "All chats")),
         _c("plan.begin", "New plans", "Wait for my go: its first step is red: you see the plan and say \"go on\". In the Plan panel green steps go by themselves, red ones wait; click the sign at the left of a step to switch it.", "go", ("wait", "Wait for my go"), ("go", "Start at once")),
-        _c("plan.added", "Steps added along the way", "By the planner, when something failed or was found out. Installing, deleting, sending and paying follow their own rows on the tab Permissions in any case.", "go",
+        _c("plan.added", "Steps added along the way", "By the planner, when something failed or was found out. Installing, deleting, sending and paying follow their own rows on the page Permissions in any case.", "go",
            ("wait", "Wait for my go"), ("go", "Start at once")),
         _b("plan.parts", "Show the small steps", "The app puts them in for what always goes the same way: an install (is it here, install, read its help), many files (a way back, one first, then all, count), a program (make it, then run it). Off: the same advice stands inside of the step.", True),
         _b("plan.chat_folder", "Own folder for every chat", "Each new chat gets a project with a folder of its own in Projects, named like the chat. What you asked for lies in it; the small scripts and tries the model makes for itself lie in its folder _helpers. "
-           "When you delete the chat, the app asks: the folder goes to the app's trash (tab Trash) or it stays. Under \"About this project\" you can save it, then it always stays, and clear out the helper files.", False),
+           "When you delete the chat, the app asks: the folder goes to the app's trash (under General, Storage) or it stays. Under \"About this project\" you can save it, then it always stays, and clear out the helper files.", False),
         _c("plan.project", "New project for big jobs", "You can always say it yourself: \"new project called X\" or \"in project X\". When you do not, and the planner thinks the job is one you will come back to:", "ask",
            ("never", "Never"), ("ask", "Ask me"), ("make", "By itself")),
     ]),
@@ -142,11 +142,13 @@ GROUPS = [
         _n("mcp.start", "Time limit for starting", "The first start can take long, because the server is often downloaded first.", 90, 5, 3600, "seconds"),
         _n("mcp.words", "Longest description of a tool", "Every such tool describes itself to the model, and long texts take room in every chat. Longer ones are cut; the whole text stays on the tool's card.", 400, 80, 4000, "characters"),
     ]),
-    ("keep", "Undo and trash", [
+    ("keep", "Undo, copies and trash", [
         _b("keep.trial", "Test run", "For trying things out: jobs work in the agent's folder (trials/work), and a copy of the chat, the thinking and the plan goes to trials/runs, to be looked at later. "
            "Off = live: the same planner and tools in your real chats. The files go to the folder Projects, the chat to Chats, both in the folder of the app.", False),
-        _b("keep.watch", "Undo for commands", "The app looks at the folder before and after each command of the model, so what the command changed or deleted can be undone. What you change yourself is not recorded.", True),
-        _c("keep.delete", "Where deleted files go", "App's trash: the tab Trash here, with a button to put things back. Recycle Bin: the one of Windows.", "trash",
+        _b("keep.change", "Undo for changed files", "A copy is kept before the model changes a file, so it can be put back as it was. Off: no copy is made, by its tools or around a command, and a change can not be undone.", True),
+        _b("keep.gone", "Undo for deleted files", "What the model deletes is kept for a while and can be put back. Off: it is deleted FOR GOOD at once, also by a command, and nothing goes to the trash or the Recycle Bin.", True),
+        _b("keep.watch", "Undo for commands", "The app looks at the folder before and after each command of the model, so what the command changed or deleted can be undone. The two switches for changed and for deleted files count here too. What you change yourself is not recorded.", True),
+        _c("keep.delete", "Where deleted files go", "App's trash: under General, Storage, with a button to put things back. Recycle Bin: the one of Windows.", "trash",
            ("trash", "App's trash"), ("bin", "Recycle Bin")),
         _n("keep.days", "Keep copies and trash for", "After this the copies for undo and the deleted files are removed for good.", 30, 1, 3650, "days"),
         _n("keep.gb", "Most disk space for copies", "When the copies take more than this, the oldest go first. Those of the last day always stay.", 20, 1, 2000, "GB"),
@@ -154,7 +156,7 @@ GROUPS = [
         _n("keep.copy", "Largest file to copy", "A bigger file can still be put back after it was deleted, but not after a command wrote over it.", 100, 1, 10000, "MB"),
         _n("keep.files", "Largest folder to watch", "A folder with more files than this is not looked at before and after a command, because that would take too long. Then what a command did there cannot be undone.", 60000, 100, 1000000, "files"),
         _n("keep.mine", "Files it made count as its own for", "What the model made itself it may change freely (Permissions, Files it made itself). After this long such a file counts as one of yours.", 7, 0, 3650, "days"),
-        _t("keep.skip", "Folders without undo", "One name per line. Folders that programs fill by themselves and can make again; what happens in them cannot be undone.",
+        _t("keep.skip", "Folders without undo", "One name per line. Folders that programs fill by themselves and can make again; what a command does in them cannot be undone.",
            ".git\nnode_modules\n__pycache__\n.venv\nvenv\n.trash\npython3152\nruntime\n.mypy_cache\n.pytest_cache", True),
         _t("keep.quiet", "Changes it is not told about", "One per line. Files that other programs write to all the time (downloads, logs). The model is not told when they change, only when one is deleted.",
            "*.log\n*.incomplete\n*.part\n*.crdownload\n*.tmp\n*.lock", True),
@@ -168,7 +170,7 @@ GROUPS = [
         _t("important.lock", "Locked files and folders", "Files or whole folders, one per line. With a folder everything in it is locked. The model can read it, never change or delete it.", "", True, ("folder", "file")),
     ]),
     ("answers", "When it asks you", [
-        _n("answers.wait", "Waits for your click", "How long the model waits for your click on a card in the chat. After that the question goes on the tab My list and it carries on without it.", 600, 5, 86400, "seconds"),
+        _n("answers.wait", "Ask timeout", "How long the model waits for your click or your answer when it asks you in the chat. After that the question goes into the queue below (page Permissions, Unanswered questions) and it carries on without it.", 600, 5, 86400, "seconds"),
         _b("answers.smart", "Smart permissions", "Before a box with Allow comes, the model gets a short question of its own: did you clearly say yes to exactly this? A clear order (\"delete temp.txt\") runs without the box. A wish, a question, \"not yet\" or anything unclear: you are asked. "
            "It also asks you when a switch here says Yes but the thing can not be undone and you did not order it. It never turns No, Off or Put on my list into a yes, never decides about money or security settings, and in timed work it says yes to nothing. New: not tried much yet.", False),
     ]),
@@ -200,8 +202,8 @@ GROUPS = [
         _b("backup.projects", "Projects too", "Can be large: see the size above.", False),
     ]),
     ("phone", "How they behave", [
-        _n("phone.minutes", "Look for mail every", "Only for e-mail. While a question waits for your answer it looks every half minute.", 5, 1, 240, "minutes"),
-        _n("phone.wait", "Waits for your yes", "When it asks you something on the phone. After that it goes on without it, and the question goes on the page Waiting for you.", 30, 1, 1440, "minutes"),
+        _n("phone.minutes", "Look for mail every", "It works with a mail server (IMAP for reading, SMTP for sending), not with a web page. While a question waits for your answer it looks every half minute.", 5, 1, 240, "minutes"),
+        _n("phone.wait", "Waits for your yes", "When it asks you something on the phone. After that it goes on without it, and the question goes into the queue on the page Permissions, Unanswered questions.", 30, 1, 1440, "minutes"),
         _n("phone.progress", "Sign of life every", "During long work you began from the phone: one line, what it is doing. 0 = never. For one job alone, write it into its job flow.", 0, 0, 240, "minutes"),
         _n("phone.late", "Counts as old after", "Telegram and your mailbox keep what you write while the PC is off or asleep. What is older than this when the PC wakes is an old message.", 60, 5, 1440, "minutes"),
         _c("phone.old", "Old messages", "It always says so when a message is old. Only tell me: nothing is done, you write it again if it still counts.", "ask", ("say", "Only tell me"), ("ask", "Ask me first"), ("do", "Do them")),
@@ -213,7 +215,8 @@ GROUPS = [
         _b("phone.awake", "Keep the PC awake", "A PC that sleeps can not hear you. On: it does not fall asleep while a way is switched on; the screen may go dark. It costs power day and night.", False),
     ]),
     ("phone_may", "What may be allowed from there", [
-        *(_c(f"phone.may.{id_}", label, help_, usual, ("no", "Only at the PC"), ("ask", "Ask on the phone")) for id_, label, help_, usual in (
+        _b("phone.only_talk", "Only messages", "It answers, reads and looks things up, and does nothing else, also where the page Permissions says Allow.", False),
+        *(_c(f"phone.may.{id_}", label, help_, usual, ("no", "Only at the PC"), ("ask", "Ask me there")) for id_, label, help_, usual in (
             ("app", "Questions of the app", "Load another model for this job? Make a project of it?", "ask"),
             ("files", "Change or delete files", "A copy is kept, so it can be undone.", "ask"),
             ("commands", "Run commands and scripts", "Where the page Permissions says Ask.", "ask"),
@@ -221,8 +224,8 @@ GROUPS = [
             ("programs", "Mouse and keyboard", "You can not see the screen from outside.", "no"),
             ("send", "Send something out", "Git push, posts, uploads, mails to others, asking an outside model.", "no"),
             ("install", "Install or remove", "Programs and code libraries.", "no"))),
-        *(_c(f"phone.may.{id_}", label, help_, "no", ("no", "Only at the PC"), ("ask", "Ask on the phone"), ("yes", "As at the PC")) for id_, label, help_ in (
-            ("money", "Money", "Pay, buy, order, subscribe. Careful: whoever holds your phone or gets into your mail could do it too. \"As at the PC\": what needs no question there needs none here, such as a website with a limit of yours."),
+        *(_c(f"phone.may.{id_}", label, help_, "no", ("no", "Only at the PC"), ("ask", "Ask me there"), ("yes", "As at the PC")) for id_, label, help_ in (
+            ("money", "Money", "Pay, buy, order, subscribe. Careful: whoever holds your phone or gets into your account could do it too. \"As at the PC\": what needs no question there needs none here, such as a website with a limit of yours."),
             ("secrets", "Passwords and keys", "Reading, typing or making them, and signing in somewhere."), ("security", "Security and Windows itself", "Settings of this app, permissions, firewall, registry, administrator, shutting down."),
             ("final", "Delete without a copy", "Also throwing away saved work in git."))),
     ]),
@@ -248,7 +251,7 @@ GROUPS = [
     ]),
     ("learn", "Learning from mistakes", [
         _b("learn.on", "Learn from failed commands", "When a command was wrong and the app found the form that works, it writes that down with the program and knows it the next time. It costs no time: the model is not asked. "
-           "First it counts in this project, and everywhere once it helped in a second one. See, correct or remove it on the tab Tools, under What it learned. Off: nothing new is written down, what it knows is still used.", True),
+           "First it counts in this project, and everywhere once it helped in a second one. See, correct or remove it on the page Tools, under What it learned. Off: nothing new is written down, what it knows is still used.", True),
         _b("learn.lessons", "Lessons", "Say \"learn this\" or \"remember that mistake\", and the model writes one short lesson: what went wrong, what works, and in which jobs it counts. It goes along only when your message is about such a job, at most three at once. Off: none is written and none goes along.", True),
         _c("learn.look_back", "Review a job that went badly", "When three or more steps of a job went wrong, your model looks at it once more afterwards and may write one lesson. It takes about half a minute and stops as soon as you write. Ask: it waits on this page until you press Keep.", "ask", ("off", "Off"), ("ask", "Ask me"), ("on", "Keep it at once")),
     ]),

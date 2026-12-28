@@ -76,7 +76,7 @@ class Way(way.Way):
     def _minutes(self) -> float:
         if self.keep.code() or self.keep("waits", 0) > time.time():      # he sits in front of it, or a question waits for his answer
             return .5
-        return float(kept.opt(self.base)("phone.minutes"))
+        return float(kept.opt(self.base, self.id)("phone.minutes"))
 
     def _open(self):
         host, port = self._server("imap")

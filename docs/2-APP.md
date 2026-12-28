@@ -129,3 +129,59 @@ He mostly has the mouse and his voice, no keyboard. The headphones (`static/js/t
 - The page listens and sends `cursor: true` and `ago` (seconds since the sentence ended); `web/api_voice.py at_cursor` writes it down, `core/dictate.py put` types it. A watcher looks 40 times a second which window is in front and whether a button or key was pressed (not which).
 - Rules: only into the window that was in front when he ended the sentence, else the text goes to the clipboard and a low tone sounds. Enter only when he says so. Corrections change only what was typed since his last click or key: old text and new text are compared, the rest is taken back with Backspace.
 - `voice.put` paste is for Moonlight. Tests: `tests/test_dictate.py`. A real microphone and real programs: only he can try.
+
+## The one page Permissions, roles, connections, looks, teaching (0.21.0, his notes of 12-27 15:42)
+
+### Permissions, Storage, Waiting for you
+- Permissions is ONE page (perms.js): Asking you, Unanswered questions (Ask timeout, Queue), Try it, Whole groups with the Undo switches, One by one, Files. A click on "Important files" or "Files it made itself" in the table opens what belongs to it. Old addresses tools/copies and tools/list lead there.
+- Undo: `keep.change` and `keep.gone` are new, both on. With `keep.gone` off a deleted file is gone FOR GOOD (tool and command); the security bot and the phone rules then treat it as "delete without a copy". `keep.watch` (commands) counts together with the two. The copies are made in core/undo.py Changes and core/watch.py; the Runner hands them the settings (changes.opt).
+- General, Storage: days, space, free space, largest file and folder, the trash with "Empty the trash" (POST /api/trash {empty: true}).
+- "Waiting for you (n)" above the chat list: core/waiting.py, GET /api/waits/mine, static/js/waiting.js (looks every 3 seconds). Three kinds: ask (Allow and Deny now; core/turns.py notes the chat), held (his list), plan (stands at a red step). Steps that wait for a file, a time or another job are left out.
+- Not in it: a plain question the model ends its reply with, lessons waiting for Keep, websites waiting for his word (Browser page). A red step of a chat that is no longer in the chat list is not shown.
+- Not tried: on Windows, with a real model ("Go on" from the window only as far as "No model is loaded"), and an Allow card in a chat vanishing after an answer in the window.
+
+### Roles and notes
+- One list. Main = config/roles/Do it all.txt. Plain chat and Compressor are ordinary lines. One role can stand "in place of Main" (role_cards.json, instead). The files of his old roles become roles of his own once (role_texts.move, flag "moved"); the files stay. Builder was used by nothing: it goes when unchanged, else it is a role of his own.
+- static/js/chat_settings.js, the section view-chat-settings and the route /api/roles are gone. New: core/role_texts.py, static/js/role_text.js, role_help.js, tool_when.js.
+- Own texts of the app (role_cards.json, texts): coding, writing, data (the small steps a plan puts in), talking. Planning can only be added to: the app reads its form back.
+- Helper: each case has ask (what is sent), then (what is done with the answer), also (a job flow beside the answer); "" = usual.
+- Notes: field roles; empty = the start of every chat, as before. Chosen roles get it with their own words. Tool words: a text, or lines {text, when, of}.
+- Planning can have a model (switcher.py runs before the plan is made); it also needs "Switch to the best model" on.
+Not done / found: the Compressor text is used by nothing (nobody passes summarize to context_budget.fit), the page says so. The ready texts for data count for both kinds, run and look, once he changes them.
+Not tried: with a real model, a real outside contact, or on Windows.
+
+### Connections and trusted connections
+- Models on the internet: a key is kept on paste, Enter or leaving the box. Every service can be renamed, moved, removed; the ready ones come back from "Add…" (core/outside_services.py, `fixed` in config/outside.json). A new address starts without a key and switched off. At another address than OpenRouter's own, ":free" no longer counts as free.
+- Where the model runs: All in one, Server for other programs, Model from elsewhere (core/other_backend.py: `mode`, `kept`). "Keep as…" keeps the address, sealed key, model and context. Changing the address there now drops the key (before, the old key stayed and went to the new address). The address for other programs also answers in "All in one", as before; the page says so.
+- Trusted connections: core/reach/own.py. Each has its own `phone.*` values in config/reach.json, ways[ID].own; what is not set there counts as it stands in settings.json. Further ones of a kind are ID-2, ID-3. A removed one stays as {"gone": true}: jobs set from there may do nothing that needs a yes, and the ID is not used again.
+- Ready sets: Careful, Only messages (new option phone.only_talk, a true block on top of Permissions; /jobs starts nothing), Everything I may do at the PC (asks him first).
+- A file goes to the connection whose rule was looked at. "Note who else writes" (config/reach.json `note`) is off.
+- Settings search no longer lists the shared phone values: they stand with each connection.
+NOT DONE: "Your own" (left out completely). The limit "Most messages by itself" uses each connection's number, but one count for all. Not tried: real Telegram, real mail, Windows' lock.
+
+### Fonts and sizes
+- Fonts and sizes on Appearance are lists where every line shows itself (`look_pick.js`): a font name in its own font, a size as a sample in the chosen font. "Usual (Inter)" names the font really seen and takes the setting back. A name or size can be typed at the top; arrows, letters, Enter, Esc.
+- `fonts.js`: only fonts that are on the PC. A long list of known names is tried out by measuring; "Show all fonts on this PC" asks the browser (it asks him once, `queryLocalFonts`). Code font: only fonts with equally wide letters.
+- New: `--fs-page` (page titles), `--fs-head` (headings), `--fs-side` (side menu; the class `own-side` is only there when he has set it).
+- Chat font: when neither the chat font nor the app font is on the PC, Segoe UI now stands behind them (before: the browser's own, often Times).
+- The color box now stands right beside its button when the app is enlarged.
+Not tried: a real Windows PC, so not "Show all fonts on this PC" with the browser's question.
+
+### Tools page, model names, ffmpeg
+- 7-MODELS: files whose name says no size are entries of their own (core/file_labels.py, used by hf.py and scanner.py), named by the part in which they differ. Real shards stay together. Two different files of the same size (M-Q4_K_M, N-Q4_K_M) are two entries too. Saved keys stay `::unknown`; with several such files the oldest one has it, the next ones `unknown#1` ... The library compares by file name, not by label.
+- 2-APP, Updates: ffmpeg is a part like the others (core/updates.py) when the app got it itself: id "ffmpeg", Auto-update on as for whisper.cpp, used at once (no restart, no "Go back"), never while a video job runs. On PATH or missing: a line without a switch.
+- 2-APP, Tools: static/js/tool_texts.js holds the names and plain texts of the built-in tools for him ([short line, rest behind the i]). A new built-in tool = one line there, else the first sentence of its description is shown. What the model is told stands on the tool's page. The list keeps its place and what is unfolded (`place`, `fold` in tools.js).
+- 9-PROJECTS: a hidden project can be deleted, with its folder (project_drop.look knows the hidden ones).
+Not done or not tried
+- Model settings names a file from what is on this PC and the name of the repository; when the repository has a common word more ("v2"), it says "v2-Quality" where the library says "Quality".
+- If he had SEVERAL "unknown" files of one model with settings of their own, these were counted by size and are now counted by age: they could have changed places. One file: nothing changes.
+- The ffmpeg update was tried with a pretend release only, not on Windows.
+
+### Teach a job (show it once)
+- Page Jobs, Job flows, "Teach a job"; by voice "watch me", "watch me do the weekly report", "I'll teach you something", and "done teaching". A red sign with Pause, Done, Throw away stands on every page meanwhile.
+- core/teach.py start, pause, stop, notes (config/teach.json). teach_run.py the thread. teach_lesson.py clicks and letters to steps. teach_words.py the sentences. teach_eyes.py raw input (no hooks, so it can not slow the PC). teach_look.py UI Automation. teach_flow.py questions and flow by the loaded model. web/api_teach.py, static/js/teach.js.
+- Nothing is watched without a lesson; Pause lets go of mouse and keyboard; after 10 minutes without input it pauses itself. Symphony's own window is left out (by its title).
+- Passwords: a password box, or a box whose name sounds like a secret, is never kept. Not sure (no answer from Windows, consoles, programs that draw their own boxes, letters read too late): text dropped, he is asked at the end.
+- While a lesson runs and his words go to the agent, words that are no order become a remark. With "where my cursor is" they are typed as usual.
+- Not done: what is copied is not read ("Ctrl+V, paste what was copied"; into a known box the text itself is read). Touch and pen are not seen. The agent working at the same time would be written down too. Programs run as administrator can not be watched.
+- ONLY HE CAN TRY (no Windows here): all of teach_eyes.py and teach_look.py: does "Teach a job" start without an error; are buttons named rightly in Notepad, Explorer, Brave; menus that close on the click; two screens and enlarged display; typing with Shift, Caps Lock and accents; a password box in Brave (must say "Fill the password"); wheel; through Sunshine and Moonlight. Also how good the real model's questions and steps are.

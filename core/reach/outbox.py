@@ -53,17 +53,25 @@ def _text(row: dict) -> str:
     return late + row["text"]
 
 
-def pump(base, ways: dict, opt) -> None:
-    """Sends what can go. ways: {id: way.Way} that are connected and know him."""
+def usual(base) -> str:
+    """The connection the results of jobs go to: the one he chose, else the first that is on."""
+    now = kept.config(base).load()
+    on = [i for i, r in now["ways"].items() if isinstance(r, dict) and r.get("on") is True]
+    return now["first"] if now["first"] in on else on[0] if on else ""
+
+
+def pump(base, ways: dict, opt=None) -> None:
+    """Sends what can go. opt: as it comes, the settings of the connection it goes to. ways: {id: way.Way} that are connected and know him."""
     first = kept.config(base).load()["first"]
-    usual = first if first in ways else next(iter(ways), "")
+    main = first if first in ways else next(iter(ways), "")
     for row in kept.state(base).load()["outbox"]:
         if time.time() - row["at"] > KEEP:
             log.warning("a message for the phone was older than three days and was dropped")
             _drop(base, row["id"])
             continue
-        w = ways.get(row["to"] or usual)
-        if not w or not row["now"] and quiet(opt):
+        to = row["to"] or main
+        w = ways.get(to)
+        if not w or not row["now"] and quiet(opt or kept.opt(base, to)):
             continue
         try:
             if row["file"]:

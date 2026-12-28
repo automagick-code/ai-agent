@@ -141,7 +141,7 @@ def begin_with(app, port: int, access, chat: str, job: str, collecting: bool = F
         return ""
     try:
         got = yield from live.call("Making a plan", ask, port, plan_text.system(f"The PC runs {'Windows' if os.name == 'nt' else 'Linux'}. The worker can read and write files, run commands and Python, search and read the web, and has a clock for timers."
-                                                                               + flows(access.roots[0], shared(app.base, access.trial)) + (WANTS + told if (told := role_cards.told(app.base, "planning")) else "")), job)
+                                                                               + flows(access.roots[0], shared(app.base, access.trial)) + (WANTS + told if (told := role_cards.told(app.base, "planning", projects._chats(app.base).get(chat))) else "")), job)
     except (OSError, ValueError):
         return ""
     name, way = plan_text.project(got["text"]), access.opt("plan.project")

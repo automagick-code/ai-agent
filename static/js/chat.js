@@ -11,6 +11,7 @@ import * as roadmap from "./roadmap.js";
 import * as voice from "./voice.js";
 import { answered, on as talks } from "./talk.js";
 import { leaves } from "./chat_delete.js";
+import * as waiting from "./waiting.js";
 import { chatSearch } from "./chat_search.js";
 
 const KEY = "local-agent-chats-v1";
@@ -81,6 +82,7 @@ export async function init(showView) {
   }
   activeId = chats[0]?.id || null;
   initPicker(showView);
+  waiting.start({ title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, goOn, answered: asked });
   renderList();
   renderMessages();
   paintControls();
@@ -200,6 +202,17 @@ function fitInput() {
   input.style.height = Math.min(input.scrollHeight, 200) + "px";
   if (input.selectionEnd === input.value.length) input.scrollTop = input.scrollHeight;
   stick.added();
+}
+
+/** A question was answered elsewhere: its card goes. */
+function asked(id) { for (const r of runs.values()) if (r.reply?.ask?.id === id) { delete r.reply.ask; r.view.update(); } }
+/** From the list of what waits: this chat goes on, also while he looks at another one. */
+function goOn(id) {
+  const c = chats.find((x) => x.id === id);
+  if (!c) throw new Error("This chat is not in the list any more.");
+  if (!ready) throw new Error("No model is loaded. Choose one in the chat first.");
+  if (runs.has(id)) throw new Error("This chat works already.");
+  send(c, "go on");
 }
 
 /** From the search and from other pages: {chat, old}; an old one is fetched back into the list first. */

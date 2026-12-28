@@ -45,6 +45,8 @@ def jobs(line, which: str) -> str:
         out = ["Timed jobs:"] + [timers.line(e)[:300] for e in rows] if rows else ["No timed jobs."]
         out += ["", "Job flows:"] + [f["name"] for f in ways] if ways else ["No job flows."]
         return "\n".join(out + (["", "Start one: /jobs and its number or name."] if rows or ways else []))
+    if line.opt()("phone.only_talk") is True:
+        return "This connection is only for messages, so nothing is started from here. You can change that at the PC, under Security, Trusted connections."
     plain = lambda t: " ".join(re.findall(r"\w+", str(t).lower()))      # noqa: E731
     want = plain(which)
     if hit := next((e for e in rows if str(e["id"]) == want), None) or next((e for e in rows if plain(e["what"]) == want), None):

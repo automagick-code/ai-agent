@@ -53,7 +53,7 @@ class Helper:
     def _by_flow(self, node: dict, act: dict, happened: str) -> str:
         node.setdefault("by_flow", []).append(act["flow"])
         at = f"\nYou are still at step {self.fit.s.number(node)}: {stack.cut(node['what'], 400)}" if node.get("id") else ""
-        return f"It does not work: {happened[:1500]}\nFor this case the user has written down what to do. {flows.text(self.base, act['flow'])}{at}"
+        return f"It does not work: {happened[:1500]}\nFor this case the user has written down what to do. {flows.text(self.base, act['flow'])}{at}" + (f"\n{act['then']}" if act.get("then") else "")
 
     # ---------- asking ----------
     def _tried(self, node: dict, files: bool) -> str:
@@ -67,7 +67,7 @@ class Helper:
             rows.append(row[:600])
         return "\n".join(rows)
 
-    def text(self, node: dict, happened: str, given: dict | None = None) -> str:
+    def text(self, node: dict, happened: str, given: dict | None = None, own: str = "") -> str:
         """Exactly what goes out."""
         s, given, files = self.fit.s, given or {}, self.flags()["files"]
         top = s.path(node)[0] if node.get("id") else {}
@@ -76,7 +76,7 @@ class Helper:
         step = str(node.get("what") or given.get("step") or job)
         tried = "\n".join(x for x in (str(given.get("tried") or ""), self._tried(node, files)) if x)
         code = str(given.get("code") or "") if files else "left out, the user keeps his files to himself. Ask for a command that shows what you must know"
-        text = outside_text.request(step, job, str(node.get("done_when") or given.get("done") or ""), happened, tried, code, node.get("outside") or [])
+        text = outside_text.request(step, job, str(node.get("done_when") or given.get("done") or ""), happened, tried, code, node.get("outside") or [], own)
         return outside_clean.secrets(self.base, text if files else outside_clean.without_files(text, outside_clean.read(self.fit.loop)))
 
     def _breaks(self, text: str):
@@ -92,7 +92,7 @@ class Helper:
         rows = self.rows(act)
         if not rows:
             return ""
-        text = outside_text.begin(rows, self.text(node, happened, given))
+        text = outside_text.begin(rows, self.text(node, happened, given, act.get("ask") or ""))
         found = yield from self._breaks(text)
         at_once = outside.load(self.base)["roles"]["helper"]["several"] and sum(r["service"]["kind"] != "way" for r in rows) > 1
         if found or not self.flags()["auto"]:
@@ -106,12 +106,12 @@ class Helper:
         at = f"You are still at step {s.number(node)}: {stack.cut(node['what'], 400)}" if node.get("id") else ""
         by_way = next((r["contact"] for r in rows if r["service"]["kind"] == "way"), None)
         if by_way and rows[0]["service"]["kind"] == "way":
-            return self._by_way(node, by_way, text, at)
+            return self._by_way(node, by_way, text, at, act)
         try:
             got = yield from live.call("Asking for outside help", outside_chain.several if at_once else outside_chain.ask, self.base, "helper", rows, text)
         except outside_chain.Nobody as exc:
             if by_way:
-                return self._by_way(node, by_way, text, at)
+                return self._by_way(node, by_way, text, at, act)
             node["outside_no"] = True
             yield {"type": "tool", "name": "outside help", "detail": "nobody answered", "ok": False, "result": str(exc)[:1500]}
             return ""
@@ -121,12 +121,17 @@ class Helper:
         if past:
             past[-1]["report"] = outside_clean.secrets(self.base, happened)[:1500]
         past.append({"answer": got["text"][:4000], "who": f"{got['service']}, {got['model']}"})
-        return outside_text.helper(dict(got, text=answer), max(0, outside.load(self.base)["rounds"] - len(past)), at)
+        return outside_text.helper(dict(got, text=answer), max(0, outside.load(self.base)["rounds"] - len(past)), at, self.then(act))
 
-    def _by_way(self, node: dict, contact: dict, text: str, at: str) -> str:
+    def then(self, act: dict) -> str:
+        """What is done with an answer: his words for this case, and the job flow beside it. "" = the usual."""
+        flow = flows.text(self.base, act.get("also") or "")
+        return "\n".join(filter(None, (act.get("then") or (outside_text.THEN if flow else ""), flow)))
+
+    def _by_way(self, node: dict, contact: dict, text: str, at: str, act: dict) -> str:
         """A contact with instructions: the local model asks it itself."""
         node.setdefault("outside", []).append({"answer": "(asked by the local model)", "who": contact["name"]})
-        return f"You were stuck. {contacts.way(self.access.chat_id, self.base, contact, text)}\n{at}"
+        return f"You were stuck. {contacts.way(self.access.chat_id, self.base, contact, text)}\n{at}\n{self.then(act)}".rstrip()
 
     def contact(self, args: dict):
         """Generator, the tool ask_contact: he sees the text, says yes, and it is asked."""

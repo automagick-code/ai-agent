@@ -7,11 +7,12 @@ import { placesBox } from "./places.js";
 import { videosTab } from "./videos.js";
 import { lessonsTab, boxState } from "./lessons.js";
 import { show } from "./nav.js";
+import { titleOf, textsOf } from "./tool_texts.js";
 
 export const RESEARCH = ["web.deep_pages", "web.deep_minutes", "web.research"];
 /** One switch, not two: these are only there while a setting of their own is on. The switch of the tool moves both. */
 const MASTER = { sandbox: "box.on", video: "video.on", browser: "browser.on", lesson: "learn.lessons" };
-const ELSEWHERE = { browser: ["Computer use", "Browser"], computer: ["Computer use", "Programs"], timer: ["Jobs", "Timed jobs"], roadmap: ["Jobs", "Planning"], phone: ["Security", "Trusted connections"], note: ["Chat", "Roles"], undo: ["Permissions", "Undo and trash"], ask_contact: ["Security", "Connections"], ask_for_help: ["Chat", "Roles"], web_fetch: ["Tools", "Tools", "web_search"] };
+const ELSEWHERE = { browser: ["Computer use", "Browser"], computer: ["Computer use", "Programs"], timer: ["Jobs", "Timed jobs"], roadmap: ["Jobs", "Planning"], phone: ["Security", "Trusted connections"], note: ["Chat", "Roles"], undo: ["Permissions", "Permissions"], ask_contact: ["Security", "Connections"], ask_for_help: ["Chat", "Roles"], web_fetch: ["Tools", "Tools", "web_search"] };
 const value = (id) => st.data.groups.flatMap((g) => g.items).find((x) => x.id === id)?.value;
 
 const SETTINGS = {
@@ -40,7 +41,8 @@ export const forgetTool = () => { kept = { name: "", el: null }; };
 export function toolPage(t, { draw, tell, again, back, open, remove }) {
   if (kept.name !== t.name) { kept = { name: t.name, el: toolCards(t, again, openCard) }; }
   const to = ELSEWHERE[t.name], button = (label, onclick) => h("button", { type: "button", class: "btn small", onclick }, label);
-  return [h("div", { class: "row tool-back" }, button("\u2190 All tools", back)), head(t.name, remove ? button("Remove this tool", remove) : ""),
-    h("div", { class: "perm-card" }, row("Use it", t.about, toolSwitch(t)), to ? row("Its settings", "", button(to[2] ? `Open ${to[2]}` : `Open ${to[0]}, ${to[1]}`, () => (to[2] ? open(to[2]) : show(to[0], to[1])))) : ""),
+  return [h("div", { class: "row tool-back" }, button("\u2190 All tools", back)), head(titleOf(t.name), remove ? button("Remove this tool", remove) : "", textsOf(t).join(" ")),
+    h("div", { class: "perm-card" }, row("Use it", "", toolSwitch(t)), to ? row("Its settings", "", button(to[2] ? `Open ${to[2]}` : `Open ${to[0]}, ${to[1]}`, () => (to[2] ? open(to[2]) : show(to[0], to[1])))) : "",
+      t.kind === "built in" ? row("What the model is told", t.about, "") : ""),
     ...(SETTINGS[t.name] ? SETTINGS[t.name](draw, tell) : []), kept.el];
 }

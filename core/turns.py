@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import threading
 
-from . import awake, steer
+from . import approvals, awake, steer
 
 _line: list = []                                      # [chat, name]; the first one works
 _cond = threading.Condition()
@@ -49,6 +49,7 @@ def take(chat: str, name: str, work):
                     yield from _wait(ticket)
                 if ev.get("type") == "approve":
                     away = True
+                    approvals.belongs(str(ev.get("id")), chat)
                     _leave(ticket)
                 yield ev
         finally:

@@ -42,8 +42,8 @@ def view(base, models: Path) -> dict:
     return {"chats": sorted(chats, key=lambda c: -c["at"]), "kinds": [
         {"id": "models", "name": "Models", "size": trash.size(Path(models)), "about": "Take one away under Models, Hub."},
         {"id": "runtime", "name": "llama.cpp and the listener", "size": trash.size(llama_builds.home(base)), "about": "Older versions go by themselves."},
-        {"id": "undo", "name": "Copies of changed files (undo)", "size": trash.size(kept / "undo"), "about": "How long they stay is set under Permissions, Copies and trash."},
-        {"id": "trash", "name": "Trash of the app", "size": trash.size(kept / "trash"), "about": "The same."},
+        {"id": "undo", "name": "Copies of changed files (undo)", "size": trash.size(kept / "undo"), "about": "How long they stay is set under General, Storage."},
+        {"id": "trash", "name": "Trash of the app", "size": trash.size(kept / "trash"), "about": "What the model deleted. Look, put back or empty it under General, Storage."},
         {"id": "logs", "name": "Logs and test runs", "size": trash.size(base / "logs"), "about": f"Those older than {OLD_LOGS} days can go.", "can": bool(_old_logs(logs))},
         {"id": "versions", "name": "Earlier versions of the app", "size": trash.size(base / "versions"), "about": "For going back."},
         {"id": "cache", "name": "Pages and pictures kept from the web", "size": trash.size(base / "cache"), "about": "They are fetched again when needed.", "can": (base / "cache").is_dir()}]}

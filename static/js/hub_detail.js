@@ -84,13 +84,13 @@ function findSettings(url, button) {
 
 /** One line for each file of the model: what is here first, then what can be downloaded. */
 function fileRows() {
-  const m = local(), have = new Set((m?.quants || []).map((q) => q.quant));
+  const m = local(), leaf = (f) => f.name.split("/").pop(), have = new Set((m?.quants || []).map((q) => q.file)), online = (q) => (remote || []).find((r) => !r.helper && r.files.some((f) => leaf(f) === q.file));      // by the file, not by what it is called
   const here = (m?.quants || []).map((q) => {
     const mine = server.key === q.key && server.state !== "idle";
-    return h("div", { class: "hub-file here" }, h("b", {}, q.quant), h("span", { class: "muted" }, `${q.size_gb} GB`), h("span", { class: "on-pc" }, mine && server.state === "ready" ? "Loaded" : "On this PC"),
+    return h("div", { class: "hub-file here" }, h("b", {}, online(q)?.quant || q.quant), h("span", { class: "muted" }, `${q.size_gb} GB`), h("span", { class: "on-pc" }, mine && server.state === "ready" ? "Loaded" : "On this PC"),
       playButton({ state: mine ? server.state : "idle", onPlay: () => loadQuant(m, q).catch((e) => message(e.message)), onStop: () => stopModel().catch((e) => message(e.message)) }));
   });
-  const more = (remote || []).filter((q) => !have.has(q.quant)).map((q) => {
+  const more = (remote || []).filter((q) => q.helper || !q.files.some((f) => have.has(leaf(f)))).map((q) => {
     const file = q.helper && q.files[0].name.split("/").pop(), got = file && (m?.quants || []).some((x) => (x.helpers || []).some((p) => p.replaceAll("\\", "/").endsWith("/" + file)));
     return h("div", { class: "hub-file" }, h("b", {}, q.quant), h("span", { class: "muted" }, size(q.size)), got ? h("span", { class: "on-pc" }, "On this PC") : h("span", {}), got ? h("span", {}) : h("button", { class: "btn small", type: "button", onclick: () => download(q.quant) }, "Download"));
   });
@@ -101,7 +101,7 @@ function actions() {
   if (!parts || tab !== "about") return;
   const [here, more] = fileRows(), m = local(), show = here.length ? allFiles : true;
   parts.files.replaceChildren(here.length || more.length ? h("div", { class: "perm-card hub-files" }, here, show ? more : "",
-    here.length ? h("div", { class: "row hub-more" }, more.length ? h("button", { class: "btn small", type: "button", onclick: () => { allFiles = !allFiles; actions(); } }, allFiles ? "Hide the others" : `Show ${more.length} other sizes`) : "", h("span", { class: "grow" }),
+    here.length ? h("div", { class: "row hub-more" }, more.length ? h("button", { class: "btn small", type: "button", onclick: () => { allFiles = !allFiles; actions(); } }, allFiles ? "Hide the others" : `Show ${more.length} other size${more.length > 1 ? "s" : ""}`) : "", h("span", { class: "grow" }),
       m && h("button", { class: "btn small", type: "button", onclick: () => remove(m) }, "Delete from this PC")) : "") : "");
 }
 

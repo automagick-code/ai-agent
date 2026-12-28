@@ -15,10 +15,18 @@ def get(app, req):
 
 
 def post(app, req):
-    """{look: address, key} or {on, address, key, model, ctx}."""
+    """{look: address, key} or {on, address, key, model, ctx}, {mode: all, server or other}, {keep: name}, {load: name}, {drop: name}."""
     b = req["body"]
     if "look" in b:
         return other_backend.look(app.base, str(b["look"]), str(b.get("key") or ""))
+    b = {k: v for k, v in b.items() if k != "sealed"}      # only a kept setup may bring a locked key
+    if "keep" in b or "drop" in b:
+        other_backend.keep(app.base, b["keep"]) if "keep" in b else other_backend.drop(app.base, str(b["drop"]))
+        return get(app, req)
+    if "load" in b:
+        b = other_backend.load_kept(app.base, str(b["load"]))
+    elif b.get("mode") in ("all", "server", "other"):
+        b = {**b, "on": b["mode"] == "other", "mode": "server" if b["mode"] == "server" else ""}
     if which_copy.workshop(app.base) and b.get("on"):
         raise ValueError("The workshop uses the model of your own copy. Switch it on there.")
     was = other_backend.on(app.base)

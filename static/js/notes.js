@@ -1,9 +1,10 @@
-// Notes page: the short texts that go along with every new chat. Add, change, switch on or off, delete.
+// Notes, a section of the page Roles: short texts of his, and who gets them (every chat, or chosen roles alone). Add, change, switch on or off, delete (core/notes.py).
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
 import { head } from "./opts.js";
 
-const page = () => document.querySelector("#notesBox");
+export const notesBox = h("div", { id: "notesBox" });      // put into the page by roles.js; it is drawn here also while it is not on the screen
+const page = () => notesBox;
 const FROM = { model: "written down by the model", "old memory": "from the old memory" };
 let data = null;
 let editing = {};                              // id -> changed text of a note that is open for editing; survives a redraw too
@@ -12,7 +13,7 @@ async function check() {
   say("The model reads your notes. This takes up to a minute\u2026");
   try { const got = (await api("/api/notes/check", {})).notes; marks = Object.fromEntries(got.map((x) => [x.id, x])); draw(`${got.filter((x) => x.say !== "keep").length} of ${got.length} may be out of date.`); } catch (e) { say(e.message); }
 }
-let typed = { text: "", project: null };       // a half-written new note survives a redraw
+let typed = { text: "", project: null, roles: [] };       // a half-written new note survives a redraw
 
 // Runs one change and draws the page again. False = it was refused (the reason is on the page).
 async function send(body) {
@@ -32,6 +33,15 @@ function where(value, onchange) {
   if (!known) options.push(h("option", { value: String(value), selected: true }, "Only for project " + value));
   return h("select", { class: "role-select", "aria-label": "Which projects this note is for",
     onchange: (e) => onchange(e.target.value ? Number(e.target.value) : null) }, options);
+}
+
+// Who gets it. None ticked = the usual: it stands at the start of every chat.
+let choosing = null;                           // the note whose boxes are open
+function who(roles, put, id) {
+  const name = (r) => data.roles.find((x) => x.id === r)?.name || "a role that is gone";
+  return h("details", { class: "small", open: choosing === id, ontoggle: (e) => { if (e.target.open) choosing = id; else if (choosing === id) choosing = null; } }, h("summary", {}, "Who gets it: " + (roles.length ? roles.map(name).join(", ") : "all roles")),
+    data.roles.map((r) => h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: roles.includes(r.id), onchange: (e) => { choosing = id; put(e.target.checked ? [...roles, r.id] : roles.filter((x) => x !== r.id)); } }), h("span", {}, r.name))),
+    roles.length ? h("button", { class: "link", type: "button", onclick: () => put([]) }, "All roles again") : "");
 }
 
 function textBox(text) {
@@ -65,7 +75,7 @@ function row(note) {
   box.append(text, h("div", { class: "row small" },
     h("label", { title: "Off = kept here, but the model does not get it" }, h("input", { type: "checkbox", checked: note.on,
       onchange: async (e) => { if (!await send({ change: { id: note.id, on: e.target.checked } })) e.target.checked = note.on; } }), note.on ? " On" : " Off"),
-    where(note.project, (project) => send({ change: { id: note.id, project } })), edit,
+    where(note.project, (project) => send({ change: { id: note.id, project } })), who(note.roles, (roles) => send({ change: { id: note.id, roles } }), note.id), edit,
     h("button", { class: "link", type: "button", onclick: async () => await ask("Delete this note? It cannot be put back.") && send({ remove: note.id }) }, "Delete"),
     h("span", { class: "muted" }, about)));
   if (note.id in editing) open();
@@ -79,17 +89,17 @@ function addBox() {
   const add = async () => {
     if (!area.value.trim()) return area.focus();
     const kept = typed;
-    typed = { text: "", project: typed.project };
-    if (!await send({ add: { text: area.value, project: kept.project } })) typed = kept;
+    typed = { text: "", project: typed.project, roles: typed.roles };
+    if (!await send({ add: { text: area.value, project: kept.project, roles: kept.roles } })) typed = kept;
   };
   return h("div", { class: "card-box" }, h("b", {}, "New note"), area,
-    h("div", { class: "row" }, where(typed.project, (project) => { typed.project = project; }),
+    h("div", { class: "row" }, where(typed.project, (project) => { typed.project = project; }), who(typed.roles, (roles) => { typed.roles = roles; draw(); }, "new"),
       h("button", { class: "btn small primary", type: "button", onclick: add }, "Add note")));
 }
 
 function draw(said = "") {
   const on = data.notes.filter((n) => n.on).length;
-  page().replaceChildren(head("Notes", "", "Short texts the model gets at the start of every new chat. A chat that is already open may keep the notes it started with. Nothing is added on its own: only what you type here, or what you ask the model to remember."),
+  page().replaceChildren(head("Notes", "", "Who gets them: all roles, that is the start of every new chat, so every role that works there has read it (the planner has not). Or tick the roles that get a note: then it goes only with the words of those. A chat that is already open may keep the notes it started with. Nothing is added on its own: only what you type here, or what you ask the model to remember."),
     data.broken.length ? h("p", { class: "warn" }, `The notes file could not be read. It was kept as config\\${data.broken.join(", config\\")}, and a new list was started.`) : "",
     h("p", { class: "warn" + (said ? "" : " hidden"), id: "noteSaid" }, said || ""),
     addBox(),

@@ -90,11 +90,13 @@ def spare(access, name: str, args: dict, verdict, shown: str) -> dict:
 
 def doubt(access, name: str, args: dict, verdict) -> dict | None:
     """The rules say yes. None = it runs; a question when it can not be undone."""
-    if name != "run_command" or not on(access) or _alone(access.chat_id):
+    if name not in ("run_command", "delete") or not on(access) or _alone(access.chat_id):
         return None
-    command = str(args.get("command") or "")
+    if name == "delete" and access.opt("keep.gone") is not False:
+        return None
+    command = str(args.get("command") or args.get("path") or "")
     try:
-        why = guard_steps.final(access, command, args.get("cwd"))
+        why = "no copy is kept, so it is deleted for good" if name == "delete" else guard_steps.final(access, command, args.get("cwd"))
     except Exception:                                 # not to be looked at: then he looks
         why = "the app could not look at what it does"
     if not why:

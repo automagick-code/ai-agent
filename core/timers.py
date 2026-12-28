@@ -339,8 +339,8 @@ def order(e: dict) -> str:
 def _worked(work, e: dict, chat: str, message: str) -> str:
     if not e.get("outside"):
         return work(chat, message)
-    from .reach import may                            # he set it from his phone: what is never done from outside is not done this way either
-    with may.from_outside(chat):
+    from .reach import may, own                       # he set it from his phone: what is never done from outside is not done this way either
+    with may.from_outside(chat, own.way_of(e.get("chat") or "")):
         return work(chat, message)
 
 

@@ -13,6 +13,7 @@
   --v-llama: #ffffff; --v-llama-line: #ffffff59;      /* llama.cpp default: white */
   /* text sizes */
   --fs-base: 12px; --fs-small: 10.5px; --fs-title: 13px; --fs-h1: 16px; --fs-code: 11px; --fs-chat: 12px;
+  --fs-page: calc(var(--fs-base) * 1.75); --fs-head: calc(var(--fs-base) * 1.2); --fs-side: var(--fs-small);
   --font: Inter; --font-chat: Inter; --font-code: Consolas; --code-bg: #0a0c0f;
   /* shapes and heights */
   --row-h: 31px; --pill-h: 17px; --btn-h: 22px; --btn-h-sm: 18px; --pbtn: 18px; /* play/stop button */
@@ -315,3 +316,4 @@ dialog.mem-dialog::backdrop, dialog.seen::backdrop { background: #0008; }
 .chat-hit { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: inherit; font-size: .8em; padding: 6px 4px; cursor: pointer; }
 .chat-hit:hover, .chat-hit:focus-visible { background: #ffffff0d; }
 .chat-hit div { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.wait-btn { color: var(--warn); font-weight: 600; }

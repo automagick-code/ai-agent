@@ -73,7 +73,7 @@ def advise(app, port: int, access, chat: str, job: str, ready: str, place: str):
         return ready
     answer = outside_clean.back(got["text"])
     yield {"type": "tool", "name": "outside architect", "detail": got["said"], "ok": True, "result": answer}
-    known = planner.Planner(port, place, shared=planner.shared(app.base, access.trial), told=role_cards.told(app.base, "planning")).known
+    known = planner.Planner(port, place, shared=planner.shared(app.base, access.trial), told=role_cards.told(app.base, "planning", projects._chats(app.base).get(chat))).known
     beside = BESIDE.format(job=job, outside=outside_text.OUTSIDE.format(who=f"{got['service']}, {got['model']}"), advice=outside_text.advice(answer))
     try:
         made = yield from live.call("Making a plan with that advice", planner.ask, port, plan_text.system(known), beside)
