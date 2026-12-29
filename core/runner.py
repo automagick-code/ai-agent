@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from . import act_rules, activity, agent_tools, asked, box, browse, cards, danger, errors, guard, hands, important, ladder, lessons, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, tool_door, toolbox, undo, watch, ways
+from . import act_rules, activity, agent_tools, asked, box, browse, cards, danger, errors, guard, hands, important, ladder, lessons, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, tool_door, tool_twins, toolbox, undo, watch, ways
 from .policy import NotRun
 from .reach import may as reach_may, tool as phone_tool
 from .video import tool as video
@@ -93,6 +93,8 @@ class Runner:
             may = "ask" if said_before else may
             if may == "no" or may == "ask" and self.tool_asked:      # one box in a reply, not one for every idea
                 raise NotRun(toolbox.NOT_MADE)
+            if op == "make" and (twin := tool_twins.already(self.base, args, self.project(), self.folder())):
+                raise NotRun(twin)
             state = toolbox.state(self.opt, own, self.project(), self.said(), self.access.chat_id) if op == "use" else ""
             if state == "off" and cards.find(own, self.project()):
                 raise NotRun(f"{own} is switched off: a tool made earlier is only used when the user names it, or switched it on on the Tools page. Do the job with the built-in tools.")

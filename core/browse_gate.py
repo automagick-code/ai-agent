@@ -4,7 +4,7 @@ A yes counts for one press of one button as it stood there. Nothing here goes on
 (click_rules.KINDS): the box, his words in the chat, or nothing. A new website and signing in: his words in the chat, the box, or his list under Computer use, Browser."""
 from __future__ import annotations
 
-from . import bridge, browse, browser_yes, click_rules, contacts, his_tab, job_pages, logins, my_details, site_own, site_rules
+from . import bridge, browse, browser_yes, click_rules, contacts, his_tab, job_pages, logins, my_details, site_check, site_own, site_rules
 from .policy import NotRun
 from .reach import may as reach_may
 
@@ -39,16 +39,19 @@ def _gate(access, args: dict) -> dict | None:
         host = browse.OWN if own else site_rules.host(url)
         if not own and site_rules.never(access.base, host):
             raise NotRun(f"The user has put {host} on his list of websites you never touch in the browser. Do not try another way.")
+        if not own and (no := site_check.refused(access, host)):
+            raise NotRun(no)
         if not own and not (site_rules.may_open(access, host) if op == "open" else site_rules.fits(host, site_rules.listed(access.base, access.chat_id))):      # his own tab in front of him is not "going somewhere": there he is asked
             words = {"kind": "site", "host": site_rules.asked(access, host)} if access.opt("browser.sites") != "ask" else None
             why.append(f"work in your browser on {site_rules.asked(access, host)}. Your yes puts it on your list of websites")
             detail += [site_rules.odd(host)]
         why += [] if own or op == "here" else click_rules.left(click_rules.address(url), site_own.opt(access.base, host, access.opt))
+        why += [x for x in ("" if own or op == "here" else site_check.opens(access, host, url),) if x]
         detail.append(job_pages.shown(url)[:500])
         tab = None
     else:
         tab, n = browse.tab_of(access), browse.number(args)
-        tab.passed, tab.within = None, False
+        tab.passed, tab.within, tab.small = None, False, False
         host, d = browse.here(access, tab), tab.describe(n)
         own = host == browse.OWN
         key = d["key"]
@@ -57,6 +60,7 @@ def _gate(access, args: dict) -> dict | None:
         if op == "click" and not own:                 # its own page: it may try out every button
             if (no := click_rules.forbidden(d)):
                 raise NotRun(no)
+            site_check.press(access, d)
             opt = site_own.opt(access.base, host, access.opt)      # what he set for this one website
             r = click_rules.reasons(d) + ([f"the page asks: {tab.wants[key]}"] if key in tab.wants else [])
             if (no := click_rules.no_to(d, r, opt)):
@@ -97,6 +101,9 @@ def _gate(access, args: dict) -> dict | None:
                 if not site_rules.may_sign_in(access.base, access.chat_id, host):
                     login, words = True, {"kind": "login", "host": site_rules.asked(access, host)}
                     why.append(f"put the password the app keeps for {row['name']}{' (' + row['user'] + ')' if row.get('user') else ''} into the form on {host}. The model does not see it. Your yes is kept on your list")
+        if not own and (ask := site_check.step(access, host, op, d)):      # a website that is not well known: until his yes it only reads there
+            tab.small, words = True, {"kind": "site", "host": site_rules.asked(access, host)}
+            why.append(ask)
     if not why and "ask" in (access.modes["web"], access.opt("tool.browser")):
         why.append(f"work in your browser: {op}")
         detail.append(str(args.get("text") or args.get("number") or "")[:300])

@@ -23,7 +23,7 @@ def wait(info: dict):
             yield {"type": "tool", "name": "security bot", "detail": f"you said: {quote}"[:200], "ok": True, "result": f"Not asked again. {why}"[:600]}
             return True
         info = dict(info, detail=f"{info.get('detail') or ''}\n\nWhy you are asked: {why}".strip())
-    key = secrets.token_hex(8)
+    key, began = secrets.token_hex(8), time.time()
     entry = _pending[key] = [threading.Event(), False, {"summary": str(info.get("summary") or ""), "detail": str(info.get("detail") or ""), "at": time.time(), "chat": "", "reason": str(info.get("reason") or "")}]
     try:
         yield dict({k: v for k, v in info.items() if not callable(v) and k != "wait"}, type="approve", id=key)
@@ -35,6 +35,7 @@ def wait(info: dict):
             yield {"type": "ping"}
         return None                       # nobody answered
     finally:
+        asked["waited"] = time.time() - began         # this time is his, not the agent's (core/diary.py)
         _pending.pop(key, None)
 
 

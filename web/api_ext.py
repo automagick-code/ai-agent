@@ -5,8 +5,9 @@ import json
 import logging
 import secrets
 from pathlib import Path
+from types import SimpleNamespace
 
-from core import bridge, ext_lock, logins, my_details, options, timers
+from core import bridge, ext_lock, logins, my_details, options, site_check, site_rules, timers
 
 
 def ready(app, port: int) -> None:
@@ -53,6 +54,13 @@ def route(app, path: str, body: dict) -> dict:
         return {**got, "learn": my_details.way(app.base) == "all", "logins": logins.sites(app.base) if opt("logins.fill") is True else []}
     if path == "/ext/login":                          # his click on the key in a password box (extension/fill.js)
         return {"logins": logins.for_him(app.base, str(body.get("site") or "")) if options.Options(app.settings.load())("logins.fill") is True else []}
+    if path == "/ext/site":                           # one of its tabs goes to another website: may it stay there? (core/site_check.py)
+        may = SimpleNamespace(base=app.base, chat_id="", opt=options.Options(app.settings.load()))
+        try:
+            name = site_rules.clean(str(body.get("site") or ""))
+            return {"stop": bool(site_check.warned(app.base, name)) or not (site_rules.fits(name, site_rules.listed(app.base)) or site_check.goes(may, name))}
+        except ValueError:                            # a page of the job on this PC
+            return {"stop": False}
     if path == "/ext/learned":                        # what he typed into a form himself (extension/learn.js)
         if my_details.way(app.base) == "all":
             site = str(body.get("site") or "")

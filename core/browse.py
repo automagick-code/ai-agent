@@ -7,7 +7,7 @@ import re
 import secrets
 import time
 
-from . import agent_web, bridge, browser_yes, click_rules, did as did_, hands, his_tab, job_pages, logins, manner, my_details, save_bubble, site_own, site_rules, site_visits, ways
+from . import agent_web, bridge, browser_yes, click_rules, did as did_, hands, his_tab, job_pages, logins, manner, my_details, save_bubble, site_check, site_own, site_rules, site_visits, ways
 from .policy import NotRun
 
 OPS = ("open", "here", "read", "look", "click", "fill", "details", "password", "new_password", "back", "close")
@@ -87,8 +87,13 @@ def here(access, tab) -> str:
     if job_pages.mine(url):
         return OWN
     if not url.startswith("http"):
+        if tab.held and (no := site_check.address(access.base, tab.held)):      # it was on a bad one and left it
+            raise NotRun(no)
         raise ValueError("No page is open in this chat. Use op open with an address.")
     host = site_rules.host(url)
+    if (no := site_check.refused(access, host)):
+        tab.leave()
+        raise NotRun(no)
     if not site_rules.may_open(access, host):
         raise NotRun(f"The tab stands on {host}, which is not on the list of this job. Use op open with an address on it: then the user is asked.")
     return host
@@ -152,7 +157,7 @@ def _run(access, args: dict) -> str:
             tab.go(url)
         _tabs[_key(access)] = tab
         if not job_pages.mine(url):
-            _noted(access, site_rules.host(url), f"opened {url.split('://', 1)[-1].split('?')[0][:150]}", url=url)
+            _noted(access, site_rules.host(url), f"{'tried to open' if tab.failed or tab.held else 'opened'} {url.split('://', 1)[-1].split('?')[0][:150]}", url=url)
         said = _page(access, tab)
         if manner.here(access, host="" if job_pages.mine(url) else site_rules.host(url), browser=True).way == "human" and tab.url().startswith("http") and not tab.held:      # like a person: it looks at what came up
             try:
@@ -176,6 +181,10 @@ def _run(access, args: dict) -> str:
     if not passed or passed[:2] != (op, args.get("number")):
         raise NotRun("This was not looked at first. Send it again.")
     host = here(access, tab)
+    if tab.small:                                     # his yes to working on a website that is not well known (site_check.py)
+        browser_yes.given(access.base, site_rules.asked(access, host))
+        site_rules.allow(access.base, access.chat_id, site_rules.asked(access, host))
+        tab.small = False
     if op == "click":
         if passed[4]:                                 # his yes to signing in with the login his browser keeps
             browser_yes.given(access.base, "login " + site_rules.asked(access, host))
@@ -265,6 +274,8 @@ def _save_there() -> bool:
 
 def _page(access, tab, part=None) -> str:
     out = []
+    if tab.held and (no := site_check.address(access.base, tab.held)):
+        return "\n".join([f"NOT OPENED: the page leads to another website. {no}", *tab.said])
     if tab.held:                                      # it was sent on to another website
         out.append(f"NOT OPENED: the page leads to {tab.held[:500]}, a website that is not on the list of this job. If the job needs it: op open with that address, then the user is asked. After his yes you can also go back and press the button once more.")
         return "\n".join([*out, *tab.said])

@@ -15,7 +15,7 @@ def note(app, req):
     text = str(req["body"].get("text", "")).strip()[:20000]
     chat = str(req["body"].get("chat", ""))[:40]
     if ok := bool(text) and steer.add(chat, text):
-        guard.adds(chat, text)
+        guard.adds(chat, text.split("\n__NOTE__")[0])
     return {"ok": ok}
 
 

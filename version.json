@@ -1,16 +1,33 @@
 {
- "version": "0.34.0",
+ "version": "0.35.0",
  "news": [
-  "New page Computer use, Ways: what the model tries first and what then. For reading pages, searching, pressing on websites, and for programs (first a command, then its window, then like a person). Move, switch off, add a way of your own in your words or a job flow. Everywhere, or only for one project, program or website.",
-  "What worked is remembered for programs too, and a way that is switched off or not there on your PC is never offered. In a job flow or a message the line \"Ways for programs: window, command\" counts for that job.",
-  "Private window: say \"in a private window\" in the chat, or set it for one website or all. No logins, and the cookies are gone when the job is done. Allow it once in your browser: extensions, Symphony, Details, Allow in Private.",
-  "Ctrl+V can type letter by letter instead of pasting: everywhere, or only in the programs and on the websites you set (Computer use, Programs, Type my clipboard). Off as it comes.",
-  "When a website does not keep text that was put in all at once, the app types it letter by letter by itself and remembers that.",
-  "Your browser's extension is new (1.8): press reload at it once.",
-  "The log showed tests of the app as \"started by you\" (clients.py, results.txt, 4 to 7 in the morning): they are gone and are no longer written down.",
-  "The help request names your project and what you asked for, no longer this app."
+  "Activity is a diary now: when, how long, for which job, and what was done on each website, in plain sentences. The app writes it from its own log, the model can not change a word. What counts (paying, sending, deleting) is red. \"All steps\" is one click away. If you like, the model adds a short summary; the app checks it (off as it comes).",
+  "The page Browser shows how many websites it went to this week, and each visit: when, how long, what it did there.",
+  "Lists of good and bad websites (Computer use, Browser): one click fetches them (about 21 MB), then they stay fresh by themselves. Websites with malware or fraud and pure ad addresses are not opened. On websites hardly anybody knows it only reads and asks once before it presses something. Your own list always wins.",
+  "Model management: one page for what each model is good at, the race, the settings finder and the speed test. It says which models could go and why, with Delete. The app never deletes a model you downloaded yourself.",
+  "The race tries the most promising model first: newer ones, and those with better benchmarks than yours where both have the same benchmark. It says why. Your own tests decide.",
+  "It tells you when a maker improved the file of a model you have, or a newer version is out. Or it fetches and tests it by itself: a switch. Guides linked on a model's page are read too, with the model they count for.",
+  "Dictating: you can stop to think. When you go on, the whole sentence is listened to once more and put together.",
+  "Stutters, restarts and ums are cleaned up. \"As I said it\" brings your own words back. If you like, the model makes the text readable before it is sent; the app checks that no number, name or \"not\" was lost.",
+  "Words it was not sure of are underlined; click one to correct it. The model is told to ask before it deletes, buys or sends because of such a word.",
+  "Voice page: \"Which one is best for my voice?\" compares the listening models you have. A bigger one can do the second listening.",
+  "The app remembers which form of a command works, and whether that belongs to one project or counts everywhere (Tools, What it learned). Tools that do the same can be joined with one click.",
+  "Your browser's extension is new (1.9): press reload at it once."
  ],
  "past": [
+  {
+   "version": "0.34.0",
+   "news": [
+    "New page Computer use, Ways: what the model tries first and what then. For reading pages, searching, pressing on websites, and for programs (first a command, then its window, then like a person). Move, switch off, add a way of your own in your words or a job flow. Everywhere, or only for one project, program or website.",
+    "What worked is remembered for programs too, and a way that is switched off or not there on your PC is never offered. In a job flow or a message the line \"Ways for programs: window, command\" counts for that job.",
+    "Private window: say \"in a private window\" in the chat, or set it for one website or all. No logins, and the cookies are gone when the job is done. Allow it once in your browser: extensions, Symphony, Details, Allow in Private.",
+    "Ctrl+V can type letter by letter instead of pasting: everywhere, or only in the programs and on the websites you set (Computer use, Programs, Type my clipboard). Off as it comes.",
+    "When a website does not keep text that was put in all at once, the app types it letter by letter by itself and remembers that.",
+    "Your browser's extension is new (1.8): press reload at it once.",
+    "The log showed tests of the app as \"started by you\" (clients.py, results.txt, 4 to 7 in the morning): they are gone and are no longer written down.",
+    "The help request names your project and what you asked for, no longer this app."
+   ]
+  },
   {
    "version": "0.33.0",
    "news": [
@@ -321,19 +338,6 @@
     "Lessons (Chat): say \"learn this\" and the model writes down what went wrong and what works. After a job with several faults it looks back by itself and proposes a lesson; you press Keep or No.",
     "Which for what (Models): choose a model for each kind of work, or let the tests decide. Changing by itself is off until you switch it on.",
     "Closed box (Tools, Commands): risky commands in a fresh Linux or Windows that is thrown away afterwards. Off until you switch it on; the page says what your PC still needs for it."
-   ]
-  },
-  {
-   "version": "0.7.0",
-   "news": [
-    "The settings have one menu at the left and no tabs on top. Each group opens its pages below it, each page says what it is for.",
-    "Job flows (Jobs): your own long instructions with a name, started from the page, by name in a chat, or by a timer. You can also add your own words to how the app does coding, writing and so on.",
-    "Web search (Tools): the places it searches, in your order; switch them off, add your own.",
-    "Passwords (Browser): show, copy, change. After a new account the app presses Save in your browser's question, and a small key in the password box fills your login in when you click it. Load the extension anew once.",
-    "Forms (Browser): asked website by website.",
-    "Contacts: your own instructions can be long and can name job flows and tools.",
-    "Storage shows the last count at once, and finds chats that look like tests. Notes: the model says which ones may be out of date. Projects can be taken off the list.",
-    "The color window closes. Settings no longer jump back after an update."
    ]
   }
  ]

@@ -436,8 +436,8 @@ from . import api_roadmap  # noqa: E402
 ROUTES.update(api_roadmap.ROUTES)
 from . import api_voice  # noqa: E402
 ROUTES.update(api_voice.ROUTES)
-from . import api_say, voice_live  # noqa: E402
-ROUTES.update({**voice_live.ROUTES, **api_say.ROUTES})
+from . import api_say, api_voice_race, voice_again, voice_live  # noqa: E402
+ROUTES.update({**voice_live.ROUTES, **api_voice_race.ROUTES, **voice_again.ROUTES, **api_say.ROUTES})
 from . import api_myvoice  # noqa: E402
 ROUTES.update(api_myvoice.ROUTES)
 from . import api_notice  # noqa: E402
@@ -459,10 +459,16 @@ ROUTES.update(api_phone.ROUTES)
 from . import api_video  # noqa: E402
 ROUTES.update(api_video.ROUTES)
 ROUTES.update(api_updates.ROUTES)
+from . import api_manage  # noqa: E402
+ROUTES.update(api_manage.ROUTES)
+from . import api_model_news  # noqa: E402
+ROUTES.update(api_model_news.ROUTES)
 from . import api_teach  # noqa: E402
 ROUTES.update(api_teach.ROUTES)
 from . import api_activity  # noqa: E402
 ROUTES.update(api_activity.ROUTES)
+from . import api_diary  # noqa: E402
+ROUTES.update(api_diary.ROUTES)
 from . import api_backup, api_day  # noqa: E402
 ROUTES.update(api_backup.ROUTES)
 ROUTES.update(api_day.ROUTES)
@@ -474,3 +480,5 @@ ROUTES.update(api_race.ROUTES)
 
 from . import api_ways  # noqa: E402
 ROUTES.update(api_ways.ROUTES)
+from . import api_site_lists  # noqa: E402
+ROUTES.update(api_site_lists.ROUTES)

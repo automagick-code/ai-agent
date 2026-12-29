@@ -17,12 +17,12 @@ def slashes(text: str) -> str:
     return _WIN_PATH.sub(lambda m: m[0].replace("\\", "/"), str(text or ""))
 
 
-def asker(port: int):
+def asker(port: int, seconds: float = SECONDS):
     """A function (question, shape, system) -> answer, without thinking."""
     def ask(question: str, shape: dict, system: str = "") -> dict:
         body = {"messages": [{"role": "system", "content": f"{system or 'You fill in the form you are given. Use only what you are shown, never guess.'}\n{today.say()}"}, {"role": "user", "content": slashes(question)}],
                 "max_tokens": 1500, "stream": False, "chat_template_kwargs": {"enable_thinking": False}, "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "schema": shape}}}
         request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(request, timeout=SECONDS) as response:
+        with urllib.request.urlopen(request, timeout=seconds) as response:
             return json.loads(json.loads(response.read())["choices"][0]["message"]["content"])
     return ask

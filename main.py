@@ -17,7 +17,7 @@ if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 
 from core.app import App  # noqa: E402
-from core import autostart, home, mcp, notes, reach, restore_start, say, self_update, shared_model, timers, tray, typist, which_copy  # noqa: E402
+from core import autostart, home, mcp, notes, reach, restore_start, say, self_update, shared_model, site_update, timers, tray, typist, which_copy  # noqa: E402
 from web.server import make_server  # noqa: E402
 from web import api_backup, api_updates  # noqa: E402
 
@@ -116,6 +116,7 @@ def main() -> None:
     threading.Thread(target=autostart.icon, args=[BASE], daemon=True).start()
     threading.Thread(target=api_updates.loop, args=[app], daemon=True).start()
     threading.Thread(target=api_backup.loop, args=[app], daemon=True).start()
+    threading.Thread(target=site_update.loop, args=[app], daemon=True).start()
     from web import api_control, api_phone, api_timers, api_waits, bench_inbox, idle_tests
     from core.video import jobs as video_jobs
     threading.Thread(target=idle_tests.loop, args=[app], daemon=True).start()

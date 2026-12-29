@@ -8,6 +8,7 @@ import * as aloud from "./aloud.js";
 import * as teach from "./teach.js";
 import { leftOut } from "./left_out.js";
 import * as audio from "./audio_menu.js";
+import * as dictated from "./dictated.js";
 
 let end = null, state = "off", queue = [], working = false, waiting = 0, pinned = "", last = "", host = null, wake = "hey agent", idle = 0, beat = null, talks = false, told = 0, set = { turn: 0, far: 2, awake: 10 };
 let place = "agent", pause = 1.1, beats = 0, conversation = "";
@@ -129,12 +130,12 @@ function running(samples, id) {
 }
 
 /** A piece between two pauses. They are written down one after the other, in the order he said them. */
-function heard(samples, id = "") {
+function heard(samples, id = "", still = 0) {
   const during = aloud.speaking(), spoken = aloud.spoken(), asleep = state === "asleep", ended = Date.now() - pause * 1000;
   if (asleep && samples.length > 16000 * 12) return;                         // a talk in the room, no call
   const before = queue.at(-1);
-  if (before && before.asleep === asleep && before.spoken === spoken && !asleep && before.samples.length + samples.length < ENOUGH) { const both = new Float32Array(before.samples.length + samples.length); both.set(before.samples); both.set(samples, before.samples.length); Object.assign(before, { samples: both, ended }); }
-  else { queue.push({ samples, during, spoken, asleep, ended, id }); waiting += 1; }
+  if (before && before.asleep === asleep && before.spoken === spoken && !asleep && before.samples.length + samples.length < ENOUGH) { const both = new Float32Array(before.samples.length + samples.length); both.set(before.samples); both.set(samples, before.samples.length); Object.assign(before, { samples: both, ended, still }); }
+  else { queue.push({ samples, during, spoken, asleep, ended, id, still }); waiting += 1; }
   if (!asleep) host.tell("Writing down what you said");
   work();
 }
@@ -148,18 +149,29 @@ async function work() {
   if (state === "awake" && !aloud.speaking()) setTimeout(() => { if (!waiting && state === "awake") host.tell(TEXT.awake()); }, 2500);
 }
 
-async function write({ samples, during, spoken, asleep, ended, id }) {
+async function write({ samples, during, spoken, asleep, ended, id, still }) {
   try {
     await part;
     const mine = live?.id === id && live.shown !== live.base && host.box() === live.shown ? live : null, box = mine ? mine.base : host.box();
     if (!end) return;
-    const r = await api("/api/voice", { sound: encode(samples), box, last, asleep, spoken, talk: conversation, ...(place === "cursor" ? { cursor: true, live: id, ago: (Date.now() - ended) / 1000 } : {}) });
+    const r = await api("/api/voice", { sound: encode(samples), box, last, asleep, spoken, still, asis: dictated.own(), talk: conversation, ...(place === "cursor" ? { cursor: true, live: id, ago: (Date.now() - ended) / 1000 } : {}) });
     if (place === "cursor" && typeof r.pin === "string" && r.pin !== pinned) { pinned = r.pin; paint(); }
     if (r.said && place === "cursor" && !r.missed) r.said = `${r.said}, ${((Date.now() - ended) / 1000).toFixed(1)} seconds after your last word${r.slow ? `. It took ${r.slow}` : ""}`;
     if (mine && host.box() === mine.shown) host.set(mine.base);               // the whole piece takes the place of the running words
     leftOut(samples, r, host, (r_, before) => use(r_, false, false, before));
     if (r.text || r.do || r.woke || r.place || r.said || !r.left?.length) await use(r, asleep, during, box);
+    if (r.again && !queue.length) await again();
   } catch (e) { host.tell(e.message); }
+}
+
+/** He had stopped to think in the middle of a sentence: its pieces are listened to once more as one (web/voice_again.py), and that text takes the place of the quick one. In the same line as the pieces, so nothing comes in between. */
+async function again() {
+  const cursor = place === "cursor", box = host.box(), r = await api("/api/voice/again", { box, cursor, talk: conversation });
+  if (r.said) host.tell(r.said);
+  if (cursor || !r.box || host.box() !== box) return;
+  last = r.last;
+  if (r.box !== box) host.set(r.box);
+  dictated.take(r);
 }
 
 /** What came back is done. before: the box as it was sent; what he typed meanwhile stays. */
@@ -173,6 +185,7 @@ export async function use(r, asleep, during, before) {
   idle = Date.now();
   last = r.last;
   if (r.box !== before) host.set(host.box() === before ? r.box : r.text ? `${host.box().trimEnd()} ${r.text}` : host.box());
+  if (place !== "cursor" || r.place) dictated.take({ ...r, box: host.box() });
   if (r.said) host.tell(r.said);
   if (r.missed) tone(false);
   if (r.place === "pin" || r.place === "unpin" || r.do === "pin" || r.do === "unpin") return void pin((r.place || r.do) === "pin", document.hasFocus(), r.name || "");

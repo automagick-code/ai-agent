@@ -6,7 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from core import hf
+from core import hf, model_origin
 
 ROUTES = {}
 
@@ -46,6 +46,7 @@ def hub_download(app, req):
     if not repo or not quant:
         raise ValueError("repo and quant are required")
     app.downloader.start(app.models_dir(), repo, quant)
+    model_origin.his(app.base, repo)                  # his own: the app never deletes it by itself
     return app.downloader.status
 
 

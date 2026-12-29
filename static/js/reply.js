@@ -125,6 +125,8 @@ export function message(m, extra) {
     if (m.error) rows.push(h("div", { class: "error" }, m.error));
     if (!shown.size && !rows.length) rows.push(h("div", { class: "muted" }, "…"));
     if (m.content && (m.done || m.role === "user")) rows.push(h("span", { class: "row" }, copyButton(m.content.trim()), m.role === "user" ? "" : aloud.button(m.content)));
+    if (m.unsure?.length) rows.push(h("div", { class: "small muted" }, `The model was told that these words are not sure: ${m.unsure.join(", ")}`));
+    if (m.asis) rows.push(h("details", { class: "small muted" }, h("summary", {}, "As I said it"), h("div", { class: "text" }, m.asis)));      // he dictated it, and it was cleaned up
     if (m.changed) rows.push(extra.changed(m));
     if (m.done && m.role !== "user" && m.content && extra.say) rows.push(choices.row(m.content, extra.say));
     if (m.done) rows.push(h("div", { class: "done" }, (m.ended || "finished") + " ", clock(m.done)));

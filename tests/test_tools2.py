@@ -215,6 +215,37 @@ class Advice(unittest.TestCase):
         self.assertIn("list_folder", say("python b.py", "python: can't open file 'b.py'"))
         self.assertEqual(say("tool", "odd"), "")
 
+    def test_only_ways_that_are_there(self):
+        """What he switched off, or what is not on this PC, is never the next way."""
+        def say(command, result, *have):
+            return errors.advise("run_command", {"command": command}, "ERROR: exit code 1\n" + result, have)
+        unknown = "'{0}' is not recognized as an internal or external command".format
+        self.assertIn("Use find.", say("grep x", unknown("grep"), "find", "run"))      # the name it has at the command desk
+        self.assertIn("Use Select-String.", say("grep x", unknown("grep"), "run"))
+        self.assertIn("switched off by the user", say("rm x", unknown("rm"), "run"))
+        for tool, command, result in (("query_database", 'python -c "import sqlite3"', "x"), ("write_file", 'python -c "print(1"', "SyntaxError"), ("list_folder", "python b.py", "can't open file 'b.py'"), ("search_files", "python a.py", "No module named 'x'")):
+            self.assertIn(tool, say(command, result, tool))
+            self.assertNotIn(tool, say(command, result, "run"))
+            self.assertTrue(say(command, result, "run"))
+        with mock.patch.object(errors.shutil, "which", lambda w: "C:/curl.exe" if w == "curl" else None):
+            self.assertIn("curl is here", say("wget x", unknown("wget")))
+            said = say("ffmpeg x", unknown("ffmpeg"))
+            self.assertIn("not found on this PC", said)
+            self.assertNotIn("curl", say("yarn x", unknown("yarn")) + said)
+        self.assertNotIn("search again", errors.advise("web_fetch", {}, "x", ["web_fetch"]))
+        for have, there in ((None, True), ({"run"}, False)):
+            watch, said = errors.Watch(have), ""
+            for _ in range(3):
+                watch.result("run_command", {"command": "a"}, False)
+                said += "".join(m["content"] for m in watch.messages())
+            self.assertEqual("search the web" in said, there)
+        watch = errors.Watch({"read_file", "find"})
+        for n in range(3):
+            watch.result("run_command", {"command": "a"}, False)
+            watch.clear()
+        said = watch.messages()[0]["content"]
+        self.assertIn("find to find, read_file to read.", said)
+
     def test_failing_scripts_with_rewrites_in_between_are_noticed(self):
         watch, said = errors.Watch(), []
         for n in range(3):

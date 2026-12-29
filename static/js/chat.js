@@ -10,6 +10,7 @@ import * as plan from "./plan_panel.js";
 import * as project from "./project_pick.js";
 import * as roadmap from "./roadmap.js";
 import * as voice from "./voice.js";
+import * as dictated from "./dictated.js";
 import { answered, on as talks } from "./talk.js";
 import { leaves } from "./chat_delete.js";
 import * as waiting from "./waiting.js";
@@ -66,7 +67,7 @@ export async function init(showView) {
   chatSearch(openChat);
   $("messages").tabIndex = 0;          // so the arrow keys work in it
   // while the model works: text in the box is sent to it; an empty box makes the button Stop
-  $("composer").onsubmit = (e) => { e.preventDefault(); const r = run(); if (!r) send(); else if ($("input").value.trim()) r.steer(); else r.abort.abort(); };
+  $("composer").onsubmit = async (e) => { e.preventDefault(); const wait = dictated.before(); if (wait && !(await wait)) return; const r = run(); if (!r) send(); else if ($("input").value.trim()) r.steer(); else r.abort.abort(); };
   $("input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!run() || $("input").value.trim()) $("composer").requestSubmit(); }
   });
@@ -342,7 +343,7 @@ async function send(chat = null, given = "") {
   if (!chat && !active()) newChat();
   const c = chat || active();
   if (runs.has(c.id)) return;
-  c.messages.push({ role: "user", content: text, time: Date.now() });
+  c.messages.push({ role: "user", content: text, time: Date.now(), ...(given ? {} : dictated.sent(text)) });
   if (c.title === "New chat") c.title = text.slice(0, 40);
   saveChats();
   let reply;
@@ -358,7 +359,7 @@ async function send(chat = null, given = "") {
   runs.set(c.id, r);
   renderList();
   if (active() === c) { renderMessages(); paintControls(currentServerState); showDoing(); }
-  r.said = (text) => {                                       // your words stand in the chat, and it goes on below them
+  r.said = (text, more = {}) => {                                       // your words stand in the chat, and it goes on below them
     // what it wrote so far stays above; your message comes under it, and it goes on below that
     if (reply.parts.length || reply.ask) {
       reply.done = Date.now();
@@ -368,7 +369,7 @@ async function send(chat = null, given = "") {
       c.messages.splice(c.messages.indexOf(reply), 1);
       r.view.el.remove();
     }
-    const note = { role: "user", content: text, time: Date.now() };
+    const note = { role: "user", content: text, time: Date.now(), ...more };
     c.messages.push(note);
     if (active() === c) $("messages").append(message(note, extra).el);
     const ask = reply.ask;
@@ -381,10 +382,12 @@ async function send(chat = null, given = "") {
   };
   r.steer = async () => {
     const text = $("input").value.trim();
+    const more = dictated.with_(text);
     let sent = false;
-    try { sent = (await api("/api/chat/note", { chat: c.id, text })).ok; } catch { /* handled below */ }
+    try { sent = (await api("/api/chat/note", { chat: c.id, text: text + (more.note || "") })).ok; } catch { /* handled below */ }
     if (!sent) { $("chatHint").textContent = "Could not send that now (it needs a tool switched on). It is still in the box."; return; }
-    r.said(text);
+    r.said(text, more);
+    dictated.clear();
     $("input").value = "";
     fitInput();
     if (active() === c) stick.jump();

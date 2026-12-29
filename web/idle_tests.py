@@ -82,19 +82,21 @@ def missing(app) -> list[tuple[str, str, str]]:
     done = {(r["model"], r["test"]) for r in model_roles.results()}
     tests = list(dict.fromkeys(" ".join(t) for r in model_roles.roles(app.base) for t in r["tests"] if t[0] in parts and t[1] in parts[t[0]]["names"]))
     speed = {s["quant"] for s in api_speed.tuner(app).table.sessions() if s["state"] == "done"}
-    out, runner = [], race.now(app.base)              # the one in the model race goes first; it alone when the switch for all others is off
+    from . import model_renew
+    renew = model_renew.runner(app) or {}
+    out, runner = [], race.now(app.base) or renew     # the one in the model race goes first; it alone when the switch for all others is off
     mine = runner.get("key") if runner else None
     if mine:
         from . import race_run
         quick, full = race_run.tests(app, tests), tests
     if Options(app.settings.load())("models.idle") is not True:
-        keys = [k for k in keys if mine and k in (mine, star)]
+        keys = [k for k in keys if mine and k in (mine, renew.get("old") or star)]
     for key in sorted(keys, key=lambda k: (k != mine, k != star)):
         if key in kept["bad"]:
             continue
         if mine:
             tests = quick if key == mine else full
-        out += [(key, "speed", "")] if key not in speed else []
+        out += [(key, "speed", "")] if key not in speed and not renew else []
         out += [(key, *t.split(" ", 1)) for t in tests if (key, t) not in done]
     return [x for x in out if kept["tried"].get("|".join(x), 0) < TRIES]
 
@@ -211,8 +213,8 @@ def _step(app) -> str:
         if _now["home"] is not None:
             _go_home(app)
         return why
-    from . import race_run
-    if _now["home"] is None and race.now(app.base) is not None and not theirs:
+    from . import model_renew, race_run
+    if _now["home"] is None and (race.now(app.base) or model_renew.trial(app)) and not theirs:
         _now["home"] = (lambda st: st.get("key", "") if st["state"] in ("ready", "starting") else "")(app.server.status())
     if said := race_run.step(app, missing):
         return said

@@ -101,7 +101,8 @@ def free(access) -> bool:
 
 
 def may_open(access, name: str) -> bool:
-    return not never(access.base, name) and (fits(name, listed(access.base, access.chat_id)) or free(access) and not odd(name))
+    from . import site_check                          # the lists of good and bad websites; his own list comes before them
+    return not never(access.base, name) and (fits(name, listed(access.base, access.chat_id)) or free(access) and not odd(name) and site_check.goes(access, name))
 
 
 def fence(access) -> list | dict:

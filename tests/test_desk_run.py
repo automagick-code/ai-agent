@@ -426,16 +426,17 @@ class Card(World):
         return [f for r in cards.find(name, project, exact=True) for f in r["card"].get("fixes") or []]
 
     def test_first_here_then_for_all(self):
-        self.assertTrue(self.run_it("frob list")[0].ok)
-        self.assertEqual([(f["find"], f["put"]) for f in self.fixes(1)], [("lits", "list")])
+        self.run_it = lambda *a, go=self.run_it: go(*a, right="in/list")      # a path: that belongs to a project
+        self.assertTrue(self.run_it("frob in/list")[0].ok)
+        self.assertEqual([(f["find"], f["put"]) for f in self.fixes(1)], [("lits", "in/list")])
         self.assertEqual(self.fixes(None), [])
         said, fake = self.run_it()                                   # known now: nobody is asked
-        self.assertEqual((said.ok, self.ask.asked, fake.ran), (True, [], ["frob lits", "frob list"]))
+        self.assertEqual((said.ok, self.ask.asked, fake.ran), (True, [], ["frob in/list"]))
         self.assertEqual((len(self.fixes(1)), self.fixes(None)), (1, []))      # the same project twice is not two projects
         self.number = 2
         self.assertFalse(self.run_it()[0].ok)                        # not known there
-        self.assertTrue(self.run_it("frob list")[0].ok)
-        self.assertEqual([f["put"] for f in self.fixes(None)], ["list"])
+        self.assertTrue(self.run_it("frob in/list")[0].ok)
+        self.assertEqual([f["put"] for f in self.fixes(None)], ["in/list"])
         self.assertEqual((self.fixes(1), self.fixes(2)), ([], []))   # it stands in one place
         self.number = 3
         self.assertTrue(self.run_it()[0].ok)
@@ -457,7 +458,7 @@ class Card(World):
         self.assertEqual(self.fixes(1, "python")[0].get("cwd") or "", "")
         desk = self.desk()
         self.assertTrue(desk.run("command", "cd scripts && python ../main.py low").ok)
-        self.assertEqual(len(desk.outputs), 2)
+        self.assertEqual(len(desk.outputs), 1)                       # the form that fails is not run again
 
     def test_he_may_switch_it_off(self):
         self.runner.opt = desk_run._Wide(self.runner.opt, False)
@@ -468,8 +469,8 @@ class Card(World):
 
     def test_without_a_project_only_this_desk_knows(self):
         self.number = None
-        fake = Fake(said={"frob lits": "exit code 2\nusage: frob", "frob list": "fine"})
-        desk = self.desk("frob list", execute=fake)
+        fake = Fake(said={"frob lits": "exit code 2\nusage: frob", "frob in/list": "fine"})
+        desk = self.desk("frob in/list", execute=fake)
         self.assertTrue(desk.run("command", "frob lits").ok)
         self.assertTrue(desk.run("command", "frob lits").ok)
         self.assertEqual((len(self.ask.asked), self.fixes(None)), (1, []))

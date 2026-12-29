@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest import mock
 
-from core import hf, model_roles, race, race_pick
+from core import hf, model_roles, race, race_marks, race_pick
 from tests.test_idle_tests import Idle
 from web import api_hub, api_race, race_run
 
@@ -91,7 +91,7 @@ class Round(Idle):
                   mock.patch.object(race_pick, "found", lambda *a: [{"repo": "new/One-GGUF", "made": "2026-12-20", "downloads": 5}]),
                   mock.patch.object(hf, "repo_info", lambda r: {"repo": r, "facts": {"params": 8e9}, "quants": quants(Q4=.0000025)[:0] + [{"quant": "Q4", "size": 4.8e9, "files": []}]}),
                   mock.patch.object(race_run, "speeds", lambda app: {}), mock.patch.object(race_run, "settle", lambda *a: None), mock.patch.object(race_run.shutil, "disk_usage", lambda p: NS(free=1e12)),
-                  mock.patch.object(api_hub, "model_delete", self.delete)):
+                  mock.patch.object(api_hub, "model_delete", self.delete), mock.patch.object(race_marks, "of", lambda *a: {"marks": []})):
             p.start()
             self.addCleanup(p.stop)
 
@@ -229,8 +229,10 @@ class FromTheFirstRealSearch(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t, mock.patch.object(race_pick, "found", return_value=fresh), mock.patch.object(race_pick, "look_all", look), mock.patch.multiple(race_run, REST=0, BREATH=0, room=lambda: (12, 31), opt=lambda a, k: ""):
             (Path(t) / "config").mkdir()
             race.put(t, "u/Dead-30B-GGUF", quant="Q4_K_M")
-            app = NS(base=Path(t), get_scan=lambda: {"models": []}, server=NS(status=lambda: {"state": "idle"}))
-            race_run.look(app)
+            app = NS(base=Path(t), get_scan=lambda: {"models": []}, server=NS(status=lambda: {"state": "idle"}), settings=NS(load=lambda: {}))
+            with mock.patch.object(race_marks, "of", lambda *a: {"marks": []}):
+                race_run.look(app)
+            self.assertIn("no benchmark numbers", race.rows(t)[-1]["chance"])
             self.assertEqual(sorted(r["repo"] for r in race.rows(t)), ["u/Dead-30B-GGUF", "u/Good-30B-GGUF", "u/Late-30B-GGUF"])
             self.assertIn("1 could not be looked at", race.store(t).load()["said"])
 

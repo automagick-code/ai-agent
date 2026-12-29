@@ -9,7 +9,7 @@ import { forgetSend } from "./send_out.js";
 import { forgetActs } from "./act_row.js";
 import { titleOf, textsOf } from "./tool_texts.js";
 import { addForm } from "./tools_card.js";
-import { learnedRows, programList } from "./tools_learned.js";
+import { learnedRows, programList, testRows, twinRows } from "./tools_learned.js";
 import { projectTab } from "./tools_lists.js";
 import { benchTab } from "./tools_bench.js";
 import { researchTab } from "./tools_research.js";
@@ -30,7 +30,7 @@ import { programsTab, forgetPrograms } from "./tools_programs.js";
 import { forgetVideos } from "./videos.js";
 import { activityTab, forgetActivity } from "./activity.js";
 import { waysTab, forgetWays } from "./ways.js";
-import { raceTab, forgetRace } from "./race.js";
+import { manageTab, forgetManage } from "./manage.js";
 
 const PAGES = {
   rules: () => rulesTab(),
@@ -39,7 +39,7 @@ const PAGES = {
   flows: () => flowsTab(draw, tell), programs: () => programsTab(draw, tell, groups(["input", "typist"])),
   tools: () => (at === MCP ? mcpPage() : opened() ? toolPage(opened(), { draw, tell, again, open: openIt, back: () => openIt(""), remove: opened().kind === "built in" ? null : removeIt }) : toolsTab()),
   research: () => [...[researchTab(draw, tell)].flat(), head("Settings", ""), ...groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !RESEARCH.includes(id)), false)],
-  phone: () => phoneTab(draw, tell), activity: () => [...activityTab(), ...groups(["activity"])], race: () => raceTab(draw, tell, groups(["race"])),
+  phone: () => phoneTab(draw, tell), activity: () => [...activityTab(), ...groups(["activity"])], manage: () => manageTab(tell),
   ways: () => waysTab(draw, tell), timers: () => timersTab(draw, tell), projects: () => projectTab(tell),
   plans: () => [...roadmapsTab(draw, tell), ...groups(["plan"])], bench: () => benchTab(draw, tell), find: () => found(find),
 };
@@ -56,8 +56,9 @@ const mcpPage = () => [h("div", { class: "row tool-back" }, h("button", { type: 
 let tab = "rules", find = "", voiceTop = null, mineTop = null;           // voiceTop: kept while the page is open, else every switch would ask the lists again
 
 export function init() { onDraw(draw); }
+export const onHide = () => forgetManage();
 export const setFind = (text) => { find = text; };
-const OLD = { copies: "rules", list: "rules" };          // pages that are parts of Permissions now
+const OLD = { copies: "rules", list: "rules", race: "manage" };          // pages that are parts of another one now
 const again = async () => { await load(); draw(); };
 
 export async function onShow(_state, sub) {
@@ -66,7 +67,7 @@ export async function onShow(_state, sub) {
   const back = sub === "tools" && Boolean(at);         // from the page of a tool, also by the menu
   if (sub === "tools") { at = ""; forgetTool(); }
   if (sub && sub !== tab) { tab = sub; st.said = ""; document.querySelector("#view-tools").scrollTop = 0; }
-  voiceTop = null; mineTop = null; forgetPhone(); forgetRace(); forgetPrograms(); forgetWays(); forgetLessons(); forgetFlowUse(); forgetSend(); forgetActs(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetRoadmaps(); forgetBrowser(); forgetVideos(); forgetActivity();
+  voiceTop = null; mineTop = null; forgetPhone(); forgetManage(); forgetPrograms(); forgetWays(); forgetLessons(); forgetFlowUse(); forgetSend(); forgetActs(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetRoadmaps(); forgetBrowser(); forgetVideos(); forgetActivity();
   if (!st.data) st.said = "Loading\u2026";
   draw();                                             // what was there last time stands there at once
   if (back) view_().scrollTop = place.top;
@@ -93,11 +94,11 @@ function toolsTab() {
   const doors = st.data.tools.filter((t) => DOORS.includes(t.name));
   return [add, head("Built in", ""), h("div", { class: "perm-card" }, st.data.tools.filter((t) => t.kind === "built in" && !DOORS.includes(t.name)).map(one)),
     head("Made by others", ""), h("div", { class: "perm-card" }, row_(h("button", { type: "button", class: "link tool-name", onclick: () => openIt(MCP) }, "MCP servers"), "Packs of tools made by other people.", settingControl("mcp.on"))),
-    head(`Made by the agent (${own.length})`, own.length ? clear("Remove all", `Remove all ${own.length} tools the agent made?`, { op: "remove_made" }) : "", "It makes one when you ask for a tool in the chat, else it has to ask you there first. When named = off, except in a chat where you write its name, and in the chat it was made for."), h("div", { class: "perm-card" }, own.length ? own.map(one) : h("div", { class: "muted small pad-y" }, "None yet.")),
+    head(`Made by the agent (${own.length})`, own.length ? clear("Remove all", `Remove all ${own.length} tools the agent made?`, { op: "remove_made" }) : "", "It makes one when you ask for a tool in the chat, else it has to ask you there first. When named = off, except in a chat where you write its name, and in the chat it was made for."), h("div", { class: "perm-card" }, twinRows(st.data.twins, st.data.joined, drop), own.length ? own.map(one) : h("div", { class: "muted small pad-y" }, "None yet.")),
     head("Extra help", ""), h("div", { class: "perm-card" },
       row("Coding help", "Instructions for code work, plus the tool called code (below). Auto: the tool is there, the instructions only come along when the work is code. Off: both are off.", pills([["auto", "Auto"], ["on", "Always"], ["off", "Off"]], st.old.coding_help, (v) => saveOld({ coding_help: v }))),
       row("Run the tests after changes", "Only where a project already has Python tests: runs them before and after the model changes code, and what it broke it has to fix. It makes no tests itself.", pills([[true, "On"], [false, "Off"]], st.old.check_edits, (v) => saveOld({ check_edits: v })))),
-    head(`What it learned (${st.data.learned.length})`, st.data.learned.length ? clear("Forget all", "Forget everything it learned from wrong commands?", { op: "forget_learned" }) : ""), h("div", { class: "perm-card" }, learnedRows(st.data.learned, draw, again, tell), st.data.programs.length ? programList(st.data.programs, again, fold) : ""),
+    head(`What it learned (${st.data.learned.length})`, st.data.learned.length ? clear("Forget all", "Forget everything it learned from wrong commands?", { op: "forget_learned" }) : "", "How a file or program is started so that it works, and the forms that failed. The app puts the right form in by itself. After 30 days, or when the file or program has changed, a form that failed gets a new try."), h("div", { class: "perm-card" }, testRows(st.data.tests, drop), st.data.tests.length && !st.data.learned.length ? "" : learnedRows(st.data.learned, draw, again, tell), st.data.programs.length ? programList(st.data.programs, again, fold) : ""),
     fold("doors", { quiet: "muted small" }, [`The app's own functions (${doors.length})`, info("Your model uses these to reach parts of the app when you ask for them: a note, a timer, the roadmap, help. They are set up where the thing itself stands. Off = it can not do that any more.")], h("div", { class: "perm-card" }, doors.map(one))),
     head("Add to a card yourself", ""), h("div", { class: "perm-card" }, addForm(st.data.tools, async (body) => {
       try { const out = await api("/api/tools/add", body); st.data = await api("/api/tools"); tell(out.said); } catch (e) { tell(e.message, true); }

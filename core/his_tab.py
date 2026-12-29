@@ -19,6 +19,7 @@ class Tab:
         self.hosts, self.id, self.his = hosts, id_, id_ is not None
         self.held, self.said, self.passed, self.wall, self.wants = "", [], None, "", {}
         self._url = self._doc = self.declined = self.what = ""      # what: what the box filled last asks for (name, e-mail ...)
+        self.small = False                            # his yes to this step lets it work on a website that is not well known (site_check.py)
         self.within = False                           # the payment looked at last is inside his limit (site_own.py)
         self.private = False                          # in a private window: no logins, and its cookies are gone when it closes
         self.place = "tab"                            # where the app opens it: tab (behind), window (of its own), front
@@ -60,6 +61,14 @@ class Tab:
 
     def allow(self) -> None:
         bridge.call("allow", tab=self.id, hosts=self.hosts())
+
+    def leave(self) -> None:
+        """Off a page it must not be on. His own tab stays as it is."""
+        if not self.his:
+            try:
+                bridge.call("leave", 10, tab=self.id)
+            except ValueError:                        # closed, or an older extension
+                pass
 
     def back(self) -> None:
         self.said = []

@@ -137,6 +137,10 @@
 .look-btn { color: #ff8078; } .tool-use.look { border-color: #e5534b; color: var(--text); } .look-mark { display: block; margin: 3px 0 1px; padding: 1px 10px; border: 1px solid #e5534b; border-radius: 99px; background: #e5534b22; color: #ff8078; font: inherit; font-size: var(--fs-small); cursor: pointer; text-align: left; }
 #actPanel { margin-top: 12px; } .act-side { border: 1px solid var(--line); border-radius: 14px; padding: 6px 10px; font-size: var(--fs-small); } .act-side > summary { cursor: pointer; } .act-side .act-rows { max-height: 46vh; overflow: auto; } .act-side .act-time { width: 56px; } .act-side .act-in { padding-left: 0; }
 .act-side .act-time { display: none; }
+/* the diary (diary.js, diary_sites.js) */
+.act-mode { margin-bottom: 12px; } .page h2.diary-day { font-size: var(--fs-head); margin: 20px 0 8px; } .page .diary-card { padding: 10px 14px 6px; } .diary-head { display: flex; align-items: baseline; } .diary-head .act-ok { align-self: flex-start; }
+.diary-for { margin: 2px 0 6px; overflow-wrap: anywhere; } .diary-part { margin: 5px 0; line-height: 1.5; overflow-wrap: anywhere; } .diary-red { color: #ff8078; cursor: pointer; } .diary-red:hover { text-decoration: underline; }
+.diary-do { gap: 16px; } .diary-do .link { padding-left: 0; } .diary-words { margin: 6px 0 9px; padding: 7px 11px; border-radius: 10px; background: var(--bg); overflow-wrap: anywhere; } .diary-short { border-top: 1px solid var(--line); padding: 6px 0; } .diary-card.seen .act-dot, .diary-short.seen .act-dot { opacity: .6; }
 .talk-pin { border: 1px solid var(--line-hi); max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .audio { position: relative; flex: none; display: inline-flex; } .audio .mic.away { display: none; }
 .audio::after { content: ""; position: absolute; right: -3px; bottom: -3px; width: 9px; height: 9px; border-radius: 50%; background: #f0b34a; border: 2px solid var(--panel); display: none; pointer-events: none; } .audio[data-to="cursor"]::after { display: block; } .audio[data-to="pin"]::after { display: block; border-radius: 2px; background: #6ea8fe; }
@@ -148,3 +152,4 @@
 
 /* the page Ways (ways.js) */
 .way-row.off { opacity: .55; } .way-row { flex-wrap: nowrap; } .way-row > label { display: flex; gap: 10px; align-items: center; cursor: pointer; } .way-row > .answer-wrap { flex: none; width: auto; }
+.mm-table { width: 100%; border-collapse: collapse; } .mm-table :is(th, td) { text-align: left; padding: 9px 12px 3px 0; vertical-align: top; } .mm-table th { font-weight: 560; color: var(--muted); } .mm-table .mm-row td { border-top: 1px solid var(--line); } .mm-table .mm-row td { border-bottom: 0; } .mm-table .mm-more td { padding: 2px 0 9px; border: 0; } .mm-more .row { align-items: flex-start; flex-wrap: nowrap; margin: 0; } .mm-more .btn { flex: none; margin: 0; } .warn-text { color: var(--warn); }

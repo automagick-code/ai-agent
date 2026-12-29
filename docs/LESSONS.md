@@ -3,6 +3,7 @@ What broke, why, and the rule from it. Newest first. Read before building anythi
 
 | Date | What broke | Why | Rule | Agreed |
 |---|---|---|---|---|
+| 12-28 | A pause to think cut his sentence in two, and words at the cut came out wrong | Each piece was written down alone, without the words around it | A piece is only a preview; what belongs together is listened to together | |
 | 12-27 | The page Roles was broken in his copy only | His copy is made without the folders of the builders, and a page needed one of them | What he gets is tried without what is left out (`tests/test_his_files.py`) | told |
 | 12-27 | "Never" rows he could not change | A rule was locked in the code to protect him | Careful as it comes, but NOTHING is locked: every rule, buying too, can be set by him, for good or for one time | yes |
 | 12-26 | A tool was refused every time for two days and nobody saw it | It had a new name the permission list did not know; the model just took another way | Count refusals and failures by tool after each round, not only the results | told |

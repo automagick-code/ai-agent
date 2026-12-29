@@ -18,6 +18,7 @@ ORDERS = [
     ("clear", re.compile(r"(?:clear|delete|erase) (?:everything|it all|all(?: of it)?|the (?:whole )?box|the text)|start (?:all )?over", re.I)),
     ("change", re.compile(r"(?:change|replace|correct) (?:the word )?(.+?) (?:to|with|into|by)(?: the word)? (.+)", re.I)),
     ("learn", re.compile(r"(?:learn|remember|add|save) (?:the |this |a )?(?:new )?(?:word|name) (.+)", re.I)),
+    ("asis", re.compile(r"(?:(?:put|leave|write|show|type|keep) (?:it|that) )?(?:(?:exactly|just) )?(?:as|how|like|the way) i said (?:it|that)|undo the clean ?-?up", re.I)),
     ("sleep", re.compile(r"(?:go (?:back )?to sleep|stop listening|sleep now|that'?s all for now|good ?night)(?: now)?", re.I)),
     ("quiet", re.compile(r"(?:stop|stop (?:talking|reading|speaking)|be quiet|shut up|quiet|enough)", re.I)),
     ("read", re.compile(r"(?:read (?:it|that|this|the (?:last )?(?:answer|reply))(?: (?:to me|again|back|aloud|out loud))*|say that again)", re.I)),
@@ -39,7 +40,7 @@ PIN_TO = re.compile(r"pin (?:it )?(?:to )?(?:the )?(\w+(?: \w+){0,2}?)(?: window
 TEACH = re.compile(r"(?:(?:ok(?:ay)?|now|hey) )*(?:watch me|(?:i(?:'ll| will| want to| am going to|'m going to) |let me )?(?:teach|show) you (?:something(?: new)?|a (?:new )?(?:job|task)|how to (?P<how>.+))|start teaching)(?: do (?P<do>.+))?", re.I)
 TAUGHT = re.compile(r"(?:(?:ok(?:ay)?|now|i'?m|i am|we'?re) )*(?:done|finished|stop|end) (?:teaching|showing(?: you)?|the lesson|watching(?: me)?)", re.I)
 KEY = re.compile(r"(?:press|hit|push) (?:the )?(enter|return|tab|escape)(?: key)?", re.I)
-AT_CURSOR = ("back", "back1", "sentence", "scratch", "clear", "change", "learn", "sleep", "quiet")      # "allow it" or "slower" said to another program is text
+AT_CURSOR = ("back", "back1", "sentence", "scratch", "clear", "change", "learn", "asis", "sleep", "quiet")      # "allow it" or "slower" said to another program is text
 # his own way of saying it (12-27 17:43, all of it came out as text): "delete all that", "backspace the entire line"
 _GO = r"(?:back ?space|delete|erase|remove|clear|scratch|cancel|take (?:back|out|away)|get rid of|wipe)"
 WIPE = [("box", re.compile(rf"{_GO} (?:everything|all(?: of)?(?: the)?(?: text)?|the (?:entire |whole )?(?:text|thing)) (?:in|from|out of) (?:the|this|that) (?:entire |whole )?(?:text ?)?(?:box|field|window)|{_GO} the (?:entire|whole) (?:text ?)?(?:box|field)|select (?:all|everything) and {_GO}(?: it)?", re.I)),
@@ -100,7 +101,7 @@ def order(raw: str, box: str = "", last: str = "", cursor: bool = False) -> dict
         m = pattern.fullmatch(said)
         if not m or cursor and name not in AT_CURSOR:
             continue
-        if name in PAGE:
+        if name in PAGE or name == "asis":              # web/voice_again.py knows what he said
             return {"box": box, "do": name, "said": ""}
         if name in ("back", "back1"):
             n = 1 if name == "back1" else int(m[1]) if m[1].isdigit() else NUMBERS[m[1].lower()]

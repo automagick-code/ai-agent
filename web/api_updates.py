@@ -8,6 +8,8 @@ import time
 from core import self_update, updates, updates_switch, which_copy
 from core.video import jobs as video_jobs
 
+from . import model_watch
+
 log = logging.getLogger("web")
 EVERY, DAY = 10, 86400                                # seconds between two looks at the clock; a day. Also on a new PC nothing goes by itself in the first day
 _now = {"text": "", "all": False}                      # all: "Install all" is not through yet; the page restarts the app only when it is
@@ -107,6 +109,7 @@ def loop(app) -> None:
         time.sleep(EVERY)
         try:
             tick(app)
+            model_watch.tick(app)
         except Exception:
             log.exception("updates")
 

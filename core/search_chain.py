@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import agent_web, flows, search_sources as src
+from . import agent_web, flows, search_sources as src, site_check
 
 FREE = ("Exa", "Parallel", "Keenable", "Tavily", "Firecrawl")
 PAGES = ("Bing", "DuckDuckGo", "Mojeek", "Brave Search")      # plain result pages; Brave Search itself comes first, in the hidden Brave
@@ -182,8 +182,11 @@ def change(b: dict) -> None:
     temp.replace(file)
 
 
-def _format(items: list[dict], said: str) -> str:
-    rows = [f"{i}. {x['title'] or x['url']}\n   {x['url']}" + (f"\n   {x['text'][:300]}" if x["text"] else "") for i, x in enumerate(items[:8], 1)]
+def _format(items: list[dict], said: str, opt=None) -> str:
+    if agent_web.home:
+        items, gone = site_check.results(agent_web.home, items, opt)
+        said += f"\n{gone}" if gone else ""
+    rows = [f"{i}. {x['title'] or x['url']}\n   {x['url']}" + ("  (a little-known website)" if x.get("small") else "") + (f"\n   {x['text'][:300]}" if x["text"] else "") for i, x in enumerate(items[:8], 1)]
     return said + "\n\n" + "\n\n".join(rows)
 
 
@@ -204,7 +207,7 @@ def search(query: str, opt=None) -> str:
         key = query.lower()
         hit = state["cache"].get(key)
         if hit and time.time() - hit["at"] < DAY:
-            return _format(hit["items"], f"[from {hit['source']}, found {int((time.time() - hit['at']) / 60)} minutes ago; the same search is not sent twice a day]") + _after(hit["source"])
+            return _format(hit["items"], f"[from {hit['source']}, found {int((time.time() - hit['at']) / 60)} minutes ago; the same search is not sent twice a day]", opt) + _after(hit["source"])
         problems, waited, started = [], 0.0, time.monotonic()
         for name, look, secret, gap in _sources(opt):
             rest = state["rest"].get(name, {})
@@ -243,7 +246,7 @@ def search(query: str, opt=None) -> str:
             _save(state)
             slow = time.monotonic() - started
             said = f"[found with {name}" + (f", after {slow:.0f} seconds: the app spaces searches out on purpose, so a search takes a while. It always answers; do not repeat it" if slow > 4 else "") + "]"
-            return _format(items, said) + _after(name)
+            return _format(items, said, opt) + _after(name)
         _save(state)
         again = resting(opt)
         if again:
@@ -257,7 +260,8 @@ def search(query: str, opt=None) -> str:
 def hits(query: str, opt=None) -> list[dict]:
     """The same search, as rows {"url", "title", "text"} for the app itself (deep research)."""
     search(query, opt)
-    return list((_load()["cache"].get(" ".join(str(query).split()).lower()) or {}).get("items") or [])
+    items = list((_load()["cache"].get(" ".join(str(query).split()).lower()) or {}).get("items") or [])
+    return site_check.results(agent_web.home, items, opt)[0] if agent_web.home else items
 
 
 def _rest(state: dict, name: str, seconds: int, before: dict) -> None:

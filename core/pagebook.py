@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import urllib.parse
 
-from . import hf, modelparents, pageread, pagetables
+from . import hf, modelparents, page_guides, pageread, pagetables
 
 MOST_PAGES = 10
 
@@ -28,7 +28,7 @@ class Book:
         new, up = [], self.parents.get(page)
         for c in configs:
             mine = _same(c["settings"])
-            if not extra and any(mine == _same(o["settings"]) or (o["page"] == page and mine < _same(o["settings"]) and c["kind"] == o["kind"]) for o in self.configs if not o.get("picture")):
+            if not (extra or {}).get("picture") and any(mine == _same(o["settings"]) or (o["page"] == page and mine < _same(o["settings"]) and c["kind"] == o["kind"]) for o in self.configs if not o.get("picture")):
                 continue
             if up:
                 c = dict(c, settings=modelparents.carry(c["settings"], up["level"], self.configs, up.get("same") is True))
@@ -44,9 +44,9 @@ def _name(url: str) -> str:
     return (parts.path.strip("/") if parts.hostname == "huggingface.co" else (parts.hostname or "") + parts.path.rstrip("/"))[:120]
 
 
-def gather(repo: str, specs: dict, browser=None, url: str = "", readme=None, read=pageread.read, step=lambda text: None, parents: bool = True, tags=None) -> Book:
-    """browser None: only the raw README files. url: a page the user is looking at, read as well. parents: also the pages of the models it is built on."""
-    book = Book()
+def gather(repo: str, specs: dict, browser=None, url: str = "", readme=None, read=pageread.read, step=lambda text: None, parents: bool = True, tags=None, guide=None, file: str = "") -> Book:
+    """browser None: only the raw README files. url: a page the user is looking at, read as well. parents: also the pages of the models it is built on. guide: page_guides.fetch, None = guides are not followed; file: the size he has, "Q4_K_M"."""
+    book, texts = Book(), {}
     todo: list[tuple[str, str, str, str]] = []                 # name, label, url, raw text; the nearest first, as a nearer page wins
 
     def line_up(found: list[dict], level: int = 0) -> None:
@@ -82,6 +82,8 @@ def gather(repo: str, specs: dict, browser=None, url: str = "", readme=None, rea
             book.missed.append({"repo": name, "url": address, "why": why})
             continue
         book.pages.append({"repo": name, "label": label, "url": address, "live": bool(live), "parent": up})
+        if raw and label != "guide" and (not up or up.get("same")):      # his model, and the original of his file: their guides
+            texts[name] = raw
         for text in ([live["text"]] if live else []) + ([raw] if raw else []):
             book.add(pagetables.find(text, specs), name, label, address)
             for s in pagetables.says(text) if not up else []:                  # a parent's draft helper is no help for this file
@@ -98,6 +100,9 @@ def gather(repo: str, specs: dict, browser=None, url: str = "", readme=None, rea
                 known |= {g.rstrip("/") for g in new}
                 todo[:0] = [(_name(g), "guide", g, "") for g in new]
                 book.parents.update({_name(g): up for g in new} if up else {})
+    if guide and texts:
+        step("Reading the guides")
+        page_guides.add(book, list(texts.values()), list(dict.fromkeys([repo, *texts])), file, specs, pagetables.find, known, guide)
     if todo:
         book.notes.append(f"Not read, it was enough pages: {', '.join(t[0] for t in todo)}.")
     return book

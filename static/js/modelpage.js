@@ -92,5 +92,6 @@ function group(c, boxes, pics) {
   return h("div", { class: "card-box" }, h("div", { class: "mp-head" }, h("b", { title: c.title }, c.title.length > 90 ? c.title.slice(0, 88) + "…" : c.title),
       rows.length > 1 ? h("button", { class: "link", type: "button", onclick: () => mine.forEach((b) => { b.checked = true; b.onchange(); }) }, "Tick this set") : ""),
     h("div", { class: "muted small" }, c.parent ? [c.parent.same ? "From the original of your file, " : "From the parent model ", link(c.parent.url, leaf(c.parent.repo)), c.page === c.parent.repo ? "" : ` (${c.page})`, c.parent.sure ? "" : ", not certain", kind] : `${c.page} (${c.label})${kind}` + (c.picked ? " · picked by the model" : "")),
+    c.guide ? h("div", { class: c.guide.clear ? "muted small" : "warn small" }, `${c.guide.clear ? "Counts for your model" : "Not clearly for your model, so nothing of it is offered"}: ${c.guide.why}.${c.guide.date ? ` The guide is of ${c.guide.date}.` : " The guide has no date."}`) : "",
     c.picture ? h("div", { class: "mp-pic" }, h("div", {}, h("div", { class: "warn small" }, "Read from a picture: please check"), body), pics.crop(c.picture)) : body);
 }

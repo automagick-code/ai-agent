@@ -3,9 +3,8 @@ import { api, h, $ } from "./api.js";
 import { origin, settingRow } from "./setting_row.js";
 import { loadQuant, stopModel } from "./playbtn.js";
 import { drawList } from "./model_list.js";
-import { parentSwitch, readPage } from "./modelpage.js";
-import { showSpeed, hideSpeed } from "./speed.js";
-import { showGood } from "./best.js";
+import { pick } from "./speed.js";
+import { show } from "./nav.js";
 import { bar } from "./bars.js";
 import { showBuilds, hideBuilds } from "./llama_builds.js";
 import { choose as choose_ } from "./dialog.js";
@@ -21,14 +20,9 @@ let starred = "";            // quant key of starred quant, or ""
 let drawing = 0;
 let closed = new Set();       // section titles the user has folded away
 
-export function onHide() { hideSpeed(); }
 export function init() {
   $("buildsFold").ontoggle = () => ($("buildsFold").open ? showBuilds($("buildsBox"), () => showEngine(current)) : hideBuilds());
-  $("msTest").ontoggle = () => { if ($("msTest").open) showSpeed($("speedBox")); else hideSpeed(); };
-  $("msGood").ontoggle = () => { if ($("msGood").open) showGood($("goodBox")); };
-  $("msPage").onclick = () => readPage(current, note, $("msPage"), "", "", async () => { await draw(); await preview(); });
-  $("msPage").after(parentSwitch());
-  $("msSpeed").onclick = useSpeed;
+  $("msManage").onclick = () => { if (current) pick(current); show("Models", "Model management"); };
   $("msCopy").onclick = copyFrom;
   $("msDefault").onclick = () => choose("");
   bar({ el: $("msList"), grip: $("msCollapse"), key: "bar-models", side: "left", usual: 230, least: 130, most: () => 460, name: "the list of models" });
@@ -40,7 +34,6 @@ export function init() {
 }
 
 export async function onShow() {
-  if ($("msTest").open) showSpeed($("speedBox"));
   if ($("buildsFold").open) showBuilds($("buildsBox"), () => showEngine(current));
   try {
     const settings = await api("/api/settings");
@@ -192,7 +185,6 @@ async function preview() {
     $("msCmd").replaceChildren(...children);
     $("msCmd").classList.toggle("hidden", filtered.length === 0);
     note(data.warnings.join("\n"));
-    offerSpeed(current);
     showEngine(current);
     const saved = data.custom ?? "";
     if (saved && !$("msCustom").value) $("msCustom").value = saved;
@@ -235,18 +227,6 @@ async function showEngine(quant, body = null) {
   box.replaceChildren(h("b", {}, "llama.cpp version"), pick, h("span", { class: "muted" }, ` now: ${v.now}`));
 }
 
-// The speed test (App page) knows the fastest settings for this model: one click puts them in here.
-let fastest = 0;
-async function offerSpeed(quant) {
-  const button = $("msSpeed");
-  fastest = 0;
-  try {
-    const st = quant ? await api("/api/speed?quant=" + encodeURIComponent(quant)) : { sessions: [] };
-    const best = st.sessions.find((s) => s.state === "done" && s.quant === quant);
-    if (quant === current && best && st.applied !== best.id) fastest = best.id;
-  } catch { /* no speed test: no button */ }
-  button.classList.toggle("hidden", !fastest);
-}
 /** All that is set on another model, onto this one; he sees it before. */
 async function copyFrom() {
   const to = current, others = choices.filter((c) => c.key !== to), shown = h("div", { class: "small" });
@@ -256,12 +236,4 @@ async function copyFrom() {
   await look();
   if (await choose_([h("p", {}, h("b", {}, "Copy the settings of")), pick, shown, h("p", { class: "muted small" }, "The speed test measured them for that model. For a similar model they are a good start; run the speed test to be sure.")], [["Cancel", ""], ["Copy", "yes"]]) !== "yes") return;
   try { const r = await api("/api/config/copy", { from: pick.value, to, sure: true }); $("msCustom").value = ""; await draw(); await preview(); offerReload(); note(`${r.n} settings copied.`); } catch (e) { note(e.message); }
-}
-async function useSpeed() {
-  try {
-    const r = await api("/api/speed/use", { id: fastest });
-    await draw();
-    await preview();
-    note(["The settings of the speed test are in. Load the model again to use them.", ...(r.warnings || [])].join(" "));
-  } catch (e) { note(e.message); }
 }

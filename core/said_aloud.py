@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+from . import tidy
+
 FILLERS = re.compile(r"(?<![\w'-])(?:u+h+m*|u+m+|e+r+m+|h+m+|mhm)(?![\w'-])", re.I)
 # a word before or behind it that shows it is meant as a word
 _AS_WORD = r"(?<!\ba )(?<!\ban )(?<!\bthe )(?<!\bthis )(?<!\bthat )(?<!\bone )(?<!\bno )(?<!\bper )(?<!\beach )(?<!\bevery )(?<!\btrial )(?<!\btime )(?<!\blong )(?<!\bshort )(?<!\bword )(?<!\bsay )(?<!\bcalled )(?<!\bnew )(?<!\bsecond )(?<!\bfirst )(?<!\blast )"
@@ -80,17 +82,20 @@ def alone(text: str) -> str:
 def fillers(text: str) -> str:
     text = re.sub(rf"(^|[.?!]\s+)(?:{FILLERS.pattern}[\s,.]*)+(\w)", lambda m: m[1] + m[2].upper(), text, flags=re.I)      # "Um, so ..." begins with So
     text = re.sub(rf"(?:\s*,)?\s*{FILLERS.pattern}(?:\s*(?:,|\.(?=\s+[a-z])))?", "", text, flags=re.I)
-    text = re.sub(r"\b(a|the|to|I|and|of|in|it|is|we|you|my)(?:,?\s+\1\b)+", r"\1", text, flags=re.I)      # "the the lawn mower"
-    text = re.sub(r"\b(\w+(?: \w+){1,3})[.,]?\s+\1\b", r"\1", text, flags=re.I)      # "make a little. A little list"
+    text = tidy.light(text)
     return re.sub(r"[ \t]{2,}", " ", re.sub(r"\s+([,.?!;:])", r"\1", text)).strip()
 
 
-def write(text: str, names: str = "", clean: bool = True, only: bool = False) -> str:
-    """names: how his own words are spelled, one per line or with commas: written his way, capitals and all."""
+def write(text: str, names: str = "", clean: bool = True, only: bool = False, tidied: bool = True) -> str:
+    """names: how his own words are spelled, one per line or with commas: written his way, capitals and all. clean: the signs he says. tidied: ums, stutters and false full stops go (core/tidy.py)."""
     if clean and (sign := alone(text)):
         return sign
+    if tidied:
+        text = tidy.stops(text, listed(names))
     if clean:
-        text = fillers(signs(text, only))
+        text = signs(text, only)
+    if tidied:
+        text = fillers(text)
         if only:                                      # what an um left standing between two pauses
             text = re.sub(r"(?<=[a-z])\s+[.,]\s+(?=[a-z])", " ", text)
     for name in listed(names):

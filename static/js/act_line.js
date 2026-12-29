@@ -11,7 +11,7 @@ const few = (list) => `${list.slice(0, 2).map(leaf).join(", ")}${list.length > 2
 function short(r) {
   const f = r.files, bits = [["gone", "deleted"], ["changed", "changed"], ["made", "made"]].filter(([k]) => f[k]?.length).map(([k, say]) => `${say} ${few(f[k])}`);
   const name = called(r.tool), up = (t) => t.replace(/^./, (c) => c.toUpperCase());
-  if (r.tool === "browser" && r.subject) return `${r.subject.replace(/^www\./, "")}: ${r.what.split("\n")[0].slice(0, 160)}`;
+  if (r.tool === "browser" && r.subject) return `${r.subject.replace(/^www\./, "")}: ${r.ok ? "" : "did not work: "}${r.what.split("\n")[0].slice(0, 160)}`;
   if (r.tool === "computer" && !/ · |^[a-z]+$/.test(r.what)) return `${up(r.what.split("\n")[0].slice(0, 160))}${r.subject && !r.what.includes(" in \"") ? ` (${r.subject})` : ""}`;
   if (["write_file", "edit_file", "delete"].includes(r.tool) && bits.length) return bits.join(", ").replace(/^./, (c) => c.toUpperCase());
   return `${name}${r.subject ? ` (${r.subject})` : ""}: ${bits.length ? bits.join(", ") : r.what.split("\n")[0].slice(0, 90)}`;
@@ -38,7 +38,7 @@ export function rows(list, how) {
 }
 
 function group(g, how) {
-  const r = g[0], key = `group-${Math.min(...g.map((x) => x.id))}`, reds = r.level === 2, say = (x) => x.what.split("\n")[0].slice(0, 200), acts = g.map(say).filter((t) => !/^(read|looked at|waited|scrolled)/.test(t));
+  const r = g[0], key = `group-${Math.min(...g.map((x) => x.id))}`, reds = r.level === 2, say = (x) => x.what.split("\n")[0].slice(0, 200), acts = g.map((x) => (x.ok ? "" : "did not work: ") + say(x)).filter((t) => !/^(read|looked at|waited|scrolled)/.test(t));
   return h("details", { class: `act-row l${r.level}${r.seen ? " seen" : ""}`, open: how.open.has(key), ontoggle: (e) => { if (e.target.open) how.open.add(key); else how.open.delete(key); } },
     h("summary", {}, h("i", { class: `act-dot l${r.level}` }), h("span", { class: "muted small act-time" }, clock(r.at)), h("span", { class: "act-what" }, `${r.subject.replace(/^www\./, "") || called(r.tool)}: ${g.length} steps`, h("span", { class: "muted small" }, (acts.length ? acts : g.map(say)).slice(0, 3).join("; "))), r.seen ? "" : tick(g.map((x) => x.id), how)),
     h("ol", { class: "act-in act-steps" }, g.map((x) => h("li", {}, h("span", { class: "muted small" }, `${clock(x.at)}  `), say(x), x.files.pic ? h("img", { src: `data:image/jpeg;base64,${x.files.pic}`, alt: "the button it pressed" }) : "", " ", page(x), x.ok ? "" : h("span", { class: "act-why" }, ` did not work: ${x.said.slice(0, 200)}`)))),

@@ -68,7 +68,7 @@ class Page(unittest.TestCase):
         self.assertEqual(app.told("ask ornith now")["text"], "ask Ornith now")
 
     def test_all_off(self):
-        app = App(**{"voice.orders": False, "voice.signs": False})
+        app = App(**{"voice.orders": False, "voice.signs": False, "voice.tidy": "off"})
         self.assertEqual(app.told("Send it.")["do"], "")
         self.assertEqual(app.told("I need a list. Of tools.")["text"], "I need a list. Of tools.")
 

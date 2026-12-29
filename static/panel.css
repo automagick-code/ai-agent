@@ -97,3 +97,9 @@ textarea.prompt-box { min-height: 7em; max-height: 60vh; }
 .update-line .grow { flex: 1; }
 .left-out button { margin-left: 8px; } .left-out summary { cursor: pointer; } .left-out:empty { display: none; }
 .mine-read { font-size: calc(var(--fs-base) * 1.25); line-height: 1.5; } .mine-line { padding: 5px 0; } .mine-yes { color: var(--v-set); } .mine-no { color: var(--warn); }
+/* words the listener was not sure of (static/js/doubts.js) */
+.doubt-glass { position: absolute; overflow: hidden; pointer-events: none; color: transparent; white-space: pre-wrap; overflow-wrap: break-word; box-sizing: border-box; }
+.doubt-glass:empty { display: none; } .doubt-glass u { text-decoration: underline dotted 2px var(--accent); text-underline-offset: 4px; text-decoration-skip-ink: none; }
+.doubt-menu { position: fixed; z-index: 60; display: grid; gap: 8px; max-width: min(360px, 94vw); padding: 10px 12px; background: var(--panel); border: 1px solid var(--line-hi); border-radius: 12px; box-shadow: 0 12px 40px #0009; }
+.doubt-menu input { background: var(--bg); color: var(--text); border: 1px solid var(--line-hi); border-radius: 99px; padding: 5px 13px; outline: none; } .doubt-menu input:focus { border-color: var(--accent); }
+.hint .doubt-word { margin-left: 4px; padding: 0 4px; }

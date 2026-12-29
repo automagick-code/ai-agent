@@ -39,7 +39,11 @@ def results() -> list[dict]:
     try:
         for line in _file().read_text(encoding="utf-8").splitlines():
             try:
-                out.append(json.loads(line))
+                row = json.loads(line)
+                if row.get("reset"):                  # another file stands behind this name now (web/model_renew.py)
+                    out = [r for r in out if r["model"] != row["model"]]
+                else:
+                    out.append(row)
             except ValueError:
                 pass
     except OSError:
@@ -67,6 +71,13 @@ def keep(model: dict, part: str, name: str, text: str, minutes: float) -> bool:
     with _file().open("a", encoding="utf-8") as f:
         f.write(json.dumps({"at": time.time(), "model": model["key"], "label": str(model.get("label") or model["key"]).split(" · Unsloth")[0], "test": f"{part} {name}", **got, "minutes": round(minutes, 1)}) + "\n")
     return True
+
+
+def instead(model: str, rows: list[dict]) -> None:
+    """What this model did so far does not count any more; rows are its results now."""
+    _file().parent.mkdir(parents=True, exist_ok=True)
+    with _file().open("a", encoding="utf-8") as f:
+        f.write("".join(json.dumps(r) + "\n" for r in [{"model": model, "reset": True}, *({**r, "model": model} for r in rows)]))
 
 
 def _of(rows: list[dict], model: str, tests) -> dict[str, dict]:

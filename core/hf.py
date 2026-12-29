@@ -154,7 +154,8 @@ class Download:
         self._thread: threading.Thread | None = None
         self.status = {"state": "idle", "repo": "", "quant": "", "done": 0, "total": 0, "error": ""}
 
-    def start(self, models_dir: Path, repo: str, quant: str) -> None:
+    def start(self, models_dir: Path, repo: str, quant: str, folder: Path | None = None) -> None:
+        """folder: somewhere else than the usual place (web/model_renew.py)."""
         if self._thread and self._thread.is_alive():
             raise ValueError("A download is already running.")
         info = repo_info(repo)
@@ -162,7 +163,7 @@ class Download:
         if not row:
             raise ValueError("That quant is not in this repository.")
         files = row["files"] + ([info["mmproj"]] if info["mmproj"] and not row.get("helper") else [])
-        folder = snapshot_dir(models_dir, repo, info["sha"])
+        folder = folder or snapshot_dir(models_dir, repo, info["sha"])
         folder.mkdir(parents=True, exist_ok=True)
         total = sum(f["size"] for f in files)
         have = sum(p.stat().st_size for f in files for p in (folder / f["name"], folder / (f["name"] + ".part"))

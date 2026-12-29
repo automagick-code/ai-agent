@@ -25,6 +25,31 @@ def put(base, project_id: int, name: str, state) -> None:
         plan_view.save(home.kept(base) / "project_tools.json", {k: v for k, v in {**rows, str(project_id): mine}.items() if v})
 
 
+TESTS = "how its tests run"                          # in the row of a project, beside its tools
+
+
+def tests_of(base, project_id) -> dict:
+    """{"command", "cwd"}: how the tests of this project run, when the model had a command for it (tool_twins.py). {} = the app finds them itself."""
+    row = (_all(base).get(str(project_id)) or {}).get(TESTS)
+    return row if isinstance(row, dict) and row.get("command") else {}
+
+
+def put_tests(base, project_id, command: str, cwd: str = "") -> None:
+    """command "" = forgotten."""
+    from . import run_forms
+    if run_forms.secret(command):
+        return
+    with projects._lock:
+        rows = _all(base)
+        mine = {k: v for k, v in (rows.get(str(project_id)) or {}).items() if k != TESTS} | ({TESTS: {"command": command, "cwd": cwd}} if command else {})
+        plan_view.save(home.kept(base) / "project_tools.json", {k: v for k, v in {**rows, str(project_id): mine}.items() if v})
+
+
+def all_tests(base, where: dict) -> list[dict]:
+    """For the page Tools: every project with such a command."""
+    return [{"project": int(i), "name": where[int(i)], "command": tests_of(base, i)["command"]} for i in _all(base) if i.isdigit() and int(i) in where and tests_of(base, i)]
+
+
 def apply(base, project_id, access) -> None:
     """For this reply only."""
     mine = of(base, project_id)

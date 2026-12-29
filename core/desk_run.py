@@ -9,11 +9,11 @@ import time
 from pathlib import Path
 
 from . import desk_build as build, learn_program
-from . import desk_card, desk_projects
+from . import desk_card, desk_projects, project_tools
 from . import desk_fix as fix
 from . import desk_say as say
 from . import desk_sort as sort
-from . import learn
+from . import learn, run_forms, ways_desk
 from .desk_sort import COMMAND, MISSING, NOT_ALLOWED, PROGRAM, UNSURE, sort_failure   # noqa: F401
 from .errors import harmless
 from .policy import NotRun
@@ -81,9 +81,10 @@ class Desk:
         yes may also answer with a text: why it did not run. strict: he sits there and his switches count to the letter (the real chat): "Think twice" goes back to the model, a no to a mended command ends the mending, his time limits hold. learn: tool cards for programs it does not know; False for commands whose answer the worker never sees."""
         self.root, self.execute, self.gate, self.yes, self.ask, self.runner, self.left, self.log, self.windows = Path(root).resolve(), execute, gate, yes, ask, runner, left, log, windows
         self._project = project if project is not None else getattr(runner, "project", None)
-        self.typed = ""
+        self.typed, self.gone = "", None              # gone: the kept form that was put in for this command and failed
         self.strict, self.more = strict, {}           # more: what the model gave besides the command (env, path, background, why)
         self.cards = desk_card.Cards(self) if learn else None
+        self.ways = ways_desk.Ways(self)              # which form of a command is known to fail here, and which one works
         self.outputs, self.fixed = [], []             # every whole output; [(wrong command, folder, the mended one)] of this desk
 
     @property
@@ -106,23 +107,77 @@ class Desk:
         return self.run(args.get("what"), args.get("target"), args.get("args"), args.get("seconds"))
 
     def run(self, what: str = "command", target: str = "", args=(), seconds=None, cwd=None) -> Said:
+        kind = str(what or "command").strip().lower()
         try:
-            built = build.build(what, target, args, self.root, self.windows)
+            built = self._own_tests() if kind == "tests" and not str(target or "").strip() and not args else None      # the project starts them in a way of its own
+            built = built or build.build(what, target, args, self.root, self.windows)
             if cwd:
                 built.cwd = (self.root / Path(str(cwd)).expanduser()).resolve()
         except (ValueError, OSError, RuntimeError) as exc:
             return self._no(str(exc), " ".join(["run", str(what or ""), str(target or ""), *map(str, args if isinstance(args, (list, tuple)) else [args or ""])]).strip())
-        kind = str(what or "command").strip().lower()
         built.wish = f"{what} {target or ''} {' '.join(map(str, args or ())) if not isinstance(args, str) else args}".strip() if kind != "command" else str(target)
         built.tests = built.tests or bool(re.search(r"\bunittest\b|\bpytest\b|\bnpm (?:run )?test\b|\bnode --test\b", built.text))
         self.seconds = self._seconds(seconds, build.SECONDS.get(kind, 60))
+        self.gone = None
+        good, told = self.ways.before(built)
+        if told:
+            return self._told(built, told)
+        if good and (said := self._as_known(built, good)):
+            return said
         ok, output = self.once(built)
         if ok:
+            self._noted(self.ways.worked, built)
             return self.answer(built, True, output)
         why = sort.look(built.text, output, self.root, built.cwd)
-        if not fix.may_mend(why):
-            return self.answer(built, False, output, why)
-        return self.heal(built, output, why)
+        said = self.heal(built, output, why) if fix.may_mend(why) else self.answer(built, False, output, why)
+        if not said.ok and not said.corrected:
+            self._noted(self.ways.failed, built, why)
+        return said
+
+    def _own_tests(self) -> build.Built | None:
+        """The command kept as "how the tests of this project run", where the app does not find them, or where the project has a file of its own for it."""
+        try:
+            kept = project_tools.tests_of(self.runner.base, self.project) if self.runner and self.project is not None else {}
+        except Exception:                             # no memory
+            return None
+        if not kept:
+            return None
+        form = run_forms.Form(kept["command"], self.root / (kept.get("cwd") or ""))
+        if not (form.thing.startswith("file:") and form.at and (form.cwd / form.at).is_file()):
+            try:
+                build.tests(self.root, "", self.windows)
+                return None
+            except ValueError:
+                pass
+        return build.Built(kept["command"], (self.root / (kept.get("cwd") or "")).resolve(), tests=True)
+
+    def _noted(self, work, *args) -> None:
+        try:
+            work(*args)
+        except Exception as exc:                      # book-keeping never stops the work
+            self.log(f"DESK: how it ran could not be kept: {type(exc).__name__}: {exc}")
+
+    def _told(self, built, text: str) -> Said:
+        said = Said(f"NOT RUN: {text}")
+        said.command, said.cwd, said.kind, said.whole, said.wanted = built.text, str(built.cwd), COMMAND, str(said), built.text
+        return said
+
+    def _as_known(self, built, good) -> Said | None:
+        """The form that is known to work runs in place of the one that is known to fail. None = it does not work any more: the command runs as it was written."""
+        new, had = build.Built(good.text, good.cwd, tests=built.tests, wish=built.wish), self.more
+        self.more = {**had, "env": {**(had.get("env") or {}), **good.one["env"]}} if good.one.get("env") else had
+        try:
+            ok, output = self.once(new, built)
+        finally:
+            self.more = had
+        why = None if ok else sort.look(new.text, output, self.root, new.cwd)
+        if not ok and fix.may_mend(why):
+            self._noted(self.ways.used, good, False)
+            self.gone = good
+            return self.answer(new, False, output, why, corrected=self.ways.note(built, good)) if fix.ran_already(new.text, why) else None
+        if ok:
+            self._noted(self.ways.used, good, True)
+        return self.answer(new, ok, output, why, corrected=self.ways.note(built, good))
 
     # ---------- one run ----------
     def once(self, built, first=None) -> tuple[bool, str]:
@@ -226,6 +281,9 @@ class Desk:
         if twice:
             return self.answer(built, False, output, why, note=f"Not mended by the app: {twice}.")
         seen, tried, asked, reason = {fix.Fix(built.text, built.cwd, "").key()}, [], self.ask is None, ""
+        if self.gone:
+            seen.add(self.gone.key())
+            tried.append(self.gone.text)
         queue = [*self._known(built), *fix.by_code(built.text, built.cwd, self.root, why, self.windows, built.wish)]
         while len(tried) < TRIES and self.left() > 3:
             if not queue:
@@ -242,6 +300,8 @@ class Desk:
                 continue
             seen.add(one.key())
             stop = fix.too_much(first.text, one.text, first.cwd, one.cwd, one.by != "code")
+            if not stop and one.by != "code" and (gone := self.ways.not_here(first.text, one.text, one.cwd)):
+                stop = f"{gone} is not on this PC"
             if stop:
                 self.log(f"DESK: not tried, {stop}: {one.text}")
                 reason = f"a mended command was not used, because {stop}"
@@ -264,6 +324,7 @@ class Desk:
         return self.answer(first, False, first_out, first_why, note=(f"The app tried {'; '.join(tried)}, that did not help" + (f": {reason}" if reason else "") + "." if tried else f"The app did not mend it: {reason}." if reason else ""))      # "It can not be mended here" stood under 49 answers; it was read as "nothing works on this PC" (12-27)
 
     def _known(self, built) -> list:
+        """What helped before, for a command that has just failed."""
         out = [fix.Fix(good.text, good.cwd, good.why, good.words, good.tests, "card") for text, cwd, good in self.fixed if (text, cwd) == (built.text, built.cwd)]
         try:
             return out + (learn.known(built.text, built.cwd, self.root, self.project) if self.runner else [])
@@ -277,7 +338,8 @@ class Desk:
         try:
             if not ok and not new.tests:              # it got further, but nothing shows that this was the right form
                 return self.answer(new, ok, output, now, corrected=corrected)
-            kept = learn.keep(first.text, one, first.cwd, self.root, self.project, getattr(self.runner, "opt", None), ok) if self.runner else ""
+            kept = learn.keep(first.text, one, first.cwd, self.root, self.project, getattr(self.runner, "opt", None), ok,
+                              self.ways.facts(old := run_forms.Form(first.text, first.cwd), run_forms.Form(new.text, new.cwd), [{"form": first.text[:300], "why": why.why[:160]}], plain=one.by == "code" and bool(old.thing))) if self.runner else ""
             if ok and self.runner:
                 word = learn_program.re.split(r"[\\/]", (new.text.strip().strip("&\"' ").split() or [""])[0])[-1]
                 learn_program.found_out(self.runner.base, self.runner.access.trial, word, f"\"{first.text}\" was wrong ({why.why}). Right is: {new.text}")

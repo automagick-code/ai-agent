@@ -9,7 +9,7 @@ const FAR = .2;                                                            // sp
 
 const PART = 26, STILL = 9;                                                // .8 seconds between two looks at the running piece; not once he is quiet for .3
 
-/** piece(samples, id) comes at each pause; part(samples, id), when it is set, about each second while he still talks; level(0..1, speaking) about ten times a second. pause: seconds of silence that end a piece. vad: vad.js, null = by loudness alone.
+/** piece(samples, id, still) comes at each pause, still = seconds of silence at its end; part(samples, id), when it is set, about each second while he still talks; level(0..1, speaking) about ten times a second. pause: seconds of silence that end a piece. vad: vad.js, null = by loudness alone.
  *  By loudness a fan or the television looked like speech, because the browser turns the microphone up when he is silent: he waited 10 to 15 seconds for his words, and in noise half of them were lost (12-27 19:12). */
 export class Pieces {
   constructor(piece, level = () => {}, pause = 1.1, vad = null) { Object.assign(this, { piece, level, pause, vad, rest: new Float32Array(0), old: [], now: null, floor: .004, top: 0, loud: 0, quiet: 0, many: 0, tick: 0, id: 0, part: null }); }
@@ -50,10 +50,10 @@ export class Pieces {
   }
 
   end() {
-    const parts = this.now, good = this.many >= SHORT;
+    const parts = this.now, good = this.many >= SHORT, still = this.quiet * FRAME / RATE;
     this.now = null; this.loud = 0;
     if (!parts || !good) return;                                            // a click, a cough
-    this.piece(this.joined(parts), `${this.born}-${this.id}`);
+    this.piece(this.joined(parts), `${this.born}-${this.id}`, still);
   }
 
   born = Date.now();

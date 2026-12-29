@@ -1,4 +1,4 @@
-// Page Models, "Model race" (core/race.py, web/race_run.py): new models against his own, one at a time, and the report on each.
+// Page Models, Model management, the race (core/race.py, web/race_run.py): new models against his own, one at a time, and the report on each.
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
 import { row } from "./opts.js";
@@ -21,8 +21,8 @@ export function raceTab(redraw, tell, settings) {
   const under = (r) => line(r, r.state === "getting" ? `Downloading: ${d.total ? `${Math.round(100 * d.done / d.total)} %` : "begins"}` : `Being tested while you are away. ${d.left ? `${d.left} tests to go.` : ""}`, button("Stop", async () => await ask(`Stop with ${r.repo}?`) && send({ stop: r.repo })));
   return [h("div", { "data-race": "" },
     card("Now", of("getting", "testing"), under),
-    card("Worth keeping", of("kept"), (r) => line(r, [r.good === false ? h("span", {}, "Better at nothing. ") : "", r.report, r.ended ? ` ${day(r.ended)}.` : ""], button("Remove", async () => await ask(`Remove ${r.repo} from this PC, ${r.gb} GB?`) && send({ remove: r.repo }))), d.rows.length ? "None yet." : ""),
-    card("Next", of("found"), (r) => line(r, `${r.why}.${r.made ? ` Out since ${r.made}.` : ""}${r.go ? " Is tried next." : ""}`, r.go ? button("Not next", () => send({ go: r.repo, on: false })) : button("Try it", () => send({ go: r.repo })), button("No", () => send({ skip: r.repo }))), "Nothing on the list. Press \"Look for new ones\", or name one below."),
+    card("Worth keeping", of("kept"), (r) => line(r, [r.good === false ? h("span", {}, "Better at nothing. ") : "", r.report, r.ended ? ` ${day(r.ended)}.` : ""]), d.rows.length ? "None yet." : ""),
+    card("Next", of("found"), (r) => line(r, `${r.chance ? `${r.chance}. ` : ""}${r.why}.${r.made ? ` Out since ${r.made}.` : ""}${r.go ? " Is tried next." : ""}`, r.go ? button("Not next", () => send({ go: r.repo, on: false })) : button("Try it", () => send({ go: r.repo })), button("No", () => send({ skip: r.repo }))), "Nothing on the list. Press \"Look for new ones\", or name one below."),
     h("div", { class: "perm-card" }, row("Look for new ones", d.said || "New models of the last five months that fit your card and memory.", button(d.looking ? "Looking\u2026" : "Look for new ones", () => send({ look: true }))),
       row("One you name", "The name from Hugging Face, maker/model. The app picks the size that fits this PC best.", h("form", { class: "answer-wrap", onsubmit: (e) => { e.preventDefault(); if (typed.trim()) { const name = typed; typed = ""; send({ add: name }); } } }, h("input", { value: typed, placeholder: "unsloth/Name-GGUF", spellcheck: "false", "aria-label": "Model by name", style: "width:230px", oninput: (e) => { typed = e.target.value; } }), h("button", { class: "btn small" }, "Add"))),
       said ? h("p", { class: "warn", role: "status" }, said) : "", h("div", { class: "muted small pad-y" }, d.card ? `This PC: ${d.card} GB on the card, ${d.ram} GB of main memory. Models with experts (MoE) may use a part of main memory; dense ones have to fit into the card.` : "No graphics card was found.")),

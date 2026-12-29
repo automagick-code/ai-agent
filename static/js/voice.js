@@ -5,9 +5,11 @@ import { asked, cleaning } from "./listen.js";
 import { leftOut } from "./left_out.js";
 import * as aloud from "./aloud.js";
 import * as talk from "./talk.js";
+import * as dictated from "./dictated.js";
 import { panel } from "./talk_panel.js";
 import { choose } from "./audio_menu.js";
 import { speakers, listeners } from "./voices.js";
+import { voiceRace } from "./voice_race.js";
 import { head, pills, row } from "./opts.js";
 
 const SILENT = 0.004;
@@ -18,6 +20,7 @@ let recorder = null, state = "idle", last = "", page = null, tell = () => {}, ca
 /** page: { box(), set(text), send(), answer(), allow(yes), busy(), tell(text) }, see talk.js. */
 export function init(on) {
   page = on; tell = on.tell;
+  dictated.init(on);
   talk.init({ ...on, setup, microphone: () => keep.get(MIC, "") });
   $("micBtn").onclick = () => (state === "on" ? stop() : state === "idle" ? start() : null);
   document.addEventListener("keydown", (e) => {
@@ -66,7 +69,7 @@ async function heard(blob, send) {
   try {
     const samples = await toSound(blob);
     if (!samples) return tell("Nothing was heard. Is it the right microphone?");
-    const before = page.box(), r = await api("/api/voice", { sound: encode(samples), box: before, last, mic: true });
+    const before = page.box(), r = await api("/api/voice", { sound: encode(samples), box: before, last, mic: true, asis: dictated.own() });
     leftOut(samples, r, page, (r, before) => talk.use(r, false, false, before));
     tell(r.said || (r.text || r.do || r.woke || r.left?.length ? "" : "No words were heard."));
     await talk.use(r, false, false, before);
@@ -93,7 +96,7 @@ export const openSetup = async () => setup(await api("/api/voice"));
 /** The page Voice: everything about speaking and listening that is kept in this browser; the other switches stand below it. */
 export function voicePage(say) {
   return [head("Microphone", "", "Two ways to speak, both beside the message box. The microphone: click, speak, click; the text stands in the box. The headphones: talk without the mouse; you see what you say, \"send it\" sends, and it answers aloud in a few sentences. \"Read it to me\" reads all of it, you can talk into its answer, \"go to sleep\" ends it and the wake words bring it back. All on this PC, no sound is kept."), h("div", { class: "perm-card" }, mics(), cleaner(), panel()),
-    head("Listening models", "", "Turns your voice into text. It runs on the processor and in normal memory, never on the graphics card. Does it hear you wrong: take a larger one. Is it too slow: a smaller one. Names it never gets right: write them into \"Names it should know\" below, that helps most."), listeners(),
+    head("Listening models", "", "Turns your voice into text. It runs on the processor and in normal memory, never on the graphics card. Does it hear you wrong: take a larger one. Is it too slow: a smaller one. Names it never gets right: write them into \"Names it should know\" below, that helps most. Not sure which one: \"Which one is best for my voice?\" below tries those you have."), listeners(), ...voiceRace(),
     h("h1", {}, "Reading aloud"), h("div", { class: "perm-card" }, aloud.panel()), h("h1", {}, "More voices"), speakers()];
 }
 

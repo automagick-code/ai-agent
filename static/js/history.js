@@ -17,7 +17,7 @@ export function toHistory(messages) {
         content: m.content + "\n\n[Tools already run in that reply]\n" + toolLines.join("\n"),
       });
     } else {
-      history.push({ role: m.role, content: m.content || "" });
+      history.push({ role: m.role, content: (m.content || "") + (m.role === "user" && m.note ? m.note : "") });      // note: which dictated words are not sure (doubts.js)
     }
   }
   return history;

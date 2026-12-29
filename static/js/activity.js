@@ -3,13 +3,14 @@ import { api, h, $ } from "./api.js";
 import { ask } from "./dialog.js";
 import { pills, info } from "./opts.js";
 import { row_ as line_, rows as lines_ } from "./act_line.js";
+import * as diary from "./diary.js";
 
 const LEVELS = [[2, "Look at this"], [1, "Worth knowing"], [0, "Everything"]];
 const TAGS = [["", "All kinds"], ["new", "Not seen yet"], ["away", "While I was away"], ["gone", "Deleted"], ["made", "New files"], ["changed", "Changed files"], ["internet", "Internet"], ["sent", "Sent out"], ["programs", "Programs"], ["commands", "Commands"], ["installed", "Installed"], ["system", "System and settings"], ["refused", "Not allowed"]];
 const DAYS = [["1", "Today"], ["2", "2 days"], ["7", "7 days"], ["30", "30 days"], ["400", "All"]];
 const WHO = { you: "you, in a chat", timer: "a timed job", outside: "a trusted connection" };
 const at = { level: 1, tag: "", days: "1", find: "" }, open = new Set();
-let page = null, d = null, left = null, said = "", hands = null, busy = 0, count = { fresh: 0, chat: 0 }, away = 5, touched = Date.now(), side = null, sideRows = [], drawn = "", sideSaid = "";
+let mode = "diary", top_ = null, page = null, d = null, left = null, said = "", hands = null, busy = 0, count = { fresh: 0, chat: 0 }, away = 5, touched = Date.now(), side = null;
 const clock = (s) => new Date(s * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const day = (s) => new Date(s * 1000).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
 const button = (label, onclick, more = "") => h("button", { type: "button", class: "btn small " + more, onclick }, label);
@@ -20,18 +21,24 @@ export async function send(body, after) {
   let text = "";
   try { text = (await api("/api/activity", body)).said; } catch (e) { text = e.message; }
   said = text;
-  await Promise.all([page?.isConnected ? get() : null, beat()]);
+  await Promise.all([page?.isConnected ? get() : null, diary.again(), beat()]);
   after?.(text);
   return text;
 }
 
 // ---------- the page ----------
+const DIARY = { send, title: (chat) => hands?.title(chat), goTo: (chat) => hands.open(chat), fresh: () => count.fresh, seenAll: () => send({ seen_all: true }), changed: () => Promise.all([diary.again(), beat()]) };
+/** The name of a chat, as something to click; "" = there is none to open. */
+export const chatLink = (chat) => (hands?.title(chat) ? h("button", { type: "button", class: "link small", onclick: () => hands.open(chat) }, `Open the chat \u201c${hands.title(chat)}\u201d`) : "");
+/** First the diary; the single steps, his rules and the files left behind are one click behind it. */
 export function activityTab() {
+  if (!top_) top_ = h("div", {});
   if (!page) page = h("div", {});
-  get();
-  return [page];
+  if (mode === "steps") get();
+  top_.replaceChildren(h("div", { class: "row act-mode" }, pills([["diary", "Diary"], ["steps", "All steps"]], mode, (v) => { mode = v; activityTab(); })), mode === "diary" ? diary.diaryPage(DIARY) : page);
+  return [top_];
 }
-export const forgetActivity = () => { page = null; d = null; left = null; said = ""; };
+export const forgetActivity = () => { diary.forget(); top_ = null; page = null; d = null; left = null; said = ""; };
 
 async function get() {
   const mine = ++busy;
@@ -79,7 +86,7 @@ const rules = () => (d.rules.length ? h("details", { class: "perm-card", open: o
 export function start(given) {
   hands = given; side = $("actPanel");
   for (const what of ["pointerdown", "keydown", "wheel", "pointermove"]) addEventListener(what, () => { touched = Date.now(); }, { passive: true, capture: true });
-  $("lookBtn").onclick = () => { at.level = 2; at.tag = "new"; at.days = "400"; hands.page(); };
+  $("lookBtn").onclick = () => { mode = "diary"; diary.lookAt(); hands.page(); };
   addEventListener("agent-step", () => setTimeout(rowsBeside, 400));       // chat.js: a step of a reply is done
   addEventListener("agent-open", (e) => show(e.detail));                   // reply.js: a red mark was clicked
   beat(); setInterval(beat, 15000);
@@ -95,21 +102,8 @@ async function beat() {
   await rowsBeside();
 }
 
-const tell = (body) => send(body, (text) => { sideSaid = text; rowsBeside(); });
-
 export async function rowsBeside() {
-  const chat = hands?.chat();
-  if (!side || document.hidden) return;
-  try { sideRows = chat ? (await api(query({ chat, days: 7 }))).jobs.flatMap((j) => j.rows.map((r) => ({ ...r, title: j.title }))) : []; } catch { return; }
-  sideRows.sort((a, b) => b.id - a.id);
-  const now = JSON.stringify([chat, sideRows.map((r) => [r.id, r.level, r.seen]), open.has("beside"), sideSaid]);
-  if (now === drawn) return;
-  drawn = now;
-  const red = sideRows.filter((r) => r.level === 2 && !r.seen), list = [...red, ...sideRows.filter((r) => !red.includes(r) && r.level > 0 && !r.seen)], top = side.querySelector(".act-rows")?.scrollTop || 0;
-  side.replaceChildren(sideRows.length ? h("details", { class: "act-side", open: red.length > 0 || open.has("beside"), ontoggle: (e) => { if (e.target.open) open.add("beside"); else open.delete("beside"); } }, h("summary", {}, h("i", { class: `act-dot l${red.length ? 2 : 1}` }), `Activity${red.length ? `: ${red.length} to look at` : ""}`),
-    h("p", { class: "note" + (sideSaid ? "" : " hidden"), role: "status" }, sideSaid), h("div", { class: "act-rows" }, lines_(list, { open, send: tell }).slice(0, 40), list.length ? "" : h("p", { class: "muted small" }, "Nothing new.")),
-    h("div", { class: "row" }, list.length ? button(`OK, all ${list.length}`, () => tell({ seen: list.map((r) => r.id) })) : "", h("button", { type: "button", class: "link small", onclick: () => { at.level = 1; at.tag = ""; hands.page(); } }, "See everything"))) : "");
-  const box = side.querySelector(".act-rows"); if (box) box.scrollTop = top;
+  if (side && !document.hidden) await diary.beside(side, hands?.chat(), { all: () => { mode = "diary"; hands.page(); }, changed: DIARY.changed });
 }
 
 /** One line in a window of its own: from the red mark in a reply. */

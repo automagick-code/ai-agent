@@ -4,7 +4,8 @@ from __future__ import annotations
 import base64
 import binascii
 
-from core import dictate, dictate_pin, ear_model, live_text, manner, my_voice, options, said_aloud, said_orders, voice
+from core import dictate, dictate_pin, ear_model, live_text, manner, my_voice, options, voice, voice_joins
+from . import voice_again
 
 
 def part(app, req):
@@ -23,7 +24,7 @@ def part(app, req):
     if not sound:
         return {}
     names = str(opt("voice.names") or "")
-    raw = voice.hear(app.base, sound, str(opt("voice.file") or "") or str(opt("voice.model")), names)
+    raw = voice.hear(app.base, sound, str(opt("voice.file") or "") or str(opt("voice.model")), names, voice_joins.prompt("cursor" if cursor else "agent", str(b.get("talk") or "")[:40]))
     if cursor:
         dictate.watch()
         was, last = dictate.before()
@@ -37,8 +38,8 @@ def part(app, req):
     text = live_text.sure(raw)
     if not text:
         return {}
-    signs = opt("voice.signs") is True
-    box = said_orders.join(live_text._now["base"], said_aloud.write(text, names, opt("voice.write") is True, signs), signs)
+    base = live_text._now["base"]
+    box = voice_again.put_behind(opt, names, base, voice_again.writer(opt, names, cursor)(text), voice_again.way(opt, cursor) != "off" and bool(voice_joins.going("cursor" if cursor else "agent", str(b.get("talk") or "")[:40], base)))
     if not cursor:
         return {"box": box}
     wrong = dictate.put(dictate.desk(), was, box, last, "", 0, manner.put_way(app.base, dictate.desk(), opt), str(opt("voice.line")), copy=lambda t: None)

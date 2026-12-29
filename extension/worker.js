@@ -84,6 +84,21 @@ async function fence(tab, hosts) {
 }
 
 chrome.webNavigation.onErrorOccurred.addListener((e) => { if (e.frameId === 0 && tabs.has(e.tabId) && /BLOCKED_BY_CLIENT/.test(e.error)) tabs.get(e.tabId).held = e.url; });
+/** The app's lists of bad websites are far too long for a rule of the browser. So the app is asked each time one of its tabs goes somewhere, also when a page sends on; if it must not be there the tab leaves at once. */
+function ask(e) {
+  const k = tabs.get(e.tabId);
+  if (!k || k.his || e.frameId !== 0) return;
+  const site = k.goes = /^https?:/.test(e.url) ? new URL(e.url).hostname : "";
+  if (!site || !k.hosts || Array.isArray(k.hosts)) return;                  // only his own list counts: the rule above holds it already
+  k.asks = Promise.all([k.asks, post("site", { site }).then(async (got) => {
+    if (!got?.stop || k.goes !== site || !tabs.has(e.tabId)) return;
+    k.held = e.url;
+    await leave(e.tabId);
+  }).catch(() => {})]);
+}
+chrome.webNavigation.onBeforeNavigate.addListener(ask);
+chrome.webNavigation.onCommitted.addListener(ask);
+const leave = (tab) => chrome.tabs.update(tab, { url: "about:blank" });
 chrome.tabs.onRemoved.addListener((tab) => { if (tabs.delete(tab)) chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tab] }); });
 
 /** One of the functions of page.js, in a world of its own that the page's scripts can not reach. */
@@ -95,6 +110,7 @@ async function run(tab, op, args = []) {
 }
 
 async function state(tab) {
+  await Promise.race([known(tab).asks, wait(4000)]);
   const t = await chrome.tabs.get(tab), f = await chrome.webNavigation.getFrame({ tabId: tab, frameId: 0 }).catch(() => null), k = known(tab);
   const out = { tab, url: f?.url || t.url || "", doc: f?.documentId || "", failed: Boolean(f?.errorOccurred), held: k.held || "", said: k.said || [], declined: k.declined || "" };
   k.held = ""; k.said = []; k.declined = "";
@@ -225,6 +241,7 @@ const DO = {
     try { if (hand) await chrome.debugger.detach({ tabId: tab }); } catch { /* gone already */ }
     return done;
   },
+  async leave({ tab }) { if (!known(tab).his) await leave(tab); return true; },
   async back({ tab }) { await chrome.tabs.goBack(tab); await settle(tab); return state(tab); },
   async show({ tab }) { const t = await chrome.tabs.update(tab, { active: true }); await chrome.windows.update(t.windowId, { drawAttention: true }); return true; },
   async close({ tab }) { const k = tabs.get(tab); if (!k) return true; tabs.delete(tab); await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tab] }); if (!k.his) await chrome.tabs.remove(tab); return true; },

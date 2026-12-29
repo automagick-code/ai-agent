@@ -15,7 +15,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import activity_rules, click_rules, did, errors, home, kinds, mine, outside_clean, places
+from . import activity_rules, click_rules, did, errors, home, kinds, mine, outside_clean, places, site_rules
 
 log = logging.getLogger(__name__)
 _lock = threading.RLock()
@@ -37,7 +37,10 @@ def _db(base) -> sqlite3.Connection:
     db.row_factory = sqlite3.Row
     db.executescript("""CREATE TABLE IF NOT EXISTS runs (run TEXT PRIMARY KEY, chat TEXT, who TEXT, title TEXT, began REAL, ended REAL);
         CREATE TABLE IF NOT EXISTS acts (id INTEGER PRIMARY KEY, run TEXT, chat TEXT, at REAL, tool TEXT, what TEXT, subject TEXT, tags TEXT, codes TEXT, files TEXT, base INTEGER, ok INTEGER, here INTEGER, planned INTEGER, allowed TEXT, more INTEGER, undo TEXT, said TEXT, seen INTEGER DEFAULT 0);
-        CREATE INDEX IF NOT EXISTS acts_at ON acts(at); CREATE INDEX IF NOT EXISTS acts_run ON acts(run);""")
+        CREATE INDEX IF NOT EXISTS acts_at ON acts(at); CREATE INDEX IF NOT EXISTS acts_run ON acts(run);
+        CREATE TABLE IF NOT EXISTS visits (site TEXT, at REAL, secs REAL); CREATE TABLE IF NOT EXISTS says (run TEXT PRIMARY KEY, last INTEGER, at REAL, text TEXT, why TEXT);""")      # for the diary: visits whose lines are cleaned up, and the model's words (core/diary_sites.py, diary_model.py)
+    if not any(r["name"] == "began" for r in db.execute("PRAGMA table_info(acts)")):      # when a step began, and how long it waited for his yes before
+        db.executescript("ALTER TABLE acts ADD COLUMN began REAL; ALTER TABLE acts ADD COLUMN waited REAL DEFAULT 0;")
     return db
 
 
@@ -88,7 +91,7 @@ class Log:
             yield
             return
         question, self.question = self.question, None
-        self.now = {"name": name, "args": args, "made": [], "changed": [], "gone": [], "lost": [], "was": {}, "more": False}
+        self.now = {"name": name, "args": args, "made": [], "changed": [], "gone": [], "lost": [], "was": {}, "more": False, "began": time.time(), "waited": (question or {}).get("waited") or 0}
         ok, said = True, ""
         self.words = ""
         did.take(self.r.access)
@@ -167,9 +170,13 @@ class Log:
             why(name)
             tags.add("system")
         steps = did.take(access)
+        urls, led = [x["url"] for x in steps if x.get("url")], ""
         plain = "; ".join(x["text"] for x in steps) or did.words(access, name, args)
         if name in ("computer", "browser"):
-            subject = self._subject(name, args)
+            subject, led = self._subject(name, args), ""
+            with contextlib.suppress(ValueError):     # the button led to another website: it was pressed on the one before
+                if urls and (was := site_rules.host(urls[-1])) != subject:
+                    subject, led = was, subject
             tags.update(["programs"] if name == "computer" else ["internet"])
             if op not in LOOKS and op != "open":
                 deeds = [click_rules.KINDS[d] for x in steps for d in x["deeds"] if d not in ("cookies", "unknown")]
@@ -193,12 +200,12 @@ class Log:
         self.words = f"{subject}: {what}" if plain and subject and name == "browser" else what if plain else ""
         files = {k: now[k][:SHOWN] for k in ("made", "changed", "gone", "lost") if now[k]}
         files.update({"many": {k: len(now[k]) for k in files if len(now[k]) > SHOWN}} if any(len(now[k]) > SHOWN for k in files) else {})
-        files.update({"pic": pics[-1]} if (pics := [x["pic"] for x in steps if x["pic"]]) else {}, **({"url": clean(access.base, urls[-1])[:600]} if (urls := [x["url"] for x in steps if x.get("url")]) else {}))
+        files.update({"pic": pics[-1]} if (pics := [x["pic"] for x in steps if x["pic"]]) else {}, **({"url": clean(access.base, urls[-1])[:600]} if urls else {}), **({"led": led} if led else {}))
         row = {"title": self._run(by), "subject": subject, "codes": codes, "files": files, "base": base, "here": by == "you" and here(), "planned": planned, "allowed": allowed}
         with db(access.base) as con:
-            id_ = con.execute("INSERT INTO acts (run, chat, at, tool, what, subject, tags, codes, files, base, ok, here, planned, allowed, more, undo, said) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            id_ = con.execute("INSERT INTO acts (run, chat, at, tool, what, subject, tags, codes, files, base, ok, here, planned, allowed, more, undo, said, began, waited) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                               (self.run, access.chat_id, time.time(), name, what, subject, json.dumps(sorted(tags | {k for k in ("made", "changed", "gone") if now[k]})), json.dumps(codes), json.dumps(files), base, ok, row["here"], planned, allowed,
-                               now["more"], undo, "" if ok else clean(access.base, said)[:400])).lastrowid
+                               now["more"], undo, clean(access.base, said)[:400], now["began"], now["waited"])).lastrowid      # said with ok: it did not do it, but that is no fault (nothing found, held back by his switches)
         now_level, left = activity_rules.level(row, activity_rules.rules(access.base), set())
         if now_level == activity_rules.LOOK:
             self.flag = {"act": id_, "why": [*(self.flag or {}).get("why", []), *(activity_rules.SAY[r["code"]] for r in left)]}
@@ -267,20 +274,20 @@ class Log:
             self.run = secrets.token_hex(8)
             with db(self.r.access.base) as con:
                 con.execute("INSERT INTO runs VALUES (?,?,?,?,?,?)", (self.run, self.r.access.chat_id, by, title, time.time(), None))
-                tidy(con, float(self.r.opt("activity.days") or 90))
+                tidy(self.r.access.base, con, float(self.r.opt("activity.days") or 90))
         return title
 
     def refused(self, name: str, args: dict, why: str) -> None:
         """Something the rules, the security bot or he himself did not allow."""
-        self.question = None
+        waited, self.question = (self.question or {}).get("waited") or 0, None
         if not self.on() or name in READS:
             return
         with contextlib.suppress(Exception):
             by = who(self.r.access.chat_id)
             self._run(by)
             with db(self.r.access.base) as con:
-                con.execute("INSERT INTO acts (run, chat, at, tool, what, subject, tags, codes, files, base, ok, here, planned, allowed, more, undo, said) VALUES (?,?,?,?,?,'',?,?,'{}',1,0,?,0,'',0,'',?)",
-                            (self.run, self.r.access.chat_id, time.time(), name, clean(self.r.access.base, self._what(name, args))[:1500], '["refused"]', '[{"code": "refused"}]', by == "you" and here(), clean(self.r.access.base, str(why))[:400]))
+                con.execute("INSERT INTO acts (run, chat, at, tool, what, subject, tags, codes, files, base, ok, here, planned, allowed, more, undo, said, began, waited) VALUES (?,?,?,?,?,'',?,?,'{}',1,0,?,0,'',0,'',?,?,?)",
+                            (self.run, self.r.access.chat_id, time.time(), name, clean(self.r.access.base, self._what(name, args))[:1500], '["refused"]', '[{"code": "refused"}]', by == "you" and here(), clean(self.r.access.base, str(why))[:400], time.time(), waited))
 
     def mark(self) -> dict:
         """For the line in the chat: what of the last call is worth a look, once."""
@@ -305,10 +312,17 @@ def asked_outside(base, row: dict) -> None:
         log.warning("activity: %s", exc)
 
 
-def tidy(con, days: float) -> None:
+def tidy(base, con, days: float) -> None:
     old = time.time() - max(1.0, days) * 86400
-    con.execute("DELETE FROM acts WHERE at < ? OR chat = ?", (old, TEST))
-    con.execute("DELETE FROM runs WHERE began < ? AND run NOT IN (SELECT run FROM acts) OR chat = ?", (old, TEST))
+    con.execute("DELETE FROM acts WHERE chat = ?", (TEST,))
+    con.execute("DELETE FROM runs WHERE chat = ?", (TEST,))
+    if not con.execute("SELECT 1 FROM acts WHERE at < ? LIMIT 1", (old,)).fetchone():
+        return
+    from . import diary_sites
+    with contextlib.suppress(Exception):              # the numbers of his websites stay; whole sessions go, never a half one
+        return diary_sites.clean_up(base, con, old)
+    con.execute("DELETE FROM acts WHERE at < ?", (old,))
+    con.execute("DELETE FROM runs WHERE began < ? AND run NOT IN (SELECT run FROM acts)", (old,))
 
 
 __all__ = ["Log", "beat", "db", "here", "os", "tidy", "who"]

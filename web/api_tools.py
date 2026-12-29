@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import agent_tools, ask_model, cards, guard, held, learn, mcp, options, permissions, projects, recipes, sheet, toolbox, trash, undo
+from core import agent_tools, ask_model, cards, guard, held, learn, mcp, options, permissions, projects, project_tools, recipes, sheet, tool_twins, toolbox, trash, undo
 from core.runner import Runner
 
 
@@ -30,7 +30,7 @@ def page(app, req):
         tools.append(one(name, "built in", action, spec["function"]["description"], of.get(name, [])))
     tools += [one(r["name"], r["kind"], r["kind"], r["card"].get("about", ""), [r]) for r in rows if r["kind"] in ("recipe", "script")]
     programs = [dict(_brief(r, own), name=r["name"], about=r["card"]["known"].get("about") or "", release=r["card"]["known"].get("version") or "") for r in rows if r["kind"] == "program" and isinstance(r["card"].get("known"), dict)]
-    return dict(options.page(settings), tools=tools, programs=programs, learned=learn.listing(rows, own), groups_on=access.modes, held=held.listing(app.base), guard=guard.listing(app.base)[:60])
+    return dict(options.page(settings), tools=tools, programs=programs, learned=learn.listing(rows, own), twins=tool_twins.groups(app.base, opt, rows, rates, own), joined=tool_twins.joined(rows), tests=project_tools.all_tests(app.base, own), groups_on=access.modes, held=held.listing(app.base), guard=guard.listing(app.base)[:60])
 
 
 def _brief(row: dict, own: dict) -> dict:
@@ -106,6 +106,15 @@ def card_post(app, req):
         return {"said": "Removed."}
     if body.get("op") == "one":                       # one correction, rule or example of it
         return {"said": learn.change(id_, str(body.get("part") or ""), int(body.get("at") or 0), str(body.get("was") or ""), None if body.get("now") is None else str(body["now"]))}
+    if body.get("op") == "join":                      # tools that do the same become one, or are single again
+        return {"said": tool_twins.join(app.base, body.get("ids") or [])}
+    if body.get("op") == "apart":
+        return {"said": tool_twins.apart(id_)}
+    if body.get("op") == "forget_tests":
+        project_tools.put_tests(app.base, int(body.get("project") or 0), "")
+        return {"said": "Forgotten."}
+    if body.get("op") == "place":                     # only its project, everywhere, or not used
+        return {"said": learn.place(id_, int(body.get("at") or 0), str(body.get("was") or ""), str(body.get("to") or ""))}
     card = body.get("card")
     if isinstance(card, dict) and isinstance(body.get("code"), str) and card.get("file"):      # he changed the script itself
         row = cards.get(id_)

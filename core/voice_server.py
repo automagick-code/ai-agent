@@ -12,7 +12,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import jobkill
+from . import doubts, jobkill
 
 log = logging.getLogger(__name__)
 IDLE = 600                                            # seconds without a word, then the memory is free again
@@ -21,6 +21,7 @@ FIRST = getattr(subprocess, "HIGH_PRIORITY_CLASS", 0)      # a language model be
 LEAST, SPARE = 512, 128                               # audio_ctx: 50 for each second; with less room it begins to invent words, measured, see docs/2-APP.md
 _lock = threading.RLock()
 _now: dict = {"proc": None, "port": 0, "key": None, "at": 0.0, "bad": {}, "timer": None}
+_two: dict = {**_now, "bad": {}}                       # the bigger model for the second listening, when he chose one (voice.second); it stands beside the quick one
 
 
 @atexit.register
@@ -50,19 +51,20 @@ def room(seconds: float) -> int:
     return 0 if need > 1300 else max(LEAST, need)
 
 
-def stop() -> None:
+def stop(only: dict | None = None) -> None:
     with _lock:
-        proc = _now["proc"]
-        _now.update(proc=None, port=0, key=None)
-        if proc and proc.poll() is None:
-            proc.kill()
-            try:
-                proc.wait(5)
-            except subprocess.TimeoutExpired:
-                pass
+        for now in (only,) if only is not None else (_now, _two):
+            proc = now["proc"]
+            now.update(proc=None, port=0, key=None)
+            if proc and proc.poll() is None:
+                proc.kill()
+                try:
+                    proc.wait(5)
+                except subprocess.TimeoutExpired:
+                    pass
 
 
-def _begin(base, model: Path, vad: Path | None) -> None:
+def _begin(base, model: Path, vad: Path | None, _now: dict = _now) -> None:
     from .server import free_port
     program = exe(base)
     key = (str(program), str(model), str(vad))
@@ -72,7 +74,7 @@ def _begin(base, model: Path, vad: Path | None) -> None:
         return
     if _now["bad"].get(key, 0) > time.monotonic():
         raise Away("it did not start a moment ago")
-    stop()
+    stop(_now)
     port = free_port()
     command = [str(program), "-m", str(model), "--host", "127.0.0.1", "--port", str(port), "-t", str(threads()), "-l", "en" if ".en." in model.name else "auto", "-nt", *(["--vad", "-vm", str(vad)] if vad else [])]
     proc = subprocess.Popen(command, cwd=str(program.parent), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=QUIET | FIRST)
@@ -88,22 +90,22 @@ def _begin(base, model: Path, vad: Path | None) -> None:
             con.request("GET", "/")
             con.getresponse().read()
             con.close()
-            _later()
+            _later(_now)
             return
         except OSError:
             time.sleep(.1)
-    stop()
+    stop(_now)
     _now["bad"][key] = time.monotonic() + 600         # not again with every sentence
     raise Away("it did not start")
 
 
-def _later() -> None:
+def _later(_now: dict = _now) -> None:
     def look() -> None:
         with _lock:
             if _now["proc"] and time.monotonic() - _now["at"] >= IDLE:
-                return stop()
+                return stop(_now)
             if _now["proc"]:
-                _later()
+                _later(_now)
     timer = _now["timer"] = threading.Timer(IDLE / 4, look)
     timer.daemon = True
     timer.start()
@@ -129,20 +131,36 @@ def _form(fields: dict, sound: bytes) -> tuple[bytes, str]:
     return out, f"multipart/form-data; boundary={mark}"
 
 
-def hear(base, sound: bytes, model: Path, vad: Path | None, seconds: float, names: str = "") -> str:
-    with _lock:
-        _begin(base, model, vad)
-        body, kind = _form({"response_format": "text", "audio_ctx": room(seconds), "temperature": "0.0", **({"prompt": names} if names else {})}, sound)
+_rich: dict[str, bool] = {}
+
+
+def rich(program) -> bool:
+    """Can this one say how sure it was, without reckoning the language each time? (That would take twice as long; measured 12-28.) An older one gives the text only."""
+    if str(program) not in _rich:
         try:
-            con = http.client.HTTPConnection("127.0.0.1", _now["port"], timeout=30 + seconds * 4)
+            done = subprocess.run([str(program), "--help"], capture_output=True, timeout=30, cwd=str(Path(program).parent), stdin=subprocess.DEVNULL, creationflags=QUIET)
+            _rich[str(program)] = b"no-language-probabilities" in done.stdout + done.stderr
+        except (OSError, subprocess.SubprocessError):
+            _rich[str(program)] = False
+    return _rich[str(program)]
+
+
+def hear(base, sound: bytes, model: Path, vad: Path | None, seconds: float, names: str = "", heat: float = 0.0, second: bool = False) -> str:
+    """second: the bigger model beside the quick one. The text, and in .words how sure it was of each word (core/doubts.py). heat: more than 0 = it may guess otherwise, for other choices."""
+    now = _two if second else _now
+    with _lock:
+        _begin(base, model, vad, now)
+        body, kind = _form({**({"response_format": "verbose_json", "no_language_probabilities": "true"} if rich(exe(base)) else {"response_format": "text"}), "audio_ctx": room(seconds), "temperature": f"{heat:.1f}", **({"prompt": names} if names else {})}, sound)
+        try:
+            con = http.client.HTTPConnection("127.0.0.1", now["port"], timeout=30 + seconds * 4)
             con.request("POST", "/inference", body, {"Content-Type": kind})
             got = con.getresponse()
             text = got.read().decode("utf-8", "replace")
             con.close()
         except (OSError, http.client.HTTPException) as exc:
-            stop()
+            stop(now)
             raise Away(str(exc)) from exc
-        _now["at"] = time.monotonic()
+        now["at"] = time.monotonic()
         if got.status != 200 or text.lstrip().startswith('{"error"'):
             raise Away(text[:200])
-    return text
+    return doubts.read(text)

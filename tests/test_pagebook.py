@@ -158,7 +158,7 @@ class Swap(unittest.TestCase):
         real = pagebook.gather
         crop = root / "base" / "cache" / "page-pictures"
         crop.mkdir(parents=True)
-        self.patch = mock.patch.object(pagebook, "gather", lambda repo, specs, browser, url="", **more: real(repo, specs, browser, url, **more, readme=readme, read=snap))
+        self.patch = mock.patch.object(pagebook, "gather", lambda repo, specs, browser, url="", **more: real(repo, specs, browser, url, **{**more, "guide": None}, readme=readme, read=snap))
         self.patch.start()
 
     def tearDown(self):

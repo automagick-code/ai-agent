@@ -6,7 +6,7 @@ import shutil
 
 from pathlib import Path
 
-from . import agent_web, box, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, lessons, logins, old_chats, one_sign, policy, recycle, roadmap_words, settings_tool, shell, textfile, trash
+from . import agent_web, box, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, lessons, logins, old_chats, one_sign, policy, recycle, roadmap_words, settings_tool, shell, site_check, textfile, trash
 from .permissions import Access
 from .reach import on as phone_on, tool as phone_tool
 from .video import tool as video
@@ -227,6 +227,9 @@ def run(access: Access, name: str, args: dict) -> str:
             if not re.match(r"\s*(?:https?://|www\.)", str(args.get("url") or ""), re.I):   # 12-20 task: file:///C:/... into web_fetch
                 raise ValueError(f"{args.get('url')} is not a web address. Files on this PC open with read_file.")
             agent_web.setup(access.base)
+            url = str(args["url"]).strip()
+            if (no := site_check.address(access.base, url if "://" in url else "https://" + url)):
+                raise policy.NotRun(no)
             return agent_web.fetch(str(args["url"]), access.opt("web.browser") is not False)[:LIMIT]
         if name == "run_command":
             return shell.run(str(args["command"]), access.resolve(args.get("cwd") or "."), args.get("seconds"), access.opt, args.get("env"), args.get("path"))

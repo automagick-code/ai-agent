@@ -115,3 +115,32 @@ Tried in a real Chrome 12-27 (letters, new lines, a rich box, spots, stolen curs
 Text put into a box all at once that does not stay is typed letter by letter, and that is remembered (`browse._in`).
 Private window: `browser.private` (never, when he says so, always; also for one website), extension 1.8 `open` with priv; needs "Allow in Private" at the extension; always closed when the job is done.
 `typist.paste`: his own Ctrl+V types; the key is taken with RegisterHotKey and handed on (`_paste`) where nothing is to be typed. NOT tried on Windows: Ctrl+V, private window, the order with real programs.
+
+## Lists of good and bad websites (his word 12-28 22:02; nothing is fetched before his click)
+Page Computer use, Browser, "Lists of good and bad websites". `core/site_feeds.py`: where the lists stand, fetching, reading them with care. `core/site_lists.py`: kept in `cache/site_lists` (8 bytes for each website, a look takes well under a millisecond), what he set in `config/site_lists.json`. `core/site_update.py`: fetches, by itself after his first click (warning lists each day, the ranking each month). A list that comes empty, broken, as a web page, or less than half as long never takes the place of a good one.
+
+| List | What | Address | Size | Terms |
+|---|---|---|---|---|
+| Tranco | ranking, one million | tranco-list.eu/top-1m.csv.zip | 9.7 MB | free to download, no license named; one of its sources (Cloudflare Radar) is CC BY-NC |
+| HaGeZi TIF medium | malware, phishing, scam; 258,000 | github hagezi/dns-blocklists | 4.6 MB | GPL-3.0 |
+| URLhaus by malware-filter | malware | malware-filter.gitlab.io | 0.4 MB | CC0, MIT |
+| Phishing Army extended | phishing; 147,000 | phishing.army | 3.2 MB | free for personal use |
+| HaGeZi light | ads, trackers; 101,000 | github hagezi/dns-blocklists | 2.1 MB | GPL-3.0 |
+| HaGeZi pop-up ads | 74,000 | github hagezi/dns-blocklists | 1.4 MB | GPL-3.0 |
+
+`core/site_check.py` is the rule. His own list comes first, both ways. On a warning list or only ads: not opened, with the reason. `browser.top` (10k, 100k, 1m) = well known: as before. Not well known, `browser.small`: no, ask, read (usual), yes. "read" = open, read and follow plain links; the first press, fill or file asks once, and the yes puts the website on his list. Only while `browser.sites` is "Go there". Without the ranking (or a list of good websites of his own) nobody is "unknown".
+The extension (1.8) asks the app (`/ext/site`) each time a tab of the app goes somewhere, also when a page sends on, and leaves for an empty page. The bad website may have got one request by then.
+`web_fetch` (`agent_web.check_url`, also when a page sends on) and search results leave the bad ones out; little-known ones are only marked. Not checked: where a page sends on to inside the hidden browser (`headless.py`), and his own tab (op here) is refused but never moved.
+Tried in a real Chromium with websites of the test (direct, sent on by the server, by a script, by a link) and with the three HaGeZi lists as they are. NOT tried: the real files of Tranco, URLhaus and Phishing Army (this place could not reach them), and his Brave.
+
+## The diary (12-28 22:02: "a human readable log ... not able to be lied about")
+Page Jobs, Activity, first view "Diary"; "All steps" is the log as before. The box beside the chat shows the diary of that chat.
+- Built by the app each time from the rows of activity.db, never by a model: `core/diary.py` (sessions, time, filter, search), `core/diary_say.py` (websites, programs, commands), `core/diary_files.py`. A session = one reply, or replies of one chat with less than 30 minutes between them; a timed job is always one of its own.
+- Like things are joined. What counts (`diary_say.RED`: paying, sending, deleting, an account, passwords, files outside its folders, settings ...) is a piece of its own and red. His "This is fine" takes the red away, not the words. It says what the app saw: a button was pressed and counts as "pay", never "paid". What failed or was held back is said as "tried".
+- Time: a step counts until the next one begins. Not counted: more than ten minutes without a step, and waiting for his yes (acts.began, acts.waited; `approvals.wait` measures it). Lines from before that have no beginning, there the time is a little short.
+- A button that led to another website is written down for the website it was pressed on, with "it led to".
+- `core/diary_sites.py`: each visit to a website, and "This week" on the page Computer use, Browser. When the log is cleaned up, the table visits keeps website, day and seconds of each visit, no words. Whole sessions go, never half ones.
+- `activity.say` = off (as it comes), click, job: the loaded model sums a session up (`core/diary_model.py`), from the app's lines only. `core/diary_check.py` looks at the text each time it is shown: websites, files, names, quotes, numbers, amounts must stand in the app's lines; "bought", "sent", "deleted" and the like only when the app says so; nothing turned round. Else it is not shown and the reason stands there. Red things it left out are added by the app.
+- The check can not see a true word in a wrong place (the number of one website given to another), or the name of an unknown website written small and without its ending. So the app's lines always stay below.
+- What the agent did inside a website after a button (was the order really taken?) and what a started program does by itself, the app does not know and does not say.
+NOT tried: the real model's summaries (only pretend answers), his own browser, a log of many weeks from his PC.

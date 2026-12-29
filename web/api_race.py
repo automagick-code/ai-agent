@@ -1,4 +1,4 @@
-"""Page Models, "Model race" (web/race_run.py)."""
+"""Page Models, the race in "Model management" (web/race_run.py)."""
 from __future__ import annotations
 
 from core import race
@@ -11,7 +11,7 @@ def get(app, req):
 
 
 def post(app, req):
-    """{look: true} | {add: "maker/model"} | {go: repo, on} (try this one next) | {skip: repo} | {remove: repo} (its files too) | {stop: repo} | {forget: repo}."""
+    """{look: true} | {add: "maker/model"} | {go: repo, on} (try this one next) | {skip: repo} | {stop: repo} | {forget: repo}."""
     b = req["body"]
     row = lambda k: next((r for r in race.rows(app.base) if r["repo"] == b.get(k)), None)      # noqa: E731
     if b.get("look"):
@@ -27,11 +27,6 @@ def post(app, req):
     elif r := row("stop"):
         app.downloader.cancel()
         race.put(app.base, r["repo"], state="skipped", go=False, no=True, why="Stopped by you")
-    elif r := row("remove"):
-        said = race_run._away(app, r)
-        if said:
-            raise ValueError(said)
-        race.put(app.base, r["repo"], state="gone")
     elif r := row("forget"):
         race.drop(app.base, r["repo"])
     return get(app, req)

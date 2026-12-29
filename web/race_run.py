@@ -7,8 +7,10 @@ import shutil
 import threading
 import time
 
-from core import ask_model, hardware, hf, model_roles, race, race_pick, timers
+from core import ask_model, hardware, hf, model_origin, model_roles, race, race_pick, timers
 from core.options import Options
+
+from . import model_renew
 
 DAY, MONTHS, LOOKED = 86400, 150, 12                   # days back a model may be old; so many are looked at closely
 FREE = 30                                             # GB that stay free on the disk
@@ -23,7 +25,7 @@ def opt(app, id_: str):
 
 def on(app) -> bool:
     """Is there a model to be tested, whatever the switch "Test models while I am away" says?"""
-    return bool(race.now(app.base)) or opt(app, "race.how") == "self"
+    return bool(race.now(app.base)) or opt(app, "race.how") == "self" or model_renew.wants(app) or any(r["state"] == "found" and r.get("go") and r.get("quant") for r in race.rows(app.base))      # "Try it" counts also while the race itself only suggests
 
 
 def room() -> tuple[float, float]:
@@ -33,7 +35,7 @@ def room() -> tuple[float, float]:
 
 def his(app) -> list[str]:
     """His models: all on this PC but the one that is in the race."""
-    mine = {r.get("key") for r in race.rows(app.base) if r["state"] in ("getting", "testing")}
+    mine = {r.get("key") for r in race.rows(app.base) if r["state"] in ("getting", "testing")} | {(model_renew.runner(app) or {}).get("key")}
     return [q["key"] for m in app.get_scan()["models"] for q in m["quants"] if q["key"] not in mine]
 
 
@@ -63,7 +65,7 @@ def settle(app, key: str) -> None:
 # ---------- the list ----------
 def _stays(r: dict) -> bool:
     """On the list whatever a new look finds: what he named or pressed, and what is or was tested."""
-    return r["state"] not in ("found", "skipped") or bool(r.get("his") or r.get("go"))
+    return r["state"] not in ("found", "skipped") or bool(r.get("his") or r.get("go") or r.get("follows"))
 
 
 def look(app) -> int:
@@ -94,9 +96,10 @@ def look(app) -> int:
     race.store(base).change(lambda now: {"rows": [r for r in now["rows"] if _stays(r) or race.names(r) & missed]})      # the rest was looked at anew just now: pages and rules change. What could not be reached stands as it did
     new = list({n["repo"]: n for n in new}.values())
     good = [n for n in new if n["quant"]]
-    order = _order(app, good, wish)
+    from . import race_order
+    order = race_order.order(app, good, _order(app, good, wish))
     for n in new:
-        race.put(base, n["repo"], state="found" if n["quant"] else "skipped", place=order.index(n["repo"]) if n["repo"] in order else 99, **{k: n[k] for k in ("quant", "gb", "why", "slow", "moe", "made", "downloads", "license", "params")}, made_of=n.get("base") or "")
+        race.put(base, n["repo"], state="found" if n["quant"] else "skipped", **order.get(n["repo"], {"place": 99, "chance": ""}), **{k: n[k] for k in ("quant", "gb", "why", "slow", "moe", "made", "downloads", "license", "params")}, made_of=n.get("base") or "")
     said = f"{len(good)} new models fit this PC, {len(new) - len(good)} do not." if new else "Nothing new that fits."
     race.store(base).update(looked=time.time() - (DAY - 3600 if late else 0), said=said + (f" {len(late)} could not be looked at, Hugging Face hung up; they come again in an hour." if late else ""))
     return len(good)
@@ -172,6 +175,7 @@ def _arrived(app, r: dict) -> str:
     app.invalidate_scan()
     key = next((q["key"] for m in app.get_scan()["models"] for q in m["quants"] if q["key"] not in r.get("before", []) and q["key"].lower().startswith(r["repo"].lower() + "::")), "")
     if key:
+        model_origin.fetched(app.base, key)
         race.put(app.base, r["repo"], state="testing", key=key, came=time.time())
         return "it is here"
     if st.get("repo") != r["repo"] and r.get("again", 0) < 3:      # the app was closed in between: goes on where it stopped
@@ -186,18 +190,9 @@ def _arrived(app, r: dict) -> str:
 
 
 def _away(app, r: dict) -> str:
-    """Its files go. Only what the race fetched, and never a model that is loaded."""
-    from . import api_hub
-    model = next((m for m in app.get_scan()["models"] if any(q["key"] == r.get("key") for q in m["quants"])), None)
-    if not model:
-        return ""
-    if any(q["key"] in r.get("before", []) for q in model["quants"]):
-        return "Another size of it was yours before, so nothing was removed."
-    try:
-        api_hub.model_delete(app, {"body": {"model": model["id"]}})
-        return ""
-    except (ValueError, OSError) as exc:
-        return f"It could not be removed: {str(exc)[:150]}"
+    """Its files go. Only what the race fetched, and never a model that is loaded: the rule stands in core/model_origin.py."""
+    from . import model_away
+    return model_away.by_app(app, r.get("key") or "")
 
 
 def _label(app, key: str) -> str:
@@ -210,6 +205,12 @@ def judge(app, r: dict, why: str = "") -> str:
     said = race.words(c, lambda k: _label(app, k))
     if why and not c["better"]:
         said, c["keep"] = f"{why[0].upper()}{why[1:]}. {said}".strip(), False
+    follows = r.get("follows") or ""
+    if follows and not why and not c["worse"] and (c["same"] or c["better"]):      # the newer version of one he has: as good is enough
+        c["keep"] = True
+        if opt(app, "race.newer") == "switch" and app.settings.load().get("starred", "") == follows:
+            app.settings.update(starred=r["key"])
+            said = f"{said} It has the star now, in place of {_label(app, follows)}, which stays on this PC."
     if c["keep"] or opt(app, "race.remove") is not True:
         race.put(app.base, r["repo"], state="kept", ended=time.time(), good=c["keep"], report=said or "No test gave a result.", result=c)
         if c["keep"]:
@@ -238,6 +239,8 @@ def step(app, missing) -> str:
     """One look; "" = go on with the tests that are missing. missing(app): what is not done yet."""
     from . import idle_tests
     r = race.now(app.base)
+    if not r and (said := model_renew.step(app, missing)) is not None:      # a new file of a model he has goes first
+        return said
     if r and r["state"] == "getting":
         return _arrived(app, r)
     if r:

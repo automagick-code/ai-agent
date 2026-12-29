@@ -14,7 +14,7 @@ import wave
 from pathlib import Path
 
 from . import llama_builds as builds
-from . import voice_server
+from . import doubts, voice_server
 
 log = logging.getLogger(__name__)
 PROGRAM = "whisper-bin-x64.zip"
@@ -165,7 +165,7 @@ def _run(command: list, wait: float) -> str:
 
 def clean(text: str) -> str:
     """Only what was said: no [BLANK_AUDIO], (music) and the like."""
-    return " ".join(NOISE.sub(" ", text).split())
+    return doubts.Heard(" ".join(NOISE.sub(" ", text).split()), getattr(text, "words", ()))
 
 
 def helps(exe) -> str:
@@ -177,9 +177,9 @@ def helps(exe) -> str:
 _vad_known: dict[str, bool] = {}
 
 
-def _known(names: str) -> str:
+def _known(names: str, before: str = "") -> str:
     known = ", ".join(n.strip() for n in re.split(r"[,\n]", names) if n.strip())[:400]
-    return f"{known}." if known else ""
+    return " ".join(x for x in (f"{known}." if known else "", before.strip()) if x)
 
 
 def warm(base, model: str = "") -> None:
@@ -191,19 +191,18 @@ def warm(base, model: str = "") -> None:
         voice_server.warm(base, home(base) / name, vad(base))
 
 
-def _more(base, exe, names: str) -> list[str]:
+def _more(base, exe, known: str) -> list[str]:
     """Voice detection when it is here and this program knows it, and the names it should know."""
     if str(exe) not in _vad_known:
         try:
             _vad_known[str(exe)] = "--vad-model" in helps(exe)
         except (OSError, subprocess.SubprocessError):
             _vad_known[str(exe)] = False
-    known = _known(names)
     return (["--vad", "--vad-model", str(vad(base))] if vad(base) and _vad_known[str(exe)] else []) + (["--prompt", known] if known else [])
 
 
-def hear(base, sound: bytes, model: str = "", names: str = "") -> str:
-    """sound: a WAV file, 16 kHz, one channel (the page makes it)."""
+def hear(base, sound: bytes, model: str = "", names: str = "", before: str = "", heat: float = 0.0, second: bool = False) -> str:
+    """sound: a WAV file, 16 kHz, one channel (the page makes it). heat, second: core/voice_server.py. before: the words he said before his pause, so that the sentence goes on."""
     exe, here = program(base), models(base)
     if re.fullmatch(r"[\w.-]+\.bin", model) and (home(base) / model).is_file():
         here = here or ["small"]
@@ -227,8 +226,8 @@ def hear(base, sound: bytes, model: str = "", names: str = "") -> str:
         name = own.name if own and own.is_file() else MODELS[model][0]
         try:                                          # the quick way: the model stays loaded (core/voice_server.py)
             last["way"] = ""
-            return clean(voice_server.hear(base, sound, home(base) / name, vad(base), seconds, _known(names)))
+            return clean(voice_server.hear(base, sound, home(base) / name, vad(base), seconds, _known(names, before), heat, second))
         except voice_server.Away as exc:
             last["way"] = f"the slow way ({exc})"
             log.info("listening the old way: %s", exc)
-        return clean(_run([str(exe), "-m", str(home(base) / name), "-f", str(file), "-nt", "-np", "-l", "en" if ".en." in name else "auto", "-t", str(max(2, min(8, (os.cpu_count() or 4) // 2))), *_more(base, exe, names)], 60 + seconds * 4))
+        return clean(_run([str(exe), "-m", str(home(base) / name), "-f", str(file), "-nt", "-np", "-l", "en" if ".en." in name else "auto", "-t", str(max(2, min(8, (os.cpu_count() or 4) // 2))), *_more(base, exe, _known(names, before))], 60 + seconds * 4))

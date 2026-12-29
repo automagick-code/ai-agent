@@ -17,6 +17,8 @@ import zlib
 from html.parser import HTMLParser
 from pathlib import Path
 
+from .policy import NotRun
+
 AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Symphony"
 BROWSER = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.9", "Upgrade-Insecure-Requests": "1"}
@@ -51,6 +53,10 @@ def check_url(url: str) -> None:
     parts = urllib.parse.urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValueError("Only http and https links can be read.")
+    if home:
+        from . import site_check                      # also where a page sends on to: not to a website on a warning list
+        if (no := site_check.address(home, url, ads=False)):
+            raise NotRun(no)
     try:
         found = socket.getaddrinfo(parts.hostname, parts.port or 443)
     except (OSError, UnicodeError) as exc:

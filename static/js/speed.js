@@ -1,6 +1,6 @@
-// App page, part "Speed": measures which llama-server settings are fastest for one model on this PC (core/speed, web/api_speed.py).
+// Page Model management, part "Settings and speed": measures which llama-server settings are fastest for one model on this PC (core/speed, web/api_speed.py).
 import { api, h } from "./api.js";
-import { readPage } from "./modelpage.js";
+import { parentSwitch, readPage } from "./modelpage.js";
 import { info } from "./opts.js";
 import { showFit, hideFit } from "./saved_fit.js";
 import * as tokens from "./tokens.js";
@@ -9,7 +9,11 @@ const fits = h("div", {});                             // its own box: a redraw 
 let box = null, st = null, seen = null, models = null, timer = null, open = 0, tell = "";
 const form = { quant: "", ctx: "", kv: "" };
 
-export function showSpeed(where) { box = where; tell = ""; refresh(true); }
+export function showSpeed(where, anew = false) { box = where; tell = ""; if (anew) models = null; refresh(true); }
+/** From elsewhere: this model is the one to look at. */
+export function pick(key) { form.quant = wanted = key; open = 0; if (box) refresh(); }
+export const picked = () => form.quant;
+let wanted = "";
 export function hideSpeed() { clearTimeout(timer); hideFit(); box = null; }
 
 async function refresh(first) {
@@ -19,7 +23,7 @@ async function refresh(first) {
     if (!models) {
       const scan = await api("/api/models"), state = await api("/api/state");
       models = scan.models.flatMap((m) => m.quants.map((q) => ({ key: q.key, label: `${m.name} · ${q.quant}` })));
-      form.quant = [state.server.key, scan.starred, models[0]?.key].find((k) => k && models.some((m) => m.key === k)) || "";
+      form.quant = [wanted, state.server.key, scan.starred, models[0]?.key].find((k) => k && models.some((m) => m.key === k)) || "";
     }
     st = await api("/api/speed?quant=" + encodeURIComponent(form.quant));
     const id = st.running ? st.sid : open || st.sessions[0]?.id;
@@ -58,9 +62,10 @@ function starter() {
     h("div", { class: "row" },
       h("button", { class: "btn primary", type: "button", disabled: !form.quant, onclick: go(true) }, "Quick test (about 12 minutes)"),
       h("button", { class: "btn", type: "button", disabled: !form.quant, onclick: go(false) }, "Full test (an hour or more)"),
-      h("button", { class: "btn", type: "button", disabled: !form.quant, onclick: (e) => readPage(form.quant, (t) => { tell = t; draw(); }, e.target) }, "Read the model's page"),
+      h("button", { class: "btn", type: "button", disabled: !form.quant, onclick: (e) => readPage(form.quant, (t) => { tell = t; draw(); }, e.target) }, "Find settings on the model's page"),
       st?.applied ? h("button", { class: "btn", type: "button", onclick: act("/api/speed/back", () => ({ quant: form.quant }), () => "Your settings from before are back. Load the model again to use them.") },
         "Back to before") : ""),
+    parentSwitch(),
     st?.error ? h("p", { class: "warn" }, "The last test stopped: " + st.error) : "");
 }
 

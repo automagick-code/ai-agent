@@ -105,6 +105,36 @@ def save(name: str, kind: str, card: dict, what: str, why: str, who: str = "agen
     return get(number)
 
 
+def quiet(card_id: int, card: dict) -> None:
+    """Counts and dates on a card (when it last helped). No new version: nothing he would want to put back."""
+    text = json.dumps(card, ensure_ascii=False)
+    with db.conn() as c:
+        c.execute("UPDATE tool_cards SET card=? WHERE id=?", (text, card_id))
+        c.execute("UPDATE tool_card_versions SET card=? WHERE card_id=? AND version=(SELECT version FROM tool_cards WHERE id=?)", (text, card_id, card_id))
+
+
+def move(card_id: int, project_id) -> None:
+    """It counts in another project now, or everywhere (None)."""
+    with db.conn() as c:
+        row = c.execute("SELECT name FROM tool_cards WHERE id=?", (card_id,)).fetchone()
+        if row and c.execute("SELECT 1 FROM tool_cards WHERE name=? AND project_id IS ? AND id!=? AND status!='gone'", (row["name"], project_id, card_id)).fetchone():
+            raise ValueError(f"There is another tool called {row['name']} there.")
+        c.execute("UPDATE tool_cards SET project_id=? WHERE id=?", (project_id, card_id))
+
+
+def restore(card_id: int) -> dict:
+    """A card that was put away counts again."""
+    with db.conn() as c:
+        row = c.execute("SELECT * FROM tool_cards WHERE id=?", (card_id,)).fetchone()
+        if not row:
+            raise ValueError("It is not there any more.")
+        if row["status"] == "gone":
+            if c.execute("SELECT 1 FROM tool_cards WHERE name=? AND project_id IS ? AND status!='gone'", (row["name"], row["project_id"])).fetchone():
+                raise ValueError(f"There is a new tool called {row['name']} by now. Remove that one first.")
+            c.execute("UPDATE tool_cards SET status='kept', updated_at=? WHERE id=?", (db.now(), card_id))
+    return get(card_id)
+
+
 def back(card_id: int, version: int | None = None, why: str = "", who: str = "user") -> str:
     """An older version counts again. Without a version: the one before. Nothing before it: the card goes."""
     card = get(card_id)

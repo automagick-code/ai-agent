@@ -71,9 +71,16 @@ The work itself: nothing here knows about the page.
 - `core/desk_start.py` Starts Python the way every normal Python does, for the portable Python of the app, which looks for imports neither in the current folder nor beside the script nor in PYT
 - `core/desktop.py` Windows itself, for core/hands.py:
 - `core/devtools.py` Talks to a Chromium browser over its DevTools protocol:
+- `core/diary.py` THE DIARY:
+- `core/diary_check.py` DOES THE MODEL'S SUMMARY SAY MORE THAN THE DIARY?
+- `core/diary_files.py` THE DIARY, FILES:
+- `core/diary_model.py` THE MODEL'S OWN WORDS FOR A SESSION of the diary, off as it comes (activity.say).
+- `core/diary_say.py` THE WORDS OF THE DIARY:
+- `core/diary_sites.py` THE DIARY, WEBSITE BY WEBSITE (his word 12-28 22:02:
 - `core/dictate.py` DICTATE ANYWHERE (his wish, 12-27 15:42 and 15:55):
 - `core/dictate_pin.py` One window keeps his words (his wish, 12-27 19:12):
 - `core/did.py` IN PLAIN WORDS WHAT ONE STEP DID in his browser or with mouse and keyboard, for the log and the chat (his word 12-28 21:49:
+- `core/doubts.py` WORDS THE LISTENER WAS NOT SURE OF (his words, 12-28 21:49:
 - `core/ear.py` Runs in a process of its own (core/ear_model.py starts it) and keeps the small model loaded that tells voices apart:
 - `core/ear_model.py` The small model that tells voices apart (3D-Speaker CAM++, Apache 2.0:
 - `core/engine.py` Which llama.cpp runs THIS model?
@@ -135,7 +142,10 @@ The work itself: nothing here knows about the page.
 - `core/mcp/stdio.py` An MCP server that is a program on this PC:
 - `core/mcp/wire.py` What both ways of talking to an MCP server share:
 - `core/mine.py` Which files did the agent make itself?
+- `core/model_compare.py` WHICH OF HIS MODELS ARE WORTH KEEPING:
 - `core/model_config.py` Per-quant settings stored as JSON:
+- `core/model_news.py` IS THERE SOMETHING NEWER for a model he has (his word 12-28 21:49)?
+- `core/model_origin.py` WHO FETCHED A MODEL:
 - `core/model_roles.py` WHICH MODEL FOR WHAT (his plan F, 12-26).
 - `core/modelpage.py` Reads a model's own Hugging Face page (and the page of the model it was made from) and finds the run settings written there.
 - `core/modelpage_ask.py` Lets the loaded model pick between the configs found on a model's page.
@@ -159,6 +169,7 @@ The work itself: nothing here knows about the page.
 - `core/outside_services.py` The services under "Models on the internet":
 - `core/outside_text.py` What an outside model is told, and how its answer is laid before the local model:
 - `core/own_words.py` The exact words a step comes from.
+- `core/page_guides.py` GUIDES LINKED ON A MODEL'S PAGE (n-gram, MTP, how to run it):
 - `core/page_rest.py` What stands on a model's page and is not recommended by the app:
 - `core/pagebook.py` Everything a model's pages say about running it:
 - `core/pagepics.py` Lets a model that can see read the pictures of a model's page:
@@ -188,6 +199,8 @@ The work itself: nothing here knows about the page.
 - `core/projects.py` Projects:
 - `core/prompts.py` System prompt files:
 - `core/race.py` THE MODEL RACE (his wish 12-27 23:14 and 23:17):
+- `core/race_chance.py` WHO IS TRIED NEXT in the model race:
+- `core/race_marks.py` BENCHMARK NUMBERS a maker gives on a model's page:
 - `core/race_pick.py` Which new models are worth a try on THIS PC, and in which size (model race, his wish 12-27 23:14 and 23:17).
 - `core/reach/arrived.py` What came with a message:
 - `core/reach/desk.py` Switches the ways on and off, and sends what waits in the outbox.
@@ -229,6 +242,7 @@ The work itself: nothing here knows about the page.
 - `core/role_cards.py` ROLES IN ONE PLACE (his word 12-27 12:44 and 13:10):
 - `core/role_texts.py` THE APP'S OWN TEXTS, open for him (his word 12-27:
 - `core/roles.py` The texts of the app's own roles Main ("Do it all"), Plain chat and Compressor:
+- `core/run_forms.py` HOW IT RUNS RIGHT, the reading part (his word 12-28 21:49:
 - `core/runlog.py` Append one chat session to logs/last-run.md.
 - `core/runner.py` Runs the agent's tool calls for one reply:
 - `core/runtests.py` Runs a project's tests in its own Python and writes the result as JSON.
@@ -252,8 +266,12 @@ The work itself: nothing here knows about the page.
 - `core/sheet.py` The project sheet:
 - `core/shell.py` Runs one terminal command:
 - `core/signs.py` What a text on the screen means, read by the app itself:
+- `core/site_check.py` MAY IT GO TO A WEBSITE THAT IS NOT ON HIS LIST?
+- `core/site_feeds.py` THE FREE LISTS OF WEBSITES on the net (his word 12-28 22:02:
+- `core/site_lists.py` LISTS OF GOOD AND BAD WEBSITES, kept on this PC (his word 12-28 22:02):
 - `core/site_own.py` WHAT COUNTS ON ONE WEBSITE (his word 12-27 14:00):
 - `core/site_rules.py` On which websites the agent may work in his browser:
+- `core/site_update.py` Fetches the lists of websites (site_feeds.py) into the app (site_lists.py), one after the other:
 - `core/site_visits.py` WHERE THE MODEL WAS IN HIS BROWSER, and what it did there (his word 12-28 20:08:
 - `core/speaker.py` Runs in a process of its own (core/say.py starts it) and keeps one voice loaded, so the first word comes at once:
 - `core/specstats.py` Speculative decoding:
@@ -292,10 +310,14 @@ The work itself: nothing here knows about the page.
 - `core/textfile.py` Text files as the model sees them:
 - `core/thinking.py` The model's thinking, saved per chat (config/thinking/<chat>.jsonl), so a run can be read afterwards:
 - `core/this_app.py` The app looks after itself:
+- `core/tidy.py` DICTATION THAT CLEANS UP AFTER ITSELF (his words, 12-28 20:08 and 21:49), the light way:
+- `core/tidy_check.py` Did the model keep to what he said?
+- `core/tidy_model.py` The clean-up by the loaded model (setting voice.tidy "By the model"):
 - `core/timers.py` Timers:
 - `core/today.py` The date.
 - `core/tool_cards_copy.py` THE TOOLS THE AGENT MADE, in a backup of the settings alone.
 - `core/tool_door.py` A TOOL THE AGENT MADE MAY USE TOOLS OF MCP SERVERS INSIDE (his word 12-27 07:46).
+- `core/tool_twins.py` TOOLS THAT DO THE SAME (his word 12-28 21:49:
 - `core/tool_words.py` HIS OWN WORDS FOR A TOOL, and the job flow it follows (his word 12-27 00:58:
 - `core/toolbox.py` The "tool" tool:
 - `core/toolkit.py` The coding help:
@@ -329,7 +351,9 @@ The work itself: nothing here knows about the page.
 - `core/video/words.py` WHAT IS SAID IN A VIDEO, with time marks:
 - `core/video/work.py` THE JOBS, one function each:
 - `core/voice.py` SPEAKING TO THE MODEL (his wish, 12-25 20:56:
+- `core/voice_joins.py` HE STOPS TO THINK (his words, 12-28 20:08:
 - `core/voice_match.py` ONLY MY VOICE, the reckoning (his wish, 12-27):
+- `core/voice_race.py` WHICH ONE IS BEST FOR MY VOICE?
 - `core/voice_server.py` LISTENING WITHOUT LOADING THE MODEL EACH TIME (his word, 12-27 18:08:
 - `core/voice_stay.py` STAY WITH THE VOICE THAT STARTED (his word, 12-27 16:31:
 - `core/vram.py` Watches the video memory of every NVIDIA card while something runs, and remembers the highest value per card.
@@ -338,6 +362,7 @@ The work itself: nothing here knows about the page.
 - `core/watch.py` What did a command do to the files?
 - `core/watchdog.py` Decides when the app window is gone, so the app can stop the model and exit.
 - `core/ways.py` WHAT IT TRIES FIRST, AND WHAT THEN (his word 12-28 21:49:
+- `core/ways_desk.py` HOW IT RUNS RIGHT, at the command desk (his word 12-28 21:49).
 - `core/webguard.py` The only way out for the hidden browser:
 - `core/which_copy.py` TWO COPIES of the app (his go, 12-26 20:06):
 - `core/word_everywhere.py` One word goes out of a whole project:
@@ -358,6 +383,7 @@ What the page asks: one file for each part, its addresses stand in ROUTES at the
 - `web/api_configure.py` Puts the settings the user ticked (from the model's page, web/api_modelpage.py) into the settings of one model.
 - `web/api_control.py` Sending a note to a working model, restarting the app, and loading the starred model at start.
 - `web/api_day.py` Page Jobs, What it did (core/day.py, core/day_say.py).
+- `web/api_diary.py` The diary (core/diary.py):
 - `web/api_ext.py` What the extension in his browser calls (extension/worker.js):
 - `web/api_general.py` Pages General and Storage:
 - `web/api_hub.py` Hub API routes:
@@ -365,7 +391,9 @@ What the page asks: one file for each part, its addresses stand in ROUTES at the
 - `web/api_jobs.py` Pages Job flows and Web search (the places), checking the notes, taking a project off the list.
 - `web/api_llama.py` App page, part "llama.cpp":
 - `web/api_logins.py` Page Keys, the passwords the app keeps (core/logins.py).
+- `web/api_manage.py` Page Models, "Model management":
 - `web/api_mcp.py` Tools page, tab MCP:
+- `web/api_model_news.py` Page Models, Model management:
 - `web/api_modelpage.py` "Read the model's page":
 - `web/api_modelpics.py` Reading the pictures of a model's page with a model that can see.
 - `web/api_myvoice.py` Page Voice, "Other voices" (core/my_voice.py):
@@ -375,10 +403,11 @@ What the page asks: one file for each part, its addresses stand in ROUTES at the
 - `web/api_phone.py` Page Jobs, "Phone":
 - `web/api_plan.py` The Plan panel beside the chat:
 - `web/api_projects.py` Projects for the chat page:
-- `web/api_race.py` Page Models, "Model race" (web/race_run.py).
+- `web/api_race.py` Page Models, the race in "Model management" (web/race_run.py).
 - `web/api_roadmap.py` The roadmap of a project on the page:
 - `web/api_roles.py` Page Chat, Roles:
 - `web/api_say.py` Reading aloud:
+- `web/api_site_lists.py` The lists of good and bad websites on the page Computer use, Browser (core/site_lists.py):
 - `web/api_speed.py` Settings page, part Speed:
 - `web/api_teach.py` Teach a job (core/teach.py):
 - `web/api_timers.py` The clock's side of the app (core/timers.py):
@@ -387,13 +416,19 @@ What the page asks: one file for each part, its addresses stand in ROUTES at the
 - `web/api_video.py` Page Videos (core/video):
 - `web/api_video_lists.py` Page Videos, the lists:
 - `web/api_voice.py` The microphone in the chat (core/voice.py, static/js/voice.js):
+- `web/api_voice_race.py` Page Voice, "Which one is best for my voice?" (core/voice_race.py, static/js/voice_race.js).
 - `web/api_waits.py` Stop here until ...
 - `web/api_ways.py` The page Ways (core/ways.py):
 - `web/bench_inbox.py` Bench inbox:
 - `web/idle_tests.py` TESTS WHILE HE IS AWAY (his word 12-27 08:41):
 - `web/keep_testing.py` KEEP TESTING (his word, 12-26 16:54:
+- `web/model_away.py` Deleting models.
+- `web/model_renew.py` A NEW FILE OF A MODEL HE HAS:
+- `web/model_watch.py` The daily look for something newer than his models (core/model_news.py):
+- `web/race_order.py` Puts the line of the model race in order (core/race_chance.py) and writes the reason beside each.
 - `web/race_run.py` The model race at work (core/race.py):
 - `web/server.py` HTTP layer:
+- `web/voice_again.py` The pieces of a sentence once more as one, after a pause to think (core/voice_joins.py), and "as I said it".
 - `web/voice_live.py` The running piece, before he makes a pause (core/live_text.py).
 - `web/voice_measure.py` How long does listening take on THIS PC, also while a test keeps the processor busy?
 
@@ -421,6 +456,10 @@ The page.
 - `static/js/copybtn.js` Copy icon (two overlapping squares).
 - `static/js/ctxmeter.js` How full the model's memory is with this chat:
 - `static/js/dialog.js` Questions in the look of the app, in place of the small grey boxes of the browser ("127.0.0.1:8765 says", 12-27).
+- `static/js/diary.js` The diary of what the agent did (core/diary.py):
+- `static/js/diary_sites.js` Page Computer use, Browser:
+- `static/js/dictated.js` What he dictated into the message box, until it is sent:
+- `static/js/doubts.js` Words of the message box the listener was not sure of (core/doubts.py):
 - `static/js/dropdown.js` Custom dropdown — replaces <select>.
 - `static/js/flow_pick.js` "Follow this job flow":
 - `static/js/flows.js` Page "Job flows":
@@ -441,9 +480,11 @@ The page.
 - `static/js/long_chats.js` The box "When a chat gets long" on the Roles page:
 - `static/js/look.js` His own colors, fonts and sizes (Settings > Appearance).
 - `static/js/look_pick.js` A list to choose from where every line shows what it is, as in Word:
+- `static/js/manage.js` Page Models, "Model management":
 - `static/js/manner.js` How it uses mouse and keyboard at one place:
 - `static/js/md.js` A small, safe Markdown reader for model cards:
 - `static/js/model_list.js` Left-side model list.
+- `static/js/model_news.js` Page Models, Model management:
 - `static/js/model_picker.js` The model list that opens from the model name under the message box.
 - `static/js/model_settings.js` Model Settings page:
 - `static/js/modelpage.js` "Find settings on the model's page":
@@ -471,7 +512,7 @@ The page.
 - `static/js/playbtn.js` ONE play/stop button, used everywhere.
 - `static/js/project_more.js` The window "Project":
 - `static/js/project_pick.js` Which project a chat belongs to:
-- `static/js/race.js` Page Models, "Model race" (core/race.py, web/race_run.py):
+- `static/js/race.js` Page Models, Model management, the race (core/race.py, web/race_run.py):
 - `static/js/readme.js` The description of a model (README.md on Hugging Face) as a clean page of the app's own:
 - `static/js/reply.js` One message on the chat page.
 - `static/js/restart.js` Restarting on purpose:
@@ -485,7 +526,8 @@ The page.
 - `static/js/send_out.js` Permissions, the row "Send out":
 - `static/js/setting_row.js` Draws ONE setting row from a catalog entry.
 - `static/js/settings.js` Page "General":
-- `static/js/speed.js` App page, part "Speed":
+- `static/js/site_lists.js` Computer use, Browser:
+- `static/js/speed.js` Page Model management, part "Settings and speed":
 - `static/js/storage.js` Page "Storage":
 - `static/js/talk.js` Talking without the mouse:
 - `static/js/talk_panel.js` Talking without the mouse, the rows on the page Voice.
@@ -510,6 +552,7 @@ The page.
 - `static/js/videos.js` The page of the tool "video" (core/video):
 - `static/js/videos_lists.js` Page "Videos":
 - `static/js/voice.js` The microphone beside the message box:
+- `static/js/voice_race.js` Page Voice, "Which one is best for my voice?":
 - `static/js/voices.js` Page Voice:
 - `static/js/waiting.js` "Waiting for you (3)" on top of the chat list:
 - `static/js/wav.js` One channel, 16 kHz, 16 bit, as text:
