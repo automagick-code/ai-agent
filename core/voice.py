@@ -31,7 +31,8 @@ VAD_FROM = "ggml-org/whisper-vad"                     # Silero: hears where some
 QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 last = {"way": ""}                                    # "" = the model was kept loaded; else why not
 LONGEST = 600                                         # seconds
-NOISE = re.compile(r"\[[^\]\n]{0,40}\]|\((?:[a-z ]{0,30}(?:music|noise|silence|sound|applause|laugh|cough|sigh|typing|click)[a-z ]{0,20})\)|\u266a+", re.I)
+SOUNDS = "music|nois|silen|sound|applau|laugh|chuckl|giggl|cough|sigh|typing|click|clears?|clearing|throat|grunt|groan|moan|sniff|sneez|snor|breath|inhal|exhal|gasp|hum|whistl|yawn|burp|hiccup|mumbl|mutter|inaudible|unintelligible|indistinct|beep|buzz|ring|door|footstep|speaking|speaks|crying|sob|scoff|gulp|swallow|smack|knock|bark|wind blow|static|blank"
+NOISE = re.compile(r"\[[^\]\n]{0,40}\]|\((?:[a-z ,'-]{0,40}\b(?:" + SOUNDS + r")[a-z ,'-]{0,30})\)|\*[^*\n]{0,10}(?:" + SOUNDS + r")[^*\n]{0,20}\*|\u266a+", re.I)
 
 
 def home(base) -> Path:

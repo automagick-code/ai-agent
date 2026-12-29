@@ -39,8 +39,8 @@ def _gate(access, args: dict) -> dict | None:
         host = browse.OWN if own else site_rules.host(url)
         if not own and site_rules.never(access.base, host):
             raise NotRun(f"The user has put {host} on his list of websites you never touch in the browser. Do not try another way.")
-        if not own and not site_rules.fits(host, site_rules.listed(access.base, access.chat_id)):
-            words = {"kind": "site", "host": site_rules.asked(access, host)}
+        if not own and not (site_rules.may_open(access, host) if op == "open" else site_rules.fits(host, site_rules.listed(access.base, access.chat_id))):      # his own tab in front of him is not "going somewhere": there he is asked
+            words = {"kind": "site", "host": site_rules.asked(access, host)} if access.opt("browser.sites") != "ask" else None
             why.append(f"work in your browser on {site_rules.asked(access, host)}. Your yes puts it on your list of websites")
             detail += [site_rules.odd(host)]
         why += [] if own or op == "here" else click_rules.left(click_rules.address(url), site_own.opt(access.base, host, access.opt))

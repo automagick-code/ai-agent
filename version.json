@@ -1,9 +1,18 @@
 {
- "version": "0.31.6",
+ "version": "0.32.0",
  "news": [
-  "Model race: a packing that could not be looked at no longer counts as \"does not fit\"."
+  "Your browser: the model goes wherever the job needs without asking for each website. Each one is put on the list, with the day, and what it did there: what it opened, searched for and pressed. \"Never\" stays never. Switch: Computer use, Browser, \"Websites that are not on your list\".",
+  "A search, a filter (price up to 1,000) or sorting no longer counts as sending something. The rows of permissions say in their \"i\" what they mean and how the app knows; making and closing an account are two rows now.",
+  "Dictating: \"(clears throat)\", coughs and the like are left out.",
+  "\"What is new\" shows everything since the version you had before, and the older versions open as text again."
  ],
  "past": [
+  {
+   "version": "0.31.6",
+   "news": [
+    "Model race: a packing that could not be looked at no longer counts as \"does not fit\"."
+   ]
+  },
   {
    "version": "0.31.5",
    "news": [
@@ -322,12 +331,6 @@
     "Icon by the clock (page General, off as it comes): the app goes on when you close its window.",
     "Ask several outside models at once: \"ask A and B\", or a switch at the Helper.",
     "A folder copied into itself is stopped before it happens, and deleting thousands of files no longer takes minutes."
-   ]
-  },
-  {
-   "version": "0.4.0",
-   "news": [
-    "Talking (headphones beside the microphone): it answers in a few spoken sentences and puts the rest on the screen. You can talk into its answer, it says how far it is during long work, and it does not fall asleep while something stands in the box. Page Voice has a switch for each."
    ]
   }
  ]

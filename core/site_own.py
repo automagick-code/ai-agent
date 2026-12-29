@@ -10,7 +10,7 @@ from pathlib import Path
 from . import site_rules
 from .store import JsonStore
 
-KINDS = ("pay", "post", "account", "terms", "delete", "confirm")
+KINDS = ("pay", "post", "account", "close", "terms", "delete", "confirm")
 ANSWERS = {**{k: ("never", "ask", "words", "yes") for k in KINDS}, "cookies": ("never", "reject", "ask", "yes")}
 ANSWERS["pay"] = ("never", "ask", "words", "limit", "yes")
 _MONEY = r"(?:[$€£¥]|USD|EUR|GBP|US\$|CHF)"

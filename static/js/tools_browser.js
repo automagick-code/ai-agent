@@ -4,12 +4,14 @@ import { manner, said } from "./manner.js";
 import { head, st as set, settingRow, info } from "./opts.js";
 
 let st = null, fresh = { name: "", what: "use" };
-const open = new Set();
+const open = new Set(), SHOWN = 25;
+let all = false, look = "";
+const when = (at) => new Date(at * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 export const forgetBrowser = () => { st = null; };
 const WHAT = [["use", "may work there"], ["login", "may work there and sign in"], ["never", "never"]];
 
 export function browserTab(redraw, tell) {
-  const items = set.data.groups.find((g) => g.id === "browser").items, first = ["browser.on", "browser.whole", "browser.place", "browser.tabs"], usual = items.filter((x) => !first.includes(x.id));
+  const items = set.data.groups.find((g) => g.id === "browser").items, first = ["browser.on", "browser.sites", "browser.whole", "browser.place", "browser.tabs"], usual = items.filter((x) => !first.includes(x.id));
   const top = [head("Working in your browser", ""), h("div", { class: "perm-card" }, items.filter((x) => first.includes(x.id)).map(settingRow))];
   const load = () => api("/api/browser").then((d) => { st = d; redraw(); if (!d.there) return api("/api/browser", { connect: true }); }).catch((e) => tell(e.message, true));
   if (!st) { load(); return [...top, h("p", { class: "muted small" }, "Loading…")]; }
@@ -22,14 +24,20 @@ export function browserTab(redraw, tell) {
     h("p", { class: "muted small" }, "It works in Chrome, Edge and Brave. The browser warns that it can read websites: it only talks to this app on this PC, and the app only lets the model onto websites you said yes to. Was it connected before? Then your browser is just closed."));
   const name = h("input", { value: fresh.name, "aria-label": "Website", placeholder: "Website, such as example.com", autocomplete: "off", oninput: (e) => { fresh.name = e.target.value; } });
   const fold = (id, title, right, body) => h("div", { class: "with-sub" }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("button", { type: "button", class: "link tool-name", "aria-expanded": String(open.has(id)), onclick: () => { if (open.has(id)) open.delete(id); else open.add(id); redraw(); } }, `${open.has(id) ? "\u25be" : "\u25b8"} ${title}`), right.note ? h("div", { class: "muted small" }, right.note) : ""), h("span", { class: "answer-wrap" }, right.control)), open.has(id) ? h("div", { class: "sub-rows" }, body()) : "");
-  const rules = st.rules.map((r) => { const n = Object.keys(r.own).length; return fold(r.name, r.name, { note: [n ? `${n} thing${n > 1 ? "s" : ""} set apart from the others` : "", said(st.manner[`site ${r.name}`])].filter(Boolean).join(", "), control: pick(r.what, (what) => send({ rule: { name: r.name, what } }), [["", "take off the list"]]) }, () => [...site(r, usual, send), ...manner(st.manner[`site ${r.name}`] || {}, st.manner.browser || {}, (put) => send({ manner: { kind: "site", name: r.name, put } }), r.name)]); });
+  const fit = st.rules.filter((r) => !look || r.name.includes(look.toLowerCase().trim())), rules = (all || look ? fit : fit.slice(0, SHOWN)).map((r) => { const n = Object.keys(r.own).length; return fold(r.name, r.name, { note: [r.at ? `last there ${when(r.at)}${r.times > 1 ? `, opened ${r.times} times` : ""}` : "", n ? `${n} thing${n > 1 ? "s" : ""} set apart from the others` : "", said(st.manner[`site ${r.name}`])].filter(Boolean).join(", "), control: pick(r.what, (what) => send({ rule: what === "drop" ? { name: r.name, what: "", drop: true } : { name: r.name, what } }), [...(r.what ? [] : [["", "as for all websites"]]), ["drop", "take off the list"]]) }, () => [...did(r), ...site(r, usual, send), ...manner(st.manner[`site ${r.name}`] || {}, st.manner.browser || {}, (put) => send({ manner: { kind: "site", name: r.name, put } }), r.name)]); });
   return [...top, line,
-    head("Websites", "", "One list for the whole app. For a website that is not here it asks you in the chat; your yes puts it here. Click a name: everything can be set for that website alone. What you do not set there follows \"All websites\"."),
-    h("div", { class: "perm-card" }, fold("*", "All websites", { note: ["What counts where nothing else is set.", said(st.manner.browser)].filter(Boolean).join(" "), control: "" }, () => [...usual.map(settingRow), ...manner(st.manner.browser || {}, null, (put) => send({ manner: { kind: "browser", put } }), "your browser")]), rules,
+    head("Websites", "", "One list for the whole app: those you set, and those the model went to by itself, the last one first. Click a name: what it did there, and everything can be set for that website alone. What you do not set there follows \"All websites\"."),
+    h("div", { class: "perm-card" }, fold("*", "All websites", { note: ["What counts where nothing else is set.", said(st.manner.browser)].filter(Boolean).join(" "), control: "" }, () => [...usual.map(settingRow), ...manner(st.manner.browser || {}, null, (put) => send({ manner: { kind: "browser", put } }), "your browser")]), st.rules.length > 8 ? h("div", { class: "row pad-y" }, h("input", { type: "search", id: "siteLook", value: look, placeholder: `Find one of ${st.rules.length}`, "aria-label": "Find a website in the list", oninput: (e) => { look = e.target.value; const at = e.target.selectionStart; redraw(); const again = document.getElementById("siteLook"); again?.focus(); again?.setSelectionRange(at, at); } })) : "", rules,
+      !all && !look && fit.length > SHOWN ? button(`Show all ${fit.length}`, () => { all = true; redraw(); }) : "",
       h("div", { class: "row pad-y", style: "flex-wrap:wrap" }, name, pick(fresh.what, (what) => { fresh.what = what; }), button("Add", async () => { const n = fresh.name.trim(); if (n && await send({ rule: fresh })) { open.add(st.rules.find((x) => n.includes(x.name))?.name || n); fresh = { name: "", what: "use" }; redraw(); } }, true))),
     ...(st.ways.length ? [head("What works on which website", "", "Filled in by itself: when its tools failed on a website and your browser did it, or only mouse and keyboard, that is remembered, and it begins there the next time. After a month it tries again whether an easier way works now. What you choose here stays."),
       h("div", { class: "perm-card" }, st.ways.map((w) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, w.name), h("div", { class: "muted small" }, w.his ? "Set by you" : `${w.why} ${new Date(w.at * 1000).toLocaleDateString([], { month: "short", day: "numeric" })}`)),
         h("select", { "aria-label": `What works on ${w.name}`, onchange: (e) => send({ way: { name: w.name, way: e.target.value } }) }, [["tools", "Its tools"], ["browser", "Your browser"], ["human", "Like a person"], ["", "Forget it"]].map(([v, t]) => h("option", { value: v, selected: v === w.way }, t))))))] : [])];
+}
+
+/** What the model did there, the newest first (core/site_visits.py). */
+function did(r) {
+  return r.did.length ? [h("div", { class: "perm-row" }, h("div", { class: "perm-text", style: "flex:1" }, h("b", {}, "What it did there"), h("ul", { class: "small site-did" }, r.did.map(([at, text]) => h("li", {}, h("span", { class: "muted" }, `${when(at)}  `), text)))))] : [];
 }
 
 /** One website: the same rows as for all, each with "as for all websites" on top. */

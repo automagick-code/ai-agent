@@ -74,6 +74,11 @@ const known = (tab) => { if (!tabs.has(tab)) throw new Error("closed"); return t
 /** The tab can only show the websites on the list: anything else is stopped before it loads, also when a page sends on to it. */
 async function fence(tab, hosts) {
   known(tab).hosts = hosts;
+  if (!Array.isArray(hosts)) {                                              // everywhere but where he said never
+    await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tab], addRules: hosts.never.length ? [{ id: tab, priority: 1, action: { type: "block" },
+      condition: { tabIds: [tab], resourceTypes: ["main_frame"], requestDomains: hosts.never, ...(hosts.but.length ? { excludedRequestDomains: hosts.but } : {}) } }] : [] });
+    return;
+  }
   await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tab], addRules: [{ id: tab, priority: 1, action: { type: "block" },
     condition: { tabIds: [tab], resourceTypes: ["main_frame"], ...(hosts.length ? { excludedRequestDomains: hosts } : {}) } }] });
 }

@@ -21,6 +21,13 @@ def sound(rate=16000, seconds=1):
     return out.getvalue()
 
 
+class Sounds(unittest.TestCase):
+    def test_coughs_are_no_words(self):
+        from core import voice
+        for said, want in (("(clears throat) OK, so", "OK, so"), ("on eBay. (grunting) Oh and", "on eBay. Oh and"), ("*coughs* hello", "hello"), ("[BLANK_AUDIO] yes", "yes"), ("he said (see page 4) yes", "he said (see page 4) yes")):
+            self.assertEqual(voice.clean(said), want)
+
+
 class Voice(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

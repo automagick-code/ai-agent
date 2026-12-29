@@ -47,7 +47,9 @@ function draw() {
   const key = JSON.stringify([st, tell, wanted, film]);
   if (key === drawn && box.childElementCount) return;
   drawn = key;
-  const own = st.own, list = (items) => h("ul", { class: "small" }, items.map((n) => h("li", {}, n))), older = (rows) => (rows || []).map((p) => [h("div", { class: "muted small" }, p.version), list(p.news)]);
+  const own = st.own, list = (items) => h("ul", { class: "small" }, items.map((n) => h("li", {}, n))), older = (rows) => (rows || []).flatMap((p) => [h("div", { class: "muted small" }, p.version), list(p.news)]);
+  const num = (v) => String(v || "").split(".").reduce((n, x) => n * 1000 + Number(x), 0), since = own.back && num(own.back) < num(own.now) ? own.back : "";      // the version he had before: all that came after it is new to him
+  const fresh = (own.past || []).filter((p) => since && num(p.version) > num(since)), gone = (own.past || []).filter((p) => !fresh.includes(p));
   const look = async () => { tell = "Looking\u2026"; draw(); try { if (!own.workshop) st = await api("/api/updates", { own: "look" }); st = await api("/api/updates", { check: true }); tell = st.said || ""; } catch (e) { tell = e.message; } refresh(); };
   const open_ = st.parts.filter((p) => p.open).length + (own.found && !own.ready ? 1 : 0);
   const when = st.looked ? `Last looked ${new Date(st.looked * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "Not looked yet";
@@ -55,7 +57,7 @@ function draw() {
     : [line("Symphony", own.now, own.ready ? `${own.ready} is here and waits for a restart` : own.found ? `${own.found.version} is out` + (own.bad ? `, but it did not start: ${own.bad}` : "") : "This is the newest",
       [own.back && !own.ready ? button(`Go back to ${own.back}`, send({ own: "back" })) : "", own.ready ? button("Restart and use it", () => restart(`Putting in version ${own.ready}`), "primary") : own.found && !wanted ? button("Install", () => { wanted = own.found.version; send({ own: "get" })(); }, "primary") : ""],
       alone(own.alone, (on) => ({ own: { alone: on } }), "Symphony")),
-    own.found && !own.ready ? h("div", {}, list(own.found.news), older(own.found.past)) : h("details", { class: "update-news", open, ontoggle: (e) => { open = e.target.open; } }, h("summary", { class: "small" }, `What is new in ${own.now}`), list(own.news), own.past?.length ? h("details", { open: before, ontoggle: (e) => { e.stopPropagation(); before = e.target.open; } }, h("summary", { class: "small" }, "Versions before"), older(own.past)) : ""),
+    own.found && !own.ready ? h("div", {}, list(own.found.news), older(own.found.past)) : h("details", { class: "update-news", open, ontoggle: (e) => { open = e.target.open; } }, h("summary", { class: "small" }, fresh.length ? `What is new since ${since}` : `What is new in ${own.now}`), fresh.length ? h("div", { class: "muted small" }, own.now) : "", list(own.news), older(fresh), gone.length ? h("details", { open: before, ontoggle: (e) => { e.stopPropagation(); before = e.target.open; } }, h("summary", { class: "small" }, "Versions before"), older(gone)) : ""),
     wanted ? h("div", { class: "small", role: "status" }, `Downloading ${wanted}: ${own.loaded} MB. Then Symphony restarts by itself, which takes about half a minute.`, h("div", { class: "bar moving" }, h("div", {}))) : own.said ? h("div", { class: "muted small" }, own.said) : ""];
   box.replaceChildren(h("div", { class: "perm-card" },
     h("div", { class: "row update-top" }, button("Look for new versions", look), h("span", { class: "muted small grow" }, st.text || tell || when), open_ > 1 && !st.text && !wanted && !all ? button(`Install all ${open_}`, () => { all = true; send({ all: true })(); }, "primary") : "", h("span", { class: "muted small" }, "Auto-update")),

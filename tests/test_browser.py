@@ -213,7 +213,7 @@ class Permission(Folder):
 
     def ask(self, **words):
         """The question for a new website, answered by nobody: does the box come?"""
-        access = self.access(**{"browser.on": True, **words})
+        access = self.access(**{"browser.on": True, "browser.sites": "words", **words})
         card = agent_tools.gate(access, "browser", {"op": "open", "url": "https://good.test/login"})
         self.assertIn("good.test", card["summary"])
         events, wait = [], approvals.wait(card)
@@ -393,7 +393,7 @@ class Page(Folder):
 
     def test_his_page(self):
         got = self.call({"rule": {"name": "https://www.good.test/x", "what": "login"}})
-        self.assertEqual(got["rules"], [{"name": "good.test", "what": "login", "own": {}}])
+        self.assertEqual([(r["name"], r["what"], r["own"]) for r in got["rules"]], [("good.test", "login", {})])
         self.assertFalse(got["there"])
         self.assertEqual(self.call({"rule": {"name": "good.test", "what": ""}})["rules"], [])
         self.assertEqual(set(browser_yes._back(self.base)), {"good.test", "login good.test"})
@@ -405,8 +405,61 @@ class Page(Folder):
 
     def test_every_question_group_has_its_switch(self):
         group = next(g for g in options.page({})["groups"] if g["id"] == "browser")
-        self.assertEqual([(s["id"], s["value"]) for s in group["items"]][:3], [("browser.on", False), ("browser.pay", "ask"), ("browser.post", "words")])
+        self.assertEqual([(s["id"], s["value"]) for s in group["items"]][:4], [("browser.on", False), ("browser.sites", "yes"), ("browser.pay", "ask"), ("browser.post", "words")])
         self.assertTrue(policy.ACT)
+
+
+class Free(unittest.TestCase):
+    """12-28 20:08: "the default to just let it go wherever it needs to go"."""
+
+    def setUp(self):
+        import tempfile
+        from types import SimpleNamespace as NS
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        (self.base / "config").mkdir()
+        self.set = {"browser.on": True, "browser.sites": "yes", "tool.browser": "on"}
+        self.access = NS(base=self.base, chat_id="f", modes={"web": "on"}, opt=lambda k: self.set.get(k, "words" if k.startswith("browser.") else 30), project=None)
+
+    def gate(self, url):
+        from core import browse_gate
+        return browse_gate._gate(self.access, {"op": "open", "url": url})
+
+    def test_it_goes_where_it_needs_to_but_not_where_he_said_never(self):
+        site_rules.rule(self.base, "evil.test", "never")
+        self.assertIsNone(self.gate("https://shop.example.com/gpu"))
+        with self.assertRaises(NotRun):
+            self.gate("https://www.evil.test/")
+        self.assertIn("work in your browser on", self.gate("https://xn--ggle-55da.example.com/")["summary"])      # letters that only look like others: he is asked
+        self.assertEqual(site_rules.fence(self.access), {"never": ["evil.test"], "but": []})
+        self.set["browser.sites"] = "ask"
+        card = self.gate("https://shop.example.com/gpu")
+        self.assertNotIn("guard", card)
+        self.assertEqual(site_rules.fence(self.access), [])
+
+    def test_where_it_was_and_what_it_did(self):
+        from core import site_visits
+        from web import api_browser
+        for did in ("opened shop.example.com/", "searched for 'rtx 5070'", "pressed 'Price: low to high'"):
+            site_visits.note(self.base, "www.shop.example.com", did)
+        site_rules.rule(self.base, "old.test", "use")
+        rows = api_browser._sites(self.base)
+        self.assertEqual([(r["name"], r["what"], r["times"]) for r in rows], [("example.com", "", 1), ("old.test", "use", 0)])
+        self.assertEqual(rows[0]["did"][0][1], "pressed 'Price: low to high'")
+        for n in range(site_visits.SITES + 5):
+            site_visits.note(self.base, f"s{n}.test", "opened it")
+        self.assertEqual(len(site_visits.load(self.base)), site_visits.SITES)
+        site_visits.drop(self.base, "s304.test")
+        self.assertNotIn("s304.test", site_visits.load(self.base))
+
+    def test_making_and_closing_an_account_are_two_things(self):
+        from core import click_rules
+        d = {"kind": "button", "around": "", "fields": []}
+        for name, want in (("Create account", "account"), ("Sign up", "account"), ("Delete my account", "close"), ("Close account", "close")):
+            self.assertIn(want, [click_rules.kind(r) for r in click_rules.reasons({**d, "name": name})], name)
+        self.assertEqual(click_rules.reasons({**d, "name": "Cancel"}), [])
+        self.assertEqual(click_rules.reasons({**d, "name": "Recertified", "kind": "checkbox"}), [])
 
 
 class WholeWebsite(unittest.TestCase):

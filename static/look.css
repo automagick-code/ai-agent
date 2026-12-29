@@ -83,3 +83,4 @@ details.perm-card > summary { cursor: pointer; padding: 6px 0; }
 .qr { display: block; width: 220px; height: 220px; border-radius: 10px; margin: 8px 0; image-rendering: pixelated; }
 .ask-note { display: block; width: 100%; box-sizing: border-box; margin: 8px 0; resize: none; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 7px 11px; font: inherit; min-height: 36px; } .ask-why { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--accent); white-space: pre-wrap; } .ask-reason { margin-top: 6px; } .ask-row { flex-wrap: wrap; gap: 8px; } .ask-row button { margin: 0; }
 .messages > * { flex-shrink: 0; }
+.site-did { max-height: 220px; overflow-y: auto; margin: 6px 0 0; padding-left: 18px; }

@@ -13,7 +13,7 @@ ACCOUNT = r"accounts?|konto|benutzerkonto|compte|cuenta|conta|profile?|profil"
 HEAVY = [
     ("this may cost money", _r(r"pay|pay now|payment|buy|purchase|order(?! history)|place (?:your |my )?order|check ?out|subscribe|start (?:my |your )?(?:free )?(?:trial|membership)|donate|book(?: now)?|reserve|place bid|bid|upgrade|top ?up|transfer|withdraw"
                               r"|(?:jetzt )?(?:kaufen|bezahlen|zahlen|bestellen|buchen|spenden|abonnieren)|kostenpflichtig\w*|zahlungspflichtig\w*|überweisen|acheter|payer|commander|réserver|s'abonner|comprar|pagar|pedir|suscribirse|acquista|compra|paga|ordina|abbonati|betalen|kopen|afrekenen|assinar")),
-    ("this makes or closes an account", _r(rf"sign ?up|register|registration|join(?: now| us| free)?|(?:create|make|open|set up|delete|close|remove|deactivate|disable|erstellen|anlegen|löschen|schließen|créer|supprimer|fermer|crear|eliminar|borrar|cerrar|crea|chiudi|criar|excluir|maak|verwijder)\s(?:[\w']+\s){{0,3}}(?:{ACCOUNT})"
+    ("this makes an account", _r(rf"sign ?up|register|registration|join(?: now| us| free)?|(?:create|make|open|set up|delete|close|remove|deactivate|disable|erstellen|anlegen|löschen|schließen|créer|supprimer|fermer|crear|eliminar|borrar|cerrar|crea|chiudi|criar|excluir|maak|verwijder)\s(?:[\w']+\s){{0,3}}(?:{ACCOUNT})"
                                           rf"|(?:{ACCOUNT})\s(?:erstellen|anlegen|eröffnen|löschen|schließen|deaktivieren|aanmaken|verwijderen)|registrieren|s'inscrire|inscription|registrarse|regístrate|iscriviti|registrati|cadastrar|cadastre-se|registreren"
                                           r"|(?:continue|sign in|log ?in|sign up|weiter|anmelden|continuer|continuar|continua|accedi)\s(?:with|using|mit|avec|con|com)\s\w+")),
     ("this accepts terms", _r(r"(?:i )?(?:accept|agree)(?: \w+)*|i consent|consent|allow all(?: \w+)?|got it,? i agree|(?:alle )?akzeptieren|zustimmen|einverstanden|(?:tout )?accepter|j'accepte|aceptar(?: todo)?|acepto|accetta(?: tutto)?|accetto|aceitar|aceito|accepteren|akkoord")),
@@ -22,8 +22,9 @@ HEAVY = [
     ("this deletes something", _r(r"delete|remove|erase|destroy|wipe|clear (?:all|history)|unsubscribe|cancel (?:my |your |the )?(?:order|subscription|membership|plan|booking)|löschen|entfernen|abbestellen|kündigen|supprimer|effacer|désabonner|résilier|eliminar|borrar|quitar|elimina|rimuovi|cancella|excluir|remover|apagar|verwijder\w*|opzeggen")),
     ("this gives a permission or confirms something", _r(r"confirm|authori[sz]e|allow|grant|approve|connect|link account|bestätigen|erlauben|genehmigen|verbinden|confirmer|autoriser|approuver|confirmar|autorizar|permitir|conferma|autorizza|consenti|bevestig\w*|toestaan")),
 ]
-KINDS = {"pay": "pay, buy or order something", "account": "make or close an account", "terms": "accept terms", "cookies": "accept cookies", "post": "send or post something", "delete": "delete or cancel something", "confirm": "confirm something, or press a button the app can not read"}
-_KIND = [("cost money", "pay"), ("an account", "account"), ("accepts cookies", "cookies"), ("accepts terms", "terms"), ("sends or", "post"), ("deletes", "delete")]
+CLOSES = re.compile(r"\b(?:delete|close|remove|deactivate|disable|cancel|löschen|schließen|deaktivieren|supprimer|fermer|eliminar|borrar|cerrar|elimina|chiudi|excluir|encerrar|verwijderen)\b", re.I)
+KINDS = {"pay": "pay, buy or order something", "account": "make an account", "close": "close an account", "terms": "accept terms", "cookies": "accept cookies", "post": "send or post something", "delete": "delete or cancel something", "confirm": "confirm something, or press a button the app can not read"}
+_KIND = [("cost money", "pay"), ("closes an account", "close"), ("an account", "account"), ("accepts cookies", "cookies"), ("accepts terms", "terms"), ("sends or", "post"), ("deletes", "delete")]
 
 
 def kind(reason: str) -> str:
@@ -81,6 +82,11 @@ def forbidden(d: dict) -> str:
 
 
 def reasons(d: dict) -> list[str]:
+    """What _reasons says; an account is made or closed, each with a setting of its own (his word 12-28 20:08)."""
+    return ["this closes an account" if r == "this makes an account" and CLOSES.search(d["name"]) else r for r in _reasons(d)]
+
+
+def _reasons(d: dict) -> list[str]:
     """Why he has to be asked before this is pressed. Empty = go on. d: what extension/page.js says about the control."""
     name, out = " ".join(d["name"].split()), []
     if d["kind"] in ("button", "link") and SAYS_YES.search(name) and len(name) < 60 and COOKIE.search(f"{name} {d.get('around') or ''}") and not d.get("secrets") and not re.search(r"\bterms\b|\bbuy\b|\bpay\b|subscri", name, re.I):
@@ -92,7 +98,7 @@ def reasons(d: dict) -> list[str]:
     link = d["kind"] == "link" and re.match(r"https?:", d.get("href") or "", re.I) and not d.get("here")
     if link:                                          # it only shows another page: the first word tells, "Latest posts" is no posting
         short = len(name.split()) <= 5
-        out = [why for why, words in HEAVY if short and (m := words.search(name)) and m.start() < 3 and why != "this makes or closes an account"]
+        out = [why for why, words in HEAVY if short and (m := words.search(name)) and m.start() < 3 and why != "this makes an account"]
         return out + [w for w in address(d["href"])]
     if not name or not re.search(r"[A-Za-z]", name):
         if STEP_OUT.fullmatch(name) and name:

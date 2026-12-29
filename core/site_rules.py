@@ -95,6 +95,23 @@ def asked(access, name: str) -> str:
     return whole(name) if access.opt("browser.whole") is not False else entry(name)
 
 
+def free(access) -> bool:
+    """His setting: it may go to websites that are not on his list (browser.sites, his word 12-28 20:08)."""
+    return access.opt("browser.sites") == "yes"
+
+
+def may_open(access, name: str) -> bool:
+    return not never(access.base, name) and (fits(name, listed(access.base, access.chat_id)) or free(access) and not odd(name))
+
+
+def fence(access) -> list | dict:
+    """What the extension holds a tab to: his list, or everywhere but where he said never."""
+    if not free(access):
+        return listed(access.base, access.chat_id)
+    own = rules(access.base)
+    return {"never": [k for k, v in own.items() if v == "never"], "but": [k for k, v in own.items() if v != "never"]}
+
+
 def odd(name: str) -> str:
     """A warning for the card: letters of other alphabets can look like the usual ones."""
     if "xn--" not in name:

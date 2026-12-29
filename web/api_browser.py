@@ -1,11 +1,18 @@
 """His side of working in his browser (Computer use, Browser): is the extension there, his list of websites, his details for forms."""
 from __future__ import annotations
 
-from core import bridge, browser_list, browser_yes, ext_lock, his_browser, ladder, manner, my_details, program_rules, site_own, site_rules
+from core import bridge, browser_list, browser_yes, ext_lock, his_browser, ladder, manner, my_details, program_rules, site_own, site_rules, site_visits
+
+
+def _sites(base) -> list[dict]:
+    """His list, and the websites the model was on by itself; the one it was on last comes first."""
+    rules, own, seen = site_rules.rules(base), site_own.load(base), site_visits.load(base)
+    rows = [{"name": k, "what": rules.get(k, ""), "own": own.get(k, {}), "at": (seen.get(k) or {}).get("at", 0), "times": (seen.get(k) or {}).get("times", 0), "did": (seen.get(k) or {}).get("did", [])[::-1]} for k in {*rules, *own, *seen}]
+    return sorted(rows, key=lambda r: (-r["at"], r["name"]))
 
 
 def _view(app, said: str = "") -> dict:
-    return {"said": said, **bridge.status(), "manner": manner.load(app.base), "ways": [{"name": k, **v} for k, v in sorted(ladder.known(app.base).items())], "folder": str(app.base / "extension"), "rules": [{"name": k, "what": v, "own": site_own.load(app.base).get(k, {})} for k, v in site_rules.rules(app.base).items()],
+    return {"said": said, **bridge.status(), "manner": manner.load(app.base), "ways": [{"name": k, **v} for k, v in sorted(ladder.known(app.base).items())], "folder": str(app.base / "extension"), "rules": _sites(app.base),
             "known": [{"what": r["what"], "label": my_details.LABEL[r["what"]], "value": r["value"], "sites": r["sites"], "by": r.get("by", [])} for k, _l in my_details.FIELDS for r in my_details.rows(app.base) if r["what"] == k], "list": browser_list.look(app.base).get("said", ""),
             "kinds": [list(f) for f in my_details.FIELDS], "forms": [{"name": k, "what": v, **{"from": [], "fields": {}, **my_details.own(app.base, k)}} for k, v in my_details.sites(app.base).items()], "waiting": my_details.waiting(app.base)}
 
@@ -26,6 +33,8 @@ def post(app, req):
     elif isinstance(b.get("rule"), dict):
         name, what = site_rules.entry(site_rules.typed(b["rule"].get("name"))), str(b["rule"].get("what") or "")
         site_rules.rule(app.base, name, what)
+        if b["rule"].get("drop") is True:
+            site_visits.drop(app.base, name)
         if not what:
             site_own.drop(app.base, name)
             manner.change(app.base, manner.place("site", name), None)

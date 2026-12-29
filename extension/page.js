@@ -13,7 +13,7 @@ const remember = (root) => { for (const el of root.querySelectorAll?.("input[typ
 new MutationObserver((rows) => { for (const r of rows) { if (r.type === "attributes") { if (/^password$/i.test(r.oldValue || "") || r.target.type === "password") was.add(r.target); }
   else for (const n of r.addedNodes) { if (n.type === "password") was.add(n); remember(n); } } }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["type"], attributeOldValue: true });
 remember(document);
-document.addEventListener("input", (e) => { if (e.isTrusted) own.dirty = true; }, true);          // typed by hand or keyboard
+document.addEventListener("input", (e) => { if (e.isTrusted && !looks(e.target)) own.dirty = true; }, true);          // typed by hand or keyboard
 const seen = (el) => { if (el.checkVisibility && !el.checkVisibility({ checkVisibilityCSS: true, checkOpacity: false })) return false; const r = el.getBoundingClientRect(); return getComputedStyle(el).display === "contents" || r.width > 0 && r.height > 0 || el.children.length > 0 || el.childNodes.length > 0 && r.height > 0; };
 const BUTTONS = new Set(["button", "submit", "reset", "image"]);
 const kind = (el) => {
@@ -103,7 +103,7 @@ const put = (el, text) => { const P = el.localName === "textarea" ? HTMLTextArea
 own.fill = (n, text) => {
   const el = els[n - 1], d = own.describe(n); if (!d) return ["gone"]; if (d.off || el.readOnly) return ["grey"]; if (!d.seen) return ["hidden"];
   if (secret(el)) return ["secret"]; if (card(el)) return ["card"]; if (!["textbox", "list", "slider"].includes(d.kind)) return ["kind", d.kind];
-  own.dirty = true; el.focus();
+  own.dirty ||= !looks(el); el.focus();
   if (d.kind === "list") { const w = flat(text).toLowerCase(), o = [...el.options].find((x) => flat(x.text).toLowerCase() === w) || [...el.options].find((x) => x.value.toLowerCase() === w); if (!o) return ["choice"]; el.value = o.value; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }
   else if (el.isContentEditable) { getSelection().selectAllChildren(el); document.execCommand(text ? "insertText" : "delete", false, text); }
   else put(el, el.localName === "input" ? text.replace(/[\r\n]+/g, " ") : text);
@@ -113,7 +113,7 @@ own.fill = (n, text) => {
 own.begin = (n) => {
   const el = els[n - 1], d = own.describe(n); if (!d) return "gone"; if (d.off || el.readOnly) return "grey"; if (!d.seen) return "hidden"; if (secret(el)) return "secret"; if (card(el)) return "card";
   if (d.kind !== "textbox" || el.localName === "input" && !/^(text|search|email|tel|url|)$/.test(el.type)) return "plain";
-  own.dirty = true; el.scrollIntoView({ block: "center", behavior: "instant" }); el.focus(); if (el.isContentEditable) getSelection().selectAllChildren(el); else el.select(); return own.typing(n) ? "ok" : "plain";
+  own.dirty ||= !looks(el); el.scrollIntoView({ block: "center", behavior: "instant" }); el.focus(); if (el.isContentEditable) getSelection().selectAllChildren(el); else el.select(); return own.typing(n) ? "ok" : "plain";
 };
 own.typing = (n) => { const el = els[n - 1], a = active(); return Boolean(el) && (a === el || el.isContentEditable && el.contains(a)) && !secret(el) && !card(el); };
 own.typed = (n) => { const el = els[n - 1], d = own.describe(n); return d ? ["ok", value(el), globalThis.__field(el, d.name)] : ["gone"]; };
@@ -135,6 +135,10 @@ own.at = (x, y) => {
   if (it.localName === "a") it.target = "_self"; if (it.form) { it.form.setAttribute("target", "_self"); it.removeAttribute("formtarget"); }
   return at(it);
 };
+/** A search box or a filter ("price up to 1,000", sorting): nothing of his is sent off with it. Not in a form that also asks for a message, an address or a password. */
+const LOOKS = /search|find|look ?up|filter|keyword|sort|\bmin|\bmax|price|preis|budget|zip|postal|plz|qty|quantity|such|recherch|buscar|cerca|zoek/i;
+const looks = (el) => { if (!el?.getAttribute) return false; const f = el.form || el.closest("form"); if (el.localName === "textarea" || el.isContentEditable || f && [...f.elements].some((x) => x.localName === "textarea" || /^(password|email|tel|file)$/.test(x.type))) return false;
+  return el.localName === "select" || ["search", "range"].includes(el.type) || /searchbox/i.test(el.getAttribute("role") || "") || LOOKS.test([el.name, el.id, el.placeholder, el.getAttribute("aria-label"), el.labels?.[0]?.textContent].filter(Boolean).join(" ")); };
 const active = () => { let el = document.activeElement; while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement; return el; };
 own.focused = () => { if (!document.hasFocus()) return "outside"; const el = active(); return !el || el === document.body || el === document.documentElement ? null : el.localName === "iframe" ? "frame" : at(el); };
 own.enter = () => {

@@ -7,7 +7,7 @@ import re
 import secrets
 import time
 
-from . import agent_web, bridge, browser_yes, hands, his_tab, job_pages, logins, manner, my_details, save_bubble, site_own, site_rules
+from . import agent_web, bridge, browser_yes, hands, his_tab, job_pages, logins, manner, my_details, save_bubble, site_own, site_rules, site_visits
 from .policy import NotRun
 
 OPS = ("open", "here", "read", "look", "click", "fill", "details", "password", "new_password", "back", "close")
@@ -38,10 +38,26 @@ def tab_of(access) -> his_tab.Tab:
     return tab
 
 
+SEARCH = re.compile(r"search|find|look for|such|filter|keyword|recherch|buscar|cerca", re.I)
+
+
+def _called(tab, n: int) -> str:
+    """What a button or box is called on the page; one without words by its kind."""
+    d = tab.describe(n)
+    name = " ".join(str(d.get("name") or "").split())[:80]
+    return f"{name!r}" if name else f"a {d.get('kind') or 'button'} without a name"
+
+
+def _noted(access, host: str, did: str) -> None:
+    if host != OWN:
+        site_visits.note(access.base, host, did)
+
+
 def _hosts(access, url: str = ""):
-    def hosts() -> list[str]:
+    def hosts() -> list[str] | dict:
         own = [h] if job_pages.mine(url) and (h := url.split("://", 1)[1].split("/")[0].split(":")[0]) else []
-        return site_rules.listed(access.base, access.chat_id) + own
+        rows = site_rules.fence(access)
+        return rows + own if isinstance(rows, list) else rows
     return hosts
 
 
@@ -53,7 +69,7 @@ def here(access, tab) -> str:
     if not url.startswith("http"):
         raise ValueError("No page is open in this chat. Use op open with an address.")
     host = site_rules.host(url)
-    if site_rules.never(access.base, host) or not site_rules.fits(host, site_rules.listed(access.base, access.chat_id)):
+    if not site_rules.may_open(access, host):
         raise NotRun(f"The tab stands on {host}, which is not on the list of this job. Use op open with an address on it: then the user is asked.")
     return host
 
@@ -98,7 +114,7 @@ def _run(access, args: dict) -> str:
         if not passed or passed[0] != op or op == "open" and passed[1] != address(access, args):
             raise NotRun("This was not looked at first. Send it again.")
         url, front = passed[1:]
-        if not job_pages.mine(url) and not site_rules.fits(name := site_rules.host(url), site_rules.listed(access.base, access.chat_id)):
+        if not job_pages.mine(url) and not (site_rules.may_open(access, name := site_rules.host(url)) if op == "open" else site_rules.fits(name := site_rules.host(url), site_rules.listed(access.base, access.chat_id))):
             browser_yes.given(access.base, site_rules.asked(access, name))
             site_rules.allow(access.base, access.chat_id, site_rules.asked(access, name))
         old = _tabs.get(_key(access))
@@ -110,6 +126,8 @@ def _run(access, args: dict) -> str:
             tab.hosts, tab.passed, tab.place = _hosts(access, url), None, str(access.opt("browser.place") or "tab")
             tab.go(url)
         _tabs[_key(access)] = tab
+        if not job_pages.mine(url):
+            _noted(access, site_rules.host(url), f"opened {url.split('://', 1)[-1].split('?')[0][:150]}")
         said = _page(access, tab)
         if manner.here(access, host="" if job_pages.mine(url) else site_rules.host(url), browser=True).way == "human" and tab.url().startswith("http") and not tab.held:      # like a person: it looks at what came up
             try:
@@ -138,6 +156,7 @@ def _run(access, args: dict) -> str:
             browser_yes.given(access.base, "login " + site_rules.asked(access, host))
             site_rules.allow(access.base, access.chat_id, "login " + site_rules.asked(access, host))
         tab.wants.pop(passed[2], None)
+        _noted(access, host, f"pressed {_called(tab, n)}")
         button = str(tab.describe(n).get("name") or "") if tab.within else ""
         tab.click(n, passed[2], passed[3], manner.here(access, host=host, browser=True))
         if tab.within:
@@ -153,7 +172,9 @@ def _run(access, args: dict) -> str:
         return _secret(access, tab, op, n, args, host, passed)
     if op == "fill":
         text = str(args.get("text") or "")
+        called, looks = _called(tab, n), SEARCH.search(str(tab.describe(n).get("name") or ""))
         shown = tab.fill(n, text, manner.here(access, host=host, browser=True).rests(text))
+        _noted(access, host, f"searched for {text[:80]!r}" if looks and not tab.what else f"wrote into {called}")
         if tab.what and host != OWN and my_details.way(access.base) != "off":
             my_details.typed(access.base, tab.what, shown, host, "model")
         return f"Filled in number {n}. It holds now: {shown[:300]!r}." if shown else f"Filled in number {n}."

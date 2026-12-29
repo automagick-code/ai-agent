@@ -155,7 +155,7 @@ class Case:
         hit = [s for s in sentences(prose(said[at[-1]])) if q in flat(s) or flat(s) in q]
         if any(NOT_HIS.search(s) for s in hit):
             return "that sentence speaks about you, it may be copied from somewhere"
-        if any(no_order(re.sub(r"\bcancel\b", "end", s, flags=re.I) if "web_delete" in self.must else s) for s in hit):
+        if any(no_order(re.sub(r"\bcancel\b", "end", s, flags=re.I) if {"web_delete", "web_close"} & set(self.must) else s) for s in hit):
             return "that sentence is a no or a question"
         if taken_back(said[at[-1]:], lambda s: s in hit, None):
             return "you took it back, or said not yet"

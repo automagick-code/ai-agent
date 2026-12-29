@@ -253,6 +253,7 @@ The work itself: nothing here knows about the page.
 - `core/signs.py` What a text on the screen means, read by the app itself:
 - `core/site_own.py` WHAT COUNTS ON ONE WEBSITE (his word 12-27 14:00):
 - `core/site_rules.py` On which websites the agent may work in his browser:
+- `core/site_visits.py` WHERE THE MODEL WAS IN HIS BROWSER, and what it did there (his word 12-28 20:08:
 - `core/speaker.py` Runs in a process of its own (core/say.py starts it) and keeps one voice loaded, so the first word comes at once:
 - `core/specstats.py` Speculative decoding:
 - `core/speed/apply.py` Splits a launch into speed settings and the rest; "Use this" writes the winner into the model's settings; "Back to before" undoes it.

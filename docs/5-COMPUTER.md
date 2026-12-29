@@ -98,3 +98,9 @@ Tried in a real Chrome 12-27 (letters, new lines, a rich box, spots, stolen curs
 `config/site_ways.json`: a way that worked after the one before it had failed (within an hour) is kept for the website, with the reason; `before()` then does not try web_fetch there. After 30 days a learned one is tried anew; what he set stays. "human" also sets the manner (`manner.of`). For programs nothing is learned: there the mouse takes over by itself each time a button can not be pressed directly.
 `browser` op look (`browse._seen`): the extension (1.5) takes a picture of the tab (`shot`), the loaded model looks at it beside the chat. Not when a password can be read on the page. With "like a person" each opened page is looked at.
 `browser.place`: tab (behind, group Agent), window (one window of the app's own, never taking the front), front. Tried in a real Chrome. Not tried on his PC.
+
+## Everywhere without asking, and what it did there (0.32.0, his word 12-28 20:08)
+`browser.sites` = yes (usual), words, ask: may `op open` go to websites that are not on the list? `site_rules.may_open`, `site_rules.fence` (the extension 1.6 then blocks only the "never" ones). A name with letters that only look like others is still asked, and so is his OWN tab (op here). All rows for paying, sending, signing in stay.
+`core/site_visits.py`: config/site_visits.json, 300 websites, 40 steps each: opened, searched for, pressed, wrote into (only the name of the box). Shown when a website is opened in the list.
+`extension/page.js looks()`: search boxes, filters, sorting lists do not make a page "dirty", so the next unknown button is not taken for sending; not in a form that also has a message, mail or password box.
+`click_rules`: "account" (make) and "close" (close an account, usual: ask).
