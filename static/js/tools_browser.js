@@ -1,6 +1,7 @@
 // Page "Your browser": the switch, how the extension gets into his browser, and ONE list of websites: "All websites" on top, below it each of his, and every one opens (core/site_own.py; his word 12-27 14:00).
 import { api, h } from "./api.js";
 import { manner, said } from "./manner.js";
+import { waysButton } from "./ways.js";
 import { head, st as set, settingRow, info } from "./opts.js";
 
 let st = null, fresh = { name: "", what: "use" };
@@ -29,10 +30,7 @@ export function browserTab(redraw, tell) {
     head("Websites", "", "One list for the whole app: those you set, and those the model went to by itself, the last one first. Click a name: what it did there, and everything can be set for that website alone. What you do not set there follows \"All websites\"."),
     h("div", { class: "perm-card" }, fold("*", "All websites", { note: ["What counts where nothing else is set.", said(st.manner.browser)].filter(Boolean).join(" "), control: "" }, () => [...usual.map(settingRow), ...manner(st.manner.browser || {}, null, (put) => send({ manner: { kind: "browser", put } }), "your browser")]), st.rules.length > 8 ? h("div", { class: "row pad-y" }, h("input", { type: "search", id: "siteLook", value: look, placeholder: `Find one of ${st.rules.length}`, "aria-label": "Find a website in the list", oninput: (e) => { look = e.target.value; const at = e.target.selectionStart; redraw(); const again = document.getElementById("siteLook"); again?.focus(); again?.setSelectionRange(at, at); } })) : "", rules,
       !all && !look && fit.length > SHOWN ? button(`Show all ${fit.length}`, () => { all = true; redraw(); }) : "",
-      h("div", { class: "row pad-y", style: "flex-wrap:wrap" }, name, pick(fresh.what, (what) => { fresh.what = what; }), button("Add", async () => { const n = fresh.name.trim(); if (n && await send({ rule: fresh })) { open.add(st.rules.find((x) => n.includes(x.name))?.name || n); fresh = { name: "", what: "use" }; redraw(); } }, true))),
-    ...(st.ways.length ? [head("What works on which website", "", "Filled in by itself: when its tools failed on a website and your browser did it, or only mouse and keyboard, that is remembered, and it begins there the next time. After a month it tries again whether an easier way works now. What you choose here stays."),
-      h("div", { class: "perm-card" }, st.ways.map((w) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, w.name), h("div", { class: "muted small" }, w.his ? "Set by you" : `${w.why} ${new Date(w.at * 1000).toLocaleDateString([], { month: "short", day: "numeric" })}`)),
-        h("select", { "aria-label": `What works on ${w.name}`, onchange: (e) => send({ way: { name: w.name, way: e.target.value } }) }, [["tools", "Its tools"], ["browser", "Your browser"], ["human", "Like a person"], ["", "Forget it"]].map(([v, t]) => h("option", { value: v, selected: v === w.way }, t))))))] : [])];
+      h("div", { class: "row pad-y", style: "flex-wrap:wrap" }, name, pick(fresh.what, (what) => { fresh.what = what; }), button("Add", async () => { const n = fresh.name.trim(); if (n && await send({ rule: fresh })) { open.add(st.rules.find((x) => n.includes(x.name))?.name || n); fresh = { name: "", what: "use" }; redraw(); } }, true)))];
 }
 
 /** What the model did there, the newest first (core/site_visits.py). */
@@ -51,5 +49,5 @@ function site(r, usual, send) {
     field("most", "At most", "In the money the page shows. The app reads the price on the page itself, not the model. Can it not read one, or is it more: you are asked.", { type: "number", min: 0, step: "any", placeholder: "25" }),
     field("words", "Only for", "Words of the thing; one of them has to stand on the page. Empty = anything.", { placeholder: "coffee filters, Hario V60" }),
     field("left", "How often", "1 = one time only. Empty = no limit.", { type: "number", min: 0, placeholder: "1" }), field("until", "Until", "The last day it counts. Empty = no end.", { type: "date" })] : [])]),
-    h("div", { class: "perm-row" }, h("div", { class: "perm-text", style: "flex:1" }, h("b", {}, "Your own words for this website"), h("div", { class: "muted small" }, "The model reads them with every page there, before those for all websites."), note))];
+    h("div", { class: "perm-row" }, h("div", { class: "perm-text", style: "flex:1" }, h("b", {}, "Your own words for this website"), h("div", { class: "muted small" }, "The model reads them with every page there, before those for all websites."), note)), waysButton(`site ${r.name}`)];
 }

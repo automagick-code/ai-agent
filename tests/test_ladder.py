@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest import mock
 
-from core import browse, hands, ladder, manner, options
+from core import browse, hands, ladder, manner, options, ways
 from core.policy import NotRun
 
 
@@ -37,9 +37,11 @@ class Ladder(unittest.TestCase):
         self.assertEqual(self.after("web_fetch", "A fine page. " * 200, False, url="https://a.example.org"), "")
 
     def test_only_as_far_as_he_set_it(self):
-        self.set["web.ladder"] = "stop"
+        self.access.settings = NS(load=lambda: {"agent": {"web.ladder": "stop"}})      # what he had set before 0.34 stays
         self.assertEqual(self.after("web_fetch", "HTTP 403", True, url=self.page), "")
-        self.set["web.ladder"] = "browser"
+        self.access.settings = None
+        for kind in ("read", "press"):
+            ways.change(self.base, "all", kind, [{"way": "tools"}, {"way": "browser"}, {"way": "human", "on": False}])
         self.assertTrue(self.after("web_fetch", "HTTP 403", True, url=self.page))
         self.assertEqual(self.after("browser", "It is grey.", True, op="click"), "")
         self.set["browser.on"] = False
@@ -78,6 +80,46 @@ class Ladder(unittest.TestCase):
             tab.run = lambda op, *a: False            # a password stands there to be read
             with self.assertRaises(NotRun):
                 browse._seen(self.access, tab)
+
+    # ---------- his own order (12-28 21:49) ----------
+    def test_a_program_first_by_command_then_by_its_window(self):
+        with mock.patch.object(ladder, "_program", lambda a, args: "photoshop"):
+            ways.change(self.base, "program photoshop", "program", None)
+            ways.learn(self.base, "program photoshop", "window")
+            ways.learn(self.base, "program photoshop", "")
+            ways.change(self.base, "program photoshop", "program", [{"way": "command"}, {"way": "window"}, {"way": "own", "flow": "", "text": "ask me"}, {"way": "human", "on": False}])
+            first = ladder.before(self.access, "computer", {"op": "click", "on": "3"})
+            self.assertIn("something else comes first: tool run_command", first)
+            self.assertEqual(ladder.before(self.access, "computer", {"op": "click", "on": "3"}), "")      # the model may have its reason
+            self.assertIn("tool computer in the window of photoshop", self.after("run_command", "no such option", True, command="photoshop.exe --resize x.png"))
+            self.after("computer", "Clicked.", False, op="click")
+            self.assertEqual(ways.learned(self.base)["program photoshop"]["way"], "window")
+            self.after("computer", "gone", True, op="click")
+            self.assertIn("ask me", ladder._next(self.access, "program", "command", "photoshop", "", "photoshop") or "ask me")
+
+    def test_a_way_he_switched_off_is_held_back_and_the_narrowest_place_counts(self):
+        ways.change(self.base, "all", "read", [{"way": "browser"}, {"way": "tools"}])
+        ways.change(self.base, "site shop.example.com", "read", [{"way": "tools"}, {"way": "browser", "on": False}])
+        self.assertIn("switched this way off for shop.example.com", ladder.before(self.access, "browser", {"op": "open", "url": self.page}))
+        self.assertEqual(ladder.before(self.access, "web_fetch", {"url": self.page}), "")
+        self.assertIn("something else comes first: tool browser", ladder.before(self.access, "web_fetch", {"url": "https://other.example.org/x"}))
+        self.access.project_now = 3
+        ways.change(self.base, "project 3", "read", [{"way": "tools"}, {"way": "browser", "on": False}])
+        self.assertEqual(ladder.before(self.access, "web_fetch", {"url": "https://more.example.net/x"}), "")
+        with self.assertRaises(ValueError):
+            ways.change(self.base, "all", "text", [{"way": "once", "on": False}, {"way": "letters", "on": False}])
+
+    def test_a_way_that_is_not_there_is_not_offered(self):
+        self.set["browser.on"] = False
+        self.assertEqual([r["way"] for r in ways.order(self.access, "read", host="a.example.com")], ["tools"])
+        self.access.modes = {"web": "allow", "input": "off"}
+        self.assertEqual([r["way"] for r in ways.order(self.access, "program", "notepad")], ["command"])
+
+    def test_his_words_or_the_job_flow_say_it_for_one_job(self):
+        self.assertEqual(ways.said(self.base, "Do the invoices.\nWays for programs: window, then command\n- Ways: browser, person"), {"program": ["window", "command"], "read": ["browser", "human"], "press": ["browser", "human"]})
+        self.assertEqual(ways.said(self.base, "there are many ways: some are good"), {})
+        self.access.ways_said = {"read": ["browser"]}
+        self.assertIn("in this chat or job flow", ladder.before(self.access, "web_fetch", {"url": self.page}))
 
 
 if __name__ == "__main__":

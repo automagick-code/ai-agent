@@ -21,6 +21,7 @@ log = logging.getLogger(__name__)
 _lock = threading.RLock()
 _here = [0.0]                                         # when his page said last that he is sitting at it
 BEAT = 45                                             # seconds a word of the page counts
+TEST = "lang-try"                                     # the tests with the real model (tasks/playroom.py): no work of his, so they are not written down (his word 12-28 22:12)
 SHOWN = 400                                           # files of one action that are named
 READS = {"read_file", "list_folder", "search_files", "find_files", "query_database", "code", "read_clipboard", "undo", "program", "roadmap", "note", "lesson", "copy_to_clipboard"}
 WEB = {"web_search", "web_fetch"}
@@ -78,7 +79,7 @@ class Log:
         self.words = ""                               # what the last step did, in plain words, for the chat
 
     def on(self) -> bool:
-        return self.r.opt("activity.on") is not False and not str(self.r.access.chat_id).startswith("try")
+        return self.r.opt("activity.on") is not False and not str(self.r.access.chat_id).startswith(("try", TEST))
 
     # ---------- around one call ----------
     @contextlib.contextmanager
@@ -306,8 +307,8 @@ def asked_outside(base, row: dict) -> None:
 
 def tidy(con, days: float) -> None:
     old = time.time() - max(1.0, days) * 86400
-    con.execute("DELETE FROM acts WHERE at < ?", (old,))
-    con.execute("DELETE FROM runs WHERE began < ? AND run NOT IN (SELECT run FROM acts)", (old,))
+    con.execute("DELETE FROM acts WHERE at < ? OR chat = ?", (old, TEST))
+    con.execute("DELETE FROM runs WHERE began < ? AND run NOT IN (SELECT run FROM acts) OR chat = ?", (old, TEST))
 
 
 __all__ = ["Log", "beat", "db", "here", "os", "tidy", "who"]

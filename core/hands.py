@@ -133,7 +133,7 @@ class Hands:
         if not self.guard and self.his(found["id"]):
             raise ValueError(his_browser.say(bool(self.access and self.access.opt("browser.on"))))
         if self.access:                               # what is set apart for this program or website
-            self.how = manner.Manner(manner.of(self.access.base, self.program(found["id"]), str(getattr(self.guard, "host", "") or ""), bool(self.guard)), self.access.opt, _way.get(self.chat, ""), self.usual)
+            self.how = manner.Manner(manner.of(self.access.base, self.program(found["id"]), str(getattr(self.guard, "host", "") or ""), bool(self.guard)), self.access.opt, _way.get(self.chat, ""), self.usual, manner.said_text(self.access))
             self.way = self.how.way
         return found
 

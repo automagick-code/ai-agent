@@ -145,3 +145,6 @@
 .au-head { padding: 6px 10px 2px; color: var(--muted); font-size: var(--fs-small); border-top: 1px solid var(--line); margin-top: 4px; }
 .au-line { display: flex; align-items: center; gap: 10px; padding: 5px 10px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: var(--fs-small); text-align: left; cursor: pointer; } .au-line:hover { background: var(--panel2); } .au-line.lit { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .au-line small { display: block; color: var(--muted); font-size: .92em; } .au-line small:empty { display: none; } .au-icon { flex: none; width: 17px; height: 17px; } .au-icon svg { width: 100%; height: 100%; display: block; }
+
+/* the page Ways (ways.js) */
+.way-row.off { opacity: .55; } .way-row { flex-wrap: nowrap; } .way-row > label { display: flex; gap: 10px; align-items: center; cursor: pointer; } .way-row > .answer-wrap { flex: none; width: auto; }

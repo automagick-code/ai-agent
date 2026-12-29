@@ -84,8 +84,9 @@ def of(base, program: str = "", host: str = "", browser: bool = False) -> dict:
     """What is set apart for this place."""
     rows = load(base)
     if host or browser:
-        from . import ladder
-        learned = {"way": "human"} if host and ladder.way_of(base, host).get("way") == "human" else {}      # it was found out that only this works there
+        from . import ladder, ways
+        learned = {"type": "even"} if host and ways.letters_on(base, host) else {}      # it was found out that text only gets in there when it is typed
+        learned |= {"way": "human"} if host and ladder.way_of(base, host).get("way") == "human" else {}      # it was found out that only this works there
         fit = max((n[5:] for n in rows if n.startswith("site ") and host and (n[5:] == site_rules.entry(host) or site_rules.fits(host, [n[5:]]))), key=len, default="")
         return {**rows.get("browser", {}), **learned, **(rows.get(f"site {fit}", {}) if fit else {})}
     return rows.get(f"program {program_rules.name(program)}", {}) if program else {}
@@ -108,8 +109,8 @@ def put_way(base, desk, opt) -> str:
 class Manner:
     """What counts now at one place. said: what he said in this chat ("" = nothing), usual: the settings (id -> value) or None."""
 
-    def __init__(self, own: dict, usual=None, said: str = "", way: str = "") -> None:
-        self.own, self.usual = own, usual
+    def __init__(self, own: dict, usual=None, said: str = "", way: str = "", text: str = "") -> None:
+        self.own, self.usual = {**own, **({"letters": {"type": "even"}, "once": {"type": "quick"}}.get(text, {}))}, usual      # text: a line "Ways for typing: letters" in his message or job flow
         self.way = said or own.get("way") or way or self._usual("way")
         self.said = said
 
@@ -153,6 +154,10 @@ class Manner:
         return [round(x * less) for x in out]
 
 
+def said_text(access) -> str:
+    return ((getattr(access, "ways_said", None) or {}).get("text") or [""])[0]
+
+
 def here(access, way: str = "", program: str = "", host: str = "", browser: bool = False) -> Manner:
     from . import hands
-    return Manner(of(access.base, program, host, browser) if access else {}, access.opt if access else None, hands._way.get(getattr(access, "chat_id", ""), "") if access else "", way)
+    return Manner(of(access.base, program, host, browser) if access else {}, access.opt if access else None, hands._way.get(getattr(access, "chat_id", ""), "") if access else "", way, said_text(access))

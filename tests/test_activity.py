@@ -58,6 +58,14 @@ class Log(unittest.TestCase):
         self.assertEqual((paid["level"], [w["say"] for w in paid["why"]][-1]), (2, "On a website it did something that counts: pay, buy or order something"))
         self.assertIn("newegg.com: pressed \"Add to cart\"", desk.log.words)
 
+    def test_the_tests_with_the_model_are_no_work_of_his(self):
+        """12-28 22:12: "I don't know what these are from"."""
+        self.desk("lang-try").execute("write_file", {"path": str(self.work / "x.py"), "content": "print(1)\n"})
+        with activity.db(self.base) as con:           # what stood there from before is not shown any more
+            con.execute("INSERT INTO runs VALUES ('r', 'lang-try', 'you', 'A job', ?, NULL)", (time.time(),))
+            con.execute("INSERT INTO acts (run, chat, at, tool, what, subject, tags, codes, files, base, ok, here, planned, allowed, more, undo, said) VALUES ('r', 'lang-try', ?, 'delete', 'x', '', '[]', '[{\"code\": \"gone_other\"}]', '{}', 1, 1, 0, 0, '', 0, '', '')", (time.time(),))
+        self.assertEqual((self.lines(), activity_view.fresh(self.base)), ([], 0))
+
     def test_an_old_file_is_worth_a_look_and_comes_back(self):
         p, desk = self.old(), self.desk()
         desk.execute("delete", {"path": str(p)})

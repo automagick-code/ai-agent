@@ -453,6 +453,24 @@ class Free(unittest.TestCase):
         site_visits.drop(self.base, "s304.test")
         self.assertNotIn("s304.test", site_visits.load(self.base))
 
+    def test_a_private_window_when_he_says_so_or_set_it(self):
+        from core import browse, site_own
+        self.set["browser.private"] = "said"
+        self.access.his_words = lambda: ["is there private parking?", "look at the private rooms of the hotel"]
+        self.assertFalse(browse._private(self.access, "shop.example.com"))
+        self.access.his_words = lambda: ["look up the price in a private window please"]
+        self.assertTrue(browse._private(self.access, "shop.example.com"))
+        site_own.change(self.base, "shop.example.com", {"private": "no"})
+        self.assertFalse(browse._private(self.access, "shop.example.com"))
+
+    def test_text_that_does_not_stay_is_typed(self):
+        from core import browse, ways
+        self.assertTrue(browse._in("1000", "$1,000"))
+        self.assertFalse(browse._in("hello there", ""))
+        ways.learn(self.base, "text shop.example.com", "letters", "x")
+        from core import manner
+        self.assertEqual(manner.of(self.base, host="www.shop.example.com", browser=True)["type"], "even")
+
     def test_a_button_without_words(self):
         """12-28 21:49: "cross-check the button ... looking at the HTML source"; unknown ones are pressed."""
         from core import click_rules

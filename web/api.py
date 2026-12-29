@@ -471,3 +471,6 @@ from . import api_check  # noqa: E402
 ROUTES.update(api_check.ROUTES)
 from . import api_race  # noqa: E402
 ROUTES.update(api_race.ROUTES)
+
+from . import api_ways  # noqa: E402
+ROUTES.update(api_ways.ROUTES)

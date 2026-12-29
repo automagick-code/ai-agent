@@ -1,7 +1,7 @@
 """His side of working in his browser (Computer use, Browser): is the extension there, his list of websites, his details for forms."""
 from __future__ import annotations
 
-from core import bridge, browser_list, browser_yes, ext_lock, his_browser, ladder, manner, my_details, program_rules, site_own, site_rules, site_visits
+from core import bridge, browser_list, browser_yes, ext_lock, his_browser, manner, my_details, program_rules, site_own, site_rules, site_visits
 
 
 def _sites(base) -> list[dict]:
@@ -12,7 +12,7 @@ def _sites(base) -> list[dict]:
 
 
 def _view(app, said: str = "") -> dict:
-    return {"said": said, **bridge.status(), "manner": manner.load(app.base), "ways": [{"name": k, **v} for k, v in sorted(ladder.known(app.base).items())], "folder": str(app.base / "extension"), "rules": _sites(app.base),
+    return {"said": said, **bridge.status(), "manner": manner.load(app.base), "folder": str(app.base / "extension"), "rules": _sites(app.base),
             "known": [{"what": r["what"], "label": my_details.LABEL[r["what"]], "value": r["value"], "sites": r["sites"], "by": r.get("by", [])} for k, _l in my_details.FIELDS for r in my_details.rows(app.base) if r["what"] == k], "list": browser_list.look(app.base).get("said", ""),
             "kinds": [list(f) for f in my_details.FIELDS], "forms": [{"name": k, "what": v, **{"from": [], "fields": {}, **my_details.own(app.base, k)}} for k, v in my_details.sites(app.base).items()], "waiting": my_details.waiting(app.base)}
 
@@ -26,8 +26,6 @@ def post(app, req):
     b, said = req["body"], ""
     if isinstance(b.get("own"), dict):               # what counts on this one website: {name, put}
         site_own.change(app.base, str(b["own"].get("name")), b["own"]["put"] if isinstance(b["own"].get("put"), dict) else {})
-    elif isinstance(b.get("way"), dict):            # how it gets into one website: {name, way: tools, browser, human or "" = forget}
-        ladder.put(app.base, str(b["way"].get("name")), str(b["way"].get("way") or ""), "", True)
     elif isinstance(b.get("manner"), dict):         # how it uses mouse and keyboard there: {kind: browser or site, name, put}
         manner.change(app.base, manner.place(str(b["manner"].get("kind")), str(b["manner"].get("name") or "")), b["manner"]["put"] if isinstance(b["manner"].get("put"), dict) else {})
     elif isinstance(b.get("rule"), dict):

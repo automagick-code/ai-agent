@@ -12,6 +12,7 @@ from .store import JsonStore
 
 KINDS = ("pay", "post", "account", "close", "terms", "delete", "confirm", "unknown")
 ANSWERS = {**{k: ("never", "ask", "words", "yes") for k in KINDS}, "cookies": ("never", "reject", "ask", "yes")}
+ANSWERS["private"] = ("no", "said", "yes")
 ANSWERS["pay"] = ("never", "ask", "words", "limit", "yes")
 _MONEY = r"(?:[$€£¥]|USD|EUR|GBP|US\$|CHF)"
 _NUM = r"(\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d\d?)?|\d[\d.,']*\d|\d)"

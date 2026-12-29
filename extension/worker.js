@@ -125,19 +125,20 @@ chrome.debugger.onEvent.addListener((from, method, p) => {
 });
 
 /** The window the app made for its pages, when it is still there. */
-async function ownWindow() {
-  for (const k of [...tabs.values()].reverse()) if (k.window) try { return (await chrome.windows.get(k.window)).id; } catch { /* he closed it */ }
+async function ownWindow(priv = false) {
+  for (const k of [...tabs.values()].reverse()) if (k.window && Boolean(k.priv) === priv) try { return (await chrome.windows.get(k.window)).id; } catch { /* he closed it */ }
   return 0;
 }
 
 const DO = {
-  async open({ tab, url, hosts, place }) {                                 // place: tab (behind), window (one of its own, not in front), front
+  async open({ tab, url, hosts, place, priv }) {                                 // place: tab (behind), window (one of its own, not in front), front
+    if (priv) { if (!(await chrome.extension.isAllowedIncognitoAccess())) throw new Error("noprivate"); place = "window"; }      // a private window: its cookies are gone when its last tab closes
     if (!tab || !tabs.has(tab)) {
       const windows = await chrome.windows.getAll({ windowTypes: ["normal"] });
-      const mine = place === "window" ? await ownWindow() : 0;
-      const made = place === "window" ? (mine ? await chrome.tabs.create({ active: true, url: "about:blank", windowId: mine }) : (await chrome.windows.create({ focused: false, url: "about:blank", width: 1200, height: 900 })).tabs[0]) : windows.length ? await chrome.tabs.create({ active: place === "front", url: "about:blank", windowId: (windows.find((w) => w.focused && !w.incognito) || windows.find((w) => !w.incognito) || windows[0]).id }) : (await chrome.windows.create({ focused: false, url: "about:blank" })).tabs[0];
+      const mine = place === "window" ? await ownWindow(Boolean(priv)) : 0;
+      const made = place === "window" ? (mine ? await chrome.tabs.create({ active: true, url: "about:blank", windowId: mine }) : (await chrome.windows.create({ focused: false, incognito: Boolean(priv), url: "about:blank", width: 1200, height: 900 })).tabs[0]) : windows.length ? await chrome.tabs.create({ active: place === "front", url: "about:blank", windowId: (windows.find((w) => w.focused && !w.incognito) || windows.find((w) => !w.incognito) || windows[0]).id }) : (await chrome.windows.create({ focused: false, url: "about:blank" })).tabs[0];
       tab = made.id;
-      tabs.set(tab, { window: place === "window" ? made.windowId : 0 });
+      tabs.set(tab, { window: place === "window" ? made.windowId : 0, priv: Boolean(priv) });
       if (place !== "window") try {                                        // a group would pull it into the window he works in
         const old = (await chrome.tabGroups.query({ title: "Agent", windowId: made.windowId }))[0];
         const group = await chrome.tabs.group({ tabIds: tab, ...(old ? { groupId: old.id } : {}) });

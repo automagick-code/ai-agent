@@ -96,7 +96,55 @@ def write(desk, text: str, pause: float, down=lambda: False, sleep=time.sleep, s
     return n
 
 
-def _pressed(app) -> None:
+def _types_here(app) -> bool:
+    """Is his Ctrl+V to type now? Only text, and where he set it (typist.paste)."""
+    import ctypes
+    from . import bridge, desktop, his_browser, manner, site_rules
+    opt = options.Options(app.settings.load())
+    if opt("typist.paste") == "off" or not ctypes.WinDLL("user32").IsClipboardFormatAvailable(13):      # 13 = text
+        return False
+    if opt("typist.paste") == "all":
+        return True
+    desk = desktop.Desktop()
+    program, host = str(desk.program(desk.active()) or ""), ""
+    web = his_browser.is_browser(program)
+    if web:
+        try:
+            host = site_rules.host(str((bridge.call("front", 2) or {}).get("url") or ""))
+        except Exception:                             # no extension, no website in front: then only what is set for the browser counts
+            host = ""
+    return manner.of(app.base, program, host, web).get("type", "quick") != "quick"
+
+
+def _paste(user) -> None:
+    """The real Ctrl+V, for the key was taken away from the program."""
+    from . import desktop
+    user.UnregisterHotKey(None, 2)
+    desk, held = desktop.Desktop(), user.GetAsyncKeyState(17) & 0x8000
+    try:
+        for code, down in [*([] if held else [(17, True)]), (0x56, True), (0x56, False), *([] if held else [(17, False)])]:
+            desk.key(code, down)
+        time.sleep(.05)                               # until Windows has handed it on
+    finally:
+        user.RegisterHotKey(None, 2, MODS["ctrl"] | 0x4000, 0x56)
+
+
+def _ctrl_v(app, user) -> None:
+    try:
+        types = _types_here(app)
+    except Exception as exc:                          # whatever happens: his paste must work
+        log.warning("Ctrl+V: %s", exc)
+        types = False
+    if types:
+        threading.Thread(target=_pressed, args=(app, True), daemon=True).start()
+    else:
+        try:
+            _paste(user)
+        except (OSError, ValueError) as exc:
+            log.warning("Ctrl+V: %s", exc)
+
+
+def _pressed(app, sure: bool = False) -> None:
     from . import clipboard, desktop, his_browser, manner
     if _state["typing"]:
         _state["stop"] = True
@@ -106,7 +154,7 @@ def _pressed(app) -> None:
         desk, opt = desktop.Desktop(), options.Options(app.settings.load())
         program = str(desk.program(desk.active()) or "")
         own = manner.of(app.base, program, browser=his_browser.is_browser(program))
-        if opt("typist.where") == "listed" and own.get("type", "quick") == "quick":
+        if not sure and opt("typist.where") == "listed" and own.get("type", "quick") == "quick":
             return
         each, style, enter = usual(opt, own)
         time.sleep(float(opt("typist.wait")))
@@ -117,26 +165,35 @@ def _pressed(app) -> None:
         _state["typing"] = False
 
 
-def _listen(app, mods: int, code: int, ready: threading.Event) -> None:
+def _listen(app, mods: int, code: int, ready: threading.Event, paste: bool = False) -> None:
     import ctypes
     from ctypes import wintypes
     user, kernel = ctypes.WinDLL("user32", use_last_error=True), ctypes.WinDLL("kernel32")
     _state["id"] = kernel.GetCurrentThreadId()
-    if not user.RegisterHotKey(None, 1, mods | 0x4000, code):      # 0x4000: holding the keys down does not repeat
-        _state.update(said="Another program has these keys. Choose others.", thread=None, id=0)
-        return ready.set()
+    taken = bool(code) and not user.RegisterHotKey(None, 1, mods | 0x4000, code)      # 0x4000: holding the keys down does not repeat
+    paste = paste and bool(user.RegisterHotKey(None, 2, MODS["ctrl"] | 0x4000, 0x56))
+    if taken:
+        _state["said"] = "Another program has these keys. Choose others."
+        if not paste:
+            _state.update(thread=None, id=0)
+            return ready.set()
     ready.set()
     message = wintypes.MSG()
     while user.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
-        if message.message == 0x0312:
+        if message.message == 0x0312 and message.wParam == 2:
+            _ctrl_v(app, user)
+        elif message.message == 0x0312:
             threading.Thread(target=_pressed, args=(app,), daemon=True).start()
     user.UnregisterHotKey(None, 1)
+    user.UnregisterHotKey(None, 2)
 
 
 def follow(app) -> str:
     """Fits it to the settings: at the start of the app and after each change of them. "" = fine, else what is wrong."""
     opt = options.Options(app.settings.load())
     want = str(opt("typist.keys")).lower().replace(" ", "") if opt("typist.on") is True and not which_copy.workshop(app.base) else ""
+    paste = opt("typist.paste") != "off" and not which_copy.workshop(app.base)
+    want += "|paste" if paste else ""
     if want == _state["keys"] and (not want or _state["thread"]):
         return _state["said"] if want else ""
     if _state["thread"] and os.name == "nt":
@@ -147,7 +204,7 @@ def follow(app) -> str:
     if not want:
         return ""
     try:
-        mods, code = parse(want)
+        mods, code = parse(want.removesuffix("|paste")) if want != "|paste" else (0, 0)
     except ValueError as exc:
         _state["said"] = str(exc)
         return _state["said"]
@@ -155,7 +212,7 @@ def follow(app) -> str:
         _state["said"] = "Only on Windows."
         return _state["said"]
     ready = threading.Event()
-    _state["thread"] = threading.Thread(target=_listen, args=(app, mods, code, ready), daemon=True)
+    _state["thread"] = threading.Thread(target=_listen, args=(app, mods, code, ready, paste), daemon=True)
     _state["thread"].start()
     ready.wait(3)
     return _state["said"]

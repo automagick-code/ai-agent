@@ -28,7 +28,15 @@ class HelpPrompt(unittest.TestCase):
         self.assertNotIn("memory system", other)
         self.assertIn("CURRENT STEP: Should I use SQLite or DuckDB?", other)
         mine = help_request.build("fix ai-base/core/x.py", "tests pass", "error", "edit", "none")
-        self.assertIn("PROJECT:", mine)
+        self.assertIn("PROJECT: Symphony", mine)
+
+    def test_the_job_is_named_and_not_this_app(self):
+        from types import SimpleNamespace
+        from core import agent_tools
+        access = SimpleNamespace(project_now=None, his_words=lambda: ["ok", "find me a used RTX 5070 on Reddit and Newegg"])
+        text = agent_tools.run(access, "ask_for_help", dict(step="Reddit", done="a list", happened="blocked", tried="rss", code="none"))
+        self.assertIn("used RTX 5070", text)
+        self.assertNotIn("Symphony", text)
 
 
 if __name__ == "__main__":

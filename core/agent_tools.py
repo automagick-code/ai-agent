@@ -90,7 +90,7 @@ SPECS = [
     ("run", box.SPEC),
     ("plan", phone_tool.SPEC),                       # core/reach
     ("read", video.SPEC),
-    _spec("plan", "ask_for_help", "Ask the user's helper model for help when stuck. Fill every field.", "step done happened tried code", step="string", done="string", happened="string", tried="string", code="string"),
+    _spec("plan", "ask_for_help", "Ask the user's helper model for help when stuck. Fill every field. step: what you are working on. done: one sentence, how one sees that it is reached. happened: what came out, word for word. tried: the ways that failed. code: files and lines it is about, or none.", "step done happened tried code", step="string", done="string", happened="string", tried="string", code="string"),
 ]
 ACTION = {s["function"]["name"]: a for a, s in SPECS}
 
@@ -207,9 +207,9 @@ def run(access: Access, name: str, args: dict) -> str:
     """Runs one tool call. Raises ValueError or OSError with a message the model can act on."""
     try:
         if name == "ask_for_help":
-            from .help_request import build
+            from .help_request import about, build
             text = build(str(args["step"]), str(args["done"]), str(args["happened"]),
-                         str(args["tried"]), str(args["code"]))
+                         str(args["tried"]), str(args["code"]), project=about(access))
             return "HELP REQUEST - show this, then stop:\n\n```text\n" + text + "\n```"
         if name == "search_chats":
             return old_chats.tool(access, args)

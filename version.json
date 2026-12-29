@@ -1,15 +1,28 @@
 {
- "version": "0.33.0",
+ "version": "0.34.0",
  "news": [
-  "Activity in plain words: every step on a website says where and what, such as \"newegg.com: pressed Add to cart\". Steps on the same website are one line that opens into a list. The check mark at the right takes a line off the list without opening it, also the green ones, and \"OK, all\" does it for the whole box.",
-  "Plain pressing, reading and searching on websites is no longer red. Red are only things that count there: paying, sending, deleting, an account, confirming. A fault made every step look as if you had not asked for that website.",
-  "In the chat a browser step is one readable line with the page's name and address. What the model got to read is folded away.",
-  "Buttons without words: the app looks up what the page's own code calls them. Does the code say delete or buy, that row of the permissions counts. The rest is pressed: a new row, \"Buttons the app can not read\", usual: Allow. The log shows a small picture of such a button.",
-  "Long file names no longer stand in one narrow column when the window is small.",
-  "The extension in your browser is new (1.7): press reload at it once on the page with your extensions.",
-  "Each step on a website has a link \"Open the page\", so you can look at it yourself. The picture of a button without words shows a bit of the page around it, the button framed in red."
+  "New page Computer use, Ways: what the model tries first and what then. For reading pages, searching, pressing on websites, and for programs (first a command, then its window, then like a person). Move, switch off, add a way of your own in your words or a job flow. Everywhere, or only for one project, program or website.",
+  "What worked is remembered for programs too, and a way that is switched off or not there on your PC is never offered. In a job flow or a message the line \"Ways for programs: window, command\" counts for that job.",
+  "Private window: say \"in a private window\" in the chat, or set it for one website or all. No logins, and the cookies are gone when the job is done. Allow it once in your browser: extensions, Symphony, Details, Allow in Private.",
+  "Ctrl+V can type letter by letter instead of pasting: everywhere, or only in the programs and on the websites you set (Computer use, Programs, Type my clipboard). Off as it comes.",
+  "When a website does not keep text that was put in all at once, the app types it letter by letter by itself and remembers that.",
+  "Your browser's extension is new (1.8): press reload at it once.",
+  "The log showed tests of the app as \"started by you\" (clients.py, results.txt, 4 to 7 in the morning): they are gone and are no longer written down.",
+  "The help request names your project and what you asked for, no longer this app."
  ],
  "past": [
+  {
+   "version": "0.33.0",
+   "news": [
+    "Activity in plain words: every step on a website says where and what, such as \"newegg.com: pressed Add to cart\". Steps on the same website are one line that opens into a list. The check mark at the right takes a line off the list without opening it, also the green ones, and \"OK, all\" does it for the whole box.",
+    "Plain pressing, reading and searching on websites is no longer red. Red are only things that count there: paying, sending, deleting, an account, confirming. A fault made every step look as if you had not asked for that website.",
+    "In the chat a browser step is one readable line with the page's name and address. What the model got to read is folded away.",
+    "Buttons without words: the app looks up what the page's own code calls them. Does the code say delete or buy, that row of the permissions counts. The rest is pressed: a new row, \"Buttons the app can not read\", usual: Allow. The log shows a small picture of such a button.",
+    "Long file names no longer stand in one narrow column when the window is small.",
+    "The extension in your browser is new (1.7): press reload at it once on the page with your extensions.",
+    "Each step on a website has a link \"Open the page\", so you can look at it yourself. The picture of a button without words shows a bit of the page around it, the button framed in red."
+   ]
+  },
   {
    "version": "0.32.0",
    "news": [
@@ -321,18 +334,6 @@
     "Contacts: your own instructions can be long and can name job flows and tools.",
     "Storage shows the last count at once, and finds chats that look like tests. Notes: the model says which ones may be out of date. Projects can be taken off the list.",
     "The color window closes. Settings no longer jump back after an update."
-   ]
-  },
-  {
-   "version": "0.6.0",
-   "news": [
-    "Better voices for reading aloud, all on this PC (page Voice, More voices): Kokoro with 11 voices, and two of Piper. Get, listen, remove. Seven listening models with a word on when to take which.",
-    "Settings: the tabs stand below the line about the model and can not be missed. Storage is a window you open from General. Switches show their change at once on every page.",
-    "Browser: Ask, Smart permissions, Allow, Never. Cookies have a row of their own (only the necessary ones), and there is room for your own rules.",
-    "A list of programs the model may use, must ask for, or never touches (Browser, programs, Other programs).",
-    "Tools the agent made can be removed, one or all; what it learned too.",
-    "Hugging Face pages use the whole width.",
-    "Looking for a new version tries again by itself when GitHub hangs up."
    ]
   }
  ]

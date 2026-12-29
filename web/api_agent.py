@@ -162,7 +162,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
             approvals._story.pop(chat_id, None)
             if inside:
                 inside.back()
-            if browse._key(access) in browse._tabs and (access.trial or access.opt("browser.tabs") == "close") and not stack.asks_him(said):      # he may still need the page when he is asked something
+            if browse._key(access) in browse._tabs and (access.trial or access.opt("browser.tabs") == "close" or browse.private_open(access)) and not stack.asks_him(said):      # he may still need the page when he is asked something
                 browse.done(access)
             steer.close(chat_id, inbox)
             fit.close()

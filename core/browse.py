@@ -7,7 +7,7 @@ import re
 import secrets
 import time
 
-from . import agent_web, bridge, browser_yes, click_rules, did as did_, hands, his_tab, job_pages, logins, manner, my_details, save_bubble, site_own, site_rules, site_visits
+from . import agent_web, bridge, browser_yes, click_rules, did as did_, hands, his_tab, job_pages, logins, manner, my_details, save_bubble, site_own, site_rules, site_visits, ways
 from .policy import NotRun
 
 OPS = ("open", "here", "read", "look", "click", "fill", "details", "password", "new_password", "back", "close")
@@ -46,6 +46,25 @@ def _called(tab, n: int) -> str:
     d = tab.describe(n)
     name = " ".join(str(d.get("name") or "").split())[:80]
     return f"\"{name}\"" if name else f"a {d.get('kind') or 'button'} without a name" + (f" (in the page's code: {d['code']})" if d.get("code") else "")
+
+
+PRIVATE = re.compile(r"\bincognito\b|\b(?:in|use|using|with|open)\b[^.\n]{0,25}\bprivate(?:ly)?\b[^.\n]{0,12}\b(?:window|mode|tab|browsing|browser)\b", re.I)
+
+
+def _private(access, host: str) -> bool:
+    """In a private window? His setting, for this website or for all, or his words in this chat."""
+    how = site_own.opt(access.base, host, access.opt)("browser.private")
+    return how == "yes" or how == "said" and any(PRIVATE.search(str(m)) for m in (getattr(access, "his_words", None) or (lambda: []))())
+
+
+def private_open(access) -> bool:
+    return bool(getattr(_tabs.get(_key(access)), "private", False))
+
+
+def _in(text: str, shown: str) -> bool:
+    """Does the box hold it now? Signs do not count: a page writes 1000 as 1,000."""
+    bare = lambda t: re.sub(r"[\W_]", "", str(t)).lower()
+    return bare(text)[:200] in bare(shown)
 
 
 def _noted(access, host: str, did: str, deeds=(), pic: str = "", url: str = "") -> None:
@@ -123,7 +142,12 @@ def _run(access, args: dict) -> str:
             tab = his_tab.Tab(_hosts(access), front)
             tab.take(url)
         else:
+            private = not job_pages.mine(url) and _private(access, site_rules.host(url))
+            if old and not old.his and getattr(old, "private", False) != private:      # the other kind of window
+                old.close()
+                old = None
             tab = old if old and not old.his else his_tab.Tab(_hosts(access, url))
+            tab.private = private
             tab.hosts, tab.passed, tab.place = _hosts(access, url), None, str(access.opt("browser.place") or "tab")
             tab.go(url)
         _tabs[_key(access)] = tab
@@ -175,7 +199,12 @@ def _run(access, args: dict) -> str:
     if op == "fill":
         text = str(args.get("text") or "")
         called, looks = _called(tab, n), SEARCH.search(str(tab.describe(n).get("name") or ""))
-        shown = tab.fill(n, text, manner.here(access, host=host, browser=True).rests(text))
+        rests = manner.here(access, host=host, browser=True).rests(text)
+        shown = tab.fill(n, text, rests)
+        if text and not rests and not _in(text, shown) and tab.describe(n).get("kind") == "textbox":      # the page did not take it all at once: the next way, letter by letter (core/ways.py)
+            shown = tab.fill(n, text, [35] * len(text))
+            if _in(text, shown) and host != OWN:
+                ways.learn(access.base, f"text {site_rules.entry(host)}", "letters", "Text put in all at once did not stay, typed letter by letter it did.")
         _noted(access, host, f"searched for \"{text[:80]}\"" if looks and not tab.what else f"wrote into {called}", url=tab.url())
         if tab.what and host != OWN and my_details.way(access.base) != "off":
             my_details.typed(access.base, tab.what, shown, host, "model")

@@ -20,6 +20,7 @@ class Tab:
         self.held, self.said, self.passed, self.wall, self.wants = "", [], None, "", {}
         self._url = self._doc = self.declined = self.what = ""      # what: what the box filled last asks for (name, e-mail ...)
         self.within = False                           # the payment looked at last is inside his limit (site_own.py)
+        self.private = False                          # in a private window: no logins, and its cookies are gone when it closes
         self.place = "tab"                            # where the app opens it: tab (behind), window (of its own), front
         self.mouse = (300.0, 200.0)                   # where the mouse was on this page last (core/manner.py)
         self.failed = self.fresh = False              # fresh: the app has just typed a new password there
@@ -46,7 +47,12 @@ class Tab:
 
     def go(self, url: str) -> None:
         self.said = []
-        self._take(bridge.call("open", 60, tab=None if self.his else self.id, url=url, hosts=self.hosts(), place=self.place))
+        try:
+            self._take(bridge.call("open", 60, tab=None if self.his else self.id, url=url, hosts=self.hosts(), place=self.place, **({"priv": True} if self.private else {})))
+        except ValueError as exc:
+            if "noprivate" not in str(exc):
+                raise
+            raise ValueError("The user's browser does not let the app open a private window yet. Tell him: on the browser's page with extensions, at Symphony, Details, switch on \"Allow in Private\" (or Incognito). Nothing was opened.") from None
         self.his = False
 
     def take(self, url: str) -> None:

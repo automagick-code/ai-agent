@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from . import act_rules, activity, agent_tools, asked, box, browse, cards, danger, errors, guard, hands, important, ladder, lessons, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, tool_door, toolbox, undo, watch
+from . import act_rules, activity, agent_tools, asked, box, browse, cards, danger, errors, guard, hands, important, ladder, lessons, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, tool_door, toolbox, undo, watch, ways
 from .policy import NotRun
 from .reach import may as reach_may, tool as phone_tool
 from .video import tool as video
@@ -120,6 +120,10 @@ class Runner:
     def execute(self, name: str, args: dict) -> str:
         with self.log.step(name, args):
             known = ""
+            if name in ("web_fetch", "web_search", "browser", "computer", "run_command", "ask_for_help"):      # which project this is, and what his message or its job flow says about the ways (core/ways.py)
+                self.access.project_now, self.access.his_words = self.project(), self.said
+                if (words := str((self.said() or [""])[-1])) != getattr(self, "_ways_of", None):
+                    self._ways_of, self.access.ways_said = words, ways.said(self.base, words)
             try:
                 if known := ladder.before(self.access, name, args):
                     raise ValueError(known)
@@ -130,7 +134,7 @@ class Runner:
                 if not known and (hint := ladder.after(self.access, name, args, str(exc), True)):
                     exc.args = (f"{exc}\n[{hint}]",)
                 raise
-            hint = ladder.after(self.access, name, args, said, False) if name in ("web_fetch", "web_search", "browser", "computer") else ""
+            hint = ladder.after(self.access, name, args, said, False) if name in ("web_fetch", "web_search", "browser", "computer", "run_command") else ""
             return f"{said}\n[{hint}]" if hint else said
 
     def _execute(self, name: str, args: dict) -> str:

@@ -13,7 +13,7 @@ MOST = 4000                                           # lines looked at in one g
 
 def _rows(base, where: str, values: tuple) -> list[dict]:
     with activity.db(base) as con:
-        got = [dict(r) for r in con.execute(f"SELECT a.*, r.title, r.who, r.began, r.ended FROM acts a JOIN runs r ON r.run = a.run WHERE {where} ORDER BY a.id DESC LIMIT {MOST}", values)]
+        got = [dict(r) for r in con.execute(f"SELECT a.*, r.title, r.who, r.began, r.ended FROM acts a JOIN runs r ON r.run = a.run WHERE ({where}) AND a.chat != ? ORDER BY a.id DESC LIMIT {MOST}", (*values, activity.TEST))]
     for r in got:
         for key in ("tags", "codes", "files"):
             r[key] = json.loads(r[key] or "null") or ({} if key == "files" else [])

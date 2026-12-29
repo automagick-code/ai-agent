@@ -2,6 +2,7 @@
 import { api, h } from "./api.js";
 import { st, row, pills, saveOld } from "./opts.js";
 import { manner, said } from "./manner.js";
+import { waysButton } from "./ways.js";
 
 let d = null, name = "", what = "";
 const open = new Set();
@@ -17,7 +18,7 @@ export function programsTab(redraw, tell, settings) {
   const add = async () => { const n = name.trim(); if (!n) return; if (await send({ name: n, ...(what ? { what } : { put: { way: st.data.groups.find((g) => g.id === "input").items.find((x) => x.id === "input.way").value } }) })) { open.add(n.toLowerCase().split(/[\\/]/).pop().replace(/\.exe$/, "")); name = ""; redraw(); } };
   const one = (r) => h("div", { class: "with-sub" }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("button", { type: "button", class: "link tool-name", "aria-expanded": String(open.has(r.name)), onclick: () => { if (open.has(r.name)) open.delete(r.name); else open.add(r.name); redraw(); } }, `${open.has(r.name) ? "\u25be" : "\u25b8"} ${d.names[r.name] || r.name}`),
     h("div", { class: "muted small" }, [d.names[r.name] ? r.name : "", said(r.own)].filter(Boolean).join(", "))), pick(r.what, (w) => send({ name: r.name, what: w, ...(w || Object.keys(r.own).length ? {} : { put: { way: "any" } }) }))),
-  open.has(r.name) ? h("div", { class: "sub-rows" }, manner(r.own, null, (put) => send({ name: r.name, put }), r.name, true), h("div", { class: "row pad-y" }, h("button", { type: "button", class: "btn small", onclick: () => send({ name: r.name, drop: true }) }, "Take off the list"))) : "");
+  open.has(r.name) ? h("div", { class: "sub-rows" }, manner(r.own, null, (put) => send({ name: r.name, put }), r.name, true), h("div", { class: "row pad-y" }, waysButton(`program ${r.name}`), h("button", { type: "button", class: "btn small", onclick: () => send({ name: r.name, drop: true }) }, "Take off the list"))) : "");
   return [h("h1", {}, "Mouse and keyboard"),
     h("div", { class: "perm-card" }, row("Programs that are not in the list", "Ask: one question in the chat, your yes counts for that whole answer. Off: it uses no window at all, also none from the list.", pills([["off", "Off"], ["ask", "Ask"], ["allow", "Allow"]], st.old.permissions.input, (v) => saveOld({ permissions: { input: v } })))),
     h("h1", {}, "Programs with their own settings"), h("div", { class: "perm-card" }, ...(d?.rules.length ? d.rules.map(one) : [h("div", { class: "muted small pad-y" }, d ? "Empty. Click a program's name here later: how the mouse moves and how it types can be set for each." : "Looking\u2026")]),
