@@ -7,7 +7,7 @@ import re
 import secrets
 import time
 
-from . import agent_web, bridge, browser_yes, click_rules, did as did_, hands, his_tab, job_pages, logins, manner, my_details, save_bubble, site_check, site_own, site_rules, site_visits, ways
+from . import agent_web, bridge, browser_yes, click_rules, did as did_, hands, his_tab, job_pages, keep_way, logins, manner, my_details, save_bubble, site_check, site_own, site_rules, site_visits, ways
 from .policy import NotRun
 
 OPS = ("open", "here", "read", "look", "click", "fill", "details", "password", "new_password", "back", "close")
@@ -297,6 +297,9 @@ def _page(access, tab, part=None) -> str:
             tab.show()
     if got.get("boxes") and host != OWN:
         out.append("There is a password box. The user's browser fills in the login it keeps for this website; then press the button that signs in (the user is asked). Is it empty: op password with its number (the app keeps some); for a new account op new_password; else ask him to sign in there himself, then go on. Never ask for a password in the chat.")
+    if host != OWN and (way := keep_way.told(access.base, host)) and (host, "way") not in tab.told:      # once for each tab
+        tab.told.add((host, "way"))
+        out.append(way)
     parts = max(1, -(-len(text) // PART))
     at = min(max(int(part) if str(part or "").isdigit() else 1, 1), parts)
     mark = secrets.token_hex(3)

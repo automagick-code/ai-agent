@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from . import act_rules, activity, agent_tools, asked, box, browse, cards, danger, errors, guard, hands, important, ladder, lessons, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, tool_door, tool_twins, toolbox, undo, watch, ways
+from . import act_rules, activity, agent_tools, asked, box, browse, cards, danger, errors, guard, hands, his_facts, important, ladder, lessons, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, tool_door, tool_twins, toolbox, undo, watch, ways
 from .policy import NotRun
 from .reach import may as reach_may, tool as phone_tool
 from .video import tool as video
@@ -193,6 +193,8 @@ class Runner:
         if name in ("write_file", "edit_file") and args.get("path"):
             path = self.access.writable(args["path"])
             new = not path.exists()
+            if new and his_facts.missing(self.said(), path):
+                raise ValueError(his_facts.why(path))
             self.changes.step(f"{name} {textfile.short(self.access, path)}")
             with self.changes.watch(path):
                 said = agent_tools.run(self.access, name, args)
@@ -249,6 +251,8 @@ class Runner:
             important.forget()
         if files:
             files += _untrue([*lists.get("made", []), *lists.get("changed", [])])
+            if any(his_facts.named(self.said(), p) for p in lists.get("made", [])):
+                files += " CAREFUL: the user named this file as one that is there. Did you find it somewhere and bring it here, that is fine. Did you make up what stands in it: take it away again and tell him that it is missing"
         flat = [p for p in map(Path, lists.get("made", [])) if not p.suffix and p.is_file()]
         if files and flat and _MOVES.search(command) and any(Path(p).suffix for p in lists.get("gone", [])):
             files += f" CAREFUL: {flat[0].name} is a FILE now, no folder: there was no folder of that name, so the file that was moved got this name. Make the folder, then move it in under its old name"

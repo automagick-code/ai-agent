@@ -180,6 +180,15 @@ DAILY = ("Daily summary", """What was done today, in a few sentences.
 4. Nothing was done: say only that.""")
 
 
+def made(base, name: str, text: str) -> str:
+    """The file of a job flow that comes with the app; written when it is not there. What he changed in it stays."""
+    found = next((f["path"] for f in _every(base) if f["name"] == name), "")
+    if not found:
+        save(base, name, text)
+        found = str(_file(base, name))
+    return found
+
+
 def ready_made(base) -> str:
     """The daily summary as a job flow he can change; it is written once, and not again when he deletes or changes it."""
     name, text = DAILY

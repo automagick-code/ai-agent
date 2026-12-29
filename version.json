@@ -1,11 +1,20 @@
 {
- "version": "0.35.1",
+ "version": "0.36.0",
  "news": [
-  "Phone page, mended: the link to Tailscale had a full stop too many at its end, so Tailscale said \"node not found\".",
-  "Setting up the phone page: a list looks at each thing for real (Tailscale on this PC, connected, your phone, MagicDNS, HTTPS), says what is missing, and opens the right page. \"Look again now\" instead of waiting.",
-  "Links in Symphony open in your usual browser and no longer in Edge."
+  "Watch something for me (Jobs, Timed jobs, New timer): a price or any other value, looked at as often as you say. The app remembers the values, draws how they went, and only tells you when it changes, or is at or below your number. Or say it in the chat: \"watch the price of X, tell me below 500\".",
+  "A value the model names but never read on a page does not count.",
+  "\"You decide\" leaves your model the way, not the facts: a missing price, date or file is no longer made up. It does the rest and says what is missing.",
+  "Keep this as the way to do it here: at each visit to a website (Computer use, Browser). What worked becomes a job flow, and the model goes by it the next time. In Activity each job has \"Keep as a job flow\"."
  ],
  "past": [
+  {
+   "version": "0.35.1",
+   "news": [
+    "Phone page, mended: the link to Tailscale had a full stop too many at its end, so Tailscale said \"node not found\".",
+    "Setting up the phone page: a list looks at each thing for real (Tailscale on this PC, connected, your phone, MagicDNS, HTTPS), says what is missing, and opens the right page. \"Look again now\" instead of waiting.",
+    "Links in Symphony open in your usual browser and no longer in Edge."
+   ]
+  },
   {
    "version": "0.35.0",
    "news": [
@@ -326,18 +335,6 @@
     "Web search: click a place to set it up, with a job flow of its own. \"Add\" opens a window. The browser search can be seen.",
     "Type my clipboard with a key (Computer use, Programs). Off until you switch it on.",
     "Closed box: buttons to get what it needs."
-   ]
-  },
-  {
-   "version": "0.9.0",
-   "news": [
-    "Updating: \"Install\" downloads, shows how far it is, and restarts by itself. No red line, no grey box from the browser, no line on top that waits for OK.",
-    "The menu is shorter and nothing stands twice. Chat has Prompt (role and notes) and Roles: which model and which job flow for each kind of work, and who is asked for help. The browser with its forms, passwords and programs is now Computer use.",
-    "Job flows can be used by a tool, by the web search, by a kind of work and by a contact.",
-    "Tools: \"Open\" shows and changes what is on a tool's cards, your own words for it, and the script of tools the agent made.",
-    "Send out opens: each kind of sending with its own answer, and lines of your own.",
-    "Forms: choose for each website what it gets, field by field.",
-    "Projects are folded at first. The old folder AgentWork is not used any more."
    ]
   }
  ]

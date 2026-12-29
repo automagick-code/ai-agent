@@ -20,6 +20,7 @@ class Tab:
         self.held, self.said, self.passed, self.wall, self.wants = "", [], None, "", {}
         self._url = self._doc = self.declined = self.what = ""      # what: what the box filled last asks for (name, e-mail ...)
         self.small = False                            # his yes to this step lets it work on a website that is not well known (site_check.py)
+        self.told: set = set()                         # what was said about a website in this tab already
         self.within = False                           # the payment looked at last is inside his limit (site_own.py)
         self.private = False                          # in a private window: no logins, and its cookies are gone when it closes
         self.place = "tab"                            # where the app opens it: tab (behind), window (of its own), front

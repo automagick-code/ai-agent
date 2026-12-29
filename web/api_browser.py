@@ -1,7 +1,7 @@
 """His side of working in his browser (Computer use, Browser): is the extension there, his list of websites, his details for forms."""
 from __future__ import annotations
 
-from core import bridge, browser_list, browser_yes, ext_lock, his_browser, manner, my_details, options, program_rules, site_check, site_own, site_rules, site_visits
+from core import appdb, bridge, browser_list, browser_yes, ext_lock, flows, his_browser, manner, my_details, options, program_rules, site_check, site_own, site_rules, site_visits
 
 
 def _sites(base, opt=options.Options({})) -> list[dict]:
@@ -12,7 +12,8 @@ def _sites(base, opt=options.Options({})) -> list[dict]:
 
 
 def _view(app, said: str = "") -> dict:
-    return {"said": said, **bridge.status(), "manner": manner.load(app.base), "folder": str(app.base / "extension"), "rules": _sites(app.base, options.Options(app.settings.load())),
+    appdb.open_db(app.base)
+    return {"said": said, **bridge.status(), "manner": manner.load(app.base), "flows": sorted({f["name"] for f in flows.listing(app.base)}), "folder": str(app.base / "extension"), "rules": _sites(app.base, options.Options(app.settings.load())),
             "known": [{"what": r["what"], "label": my_details.LABEL[r["what"]], "value": r["value"], "sites": r["sites"], "by": r.get("by", [])} for k, _l in my_details.FIELDS for r in my_details.rows(app.base) if r["what"] == k], "list": browser_list.look(app.base).get("said", ""),
             "kinds": [list(f) for f in my_details.FIELDS], "forms": [{"name": k, "what": v, **{"from": [], "fields": {}, **my_details.own(app.base, k)}} for k, v in my_details.sites(app.base).items()], "waiting": my_details.waiting(app.base)}
 

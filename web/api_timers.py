@@ -4,12 +4,12 @@ from __future__ import annotations
 import threading
 import time
 
-from core import appdb, approvals, flows, guard, planner, reach, timers
+from core import appdb, approvals, flows, guard, planner, reach, timers, watches
 
 
 def _view(app) -> dict:
-    return {"rows": [{"id": e["id"], "what": e["what"], "do": e["do"], "says": timers.says(e), "next": e["next"], "on": e.get("on", True), "ran": e.get("ran", 0), "command": e.get("command", ""), "tell": timers.TELLS.get(e.get("tell"), ""), "then": e.get("then", ""), "folder": e.get("folder", ""), "phone": e.get("phone") is True} for e in timers.rows(app.base)],
-            "days": list(timers.DAYS), "workflows": planner.every_flow(app.base), "phone": reach.on()}
+    return {"rows": [{"id": e["id"], "what": e["what"], "do": e["do"], "says": timers.says(e), "next": e["next"], "on": e.get("on", True), "ran": e.get("ran", 0), "command": e.get("command", ""), **({"url": e.get("url", ""), "seen": e.get("seen", [])[-60:], "missed": e.get("missed", 0), "limit": e.get("limit")} if e["do"] == "watch" else {}), "tell": (watches.TELLS if e["do"] == "watch" else timers.TELLS).get(e.get("tell"), ""), "then": e.get("then", ""), "folder": e.get("folder", ""), "phone": e.get("phone") is True} for e in timers.rows(app.base)],
+            "watch": list(watches.TELLS.items()), "days": list(timers.DAYS), "workflows": planner.every_flow(app.base), "phone": reach.on()}
 
 
 def get(app, req):

@@ -71,10 +71,13 @@ def form(args: dict) -> dict:
         if e["tell"] not in TELLS:
             raise ValueError(f"tell is one of: {', '.join(TELLS)}.")
         e["what"] = e["what"] or f"Check: {e['command'][:80]}"
+    if e["do"] == "watch":                            # one value, looked at again and again (core/watches.py)
+        from . import watches
+        e.update(watches.fields(args))
     if not e["what"]:
         raise ValueError("what is to be done? Fill in what.")
-    if e["do"] not in ("remind", "work", "check", "day"):       # day: only the page "What it did" sets it (core/day_say.py)
-        raise ValueError("do is remind (only show the text), work (do it) or check (the app runs a command, without the model).")
+    if e["do"] not in ("remind", "work", "check", "watch", "day"):       # day: only the page "What it did" sets it (core/day_say.py)
+        raise ValueError("do is remind (only show the text), work (do it), watch (look at one value again and again) or check (the app runs a command, without the model).")
     try:
         e["wait"], e["number"] = int(args.get("in_minutes") or 0), max(1, int(args.get("number") or 1))
     except (TypeError, ValueError):
@@ -99,6 +102,8 @@ def form(args: dict) -> dict:
             except ValueError:
                 raise ValueError(f"{k} must look like {like}, not {e[k]!r}.") from None
     e["kind"] = "again" if e["every"] or e["weekdays"] else "once"
+    if e["do"] == "watch" and e["kind"] == "once":
+        raise ValueError("How often is it to look? Fill in every, or weekdays.")
     if e["kind"] == "once" and e["wait"] <= 0 and not e["date"] and not e["time"]:
         raise ValueError("when? Fill in in_minutes, or date and time, or for again and again: every or weekdays.")
     return e
@@ -161,7 +166,7 @@ def says(e: dict) -> str:
 
 def line(e: dict) -> str:
     when = f"next: {datetime.fromtimestamp(e['next']):%a %d %b %Y %H:%M}" if e.get("on", True) else "switched off"
-    return f"{e['id']}. {dict(remind='Reminder', check='Check', day='Summary').get(e['do'], 'Work')}: {e['what']} ({says(e)}, {when})"
+    return f"{e['id']}. {dict(remind='Reminder', check='Check', watch='Watch', day='Summary').get(e['do'], 'Work')}: {e['what']} ({says(e)}, {when})"
 
 
 # ---------- the list ----------
@@ -381,6 +386,11 @@ def ring(base, e: dict, work) -> None:
             appdb.open_db(base)
             found = next((p for p in projects.listing() if p["root_path"] and Path(p["root_path"]) == Path(e["folder"])), None)
             projects.OfChat(base, chat, None)._keep(found and found["id"])
+        if e["do"] == "watch":
+            from . import appdb, watches
+            appdb.open_db(base)
+            text = watches.done(base, e, chat, _worked(work, e, chat, watches.order(base, e)))
+            return tell(base, e.get("chat") or "", late + text, e["what"][:60], phone=e.get("phone")) if text else None
         text = _worked(work, e, chat, order(e))
     except Exception as exc:
         log.exception("timer %s", e["id"])
@@ -414,7 +424,7 @@ def loop(app, work, ready, every: float = 10) -> None:
                     from . import day_say
                     day_say.evening(app, e, ready)
                     continue
-                if e["do"] == "work":
+                if e["do"] in ("work", "watch"):
                     ready()
                 ring(app.base, e, work)
         except Exception:                             # a fault in one timer never stops the others

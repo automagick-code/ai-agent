@@ -30,7 +30,7 @@ def load(base) -> dict:
     for name, d in _store(base).load().items():
         if isinstance(d, dict):
             row = {k: d[k] for k, allowed in ANSWERS.items() if d.get(k) in allowed}
-            row.update({k: str(d[k])[:n] for k, n in (("note", 4000), ("words", 300), ("until", 10)) if str(d.get(k) or "").strip()})
+            row.update({k: str(d[k])[:n] for k, n in (("note", 4000), ("flow", 60), ("words", 300), ("until", 10)) if str(d.get(k) or "").strip()})
             row.update({k: d[k] for k in ("most", "left") if isinstance(d.get(k), (int, float)) and not isinstance(d.get(k), bool) and d[k] >= 0})
             out[str(name)] = row
     return {k: v for k, v in out.items() if v}
@@ -72,7 +72,7 @@ def change(base, name: str, put: dict) -> None:
         elif k == "until":
             if v and not re.fullmatch(r"\d{4}-\d\d-\d\d", str(v)):
                 raise ValueError("Choose a day.")
-        elif k not in ("note", "words"):
+        elif k not in ("note", "words", "flow"):
             raise ValueError("That can not be set for a website.")
         now.pop(k, None)
         if v not in ("", None):

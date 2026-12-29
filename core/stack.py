@@ -7,7 +7,7 @@ import json
 import re
 from pathlib import Path
 
-from . import own_words, stack_also, step_before
+from . import his_facts, own_words, stack_also, step_before
 from .record import NOTE, Record, by_him, cut, size
 
 WAITING, OPEN, DONE, MISSED, SKIPPED = "waiting", "open", "done", "not done", "skipped"
@@ -54,7 +54,7 @@ def word(args: dict, key: str) -> str:
 NAMES = {"step_finished", "add_steps", "need_first", "look_again"}
 GO = re.compile(r"^\W*(?:yes|ok(?:ay)?|go|go on|go ahead|continue|do it|fine|good|sure|y)\b.{0,25}$", re.I | re.S)
 REFUSES = re.compile(r"\b(?:(?:was|were|is|are)(?:n't| not|n\u2019t| never) (?:part of|in) (?:your|the|what you)|(?:you|the user)(?: have)? (?:never|did not|didn't|didn\u2019t) ask(?:ed)?|never asked for|not (?:something |what )you asked|(?:extra|added) steps? (?:that|which|about))\b", re.I)
-LEFT = re.compile(r"\b(?:you (?:decide|choose|pick)|up to you|your (?:choice|call|decision)|whatever you (?:think|want|like|prefer)|(?:take|do|use) (?:the simplest|what(?:ever)? you think|whichever)|i (?:do not|don.?t) (?:care|mind) (?:which|how|what)|surprise me)\b", re.I)      # he left it to the model
+LEFT = his_facts.LEFT                                 # he left it to the model
 WAITS = re.compile(r"\bneeds? (?:the user|him|he) to (?:name|choose|pick|decide|say|allow)\b|\b(?:wait(?:ing|s)?|blocked)\b[^.;]{0,30}\b(?:user|you|your|his|him|he)\b|\b(?:needs?|until|pending) (?:the user|his|your)(?:['\u2019]s)? (?:answer|reply|decision|choice|word)|\bwrote (?:him |the user |you )?(?:the|a|my) question\b", re.I)
 SHALL = re.compile(r"\b(?:want me to|shall i|should i|would you like me to|ready for me to|may i|can i)\s+(?:now\s+)?(?:continue|go on|proceed|carry on|keep going|move on|start with (?:step|the next))\b[^?\n]*\?\W*$", re.I)
 SHOWN = "What you wrote is on the user's screen. This is a note of the app, he has not answered."      # it said "The user has your answer": in 20 thoughts of the night of 12-26 the worker took that for an answer OF the user and looked for it
@@ -504,7 +504,7 @@ class Stack:
     def his(self, node: dict, most: int = 6000) -> str:
         said = node["said"][-30:]                     # many messages: each gets shorter, the place must fit
         return (f"\n[{len(node['said']) - 30} older messages of the user]" if len(node["said"]) > 30 else "") + "".join(
-            f"\nThe user said here: \"{cut(s, max(60, min(1500, most // len(said))))}\"" for s in said)
+            f"\nThe user said here: \"{cut(s, max(60, min(1500, most // len(said))))}\"" for s in said) + (f"\n{his_facts.NOTE}" if any(LEFT.search(str(s)) for s in said[-3:]) else "")
 
     def after(self, node: dict) -> int:
         kids = self.kids(self.get(node["parent"])) if node["parent"] else []

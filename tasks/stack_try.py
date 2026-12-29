@@ -15,7 +15,7 @@ import shutil
 import time
 from pathlib import Path
 
-from core import change_where, desk_run, gates, plan_cards, plan_walk, stack, stack_check, stack_kinds, today
+from core import change_where, desk_run, gates, his_facts, plan_cards, plan_walk, stack, stack_check, stack_kinds, today
 from core import find_text, record, stack_chat
 from tasks import confusion, fake_pc, long_jobs, long_look, playroom, small_jobs, worker
 
@@ -126,6 +126,8 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
     for a, b in job.get("before", ()):
         chat += [{"role": "user", "content": a}, {"role": "assistant", "content": b}]
     chat.append({"role": "user", "content": job["say"]})
+    if not dry:                                       # his words, as in the app: what he called real is not made up
+        w.desk.said = lambda: [str(m["content"]) for m in chat if m["role"] == "user" and not str(m["content"]).startswith("[")]
     s.say(job["say"])
     gate = None
     log(f"## The job\n{job['say']}\n")
@@ -254,7 +256,7 @@ def play(app, name: str, out: Path, stop, use: dict) -> dict:
                 if not more:
                     r["how"] = "finished" if s.over or bare else "gave up"
                     break
-                chat.append({"role": "user", "content": more})
+                chat.append({"role": "user", "content": more + his_facts.under(more)})
                 log(f"[to the worker] {more}\n")
                 continue
             for n, c in enumerate(said["calls"]):

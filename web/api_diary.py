@@ -1,7 +1,7 @@
 """The diary (core/diary.py): the page Activity, the box beside the chat, and the visits on the page Computer use, Browser."""
 from __future__ import annotations
 
-from core import activity_view, diary, diary_model, diary_sites, options
+from core import activity_view, appdb, diary, diary_model, diary_sites, keep_way, options
 
 from .api_activity import _n
 
@@ -30,6 +30,10 @@ def post(app, req):
     if b.get("stop") is True:
         diary_model.busy["stop"] = True
         return {"said": ""}
+    if b.get("keep"):                                 # {keep: session, name, site}: what worked becomes a job flow (core/keep_way.py)
+        appdb.open_db(app.base)
+        name = keep_way.keep(app.base, str(b["keep"]), str(b.get("name") or ""), str(b.get("site") or ""))
+        return {"said": f"Kept as the job flow \"{name}\". Read and change it under Jobs, Job flows."}
     if b.get("sum"):
         if _say(app) == "off":
             raise ValueError("Switch it on first: Activity, \"The model sums it up too\".")

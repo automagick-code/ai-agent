@@ -1,7 +1,7 @@
 // Page Computer use, Browser: how many websites it went to, and each visit to a website: when, how long, what it did there (core/diary_sites.py). The words come from the app's own log.
 import { api, h } from "./api.js";
 import { chatLink } from "./activity.js";
-import { bits, pageLink, day } from "./diary.js";
+import { bits, pageLink, day, keep } from "./diary.js";
 
 let all = null, asked = false, more = new Set();
 const of = {}, FIRST = 8;
@@ -28,7 +28,7 @@ export function visits(name, bare) {
     if (!d.visits.length && !d.bare) return box.replaceChildren(...bare);
     const list = more.has(name) ? d.visits : d.visits.slice(0, FIRST);
     box.replaceChildren(h("div", { class: "perm-row" }, h("div", { class: "perm-text diary-visits" }, h("b", {}, "What it did there"), list.map((v) => h("div", { class: "diary-part" }, h("b", {}, `${day(v.at)}, ${clock(v.at)}`), h("span", { class: "muted" }, `, ${v.long}`), ": ", bits(v.bits), ". ", pageLink(v.url),
-      h("div", { class: "muted small" }, `${v.who === "timer" ? "Timed job: " : "For: "}\u201c${v.fors[0]}\u201d${v.fors.length > 1 ? " and more" : ""} `, chatLink(v.chat)))),
+      h("div", { class: "muted small" }, `${v.who === "timer" ? "Timed job: " : "For: "}\u201c${v.fors[0]}\u201d${v.fors.length > 1 ? " and more" : ""} `, chatLink(v.chat), v.key ? h("button", { type: "button", class: "link small", onclick: (e) => { const at = e.target; keep(v.key, name, `On ${name.replace(/\.\w+$/, "")}`, (t) => at.replaceWith(h("span", {}, t))); } }, "Keep this as the way to do it here") : ""))),
     list.length < d.visits.length ? h("button", { type: "button", class: "link small", onclick: () => { more.add(name); put(); } }, `Show ${d.visits.length - list.length} more`) : d.more ? h("div", { class: "muted small" }, d.visits.length ? `And ${d.more} older visit${d.more > 1 ? "s" : ""}: only the numbers of them are kept.` : `${d.more} visit${d.more > 1 ? "s" : ""}, older than the log: only the numbers are kept.`) : "")));
   };
   if (of[name]) put();

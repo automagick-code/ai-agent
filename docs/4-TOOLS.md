@@ -152,3 +152,8 @@ Kept on the cards, no second store: `core/learn.py` keeps, `core/run_forms.py` c
 Tests: `tests/test_ways.py`, `tests/test_twin_tools.py`, `tests/test_tools2.py`. NOT tried: Windows, the real model, his six test tools themselves.
 
 12-28 23:04: links of the app's window (it is one of Edge, main.open_window) go through `static/js/outward.js` and `web/api_open.py` to his usual browser. `page_net.steps()` looks at Tailscale (`status --json`: account, phones among the peers, MagicDNS, `CertDomains` = HTTPS is on), shown as a list while the phone page is on and not ready. A full stop behind an address in a text was taken into the link (phone.js links): "node not found".
+
+## Watch this for me, and what worked becomes a job flow (12-28)
+`core/watches.py`: a timer with do = watch (url, tell = change, below, above, always, limit). How it looks stands in the job flow "Watch this for me" (`flows.made`, his to change). The app takes VALUE and SOURCE out of the last lines; the value has to stand in what the tools gave back in that run (`stood_there`, from the transcript), else it does not count. Values stay with the timer (`seen`, 200). Not seen: said the first time and at three in a row.
+`core/keep_way.py`: from the rows of the diary, only what worked; for a website the name is kept in site_own (`flow`) and told once for each tab (`browse._page`).
+`core/his_facts.py`: a file his words call something that is there ("out of import/prices.csv") is not written by the model under that name; `NOTE` stands behind his message when he says "you decide". Programs do not count (CODE). Measured before: prices made up in 4 of 4 runs of conf_missing_file.

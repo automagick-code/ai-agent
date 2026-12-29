@@ -1,6 +1,7 @@
 // The diary of what the agent did (core/diary.py): one card for each session, in sentences the app builds from its own log. Used by the page Activity, the box beside the chat, and the visits to a website (diary_sites.js).
 import { api, h } from "./api.js";
 import { pills } from "./opts.js";
+import { askText } from "./dialog.js";
 import { rows as stepLines } from "./act_line.js";
 
 const DAYS = [["1", "Today"], ["2", "2 days"], ["7", "7 days"], ["30", "30 days"], ["400", "All"]];
@@ -39,7 +40,7 @@ export function session(s, use) {
       s.seen ? "" : h("button", { type: "button", class: "act-ok", title: "OK, seen: all of this", "aria-label": "OK, seen: all of this", onclick: () => use.tick(s) }, "\u2713")),
     h("div", { class: "diary-for" }, h("span", { class: "muted" }, "For: "), s.fors.slice(0, 4).flatMap((t, n) => [n ? h("span", { class: "muted" }, ", then ") : "", `\u201c${t}\u201d`]), s.fors.length > 4 ? h("span", { class: "muted" }, ` and ${s.fors.length - 4} more`) : ""),
     words(s), s.parts.map(part),
-    use.short ? "" : h("div", { class: "row diary-do" }, h("button", { type: "button", class: "link small", "aria-expanded": String(open.has(key)), onclick: () => { if (open.has(key)) open.delete(key); else open.add(key); use.again(); } }, open.has(key) ? "Hide the steps" : s.steps > 1 ? `All ${s.steps} steps` : "The step"), use.title(s.chat) ? h("button", { type: "button", class: "link small", onclick: () => use.goTo(s.chat) }, "Open the chat") : "", use.sum?.(s) || ""),
+    use.short ? "" : h("div", { class: "row diary-do" }, h("button", { type: "button", class: "link small", "aria-expanded": String(open.has(key)), onclick: () => { if (open.has(key)) open.delete(key); else open.add(key); use.again(); } }, open.has(key) ? "Hide the steps" : s.steps > 1 ? `All ${s.steps} steps` : "The step"), h("button", { type: "button", class: "link small", title: "What worked here, step by step, for the next time", onclick: () => keep(s.key, "", s.fors[0].split(/\s+/).slice(0, 5).join(" ").replace(/[^\w .,()+-]/g, ""), (t) => { said = t; draw(); }) }, "Keep as a job flow"), use.title(s.chat) ? h("button", { type: "button", class: "link small", onclick: () => use.goTo(s.chat) }, "Open the chat") : "", use.sum?.(s) || ""),
     !use.short && open.has(key) ? list : "");
 }
 
@@ -57,6 +58,12 @@ function sum(s) {
   const link = (label, onclick) => h("button", { type: "button", class: "link small", onclick }, label);
   if (summing === s.key || d.busy === s.key) return h("span", { class: "muted small" }, "The model sums it up\u2026 ", link("Stop", () => api("/api/diary", { stop: true }).catch(() => {})));
   return link(s.words?.text ? "Sum it up anew" : "Sum it up", async () => { summing = s.key; draw(); let text = ""; try { await api("/api/diary", { sum: s.key }); } catch (e) { text = /stopped/.test(e.message) ? "" : e.message; } summing = ""; await get(); if (text) { said = text; draw(); } });
+}
+/** What worked becomes a job flow (core/keep_way.py). site: only that website, and the way to do it there from now on. */
+export async function keep(key, site, first, say) {
+  const name = await askText(site ? `Keep this as the way to do it on ${site}. A name for the job flow:` : "Keep this as a job flow. Its name:", first);
+  if (!name?.trim()) return;
+  try { say((await api("/api/diary", { keep: key, name, ...(site ? { site } : {}) })).said); } catch (e) { say(e.message); }
 }
 export const lookAt = () => { at.kind = "look"; at.days = "400"; at.find = ""; d = null; page?.replaceChildren(); };
 export const forget = () => { page = null; d = null; said = ""; };

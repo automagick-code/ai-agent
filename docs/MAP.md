@@ -109,6 +109,7 @@ The work itself: nothing here knows about the page.
 - `core/help_request.py` A ready-made question for a stronger model, when the local one is stuck.
 - `core/hf.py` Hugging Face:
 - `core/his_browser.py` No mouse, no keys and no command of the model goes to the user's browser (12-26).
+- `core/his_facts.py` WHAT HE CALLED REAL IS NOT MADE UP (tests of 12-28:
 - `core/his_hands.py` Mouse and keyboard in his browser (his word, 12-26 15:44:
 - `core/his_tab.py` One tab in his own browser, for one chat, worked through the extension (bridge.py):
 - `core/home.py` WHERE HIS OWN THINGS ARE KEPT (his word, 12-25 19:21 and 19:23):
@@ -118,6 +119,7 @@ The work itself: nothing here knows about the page.
 - `core/in_circles.py` The model goes round in circles in its own thinking:
 - `core/job_pages.py` Web pages the job made itself, in a tab of his browser that does not come to the front:
 - `core/jobkill.py` Windows:
+- `core/keep_way.py` KEEP THIS AS THE WAY TO DO IT (plan of 12-28, "D.
 - `core/kinds.py` What does a terminal command do?
 - `core/ladder.py` THE WAY IN, ONE AFTER THE OTHER (his wish 12-28 00:24):
 - `core/lastsent.py` Keeps the last request sent to the model, for the "What the model sees" button.
@@ -361,6 +363,7 @@ The work itself: nothing here knows about the page.
 - `core/waits.py` STOP HERE UNTIL ...
 - `core/watch.py` What did a command do to the files?
 - `core/watchdog.py` Decides when the app window is gone, so the app can stop the model and exit.
+- `core/watches.py` WATCH THIS FOR ME (his wish; 12-28:
 - `core/ways.py` WHAT IT TRIES FIRST, AND WHAT THEN (his word 12-28 21:49:
 - `core/ways_desk.py` HOW IT RUNS RIGHT, at the command desk (his word 12-28 21:49).
 - `core/webguard.py` The only way out for the hidden browser:
