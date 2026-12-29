@@ -453,6 +453,17 @@ class Free(unittest.TestCase):
         site_visits.drop(self.base, "s304.test")
         self.assertNotIn("s304.test", site_visits.load(self.base))
 
+    def test_a_button_without_words(self):
+        """12-28 21:49: "cross-check the button ... looking at the HTML source"; unknown ones are pressed."""
+        from core import click_rules
+        d = lambda code, **more: {"kind": "button", "name": "", "code": code, "href": "", **more}
+        self.assertEqual(click_rules.reasons(d("trash can")), ["this deletes something"])
+        self.assertEqual(click_rules.reasons(d("swiper next")), [])
+        self.assertEqual([click_rules.kind(r) for r in click_rules.reasons(d("qzx"))], ["unknown"])
+        self.assertEqual([click_rules.kind(r) for r in click_rules.reasons(d("qzx", submits=True, dirty=True, method="post"))], ["post"])
+        from core import options
+        self.assertEqual(options.Options({})("browser.unknown"), "yes")
+
     def test_making_and_closing_an_account_are_two_things(self):
         from core import click_rules
         d = {"kind": "button", "around": "", "fields": []}

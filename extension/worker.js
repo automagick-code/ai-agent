@@ -160,12 +160,15 @@ const DO = {
     if (!tabs.has(tab)) tabs.set(tab, { his: true });
     return state(tab);
   },
-  async shot({ tab }) {                                                    // the visible part of the page, as he sees it
+  async shot({ tab, number }) {                                            // the visible part of the page, as he sees it; number: only that button (core/did.py)
+    const clip = number ? await run(tab, "box", [number]) : null;
+    if (number && !clip) return "";
     try {
       await chrome.debugger.attach({ tabId: tab }, "1.3");
-      try { const got = await Promise.race([say(tab, "Page.captureScreenshot", { format: "jpeg", quality: 80 }), wait(8000)]); if (got?.data) return got.data; }
+      try { const got = await Promise.race([say(tab, "Page.captureScreenshot", { format: "jpeg", quality: 80, ...(clip ? { clip: { ...clip, scale: 1 } } : {}) }), wait(8000)]); if (got?.data) return got.data; }
       finally { await chrome.debugger.detach({ tabId: tab }).catch(() => {}); }
     } catch { /* another program is looking at this tab: the other way */ }
+    if (number) return "";
     const t = await chrome.tabs.get(tab);
     return t.active ? (await chrome.tabs.captureVisibleTab(t.windowId, { format: "jpeg", quality: 80 })).split(",")[1] : "";
   },

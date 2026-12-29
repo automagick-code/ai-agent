@@ -1,12 +1,24 @@
 {
- "version": "0.32.0",
+ "version": "0.33.0",
  "news": [
-  "Your browser: the model goes wherever the job needs without asking for each website. Each one is put on the list, with the day, and what it did there: what it opened, searched for and pressed. \"Never\" stays never. Switch: Computer use, Browser, \"Websites that are not on your list\".",
-  "A search, a filter (price up to 1,000) or sorting no longer counts as sending something. The rows of permissions say in their \"i\" what they mean and how the app knows; making and closing an account are two rows now.",
-  "Dictating: \"(clears throat)\", coughs and the like are left out.",
-  "\"What is new\" shows everything since the version you had before, and the older versions open as text again."
+  "Activity in plain words: every step on a website says where and what, such as \"newegg.com: pressed Add to cart\". Steps on the same website are one line that opens into a list. The check mark at the right takes a line off the list without opening it, also the green ones, and \"OK, all\" does it for the whole box.",
+  "Plain pressing, reading and searching on websites is no longer red. Red are only things that count there: paying, sending, deleting, an account, confirming. A fault made every step look as if you had not asked for that website.",
+  "In the chat a browser step is one readable line with the page's name and address. What the model got to read is folded away.",
+  "Buttons without words: the app looks up what the page's own code calls them. Does the code say delete or buy, that row of the permissions counts. The rest is pressed: a new row, \"Buttons the app can not read\", usual: Allow. The log shows a small picture of such a button.",
+  "Long file names no longer stand in one narrow column when the window is small.",
+  "The extension in your browser is new (1.7): press reload at it once on the page with your extensions.",
+  "Each step on a website has a link \"Open the page\", so you can look at it yourself. The picture of a button without words shows a bit of the page around it, the button framed in red."
  ],
  "past": [
+  {
+   "version": "0.32.0",
+   "news": [
+    "Your browser: the model goes wherever the job needs without asking for each website. Each one is put on the list, with the day, and what it did there: what it opened, searched for and pressed. \"Never\" stays never. Switch: Computer use, Browser, \"Websites that are not on your list\".",
+    "A search, a filter (price up to 1,000) or sorting no longer counts as sending something. The rows of permissions say in their \"i\" what they mean and how the app knows; making and closing an account are two rows now.",
+    "Dictating: \"(clears throat)\", coughs and the like are left out.",
+    "\"What is new\" shows everything since the version you had before, and the older versions open as text again."
+   ]
+  },
   {
    "version": "0.31.6",
    "news": [
@@ -321,16 +333,6 @@
     "Tools the agent made can be removed, one or all; what it learned too.",
     "Hugging Face pages use the whole width.",
     "Looking for a new version tries again by itself when GitHub hangs up."
-   ]
-  },
-  {
-   "version": "0.5.0",
-   "news": [
-    "Settings by talking: say in the chat how it should be (\"never push without asking me\"). The model finds the switch and asks you with a box, old and new side by side. Nothing changes without your click.",
-    "Which for what (page Models): how well a model does each kind of work. The tests fill it in by themselves.",
-    "Icon by the clock (page General, off as it comes): the app goes on when you close its window.",
-    "Ask several outside models at once: \"ask A and B\", or a switch at the Helper.",
-    "A folder copied into itself is stopped before it happens, and deleting thousands of files no longer takes minutes."
    ]
   }
  ]

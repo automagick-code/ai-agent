@@ -23,8 +23,8 @@ HEAVY = [
     ("this gives a permission or confirms something", _r(r"confirm|authori[sz]e|allow|grant|approve|connect|link account|bestätigen|erlauben|genehmigen|verbinden|confirmer|autoriser|approuver|confirmar|autorizar|permitir|conferma|autorizza|consenti|bevestig\w*|toestaan")),
 ]
 CLOSES = re.compile(r"\b(?:delete|close|remove|deactivate|disable|cancel|löschen|schließen|deaktivieren|supprimer|fermer|eliminar|borrar|cerrar|elimina|chiudi|excluir|encerrar|verwijderen)\b", re.I)
-KINDS = {"pay": "pay, buy or order something", "account": "make an account", "close": "close an account", "terms": "accept terms", "cookies": "accept cookies", "post": "send or post something", "delete": "delete or cancel something", "confirm": "confirm something, or press a button the app can not read"}
-_KIND = [("cost money", "pay"), ("closes an account", "close"), ("an account", "account"), ("accepts cookies", "cookies"), ("accepts terms", "terms"), ("sends or", "post"), ("deletes", "delete")]
+KINDS = {"pay": "pay, buy or order something", "account": "make an account", "close": "close an account", "terms": "accept terms", "cookies": "accept cookies", "post": "send or post something", "delete": "delete or cancel something", "unknown": "press a button when the app can not tell what it does", "confirm": "confirm something, or press a button the app can not read"}
+_KIND = [("cost money", "pay"), ("closes an account", "close"), ("an account", "account"), ("accepts cookies", "cookies"), ("accepts terms", "terms"), ("sends or", "post"), ("deletes", "delete"), ("can not read what", "unknown")]
 
 
 def kind(reason: str) -> str:
@@ -62,6 +62,9 @@ WRAP = re.compile(r"(?:\bby\s+(?:\w+\s+){0,3}(?:clicking|continuing|signing|crea
 HUMAN = re.compile(r"not a robot|(?:i'?m|i am|you are|you're) (?:a )?human|verify (?:that )?(?:you|i)|kein roboter|captcha|pas un robot|no soy un robot|non sono un robot|geen robot|não sou um robô|press (?:and|&) hold", re.I)
 REVEAL = re.compile(r"(?:show|reveal|view|display|unmask|see|toggle|copy)\b.{0,12}\bpass(?:word|code)|passwort\w* (?:an)?zeigen|passwort .{0,12}sichtbar|(?:afficher|voir) .{0,8}mot de passe|(?:mostrar|ver) .{0,8}(?:contraseña|senha)|mostra .{0,4}password|(?:toon|bekijk) .{0,6}wachtwoord", re.I)
 ACTS = re.compile(r"(?:^|[/?&=])(?:delete|remove|unsubscribe|confirm|deactivate|approve|authorize|accept|purchase|buy|close-account|delete-account)(?=$|[/?&=.#])", re.I)
+
+
+HARMLESS = re.compile(r"\b(?:close|dismiss|menu|hamburger|search|magnif\w*|next|prev(?:ious)?|arrows?|chevrons?|carets?|slider?|carousel|swiper|expand|collapse|toggle|zoom|play|pause|mute|scroll|gallery|thumb(?:nail)?s?|filters?|sort|info|tooltip|help|back|home)\b", re.I)
 
 
 def address(url: str) -> list[str]:
@@ -103,7 +106,12 @@ def _reasons(d: dict) -> list[str]:
     if not name or not re.search(r"[A-Za-z]", name):
         if STEP_OUT.fullmatch(name) and name:
             return []
-        return ["the app can not read what this button does"] if not re.fullmatch(r"[\d\s.,<>«»‹›+-]+", name) else []
+        if re.fullmatch(r"[\d\s.,<>«»‹›+-]+", name):
+            return []
+        code = " ".join(str(d.get("code") or "").split())      # no words on it: what the page's own code calls it (his word 12-28 21:49)
+        hit = [why for why, words in HEAVY if words.search(re.sub(r"\b(?:trash|garbage|rubbish|bin)\b", "delete", code))]
+        if hit or not d.get("card") and not (d.get("submits") and (d.get("dirty") or d.get("secrets"))):
+            return hit or ([] if HARMLESS.search(code) else ["the app can not read what this button does"])
     if REFUSE.search(name) or STEP_OUT.fullmatch(name):
         return []
     out = [why for why, words in HEAVY if words.search(name)]

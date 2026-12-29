@@ -2,7 +2,7 @@
 import { api, h, $ } from "./api.js";
 import { ask } from "./dialog.js";
 import { pills, info } from "./opts.js";
-import { row_ as line_ } from "./act_line.js";
+import { row_ as line_, rows as lines_ } from "./act_line.js";
 
 const LEVELS = [[2, "Look at this"], [1, "Worth knowing"], [0, "Everything"]];
 const TAGS = [["", "All kinds"], ["new", "Not seen yet"], ["away", "While I was away"], ["gone", "Deleted"], ["made", "New files"], ["changed", "Changed files"], ["internet", "Internet"], ["sent", "Sent out"], ["programs", "Programs"], ["commands", "Commands"], ["installed", "Installed"], ["system", "System and settings"], ["refused", "Not allowed"]];
@@ -58,8 +58,8 @@ function job(j) {
   const away_ = j.rows.some((r) => !r.here), key = `job-${j.run}`;
   return h("details", { class: "perm-card act-job", open: open.has(key) || j.level === 2 && j.new > 0 && !open.has(`shut-${j.run}`), ontoggle: (e) => { (e.target.open ? open.add(key) : open.delete(key)); if (!e.target.open) open.add(`shut-${j.run}`); } },
     h("summary", {}, h("i", { class: `act-dot l${j.level}` }), h("b", {}, j.title), h("span", { class: "muted small" }, ` ${day(j.began)}, ${clock(j.began)} \u00b7 started by ${WHO[j.who] || j.who}${away_ && j.who === "you" ? ", you were away" : ""} \u00b7 ${j.rows.length} step${j.rows.length > 1 ? "s" : ""}`)),
-    h("div", { class: "act-rows" }, j.rows.map((r) => line_(r, { title: j.title, open, send }))),
-    h("div", { class: "row pad-y" }, j.new ? button("All of this is OK", () => send({ seen_run: j.run }), "primary") : "", hands?.title(j.chat) ? button("Open the chat", () => hands.open(j.chat)) : ""));
+    h("div", { class: "act-rows" }, lines_(j.rows, { title: j.title, open, send })),
+    h("div", { class: "row pad-y" }, j.rows.some((r) => !r.seen) ? button("All of this is OK", () => send({ seen_run: j.run }), "primary") : "", hands?.title(j.chat) ? button("Open the chat", () => hands.open(j.chat)) : ""));
 }
 
 /** What it made and left lying about. */
@@ -95,6 +95,8 @@ async function beat() {
   await rowsBeside();
 }
 
+const tell = (body) => send(body, (text) => { sideSaid = text; rowsBeside(); });
+
 export async function rowsBeside() {
   const chat = hands?.chat();
   if (!side || document.hidden) return;
@@ -103,10 +105,10 @@ export async function rowsBeside() {
   const now = JSON.stringify([chat, sideRows.map((r) => [r.id, r.level, r.seen]), open.has("beside"), sideSaid]);
   if (now === drawn) return;
   drawn = now;
-  const red = sideRows.filter((r) => r.level === 2 && !r.seen), top = side.querySelector(".act-rows")?.scrollTop || 0;
+  const red = sideRows.filter((r) => r.level === 2 && !r.seen), list = [...red, ...sideRows.filter((r) => !red.includes(r) && r.level > 0 && !r.seen)], top = side.querySelector(".act-rows")?.scrollTop || 0;
   side.replaceChildren(sideRows.length ? h("details", { class: "act-side", open: red.length > 0 || open.has("beside"), ontoggle: (e) => { if (e.target.open) open.add("beside"); else open.delete("beside"); } }, h("summary", {}, h("i", { class: `act-dot l${red.length ? 2 : 1}` }), `Activity${red.length ? `: ${red.length} to look at` : ""}`),
-    h("p", { class: "note" + (sideSaid ? "" : " hidden"), role: "status" }, sideSaid), h("div", { class: "act-rows" }, [...red, ...sideRows.filter((r) => !red.includes(r) && r.level > 0)].slice(0, 40).map((r) => line_(r, { title: r.title, open, send: (body) => send(body, (text) => { sideSaid = text; rowsBeside(); }) }))),
-    h("button", { type: "button", class: "link small", onclick: () => { at.level = 1; at.tag = ""; hands.page(); } }, "See everything")) : "");
+    h("p", { class: "note" + (sideSaid ? "" : " hidden"), role: "status" }, sideSaid), h("div", { class: "act-rows" }, lines_(list, { open, send: tell }).slice(0, 40), list.length ? "" : h("p", { class: "muted small" }, "Nothing new.")),
+    h("div", { class: "row" }, list.length ? button(`OK, all ${list.length}`, () => tell({ seen: list.map((r) => r.id) })) : "", h("button", { type: "button", class: "link small", onclick: () => { at.level = 1; at.tag = ""; hands.page(); } }, "See everything"))) : "");
   const box = side.querySelector(".act-rows"); if (box) box.scrollTop = top;
 }
 

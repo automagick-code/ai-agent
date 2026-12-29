@@ -104,3 +104,7 @@ Tried in a real Chrome 12-27 (letters, new lines, a rich box, spots, stolen curs
 `core/site_visits.py`: config/site_visits.json, 300 websites, 40 steps each: opened, searched for, pressed, wrote into (only the name of the box). Shown when a website is opened in the list.
 `extension/page.js looks()`: search boxes, filters, sorting lists do not make a page "dirty", so the next unknown button is not taken for sending; not in a form that also has a message, mail or password box.
 `click_rules`: "account" (make) and "close" (close an account, usual: ask).
+
+## A step in plain words, and buttons without words (12-28 21:49)
+`core/did.py`: browse.py notes each step while it does it (`access.did`), activity.py takes it: the sentence is the line in Activity and the first line in the chat (`say` in the event `tool`). `site_deed` = the button counted as something (click_rules.KINDS), red when he was away; `site` and `site_first` are never red. Before, the website of a step was never known (tab.url is a function), so his words never counted as naming it.
+`page.js code()`: what the page's code calls a button without words (id, class, drawing, picture name). `click_rules`: a heavy word in it counts for its own row, a harmless one (close, next, menu) is pressed, the rest is `browser.unknown`, usual yes; the send button of a form with something typed in it still counts as sending. `his_tab.small`: its picture, made by the extension 1.7 (`shot` with number). Not tried in his Brave.

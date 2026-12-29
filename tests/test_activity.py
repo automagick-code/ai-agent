@@ -41,6 +41,23 @@ class Log(unittest.TestCase):
         os.utime(p, (time.time() - days * 86400,) * 2)
         return p
 
+    def test_a_step_on_a_website_says_where_and_what(self):
+        """12-28 21:49: "I don't know what website it clicked on. I don't know what button it clicked on." """
+        from core import browse, did
+        desk = self.desk()
+        browse._tabs[browse._key(desk.access)] = SimpleNamespace(url=lambda: "https://www.newegg.com/p/1", his=False, close=lambda: None)
+        self.addCleanup(browse._tabs.clear)
+
+        def press(text, deeds):
+            return lambda access, args: did.note(access, text, deeds) or "Pressed."
+        for text, deeds in (("pressed \"Specs\"", []), ("pressed \"Add to cart\"", ["pay"])):
+            with mock.patch("core.browse.run", press(text, deeds)):
+                desk.execute("browser", {"op": "click", "number": 3})
+        plain, paid = sorted(self.lines(), key=lambda r: r["id"])
+        self.assertEqual((plain["subject"].endswith("newegg.com"), plain["what"], plain["level"]), (True, "pressed \"Specs\"", 1))
+        self.assertEqual((paid["level"], [w["say"] for w in paid["why"]][-1]), (2, "On a website it did something that counts: pay, buy or order something"))
+        self.assertIn("newegg.com: pressed \"Add to cart\"", desk.log.words)
+
     def test_an_old_file_is_worth_a_look_and_comes_back(self):
         p, desk = self.old(), self.desk()
         desk.execute("delete", {"path": str(p)})

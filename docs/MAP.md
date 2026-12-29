@@ -73,6 +73,7 @@ The work itself: nothing here knows about the page.
 - `core/devtools.py` Talks to a Chromium browser over its DevTools protocol:
 - `core/dictate.py` DICTATE ANYWHERE (his wish, 12-27 15:42 and 15:55):
 - `core/dictate_pin.py` One window keeps his words (his wish, 12-27 19:12):
+- `core/did.py` IN PLAIN WORDS WHAT ONE STEP DID in his browser or with mouse and keyboard, for the log and the chat (his word 12-28 21:49:
 - `core/ear.py` Runs in a process of its own (core/ear_model.py starts it) and keeps the small model loaded that tells voices apart:
 - `core/ear_model.py` The small model that tells voices apart (3D-Speaker CAM++, Apache 2.0:
 - `core/engine.py` Which llama.cpp runs THIS model?

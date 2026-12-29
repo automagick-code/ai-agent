@@ -13,11 +13,11 @@ LOOK, KNOW, ROUTINE = 2, 1, 0
 SAY = {"gone_other": "Deleted a file it did not make", "gone_important": "Deleted an important file", "lost": "Can not be put back", "change_out": "Changed a file outside its folders", "change_system": "Changed a file of Windows, a program or the settings of a program",
        "change_important": "Changed an important file", "made_out": "Left a new file outside its folders", "secret": "Read a file with keys or passwords", "send": "Sent something out", "install": "Installed or removed a program", "packages": "Added or removed code libraries",
        "admin": "Admin command", "registry": "Changed the Windows registry", "power": "Shut down, format or partition", "self": "Changed this app's own settings files", "stop": "Stopped a program it did not start", "discard": "Threw work in Git away",
-       "setting": "Changed a setting of this app", "timer": "Set up a timed job", "program": "Used a program with mouse and keyboard", "program_first": "Used this program for the first time", "site": "Did something on a website", "site_first": "Worked on this website for the first time",
+       "setting": "Changed a setting of this app", "timer": "Set up a timed job", "program": "Used a program with mouse and keyboard", "program_first": "Used this program for the first time", "site_deed": "On a website it did something that counts", "site": "Did something on a website", "site_first": "Worked on this website for the first time",
        "live": "Opened a program or a page", "guard": "The security bot allowed it, you were not asked", "password": "Filled in a password", "refused": "Was not allowed to do this"}
 HARD = {"gone_other", "gone_important", "lost", "change_system", "secret", "send", "install", "admin", "registry", "power", "self", "discard", "password"}
 PLANNED = {"program", "program_first", "site", "site_first", "live"}      # part of the job when his words, his job flow or his timed job name it
-QUIET = {"refused"}                                  # a reason worth knowing, never more
+QUIET = {"refused", "site", "site_first"}                                  # a reason worth knowing, never more
 SCOPES = ("job", "folder", "program", "site", "all")
 BAD_PLACES = ("userdata", "programs", "windows", "secrets")
 

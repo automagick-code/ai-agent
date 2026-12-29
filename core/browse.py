@@ -7,7 +7,7 @@ import re
 import secrets
 import time
 
-from . import agent_web, bridge, browser_yes, hands, his_tab, job_pages, logins, manner, my_details, save_bubble, site_own, site_rules, site_visits
+from . import agent_web, bridge, browser_yes, click_rules, did as did_, hands, his_tab, job_pages, logins, manner, my_details, save_bubble, site_own, site_rules, site_visits
 from .policy import NotRun
 
 OPS = ("open", "here", "read", "look", "click", "fill", "details", "password", "new_password", "back", "close")
@@ -45,10 +45,11 @@ def _called(tab, n: int) -> str:
     """What a button or box is called on the page; one without words by its kind."""
     d = tab.describe(n)
     name = " ".join(str(d.get("name") or "").split())[:80]
-    return f"{name!r}" if name else f"a {d.get('kind') or 'button'} without a name"
+    return f"\"{name}\"" if name else f"a {d.get('kind') or 'button'} without a name" + (f" (in the page's code: {d['code']})" if d.get("code") else "")
 
 
-def _noted(access, host: str, did: str) -> None:
+def _noted(access, host: str, did: str, deeds=(), pic: str = "", url: str = "") -> None:
+    did_.note(access, did, deeds, pic, url if host != OWN else "")
     if host != OWN:
         site_visits.note(access.base, host, did)
 
@@ -127,7 +128,7 @@ def _run(access, args: dict) -> str:
             tab.go(url)
         _tabs[_key(access)] = tab
         if not job_pages.mine(url):
-            _noted(access, site_rules.host(url), f"opened {url.split('://', 1)[-1].split('?')[0][:150]}")
+            _noted(access, site_rules.host(url), f"opened {url.split('://', 1)[-1].split('?')[0][:150]}", url=url)
         said = _page(access, tab)
         if manner.here(access, host="" if job_pages.mine(url) else site_rules.host(url), browser=True).way == "human" and tab.url().startswith("http") and not tab.held:      # like a person: it looks at what came up
             try:
@@ -156,7 +157,8 @@ def _run(access, args: dict) -> str:
             browser_yes.given(access.base, "login " + site_rules.asked(access, host))
             site_rules.allow(access.base, access.chat_id, "login " + site_rules.asked(access, host))
         tab.wants.pop(passed[2], None)
-        _noted(access, host, f"pressed {_called(tab, n)}")
+        d = tab.describe(n)
+        _noted(access, host, f"pressed {_called(tab, n)}", map(click_rules.kind, click_rules.reasons(d)) if host != OWN else (), "" if d.get("name") or host == OWN else tab.small(n), tab.url())
         button = str(tab.describe(n).get("name") or "") if tab.within else ""
         tab.click(n, passed[2], passed[3], manner.here(access, host=host, browser=True))
         if tab.within:
@@ -174,7 +176,7 @@ def _run(access, args: dict) -> str:
         text = str(args.get("text") or "")
         called, looks = _called(tab, n), SEARCH.search(str(tab.describe(n).get("name") or ""))
         shown = tab.fill(n, text, manner.here(access, host=host, browser=True).rests(text))
-        _noted(access, host, f"searched for {text[:80]!r}" if looks and not tab.what else f"wrote into {called}")
+        _noted(access, host, f"searched for \"{text[:80]}\"" if looks and not tab.what else f"wrote into {called}", url=tab.url())
         if tab.what and host != OWN and my_details.way(access.base) != "off":
             my_details.typed(access.base, tab.what, shown, host, "model")
         return f"Filled in number {n}. It holds now: {shown[:300]!r}." if shown else f"Filled in number {n}."

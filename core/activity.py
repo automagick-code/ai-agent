@@ -15,7 +15,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import activity_rules, errors, home, kinds, mine, outside_clean, places
+from . import activity_rules, click_rules, did, errors, home, kinds, mine, outside_clean, places
 
 log = logging.getLogger(__name__)
 _lock = threading.RLock()
@@ -75,6 +75,7 @@ class Log:
     def __init__(self, runner) -> None:
         self.r, self.run, self.now, self.flag, self.question = runner, "", None, None, None
         self.known: tuple | None = None
+        self.words = ""                               # what the last step did, in plain words, for the chat
 
     def on(self) -> bool:
         return self.r.opt("activity.on") is not False and not str(self.r.access.chat_id).startswith("try")
@@ -88,6 +89,8 @@ class Log:
         question, self.question = self.question, None
         self.now = {"name": name, "args": args, "made": [], "changed": [], "gone": [], "lost": [], "was": {}, "more": False}
         ok, said = True, ""
+        self.words = ""
+        did.take(self.r.access)
         try:
             self._before(name, args)
             yield
@@ -162,11 +165,14 @@ class Log:
         if name in ("setting", "timer") and op not in ("list", "", "find", "look"):
             why(name)
             tags.add("system")
+        steps = did.take(access)
+        plain = "; ".join(x["text"] for x in steps) or did.words(access, name, args)
         if name in ("computer", "browser"):
             subject = self._subject(name, args)
             tags.update(["programs"] if name == "computer" else ["internet"])
             if op not in LOOKS and op != "open":
-                why("program" if name == "computer" else "site")
+                deeds = [click_rules.KINDS[d] for x in steps for d in x["deeds"] if d not in ("cookies", "unknown")]
+                why("program" if name == "computer" else "site_deed" if deeds else "site", **({"of": ", ".join(dict.fromkeys(deeds))} if deeds else {}))
                 base = 1
             if op in ("password", "new_password"):
                 why("password")
@@ -182,9 +188,11 @@ class Log:
         by = who(access.chat_id)
         planned = bool(subject and re.search(rf"(?<!\w){re.escape(subject.lower().removeprefix('www.').split('.')[0])}", text)) or self._flow()
         undo = f"{changes.id}" if changes.files and (changes.id, len(changes.files)) != now["parts"] else ""
-        what = clean(access.base, self._what(name, args))[:1500]
+        what = clean(access.base, plain or self._what(name, args))[:1500]
+        self.words = f"{subject}: {what}" if plain and subject and name == "browser" else what if plain else ""
         files = {k: now[k][:SHOWN] for k in ("made", "changed", "gone", "lost") if now[k]}
         files.update({"many": {k: len(now[k]) for k in files if len(now[k]) > SHOWN}} if any(len(now[k]) > SHOWN for k in files) else {})
+        files.update({"pic": pics[-1]} if (pics := [x["pic"] for x in steps if x["pic"]]) else {}, **({"url": clean(access.base, urls[-1])[:600]} if (urls := [x["url"] for x in steps if x.get("url")]) else {}))
         row = {"title": self._run(by), "subject": subject, "codes": codes, "files": files, "base": base, "here": by == "you" and here(), "planned": planned, "allowed": allowed}
         with db(access.base) as con:
             id_ = con.execute("INSERT INTO acts (run, chat, at, tool, what, subject, tags, codes, files, base, ok, here, planned, allowed, more, undo, said) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -222,7 +230,8 @@ class Log:
             if name == "browser":
                 from . import browse, site_rules
                 tab = browse._tabs.get(browse._key(self.r.access))
-                return site_rules.host(str(args.get("url") or "")) if args.get("url") else site_rules.host(str(getattr(tab, "url", "") or ""))
+                url = str(args.get("url") or "") or (tab.url() if tab else "")
+                return site_rules.host(url if "://" in url else "https://" + url) if url else ""
             from . import hands, program_rules
             if str(args.get("op") or "").lower() not in ("windows", ""):
                 h = hands.Hands(hands._the_desk(), self.r.access.chat_id, access=self.r.access)

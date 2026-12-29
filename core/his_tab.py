@@ -66,6 +66,14 @@ class Tab:
             raise ValueError("The browser gave no picture of the page. Use op read.")
         return base64.b64decode(got)
 
+    def small(self, number: int) -> str:
+        """A small picture of one button, base64, "" = none: for the log, when the button has no name."""
+        try:
+            got = str(bridge.call("shot", 12, tab=self.id, number=number) or "")
+        except (bridge.Gone, ValueError, OSError):
+            return ""
+        return got if 100 < len(got) < 40000 else ""
+
     def read(self) -> dict:
         return self.run("read") or {}
 

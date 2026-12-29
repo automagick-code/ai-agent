@@ -2,6 +2,7 @@
 // While it grows, only the part that changes is touched. So what you opened stays open, what you selected stays selected,
 // and nothing jumps.
 import { h } from "./api.js";
+import { called } from "./act_line.js";
 import { copyButton } from "./copybtn.js";
 import * as aloud from "./aloud.js";
 import * as choices from "./choices.js";
@@ -29,7 +30,7 @@ export function take(m, ev) {
     return grow("text");
   }
   if (ev.type === "tool" || ev.type === "checked") {
-    const p = { kind: "tool", name: ev.name, detail: ev.detail, ok: ev.ok, result: ev.result, time: Date.now(), ...(ev.look ? { look: ev.look, why: ev.why } : {}) };
+    const p = { kind: "tool", name: ev.name, detail: ev.detail, ok: ev.ok, result: ev.result, time: Date.now(), ...(ev.look ? { look: ev.look, why: ev.why } : {}), ...(ev.say ? { say: ev.say } : {}) };
     m.parts.push(p);
     return p;
   }
@@ -74,8 +75,17 @@ function view(p) {
     return { el, update };
   }
   const el = h("details", { class: "tool-use" + (p.ok ? "" : " failed") + (p.look ? " look" : "") },
-    h("summary", {}, `${p.ok ? "🔧" : "⚠"} ${p.name} ${p.detail}`, clock(p.time), p.look ? h("button", { type: "button", class: "look-mark", title: "What it did, put back, or: this is fine", onclick: (e) => { e.preventDefault(); dispatchEvent(new CustomEvent("agent-open", { detail: p.look })); } }, p.why) : ""), h("div", { class: "think-text" }, p.result));
+    h("summary", {}, `${p.ok ? "🔧" : "⚠"} ${p.say ? p.say.replace(/^./, (c) => c.toUpperCase()) : `${called(p.name)}${p.detail ? `: ${p.detail}` : ""}`}${p.ok ? "" : " (did not work)"}`, clock(p.time), p.look ? h("button", { type: "button", class: "look-mark", title: "What it did, put back, or: this is fine", onclick: (e) => { e.preventDefault(); dispatchEvent(new CustomEvent("agent-open", { detail: p.look })); } }, p.why) : ""), ...answer(p));
   return { el, update: () => {} };
+}
+
+/** What a step gave back. Of a web page only what counts for him; the text the model read is one more click away (his word 12-28 21:49: "completely unreadable"). */
+function answer(p) {
+  const text = String(p.result || ""), at = text.search(/<<<[0-9a-f]{6}/);
+  if (p.name !== "browser" || at < 0) return [h("div", { class: "think-text" }, text)];
+  const page = /Page '([^\n]*)' at (https?:\S+)/.exec(text) || /Page "([^\n]*)" at (https?:\S+)/.exec(text), first = text.slice(0, page ? page.index : at).trim();
+  return [h("div", { class: "think-text" }, first && first !== "Pressed." ? h("div", {}, first) : "", page ? h("div", {}, h("b", {}, page[1]), h("br"), h("a", { href: page[2], target: "_blank", rel: "noreferrer" }, page[2].replace(/^https?:\/\//, "").slice(0, 90))) : ""),
+    h("details", { class: "seen-page" }, h("summary", {}, "What the model got to read"), h("div", { class: "think-text" }, text.slice(at + 9).trim()))];
 }
 
 // Only the new end is added: a selection in the earlier text stays.

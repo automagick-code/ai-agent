@@ -16,7 +16,7 @@ NEVER = {"money": ("Money", "Pay, buy, order, subscribe."), "secrets": ("Passwor
          "security": ("Security and Windows itself", "Settings of this app, permissions, firewall, registry, administrator, shutting down."), "final": ("Delete without a copy", "Also throwing away saved work in git.")}
 SAY = {"app": "a question of the app", "files": "changing or deleting files", "commands": "running this command", "sites": "this step on a website", "programs": "mouse and keyboard in a program", "send": "sending something out", "install": "installing or removing something"}
 _STOP = (("money", "money"), ("password", "secrets"), ("security", "security"), ("always his decision", "security"), ("straight from", "security"), ("hidden", "security"), ("what would run", "security"))
-_DEED = {"pay": "money", "account": "secrets", "terms": "sites", "cookies": "sites", "post": "send", "delete": "final", "confirm": "sites"}
+_DEED = {"pay": "money", "account": "secrets", "terms": "sites", "cookies": "sites", "post": "send", "delete": "final", "confirm": "sites", "unknown": "sites"}
 _LEAVES = re.compile(r"LEAVES YOUR PC")
 _APP = re.compile(r"^(?:Load .* for this\?|Make (?:a project called|this a project called)|Put these on a roadmap)")
 _chats: dict[str, list] = {}                          # chat -> [how often, the connection it came by]

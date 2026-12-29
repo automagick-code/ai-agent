@@ -27,7 +27,7 @@ def _judged(base, rows: list[dict]) -> list[dict]:
     for r in rows:
         later = {p for p, id_ in gone[r["run"]] if id_ >= r["id"]}
         r["level"], left = activity_rules.level(r, own, later)
-        r["why"] = [{"code": x["code"], "say": activity_rules.SAY[x["code"]] + (f" ({x['n']})" if x.get("n", 0) > 1 else "") + (f", {x['old']} of them old" if x.get("old") and x.get("n", 0) > 1 else ", an old one" if x.get("old") else ""),
+        r["why"] = [{"code": x["code"], "say": activity_rules.SAY[x["code"]] + (f": {x['of']}" if x.get("of") else "") + (f" ({x['n']})" if x.get("n", 0) > 1 else "") + (f", {x['old']} of them old" if x.get("old") and x.get("n", 0) > 1 else ", an old one" if x.get("old") else ""),
                      "folder": str(Path(x["files"][0]).parent) if x.get("files") else ""} for x in left]
     return rows
 

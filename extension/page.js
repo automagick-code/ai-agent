@@ -39,6 +39,19 @@ const name = (el) => {
   const all = [inside, by, said, label].filter(Boolean).filter((x, i, a) => a.findIndex((y) => y.toLowerCase().includes(x.toLowerCase())) === i || a.indexOf(x) === i && !a.some((y, j) => j < i && y.toLowerCase().includes(x.toLowerCase())));
   return (all.join(" / ") || flat(el.title || el.placeholder || el.getAttribute("aria-placeholder") || (field ? el.name : ""))).slice(0, 300);
 };
+/** What a button without words is called in the page's code: id, class, picture, drawing. His word 12-28 21:49: "looking at the HTML source". */
+const BUTTONLIKE = new Set(["button", "link", "tab"]);
+const EMPTY = /^(?:btn|button|icons?|svg|css|img|image|wrapper|container|inner|outer|root|the|and|div|span|link|item|small|large|medium|primary|secondary|round|rounded|flex|hidden|active|default|base|https?|www|com|png|jpg|webp|static|assets|sprite|none|text|sr|only|mui|chakra|ant|fas|far|fab)$/;
+const code = (el) => {
+  const out = [], put = (t) => { for (const w of String(t || "").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z]+/)) if (w.length > 2 && !EMPTY.test(w) && !out.includes(w)) out.push(w); };
+  for (const n of [el, ...[...el.querySelectorAll("*")].slice(0, 12)]) {
+    for (const a of ["data-testid", "data-test", "data-action", "data-icon", "name", "id", "title"]) put(n.getAttribute(a));
+    if (n.localName === "title") put(n.textContent); if (n.localName === "use") put((n.getAttribute("href") || n.getAttribute("xlink:href") || "").split("#").pop());
+    if (n.localName === "img") put((n.getAttribute("src") || "").startsWith("data:") ? "" : (n.getAttribute("src") || "").split(/[?#]/)[0].split("/").pop());
+    put((n.getAttribute("class") || "").split(/\s+/).filter((c) => !/[:[\d]/.test(c)).join(" ")); put((n.getAttribute("onclick") || "").slice(0, 60));
+  }
+  return out.slice(0, 8).join(" ");
+};
 const auto = (el) => { try { return el.matches(":autofill"); } catch { return false; } };          // the browser put its kept login there; the page itself sees it only after a real press
 const full = (el) => Boolean(el.value) || auto(el);
 const value = (el) => secret(el) || card(el) ? (full(el) ? "filled, not shown" : "empty") : !el.value && auto(el) ? "filled in by the browser" : el.localName === "select" ? flat([...el.selectedOptions].map((o) => o.text).join(", ")) : el.isContentEditable ? words(el) : String(el.value ?? "");
@@ -51,6 +64,7 @@ own.describe = (n) => {
     submits: !!form && (el.type === "submit" || el.type === "image"), method: form ? (el.getAttribute("formmethod") || form.getAttribute("method") || "get").toLowerCase() : "", action: form ? String(el.getAttribute("formaction") || form.getAttribute("action") || "") : "",
     secrets: all.filter((f) => secret(f)).length, login: all.some((f) => secret(f) && full(f)), card: all.some(card), dirty: own.dirty, around: near(el), own_card: card(el), most: el.maxLength > 0 ? el.maxLength : 0, box: el.localName === "input" && el.type === "password",
     fields: all.filter((f) => f.type !== "radio" || f.checked).slice(0, 40).map((f) => [name(f).slice(0, 80), f.type === "checkbox" || f.type === "radio" ? (f.checked ? "ticked" : "not ticked") : value(f).slice(0, 2000)]) };
+  d.code = /[a-z]/i.test(d.name) ? "" : code(el);
   d.here = d.href && d.href.split("#")[0] === location.href.split("#")[0] && d.href.includes("#");
   if (["textbox", "password box", "list"].includes(k)) d.around = "";
   d.key = JSON.stringify([d.kind, d.name, d.href, d.type, d.method, d.action, d.submits, d.secrets, d.card, d.fields]);
@@ -77,7 +91,7 @@ own.read = () => {
       const v = value(n), more = k === "textbox" || k === "password box" || k === "list" || k === "slider" ? (v ? ` = ${k === "password box" || card(n) ? v : JSON.stringify(flat(v).slice(0, 300))}` : " (empty)") + (n.required ? " needed" : "") : ["checkbox", "radio", "switch"].includes(k) ? (n.checked || n.getAttribute("aria-checked") === "true" ? " (ticked)" : " (not ticked)") : "";
       const pick = k === "list" ? ` choices: ${[...n.options].slice(0, 40).map((o) => flat(o.text)).join(" | ")}` : "";
       if (out && !/\s$/.test(out)) out += " ";
-      out += `[${els.length} ${k} ${JSON.stringify(name(n).slice(0, 160))}${more}${pick}${n.disabled ? " (grey)" : ""}] `;
+      out += `[${els.length} ${k} ${JSON.stringify(name(n).slice(0, 160))}${/\p{L}/u.test(name(n)) || !BUTTONLIKE.has(k) ? "" : ((c) => c && ` in the code: ${c}`)(code(n))}${more}${pick}${n.disabled ? " (grey)" : ""}] `;
       return;
     }
     if (n.localName === "img") { if (n.alt) add(` (picture: ${n.alt}) `); return; }
@@ -91,6 +105,7 @@ own.read = () => {
   if (document.body) go(document.body);
   return { url: location.href, title: document.title, text: out.replace(/[ \t]+\n/g, "\n").replace(/\n{2,}/g, "\n").trim(), boxes: els.filter((e) => secret(e)).length, human: own.human(), state: document.readyState };
 };
+own.box = (n) => { const el = els[n - 1]; if (!el?.isConnected) return null; el.scrollIntoView({ block: "nearest", behavior: "instant" }); const r = el.getBoundingClientRect(), old = el.style.outline; el.style.outline = "3px solid #e5534b"; setTimeout(() => { el.style.outline = old; }, 700); return r.width > 2 && r.height > 2 && r.width < 400 && r.height < 300 ? { x: Math.max(0, r.x - 90 + scrollX), y: Math.max(0, r.y - 24 + scrollY), width: r.width + 180, height: r.height + 48 } : null; };
 own.click = (n, key, sent) => {
   const el = els[n - 1], d = own.describe(n); if (!d) return "gone"; if (key !== d.key) return "changed"; if (d.off) return "grey"; if (!d.seen) return "hidden";
   if (el.localName === "a") el.target = "_self"; if (el.form) { el.form.setAttribute("target", "_self"); el.removeAttribute("formtarget"); }
