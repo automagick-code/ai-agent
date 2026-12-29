@@ -50,10 +50,7 @@ def others(base: str, not_: str) -> list[str]:
     """Other packings of the same model, the most used first: some squeeze it better, so that it fits after all."""
     if not hf.REPO_RE.match(base or ""):
         return []
-    try:
-        got = _list(filter=f"base_model:quantized:{base}", sort="downloads", limit=25)
-    except ValueError:
-        return []
+    got = _list(filter=f"base_model:quantized:{base}", sort="downloads", limit=25)      # no answer is not "there are none": look_all then counts as not looked at
     return [m["id"] for m in got if m["id"] != not_ and "gguf" in [str(t).lower() for t in m.get("tags") or []] and not ODD.search(m["id"].rsplit("/", 1)[-1])][:6]
 
 

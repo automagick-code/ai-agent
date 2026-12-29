@@ -13,6 +13,7 @@ from core.options import Options
 DAY, MONTHS, LOOKED = 86400, 150, 12                   # days back a model may be old; so many are looked at closely
 FREE = 30                                             # GB that stay free on the disk
 log = logging.getLogger("web")
+REST, BREATH = 25, .5                                  # seconds: before the second try, and between two models
 _busy = {"looking": False}
 
 
@@ -73,20 +74,31 @@ def look(app) -> int:
     since = time.strftime("%Y-%m-%d", time.gmtime(time.time() - MONTHS * DAY))
     new = []
     fresh = race_pick.found(since, have, wish)[:LOOKED * 2]
-    race.store(base).change(lambda now: {"rows": [r for r in now["rows"] if _stays(r)]})      # the rest was looked at anew just now: pages and rules change
-    for f in fresh:
-        if len([n for n in new if n["quant"]]) >= LOOKED:
-            break
-        try:
-            new.append({**f, **race_pick.look_all(f, card, ram, opt(app, "race.slow") is True, not f.get("wished"))})
-        except ValueError as exc:
-            log.info("race: %s: %s", f["repo"], exc)
+    late = []
+    for again, some in ((False, fresh), (True, late)):      # those that Hugging Face hung up on (his PC, 12-28: 4 of 20) get a second try after a rest
+        if again and late:
+            time.sleep(REST)
+        for f in list(some):
+            if len([n for n in new if n["quant"]]) >= LOOKED:
+                break
+            try:
+                new.append({**f, **race_pick.look_all(f, card, ram, opt(app, "race.slow") is True, not f.get("wished"))})
+                if again:
+                    late.remove(f)
+            except ValueError as exc:
+                log.info("race: %s: %s", f["repo"], exc)
+                if not again:
+                    late.append(f)
+            time.sleep(BREATH)
+    missed = {race_pick.family(x) for f in late for x in (f["repo"], f.get("base") or "") if x}
+    race.store(base).change(lambda now: {"rows": [r for r in now["rows"] if _stays(r) or race.names(r) & missed]})      # the rest was looked at anew just now: pages and rules change. What could not be reached stands as it did
     new = list({n["repo"]: n for n in new}.values())
     good = [n for n in new if n["quant"]]
     order = _order(app, good, wish)
     for n in new:
         race.put(base, n["repo"], state="found" if n["quant"] else "skipped", place=order.index(n["repo"]) if n["repo"] in order else 99, **{k: n[k] for k in ("quant", "gb", "why", "slow", "moe", "made", "downloads", "license", "params")}, made_of=n.get("base") or "")
-    race.store(base).update(looked=time.time(), said=f"{len(good)} new models fit this PC, {len(new) - len(good)} do not." if new else "Nothing new that fits.")
+    said = f"{len(good)} new models fit this PC, {len(new) - len(good)} do not." if new else "Nothing new that fits."
+    race.store(base).update(looked=time.time() - (DAY - 3600 if late else 0), said=said + (f" {len(late)} could not be looked at, Hugging Face hung up; they come again in an hour." if late else ""))
     return len(good)
 
 

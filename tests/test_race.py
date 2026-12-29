@@ -217,6 +217,23 @@ class FromTheFirstRealSearch(unittest.TestCase):
             race.drop(t, "u/Late-30B-GGUF")
             self.assertNotIn("late-30b", race.had(t))
 
+    def test_a_page_that_hangs_up_is_tried_again_and_never_lost(self):
+        fresh = [{"repo": f"u/{n}-30B-GGUF", "made": "2026-12-20", "talked": 1, "downloads": 1, "base": "", "wished": False} for n in ("Good", "Late", "Dead")]
+        tries = []
+
+        def look(f, *a):
+            tries.append(f["repo"])
+            if "Dead" in f["repo"] or "Late" in f["repo"] and tries.count(f["repo"]) == 1:
+                raise ValueError("Hugging Face did not answer")
+            return {"repo": f["repo"], "quant": "Q4_K_M", "gb": 9, "why": "fits", "slow": False, "moe": False, "params": 3e10, "license": ""}
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(race_pick, "found", return_value=fresh), mock.patch.object(race_pick, "look_all", look), mock.patch.multiple(race_run, REST=0, BREATH=0, room=lambda: (12, 31), opt=lambda a, k: ""):
+            (Path(t) / "config").mkdir()
+            race.put(t, "u/Dead-30B-GGUF", quant="Q4_K_M")
+            app = NS(base=Path(t), get_scan=lambda: {"models": []}, server=NS(status=lambda: {"state": "idle"}))
+            race_run.look(app)
+            self.assertEqual(sorted(r["repo"] for r in race.rows(t)), ["u/Dead-30B-GGUF", "u/Good-30B-GGUF", "u/Late-30B-GGUF"])
+            self.assertIn("1 could not be looked at", race.store(t).load()["said"])
+
     def test_tiny_ones_only_when_he_names_them(self):
         info = {"facts": {"params": 1.7e9}, "quants": [{"quant": "Q6_K", "size": 1.4e9}]}
         with mock.patch.object(race_pick.hf, "repo_info", return_value=info):
