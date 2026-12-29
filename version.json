@@ -1,9 +1,15 @@
 {
- "version": "0.31.5",
+ "version": "0.31.6",
  "news": [
-  "Model race: when Hugging Face hangs up in the middle, the model is tried again and no longer falls off the list."
+  "Model race: a packing that could not be looked at no longer counts as \"does not fit\"."
  ],
  "past": [
+  {
+   "version": "0.31.5",
+   "news": [
+    "Model race: when Hugging Face hangs up in the middle, the model is tried again and no longer falls off the list."
+   ]
+  },
   {
    "version": "0.31.4",
    "news": [
@@ -322,15 +328,6 @@
    "version": "0.4.0",
    "news": [
     "Talking (headphones beside the microphone): it answers in a few spoken sentences and puts the rest on the screen. You can talk into its answer, it says how far it is during long work, and it does not fall asleep while something stands in the box. Page Voice has a switch for each."
-   ]
-  },
-  {
-   "version": "0.3.0",
-   "news": [
-    "Passwords (page Keys): the app keeps them, locked by Windows, and types them itself, only into the website or program they belong to. The model never sees one. For a new account it makes one up.",
-    "Forms (page Browser, programs): the app can remember what goes into them, or look into your browser's own list. Both are off until you switch them on.",
-    "A better lock between the app and the extension: nothing else on this PC can use that line. The extension loads itself anew once.",
-    "The small i in the settings closes again."
    ]
   }
  ]

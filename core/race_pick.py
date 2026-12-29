@@ -51,7 +51,7 @@ def others(base: str, not_: str) -> list[str]:
     if not hf.REPO_RE.match(base or ""):
         return []
     got = _list(filter=f"base_model:quantized:{base}", sort="downloads", limit=25)      # no answer is not "there are none": look_all then counts as not looked at
-    return [m["id"] for m in got if m["id"] != not_ and "gguf" in [str(t).lower() for t in m.get("tags") or []] and not ODD.search(m["id"].rsplit("/", 1)[-1])][:6]
+    return [m["id"] for m in got if m["id"] != not_ and "gguf" in [str(t).lower() for t in m.get("tags") or []] and not ODD.search(m["id"].rsplit("/", 1)[-1])][:10]
 
 
 def look_all(f: dict, card: float, ram: float, slow: bool, small: bool = False) -> dict:
@@ -65,14 +65,17 @@ def look_all(f: dict, card: float, ram: float, slow: bool, small: bool = False) 
         return got
     if got["params"] > 60e9:                          # no packing makes that fit
         return got
-    fit = []
+    fit, cut = [], None
     for repo in others(base, f["repo"]):
         try:
             other = look(repo, card, ram, False, small, moe)
-        except ValueError:
+        except ValueError as exc:
+            cut = exc
             continue
         if other["quant"]:
             fit.append(other)
+    if not fit and cut and "did not answer" in str(cut):      # nobody knows whether one of them fits: again later
+        raise ValueError(str(cut))
     return max(fit, key=lambda x: x["gb"], default=got)      # the least squeezed one that fits
 
 

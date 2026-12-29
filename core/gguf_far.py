@@ -62,7 +62,15 @@ def of(repo: str, quant: dict) -> int:
     if len(quant.get("files") or []) != 1:
         return 0
     try:
-        with hf._open(f"{hf.BASE}/{hf._check(repo)}/resolve/main/{urllib.parse.quote(quant['files'][0]['name'])}", {"Range": f"bytes=0-{MOST - 1}"}) as r:
+        r = hf._open(f"{hf.BASE}/{hf._check(repo)}/resolve/main/{urllib.parse.quote(quant['files'][0]['name'])}", {"Range": f"bytes=0-{MOST - 1}"})
+    except ValueError as exc:
+        if "did not answer" in str(exc):              # not "nothing stays aside": nobody knows
+            raise
+        return 0
+    try:
+        with r:
             return aside(r, quant["size"])
+    except (ConnectionError, TimeoutError) as exc:
+        raise ValueError(f"Hugging Face did not answer: {exc}") from exc
     except (ValueError, OSError, KeyError, struct.error, gguf._Bad):
         return 0
