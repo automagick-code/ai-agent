@@ -79,11 +79,14 @@ def _parts(steps: list[dict]) -> list[dict]:
             spots.setdefault((r["tool"], r["site"] if r["tool"] == "browser" else r["subject"]), []).append(r)
     for (tool, name), rs in spots.items():
         url = next((r["files"]["url"] for r in reversed(rs) if r["files"].get("url")), "")
-        out.append({"kind": "program" if tool == "computer" else "site" if name else "page", "name": name[:1].upper() + name[1:] if name and tool == "computer" else name or ("In the browser" if tool == "browser" else "Windows"), "long": long(sum(r["secs"] for r in rs)), "secs": sum(r["secs"] for r in rs), "url": url, "bits": diary_say.place(rs)})
+        if not (words := diary_say.place(rs)):
+            continue                                  # nothing there came to anything
+        out.append({"kind": "program" if tool == "computer" else "site" if name else "page", "name": name[:1].upper() + name[1:] if name and tool == "computer" else name or ("In the browser" if tool == "browser" else "Windows"), "long": long(sum(r["secs"] for r in rs)), "secs": sum(r["secs"] for r in rs), "url": url, "bits": words})
     other = [r for r in did if r["tool"] not in ("browser", "computer")]
     add = lambda kind, name, bits: out.append({"kind": kind, "name": name, "long": "", "secs": 0, "url": "", "bits": bits}) if bits else None
     add("net", "On the internet, not in your browser", diary_say.net([r for r in other if r["tool"] in NET]))
     add("files", "Files", diary_files.files(did))
+    add("failed", "Did not work", diary_say.failed(did))
     ran = [r for r in other if r["tool"] == "run_command"]
     add("commands", "Commands", [diary_say.piece(diary_say.commands(ran), ran)] if ran else [])
     counts = diary_say.others(other)
@@ -120,7 +123,18 @@ def lines(s: dict) -> str:
     return "\n".join([head, "For: " + ", then ".join(f"\"{t}\"" for t in s["fors"]), *map(part_line, s["parts"])])
 
 
-FILTERS = {"look": lambda s: s["look"], "red": lambda s: s["red"], "away": lambda s: s["who"] != "you" or s["away"], "timer": lambda s: s["who"] == "timer", **{k: (lambda s, k=k: any(p["kind"] in k.split("+") for p in s["parts"])) for k in ("site", "site+net", "program", "files", "commands", "refused")}}
+FILTERS = {"look": lambda s: s["look"], "red": lambda s: s["red"], "away": lambda s: s["who"] != "you" or s["away"], "timer": lambda s: s["who"] == "timer", **{k: (lambda s, k=k: any(p["kind"] in k.split("+") for p in s["parts"])) for k in ("site", "site+net", "program", "files", "commands", "failed", "refused")}}
+
+
+def _home(base, chat: str) -> str:
+    """The folder this job works in, "" = not known: so the page can say whether a file lies in it."""
+    from . import home, projects
+    try:
+        number = projects._chats(base).get(chat)
+        found = next((p["root_path"] for p in projects.listing() if p["id"] == number), "") if number else ""
+    except Exception:                                 # no database here
+        found = ""
+    return str(found or home.work(base) or "")
 
 
 def view(base, day: str = "", days: int = 1, find: str = "", kind: str = "", chat: str = "", most: int = 150, say: bool = False) -> dict:
@@ -138,6 +152,7 @@ def view(base, day: str = "", days: int = 1, find: str = "", kind: str = "", cha
         diary_model.words(base, out[:most])
     for s in found:
         s.pop("rows")
+        s["home"] = _home(base, s["chat"])
     return {"sessions": out[:most], "cut": cut or len(out) > most, "look": sum(s["look"] for s in found)}
 
 

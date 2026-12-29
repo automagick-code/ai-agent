@@ -47,6 +47,7 @@ def room(app, files: dict) -> SimpleNamespace:
     root = folder(files)
     settings = locked(app.settings.load(), root)
     access = permissions.Access(SimpleNamespace(base=app.base, settings=SimpleNamespace(load=lambda: settings)), "lang-try")
+    access.roots = [root]                             # not trials/work before it: what an older test left there was found and taken for real (12-29), and every path went to the wrong place first
     return SimpleNamespace(root=root, desk=runner.Runner(app.base, access, undo.Changes(app.base, "lang-try")), access=access)
 
 

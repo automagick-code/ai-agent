@@ -144,3 +144,13 @@ Page Jobs, Activity, first view "Diary"; "All steps" is the log as before. The b
 - The check can not see a true word in a wrong place (the number of one website given to another), or the name of an unknown website written small and without its ending. So the app's lines always stay below.
 - What the agent did inside a website after a button (was the order really taken?) and what a started program does by itself, the app does not know and does not say.
 NOT tried: the real model's summaries (only pretend answers), his own browser, a log of many weeks from his PC.
+
+## Follow it up (12-29)
+- Diary: each part opens on a click (`static/js/diary.js behind()`): pages as links, whole paths with "Open the folder", folders looked into, commands, faults with the reason. Rows come from `/api/diary?steps=`.
+- `core/why_not.py`: why a step did not work, for him, always with "(not your permissions)" or "your permissions or settings held it back". Steps that failed in the browser or on the internet stand in one part "Did not work" (`diary_say.failed`), and there is a filter for it.
+- A tab behind other windows: `extension/worker.js attach()` switches on focus emulation, else a click waits forever for a frame that is never drawn. The mouse move is tried first; too slow = the page presses the button itself.
+- `browser.pointer` (on): a green pointer and a frame show what is pressed, 1.5 s, only drawn (`page.js point()`), in a closed shadow root, the page does not see it.
+- The list of websites is a window of its own ("Open the list").
+
+## Cleaning up after a website (12-29 00:59)
+`browser.forget` (no, as it comes; new; all) and `browser.forget_wait` (30 s), for all or for one website (`site_own` "forget", "wait"). `core/site_forget.py` says how, `extension/forget.js` does it: names of the cookies before the page loads, and when no tab of the app is on the website any more and the time is over, the new ones go (`chrome.cookies`, `browsingData` for the rest). Was he there before, only new cookies go. Has he the website open himself, nothing goes. At the end of a job the tab there is closed (`browse.cleans`). It is written into the list "What it did there". Cookies of advertisers under their own name stay. Names never leave the extension. Extension 2.1, new permissions cookies and browsingData.

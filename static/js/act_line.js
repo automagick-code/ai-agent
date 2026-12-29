@@ -17,6 +17,9 @@ function short(r) {
   return `${name}${r.subject ? ` (${r.subject})` : ""}: ${bits.length ? bits.join(", ") : r.what.split("\n")[0].slice(0, 90)}`;
 }
 
+/** Why it did not work, for him (core/why_not.py). */
+export const whyNot = (r) => (r.ok || r.tags.includes("refused") ? "" : `Did not work${r.not ? `: ${r.not}` : ""}`);
+
 /** For how much is it fine? */
 function scopes(r, title, why) {
   const out = [["job", title, "In this job"]];
@@ -38,25 +41,25 @@ export function rows(list, how) {
 }
 
 function group(g, how) {
-  const r = g[0], key = `group-${Math.min(...g.map((x) => x.id))}`, reds = r.level === 2, say = (x) => x.what.split("\n")[0].slice(0, 200), acts = g.map((x) => (x.ok ? "" : "did not work: ") + say(x)).filter((t) => !/^(read|looked at|waited|scrolled)/.test(t));
+  const r = g[0], key = `group-${Math.min(...g.map((x) => x.id))}`, reds = r.level === 2, say = (x) => x.what.split("\n")[0].slice(0, 200), acts = g.map((x) => say(x) + (x.ok ? "" : " (did not work)")).filter((t) => !/^(read|looked at|waited|scrolled)/.test(t));
   return h("details", { class: `act-row l${r.level}${r.seen ? " seen" : ""}`, open: how.open.has(key), ontoggle: (e) => { if (e.target.open) how.open.add(key); else how.open.delete(key); } },
     h("summary", {}, h("i", { class: `act-dot l${r.level}` }), h("span", { class: "muted small act-time" }, clock(r.at)), h("span", { class: "act-what" }, `${r.subject.replace(/^www\./, "") || called(r.tool)}: ${g.length} steps`, h("span", { class: "muted small" }, (acts.length ? acts : g.map(say)).slice(0, 3).join("; "))), r.seen ? "" : tick(g.map((x) => x.id), how)),
-    h("ol", { class: "act-in act-steps" }, g.map((x) => h("li", {}, h("span", { class: "muted small" }, `${clock(x.at)}  `), say(x), x.files.pic ? h("img", { src: `data:image/jpeg;base64,${x.files.pic}`, alt: "the button it pressed" }) : "", " ", page(x), x.ok ? "" : h("span", { class: "act-why" }, ` did not work: ${x.said.slice(0, 200)}`)))),
+    h("ol", { class: "act-in act-steps" }, g.map((x) => h("li", {}, h("span", { class: "muted small" }, `${clock(x.at)}  `), say(x), x.files.pic ? h("img", { src: `data:image/jpeg;base64,${x.files.pic}`, alt: "the button it pressed" }) : "", " ", page(x), x.ok ? "" : h("div", { class: "act-why" }, whyNot(x))))),
     r.why.length ? h("div", { class: "muted small" }, r.why.map((w) => w.say).join(" \u00b7 ")) : "");
 }
 
 /** how: { title, open: Set of what is unfolded, send(body) } */
 export function row_(r, how) {
-  const key = `act-${r.id}`, reds = r.level === 2, files = [["gone", "Deleted"], ["changed", "Changed"], ["made", "Made"]].flatMap(([k, say]) => (r.files[k] || []).map((p) => [k, say, p]));
+  const key = `act-${r.id}`, reds = r.level === 2, bad = whyNot(r), why = bad ? r.why.filter((w) => !["site", "site_first", "program", "program_first"].includes(w.code)) : r.why, files = [["gone", "Deleted"], ["changed", "Changed"], ["made", "Made"]].flatMap(([k, say]) => (r.files[k] || []).map((p) => [k, say, p]));
   const pick = (w, always) => { const list = scopes(r, how.title, w); return h("select", { class: "act-pick", "aria-label": `${always ? "Always show" : "This is fine"}: ${w.say}`, onchange: (e) => { const s = list[Number(e.target.value)]; if (s) how.send({ [always ? "always" : "fine"]: { code: w.code, scope: s[0], value: s[1] } }); } }, h("option", { value: "" }, always ? "Always show me this\u2026" : "This is fine\u2026"), list.map((s, n) => h("option", { value: n }, s[2]))); };
   const by = { you: "You pressed Allow.", guard: "The security bot allowed it." }[r.allowed] || (r.ok || !r.tags.includes("refused") ? "Your permissions allow it." : "");
   return h("details", { class: `act-row l${r.level}${r.seen ? " seen" : ""}`, open: how.open.has(key), ontoggle: (e) => { if (e.target.open) how.open.add(key); else how.open.delete(key); } },
-    h("summary", {}, h("i", { class: `act-dot l${r.level}` }), h("span", { class: "muted small act-time" }, clock(r.at)), h("span", { class: "act-what" }, short(r), r.why.length ? h("span", { class: reds ? "act-why" : "muted small" }, r.why.map((w) => w.say).join(" \u00b7 ")) : ""), r.seen ? "" : tick([r.id], how)),
+    h("summary", {}, h("i", { class: `act-dot l${r.level}` }), h("span", { class: "muted small act-time" }, clock(r.at)), h("span", { class: "act-what" }, short(r), bad ? h("span", { class: "act-why" }, bad) : "", why.length ? h("span", { class: reds ? "act-why" : "muted small" }, why.map((w) => w.say).join(" \u00b7 ")) : ""), r.seen ? "" : tick([r.id], how)),
     h("div", { class: "act-in" },
-      h("pre", {}, r.what), r.files.pic ? h("img", { class: "act-pic", src: `data:image/jpeg;base64,${r.files.pic}`, alt: "the button it pressed" }) : "", page(r), r.said ? h("div", { class: "muted small" }, r.said) : "",
+      h("pre", {}, r.what), r.files.pic ? h("img", { class: "act-pic", src: `data:image/jpeg;base64,${r.files.pic}`, alt: "the button it pressed" }) : "", page(r), r.said ? h("details", { class: "small seen-page" }, h("summary", {}, "What the model was told"), h("div", { class: "muted" }, r.said)) : "",
       files.slice(0, 60).map(([k, say, p]) => h("div", { class: "row act-file" }, h("span", { class: "muted small" }, say), h("span", { class: "grow", title: p }, h("b", {}, leaf(p)), h("div", { class: "muted small" }, folder(p))), r.undo ? button(k === "made" ? "Take away" : "Put back", () => how.send({ back: r.id, path: p })) : "", k !== "gone" ? button("Folder", () => how.send({ folder: folder(p) })) : "")),
       files.length > 60 ? h("div", { class: "muted small" }, `And ${files.length - 60} more.`) : "",
       h("div", { class: "muted small" }, [by, r.here ? "You were there." : "You were not there.", r.planned ? "Your words or the job flow name it." : "", r.more ? "This program may have done more than the app can see." : "", files.length && !r.undo ? "There is no copy, so it can not be put back." : ""].filter(Boolean).join(" ")),
-      r.why.map((w) => h("div", { class: "row act-do" }, h("span", { class: "grow" }, w.say), pick(w, false), pick(w, true))),
+      why.map((w) => h("div", { class: "row act-do" }, h("span", { class: "grow" }, w.say), pick(w, false), pick(w, true))),
       h("div", { class: "row" }, reds && !r.seen ? button("OK, seen", () => how.send({ seen: [r.id] }), "primary") : "", r.undo && files.length > 1 ? button("Put all of this back", () => how.send({ back: r.id })) : "")));
 }

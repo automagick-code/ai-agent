@@ -23,7 +23,7 @@ OPEN: tried with a made-up model only. Whether the real one sorts a long spoken 
 ## A folder for every chat (BUILT 12-26, `core/chat_folder.py`, `core/folder_safe.py`, `web/api_chat_folder.py`, `static/js/chat_delete.js`)
 A switch under Settings, Plans; off at first. A new chat gets a project with its own folder, named like the chat, unless he names a project or the planner makes one. What he asked for lies in it, what the model makes for itself lies in `_helpers`. The model is told so; nothing forces it.
 - Other chats do not see such a project in the list until it is saved ("About this project", Save this project) or its chat is gone.
-- Chat deleted: the app shows what goes and asks. The folder goes to the app's trash (keep.days, 30), or he keeps it. Without a folder of its own a chat is deleted without a question, as before.
+- Chat deleted: the app shows what goes and asks. The folder goes to the app's trash (keep.days, 30), or he keeps it. A project that was begun in the chat without that: see below. Else a chat is deleted without a question, as before.
 - It stays when: he saved it; it does not stand straight in AI-Projects or trials/work; there is a link or junction (itself, above it, or in it); he opened or locked something there; another chat, project, timer, waiting step or note uses it; the chat moved to another project; it changed after the question; something in it is in use.
 - Files the app has no record of making: they stay, with everything beside them; only `_helpers` goes, when all in it is known. Such a list is `made.json`; what a program in the background wrote is not in it, so that stays too.
 - "Clear out" in the same window puts only `_helpers` in the trash, for any project in the app's own place.
@@ -55,3 +55,4 @@ The folder for each project as above, with full access inside. Several projects 
 
 ## Hide or delete a project (0.11.0, his word 12-27 07:38)
 `core/project_drop.py`, page Projects. Hide: nothing goes, "Show again" at the bottom. Delete everything: chats (for good), sheet, roadmap, its own notes and tool cards, and the folder into the app's trash, but the folder only when the app made it in its own place (`folder_safe.safe`). He sees before what goes; when it changed since, nothing is deleted.
+- 12-29 00:55, `core/project_ask.py` (switch `plan.ask_project`, on): a chat is deleted, its project is used by no other chat, note of another project or timer, stands in the app's place for projects and was not saved: "Keep the project" or "Delete the project too" (`project_drop.delete`, the folder goes to the trash). Kept or saved once (saved_projects.json) = not asked again. "Save this project" is in the window of every project.

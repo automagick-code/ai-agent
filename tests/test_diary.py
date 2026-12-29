@@ -104,7 +104,7 @@ class Diary(Base):
         self.go(d, 'pressed "Checkout"', deeds=["pay"], to="https://paypal.com/x")
         s, = self.all()
         self.assertIn("newegg.com, less than a minute: pressed \"Checkout\" (counts as: pay, buy or order something; it led to paypal.com)", diary.lines(s))
-        self.assertEqual(activity_view.jobs(self.base)["jobs"][0]["rows"][0]["subject"], "www.newegg.com")
+        self.assertEqual(activity_view.jobs(self.base, days=2)["jobs"][0]["rows"][0]["subject"], "www.newegg.com")
 
     def test_what_did_not_work_is_not_said_as_done(self):
         d = self.desk()
@@ -115,6 +115,17 @@ class Diary(Base):
         self.assertIn('tried to press "Order", which did not work (counts as', text)
         self.assertIn("tried to read the page, which did not work", text)
         self.assertIn("Commands: 1, one failed.", text)
+        part = self.part(self.all()[0], "Did not work")
+        self.assertEqual((part["kind"], len(self.all(kind="failed"))), ("failed", 1))
+        self.go(d, 'pressed "Specs"', bad="The browser did not finish this in time.")
+        self.assertIn("took too long (not your permissions)", str(self.part(self.all()[0], "Did not work")["bits"]))
+        self.assertTrue(all(b["ids"] for b in part["bits"]))                 # the page opens the steps behind it
+
+    def test_a_job_where_all_went_well_has_no_such_part(self):
+        self.go(self.desk(), "read the page")
+        self.assertNotIn("Did not work", diary.lines(self.all()[0]))
+        self.assertEqual(self.all(kind="failed"), [])
+        self.assertIn("home", self.all()[0])
 
     def test_files(self):
         d = self.desk()

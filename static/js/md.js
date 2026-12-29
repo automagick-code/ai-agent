@@ -3,18 +3,22 @@ import { h } from "./api.js";
 
 function inline(text) {
   const out = [];
-  const pattern = /\[([^\]]*)\]\((https?:\/\/[^)\s]+)[^)]*\)|\*\*([^*]+)\*\*|`([^`]+)`/g;
+  const pattern = /\[([^\]]*)\]\((https?:\/\/[^)\s]+)[^)]*\)|\*\*([^*]+)\*\*|`([^`]+)`|(https?:\/\/[^\s<>|)\]"'`*]*[^\s<>|)\]"'`*.,;:!?])/g;
   let at = 0, m;
   while ((m = pattern.exec(text))) {
     out.push(text.slice(at, m.index));
     if (m[2]) out.push(h("a", { href: m[2], target: "_blank", rel: "noopener" }, m[1] || m[2]));
     else if (m[3]) out.push(h("b", {}, m[3]));
+    else if (m[5] || /^https?:\/\/\S+$/.test(m[4])) out.push(address(m[5] || m[4]));
     else out.push(h("code", {}, m[4]));
     at = pattern.lastIndex;
   }
   out.push(text.slice(at));
   return out.filter((x) => x !== "");
 }
+
+/** A bare address: it opens in his browser, and stands there without its long tail (his word 12-29 00:18: "they're not hyperlinks"). */
+const address = (url) => h("a", { href: url, target: "_blank", rel: "noopener", title: url }, url.length > 90 ? `${url.replace(/^https?:\/\//, "").slice(0, 80)}\u2026` : url);
 
 const cells = (line) => line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
 

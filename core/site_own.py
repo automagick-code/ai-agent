@@ -13,6 +13,7 @@ from .store import JsonStore
 KINDS = ("pay", "post", "account", "close", "terms", "delete", "confirm", "unknown")
 ANSWERS = {**{k: ("never", "ask", "words", "yes") for k in KINDS}, "cookies": ("never", "reject", "ask", "yes")}
 ANSWERS["private"] = ("no", "said", "yes")
+ANSWERS["forget"] = ("no", "new", "all")              # core/site_forget.py
 ANSWERS["pay"] = ("never", "ask", "words", "limit", "yes")
 _MONEY = r"(?:[$€£¥]|USD|EUR|GBP|US\$|CHF)"
 _NUM = r"(\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d\d?)?|\d[\d.,']*\d|\d)"
@@ -31,7 +32,7 @@ def load(base) -> dict:
         if isinstance(d, dict):
             row = {k: d[k] for k, allowed in ANSWERS.items() if d.get(k) in allowed}
             row.update({k: str(d[k])[:n] for k, n in (("note", 4000), ("flow", 60), ("words", 300), ("until", 10)) if str(d.get(k) or "").strip()})
-            row.update({k: d[k] for k in ("most", "left") if isinstance(d.get(k), (int, float)) and not isinstance(d.get(k), bool) and d[k] >= 0})
+            row.update({k: d[k] for k in ("most", "left", "wait") if isinstance(d.get(k), (int, float)) and not isinstance(d.get(k), bool) and d[k] >= 0})
             out[str(name)] = row
     return {k: v for k, v in out.items() if v}
 
@@ -61,14 +62,14 @@ def change(base, name: str, put: dict) -> None:
         if k in ANSWERS:
             if v not in (*ANSWERS[k], "", None):
                 raise ValueError("There is no such answer.")
-        elif k in ("most", "left"):
+        elif k in ("most", "left", "wait"):
             try:
                 v = "" if str(v).strip() == "" else float(str(v).replace(",", "."))
             except ValueError:
                 raise ValueError("Type a number.") from None
             if v != "" and not 0 <= v < 10_000_000:
                 raise ValueError("Type a number from 0 up.")
-            v = int(v) if k == "left" and v != "" else v
+            v = int(v) if k in ("left", "wait") and v != "" else v
         elif k == "until":
             if v and not re.fullmatch(r"\d{4}-\d\d-\d\d", str(v)):
                 raise ValueError("Choose a day.")

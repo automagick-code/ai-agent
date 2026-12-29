@@ -20,7 +20,7 @@ REPO = "automagick-code/ai-agent"
 KEEP = {"config", "logs", "cache", "Models", "runtime", "python3152", "Chats", "Projects", "versions", "backups", "trials", "archive", "research", ".git"}      # never touched
 MOST = 60_000_000
 PAUSE = 2
-EMPTY = {"ready": None, "back": None, "bad": {}, "found": None, "looked": 0, "alone": False, "said": ""}
+EMPTY = {"ready": None, "back": None, "bad": {}, "found": None, "looked": 0, "alone": False, "said": "", "size": 1_900_000}      # size: of the last download, so that the page can show how far this one is
 
 
 def store(base) -> JsonStore:
@@ -93,7 +93,9 @@ def fetch(base, version: str, get=_get) -> Path:
     new, temp = top / version, top / f"{version}.part"
     shutil.rmtree(temp, ignore_errors=True)
     temp.mkdir(parents=True)
-    with zipfile.ZipFile(io.BytesIO(get(f"https://codeload.github.com/{REPO}/zip/refs/heads/release", MOST))) as z:
+    whole = get(f"https://codeload.github.com/{REPO}/zip/refs/heads/release", MOST)
+    store(base).update(size=len(whole))
+    with zipfile.ZipFile(io.BytesIO(whole)) as z:
         for item in z.infolist():
             parts = Path(item.filename.replace("\\", "/")).parts[1:]      # the first one is the folder GitHub adds
             if item.is_dir() or not parts:
@@ -188,4 +190,4 @@ def go_back(base) -> str:
 def view(base) -> dict:
     d, now = store(base).load(), which_copy.version(base)
     found = d["found"] if d["found"] and number(d["found"]["version"]) > number(now["version"]) else None
-    return {"now": now["version"], "news": now.get("news", []), "past": past(now), "found": found, "bad": d["bad"].get((found or {}).get("version"), ""), "ready": d["ready"], "back": d["back"], "alone": d["alone"], "looked": d["looked"], "said": d["said"], "loaded": round(loaded[0] / 1e6, 1), "workshop": which_copy.workshop(base)}
+    return {"bytes": loaded[0], "size": d["size"], "now": now["version"], "news": now.get("news", []), "past": past(now), "found": found, "bad": d["bad"].get((found or {}).get("version"), ""), "ready": d["ready"], "back": d["back"], "alone": d["alone"], "looked": d["looked"], "said": d["said"], "loaded": round(loaded[0] / 1e6, 1), "workshop": which_copy.workshop(base)}

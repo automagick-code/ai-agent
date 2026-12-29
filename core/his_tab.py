@@ -4,6 +4,7 @@ A tab the app opened can only show websites on the list: every other address is 
 from __future__ import annotations
 
 import base64
+import time
 
 from . import bridge, live
 
@@ -20,6 +21,7 @@ class Tab:
         self.held, self.said, self.passed, self.wall, self.wants = "", [], None, "", {}
         self._url = self._doc = self.declined = self.what = ""      # what: what the box filled last asks for (name, e-mail ...)
         self.small = False                            # his yes to this step lets it work on a website that is not well known (site_check.py)
+        self.pointer = False                          # browser.pointer
         self.told: set = set()                         # what was said about a website in this tab already
         self.within = False                           # the payment looked at last is inside his limit (site_own.py)
         self.private = False                          # in a private window: no logins, and its cookies are gone when it closes
@@ -99,9 +101,19 @@ class Tab:
             raise ValueError(BAD["gone"])
         return d
 
+    def _show(self, number: int) -> None:
+        """The pointer on the page, for his eyes (page.js, own.point). Never a reason to stop."""
+        if self.pointer:
+            try:
+                if self.run("point", number):
+                    time.sleep(.45)                   # it is on its way
+            except (ValueError, OSError):
+                pass
+
     def click(self, number: int, key: str, asked: bool, manner=None) -> None:
         """manner: how it is done on this website (core/manner.py); None or the fastest = pressed at once."""
         self.said, hand = [], None
+        self._show(number)
         if manner and manner.way != "any":
             at = self.run("aim", number, key)
             if at.get("how") == "ok" and at.get("w"):
@@ -116,6 +128,7 @@ class Tab:
 
     def fill(self, number: int, text: str, rests: list | None = None) -> str:
         """rests: milliseconds after each letter, then it is typed; empty = filled at once."""
+        self._show(number)
         how = self._type(number, text, rests) if text and rests else None
         how = how or self.run("fill", number, text) or ["gone"]
         if how[0] != "ok":

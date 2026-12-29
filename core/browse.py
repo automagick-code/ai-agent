@@ -7,7 +7,7 @@ import re
 import secrets
 import time
 
-from . import agent_web, bridge, browser_yes, click_rules, did as did_, hands, his_tab, job_pages, keep_way, logins, manner, my_details, save_bubble, site_check, site_own, site_rules, site_visits, ways
+from . import agent_web, bridge, browser_yes, click_rules, did as did_, hands, his_tab, job_pages, keep_way, logins, manner, my_details, save_bubble, site_check, site_forget, site_own, site_rules, site_visits, ways
 from .policy import NotRun
 
 OPS = ("open", "here", "read", "look", "click", "fill", "details", "password", "new_password", "back", "close")
@@ -59,6 +59,15 @@ def _private(access, host: str) -> bool:
 
 def private_open(access) -> bool:
     return bool(getattr(_tabs.get(_key(access)), "private", False))
+
+
+def cleans(access) -> bool:
+    """Its tab stands on a website that is cleaned up behind it: at the end of the job the tab goes, else it would put everything there again."""
+    tab = _tabs.get(_key(access))
+    try:
+        return bool(tab and not tab.his and not job_pages.mine(tab.url())) and site_forget.of(access.base, access.opt, site_rules.host(tab.url()))["how"] != "no"
+    except (ValueError, AttributeError):
+        return False
 
 
 def _in(text: str, shown: str) -> bool:
@@ -145,6 +154,7 @@ def _run(access, args: dict) -> str:
         old = _tabs.get(_key(access))
         if op == "here":
             tab = his_tab.Tab(_hosts(access), front)
+            tab.pointer = access.opt("browser.pointer") is True
             tab.take(url)
         else:
             private = not job_pages.mine(url) and _private(access, site_rules.host(url))
@@ -152,7 +162,7 @@ def _run(access, args: dict) -> str:
                 old.close()
                 old = None
             tab = old if old and not old.his else his_tab.Tab(_hosts(access, url))
-            tab.private = private
+            tab.private, tab.pointer = private, access.opt("browser.pointer") is True
             tab.hosts, tab.passed, tab.place = _hosts(access, url), None, str(access.opt("browser.place") or "tab")
             tab.go(url)
         _tabs[_key(access)] = tab

@@ -7,7 +7,7 @@ let d = null, at = "all", fresh = { kind: "program", name: "" }, writing = "";
 const more = new Set();                                    // places he is just adding, before anything is set there
 export const forgetWays = () => { d = null; };
 /** On the page of a program or a website: its ways are one click away. */
-export const waysButton = (place) => button("What it tries first here\u2026", () => { at = place; more.add(place); d = null; show("Computer use", "Ways"); });
+export const waysButton = (place) => button("What it tries first here\u2026", () => { at = place; more.add(place); d = null; document.querySelector("dialog.storage-window[open]")?.close(); show("Computer use", "Ways"); });
 
 const button = (label, onclick, cls = "") => h("button", { type: "button", class: `btn small ${cls}`, onclick }, label);
 const called = (place) => (place === "all" ? "Everywhere" : place === "browser" ? "Your browser, all websites" : place.startsWith("project ") ? `Project: ${d.projects.find((p) => String(p.id) === place.slice(8))?.name || place.slice(8)}` : place.startsWith("program ") ? `Program: ${place.slice(8)}` : `Website: ${place.slice(5)}`);

@@ -91,4 +91,6 @@ def call(do: str, timeout: float = 30, **args):
         raise Gone("This tab was closed. Use op open to open the page again.")
     if got["error"] == "changed":
         raise ValueError("The user went on to another page meanwhile. Send op here again.")
+    if got["error"] == "first":
+        raise ValueError("There is no page before this one in this tab. Use op open with the address.")
     raise ValueError(f"The browser can not do that on this page ({got['error'][:160]}). Some pages (the browser's own, its shop, PDF files) are closed to extensions.")

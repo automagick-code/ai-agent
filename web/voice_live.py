@@ -16,8 +16,8 @@ def part(app, req):
     except (binascii.Error, ValueError):
         raise ValueError("The sound could not be read.") from None
     id_, cursor, who = str(b.get("id") or "")[:40], b.get("cursor") is True, str(opt("mine.who"))
-    if opt("voice.live") is not True or not id_ or cursor and (dictate_pin.on() or manner.put_way(app.base, dictate.desk(), opt) == "paste"):
-        return {"off": True}                          # a kept window would come to the front each second
+    if opt("voice.live") is not True or not id_ or cursor and (dictate_pin.away(dictate.desk()) or manner.put_way(app.base, dictate.desk(), opt) == "paste"):
+        return {"off": True}                          # a kept window that lies behind would come to the front each second; is he in it himself, the words come at once
     if who != "all" and ear_model.ready(app.base):
         got = my_voice.sift(app.base, sound, float(opt("mine.strict")), str(opt("mine.short")), False, {"talk": str(b.get("talk") or "")[:40], "again": float(opt("mine.again")) * 60} if who == "start" else None)
         sound = None if got["unsure"] else got["sound"]

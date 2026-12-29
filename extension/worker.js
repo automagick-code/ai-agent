@@ -1,6 +1,7 @@
 // The agent's hands in his own browser. It asks the app on this PC (127.0.0.1) what to do and does exactly that one thing, only in tabs the app opened or he pointed to.
-// The app decides what is allowed (core/browse_gate.py). Nothing here reads a password, a cookie or the history.
+// The app decides what is allowed (core/browse_gate.py). Nothing here reads a password, what stands in a cookie, or the history.
 importScripts("lock.js");                                                  // post(): signed both ways
+importScripts("forget.js");                                                // cleaning up after a website
 
 const tabs = new Map();                                                    // tab -> { hosts, held, said, declined, yes }
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -17,6 +18,8 @@ async function loop() {
       await chrome.runtime.getPlatformInfo();                              // a sign of life, else the browser puts this script to sleep
       if (job.reload) { chrome.runtime.reload(); return; }
       learn(Boolean(job.learn));
+      forgets = job.forget === true;
+      sweep().catch(() => {});
       keys(job.logins || []);
       if (job.id) work(job);
     } catch { misses += 1; await wait(3000); }                             // the app is not running
@@ -99,7 +102,7 @@ function ask(e) {
 chrome.webNavigation.onBeforeNavigate.addListener(ask);
 chrome.webNavigation.onCommitted.addListener(ask);
 const leave = (tab) => chrome.tabs.update(tab, { url: "about:blank" });
-chrome.tabs.onRemoved.addListener((tab) => { if (tabs.delete(tab)) chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tab] }); });
+chrome.tabs.onRemoved.addListener((tab) => { const k = tabs.get(tab); if (tabs.delete(tab)) gone(k), chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tab] }); });
 
 /** One of the functions of page.js, in a world of its own that the page's scripts can not reach. */
 async function run(tab, op, args = []) {
@@ -131,6 +134,13 @@ async function settle(tab, most = 12000) {
 
 // ---------- a real press, as a hand does it: the browser only hands its kept password to a page after one ----------
 const say = (tab, method, params) => chrome.debugger.sendCommand({ tabId: tab }, method, params);
+/** A page nobody sees now (a tab behind, a window that others cover) is not drawn, and then a press of the mouse waits forever and never arrives (12-29: newegg, "Condition"). While the app works in it, it counts as seen; nothing comes to the front. */
+async function attach(tab) {
+  await chrome.debugger.attach({ tabId: tab }, "1.3");
+  await say(tab, "Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => {});
+}
+/** Longer than that: the way of the mouse is not taken here, the page presses it itself. */
+const soon = (work, ms = 2500) => Promise.race([work, wait(ms).then(() => { throw new Error("slow"); })]);
 chrome.debugger.onEvent.addListener((from, method, p) => {
   const k = tabs.get(from.tabId);
   if (!k || method !== "Page.javascriptDialogOpening") return;
@@ -162,8 +172,10 @@ const DO = {
       } catch { /* only for the eye */ }
     }
     await fence(tab, hosts);
+    if (forgets) { await look(known(tab)).catch(() => {}); known(tab).looked = true; }
     await chrome.tabs.update(tab, { url });
     await settle(tab);
+    if (tabs.has(tab)) tabs.get(tab).looked = false;
     return state(tab);
   },
   async allow({ tab, hosts }) { if (!known(tab).his) await fence(tab, hosts); return true; },
@@ -181,7 +193,7 @@ const DO = {
     const clip = number ? await run(tab, "box", [number]) : null;
     if (number && !clip) return "";
     try {
-      await chrome.debugger.attach({ tabId: tab }, "1.3");
+      await attach(tab);
       try { const got = await Promise.race([say(tab, "Page.captureScreenshot", { format: "jpeg", quality: 80, ...(clip ? { clip: { ...clip, scale: 1 } } : {}) }), wait(8000)]); if (got?.data) return got.data; }
       finally { await chrome.debugger.detach({ tabId: tab }).catch(() => {}); }
     } catch { /* another program is looking at this tab: the other way */ }
@@ -197,10 +209,11 @@ const DO = {
     k.yes = Boolean(asked);
     let real = false;
     try {
-      await chrome.debugger.attach({ tabId: tab }, "1.3");
+      await attach(tab);
       await say(tab, "Page.enable");
       const spot = { x: at.x, y: at.y, button: "left", clickCount: 1 };
-      for (const [x, y, ms] of hand?.way || []) { await say(tab, "Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "none" }); await wait(ms); }
+      for (const [x, y, ms] of hand?.way || []) { await soon(say(tab, "Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "none" })); await wait(ms); }
+      await soon(say(tab, "Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y, button: "none" }));      // tried before the press: does the mouse arrive at all?
       if (at.free && await run(tab, "still", [number, key, ...off])) {             // nothing slid over it meanwhile
         real = true;
         await say(tab, "Input.dispatchMouseEvent", { ...spot, type: "mousePressed" });
@@ -215,7 +228,7 @@ const DO = {
     return { how, ...(await state(tab)) };
   },
   async type({ tab, number, text, rests, first, last }) {                   // letter by letter; the app sends it in pieces, so that he can stop it
-    if (first) { const how = await run(tab, "begin", [number]); if (how !== "ok") return how; try { await chrome.debugger.attach({ tabId: tab }, "1.3"); } catch { return "plain"; } }
+    if (first) { const how = await run(tab, "begin", [number]); if (how !== "ok") return how; try { await attach(tab); } catch { return "plain"; } }
     let how = "ok";
     try {
       for (let i = 0; i < text.length; i++) {
@@ -232,7 +245,7 @@ const DO = {
     const boxes = both ? (await run(tab, "passes", [number])).map(([n]) => n) : [number], f = await chrome.webNavigation.getFrame({ tabId: tab, frameId: 0 });
     if (new URL(f.url).hostname !== host) throw new Error("changed");
     let done = 0, hand = false;
-    try { await chrome.debugger.attach({ tabId: tab }, "1.3"); hand = true; } catch { /* another program is looking at this tab */ }
+    try { await attach(tab); hand = true; } catch { /* another program is looking at this tab */ }
     for (const n of boxes.slice(0, 4)) {
       if (await run(tab, "ready", [n]) !== "ok") continue;
       if (hand) await say(tab, "Input.insertText", { text }).catch(() => {});
@@ -242,7 +255,7 @@ const DO = {
     return done;
   },
   async leave({ tab }) { if (!known(tab).his) await leave(tab); return true; },
-  async back({ tab }) { await chrome.tabs.goBack(tab); await settle(tab); return state(tab); },
+  async back({ tab }) { try { await chrome.tabs.goBack(tab); } catch { throw new Error("first"); } await settle(tab); return state(tab); },
   async show({ tab }) { const t = await chrome.tabs.update(tab, { active: true }); await chrome.windows.update(t.windowId, { drawAttention: true }); return true; },
-  async close({ tab }) { const k = tabs.get(tab); if (!k) return true; tabs.delete(tab); await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tab] }); if (!k.his) await chrome.tabs.remove(tab); return true; },
+  async close({ tab }) { const k = tabs.get(tab); if (!k) return true; tabs.delete(tab); gone(k); await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tab] }); if (!k.his) await chrome.tabs.remove(tab); return true; },
 };

@@ -1,10 +1,23 @@
 {
- "version": "0.36.1",
+ "version": "0.37.0",
  "news": [
-  "Lists of websites: each says what it is for, green \"Good: it may go there\" or red \"Blocked\". The refresh is a small round arrow. \"Try one\": type a website and see what the app would do.",
-  "Phone page: where \"Add to Home screen\" is, on Android and on the iPhone."
+  "Pressing buttons on websites works when the page is behind other windows. A small green pointer shows what it presses (can be switched off)",
+  "Diary: every part opens on a click, with links, whole paths and a button for the folder. What did not work says why, and whether it was your permissions",
+  "Addresses in answers can be clicked, and the model names them without being asked",
+  "When you delete a chat, the app asks what to do with the project only that chat uses: keep it or delete both. Can be switched off under Planning",
+  "New: clean up when it leaves a website. Its cookies there go after 30 seconds, for all websites or only some. Off until you switch it on (Computer use, Browser)",
+  "The list of websites opens in a window of its own",
+  "Dictation: words appear while you talk with a pinned window too, and the pause can go down to 0.2 seconds",
+  "Updates: Symphony comes first, a real progress bar, and no more lines to click away after ffmpeg"
  ],
  "past": [
+  {
+   "version": "0.36.1",
+   "news": [
+    "Lists of websites: each says what it is for, green \"Good: it may go there\" or red \"Blocked\". The refresh is a small round arrow. \"Try one\": type a website and see what the app would do.",
+    "Phone page: where \"Add to Home screen\" is, on Android and on the iPhone."
+   ]
+  },
   {
    "version": "0.36.0",
    "news": [
@@ -323,14 +336,6 @@
     "New switch: Test models while I am away (Model settings, What each model is good at).",
     "Copy the settings of one model to another (Model settings). An entry for the Start menu (General).",
     "Double and useless settings are gone."
-   ]
-  },
-  {
-   "version": "0.11.0",
-   "news": [
-    "Projects: \"Hide or delete\". Delete takes its chats, sheet, notes and folder; you see before what goes. Hidden ones can be shown again.",
-    "Lessons look at what is there already: a better one takes the place of the old one, and one that did not help is corrected.",
-    "Tools the agent makes can use tools of MCP servers inside."
    ]
   }
  ]

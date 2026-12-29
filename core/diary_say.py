@@ -116,10 +116,19 @@ def place(rows: list[dict]) -> list[dict]:
             out.append(piece(kind + few([t + times(c) for t, c in count.items()]), rs))
         else:
             out.append(piece(kind + times(n), rs))
-    lost = _joined(failed)
-    if len(lost) > 3:
-        lost = [*lost[:2], piece(f"{len(failed) - sum(len(x['ids']) for x in lost[:2])} more steps did not work", [r for _t, r in failed][2:])]
-    return [*out, *lost, *_joined(apart)]
+    return [*out, *_joined(apart)]                    # what did not work stands in a part of its own (failed)
+
+
+def failed(rows: list[dict]) -> list[dict]:
+    """What it tried and what did not come to it, each with where and why (his word 12-29 00:18). What counts, such as paying, is said where it happened."""
+    out = []
+    for r in rows:
+        if not bad(r) or r["tool"] not in ("browser", "computer", "web_fetch", "web_search") or any(c["code"] in ("site_deed", "password") for c in r["codes"]) or counts(r):
+            continue
+        text = tried(plain(r)) if r["tool"] in ("browser", "computer") else f"tried to read a page of {where(r['what'])}, which did not work" if r["tool"] == "web_fetch" else "tried to search the web, which did not work"
+        at = r.get("site") if r["tool"] == "browser" else ""
+        out.append((f"{at + ': ' if at else ''}{text}{': ' + r['not'] if r.get('not') else ''}", r))
+    return _joined(out)
 
 
 def net(rows: list[dict]) -> list[dict]:
@@ -130,8 +139,6 @@ def net(rows: list[dict]) -> list[dict]:
         out.append(piece("searched for " + few([f"\"{' '.join(r['what'].split())[:80]}\"" for r in asked]), asked))
     if good := [r for r in read if not bad(r)]:
         out.append(piece(f"read {len(good)} page{'s' if len(good) > 1 else ''} ({few([where(r['what']) for r in good], 6)})", good))
-    if gone := [r for r in read if bad(r)]:
-        out.append(piece(f"{len(gone)} page{'s' if len(gone) > 1 else ''} could not be read ({few([where(r['what']) for r in gone], 6)})", gone))
     return out
 
 

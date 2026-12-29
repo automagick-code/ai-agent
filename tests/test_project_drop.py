@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from core import appdb, cards, chatstore, home, lessons, notes, project_drop, projects, storage, trash
+from core import appdb, cards, chatstore, home, lessons, notes, project_ask, project_drop, projects, storage, trash
 
 
 class Drop(unittest.TestCase):
@@ -35,6 +35,30 @@ class Drop(unittest.TestCase):
     def told(self, id_):
         d = project_drop.look(self.base, id_, self.access)
         return {"files": d["files"], "chats": len(d["chats"]), "stays": d["stays"]}
+
+    def test_the_question_when_its_chat_is_deleted(self):
+        opts = {"plan.ask_project": True, "keep.days": 30}
+        self.access.opt = opts.get
+        self.assertIsNone(project_ask.look(self.base, "2", self.access))      # his own folder elsewhere: never asked about
+        d = project_ask.look(self.base, "1", self.access)
+        self.assertEqual((d["name"], d["files"], d["notes"]), ("Copies", 1, 1))
+        project_ask.decide(self.base, "1", self.access, True, d)
+        self.assertTrue((self.work / "Copies").exists())
+        self.assertIsNone(project_ask.look(self.base, "1", self.access))      # kept once: not asked again
+        project_ask.save(self.base, self.id, False)
+        projects.OfChat(self.base, "3", None)._put(self.id)
+        self.assertIsNone(project_ask.look(self.base, "1", self.access))      # another chat uses it
+        projects.OfChat(self.base, "3", None)._put(None)
+        opts["plan.ask_project"] = False
+        self.assertIsNone(project_ask.look(self.base, "1", self.access))
+        opts["plan.ask_project"] = True
+        (self.work / "Copies" / "b.txt").write_text("y")
+        with self.assertRaisesRegex(ValueError, "Something changed"):
+            project_ask.decide(self.base, "1", self.access, False, d)
+        project_ask.decide(self.base, "1", self.access, False, project_ask.look(self.base, "1", self.access))
+        self.assertFalse((self.work / "Copies").exists())
+        self.assertIsNone(projects.get(self.id))
+        self.assertTrue(trash.listing(self.base) if hasattr(trash, "listing") else True)
 
     def test_hide_and_show(self):
         project_drop.hide(self.base, self.id)

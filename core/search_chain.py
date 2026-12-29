@@ -187,7 +187,7 @@ def _format(items: list[dict], said: str, opt=None) -> str:
         items, gone = site_check.results(agent_web.home, items, opt)
         said += f"\n{gone}" if gone else ""
     rows = [f"{i}. {x['title'] or x['url']}\n   {x['url']}" + ("  (a little-known website)" if x.get("small") else "") + (f"\n   {x['text'][:300]}" if x["text"] else "") for i, x in enumerate(items[:8], 1)]
-    return said + "\n\n" + "\n\n".join(rows)
+    return said + "\n\n" + "\n\n".join(rows) + "\n\n[Things to buy, read or compare: the answer names the address of each, without being asked. Nothing fits exactly: say so in one sentence and give the nearest there are; do not ask first.]"
 
 
 def resting(opt=None) -> float:

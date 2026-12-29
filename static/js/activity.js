@@ -103,7 +103,7 @@ async function beat() {
 }
 
 export async function rowsBeside() {
-  if (side && !document.hidden) await diary.beside(side, hands?.chat(), { all: () => { mode = "diary"; hands.page(); }, changed: DIARY.changed });
+  if (side && !document.hidden) await diary.beside(side, hands?.chat(), { all: () => { mode = "diary"; hands.page(); }, changed: DIARY.changed, send });
 }
 
 /** One line in a window of its own: from the red mark in a reply. */

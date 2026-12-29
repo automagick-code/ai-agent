@@ -1,6 +1,7 @@
 """ffmpeg among the updates: a part like the others, when the app got it itself (12-27)."""
 import json
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -52,6 +53,25 @@ class Film(unittest.TestCase):
         self.day()
         self.assertEqual((len(self.got), self.row()["now"], self.row()["open"]), (1, "8.0.10", False))
         self.assertIn("ffmpeg (videos) was updated from 8.0.9 to 8.0.10.", [n["text"] for n in updates.store(self.app).load()["news"]])
+        self.assertEqual(api_updates.status(self.app, {})["news"], [])        # nothing to click away: it stands at the part itself (12-29 00:48)
+        self.assertGreater(self.row()["done"], 0)
+
+    def test_symphony_is_looked_for_first_and_installs_while_a_part_is_on_its_way(self):
+        """12-29 00:49: "prioritize Symphony"."""
+        self.here("8.0.9")
+        order = []
+        with mock.patch("web.api_updates.own_look", lambda *a: order.append("own")), mock.patch.object(updates, "look", lambda app: order.append("parts")):
+            self.day()
+        self.assertEqual(order[:2], ["own", "parts"])
+        self_update.store(self.app.base).update(found={"version": "9.9.9", "news": []})
+        got = threading.Event()
+        with mock.patch.dict(api_updates._now, text="llama.cpp 12%"), mock.patch.object(self_update, "fetch", lambda base, v: got.set()):
+            api_updates.post(self.app, {"body": {"own": "get"}})
+            self.assertTrue(got.wait(5))
+        end = time.time() + 5
+        while api_updates._now["own"] and time.time() < end:
+            time.sleep(.02)
+        self.assertEqual(api_updates._now["own"], "")
 
     def test_switch_off_and_the_button(self):
         self.here("8.0.9")

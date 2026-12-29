@@ -6,7 +6,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import activity, activity_rules, mine, trash, undo
+from . import activity, activity_rules, mine, trash, undo, why_not
 
 MOST = 4000                                           # lines looked at in one go
 
@@ -29,6 +29,7 @@ def _judged(base, rows: list[dict]) -> list[dict]:
         r["level"], left = activity_rules.level(r, own, later)
         r["why"] = [{"code": x["code"], "say": activity_rules.SAY[x["code"]] + (f": {x['of']}" if x.get("of") else "") + (f" ({x['n']})" if x.get("n", 0) > 1 else "") + (f", {x['old']} of them old" if x.get("old") and x.get("n", 0) > 1 else ", an old one" if x.get("old") else ""),
                      "folder": str(Path(x["files"][0]).parent) if x.get("files") else ""} for x in left]
+        r["not"] = why_not.say(r["said"], [x["code"] for x in r["codes"]]) if not r["ok"] else ""
     return rows
 
 
@@ -53,7 +54,7 @@ def jobs(base, day: str = "", days: int = 1, level: int = 0, tag: str = "", find
         if fits(r):
             job = out.setdefault(r["run"], {"run": r["run"], "chat": r["chat"], "title": r["title"], "who": r["who"], "began": r["began"], "ended": r["ended"], "level": 0, "new": 0, "rows": []})
             job["level"], job["new"] = max(job["level"], r["level"]), job["new"] + (r["level"] == 2 and not r["seen"])
-            job["rows"].append({k: r[k] for k in ("id", "at", "tool", "what", "subject", "tags", "files", "ok", "here", "allowed", "more", "said", "seen", "level", "why", "undo", "planned")})
+            job["rows"].append({k: r[k] for k in ("id", "at", "tool", "what", "subject", "tags", "files", "ok", "here", "allowed", "more", "said", "seen", "level", "why", "undo", "planned", "not")})
     for job in out.values():
         job["rows"].reverse()
     return {"jobs": sorted(out.values(), key=lambda j: j["rows"][-1]["at"], reverse=True), "counts": counts, "cut": len(rows) == MOST, "rules": [{"id": r["id"], "says": activity_rules.says(r), "always": bool(r.get("always"))} for r in activity_rules.rules(base)]}

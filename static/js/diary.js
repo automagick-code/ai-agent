@@ -2,10 +2,10 @@
 import { api, h } from "./api.js";
 import { pills } from "./opts.js";
 import { askText } from "./dialog.js";
-import { rows as stepLines } from "./act_line.js";
+import { rows as stepLines, whyNot, called } from "./act_line.js";
 
 const DAYS = [["1", "Today"], ["2", "2 days"], ["7", "7 days"], ["30", "30 days"], ["400", "All"]];
-const KINDS = [["", "Everything"], ["look", "To look at, not seen yet"], ["red", "With something red"], ["away", "While I was away"], ["timer", "Timed jobs"], ["site", "In my browser"], ["site+net", "On the internet"], ["program", "In programs"], ["files", "With files"], ["commands", "With commands"], ["refused", "Something not allowed"]];
+const KINDS = [["", "Everything"], ["look", "To look at, not seen yet"], ["red", "With something red"], ["away", "While I was away"], ["timer", "Timed jobs"], ["site", "In my browser"], ["site+net", "On the internet"], ["program", "In programs"], ["files", "With files"], ["commands", "With commands"], ["failed", "Something did not work"], ["refused", "Something not allowed"]];
 const WHO = { timer: "a timed job", outside: "from a trusted connection" };
 const at = { days: "7", kind: "", find: "" }, open = new Set(), steps = {};
 let summing = "", page = null, d = null, said = "", busy = 0, how = null, drawn = "";
@@ -18,7 +18,22 @@ export function bits(list) {
   return list.flatMap((b, n) => [n ? "; " : "", b.red ? h("span", { class: "diary-red", role: "button", tabindex: "0", title: "See this step", onclick: show(b), onkeydown: (e) => { if (e.key === "Enter") show(b)(e); } }, b.t) : b.t]);
 }
 export const pageLink = (url) => (/^https?:/.test(url || "") ? h("a", { class: "small act-page", href: url, target: "_blank", rel: "noreferrer", title: url }, "Open the page") : "");
-const part = (p) => h("div", { class: "diary-part" }, h("b", {}, p.name), p.long ? h("span", { class: "muted" }, `, ${p.long}`) : "", ": ", bits(p.bits), ". ", pageLink(p.url));
+/** The steps behind one part, each with what he can follow: links, whole paths, folders, reasons (his word 12-29 00:18: "it just needs to give me more of an ability to follow up"). */
+function behind(p, all, home, send) {
+  const ids = new Set(p.bits.flatMap((b) => b.ids)), mine = all.filter((r) => ids.has(r.id)), out = [], seen = new Set();
+  const link = (url, text) => h("a", { href: url, target: "_blank", rel: "noreferrer", title: url }, text || url);
+  const one = (r, ...what) => out.push(h("li", {}, h("span", { class: "muted small" }, `${new Date(r.at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}  `), what, whyNot(r) ? h("div", { class: "act-why" }, whyNot(r)) : ""));
+  for (const r of mine) {
+    const paths = [["made", "made"], ["changed", "changed"], ["gone", "deleted"]].flatMap(([k, say]) => (r.files[k] || []).map((x) => [x, say])), bare = r.what.split("\n")[0], url = /https?:\/\/\S+/.exec(r.what)?.[0];
+    if (p.kind === "files" || paths.length && p.kind !== "commands") for (const [path, say] of paths) { if (seen.has(path + say)) continue; seen.add(path + say); one(r, `${say} `, h("b", {}, path), h("span", { class: "muted small" }, home && path.toLowerCase().startsWith(home.toLowerCase()) ? " in the folder of this job " : " "), say === "deleted" ? "" : h("button", { type: "button", class: "link small", onclick: () => send({ folder: path }) }, "Open the folder")); }
+    else if (r.tool === "web_fetch" && url) one(r, "read ", link(url));
+    else if (r.tool === "web_search") one(r, `searched for \u201c${bare}\u201d`);
+    else if (r.tool === "browser" || r.tool === "computer") one(r, bare, " ", /^https?:/.test(r.files.url || "") ? link(r.files.url, "Open the page") : "");
+    else if (r.tool === "run_command") one(r, h("code", {}, bare.slice(0, 300)));
+    else one(r, `${called(r.tool)}: `, h("b", {}, bare.slice(0, 300) || "the folder of this job"));
+  }
+  return h("ol", { class: "act-steps diary-behind" }, out.length ? out : h("li", { class: "muted" }, "Nothing more is known about it."));
+}
 
 /** The model's own summary (core/diary_model.py) stands above the app's lines and is marked as what it is. */
 function words(s) {
@@ -39,7 +54,10 @@ export function session(s, use) {
     h("div", { class: "diary-head" }, h("i", { class: `act-dot l${s.look ? 2 : s.seen ? 0 : 1}` }), h("span", { class: "grow" }, h("b", {}, s.began), `, ${s.long}`, meta ? h("span", { class: "muted small" }, ` ${meta}`) : ""),
       s.seen ? "" : h("button", { type: "button", class: "act-ok", title: "OK, seen: all of this", "aria-label": "OK, seen: all of this", onclick: () => use.tick(s) }, "\u2713")),
     h("div", { class: "diary-for" }, h("span", { class: "muted" }, "For: "), s.fors.slice(0, 4).flatMap((t, n) => [n ? h("span", { class: "muted" }, ", then ") : "", `\u201c${t}\u201d`]), s.fors.length > 4 ? h("span", { class: "muted" }, ` and ${s.fors.length - 4} more`) : ""),
-    words(s), s.parts.map(part),
+    words(s), s.parts.map((p, n) => {
+      const id = `part-${s.key}-${n}-${p.name}`, on = open.has(id), flip = async () => { if (open.has(id)) open.delete(id); else { open.add(id); if (!steps[s.key]) try { steps[s.key] = (await api(`/api/diary?steps=${encodeURIComponent(s.key)}`)).rows; } catch { steps[s.key] = []; } } use.again(); };
+      return h("div", { class: "diary-part" + (p.kind === "failed" ? " diary-failed" : "") }, h("button", { type: "button", class: "link diary-open", "aria-expanded": String(on), title: on ? "Fold it" : "See each of them", onclick: flip }, on ? "\u25be " : "\u25b8 ", h("b", {}, p.name)), p.long ? h("span", { class: "muted" }, `, ${p.long}`) : "", ": ", bits(p.bits), ". ", pageLink(p.url), on && steps[s.key] ? behind(p, steps[s.key], s.home, use.send) : "");
+    }),
     use.short ? "" : h("div", { class: "row diary-do" }, h("button", { type: "button", class: "link small", "aria-expanded": String(open.has(key)), onclick: () => { if (open.has(key)) open.delete(key); else open.add(key); use.again(); } }, open.has(key) ? "Hide the steps" : s.steps > 1 ? `All ${s.steps} steps` : "The step"), h("button", { type: "button", class: "link small", title: "What worked here, step by step, for the next time", onclick: () => keep(s.key, "", s.fors[0].split(/\s+/).slice(0, 5).join(" ").replace(/[^\w .,()+-]/g, ""), (t) => { said = t; draw(); }) }, "Keep as a job flow"), use.title(s.chat) ? h("button", { type: "button", class: "link small", onclick: () => use.goTo(s.chat) }, "Open the chat") : "", use.sum?.(s) || ""),
     !use.short && open.has(key) ? list : "");
 }
@@ -103,6 +121,6 @@ export async function beside(side, chat, given) {
   drawn = now;
   const red = list.reduce((n, s) => n + s.look, 0), top = side.querySelector(".act-rows")?.scrollTop || 0;
   side.replaceChildren(list.length ? h("details", { class: "act-side", open: red > 0 || open.has("beside"), ontoggle: (e) => { if (e.target.open) open.add("beside"); else open.delete("beside"); } }, h("summary", {}, h("i", { class: `act-dot l${red ? 2 : 1}` }), `What it did${red ? `: ${red} to look at` : ""}`),
-    h("div", { class: "act-rows" }, list.map((s) => session(s, { short: true, tick: (x) => tick(x, given.changed) }))), h("div", { class: "row" }, h("button", { type: "button", class: "link small", onclick: given.all }, "See everything"))) : "");
+    h("div", { class: "act-rows" }, list.map((s) => session(s, { short: true, tick: (x) => tick(x, given.changed), again: () => { drawn = ""; beside(side, chat, given); }, send: given.send }))), h("div", { class: "row" }, h("button", { type: "button", class: "link small", onclick: given.all }, "See everything"))) : "");
   const box = side.querySelector(".act-rows"); if (box) box.scrollTop = top;
 }

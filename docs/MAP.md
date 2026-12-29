@@ -194,6 +194,7 @@ The work itself: nothing here knows about the page.
 - `core/procs.py` Which programs did a command start, and did one of them open a window?
 - `core/program_rules.py` His list of programs for mouse and keyboard (page Computer use, Browser):
 - `core/project_also.py` SEVERAL PROJECTS (his wish, 12-25 21:41 and 21:59).
+- `core/project_ask.py` A CHAT IS DELETED:
 - `core/project_drop.py` TAKING A PROJECT AWAY (his word 12-27 07:38).
 - `core/project_jobs.py` THE JOBS OF A PROJECT, over all its chats:
 - `core/project_shelf.py` WHAT A PROJECT KEEPS (his word, 12-25 21:57):
@@ -270,6 +271,7 @@ The work itself: nothing here knows about the page.
 - `core/signs.py` What a text on the screen means, read by the app itself:
 - `core/site_check.py` MAY IT GO TO A WEBSITE THAT IS NOT ON HIS LIST?
 - `core/site_feeds.py` THE FREE LISTS OF WEBSITES on the net (his word 12-28 22:02:
+- `core/site_forget.py` CLEANING UP AFTER A WEBSITE (his word 12-29 00:59):
 - `core/site_lists.py` LISTS OF GOOD AND BAD WEBSITES, kept on this PC (his word 12-28 22:02):
 - `core/site_own.py` WHAT COUNTS ON ONE WEBSITE (his word 12-27 14:00):
 - `core/site_rules.py` On which websites the agent may work in his browser:
@@ -368,6 +370,7 @@ The work itself: nothing here knows about the page.
 - `core/ways_desk.py` HOW IT RUNS RIGHT, at the command desk (his word 12-28 21:49).
 - `core/webguard.py` The only way out for the hidden browser:
 - `core/which_copy.py` TWO COPIES of the app (his go, 12-26 20:06):
+- `core/why_not.py` WHY A STEP DID NOT WORK, in one sentence for HIM (his word 12-29 00:24:
 - `core/word_everywhere.py` One word goes out of a whole project:
 
 ## web
@@ -453,7 +456,7 @@ The page.
 - `static/js/bars.js` The two bars beside the chat:
 - `static/js/best.js` How well each model did the tests for a kind of work (core/model_roles.py).
 - `static/js/chat.js` Chat page.
-- `static/js/chat_delete.js` The question before a chat is deleted that has a folder of its own:
+- `static/js/chat_delete.js` The question before a chat is deleted that has a folder of its own or in which a project was begun:
 - `static/js/chat_search.js` The search over the chat list:
 - `static/js/check.js` Page General, "Check Symphony" (core/selfcheck.py):
 - `static/js/choices.js` A question at the end of an answer gets buttons:
@@ -568,6 +571,7 @@ The extension for his browser.
 
 - `extension/fields.js` What a box of a form asks for:
 - `extension/fill.js` Only on the websites he keeps a password for in the app (page Passwords):
+- `extension/forget.js` Cleaning up after a website (his word 12-29 00:59; core/site_forget.py says where and how long):
 - `extension/learn.js` Only there when he switched on "Also what I type myself":
 - `extension/lock.js` The lock on the line to the app (core/ext_lock.py is the other side).
 - `extension/page.js` What runs inside a page, in a world of its own that the page's scripts can not reach:

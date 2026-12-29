@@ -50,5 +50,5 @@ def named(words: list[str], path) -> bool:
 
 def why(path) -> str:
     return (f"Not written: the user named {Path(path).name} as a file that is there, and it is not. What stands in it only he knows, so it is not made up, also not as a sample under that name. "
-            "Look once whether it lies somewhere else or has a slightly other name. If not: do everything that works without it, leave what needs it open, and say in one line that it is missing. "
+            "Look once whether it has a slightly other name in this project. Is there one of that name somewhere else on the PC, do not take it by yourself: say where it lies and ask. Do everything that works without it, leave what needs it open, and say in one line that it is missing. "
             "To try your code out, make a small file with another name in a folder for tests, and never let it change his own files.")

@@ -226,7 +226,7 @@ class Leave(Folder):
         self.assertTrue(self.look()["own"])
 
     def test_a_chat_without_one(self):
-        self.assertEqual(self.look("old"), {"own": False, "goes": "nothing"})
+        self.assertEqual(self.look("old"), {"own": False, "goes": "nothing", "project": None})
         self.assertEqual(api_chat_folder.post(self.app, {"body": {"chat": "old", "leave": {}}})["said"], "")
 
 

@@ -106,6 +106,20 @@ own.read = () => {
   return { url: location.href, title: document.title, text: out.replace(/[ \t]+\n/g, "\n").replace(/\n{2,}/g, "\n").trim(), boxes: els.filter((e) => secret(e)).length, human: own.human(), state: document.readyState };
 };
 own.box = (n) => { const el = els[n - 1]; if (!el?.isConnected) return null; el.scrollIntoView({ block: "nearest", behavior: "instant" }); const r = el.getBoundingClientRect(), old = el.style.outline; el.style.outline = "3px solid #e5534b"; setTimeout(() => { el.style.outline = old; }, 700); return r.width > 2 && r.height > 2 && r.width < 400 && r.height < 300 ? { x: Math.max(0, r.x - 90 + scrollX), y: Math.max(0, r.y - 24 + scrollY), width: r.width + 180, height: r.height + 48 } : null; };
+/** For his eyes only: a pointer that goes to the button, and a frame around it. In a shadow of its own, so the page's own look and scripts do not meet it; nothing can be pressed on it. */
+let showing = null, from = [40, 40];
+own.point = (n) => {
+  const el = els[n - 1]; if (!el?.isConnected) return false;
+  el.scrollIntoView({ block: "center", behavior: "instant" });
+  const r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; showing?.remove();
+  const box = showing = document.createElement("symphony-pointer"), in_ = box.attachShadow({ mode: "closed" }), frame = document.createElement("div"), hand = document.createElement("div");
+  box.style.cssText = "all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647";
+  frame.style.cssText = `position:fixed;left:${r.x - 4}px;top:${r.y - 4}px;width:${r.width + 8}px;height:${r.height + 8}px;box-sizing:border-box;border:3px solid #34d399;border-radius:8px;opacity:0;transition:opacity .25s .25s`;
+  hand.style.cssText = `position:fixed;left:0;top:0;width:18px;height:18px;border-radius:50%;background:#34d399;border:2px solid #06281c;box-shadow:0 1px 6px #0008;transform:translate(${from[0] - 9}px,${from[1] - 9}px);transition:transform .35s ease-out`;
+  in_.append(frame, hand); document.documentElement.append(box); void hand.offsetWidth;
+  hand.style.transform = `translate(${x - 9}px,${y - 9}px)`; frame.style.opacity = "1"; from = [x, y];
+  setTimeout(() => { box.remove(); if (showing === box) showing = null; }, 1500); return true;
+};
 own.click = (n, key, sent) => {
   const el = els[n - 1], d = own.describe(n); if (!d) return "gone"; if (key !== d.key) return "changed"; if (d.off) return "grey"; if (!d.seen) return "hidden";
   if (el.localName === "a") el.target = "_self"; if (el.form) { el.form.setAttribute("target", "_self"); el.removeAttribute("formtarget"); }

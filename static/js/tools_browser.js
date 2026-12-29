@@ -8,13 +8,18 @@ import { week, visited, visits, forgetVisits } from "./diary_sites.js";
 
 let st = null, fresh = { name: "", what: "use" };
 const open = new Set(), SHOWN = 25;
-let all = false, look = "";
+let all = false, look = "", sites = null;                  // sites: the window with the list (his word 12-28 23:50: it gets long)
+function openSites() {
+  sites = h("dialog", { class: "dialog storage-window", "aria-label": "Your list of websites" }, h("div", { class: "row window-head" }, h("h1", {}, "Websites"), h("button", { type: "button", class: "btn small", onclick: () => sites.close() }, "Close")), h("div", { class: "scroll" }, h("div", { class: "page" })));
+  const mine = sites; sites.addEventListener("close", () => { mine.remove(); look = ""; });
+  document.body.append(sites); sites.showModal();
+}
 const when = (at) => new Date(at * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 export const forgetBrowser = () => { st = null; forgetVisits(); };
 const WHAT = [["use", "may work there"], ["login", "may work there and sign in"], ["never", "never"]];
 
 export function browserTab(redraw, tell) {
-  const items = set.data.groups.find((g) => g.id === "browser").items, first = ["browser.on", "browser.sites", "browser.small", "browser.top", "browser.whole", "browser.place", "browser.tabs"], usual = items.filter((x) => !first.includes(x.id));
+  const items = set.data.groups.find((g) => g.id === "browser").items, first = ["browser.on", "browser.sites", "browser.small", "browser.top", "browser.whole", "browser.place", "browser.pointer", "browser.tabs"], usual = items.filter((x) => !first.includes(x.id));
   const top = [head("Working in your browser", ""), h("div", { class: "perm-card" }, first.map((id) => items.find((x) => x.id === id)).filter(Boolean).map(settingRow))];
   const load = () => api("/api/browser").then((d) => { st = d; redraw(); if (!d.there) return api("/api/browser", { connect: true }); }).catch((e) => tell(e.message, true));
   if (!st) { load(); return [...top, h("p", { class: "muted small" }, "Loading…")]; }
@@ -28,12 +33,17 @@ export function browserTab(redraw, tell) {
   const name = h("input", { value: fresh.name, "aria-label": "Website", placeholder: "Website, such as example.com", autocomplete: "off", oninput: (e) => { fresh.name = e.target.value; } });
   const fold = (id, title, right, body) => h("div", { class: "with-sub" }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("button", { type: "button", class: "link tool-name", "aria-expanded": String(open.has(id)), onclick: () => { if (open.has(id)) open.delete(id); else open.add(id); redraw(); } }, `${open.has(id) ? "\u25be" : "\u25b8"} ${title}`), right.note ? h("div", { class: "muted small" }, right.note) : ""), h("span", { class: "answer-wrap" }, right.control)), open.has(id) ? h("div", { class: "sub-rows" }, body()) : "");
   const fit = st.rules.filter((r) => !look || r.name.includes(look.toLowerCase().trim())), rules = (all || look ? fit : fit.slice(0, SHOWN)).map((r) => { const n = Object.keys(r.own).length; return fold(r.name, r.name, { note: [r.word, r.at ? `last there ${when(r.at)}${r.times > 1 ? `, opened ${r.times} times` : ""}` : "", visited(r.name), n ? `${n} thing${n > 1 ? "s" : ""} set apart from the others` : "", said(st.manner[`site ${r.name}`])].filter(Boolean).join(", "), control: pick(r.what, (what) => send({ rule: what === "drop" ? { name: r.name, what: "", drop: true } : { name: r.name, what } }), [...(r.what ? [] : [["", "as for all websites"]]), ["drop", "take off the list"]]) }, () => [...visits(r.name, did(r)), ...site(r, usual, send), ...manner(st.manner[`site ${r.name}`] || {}, st.manner.browser || {}, (put) => send({ manner: { kind: "site", name: r.name, put } }), r.name)]); });
-  return [...top, line,
-    head("Websites", "", "One list for the whole app: those you set, and those the model went to by itself, the last one first. Click a name: what it did there, and everything can be set for that website alone. What you do not set there follows \"All websites\"."),
+  const inside = () => [
     week(redraw),
-    h("div", { class: "perm-card" }, fold("*", "All websites", { note: ["What counts where nothing else is set.", said(st.manner.browser)].filter(Boolean).join(" "), control: "" }, () => [...usual.map(settingRow), ...manner(st.manner.browser || {}, null, (put) => send({ manner: { kind: "browser", put } }), "your browser")]), st.rules.length > 8 ? h("div", { class: "row pad-y" }, h("input", { type: "search", id: "siteLook", value: look, placeholder: `Find one of ${st.rules.length}`, "aria-label": "Find a website in the list", oninput: (e) => { look = e.target.value; const at = e.target.selectionStart; redraw(); const again = document.getElementById("siteLook"); again?.focus(); again?.setSelectionRange(at, at); } })) : "", rules,
-      !all && !look && fit.length > SHOWN ? button(`Show all ${fit.length}`, () => { all = true; redraw(); }) : "",
-      h("div", { class: "row pad-y", style: "flex-wrap:wrap" }, name, pick(fresh.what, (what) => { fresh.what = what; }), button("Add", async () => { const n = fresh.name.trim(); if (n && await send({ rule: fresh })) { open.add(st.rules.find((x) => n.includes(x.name))?.name || n); fresh = { name: "", what: "use" }; redraw(); } }, true))),
+    st.rules.length > 8 ? h("div", { class: "row pad-y" }, h("input", { type: "search", id: "siteLook", value: look, placeholder: `Find one of ${st.rules.length}`, "aria-label": "Find a website in the list", oninput: (e) => { look = e.target.value; const at = e.target.selectionStart; redraw(); const again = document.getElementById("siteLook"); again?.focus(); again?.setSelectionRange(at, at); } })) : "",
+    h("div", { class: "perm-card" }, rules.length ? rules : h("div", { class: "muted small pad-y" }, look ? "None with these letters." : "None yet."), !all && !look && fit.length > SHOWN ? button(`Show all ${fit.length}`, () => { all = true; redraw(); }) : "",
+      h("div", { class: "row pad-y", style: "flex-wrap:wrap" }, name, pick(fresh.what, (what) => { fresh.what = what; }), button("Add", async () => { const n = fresh.name.trim(); if (n && await send({ rule: fresh })) { open.add(st.rules.find((x) => n.includes(x.name))?.name || n); fresh = { name: "", what: "use" }; redraw(); } }, true)))];
+  if (sites?.isConnected) { const box = sites.querySelector(".scroll"), top_ = box.scrollTop; box.querySelector(".page").replaceChildren(...[inside()].flat()); box.scrollTop = top_; }
+  const last = st.rules.find((r) => r.at);
+  return [...top, line,
+    head("Websites", "", "One list for the whole app: those you set, and those the model went to by itself. What you do not set for a website follows \"All websites\"."),
+    h("div", { class: "perm-card" }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, `Your list of websites (${st.rules.length})`), h("div", { class: "muted small" }, last ? `The last one: ${last.name}, ${when(last.at)}. What it did on each, and what it may do there.` : "What it did on each, and what it may do there.")), button("Open the list", () => { openSites(); redraw(); }, true)),
+      fold("*", "All websites", { note: ["What counts where nothing else is set.", said(st.manner.browser)].filter(Boolean).join(" "), control: "" }, () => [...usual.map(settingRow), ...manner(st.manner.browser || {}, null, (put) => send({ manner: { kind: "browser", put } }), "your browser")])),
     ...siteLists(redraw, tell, load)];
 }
 
@@ -52,6 +62,6 @@ function site(r, usual, send) {
   return [...kinds.flatMap((x) => [one(x), ...(x.id === "browser.pay" && own.pay === "limit" ? [
     field("most", "At most", "In the money the page shows. The app reads the price on the page itself, not the model. Can it not read one, or is it more: you are asked.", { type: "number", min: 0, step: "any", placeholder: "25" }),
     field("words", "Only for", "Words of the thing; one of them has to stand on the page. Empty = anything.", { placeholder: "coffee filters, Hario V60" }),
-    field("left", "How often", "1 = one time only. Empty = no limit.", { type: "number", min: 0, placeholder: "1" }), field("until", "Until", "The last day it counts. Empty = no end.", { type: "date" })] : [])]),
+    field("left", "How often", "1 = one time only. Empty = no limit.", { type: "number", min: 0, placeholder: "1" }), field("until", "Until", "The last day it counts. Empty = no end.", { type: "date" })] : []), ...(x.id === "browser.forget" && ["new", "all"].includes(own.forget || x.value) ? [field("wait", "How long after that", "Seconds. Empty = as for all websites.", { type: "number", min: 0, placeholder: String(usual.find((y) => y.id === "browser.forget_wait")?.value ?? 30) })] : [])]),
     h("div", { class: "perm-row" }, h("div", { class: "perm-text", style: "flex:1" }, h("b", {}, "Your own words for this website"), h("div", { class: "muted small" }, "The model reads them with every page there, before those for all websites."), note)), h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "How it is done here"), info("A job flow the model goes by on this website. \"Keep this as the way to do it here\", at a visit above, makes one out of what worked.")), h("select", { "aria-label": `Job flow for ${r.name}`, onchange: (e) => put({ flow: e.target.value }) }, h("option", { value: "" }, "No job flow"), [...new Set([...st.flows, ...(own.flow ? [own.flow] : [])])].map((f) => h("option", { value: f, selected: f === own.flow }, f)))), waysButton(`site ${r.name}`)];
 }
