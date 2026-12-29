@@ -1,12 +1,19 @@
 {
- "version": "0.36.0",
+ "version": "0.36.1",
  "news": [
-  "Watch something for me (Jobs, Timed jobs, New timer): a price or any other value, looked at as often as you say. The app remembers the values, draws how they went, and only tells you when it changes, or is at or below your number. Or say it in the chat: \"watch the price of X, tell me below 500\".",
-  "A value the model names but never read on a page does not count.",
-  "\"You decide\" leaves your model the way, not the facts: a missing price, date or file is no longer made up. It does the rest and says what is missing.",
-  "Keep this as the way to do it here: at each visit to a website (Computer use, Browser). What worked becomes a job flow, and the model goes by it the next time. In Activity each job has \"Keep as a job flow\"."
+  "Lists of websites: each says what it is for, green \"Good: it may go there\" or red \"Blocked\". The refresh is a small round arrow. \"Try one\": type a website and see what the app would do.",
+  "Phone page: where \"Add to Home screen\" is, on Android and on the iPhone."
  ],
  "past": [
+  {
+   "version": "0.36.0",
+   "news": [
+    "Watch something for me (Jobs, Timed jobs, New timer): a price or any other value, looked at as often as you say. The app remembers the values, draws how they went, and only tells you when it changes, or is at or below your number. Or say it in the chat: \"watch the price of X, tell me below 500\".",
+    "A value the model names but never read on a page does not count.",
+    "\"You decide\" leaves your model the way, not the facts: a missing price, date or file is no longer made up. It does the rest and says what is missing.",
+    "Keep this as the way to do it here: at each visit to a website (Computer use, Browser). What worked becomes a job flow, and the model goes by it the next time. In Activity each job has \"Keep as a job flow\"."
+   ]
+  },
   {
    "version": "0.35.1",
    "news": [
@@ -324,17 +331,6 @@
     "Projects: \"Hide or delete\". Delete takes its chats, sheet, notes and folder; you see before what goes. Hidden ones can be shown again.",
     "Lessons look at what is there already: a better one takes the place of the old one, and one that did not help is corrected.",
     "Tools the agent makes can use tools of MCP servers inside."
-   ]
-  },
-  {
-   "version": "0.10.0",
-   "news": [
-    "One look: every on and off is a slider, steps go from the least at the left to the most at the right, \"back to the default\" stands left of it, boxes are round.",
-    "Updates are one card with one button. \"What is new\" stays open.",
-    "Model settings: the list of models can be dragged wider; the engine and the folders stand at the bottom.",
-    "Web search: click a place to set it up, with a job flow of its own. \"Add\" opens a window. The browser search can be seen.",
-    "Type my clipboard with a key (Computer use, Programs). Off until you switch it on.",
-    "Closed box: buttons to get what it needs."
    ]
   }
  ]

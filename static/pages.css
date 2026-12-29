@@ -153,3 +153,4 @@
 /* the page Ways (ways.js) */
 .way-row.off { opacity: .55; } .way-row { flex-wrap: nowrap; } .way-row > label { display: flex; gap: 10px; align-items: center; cursor: pointer; } .way-row > .answer-wrap { flex: none; width: auto; }
 .mm-table { width: 100%; border-collapse: collapse; } .mm-table :is(th, td) { text-align: left; padding: 9px 12px 3px 0; vertical-align: top; } .mm-table th { font-weight: 560; color: var(--muted); } .mm-table .mm-row td { border-top: 1px solid var(--line); } .mm-table .mm-row td { border-bottom: 0; } .mm-table .mm-more td { padding: 2px 0 9px; border: 0; } .mm-more .row { align-items: flex-start; flex-wrap: nowrap; margin: 0; } .mm-more .btn { flex: none; margin: 0; } .warn-text { color: var(--warn); }
+.site-good { color: var(--accent); } .site-bad { color: #ff8078; }

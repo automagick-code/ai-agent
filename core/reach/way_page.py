@@ -19,7 +19,7 @@ class Way(way.Way):
     steps = ("Get Tailscale (free for personal use) on this PC from tailscale.com/download, and on your phone from its app store. Sign in on both with the SAME account. On the phone, leave it switched on.",
              "Switch the phone page on, at the top right. A list appears here that checks each thing by itself and says what is still missing. The Tailscale name of this PC gets into a public list of certificates, so give it no name that says too much.",
              "Is all of it green, press \"Make the code\" and point your phone's camera at the picture. Open the address in Brave.",
-             "In Brave's menu, press \"Add to Home screen\". Then it opens like an app.")
+             "If you like, make it an app. Android: Brave's menu (three dots), \"Add to Home screen\"; is it missing, \"Customize menu\" at the bottom of that menu switches it on. iPhone: Brave can not do it; press \"Add a phone\" here, scan the code with Safari, then Share, \"Add to Home Screen\".")
     open = ("Nothing is opened in your firewall or router, and Windows asks nothing: the page listens on this PC only, and Tailscale brings it to your own devices. What you write is encrypted from the phone to this PC. Tailscale can not read or keep it; it does see your account, your devices with their names and internet addresses, and which of them connect when. "
             "Your chats stay on this PC only. On the phone is nothing but its key. It works while the PC is on and awake (see \"Keep the PC awake\" below).")
     pairing = "Point your phone's camera at the picture and open the address. Or open the address by hand and type this code:"

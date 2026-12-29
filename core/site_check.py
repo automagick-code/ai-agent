@@ -131,3 +131,21 @@ def word(base, name: str, opt) -> str:
     if got.good or 0 < got.rank <= TOPS.get(opt("browser.top"), TOPS["100k"]):
         return "well known (" + (f"rank {got.rank:,}" if got.rank else got.good[0]) + ")"
     return "unknown" + (f" (rank {got.rank:,})" if got.rank else "")
+
+
+def verdict(base, text: str, opt) -> dict:
+    """Try one out (his word 12-28 23:39: "I just wanted to make sure that it is not barring the top 1 million"): {name, good, say}. The same questions in the same order as when the model goes there."""
+    name = site_rules.host(text if "://" in text else "https://" + text.strip())
+    say = lambda good, words: {"name": name, "good": good, "say": words}      # noqa: E731
+    if site_rules.never(base, name):
+        return say(False, "blocked: you set it to \"never\"")
+    if _his(base, name):
+        return say(True, "opened: you allowed it yourself")
+    if warned(base, name):
+        return say(False, f"blocked: {word(base, name, opt)}")
+    if opt("browser.sites") != "yes":
+        return say(True, "you are asked first, as you set it for websites that are not on your list" + (f" ({w})" if (w := word(base, name, opt)) else ""))
+    if not small(base, name, opt):
+        return say(True, f"opened: {word(base, name, opt) or 'nothing is known against it'}")
+    way = {"no": (False, "blocked"), "ask": (True, "you are asked first"), "read": (True, "opened, only to read; you are asked before it presses or fills in something")}.get(opt("browser.small"), (True, "opened"))
+    return say(way[0], f"{way[1]}: {word(base, name, opt)}, not one of the well-known websites")

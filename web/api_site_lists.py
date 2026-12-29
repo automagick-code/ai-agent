@@ -4,10 +4,12 @@ from __future__ import annotations
 import time
 import urllib.parse
 
-from core import site_feeds, site_lists, site_update
+from core import options, site_check, site_feeds, site_lists, site_update
 
 
 def get(app, req):
+    if (name := (req.get("query") or {}).get("try")):
+        return site_check.verdict(app.base, str(name)[:300], options.Options(app.settings.load()))
     d, now, rows = site_lists.state(app.base), dict(site_update.now), []
     for f in site_lists.feeds(app.base):
         g, here = d["got"].get(f["id"], {}), site_lists.path_of(app.base, f["id"]).is_file()
@@ -42,7 +44,7 @@ def post(app, req):
         site_update.clear(base)
     else:
         raise ValueError("Nothing to do.")
-    return get(app, req)
+    return get(app, {"query": {}})
 
 
 ROUTES = {("GET", "/api/site_lists"): get, ("POST", "/api/site_lists"): post}

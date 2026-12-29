@@ -289,6 +289,17 @@ class Reads(Folder):
         self.assertEqual({r["name"]: r["word"] for r in api_browser._sites(self.base, self.access.opt)},
                          {"evil.com": "on a warning list (HaGeZi threat feeds, URLhaus)", "ebay.com": "well known (rank 2)", "tiny.org": "unknown", "r150000.test": "unknown (rank 150,004)"})
 
+    def test_the_million_well_known_ones_are_let_in(self):
+        """12-28 23:39: "make sure that it is not barring the top 1 million"."""
+        self.lists()
+        site_rules.rule(self.base, "mine.test", "never")
+        opt = lambda k: {"browser.sites": "yes", "browser.small": "read", "browser.top": "100k"}.get(k)      # noqa: E731
+        say = lambda name: site_check.verdict(self.base, name, opt)      # noqa: E731
+        self.assertEqual((say("https://www.ebay.com/x")["good"], say("ebay.com")["say"]), (True, "opened: well known (rank 2)"))
+        self.assertIn("blocked: on a warning list", say("evil.com")["say"])
+        self.assertIn("only to read", say("tiny.org")["say"])
+        self.assertFalse(say("mine.test")["good"])
+
 
 if __name__ == "__main__":
     unittest.main()

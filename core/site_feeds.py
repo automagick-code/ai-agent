@@ -15,7 +15,7 @@ import zlib
 from . import agent_web, site_rules
 
 RAW, CDN = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/", "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/"
-KINDS = {"rank": "How well known a website is", "bad": "Warning list", "ads": "Ads and trackers", "good": "Good websites"}
+KINDS = {"rank": "Good: these are the well-known websites, it may go there", "bad": "Blocked: malware, phishing, fraud", "ads": "Blocked: ads and trackers", "good": "Good: it may go there"}
 # mb: about what comes over the line; days: how old it may get; least: with fewer names it is broken
 FEEDS = [
     {"id": "tranco", "name": "Tranco", "kind": "rank", "about": "The million most visited websites, in their order. Made by universities out of several rankings.", "urls": ["https://tranco-list.eu/top-1m.csv.zip"], "home": "https://tranco-list.eu/", "license": "free to download; built from sources with their own terms, one of them not for business", "mb": 9.7, "days": 30, "least": 400_000},
