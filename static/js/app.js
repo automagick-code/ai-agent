@@ -12,6 +12,7 @@ import { ask } from "./dialog.js";
 import { now as restarting, restart } from "./restart.js";
 import * as nav from "./nav.js";
 import * as arrange from "./arrange.js";
+import { start as startOutward } from "./outward.js";
 import { look, keys, best, passwords } from "./pages.js";
 
 const views = { chat, models, settings, look, keys, best, passwords, "model-settings": modelSettings, tools };
@@ -75,6 +76,7 @@ async function quit() {
 }
 
 bars.init();
+startOutward();
 nav.init(showView);
 Object.values(views).forEach((v) => v.init?.(showView));
 

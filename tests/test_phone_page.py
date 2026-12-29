@@ -4,6 +4,7 @@ import http.client
 import json
 import secrets
 import socket
+import unittest
 from unittest import mock
 
 from core.reach import kept, page_net, page_server, page_sign, way_page
@@ -152,3 +153,30 @@ class Page(Phone):
         with self.assertRaisesRegex(OSError, "not on this PC"):
             page_net._name()
         self.assertEqual(way_page.Way.CODE[0], 16)
+
+
+class Setup(unittest.TestCase):
+    """12-28 23:04: "node not found", and links that only opened in Edge."""
+
+    def steps(self, **more):
+        me = {"BackendState": "Running", "Self": {"UserID": 7, "DNSName": NAME + "."}, "User": {"7": {"LoginName": "him@example.com"}}, "CurrentTailnet": {"MagicDNSEnabled": True}, "Peer": {"k": {"OS": "android", "HostName": "pixel"}}, "CertDomains": [NAME], **more}
+        with mock.patch.object(page_net, "program", lambda: "tailscale"), mock.patch.object(page_net, "_json", lambda *a: me):
+            return page_net.steps()
+
+    def test_it_says_what_is_missing_and_for_which_account(self):
+        self.assertTrue(all(s["ok"] for s in self.steps()))
+        missing = [s for s in self.steps(CertDomains=None) if not s["ok"]]
+        self.assertEqual([s["text"] for s in missing], ["HTTPS is on"])
+        self.assertIn("him@example.com", missing[0]["more"])
+        self.assertEqual([s["text"] for s in self.steps(Peer={}) if not s["ok"]], ["Your phone is connected"])
+        self.assertEqual(len(self.steps(BackendState="NeedsLogin")), 2)
+
+    def test_a_link_opens_in_his_browser_and_nothing_else_does(self):
+        from web import api_open
+        with mock.patch("webbrowser.open", return_value=True) as opened:
+            api_open.post(None, {"body": {"url": "https://login.tailscale.com/admin/dns"}})
+            for bad in ("file:///C:/Windows/notepad.exe", "calc.exe", "javascript:1", "https://", "https://a.b/\nx"):
+                with self.assertRaises(ValueError):
+                    api_open.post(None, {"body": {"url": bad}})
+        opened.assert_called_once_with("https://login.tailscale.com/admin/dns")
+

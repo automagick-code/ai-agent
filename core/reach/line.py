@@ -58,7 +58,7 @@ class Line(Reply):
                 if not isinstance(exc, OSError):
                     log.exception("way %s", self.way.id)
                 pause = 2.0 if time.monotonic() - began > 60 else min(pause * 2, self.way.AGAIN)
-                self.bad, self.state, wait = True, f"{str(exc)[:200] or type(exc).__name__}. It is tried again by itself.", pause
+                self.bad, self.state, wait = True, f"{str(exc)[:300] or type(exc).__name__} (it is tried again by itself).", pause
             self.connected = False
             self.end.wait(wait)
 

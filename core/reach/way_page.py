@@ -3,6 +3,7 @@ page_net.py: Tailscale. page_server.py: the door, on 127.0.0.1 only. page_sign.p
 from __future__ import annotations
 
 import threading
+import time
 
 from . import page_net, page_server, qr, talk, way
 from .page_feed import Feed
@@ -15,9 +16,9 @@ _one = threading.Lock()                               # after a change the old o
 class Way(way.Way):
     id, title = "page", "Phone page"
     about = "The most private one: a page of this app that you open in your phone's browser, Brave for example. You see the answer while it is written, yes and no are buttons, and photos and dictating work. It can not ring your phone, because a web page needs outside servers for that: for the ringing, switch Telegram on beside it."
-    steps = ("Get Tailscale (free for personal use) on this PC from tailscale.com/download, and on your phone from its app store. Sign in on both with the same account. On the phone, leave it switched on.",
-             "Switch the phone page on, at the top right. The first time Tailscale wants your OK for HTTPS: this page then shows what to click. The Tailscale name of this PC gets into a public list of certificates, so give it no name that says too much.",
-             "Press \"Make the code\" and point your phone's camera at the picture. Open the address in Brave.",
+    steps = ("Get Tailscale (free for personal use) on this PC from tailscale.com/download, and on your phone from its app store. Sign in on both with the SAME account. On the phone, leave it switched on.",
+             "Switch the phone page on, at the top right. A list appears here that checks each thing by itself and says what is still missing. The Tailscale name of this PC gets into a public list of certificates, so give it no name that says too much.",
+             "Is all of it green, press \"Make the code\" and point your phone's camera at the picture. Open the address in Brave.",
              "In Brave's menu, press \"Add to Home screen\". Then it opens like an app.")
     open = ("Nothing is opened in your firewall or router, and Windows asks nothing: the page listens on this PC only, and Tailscale brings it to your own devices. What you write is encrypted from the phone to this PC. Tailscale can not read or keep it; it does see your account, your devices with their names and internet addresses, and which of them connect when. "
             "Your chats stay on this PC only. On the phone is nothing but its key. It works while the PC is on and awake (see \"Keep the PC awake\" below).")
@@ -28,6 +29,7 @@ class Way(way.Way):
     def __init__(self, base, conf: dict, secret, keep) -> None:
         super().__init__(base, conf, secret, keep)
         self.feed, self.guard, self.server = Feed(base), Guard(base, keep), None
+        self.seen: tuple = (0.0, [])                  # how far the setup is, and when that was looked at
         self.line, self.got, self.closed, self.lock, self.polls, self.brought, self.marks = None, None, threading.Event(), threading.RLock(), {}, {}, []
 
     def port(self) -> int:
@@ -93,7 +95,13 @@ class Way(way.Way):
     def forget(self, phone: str = "") -> None:
         self.guard.drop(phone)
 
+    def _setup(self) -> list:
+        """Asked anew every few seconds while he works through it."""
+        if time.monotonic() - self.seen[0] > 4 or not self.seen[1]:
+            self.seen = (time.monotonic(), page_net.steps())
+        return self.seen[1]
+
     def shown(self) -> dict:
         code, srv = self.keep.code(), self.server
         url = f"{srv.origin}/" if srv else ""
-        return {"url": url, "qr": qr.svg(f"{url}#{code['code']}") if code and url else "", "phones": [{k: p.get(k) for k in ("id", "name", "since", "seen")} for p in self.guard.phones()]}
+        return {"setup": [] if srv or not self.conf.get("on") else self._setup(), "url": url, "qr": qr.svg(f"{url}#{code['code']}") if code and url else "", "phones": [{k: p.get(k) for k in ("id", "name", "since", "seen")} for p in self.guard.phones()]}

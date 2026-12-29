@@ -124,9 +124,13 @@ def post(app, req):
         d.sync(again=id_)
     if "on" in b:
         d.on(id_, b["on"] is True)
+    if b.get("again") is True and id_ in d.lines:     # he has just clicked something at Tailscale: not a wait of a minute
+        d.sync(again=id_)
     if b.get("pair") is True:
         if id_ not in d.lines or d.lines[id_].dead:
             raise ValueError("Switch it on first, so that it can hear the code.")
+        if d.ways[id_].id == "page" and not d.lines[id_].way.server:      # a code without an address is of no use to his phone
+            raise ValueError("The phone page is not ready yet, so there is no address for the phone. Do what the list above says first.")
         keep.new_code(*d.ways[id_].CODE)
         d.lines[id_].way.look()
     if b.get("unpair") is True:

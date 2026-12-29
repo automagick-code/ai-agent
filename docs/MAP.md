@@ -399,6 +399,7 @@ What the page asks: one file for each part, its addresses stand in ROUTES at the
 - `web/api_myvoice.py` Page Voice, "Other voices" (core/my_voice.py):
 - `web/api_notes.py` The user's notes, a look at the start of a chat, and what happens when a chat gets long.
 - `web/api_notice.py` A small Windows message when a long reply is done or waits for his Allow, and he is looking at something else (the page knows that, static/js/chat.js).
+- `web/api_open.py` An address he clicks in Symphony's window opens in HIS browser, the one Windows has set as usual (his word 12-28 23:04:
 - `web/api_outside.py` The page "Outside help":
 - `web/api_phone.py` Page Jobs, "Phone":
 - `web/api_plan.py` The Plan panel beside the chat:
@@ -496,6 +497,7 @@ The page.
 - `static/js/notes.js` Notes, a section of the page Roles:
 - `static/js/opts.js` The settings that come from the server (core/options.py):
 - `static/js/outside.js` Parts of the pages Roles and Connections:
+- `static/js/outward.js` A link to a website opens in his usual browser, not in Edge, which only draws this window (web/api_open.py).
 - `static/js/pages.js` The small pages of the settings:
 - `static/js/passwords.js` Page "Passwords":
 - `static/js/perms.js` Page "Permissions", one page for all of it (his word, 12-27):

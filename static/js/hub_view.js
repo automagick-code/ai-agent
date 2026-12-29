@@ -1,5 +1,6 @@
 // Model Hub: the real page of a model, live. The page runs in the app's own hidden browser (core/hubview.py); here are its pictures, and mouse and
 // keyboard go back to it while it has the focus. It rests as soon as it is out of sight.
+import { openOut } from "./outward.js";
 import { api, h } from "./api.js";
 
 const HF = "https://huggingface.co/";
@@ -42,7 +43,7 @@ export function show(where, repo, facts, settings, back) {      // back: to the 
     onclick: () => settings(me.st.url || me.url, find) }, "Find settings here");
   where.classList.add("live");
   where.replaceChildren(h("div", { class: "pv" }, me.tabs, h("div", { class: "pv-bar" }, back ? h("button", { class: "btn small", type: "button", onclick: back }, "\u2190 Overview") : "", me.back, me.forward, me.reload, me.address, find,
-    h("button", { class: "btn", type: "button", onclick: () => window.open(me.st.url || me.url, "_blank", "noopener") }, "Open in my browser ↗")), me.load, me.note, page));
+    h("button", { class: "btn", type: "button", onclick: () => openOut(me.st.url || me.url) }, "Open in my browser ↗")), me.load, me.note, page));
   tabs();
   mouse(me);
   keys(me);

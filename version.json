@@ -1,20 +1,28 @@
 {
- "version": "0.35.0",
+ "version": "0.35.1",
  "news": [
-  "Activity is a diary now: when, how long, for which job, and what was done on each website, in plain sentences. The app writes it from its own log, the model can not change a word. What counts (paying, sending, deleting) is red. \"All steps\" is one click away. If you like, the model adds a short summary; the app checks it (off as it comes).",
-  "The page Browser shows how many websites it went to this week, and each visit: when, how long, what it did there.",
-  "Lists of good and bad websites (Computer use, Browser): one click fetches them (about 21 MB), then they stay fresh by themselves. Websites with malware or fraud and pure ad addresses are not opened. On websites hardly anybody knows it only reads and asks once before it presses something. Your own list always wins.",
-  "Model management: one page for what each model is good at, the race, the settings finder and the speed test. It says which models could go and why, with Delete. The app never deletes a model you downloaded yourself.",
-  "The race tries the most promising model first: newer ones, and those with better benchmarks than yours where both have the same benchmark. It says why. Your own tests decide.",
-  "It tells you when a maker improved the file of a model you have, or a newer version is out. Or it fetches and tests it by itself: a switch. Guides linked on a model's page are read too, with the model they count for.",
-  "Dictating: you can stop to think. When you go on, the whole sentence is listened to once more and put together.",
-  "Stutters, restarts and ums are cleaned up. \"As I said it\" brings your own words back. If you like, the model makes the text readable before it is sent; the app checks that no number, name or \"not\" was lost.",
-  "Words it was not sure of are underlined; click one to correct it. The model is told to ask before it deletes, buys or sends because of such a word.",
-  "Voice page: \"Which one is best for my voice?\" compares the listening models you have. A bigger one can do the second listening.",
-  "The app remembers which form of a command works, and whether that belongs to one project or counts everywhere (Tools, What it learned). Tools that do the same can be joined with one click.",
-  "Your browser's extension is new (1.9): press reload at it once."
+  "Phone page, mended: the link to Tailscale had a full stop too many at its end, so Tailscale said \"node not found\".",
+  "Setting up the phone page: a list looks at each thing for real (Tailscale on this PC, connected, your phone, MagicDNS, HTTPS), says what is missing, and opens the right page. \"Look again now\" instead of waiting.",
+  "Links in Symphony open in your usual browser and no longer in Edge."
  ],
  "past": [
+  {
+   "version": "0.35.0",
+   "news": [
+    "Activity is a diary now: when, how long, for which job, and what was done on each website, in plain sentences. The app writes it from its own log, the model can not change a word. What counts (paying, sending, deleting) is red. \"All steps\" is one click away. If you like, the model adds a short summary; the app checks it (off as it comes).",
+    "The page Browser shows how many websites it went to this week, and each visit: when, how long, what it did there.",
+    "Lists of good and bad websites (Computer use, Browser): one click fetches them (about 21 MB), then they stay fresh by themselves. Websites with malware or fraud and pure ad addresses are not opened. On websites hardly anybody knows it only reads and asks once before it presses something. Your own list always wins.",
+    "Model management: one page for what each model is good at, the race, the settings finder and the speed test. It says which models could go and why, with Delete. The app never deletes a model you downloaded yourself.",
+    "The race tries the most promising model first: newer ones, and those with better benchmarks than yours where both have the same benchmark. It says why. Your own tests decide.",
+    "It tells you when a maker improved the file of a model you have, or a newer version is out. Or it fetches and tests it by itself: a switch. Guides linked on a model's page are read too, with the model they count for.",
+    "Dictating: you can stop to think. When you go on, the whole sentence is listened to once more and put together.",
+    "Stutters, restarts and ums are cleaned up. \"As I said it\" brings your own words back. If you like, the model makes the text readable before it is sent; the app checks that no number, name or \"not\" was lost.",
+    "Words it was not sure of are underlined; click one to correct it. The model is told to ask before it deletes, buys or sends because of such a word.",
+    "Voice page: \"Which one is best for my voice?\" compares the listening models you have. A bigger one can do the second listening.",
+    "The app remembers which form of a command works, and whether that belongs to one project or counts everywhere (Tools, What it learned). Tools that do the same can be joined with one click.",
+    "Your browser's extension is new (1.9): press reload at it once."
+   ]
+  },
   {
    "version": "0.34.0",
    "news": [
@@ -330,14 +338,6 @@
     "Send out opens: each kind of sending with its own answer, and lines of your own.",
     "Forms: choose for each website what it gets, field by field.",
     "Projects are folded at first. The old folder AgentWork is not used any more."
-   ]
-  },
-  {
-   "version": "0.8.0",
-   "news": [
-    "Lessons (Chat): say \"learn this\" and the model writes down what went wrong and what works. After a job with several faults it looks back by itself and proposes a lesson; you press Keep or No.",
-    "Which for what (Models): choose a model for each kind of work, or let the tests decide. Changing by itself is off until you switch it on.",
-    "Closed box (Tools, Commands): risky commands in a fresh Linux or Windows that is thrown away afterwards. Off until you switch it on; the page says what your PC still needs for it."
    ]
   }
  ]

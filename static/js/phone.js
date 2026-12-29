@@ -35,8 +35,16 @@ function line(w, send, redraw, on) {
   open === w.id ? h("div", { class: "pad-y" }, one(w, send), rules(w, send, on)) : said[w.id] && said.bad ? h("p", { class: "warn", role: "status" }, said[w.id]) : "");
 }
 
+/** How far the setup is, looked at by the app; the first thing that is missing stands open. */
+function setup(w, send) {
+  const next = w.setup.find((s) => !s.ok);
+  return h("div", { class: "perm-card" }, h("b", {}, next ? "One thing after the other" : "All is there. It starts in a moment."), w.setup.map((s) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("span", { class: s.ok ? "" : s === next ? "warn" : "muted" }, `${s.ok ? "\u2713" : "\u25cb"} ${s.text}`), s === next ? h("div", { class: "small" }, s.more) : ""),
+    s === next && s.link ? h("a", { class: "btn small primary", href: s.link, target: "_blank", rel: "noopener" }, "Open the page") : "")),
+    h("div", { class: "row pad-y" }, button("Look again now", () => send({ way: w.id, again: true }))));
+}
+
 /** Addresses in a text can be clicked: Tailscale asks for his OK on a page of its own. */
-const links = (text) => text.split(/(https:\/\/[^\s,]+|login\.tailscale\.com\/admin\/dns|tailscale\.com\/download)/).map((t, n) => n % 2 ? h("a", { href: t.startsWith("https") ? t : `https://${t}`, target: "_blank", rel: "noopener" }, t) : t);
+const links = (text) => text.split(/(https:\/\/[^\s,]*[\w\/=-]|login\.tailscale\.com\/admin\/dns|tailscale\.com\/download)/).map((t, n) => n % 2 ? h("a", { href: t.startsWith("https") ? t : `https://${t}`, target: "_blank", rel: "noopener" }, t) : t);
 const key = (w, f) => `${w.id}.${f.id}`;
 /** What he typed and has not kept yet. */
 async function keepTyped(w, send, quiet = false) {
@@ -55,7 +63,7 @@ function one(w, send) {
   const several = Array.isArray(w.phones);      // the phone page knows several phones, each with its own key
   const code = w.code && (several || !w.paired) ? h("div", { class: "pad-y" }, w.qr ? h("img", { class: "qr", alt: "The picture for the camera of your phone", src: `data:image/svg+xml,${encodeURIComponent(w.qr)}` }) : "", w.pairing, " ", w.url ? h("div", {}, h("code", {}, w.url)) : "", h("code", { class: "secret", style: "font-size:1.5em; letter-spacing:.12em" }, w.code),
     h("div", { class: "muted small" }, `It counts once, until ${new Date(w.ends * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. This page shows when it has arrived.`)) : "";
-  return h("div", {}, h("div", { class: "muted small" }, w.about), h("details", { open: !w.on && !w.paired }, h("summary", {}, "How to set it up"), h("ol", {}, w.steps.map((s) => h("li", {}, links(s))))),
+  return h("div", {}, h("div", { class: "muted small" }, w.about), w.setup?.length ? setup(w, send) : "", h("details", { open: !w.on && !w.paired }, h("summary", {}, "How to set it up"), h("ol", {}, w.steps.map((s) => h("li", {}, links(s))))),
     row("Name", "", h("input", { value: w.title, "aria-label": "Name of the connection", onchange: (e) => send({ way: w.id, name: e.target.value }) })), ...w.fields.map(box),
     row("Who it listens to", "", h("span", { class: "answer-wrap" }, h("span", { class: "muted" }, w.paired ? `Listens only to ${w.paired}` : "Not paired yet: nobody is listened to"),
       w.paired ? button(several ? "Forget all" : "Forget it", async () => await ask("It then listens to nobody until you pair a phone again. Forget it?") && send({ way: w.id, unpair: true })) : button(w.code ? "New code" : "Make the code", () => send({ way: w.id, pair: true })), several && w.paired ? button(w.code ? "New code" : "Add a phone", () => send({ way: w.id, pair: true })) : "")), code,
