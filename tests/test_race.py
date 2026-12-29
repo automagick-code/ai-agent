@@ -1,5 +1,7 @@
 """The model race (core/race.py, core/race_pick.py, web/race_run.py): what fits, who wins, and that only what the race fetched goes."""
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest import mock
 
@@ -180,6 +182,40 @@ class FromTheFirstRealSearch(unittest.TestCase):
         with mock.patch.object(race_pick.hf, "repo_info", info), mock.patch.object(race_pick, "has_experts", lambda b: True):
             got = race_pick.look_all(f, 12, 31, False, True)
             self.assertEqual((got["quant"], got["moe"]), ("Q4_K_M", True))
+
+    def test_the_table_of_words_is_not_on_the_card(self):
+        import io
+        import struct
+        from core import gguf_far
+        text = lambda t: struct.pack("<Q", len(t)) + t.encode()      # noqa: E731
+        head = b"GGUF" + struct.pack("<IQQ", 3, 2, 2) + text("general.architecture") + struct.pack("<I", 8) + text("muse") + text("tokenizer.ggml.tokens") + struct.pack("<IIQ", 9, 8, 2) + text("a") + text("b")
+        for name, at in (("token_embd.weight", 0), ("blk.0.weight", 2700)):
+            head += text(name) + struct.pack("<IQI", 1, 5, 0) + struct.pack("<Q", at)
+        begins = (len(head) + 31) // 32 * 32
+        self.assertEqual(gguf_far.aside(io.BytesIO(head), begins + 12700), 2700)
+        info = {"facts": {"params": 27.9e9}, "quants": [{"quant": q, "size": s, "files": [{"name": q}]} for q, s in (("IQ2_XS", 10.99e9), ("IQ3_XXS", 12.63e9), ("IQ3_S", 13.44e9))]}
+        with mock.patch.object(race_pick.hf, "repo_info", return_value=info), mock.patch.object(gguf_far, "of", return_value=2.69e9):
+            got = race_pick.look("i/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF", 12, 31, False, True)
+        self.assertEqual((got["quant"], got["slow"]), ("IQ3_XXS", False))
+
+    def test_what_was_tested_is_never_fetched_again(self):
+        with tempfile.TemporaryDirectory() as t:
+            (Path(t) / "config").mkdir()
+            race.put(t, "i/Muse-30B-RCO-GGUF", made_of="meta/Muse-30B", state="gone", ended=1)
+            race.put(t, "u/Nope-20B-GGUF", state="skipped", no=True)
+            race.put(t, "u/Big-90B-GGUF", state="skipped")        # did not fit: with other hardware it may
+            for n in range(race.MOST + 20):
+                race.put(t, f"u/Other{n}-30B-GGUF", state="gone")
+            self.assertNotIn("i/Muse-30B-RCO-GGUF", [r["repo"] for r in race.rows(t)])      # gone from the list, not from the memory
+            had = race.had(t)
+            self.assertLessEqual({"muse-30b", "nope-20b", "other0-30b"}, had)
+            self.assertNotIn("big-90b", had)
+            page = [{"id": "unsloth/Muse-30B-GGUF", "createdAt": "2026-12-20", "tags": ["gguf", "base_model:quantized:meta/Muse-30B"]}, {"id": "unsloth/New-30B-GGUF", "createdAt": "2026-12-20", "tags": ["gguf"]}]
+            with mock.patch.object(race_pick, "_list", lambda **q: page):
+                self.assertEqual([r["repo"] for r in race_pick.found("2026-10-01", had)], ["unsloth/New-30B-GGUF"])      # another packing of it is the same model
+            race.put(t, "u/Late-30B-GGUF", state="gone")
+            race.drop(t, "u/Late-30B-GGUF")
+            self.assertNotIn("late-30b", race.had(t))
 
     def test_tiny_ones_only_when_he_names_them(self):
         info = {"facts": {"params": 1.7e9}, "quants": [{"quant": "Q6_K", "size": 1.4e9}]}

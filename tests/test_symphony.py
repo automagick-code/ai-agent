@@ -107,6 +107,18 @@ class Versions(Folder):
         self.assertEqual(self_update.view(self.top)["bad"], "it ended at once")
         self.assertFalse((self.top / "static/index.html").exists())
 
+    def test_news_are_those_of_one_version(self):
+        from tools import news
+        one = news.new({"version": "0.2.0", "news": ["b"], "past": [{"version": "0.1.0", "news": ["a"]}]}, "0.3.0", ["c"])
+        self.assertEqual((one["news"], [p["version"] for p in one["past"]]), (["c"], ["0.2.0", "0.1.0"]))
+        self.assertEqual(news.new(one, "0.3.0", ["c", "d"])["news"], ["c", "d"])
+        found = self_update.look(self.top, lambda url, most=0: json.dumps(one).encode())      # he has 0.1.0: sees what he skipped, not what he has
+        self.assertEqual((found["news"], [p["version"] for p in found["past"]]), (["c"], ["0.2.0"]))
+        ours = json.loads((HERE / "version.json").read_text(encoding="utf-8"))
+        old = {n for p in ours["past"] for n in p["news"]}
+        self.assertFalse([n for n in ours["news"] if n in old])
+        self.assertLess(len(ours["news"]), 12)
+
     def test_nothing_strange_gets_in(self):
         for more in ({"config/settings.json": "{}"}, {"../x.py": ""}, {"core/bad.py": "def"}):
             self.web = more

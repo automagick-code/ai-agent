@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from . import model_roles
+from . import model_roles, race_pick
 from .store import JsonStore
 
 STATES = ("found", "getting", "testing", "kept", "gone", "failed", "skipped")
@@ -15,7 +15,7 @@ MOST = 60
 
 
 def store(base) -> JsonStore:
-    return JsonStore(Path(base) / "config" / "model_race.json", {"rows": [], "looked": 0, "said": ""})
+    return JsonStore(Path(base) / "config" / "model_race.json", {"rows": [], "looked": 0, "said": "", "had": {}})
 
 
 def rows(base) -> list[dict]:
@@ -29,12 +29,33 @@ def put(base, repo: str, **more) -> None:
         new = {**(old or {"repo": repo, "state": "found", "at": time.time()}), **more}
         out = [new if r is old else r for r in d["rows"]] if old else [*d["rows"], new]
         done = [r for r in out if r["state"] in ("gone", "failed", "skipped")]
-        return {"rows": [r for r in out if r not in done[:max(0, len(out) - MOST)]]}
+        kept = {**(d.get("had") or {}), **{n: {"repo": r["repo"], "state": r["state"], "at": r.get("ended") or time.time()} for r in out if _over(r) for n in names(r)}}
+        return {"rows": [r for r in out if r not in done[:max(0, len(out) - MOST)]], "had": kept}
     store(base).change(do)
 
 
+def names(r: dict) -> set[str]:
+    """The model, whoever packed it: its own name and that of the one it was packed from."""
+    return {race_pick.family(x) for x in (r["repo"], r.get("made_of") or "") if x}
+
+
+def had(base) -> set[str]:
+    """Models that are never fetched again by themselves: tested, failed, or not wanted (his word 12-28 18:46: "it needs to be able to remember that you already tested that model"). Kept for good, apart from the list, which only holds the newest.
+    What he names himself, or "Forget", brings one back."""
+    d = store(base).load()
+    return set(d.get("had") or {}) | {n for r in d["rows"] if _over(r) for n in names(r)}
+
+
+def _over(r: dict) -> bool:
+    return r["state"] in ("kept", "gone", "failed") or r["state"] == "skipped" and bool(r.get("no"))
+
+
 def drop(base, repo: str) -> None:
-    store(base).change(lambda d: {"rows": [r for r in d["rows"] if r["repo"].lower() != repo.lower()]})
+    """Forgotten: it may come again."""
+    def do(d: dict) -> dict:
+        lost = {n for r in d["rows"] if r["repo"].lower() == repo.lower() for n in names(r)}
+        return {"rows": [r for r in d["rows"] if r["repo"].lower() != repo.lower()], "had": {k: v for k, v in (d.get("had") or {}).items() if k not in lost}}
+    store(base).change(do)
 
 
 def now(base) -> dict | None:

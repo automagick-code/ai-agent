@@ -23,10 +23,10 @@ def post(app, req):
             raise ValueError(f"It does not fit this PC: {r.get('why')}")
         race.put(app.base, r["repo"], state="found", go=b.get("on") is not False, his=True)
     elif r := row("skip"):
-        race.put(app.base, r["repo"], state="skipped", go=False, why="You do not want it")
+        race.put(app.base, r["repo"], state="skipped", go=False, no=True, why="You do not want it")
     elif r := row("stop"):
         app.downloader.cancel()
-        race.put(app.base, r["repo"], state="skipped", go=False, why="Stopped by you")
+        race.put(app.base, r["repo"], state="skipped", go=False, no=True, why="Stopped by you")
     elif r := row("remove"):
         said = race_run._away(app, r)
         if said:

@@ -7,7 +7,7 @@ import shutil
 import threading
 import time
 
-from core import ask_model, hardware, model_roles, race, race_pick, timers
+from core import ask_model, hardware, hf, model_roles, race, race_pick, timers
 from core.options import Options
 
 DAY, MONTHS, LOOKED = 86400, 150, 12                   # days back a model may be old; so many are looked at closely
@@ -69,7 +69,7 @@ def look(app) -> int:
     """New ones on the list; how many."""
     base, wish = app.base, str(opt(app, "race.wish") or "")
     card, ram = room()
-    have = {race_pick.family(r["repo"]) for r in race.rows(base) if _stays(r)} | {race_pick.family(m["name"]) for m in app.get_scan()["models"]} | {race_pick.family(m["id"].split("::")[0]) for m in app.get_scan()["models"]}
+    have = race.had(base) | {race_pick.family(r["repo"]) for r in race.rows(base) if _stays(r)} | {race_pick.family(m["name"]) for m in app.get_scan()["models"]} | {race_pick.family(m["id"].split("::")[0]) for m in app.get_scan()["models"]}
     since = time.strftime("%Y-%m-%d", time.gmtime(time.time() - MONTHS * DAY))
     new = []
     fresh = race_pick.found(since, have, wish)[:LOOKED * 2]
@@ -85,7 +85,7 @@ def look(app) -> int:
     good = [n for n in new if n["quant"]]
     order = _order(app, good, wish)
     for n in new:
-        race.put(base, n["repo"], state="found" if n["quant"] else "skipped", place=order.index(n["repo"]) if n["repo"] in order else 99, **{k: n[k] for k in ("quant", "gb", "why", "slow", "moe", "made", "downloads", "license", "params")})
+        race.put(base, n["repo"], state="found" if n["quant"] else "skipped", place=order.index(n["repo"]) if n["repo"] in order else 99, **{k: n[k] for k in ("quant", "gb", "why", "slow", "moe", "made", "downloads", "license", "params")}, made_of=n.get("base") or "")
     race.store(base).update(looked=time.time(), said=f"{len(good)} new models fit this PC, {len(new) - len(good)} do not." if new else "Nothing new that fits.")
     return len(good)
 
@@ -128,7 +128,11 @@ def add(app, repo: str) -> None:
     repo = "/".join(repo.split("/")[:2])
     card, ram = room()
     got = race_pick.look(repo, card, ram, True)       # he wants it: slow is his to decide
-    race.put(app.base, repo, his=True, state="found" if got["quant"] else "skipped", **{k: got[k] for k in ("quant", "gb", "why", "slow", "moe", "license", "params")})
+    try:
+        got["made_of"] = hf.bases(repo)["base"][0]       # so that another packing of it is not tested again
+    except (ValueError, OSError, IndexError):
+        got["made_of"] = ""
+    race.put(app.base, repo, his=True, state="found" if got["quant"] else "skipped", **{k: got[k] for k in ("quant", "gb", "why", "slow", "moe", "license", "params", "made_of")})
 
 
 # ---------- one round ----------

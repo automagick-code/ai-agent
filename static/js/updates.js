@@ -38,7 +38,7 @@ function stands(p) {
   return p.bad ? `${p.newest} is out, but is not used: ${p.bad}` : `${p.newest} of ${p.date} is out (${p.mb} MB)`;
 }
 
-let open = false, drawn = "";                          // "What is new" stays as he left it; nothing is drawn anew when nothing changed (it folded itself every 10 seconds, 12-27)
+let open = false, before = false, drawn = "";                          // "What is new" stays as he left it; nothing is drawn anew when nothing changed (it folded itself every 10 seconds, 12-27)
 const alone = (on, body, name) => h("input", { type: "checkbox", class: "switch", role: "switch", checked: on, "aria-label": `Auto-update ${name}`, onchange: (e) => send(body(e.target.checked))() });
 const line = (title, now, state, buttons, by) => h("div", { class: "update-row" }, h("div", { class: "perm-text" }, h("b", {}, title), ` ${now}`, h("div", { class: "muted small" }, state)), h("div", { class: "row update-buttons" }, buttons), h("div", { class: "update-by" }, by));
 
@@ -47,7 +47,7 @@ function draw() {
   const key = JSON.stringify([st, tell, wanted, film]);
   if (key === drawn && box.childElementCount) return;
   drawn = key;
-  const own = st.own, list = (items) => h("ul", { class: "small" }, items.map((n) => h("li", {}, n)));
+  const own = st.own, list = (items) => h("ul", { class: "small" }, items.map((n) => h("li", {}, n))), older = (rows) => (rows || []).map((p) => [h("div", { class: "muted small" }, p.version), list(p.news)]);
   const look = async () => { tell = "Looking\u2026"; draw(); try { if (!own.workshop) st = await api("/api/updates", { own: "look" }); st = await api("/api/updates", { check: true }); tell = st.said || ""; } catch (e) { tell = e.message; } refresh(); };
   const open_ = st.parts.filter((p) => p.open).length + (own.found && !own.ready ? 1 : 0);
   const when = st.looked ? `Last looked ${new Date(st.looked * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "Not looked yet";
@@ -55,7 +55,7 @@ function draw() {
     : [line("Symphony", own.now, own.ready ? `${own.ready} is here and waits for a restart` : own.found ? `${own.found.version} is out` + (own.bad ? `, but it did not start: ${own.bad}` : "") : "This is the newest",
       [own.back && !own.ready ? button(`Go back to ${own.back}`, send({ own: "back" })) : "", own.ready ? button("Restart and use it", () => restart(`Putting in version ${own.ready}`), "primary") : own.found && !wanted ? button("Install", () => { wanted = own.found.version; send({ own: "get" })(); }, "primary") : ""],
       alone(own.alone, (on) => ({ own: { alone: on } }), "Symphony")),
-    own.found && !own.ready ? list(own.found.news) : h("details", { class: "update-news", open, ontoggle: (e) => { open = e.target.open; } }, h("summary", { class: "small" }, `What is new in ${own.now}`), list(own.news)),
+    own.found && !own.ready ? h("div", {}, list(own.found.news), older(own.found.past)) : h("details", { class: "update-news", open, ontoggle: (e) => { open = e.target.open; } }, h("summary", { class: "small" }, `What is new in ${own.now}`), list(own.news), own.past?.length ? h("details", { open: before, ontoggle: (e) => { e.stopPropagation(); before = e.target.open; } }, h("summary", { class: "small" }, "Versions before"), older(own.past)) : ""),
     wanted ? h("div", { class: "small", role: "status" }, `Downloading ${wanted}: ${own.loaded} MB. Then Symphony restarts by itself, which takes about half a minute.`, h("div", { class: "bar moving" }, h("div", {}))) : own.said ? h("div", { class: "muted small" }, own.said) : ""];
   box.replaceChildren(h("div", { class: "perm-card" },
     h("div", { class: "row update-top" }, button("Look for new versions", look), h("span", { class: "muted small grow" }, st.text || tell || when), open_ > 1 && !st.text && !wanted && !all ? button(`Install all ${open_}`, () => { all = true; send({ all: true })(); }, "primary") : "", h("span", { class: "muted small" }, "Auto-update")),

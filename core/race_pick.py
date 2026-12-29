@@ -6,7 +6,7 @@ import json
 import re
 import urllib.parse
 
-from . import hf
+from . import gguf_far, hf
 
 MAKERS = ("unsloth", "ggml-org", "bartowski", "lmstudio-community")      # they pack nearly every new model, and pack it properly; asked in this order
 ODD = re.compile(r"uncensor|ablit|obliterat|drummer|persona|companion|medgemma|medical|dflash|dspark|eagle|heretic|derestrict|roleplay|\brp\b|nsfw|erotic|lora|adapter|distill|merge|draft|speculat|embed|rerank|guard|vision-only|ocr|tts|asr|audio|image|video|coder-?next-?base|-base\b", re.I)
@@ -14,6 +14,7 @@ EXPERTS = re.compile(r"moe|(?:\b|\dB)A\d+(?:\.\d+)?B\b", re.I)
 CARD_FREE, RAM_SHARE = 2.0, .4                        # GB of the card for the text it reads and the screen; the share of main memory experts may take
 LOW, LOW_BIG = 3.4, 2.8                               # bits for each number: below that a model gets silly; a big one bears a little less
 ROUGH = re.compile(r"(?:^|[^A-Z])I?Q1(?:\D|$)", re.I)      # one bit for most numbers: the whole file looks larger than its numbers are good
+NEAR = 5                                              # GB above the room on the card within which the head of the file is read
 SMALL = 7e9                                           # a model with fewer numbers can not beat those he has: only when he names it
 OLD = re.compile(r"(?:^|[^A-Z])Q\d_[01]$", re.I)      # old ways of packing: only when the page has nothing newer
 BEST_MOE, BEST_DENSE = 5.7, 6.8                       # more bits than that cost speed and bring next to nothing
@@ -88,11 +89,12 @@ def choose(quants: list[dict], params: float, moe: bool, card: float, ram: float
     if not rows:
         return None, "no usable size on its page", False
     fits, most = max(card - CARD_FREE, 1), max(card - CARD_FREE, 1) + ram * RAM_SHARE
-    inside = [r for r in rows if r[1] <= fits]
+    inside = [r for r in rows if r[1] - r[0].get("aside", 0) / 1e9 <= fits]      # aside: what never goes on the card
     if inside and (not moe or max(r[2] for r in inside) >= 4.3):
         top = [r for r in inside if r[2] <= BEST_DENSE] or [min(inside, key=lambda r: r[2])]
         q, gb, b = max(top, key=lambda r: r[1])
-        return q, f"{gb:.1f} GB, fits into the card as a whole ({b:.1f} bits)", False
+        on = f" ({gb - q['aside'] / 1e9:.1f} GB on it, the rest in main memory)" if q.get("aside") else ""
+        return q, f"{gb:.1f} GB, fits into the card as a whole{on} ({b:.1f} bits)", False
     if moe:
         there = [r for r in rows if r[1] <= most]
         if there:
@@ -154,6 +156,12 @@ def look(repo: str, card: float, ram: float, slow: bool, small: bool = False, mo
     facts = info["facts"]
     moe = moe or is_moe(repo, facts.get("arch") or "")
     params = float(facts.get("params") or 0)
+    if not moe:                                       # a little too large by its file: what of it does the card really get?
+        near = [x for x in info["quants"] if not x.get("helper") and 0 < x["size"] / 1e9 - (card - CARD_FREE) <= NEAR and bits(x, params) <= BEST_DENSE]
+        for x in sorted(near, key=lambda x: -x["size"])[:5]:
+            x["aside"] = gguf_far.of(repo, x)
+            if x["size"] - x["aside"] <= (card - CARD_FREE) * 1e9:
+                break
     q, why, crawls = choose(info["quants"], params, moe, card, ram, slow)
     if q and small and 0 < params < SMALL:
         q, why = None, f"too small to beat yours ({params / 1e9:.1f} billion numbers)"

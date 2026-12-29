@@ -1,69 +1,341 @@
 {
- "version": "0.31.3",
+ "version": "0.31.4",
  "news": [
-  "Mended: a command that your model wrote into the wrong place was run as a program that does not exist; and a small clash between the two copies of Symphony. \"Test models while I am away\" leaves out models that can not talk (bge-small).",
-  "\"You decide\" counts for the whole job: your model no longer asks again at every step where you could choose.",
-  "A yes to a website counts for all of it: ebay.com with signin.ebay.com and the rest. Switch: Computer use, Browser, \"A yes counts for the whole website\".",
-  "One way after the other on the web: first its tools, then your browser, then like a person, with a picture of the page, mouse and keyboard. How far it may go by itself: Tools, web_search, \"When a way to the web fails\".",
-  "What worked on a website is remembered, and it begins there the next time. The list, to change or forget: Computer use, Browser, \"What works on which website\".",
-  "It looks before it says that a page is broken: your model can see a picture of the page in the browser now, and does so by itself when it works like a person.",
-  "Its pages stand in a window of their own, so you can watch and see the same as the model. Other choices: Computer use, Browser, \"Where its page stands\".",
-  "Questions of your model: a line to say something with your answer. \"Allow, and tell it this\", \"Change it first\" (it is not run, your model does it your way), \"Deny, and tell it this\". \"Why?\" lets it say why it needs this; write a question into the line and it answers that. The same in \"Waiting for you\".",
-  "The chat stays at its end again: after a question was answered, everything that came next fell off the bottom.",
-  "Model race, after its first real search: also finds the packings that squeeze a model better, so that a good one fits after all; knows models with experts that do not say so in their name; leaves out tiny ones and those that make pictures, films or voices.",
-  "Like a person, everywhere you want it: the mouse and the typing can be set for each program, for your browser as a whole and for each website (Computer use: click the name of a program or website). Like a person, the fastest, or each thing on its own: how the mouse moves, where it clicks, how it types and how fast. A program can also have its own way for dictated words, letters or paste. Your browser's extension loads itself anew for this.",
-  "Symphony on your phone: a page of its own in your phone's browser, brought there by Tailscale. You see the answer while it is written, say yes or no, send photos, start jobs. Nothing is opened in your firewall. Off as it comes: Security, Trusted connections, Add Phone page; it tells you the four steps.",
-  "Another model in the middle of a job: when a step of a plan is something your other model does better, it is loaded for those steps, and then the one from before comes back. Off as it comes: Models, \"Also in the middle of a job\".",
-  "Model race (Models): new models against yours. It finds those that fit your card and memory, takes one at a time, tests it while you are away with the same tests as yours, removes it when it is better at nothing, and writes a report when it is worth keeping. Off as it comes: \"Only suggest\" or \"By itself\". You can name models yourself.",
-  "The mouse: like a person, straight or at once; three speeds; another spot in the button each time. Computer use, Programs.",
-  "Better tools for programming, in any project: your model reads C, C++, C#, Java, Go, Rust, Lua and more, builds projects and gets the mistakes one by one, and after each change the app looks through all the code for names that are missing and calls that do not fit.",
-  "Check Symphony (General, at the bottom): goes through every part on your PC and says what does not work.",
-  "Trusted connections, \"Add Your own\": two job flows of yours, one that reads new messages and one that answers, such as web mail in your browser. With a secret word, pairing, and permissions of its own.",
-  "One voice button beside the message box instead of five. Rest on it to see the choices: headphones or microphone, and where your words go. By voice: \"change to cursor mode\", \"agent mode\", \"pin mode\", \"microphone mode\", \"pin Claude\", alone or after \"hey agent\".",
-  "Words appear while you are still talking, and are put right at the next pause. Off: Chat, Voice, \"Words while you talk\". Headphones, cursor and the pinned window come back as you left them after a restart.",
-  "\"Install all\" takes Symphony first and restarts only when everything is there. The list in the Model library can be dragged. The code button is off as it comes: Appearance, or Ctrl+E.",
-  "Settings from a model's page: everything that works can be ticked, also what is not recommended. The page of the original counts as the same model as your quant.",
-  "Your model can take a word out of a whole project in one go, except where you say it must stay.",
-  "Dictating: it now hears when you stop talking, also with a fan or the television on. Before, noise counted as speech and you waited 10 seconds or more. Below the box stands how long each sentence took.",
-  "Dictate into one window while you click in another: say \"stay here\" in the text box you mean, or click Pin beside the headphones. \"Unpin\" ends it.",
-  "Your model gets confused less on big jobs: a big step is cut into parts only once, the first small step says clearly \"make the change\", and Python it writes in the wrong place of a call runs all the same. A job no longer breaks off when a step of the plan is gone.",
-  "Dictating is about four times as quick: the listening model stays loaded. \"Period\" or \"open parentheses\" as the first word after a pause works, and so does a pair with a pause in the middle.",
-  "Dictating: \"delete all that\", \"backspace the entire line\", \"delete everything in the box\" and \"undo\" work now, also in the same breath as text. \"Period\", \"comma\", \"quote\" work with a pause around them. Words no longer stick together after a click.",
-  "Other voices (Chat, Voice): it stays with the voice that started talking, and leaves out other people and the television. Nothing to teach. Needs a small model: press \"Get it\" there. What was left out can be taken in with a click. \"Cleaning of the sound\" is the setting for hiss and echo.",
-  "Activity (Jobs): everything the agent did on this PC, job by job, written down by the app itself. What is worth a look is red, there, in the chat and beside it, with \"Put back\", \"This is fine\" and a list of the files it left behind.",
-  "\"Find settings on the model's page\" also looks at the model yours is built on, and takes its settings along. What your model's own page says counts first.",
-  "Versions of llama.cpp: the newest two of each kind stay, older ones go. \"Remove old ones\" clears what is there now, after showing you the list.",
-  "Speed test: a saved setting that a llama.cpp does not know is named, with its model, and can be mended right there.",
-  "\"Test models while I am away\" and the tests of the workshop take turns.",
-  "Teach a job (Jobs, Job flows): do a task once while the app watches, say why you do it, and your model writes the steps down as a job flow. New, not tried on a real PC yet.",
-  "Permissions is one page. Undo has a switch for changed and one for deleted files; the trash and the disk space stand under General, Storage. \"Waiting for you\" stands above the chat list.",
-  "Roles: all in one list, each with its text. Planning can have a model, each case of the Helper has its own text, and each note says who gets it.",
-  "Connections: a pasted key is kept at once, every service can be changed or removed. \"Where the model runs\": one of three, and setups kept under a name.",
-  "Trusted connections: each has its own permissions and behavior, with ready sets to start from. Strangers are no longer noted unless you want that.",
-  "Appearance: fonts and sizes show themselves in the list, and there are sizes for page titles, headings and the menu.",
-  "Tools: short texts, and going back brings you to the same place. Your own words for a tool can count for one project, one role, or certain words only.",
-  "Model library: files with unusual names are listed one by one instead of as one \"unknown\". ffmpeg has Auto-update.",
-  "Dictate anywhere: click the headphones beside the message box, choose \"Cursor\", click into any text box of any program and talk. \"Send it\" presses Enter, \"talk to the agent\" comes back. Also under Chat, Voice.",
-  "Arrange (General, Appearance): drag rows and headings, make headings of your own, move pages and groups in the menu. \"As it was\" brings the usual order back.",
-  "Permissions: every row opens. Its parts have answers of their own (install yes, uninstall ask), and you add lines of your own, for good, until a day, or one time.",
-  "Websites (Computer use, Browser): one list. Click a website and set everything for it alone, with words of its own. Buying: \"Allow up to an amount\", only for these words, so many times.",
-  "Trusted connections: money, passwords, security and deleting can be allowed from the phone too, when you want that.",
-  "The agent's tabs can be closed when a job is done.",
-  "Roles (Chat): one page in place of Prompt, Roles and ask for help. Each role has its text, model, job flow and when it counts, and you can make your own. The Helper: what is done in each case of being stuck.",
-  "Security, a group of its own: Connections (every model and key once), Trusted connections (Telegram, e-mail), Passwords.",
-  "Planning shows the roadmaps too. \"What it did\" is now the job flow \"Daily summary\": add it under Timed jobs.",
-  "Videos stand at the tool \"video\". Long videos: a picture for each minute (you can change that), and chapters from what is said and seen. ffmpeg stands under Updates.",
-  "Tools: \"Add a tool\", and the app's own functions folded at the bottom.",
-  "A model whose file name has more behind the size (Q4_K_M-MTP) shows its size instead of \"unknown\". Its settings stay.",
-  "The model is confused less often by the app's own texts.",
-  "Appearance: lines between the rows, and colors, fonts and text size each in a box of their own.",
-  "Tools: click the name of a tool, and everything that can be set for it stands there. Sandbox, web search, commands, asking for help and MCP servers each have one place now, and one switch.",
-  "The page Roles opens again, and \"Test models while I am away\" works in your copy too.",
-  "Model library: tries again when Hugging Face hangs up, and a description that did not come is no longer kept as \"No description\". The tab is called Download.",
-  "Context: type 32K instead of 32768.",
-  "llama.cpp versions stand only in Model settings now. Updates: \"Auto-update\", and one \"Go back\" for each part.",
-  "The closed box is called Sandbox. Backup: \"Restore\".",
-  "\"Files, by where they are\" has lines between the rows.",
-  "The first page says when your model is loading."
+  "Model race: what was tested, failed or not wanted is remembered for good and never fetched again by itself, also when somebody else packed the same model. \"Forget it\" brings one back.",
+  "Model race: it knows now what of a model really goes on the card. Muse Glimmer 1.5 had been left out by mistake.",
+  "\"What is new\" shows only what is new in this version; the ones before stand folded below."
+ ],
+ "past": [
+  {
+   "version": "0.31.3",
+   "news": [
+    "Mended: a command that your model wrote into the wrong place was run as a program that does not exist; and a small clash between the two copies of Symphony. \"Test models while I am away\" leaves out models that can not talk (bge-small)."
+   ]
+  },
+  {
+   "version": "0.31.2",
+   "news": [
+    "\"You decide\" counts for the whole job: your model no longer asks again at every step where you could choose."
+   ]
+  },
+  {
+   "version": "0.31.1",
+   "news": [
+    "A yes to a website counts for all of it: ebay.com with signin.ebay.com and the rest. Switch: Computer use, Browser, \"A yes counts for the whole website\"."
+   ]
+  },
+  {
+   "version": "0.31.0",
+   "news": [
+    "One way after the other on the web: first its tools, then your browser, then like a person, with a picture of the page, mouse and keyboard. How far it may go by itself: Tools, web_search, \"When a way to the web fails\".",
+    "What worked on a website is remembered, and it begins there the next time. The list, to change or forget: Computer use, Browser, \"What works on which website\".",
+    "It looks before it says that a page is broken: your model can see a picture of the page in the browser now, and does so by itself when it works like a person.",
+    "Its pages stand in a window of their own, so you can watch and see the same as the model. Other choices: Computer use, Browser, \"Where its page stands\"."
+   ]
+  },
+  {
+   "version": "0.30.0",
+   "news": [
+    "Questions of your model: a line to say something with your answer. \"Allow, and tell it this\", \"Change it first\" (it is not run, your model does it your way), \"Deny, and tell it this\". \"Why?\" lets it say why it needs this; write a question into the line and it answers that. The same in \"Waiting for you\".",
+    "The chat stays at its end again: after a question was answered, everything that came next fell off the bottom."
+   ]
+  },
+  {
+   "version": "0.29.1",
+   "news": [
+    "Model race, after its first real search: also finds the packings that squeeze a model better, so that a good one fits after all; knows models with experts that do not say so in their name; leaves out tiny ones and those that make pictures, films or voices."
+   ]
+  },
+  {
+   "version": "0.29.0",
+   "news": [
+    "Like a person, everywhere you want it: the mouse and the typing can be set for each program, for your browser as a whole and for each website (Computer use: click the name of a program or website). Like a person, the fastest, or each thing on its own: how the mouse moves, where it clicks, how it types and how fast. A program can also have its own way for dictated words, letters or paste. Your browser's extension loads itself anew for this.",
+    "Symphony on your phone: a page of its own in your phone's browser, brought there by Tailscale. You see the answer while it is written, say yes or no, send photos, start jobs. Nothing is opened in your firewall. Off as it comes: Security, Trusted connections, Add Phone page; it tells you the four steps.",
+    "Another model in the middle of a job: when a step of a plan is something your other model does better, it is loaded for those steps, and then the one from before comes back. Off as it comes: Models, \"Also in the middle of a job\"."
+   ]
+  },
+  {
+   "version": "0.28.0",
+   "news": [
+    "Model race (Models): new models against yours. It finds those that fit your card and memory, takes one at a time, tests it while you are away with the same tests as yours, removes it when it is better at nothing, and writes a report when it is worth keeping. Off as it comes: \"Only suggest\" or \"By itself\". You can name models yourself.",
+    "The mouse: like a person, straight or at once; three speeds; another spot in the button each time. Computer use, Programs.",
+    "Better tools for programming, in any project: your model reads C, C++, C#, Java, Go, Rust, Lua and more, builds projects and gets the mistakes one by one, and after each change the app looks through all the code for names that are missing and calls that do not fit.",
+    "Check Symphony (General, at the bottom): goes through every part on your PC and says what does not work."
+   ]
+  },
+  {
+   "version": "0.27.0",
+   "news": [
+    "Trusted connections, \"Add Your own\": two job flows of yours, one that reads new messages and one that answers, such as web mail in your browser. With a secret word, pairing, and permissions of its own."
+   ]
+  },
+  {
+   "version": "0.26.0",
+   "news": [
+    "One voice button beside the message box instead of five. Rest on it to see the choices: headphones or microphone, and where your words go. By voice: \"change to cursor mode\", \"agent mode\", \"pin mode\", \"microphone mode\", \"pin Claude\", alone or after \"hey agent\".",
+    "Words appear while you are still talking, and are put right at the next pause. Off: Chat, Voice, \"Words while you talk\". Headphones, cursor and the pinned window come back as you left them after a restart.",
+    "\"Install all\" takes Symphony first and restarts only when everything is there. The list in the Model library can be dragged. The code button is off as it comes: Appearance, or Ctrl+E.",
+    "Settings from a model's page: everything that works can be ticked, also what is not recommended. The page of the original counts as the same model as your quant.",
+    "Your model can take a word out of a whole project in one go, except where you say it must stay."
+   ]
+  },
+  {
+   "version": "0.25.0",
+   "news": [
+    "Dictating: it now hears when you stop talking, also with a fan or the television on. Before, noise counted as speech and you waited 10 seconds or more. Below the box stands how long each sentence took.",
+    "Dictate into one window while you click in another: say \"stay here\" in the text box you mean, or click Pin beside the headphones. \"Unpin\" ends it."
+   ]
+  },
+  {
+   "version": "0.24.3",
+   "news": [
+    "Your model gets confused less on big jobs: a big step is cut into parts only once, the first small step says clearly \"make the change\", and Python it writes in the wrong place of a call runs all the same. A job no longer breaks off when a step of the plan is gone."
+   ]
+  },
+  {
+   "version": "0.24.2",
+   "news": [
+    "Dictating is about four times as quick: the listening model stays loaded. \"Period\" or \"open parentheses\" as the first word after a pause works, and so does a pair with a pause in the middle."
+   ]
+  },
+  {
+   "version": "0.24.1",
+   "news": [
+    "Dictating: \"delete all that\", \"backspace the entire line\", \"delete everything in the box\" and \"undo\" work now, also in the same breath as text. \"Period\", \"comma\", \"quote\" work with a pause around them. Words no longer stick together after a click."
+   ]
+  },
+  {
+   "version": "0.24.0",
+   "news": [
+    "Other voices (Chat, Voice): it stays with the voice that started talking, and leaves out other people and the television. Nothing to teach. Needs a small model: press \"Get it\" there. What was left out can be taken in with a click. \"Cleaning of the sound\" is the setting for hiss and echo."
+   ]
+  },
+  {
+   "version": "0.23.0",
+   "news": [
+    "Activity (Jobs): everything the agent did on this PC, job by job, written down by the app itself. What is worth a look is red, there, in the chat and beside it, with \"Put back\", \"This is fine\" and a list of the files it left behind."
+   ]
+  },
+  {
+   "version": "0.22.0",
+   "news": [
+    "\"Find settings on the model's page\" also looks at the model yours is built on, and takes its settings along. What your model's own page says counts first.",
+    "Versions of llama.cpp: the newest two of each kind stay, older ones go. \"Remove old ones\" clears what is there now, after showing you the list.",
+    "Speed test: a saved setting that a llama.cpp does not know is named, with its model, and can be mended right there.",
+    "\"Test models while I am away\" and the tests of the workshop take turns."
+   ]
+  },
+  {
+   "version": "0.21.0",
+   "news": [
+    "Teach a job (Jobs, Job flows): do a task once while the app watches, say why you do it, and your model writes the steps down as a job flow. New, not tried on a real PC yet.",
+    "Permissions is one page. Undo has a switch for changed and one for deleted files; the trash and the disk space stand under General, Storage. \"Waiting for you\" stands above the chat list.",
+    "Roles: all in one list, each with its text. Planning can have a model, each case of the Helper has its own text, and each note says who gets it.",
+    "Connections: a pasted key is kept at once, every service can be changed or removed. \"Where the model runs\": one of three, and setups kept under a name.",
+    "Trusted connections: each has its own permissions and behavior, with ready sets to start from. Strangers are no longer noted unless you want that.",
+    "Appearance: fonts and sizes show themselves in the list, and there are sizes for page titles, headings and the menu.",
+    "Tools: short texts, and going back brings you to the same place. Your own words for a tool can count for one project, one role, or certain words only.",
+    "Model library: files with unusual names are listed one by one instead of as one \"unknown\". ffmpeg has Auto-update."
+   ]
+  },
+  {
+   "version": "0.20.0",
+   "news": [
+    "Dictate anywhere: click the headphones beside the message box, choose \"Cursor\", click into any text box of any program and talk. \"Send it\" presses Enter, \"talk to the agent\" comes back. Also under Chat, Voice."
+   ]
+  },
+  {
+   "version": "0.19.0",
+   "news": [
+    "Arrange (General, Appearance): drag rows and headings, make headings of your own, move pages and groups in the menu. \"As it was\" brings the usual order back."
+   ]
+  },
+  {
+   "version": "0.18.0",
+   "news": [
+    "Permissions: every row opens. Its parts have answers of their own (install yes, uninstall ask), and you add lines of your own, for good, until a day, or one time.",
+    "Websites (Computer use, Browser): one list. Click a website and set everything for it alone, with words of its own. Buying: \"Allow up to an amount\", only for these words, so many times.",
+    "Trusted connections: money, passwords, security and deleting can be allowed from the phone too, when you want that.",
+    "The agent's tabs can be closed when a job is done."
+   ]
+  },
+  {
+   "version": "0.17.0",
+   "news": [
+    "Roles (Chat): one page in place of Prompt, Roles and ask for help. Each role has its text, model, job flow and when it counts, and you can make your own. The Helper: what is done in each case of being stuck.",
+    "Security, a group of its own: Connections (every model and key once), Trusted connections (Telegram, e-mail), Passwords.",
+    "Planning shows the roadmaps too. \"What it did\" is now the job flow \"Daily summary\": add it under Timed jobs.",
+    "Videos stand at the tool \"video\". Long videos: a picture for each minute (you can change that), and chapters from what is said and seen. ffmpeg stands under Updates.",
+    "Tools: \"Add a tool\", and the app's own functions folded at the bottom.",
+    "The model is confused less often by the app's own texts.",
+    "A model whose file name has more behind the size (Q4_K_M-MTP) shows its size instead of \"unknown\". Its settings stay."
+   ]
+  },
+  {
+   "version": "0.16.1",
+   "news": [
+    "Appearance: lines between the rows, and colors, fonts and text size each in a box of their own."
+   ]
+  },
+  {
+   "version": "0.16.0",
+   "news": [
+    "Tools: click the name of a tool, and everything that can be set for it stands there. Sandbox, web search, commands, asking for help and MCP servers each have one place now, and one switch."
+   ]
+  },
+  {
+   "version": "0.15.1",
+   "news": [
+    "The page Roles opens again, and \"Test models while I am away\" works in your copy too.",
+    "Model library: tries again when Hugging Face hangs up, and a description that did not come is no longer kept as \"No description\". The tab is called Download.",
+    "Context: type 32K instead of 32768.",
+    "llama.cpp versions stand only in Model settings now. Updates: \"Auto-update\", and one \"Go back\" for each part.",
+    "The closed box is called Sandbox. Backup: \"Restore\".",
+    "\"Files, by where they are\" has lines between the rows.",
+    "The first page says when your model is loading."
+   ]
+  },
+  {
+   "version": "0.15.0",
+   "news": [
+    "Phone (Jobs): talk to your agent from anywhere, by a Telegram bot of your own or by e-mail. Only you are heard. Off until you set it up; the page says how, step by step.",
+    "Videos (Tools): finds copies in folders and subfolders, says what videos are about, sorts them after your yes, cuts short clips with titles and transitions, and makes files for DaVinci Resolve. Off until you switch it on.",
+    "Timed jobs can send their result to your phone.",
+    "Typing letter by letter: a shortest and a longest pause can be set."
+   ]
+  },
+  {
+   "version": "0.14.0",
+   "news": [
+    "Backup and restore (General): settings, chats and projects apart, into one file. Off until you make one.",
+    "What it did (Jobs): each day at a glance, with \"Sum it up\", and every evening by itself when you switch that on.",
+    "The night's tests were read through: your own words now stand beside every planned step, a single wrong sign in a program is put right, and the planner asks less, so long jobs should go faster."
+   ]
+  },
+  {
+   "version": "0.13.1",
+   "news": [
+    "Typing letter by letter: speed, even or like a person, and what a new line is can be set, or said in a job flow.",
+    "The workshop has a button of its own in the taskbar.",
+    "Two faults found in the background tests are mended: a wrong sign in an edit no longer blocks the model, and a question that can not be answered is not asked again and again."
+   ]
+  },
+  {
+   "version": "0.13.0",
+   "news": [
+    "Connections (Models): use the model of Unsloth Studio, LM Studio or Ollama in Symphony, or this model in another agent.",
+    "Typing letter by letter: for programs you choose, in a job flow, or when you say it. Your key can be kept to those programs."
+   ]
+  },
+  {
+   "version": "0.12.0",
+   "news": [
+    "New look for all settings: one left line, clear names, explanations behind the i, round boxes and lists, green for what is chosen, least to most.",
+    "Model library: each model has a clean page of its own, there at once.",
+    "Updates: \"Install all\" with one restart. llama.cpp stands in one place now.",
+    "New switch: Test models while I am away (Model settings, What each model is good at).",
+    "Copy the settings of one model to another (Model settings). An entry for the Start menu (General).",
+    "Double and useless settings are gone."
+   ]
+  },
+  {
+   "version": "0.11.0",
+   "news": [
+    "Projects: \"Hide or delete\". Delete takes its chats, sheet, notes and folder; you see before what goes. Hidden ones can be shown again.",
+    "Lessons look at what is there already: a better one takes the place of the old one, and one that did not help is corrected.",
+    "Tools the agent makes can use tools of MCP servers inside."
+   ]
+  },
+  {
+   "version": "0.10.0",
+   "news": [
+    "One look: every on and off is a slider, steps go from the least at the left to the most at the right, \"back to the default\" stands left of it, boxes are round.",
+    "Updates are one card with one button. \"What is new\" stays open.",
+    "Model settings: the list of models can be dragged wider; the engine and the folders stand at the bottom.",
+    "Web search: click a place to set it up, with a job flow of its own. \"Add\" opens a window. The browser search can be seen.",
+    "Type my clipboard with a key (Computer use, Programs). Off until you switch it on.",
+    "Closed box: buttons to get what it needs."
+   ]
+  },
+  {
+   "version": "0.9.0",
+   "news": [
+    "Updating: \"Install\" downloads, shows how far it is, and restarts by itself. No red line, no grey box from the browser, no line on top that waits for OK.",
+    "The menu is shorter and nothing stands twice. Chat has Prompt (role and notes) and Roles: which model and which job flow for each kind of work, and who is asked for help. The browser with its forms, passwords and programs is now Computer use.",
+    "Job flows can be used by a tool, by the web search, by a kind of work and by a contact.",
+    "Tools: \"Open\" shows and changes what is on a tool's cards, your own words for it, and the script of tools the agent made.",
+    "Send out opens: each kind of sending with its own answer, and lines of your own.",
+    "Forms: choose for each website what it gets, field by field.",
+    "Projects are folded at first. The old folder AgentWork is not used any more."
+   ]
+  },
+  {
+   "version": "0.8.0",
+   "news": [
+    "Lessons (Chat): say \"learn this\" and the model writes down what went wrong and what works. After a job with several faults it looks back by itself and proposes a lesson; you press Keep or No.",
+    "Which for what (Models): choose a model for each kind of work, or let the tests decide. Changing by itself is off until you switch it on.",
+    "Closed box (Tools, Commands): risky commands in a fresh Linux or Windows that is thrown away afterwards. Off until you switch it on; the page says what your PC still needs for it."
+   ]
+  },
+  {
+   "version": "0.7.0",
+   "news": [
+    "The settings have one menu at the left and no tabs on top. Each group opens its pages below it, each page says what it is for.",
+    "Job flows (Jobs): your own long instructions with a name, started from the page, by name in a chat, or by a timer. You can also add your own words to how the app does coding, writing and so on.",
+    "Web search (Tools): the places it searches, in your order; switch them off, add your own.",
+    "Passwords (Browser): show, copy, change. After a new account the app presses Save in your browser's question, and a small key in the password box fills your login in when you click it. Load the extension anew once.",
+    "Forms (Browser): asked website by website.",
+    "Contacts: your own instructions can be long and can name job flows and tools.",
+    "Storage shows the last count at once, and finds chats that look like tests. Notes: the model says which ones may be out of date. Projects can be taken off the list.",
+    "The color window closes. Settings no longer jump back after an update."
+   ]
+  },
+  {
+   "version": "0.6.0",
+   "news": [
+    "Better voices for reading aloud, all on this PC (page Voice, More voices): Kokoro with 11 voices, and two of Piper. Get, listen, remove. Seven listening models with a word on when to take which.",
+    "Settings: the tabs stand below the line about the model and can not be missed. Storage is a window you open from General. Switches show their change at once on every page.",
+    "Browser: Ask, Smart permissions, Allow, Never. Cookies have a row of their own (only the necessary ones), and there is room for your own rules.",
+    "A list of programs the model may use, must ask for, or never touches (Browser, programs, Other programs).",
+    "Tools the agent made can be removed, one or all; what it learned too.",
+    "Hugging Face pages use the whole width.",
+    "Looking for a new version tries again by itself when GitHub hangs up."
+   ]
+  },
+  {
+   "version": "0.5.0",
+   "news": [
+    "Settings by talking: say in the chat how it should be (\"never push without asking me\"). The model finds the switch and asks you with a box, old and new side by side. Nothing changes without your click.",
+    "Which for what (page Models): how well a model does each kind of work. The tests fill it in by themselves.",
+    "Icon by the clock (page General, off as it comes): the app goes on when you close its window.",
+    "Ask several outside models at once: \"ask A and B\", or a switch at the Helper.",
+    "A folder copied into itself is stopped before it happens, and deleting thousands of files no longer takes minutes."
+   ]
+  },
+  {
+   "version": "0.4.0",
+   "news": [
+    "Talking (headphones beside the microphone): it answers in a few spoken sentences and puts the rest on the screen. You can talk into its answer, it says how far it is during long work, and it does not fall asleep while something stands in the box. Page Voice has a switch for each."
+   ]
+  },
+  {
+   "version": "0.3.0",
+   "news": [
+    "Passwords (page Keys): the app keeps them, locked by Windows, and types them itself, only into the website or program they belong to. The model never sees one. For a new account it makes one up.",
+    "Forms (page Browser, programs): the app can remember what goes into them, or look into your browser's own list. Both are off until you switch them on.",
+    "A better lock between the app and the extension: nothing else on this PC can use that line. The extension loads itself anew once.",
+    "The small i in the settings closes again."
+   ]
+  },
+  {
+   "version": "0.2.0",
+   "news": [
+    "The settings are sorted anew: General, Appearance, Models, Chat, Voice, Permissions, Browser and programs, Tools, Keys. Long explanations open with the small i.",
+    "Page Storage: what takes up how much, and deleting chats, or only their thinking or tool steps.",
+    "Start with Windows (General). The violin S is the icon.",
+    "Permissions, What may leave the PC: your own words for what is never to be sent. Your model checks each text against them.",
+    "Tests and dictation history are out of the way."
+   ]
+  }
  ]
 }

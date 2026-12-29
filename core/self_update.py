@@ -59,11 +59,18 @@ def number(text) -> tuple:
     return tuple(map(int, hit.groups())) if hit else ()
 
 
+def past(told: dict) -> list[dict]:
+    """[{"version", "news"}] of the versions before, the newest first."""
+    return [{"version": str(p["version"]), "news": [str(n)[:300] for n in p.get("news") or []][:20]} for p in told.get("past") or [] if isinstance(p, dict) and number(p.get("version"))][:40]
+
+
 def look(base, get=_get) -> dict | None:
     """The newest version there is, when it is newer than this one."""
     told, found = json.loads(get(f"https://raw.githubusercontent.com/{REPO}/release/version.json")), None
     if number(told.get("version")) > number(which_copy.version(base)["version"]):
         found = {"version": str(told["version"]).strip(), "news": [str(n)[:300] for n in told.get("news", [])][:20]}
+        if between := [p for p in past(told) if number(p["version"]) > number(which_copy.version(base)["version"])]:
+            found["past"] = between                   # versions he skipped
     store(base).update(found=found, looked=time.time(), said="")
     return found
 
@@ -181,4 +188,4 @@ def go_back(base) -> str:
 def view(base) -> dict:
     d, now = store(base).load(), which_copy.version(base)
     found = d["found"] if d["found"] and number(d["found"]["version"]) > number(now["version"]) else None
-    return {"now": now["version"], "news": now.get("news", []), "found": found, "bad": d["bad"].get((found or {}).get("version"), ""), "ready": d["ready"], "back": d["back"], "alone": d["alone"], "looked": d["looked"], "said": d["said"], "loaded": round(loaded[0] / 1e6, 1), "workshop": which_copy.workshop(base)}
+    return {"now": now["version"], "news": now.get("news", []), "past": past(now), "found": found, "bad": d["bad"].get((found or {}).get("version"), ""), "ready": d["ready"], "back": d["back"], "alone": d["alone"], "looked": d["looked"], "said": d["said"], "loaded": round(loaded[0] / 1e6, 1), "workshop": which_copy.workshop(base)}

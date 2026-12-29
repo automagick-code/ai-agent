@@ -86,6 +86,7 @@ The work itself: nothing here knows about the page.
 - `core/folder_safe.py` MAY A FOLDER OF A CHAT GO?
 - `core/gates.py` GATES (his idea, 12-25 16:22):
 - `core/gguf.py` Minimal GGUF header reader.
+- `core/gguf_far.py` What of a model on Hugging Face stays in main memory:
 - `core/gpu.py` Total video memory in MiB (NVIDIA only; 12 GB is assumed if it cannot be read).
 - `core/guard.py` THE SECURITY BOT (his wish, 12-26):
 - `core/guard_limits.py` THE SECURITY BOT'S LIMITS, in code:
@@ -575,4 +576,5 @@ Small helpers for building.
 - `tools/help_for.py` Prints only one flag's entry from catalog/llama-help.txt.
 - `tools/make_map.py` Writes docs/MAP.md:
 - `tools/make_symphony.py` ONCE, 12-26:
+- `tools/news.py` A new version:
 - `tools/report.py` Writes logs/speed_report.txt:
