@@ -59,6 +59,18 @@ def save(base, name: str, text: str, was: str = "") -> None:
         _renamed(base, was, file.stem)
 
 
+def copy(base, path: str) -> str:
+    """A copy of his own of a flow that belongs to a project, for every project. Its name is always another one: with the same name the model would be told to read both."""
+    f = next((f for f in listing(base) if f["path"] == str(path)), None)
+    if not f:
+        raise ValueError("That flow is not there any more.")
+    there, n = {x["name"].lower() for x in listing(base)}, 1
+    while (name := f"{f['name'][:45].strip()} (my copy{f' {n}' if n > 1 else ''})").lower() in there:
+        n += 1
+    save(base, name, f["text"])
+    return name
+
+
 def remove(base, name: str) -> None:
     file = _file(base, name)
     if file.is_file():
@@ -67,14 +79,20 @@ def remove(base, name: str) -> None:
 
 
 def named(base, message: str) -> list[dict]:
-    """The flows whose name stands in his message: "do the flow weekly report", "use weekly report on ...". A name of one word counts only beside the word flow or workflow."""
-    said, out = " ".join(re.findall(r"\w+", str(message).lower())), []
-    for f in _every(base):
+    """The flows whose name stands in his message: "do the flow weekly report", "use weekly report on ...". A name of one word counts only beside the word flow or workflow.
+    The longest names first, and what one took is gone for the others: "weekly (my copy)" does not mean the flow "weekly" too."""
+    said, out, hits = " ".join(re.findall(r"\w+", str(message).lower())), [], set()
+    for f in sorted(_every(base), key=lambda f: -len(f["name"])):
         name = " ".join(re.findall(r"\w+", f["name"].lower()))
+        if name in hits:                              # two projects have one of this name
+            out.append(f)
+            continue
         if not name or not re.search(rf"(?<!\w){re.escape(name)}(?!\w)", said):
             continue
         if " " in name or re.search(rf"\b(?:work ?)?flow (?:called |named )?{re.escape(name)}\b|\b{re.escape(name)} (?:work ?)?flow\b", said):
             out.append(f)
+            hits.add(name)
+            said = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", "|", said)
     return out[:3]
 
 

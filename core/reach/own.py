@@ -96,5 +96,5 @@ def view(base, id_: str, kind: str) -> dict:
 
 def gate_talk(opt, name_: str) -> None:
     """The set "Only messages": reading and answering, nothing else, whatever the page Permissions says."""
-    if opt("phone.only_talk") is True and name_ not in ("read_file", "list_folder", "search_files", "find_files", "search_chats", "web_search", "web_fetch", "phone", "note"):
+    if opt("phone.only_talk") is True and name_ not in ("read_file", "list_folder", "search_files", "find_files", "search_chats", "picture", "web_search", "web_fetch", "phone", "note"):
         raise policy.NotRun("The user has set that messages from there are only answered: nothing is changed, run or started from outside. Say what you would do, and that he can do it at the PC. Do not try another way.")

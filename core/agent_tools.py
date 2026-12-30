@@ -6,7 +6,7 @@ import shutil
 
 from pathlib import Path
 
-from . import held_words, agent_web, box, browse, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, lessons, logins, old_chats, one_sign, policy, recycle, roadmap_words, settings_tool, shell, site_check, site_own, textfile, trash
+from . import held_words, agent_web, box, browse, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, lessons, logins, old_chats, one_sign, picture_send, policy, recycle, roadmap_words, settings_tool, shell, site_check, site_own, textfile, trash
 from .permissions import Access
 from .reach import on as phone_on, tool as phone_tool
 from .video import tool as video
@@ -84,6 +84,7 @@ SPECS = [
           "op", op="string", name="string", text="string", about="string", command="string", code="string", inputs="object", test="object",
           what="string", value="object", where="string", why="string"),
     ("read", old_chats.SPEC),
+    _spec("read", "picture", "Look once more at a picture the user put into this chat, also one that is not in front of you any more. number: the one in [picture 2: ...]. question: what you want to know.", "number question", number="integer", question="string"),
     ("plan", roadmap_words.SPEC),                     # core/roadmap_chat.py
     ("plan", settings_tool.SPEC),
     ("plan", lessons.SPEC),
@@ -97,7 +98,7 @@ ACTION = {s["function"]["name"]: a for a, s in SPECS}
 
 def specs(modes: dict, opt=None) -> list[dict]:
     """The tools the model gets to see. What is switched off is not in the prompt at all."""
-    here = {"browser": lambda: opt("browser.on") is True, "sandbox": lambda: box.there(opt), "lesson": lambda: opt("learn.lessons") is True, "phone": phone_on, "video": lambda: opt("video.on") is True}      # only there when he switched them on
+    here = {"browser": lambda: opt("browser.on") is True, "sandbox": lambda: box.there(opt), "lesson": lambda: opt("learn.lessons") is True, "phone": phone_on, "video": lambda: opt("video.on") is True, "picture": lambda: opt("app.pictures") is True}      # only there when he switched them on
     tools = [s for a, s in SPECS if modes.get(a) != "off" and not (opt and opt(f"tool.{s['function']['name']}") == "off") and (s["function"]["name"] not in here or opt and here[s["function"]["name"]]())]
     plan = {s["function"]["name"] for a, s in SPECS if a in ("plan", "input")}
     return tools if any(s["function"]["name"] not in plan for s in tools) else []          # the plan alone is not worth it
@@ -222,6 +223,8 @@ def run(access: Access, name: str, args: dict) -> str:
             return "HELP REQUEST - show this, then stop:\n\n```text\n" + text + "\n```"
         if name == "search_chats":
             return old_chats.tool(access, args)
+        if name == "picture":
+            return picture_send.again(access, args)
         if name == "copy_to_clipboard":
             return clipboard.copy(str(args["text"]))
         if name == "read_clipboard":

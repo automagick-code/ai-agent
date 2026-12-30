@@ -158,6 +158,8 @@ NONE = re.compile(r"^Ran 0 tests in|^NO TESTS RAN|\bno tests ran\b|^collected 0 
 
 
 def _tests(at, text: str, output) -> Why | None:
+    if m := re.search(r"^TESTS NOT RUN: ([^\n]+)", text, re.M):      # small_tests.py: they need more than it has
+        return Why(MISSING, f"the tests say nothing about the program, {m[1]}. Check your change another way, and say in your answer that these tests did not run", "package", "pytest")
     ran = re.findall(r"^Ran (\d+) tests? in", text, re.M)
     if ran and int(ran[-1]):
         blocks = BLOCK.findall(text)
@@ -353,7 +355,7 @@ def _shell(at, text: str, output) -> Why | None:
     if m:
         name = (m[1] or m[2]).rstrip(".")
         if name == "pytest":
-            return Why(MISSING, "pytest is not installed here. Run the tests with what: tests; without pytest that takes python -m unittest discover", "package", name)
+            return Why(MISSING, "pytest is not installed here. Run the tests with what: tests; the app has a small runner of its own for simple pytest tests", "package", name)
         if not at.says(name.replace(".__main__", "")):
             return Why(PROGRAM, f"the program starts the module {name}, which is not there")
         if name.endswith(".py") or "/" in name or "\\" in name:

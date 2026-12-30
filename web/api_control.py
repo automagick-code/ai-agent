@@ -5,14 +5,15 @@ import json
 import logging
 import threading
 
-from core import guard, other_backend, steer, turns, which_copy
+from core import guard, other_backend, pictures, steer, turns, which_copy
 from . import api
 
 log = logging.getLogger("web")
 
 
 def note(app, req):
-    text = str(req["body"].get("text", "")).strip()[:20000]
+    text = str(req["body"].get("text", "")).strip()
+    text = text if len(text) <= 20000 else "\n".join([text[:20000], *(m[0] for m in pictures.MARK.finditer(text, 19000))])
     chat = str(req["body"].get("chat", ""))[:40]
     if ok := bool(text) and steer.add(chat, text):
         guard.adds(chat, text.split("\n__NOTE__")[0])

@@ -97,11 +97,11 @@ def refused(question: dict, answer: bool | None) -> str:
 
 def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], str],
         max_tokens: int | None = None, gate: Callable | None = None, ctx: int | None = None,
-        fit=None, inbox=None, checks=None, desk=None, helper=None, between=None) -> Iterator[dict[str, Any]]:
+        fit=None, inbox=None, checks=None, desk=None, helper=None, between=None, eyes=None) -> Iterator[dict[str, Any]]:
     """messages: the whole history; what happens is added to it, so the caller has it afterwards (see transcript.py).
     fit: the chat as the model sees it, made anew from the history before each turn, and what happens when it wants to stop (see stack_chat.py).
     checks: looks after changed files and runs the project's tests (see checks.py).
-    desk: labels every answer (see runner.py). helper: asks an outside model when it is stuck (see outside_help.py). between: what happens before each turn (switcher.Inside)."""
+    desk: labels every answer (see runner.py). helper: asks an outside model when it is stuck (see outside_help.py). between: what happens before each turn (switcher.Inside). eyes: puts the pictures of the chat into what is sent (picture_send.py)."""
     failures: dict[str, int] = {}
     same: dict[tuple, int] = {}
     watch, circles = errors.Watch({s["function"]["name"] for s in specs}), in_circles.Watch()
@@ -128,7 +128,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
         offered = [s["function"]["name"] for s in specs]
         known |= set(offered)
         screen = textcalls.Screen(known)    # tool calls written as text are not shown (12-21)
-        reply, round_ = _turn(port, body, calls), False
+        reply, round_ = eyes.turn(lambda filled, body=body, calls=calls: _turn(port, {**body, "messages": filled}, calls), sent) if eyes else _turn(port, body, calls), False
         circles.new()
         for event in reply:
             if event["type"] == "content":

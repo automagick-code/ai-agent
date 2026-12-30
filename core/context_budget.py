@@ -1,12 +1,13 @@
 """Keeps a plain chat inside the model's context. Does nothing until it is getting full. (A chat with tools is cleared by core/stack.py.)"""
 from __future__ import annotations
 
-import json
 from typing import Callable
+
+from . import pictures
 
 
 def estimate(messages: list) -> int:
-    return len(json.dumps(messages)) // 3
+    return pictures.estimate(messages, True)
 
 
 def fit(messages: list, ctx: int | None, start: float = 0.70, summarize: Callable[[list], str] | None = None, keep: float = 0.15) -> list:

@@ -1,7 +1,7 @@
 """System prompt routes, and the fixed API address with its request list."""
 from __future__ import annotations
 
-from core import apiproxy, chatstore, old_chats, prompts, reqlog, which_copy
+from core import apiproxy, chat_folder, chat_name, chatstore, options, old_chats, prompts, reqlog, which_copy
 from .api import ApiError
 
 
@@ -78,6 +78,24 @@ def chats_old(app, req):
     raise ApiError(400, "Nothing to do.")
 
 
+def chats_name(app, req):
+    """{chat, said: [his messages], answer, now, runs} -> {name} ("" = leave it), or {off: true}: switched off, or no model now. {chat, his: name}: he named it himself. The project made for the chat goes along."""
+    b, port = req["body"], _target(app)
+    chat = str(b.get("chat") or "")[:40]
+    if b.get("his"):
+        chat_folder.follow(app.base, chat, " ".join(str(b["his"]).split())[:60], b.get("runs") is not True)
+        return {"ok": True}
+    if options.Options(app.settings.load())("app.names") is not True or not port:
+        return {"off": True}
+    said = b.get("said") if isinstance(b.get("said"), list) else []
+    now, row = str(b.get("now") or "")[:100], chat_folder.of(app.base, chat) or {}
+    if not now and len(said) == 1 and row.get("named"):      # its folder was named a moment ago (web/api_agent.py): the same name
+        return {"name": row["named"]}
+    name = chat_name.give(port, [str(s)[:600] for s in said[:200]], str(b.get("answer") or ""), now)
+    chat_folder.follow(app.base, chat, name, b.get("runs") is not True)
+    return {"name": name}
+
+
 ROUTES = {
     ("GET", "/api/prompt"): prompt_get,
     ("POST", "/api/prompt"): prompt_post,
@@ -86,5 +104,6 @@ ROUTES = {
     ("GET", "/api/chats"): chats_get,
     ("GET", "/api/chats/find"): chats_find,
     ("POST", "/api/chats/old"): chats_old,
+    ("POST", "/api/chats/name"): chats_name,
     ("POST", "/api/chats"): chats_post,
 }

@@ -30,6 +30,13 @@ class Stream:
         self.events = events
 
 
+class File:
+    """What a route gives back when it is no JSON: a picture of a chat (api_pictures.py)."""
+
+    def __init__(self, body: bytes, kind: str) -> None:
+        self.body, self.kind = body, kind
+
+
 def _int(body: dict, key: str, lo: int, hi: int, default: int) -> int:
     value = body.get(key, default)
     try:
@@ -445,8 +452,8 @@ from . import api_projects  # noqa: E402
 ROUTES.update(api_projects.ROUTES)
 from . import api_browser  # noqa: E402
 ROUTES.update(api_browser.ROUTES)
-from . import api_chat_folder  # noqa: E402
-ROUTES.update(api_chat_folder.ROUTES)
+from . import api_chat_folder, api_pictures  # noqa: E402
+ROUTES.update({**api_chat_folder.ROUTES, **api_pictures.ROUTES})
 from . import api_roadmap  # noqa: E402
 ROUTES.update(api_roadmap.ROUTES)
 from . import api_voice  # noqa: E402
@@ -455,8 +462,8 @@ from . import api_say, api_voice_race, voice_again, voice_live  # noqa: E402
 ROUTES.update({**voice_live.ROUTES, **api_voice_race.ROUTES, **voice_again.ROUTES, **api_say.ROUTES})
 from . import api_myvoice  # noqa: E402
 ROUTES.update(api_myvoice.ROUTES)
-from . import api_notice  # noqa: E402
-ROUTES.update(api_notice.ROUTES)
+from . import api_notice, api_pytest  # noqa: E402
+ROUTES.update({**api_notice.ROUTES, **api_pytest.ROUTES})
 from . import api_outside  # noqa: E402
 ROUTES.update(api_outside.ROUTES)
 from core import hardware  # noqa: E402

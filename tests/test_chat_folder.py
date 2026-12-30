@@ -16,7 +16,7 @@ class Folder(base.Chat):
         self.top = self.root.parent
         self.jobs, self.kept = self.top / "AI-Projects", self.top / "AgentChats"
         (self.app.base / "config" / "home.json").write_text(json.dumps({"chats": str(self.kept), "work": str(self.jobs)}))
-        self.agent["plan.chat_folder"] = True
+        self.agent.update({"plan.chat_folder": True, "app.names": False})
         self.folders = []
         self.app.settings.load = lambda: {"folders": [str(self.root), *self.folders], "check_edits": False, "agent": self.agent}
         appdb.open_db(self.app.base)

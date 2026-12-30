@@ -36,6 +36,10 @@ AGAIN = {"many": "Many files again: try it with ONE, then all, then count.", "ge
 MAKE = "MAKE THE WHOLE CHANGE now, not only a plan for it:"
 
 
+# his word 12-30: "it's supposed to run tests after it changes code": the app runs those that are there, somebody has to write them
+TEST = "A change of behavior gets a small test too, with unittest unless the project uses pytest already; a tiny script of one use gets none."
+
+
 def name(kind: str) -> str:
     """Which set a kind of step gets."""
     return "many" if kind in ("run", "other") else kind
@@ -73,5 +77,5 @@ def parts(kind: str, words: str, his: str = "") -> list[str]:
                 "Write it down in workflows/NAME.md: what it is for, what it needs, the exact commands with blanks, what to do when it fails.",
                 "Follow what is written there on ANOTHER small case, word by word. Mend in the file what did not fit."]
     if kind == "coding" and PROGRAM.search(words) and not LOOKS.search(words):
-        return [MAKE + " " + re.split(r"\s(?:what|where|right[ _]when):", words)[0].strip().rstrip(".")[:160] + ". Look at what is there first, then write it.", "Run it like he would, on a small real example, and see that it does what was asked."]
+        return [MAKE + " " + re.split(r"\s(?:what|where|right[ _]when):", words)[0].strip().rstrip(".")[:160] + ". Look at what is there first, then write it. " + TEST, "Run it like he would, on a small real example, and see that it does what was asked."]
     return []

@@ -83,7 +83,7 @@ class Feed:
     def saved(self, chat: str) -> list[dict]:
         """The messages the app's page has of this chat: [{who, text, at}]."""
         c = next((c for c in self._saved() if str(c["id"]) == chat), {})
-        return [{"who": "me" if m.get("role") == "user" else "it", "text": str(m.get("content") or "").split("\n__NOTE__")[0], "at": float(m.get("time") or 0) / 1000}
+        return [{"who": "me" if m.get("role") == "user" else "it", "text": str(m.get("content") or ("(a picture)" if m.get("pics") else "")).split("\n__NOTE__")[0], "at": float(m.get("time") or 0) / 1000}
                 for m in c.get("messages") or [] if isinstance(m, dict) and m.get("role") in ("user", "assistant") and str(m.get("content") or "").strip()]
 
     def chat(self, chat: str) -> list[dict]:

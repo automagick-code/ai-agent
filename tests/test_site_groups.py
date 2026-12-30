@@ -89,6 +89,19 @@ class Cookies(Base):
         self.assertEqual((self.closed("tiny.org", True), self.closed("shop.com")), ("clean", "keep"))
         self.assertEqual(site_mine.closed(self.base, self.opt, "127.0.0.1", False)["how"], "keep")
 
+    def test_the_small_message(self):
+        self.assertFalse(site_mine.view(self.base, self.opt)["on"])
+        self.set["browser.mine"] = "show"
+        self.assertTrue(site_mine.view(self.base, self.opt)["on"])
+        site_mine.done(self.base, "news.com", 12, "clean")
+        site_mine.done(self.base, "none.com", 0, "clean")      # nothing to tell
+        site_mine.done(self.base, "shop.com", 3, "show")
+        self.assertEqual([r[1:] for r in site_mine.news(self.base, self.opt)], [["news.com", 12, "clean"], ["shop.com", 3, "show"]])
+        with mock.patch.object(site_mine.time, "time", lambda now=site_mine.time.time(): now + 300):
+            self.assertEqual(site_mine.news(self.base, self.opt), [])
+        self.set["browser.mine_tell"] = False
+        self.assertEqual(site_mine.news(self.base, self.opt), [])
+
 
 if __name__ == "__main__":
     unittest.main()

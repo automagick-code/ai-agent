@@ -40,6 +40,23 @@ class Flows(Base):
             with self.assertRaises(ValueError):
                 flows.save(self.base, name, text)
 
+    def test_a_copy_of_his_own(self):
+        folder = self.base / "p"
+        (folder / "workflows").mkdir(parents=True)
+        (folder / "workflows" / "weekly.md").write_text("1. Open it", encoding="utf-8")
+        projects.find_or_make("Shop", str(folder))
+        theirs = next(f for f in flows.listing(self.base) if f["name"] == "weekly")
+        self.assertFalse(theirs["own"])
+        self.assertEqual([flows.copy(self.base, theirs["path"]) for _ in range(2)], ["weekly (my copy)", "weekly (my copy 2)"])
+        mine = next(f for f in flows.listing(self.base) if f["name"] == "weekly (my copy)")
+        self.assertTrue(mine["own"])
+        self.assertEqual([f["name"] for f in flows.named(self.base, "Do the job flow \"weekly (my copy)\".")], ["weekly (my copy)"])
+        self.assertEqual([f["name"] for f in flows.named(self.base, "Do the job flow \"weekly\".")], ["weekly"])
+        flows.save(self.base, mine["name"], "1. Mine", mine["name"])
+        self.assertEqual((folder / "workflows" / "weekly.md").read_text(encoding="utf-8"), "1. Open it")
+        with self.assertRaises(ValueError):
+            flows.copy(self.base, str(folder / "secret.txt"))
+
     def test_additions(self):
         flows.add(self.base, "coding", "Keep my comments.")
         self.assertEqual(next(k for k in flows.kinds(self.base) if k["id"] == "coding")["adds"], "Keep my comments.")

@@ -1,6 +1,7 @@
 // The window "Project": what it has, saving a chat's own project, clearing out helper files, which other projects it uses, merging, and keeping a test project for real (web/api_projects.py).
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
+import { offerRow } from "./pytest_offer.js";
 
 /** data() = the newest state; send(body) -> true when it worked, said() = what the app answered. */
 export function openMore(data, send, said, chosen) {
@@ -24,6 +25,7 @@ export function openMore(data, send, said, chosen) {
         h("button", { type: "button", class: "btn small", onclick: () => own({ save: !d.chat_folder.saved }) }, d.chat_folder.saved ? "Do not save it any more" : "Save this project")) : "",
       me && d.helpers.files ? h("div", {}, h("h4", {}, "Helper files"), h("p", { class: "muted small" }, `${d.helpers.files} files the model made only for itself, in the folder _helpers. ` + (d.helpers.why ? `They stay: ${d.helpers.why}.` : "Your own files are not touched.")),
         d.helpers.why ? "" : h("button", { type: "button", class: "btn small", onclick: async () => await ask(`Put ${d.helpers.files} helper files in the app's trash?`) && own({ clean: true }) }, "Clear them out")) : "",
+      me && d.pytest?.length ? [h("h4", {}, "Tests that need pytest"), d.pytest.map((o) => offerRow(o, { more: d.pytest.length > 1 ? `In ${o.name}:` : "Some of its tests can not run without it.", no: false }))] : "",
       h("h4", {}, me ? "Projects it uses" : "Projects this chat uses"),
       h("p", { class: "muted small" }, "Their workflows, documents and results are at hand here. For example a Ghidra project, for every project that takes a program apart." + (only.length ? ` Comes along through them: ${only.join(", ")}.` : "")),
       others.length ? others.map((p) => h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: d.uses.includes(p.id),

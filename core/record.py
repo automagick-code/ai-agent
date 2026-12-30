@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import re
 
+from . import pictures
+
 NOTE = "[app note, not from the user]"
 
 
@@ -13,6 +15,12 @@ def cut(text, most: int) -> str:
 
 
 def size(messages: list) -> int:
+    """In tokens, roughly, with the pictures the messages name."""
+    return pictures.estimate(messages)
+
+
+def letters(messages: list) -> int:
+    """The same without pictures: what gets less when a text is cut."""
     return len(json.dumps(messages, ensure_ascii=False)) // 3
 
 

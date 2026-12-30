@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 from . import his_facts, own_words, stack_also, step_before
-from .record import NOTE, Record, by_him, cut, size
+from .record import NOTE, Record, by_him, cut, letters, size
 
 WAITING, OPEN, DONE, MISSED, SKIPPED = "waiting", "open", "done", "not done", "skipped"
 YES, NO, NEEDLESS = "yes", "no", "not needed"
@@ -750,7 +750,7 @@ class Stack:
                 got = ""
             return got if 0 < len(got) <= each * 4 else json.dumps({"cut": cut(text, each)}, ensure_ascii=False)
         each, out = most * 3 // len(turn), turn
-        while size(out) > most and each >= 30:
+        while letters(out) > most and each >= 30:
             out = [{**m, **{k: cut(m[k], each) for k in ("content", "reasoning_content") if isinstance(m.get(k), str)},
                     **({"tool_calls": [{**c, "function": {**c["function"], "arguments": args(c["function"]["arguments"], each)}} for c in m["tool_calls"]]} if m.get("tool_calls") else {})} for m in turn]
             each = each * 2 // 3

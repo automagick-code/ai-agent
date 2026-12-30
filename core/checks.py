@@ -13,7 +13,7 @@ import tomllib
 import warnings
 from pathlib import Path
 
-from . import approvals, live, shell
+from . import approvals, live, pytest_offer, shell, unrun
 from . import home as own_home
 from .code import faults, index
 from .code.live import python_for
@@ -122,13 +122,13 @@ def _how(home: Path, start: Path) -> str:
             texts.append(p.read_text(encoding="utf-8", errors="replace"))
         except OSError:
             continue
-    if any(re.search(r"^\s*(import|from) pytest\b", t, re.M) for t in texts):
+    if any(re.search(r"^\s*(?:import (?:[\w., ]+, *)?|from )pytest\b", t, re.M) for t in texts):
         return "pytest"
     return "unittest" if any("TestCase" in t for t in texts) else "pytest"
 
 
 def run_tests(home: Path, start: Path, seconds: int = SECONDS) -> dict:
-    """{ran, failed: {test: why}} or {none: why there is no result}."""
+    """{ran, failed: {test: why}, cannot: {test: why it could not run}} or {none: why there is no result}."""
     top = home
     while (top / "__init__.py").is_file() and top != top.parent:       # a package is imported from the folder above it
         top = top.parent
@@ -177,6 +177,8 @@ class Checker:
         self.files: dict[Path, bool] = {}        # changed files -> was it valid before?
         self.names: dict[Path, list] = {}        # folder of a project -> the mistakes that stood in its code before the first change (core/code/faults.py)
         self.rounds = 0
+        self.moved: set[Path] = set()            # changed by a command, not by a tool
+        self.told = False                        # that tests could not run: said to the model once in a reply
 
     def _project(self, path: Path) -> Path:
         """The folder around it that looks like a project, not all of his projects."""
@@ -202,7 +204,7 @@ class Checker:
     def _known(self, home: Path, stamp: str) -> dict | None:
         try:
             saved = json.loads(self._store(home).read_text(encoding="utf-8"))
-            return saved["result"] if saved["stamp"] == stamp else None
+            return saved["result"] if saved["stamp"] == stamp and not saved["result"].get("cannot") else None      # pytest or a package may be here by now
         except (OSError, ValueError, KeyError, TypeError):
             return None
 
@@ -272,6 +274,7 @@ class Checker:
         if self.on and path.suffix.lower() in index.PY | index.JS:
             found = find_tests(path, self._top(path))
             if found and found[0] in self.first:
+                self.moved.add(path)
                 self.homes.setdefault(*found)
                 self.dirty.add(found[0])
 
@@ -294,7 +297,7 @@ class Checker:
                 return ""
         else:
             broken = self._broken()
-        trouble, shown = [f"This file is no longer valid: {b}" for b in broken], list(broken)
+        trouble, shown, left_out = [f"This file is no longer valid: {b}" for b in broken], list(broken), []
         for root, before in [] if broken else self.names.items():      # what nobody ran yet: a name that is not there any more, a call that does not fit
             left = yield from live.call("Looking through the code after the changes", faults.new, root, before)
             if left:
@@ -305,6 +308,7 @@ class Checker:
             start, first = self.homes[home], self.first.get(home)
             if first and "none" in first:
                 yield self._say(None, f"Tests not run: {first['none']}", "")
+                left_out.append((home, {"all of them": first["none"]}))
                 continue
             stamp = _stamp(home)
             now = yield from live.call("Running the project's tests after the changes", run_tests, home, start)
@@ -314,28 +318,42 @@ class Checker:
                     trouble.append(f"The tests in {home} finished before your changes. Now: {now['none']}. "
                                    "Something may hang or wait forever.")
                     shown.append(now["none"])
+                else:
+                    left_out.append((home, {"all of them": now["none"]}))
                 yield self._say(False if first and first.get("ran") else None, f"Tests: {now['none']}", "")
                 continue
-            if not now["ran"] and not now["failed"]:
+            before, gone = (first or {}).get("cannot") or {}, unrun.lost(first, now, {*self.files, *self.moved})
+            cannot = {k: v for k, v in (now.get("cannot") or {}).items() if k not in gone}
+            now = {**now, "ran": now["ran"] + len(gone), "failed": {**now["failed"], **gone}}
+            if cannot:
+                left_out.append((home, cannot))
+            if not now["ran"] and not now["failed"] and not cannot:
                 continue
             old = set((first or {}).get("failed") or {})
-            new = {k: v for k, v in now["failed"].items() if k not in old}
-            still = len(now["failed"]) - len(new)
-            fewer = (first or {}).get("ran", 0) - now["ran"]
-            line = f"{now['ran'] - len(now['failed'])} of {now['ran']} tests pass"
+            never = {k for k in now["failed"] if k not in old and unrun.was(k, before)}      # they run for the first time: nobody knows since when they fail
+            new = {k: v for k, v in now["failed"].items() if k not in old and k not in never}
+            still = len(now["failed"]) - len(new) - len(never)
+            fewer = (first or {}).get("ran", 0) + len(before) - now["ran"] - len(cannot)
+            line = f"{now['ran'] - len(now['failed'])} of {now['ran']} tests pass" if now["ran"] else "Tests not run"
             line += f"; {len(new)} broken by the changes" if new else ""
             line += f"; {still} failed before the changes too" if still else ""
+            line += f"; {len(never)} fail that could not run before" if never else ""
+            line += f"{'; ' if now['ran'] else ': '}{unrun.said(cannot)}" if cannot else ""
             line += f"; {fewer} fewer tests than before" if fewer > 0 and not now.get("crashed") else ""
-            yield self._say(not new, line, "\n\n".join(f"{k}\n{v}" for k, v in (new or now["failed"]).items())[:4000])
+            offer = (yield from live.call("Looking whether pytest can be installed", pytest_offer.due, self.base, home)) if any(unrun.ITSELF in v for v in cannot.values()) and not getattr(self.access, "trial", False) else None
+            yield self._say(not new, line, "\n\n".join([*(f"{k}\n{v}" for k, v in (new or now["failed"]).items()), *(["Could not run:\n" + "\n".join(f"{k}: {v}" for k, v in cannot.items())] if cannot else [])])[:4000], offer)
             if new:
                 shown += list(new)
                 told = "\n\n".join(f"### {k}\n{v}" for k, v in list(new.items())[:6])[:9000]
                 trouble.append(f"{len(new)} test(s) in {home} passed or did not exist before your changes and fail now: "
                                + ", ".join(list(new)[:20]) + f"\n\n{told}")
         self.dirty.clear()
+        more = unrun.tell(left_out) if left_out and not self.told else ""
+        self.told = self.told or bool(more)
+        note = "[check] This is an automatic note from the app, NOT the user. "
         if not trouble:
             self.rounds = 0
-            return ""
+            return note + more if more else ""
         self.rounds += 1
         if self.rounds > ROUNDS:
             self.rounds = 0
@@ -344,10 +362,10 @@ class Checker:
                    + "; ".join(shown[:8]) + ". You can press Undo, or tell me how to go on."}
             return ""
         self.dirty |= {h for h in self.homes if h not in self.refused and any(str(h) in t for t in trouble)}
-        return ("[check] This is an automatic note from the app, NOT the user. It checked your changes.\n\n" + "\n\n".join(trouble)
+        return (note + "It checked your changes.\n\n" + "\n\n".join(trouble)
                 + "\n\nFind the cause and fix it in the code. Do not delete or weaken a test to make it pass. If the user's "
-                "request makes a test out of date, update that test and say so. Then tell the user briefly what you did.")
+                "request makes a test out of date, update that test and say so. Then tell the user briefly what you did." + (f"\n\n{more}" if more else ""))
 
     @staticmethod
-    def _say(ok, line: str, result: str) -> dict:
-        return {"type": "checked", "name": "tests", "detail": line, "ok": ok is not False, "result": result or line}
+    def _say(ok, line: str, result: str, offer: dict | None = None) -> dict:
+        return {"type": "checked", "name": "tests", "detail": line, "ok": ok is not False, "result": result or line, **({"offer": offer} if offer else {})}

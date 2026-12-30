@@ -1,5 +1,6 @@
 // The settings that come from the server (core/options.py): loading, saving, and how one looks. Used by every page of the settings, so a new setting there shows up by itself on the page its group belongs to (nav.js, GROUPS).
 import { api, h } from "./api.js";
+import { tip } from "./on_screen.js";
 import { titleOf, textsOf } from "./tool_texts.js";
 
 export const st = { data: null, old: null, said: "", bad: false };
@@ -25,10 +26,14 @@ export const saveOld = (body) => inTurn(async () => {
 /** A small i beside a name: the explanation shows when he rests on it, a click holds it open. */
 export function info(text) {
   const pop = h("span", { class: "info-pop", role: "tooltip" }, text), wrap = h("span", { class: "info-wrap" }), said = typeof text === "string" ? text : "What is this?";
-  wrap.append(h("button", { type: "button", class: "info", "aria-label": said, onclick: (e) => { e.preventDefault(); e.stopPropagation(); const on = wrap.classList.contains("held"); document.querySelectorAll(".info-wrap.held").forEach((x) => x.classList.remove("held")); wrap.classList.toggle("held", !on); } }, "i"), pop);
+  let show = null;
+  const button = h("button", { type: "button", class: "info", "aria-label": said, onclick: (e) => { e.preventDefault(); e.stopPropagation(); const on = wrap.classList.contains("held"); letGo(); wrap.classList.toggle("held", !on); if (!on) show.on(); } }, "i");
+  wrap.append(button, pop);
+  show = tip(wrap, button, pop);
   return wrap;
 }
-document.addEventListener("click", (e) => { if (!e.target.closest(".info-pop")) document.querySelectorAll(".info-wrap.held").forEach((x) => x.classList.remove("held")); });
+const letGo = () => document.querySelectorAll(".info-wrap.held").forEach((x) => { x.classList.remove("held"); const p = x.querySelector(".info-pop:popover-open"); if (p && !x.matches(":hover")) p.hidePopover(); });
+document.addEventListener("click", (e) => { if (!e.target.closest(".info-pop")) letGo(); });
 const SHORT = 64;                                      // a line this short may stand under the name; everything longer goes behind the i
 
 // ---------- one look for everything that is switched (his word 12-27 07:18): on is right and green, off is left and grey; with more steps the least stands left and the one that counts is green ----------

@@ -29,6 +29,7 @@ const PLAIN = {
   timer: ["Does something later, or again and again.", "Say \"remind me at 5\" in a chat."],
   setting: ["Changes a setting of this app when you ask for it.", "You click Allow each time."],
   search_chats: "Looks something up in your older chats.",
+  picture: "Looks again at a picture you put into the chat.",
   phone: ["Sends a message or a file to you, wherever you are.", "Over any trusted connection you switched on, and to nobody but you. Say \"send it to me on Telegram\" in a chat. The connections are set up under Security, Trusted connections."],
   tool: "Makes, looks up and uses tools of its own.",
 };

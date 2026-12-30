@@ -19,9 +19,11 @@ def flows_get(app, req):
 
 
 def flows_post(app, req):
-    """{save: {name, text, was}}, {remove: name} or {kind, text}: his additions to a kind of step."""
+    """{save: {name, text, was}}, {remove: name}, {copy: path} (a copy of his own; its name comes back as "made") or {kind, text}: his additions to a kind of step."""
     b = req["body"]
     appdb.open_db(app.base)
+    if b.get("copy"):
+        return {"made": flows.copy(app.base, str(b["copy"])), **flows_get(app, req)}
     if isinstance(b.get("save"), dict):
         flows.save(app.base, b["save"].get("name"), b["save"].get("text"), str(b["save"].get("was") or ""))
     elif b.get("remove"):

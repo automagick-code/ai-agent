@@ -35,6 +35,7 @@ The work itself: nothing here knows about the page.
 - `core/chat.py` Chat with the running llama-server (OpenAI-style streaming endpoint).
 - `core/chat_desk.py` The commands of the chat with tools go over the command desk (core/desk_run.py):
 - `core/chat_folder.py` A FOLDER FOR A CHAT (his wish, 12-26; a switch, off at first; 12-29 20:17:
+- `core/chat_name.py` A NAME FOR A CHAT (his wish 12-30 00:43:
 - `core/chatstore.py` Save and load chats from a JSON file on disk.
 - `core/checks.py` Looks after the model's changes:
 - `core/click_rules.py` What does this button do?
@@ -188,6 +189,8 @@ The work itself: nothing here knows about the page.
 - `core/pagetables.py` Settings that stand in tables, and what a page says about speculative decoding (MTP, draft models).
 - `core/paths.py` Where things live:
 - `core/permissions.py` Whole groups of tools (allow / ask / off), the folders, and everything policy.py needs to know about a path.
+- `core/picture_send.py` THE MODEL SEES THE PICTURES of the chat (core/pictures.py).
+- `core/pictures.py` PICTURES HE PUTS INTO THE CHAT (his word 12-30:
 - `core/places.py` What kind of place is a file in?
 - `core/plan_cards.py` The kinds of work a plan is made of (docs/8-WORKING-PLANS.md).
 - `core/plan_change.py` A plan that is under way:
@@ -209,6 +212,7 @@ The work itself: nothing here knows about the page.
 - `core/project_tools.py` TOOLS BY PROJECT (his word, 12-25 22:08):
 - `core/projects.py` Projects:
 - `core/prompts.py` System prompt files:
+- `core/pytest_offer.py` PYTEST FOR ONE PROJECT (his word 12-30):
 - `core/quiet.py` WHEN TESTS MAY RUN BY THEMSELVES (his word, 12-29:
 - `core/race.py` THE MODEL RACE (his wish 12-27 23:14 and 23:17):
 - `core/race_chance.py` WHO IS TRIED NEXT in the model race:
@@ -290,6 +294,12 @@ The work itself: nothing here knows about the page.
 - `core/site_rules.py` On which websites the agent may work in his browser:
 - `core/site_update.py` Fetches the lists of websites (site_feeds.py) into the app (site_lists.py), one after the other:
 - `core/site_visits.py` WHERE THE MODEL WAS IN HIS BROWSER, and what it did there (his word 12-28 20:08:
+- `core/small_collect.py` For small_tests.py:
+- `core/small_fixtures.py` For small_tests.py:
+- `core/small_patch.py` For small_tests.py:
+- `core/small_pytest.py` A small stand-in for pytest:
+- `core/small_say.py` For small_tests.py:
+- `core/small_tests.py` Runs simple pytest tests where pytest is not installed (his word 12-30:
 - `core/speaker.py` Runs in a process of its own (core/say.py starts it) and keeps one voice loaded, so the first word comes at once:
 - `core/specstats.py` Speculative decoding:
 - `core/speed/apply.py` Splits a launch into speed settings and the rest; "Use this" writes the winner into the model's settings; "Back to before" undoes it.
@@ -345,6 +355,7 @@ The work itself: nothing here knows about the page.
 - `core/typist.py` TYPE MY CLIPBOARD (his wish, asked again 12-27):
 - `core/uia.py` The controls of a window as Windows names them for screen readers (UI Automation), asked directly through COM, without any other program.
 - `core/undo.py` Every file the model changes is copied first, so one click puts it all back.
+- `core/unrun.py` TESTS THAT COULD NOT RUN after a change (his word 12-30:
 - `core/updates.py` Updates (his design, 12-26):
 - `core/updates_flags.py` Updates:
 - `core/updates_switch.py` Updates, last part, at the start of the app before a model is loaded:
@@ -421,8 +432,10 @@ What the page asks: one file for each part, its addresses stand in ROUTES at the
 - `web/api_open.py` An address he clicks in Symphony's window opens in HIS browser, the one Windows has set as usual (his word 12-28 23:04:
 - `web/api_outside.py` The page "Outside help":
 - `web/api_phone.py` Page Jobs, "Phone":
+- `web/api_pictures.py` Pictures in the chat (core/pictures.py):
 - `web/api_plan.py` The Plan panel beside the chat:
 - `web/api_projects.py` Projects for the chat page:
+- `web/api_pytest.py` The button "Install pytest for this project" (core/pytest_offer.py).
 - `web/api_race.py` Page Models, the race in "Model management" (web/race_run.py).
 - `web/api_roadmap.py` The roadmap of a project on the page:
 - `web/api_roles.py` Page Chat, Roles:
@@ -471,6 +484,7 @@ The page.
 - `static/js/best.js` How well each model did the tests for a kind of work (core/model_roles.py).
 - `static/js/chat.js` Chat page.
 - `static/js/chat_delete.js` The question before a chat is deleted that has a folder of its own or in which a project was begun:
+- `static/js/chat_names.js` Names for chats (core/chat_name.py):
 - `static/js/chat_search.js` The search over the chat list:
 - `static/js/check.js` Page General, "Check Symphony" (core/selfcheck.py):
 - `static/js/choices.js` A question at the end of an answer gets buttons:
@@ -487,6 +501,7 @@ The page.
 - `static/js/follow.js` Keeps the chat at its end while text comes in, but only as long as you are there.
 - `static/js/fonts.js` Which fonts are on this PC (Settings > Appearance).
 - `static/js/formsites.js` Page "Forms":
+- `static/js/gone.js` The small message "news.com closed:
 - `static/js/history.js` Convert chat messages to API history, enriching assistant messages with tool results.
 - `static/js/hub_detail.js` Model Hub right side:
 - `static/js/hub_list.js` Model Hub left column:
@@ -516,6 +531,7 @@ The page.
 - `static/js/my_voice_teach.js` Teaching it his voice:
 - `static/js/nav.js` The menu of the settings:
 - `static/js/notes.js` Notes, a section of the page Roles:
+- `static/js/on_screen.js` Nothing that pops up may leave the window (his word 12-30 00:47:
 - `static/js/opts.js` The settings that come from the server (core/options.py):
 - `static/js/outside.js` Parts of the pages Roles and Connections:
 - `static/js/outward.js` A link to a website opens in his usual browser, not in Edge, which only draws this window (web/api_open.py).
@@ -523,6 +539,7 @@ The page.
 - `static/js/passwords.js` Page "Passwords":
 - `static/js/perms.js` Page "Permissions", one page for all of it (his word, 12-27):
 - `static/js/phone.js` Page Security, "Trusted connections" (core/reach, web/api_phone.py):
+- `static/js/pictures.js` Pictures in the message box (core/pictures.py):
 - `static/js/places.js` Page "Web search":
 - `static/js/plan_add.js` The little box where he writes a new step:
 - `static/js/plan_card.js` The card of one step:
@@ -535,6 +552,7 @@ The page.
 - `static/js/playbtn.js` ONE play/stop button, used everywhere.
 - `static/js/project_more.js` The window "Project":
 - `static/js/project_pick.js` Which project a chat belongs to:
+- `static/js/pytest_offer.js` "Install pytest for this project" (core/pytest_offer.py):
 - `static/js/race.js` Page Models, Model management, the race (core/race.py, web/race_run.py):
 - `static/js/readme.js` The description of a model (README.md on Hugging Face) as a clean page of the app's own:
 - `static/js/reply.js` One message on the chat page.

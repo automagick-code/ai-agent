@@ -1,12 +1,23 @@
 {
- "version": "0.40.0",
+ "version": "0.41.0",
  "news": [
-  "Kinds of websites: where you have a login, the biggest, well known, less known, hardly known. Each opens and has its own answers, also for mouse, typing and clipboard.",
-  "Cookies of websites you close go by themselves, but stay where you have a login. Off as it comes: Computer use, Browser, \"All websites\".",
-  "Mouse and keyboard in the browser: a row of its own, on Allow. It no longer asks each time.",
-  "Something is on Never and you ask for it yourself: a box asks for this one time."
+  "Pictures in the chat box: Ctrl+V, drag them in, or the small button. They stay as long as the chat.",
+  "Chats get a useful name by themselves, and so does the project made for them. Double click on a name to give your own.",
+  "The app runs a project's tests without pytest where it can, and tells the model when some could not run.",
+  "A small message when cookies of a closed website were deleted, with \"Keep them next time\".",
+  "Explanations behind the small i stay inside the window.",
+  "Job flows: \"Make my own copy to change\"."
  ],
  "past": [
+  {
+   "version": "0.40.0",
+   "news": [
+    "Kinds of websites: where you have a login, the biggest, well known, less known, hardly known. Each opens and has its own answers, also for mouse, typing and clipboard.",
+    "Cookies of websites you close go by themselves, but stay where you have a login. Off as it comes: Computer use, Browser, \"All websites\".",
+    "Mouse and keyboard in the browser: a row of its own, on Allow. It no longer asks each time.",
+    "Something is on Never and you ask for it yourself: a box asks for this one time."
+   ]
+  },
   {
    "version": "0.39.1",
    "news": [
@@ -333,12 +344,6 @@
    "version": "0.16.1",
    "news": [
     "Appearance: lines between the rows, and colors, fonts and text size each in a box of their own."
-   ]
-  },
-  {
-   "version": "0.16.0",
-   "news": [
-    "Tools: click the name of a tool, and everything that can be set for it stands there. Sandbox, web search, commands, asking for help and MCP servers each have one place now, and one switch."
    ]
   }
  ]

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .backup_parts import CHATS, UNDO, fits
 
-LEAVE = ("chats.json", "chats_old", "transcripts", "thinking", "prompts", "maps")      # his and the model's words
+LEAVE = ("chats.json", "chats_old", "transcripts", "thinking", "prompts", "maps", "pictures")      # his and the model's words
 
 
 def _flat(text: str) -> str:

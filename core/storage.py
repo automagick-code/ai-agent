@@ -1,4 +1,4 @@
-"""WHAT TAKES UP HOW MUCH, and deleting chats (his wish, 12-26 18:47). What stays of a chat: the talk (chats.json, chats_old), every tool step with its result (transcripts), what the model thought (thinking), the plan (stack), copies of changed files (undo)."""
+"""WHAT TAKES UP HOW MUCH, and deleting chats (his wish, 12-26 18:47). What stays of a chat: the talk (chats.json, chats_old), every tool step with its result (transcripts), what the model thought (thinking), the plan (stack), the pictures he put in (pictures), copies of changed files (undo)."""
 from __future__ import annotations
 
 import json
@@ -7,9 +7,9 @@ import shutil
 import time
 from pathlib import Path
 
-from . import chatstore, home, llama_builds, old_chats, trash
+from . import chatstore, home, llama_builds, old_chats, pictures, trash
 
-PARTS = {"steps": "transcripts", "thinking": "thinking", "plan": "stack"}      # what hangs on a chat, besides the talk
+PARTS = {"steps": "transcripts", "thinking": "thinking", "plan": "stack", "pictures": pictures.FOLDER}      # what hangs on a chat, besides the talk
 OLD_LOGS = 14                                         # days
 
 

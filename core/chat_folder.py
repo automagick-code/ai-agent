@@ -32,29 +32,53 @@ def hidden(base, chats, but: str = "") -> set[int]:
 
 
 # ---------- a new chat ----------
-def begin(base, access, chat: str, job: str, first: bool) -> None:
-    """Before the work of a new chat begins, after the planner: he named no project and nobody made one."""
+def begin(base, access, chat: str, job: str, first: bool, name=None) -> None:
+    """Before the work of a new chat begins, after the planner: he named no project and nobody made one. name(): what the model would call it ("" = his first words)."""
     place = home.work(base, access.trial)
     if not first or not chat or chat.startswith(timers.MARK) or not access.opt(SWITCH) or not place or of(base, chat) or projects.get(projects._chats(base).get(chat)):
         return
     if projects.named_in(job, hidden(base, set(_all(base)))) is not None:
         return                                        # it is about a project he has
-    title = " ".join(job.split())
+    named = name() if name else ""
+    title = named or " ".join(job.split())
     title = (title if len(title) <= 40 else title[:41].rsplit(" ", 1)[0][:40]).strip(" .,:;") or "chat"
-    plain = re.sub(r"[^\w.-]+", "-", title).strip("-._") or "chat"
-    taken, n = {p["name"].lower() for p in projects.listing()}, 1
     place.mkdir(parents=True, exist_ok=True)
-    while True:
-        more = f"-{n}" if n > 1 else ""
-        folder = place.resolve() / f"{plain}{more}"
-        if f"{title}{more}".lower() not in taken and not os.path.lexists(folder):
-            break
-        n += 1
+    title, folder = _free(place.resolve(), title)
     folder.mkdir()
     (folder / HELPERS).mkdir()
-    id_ = projects.find_or_make(f"{title}{more}", str(folder))
-    _put(base, chat, {"project": id_, "folder": str(folder), "saved": False})
+    id_ = projects.find_or_make(title, str(folder))
+    _put(base, chat, {"project": id_, "folder": str(folder), "saved": False, "title": title, "named": named})
     projects.OfChat(base, chat, None)._keep(id_)
+
+
+def _free(place: Path, title: str, but: int | None = None) -> tuple[str, Path]:
+    """A name no other project has, and a folder that is not there yet."""
+    plain, taken, n = re.sub(r"[^\w.-]+", "-", title).strip("-._") or "chat", {p["name"].lower() for p in projects.listing() if p["id"] != but}, 1
+    while True:
+        more = f"-{n}" if n > 1 else ""
+        if f"{title}{more}".lower() not in taken and not os.path.lexists(place / f"{plain}{more}"):
+            return f"{title}{more}", place / f"{plain}{more}"
+        n += 1
+
+
+def follow(base, chat: str, name: str, move: bool) -> None:
+    """The chat got another name: so does the project that was made for it alone, but not one he named himself. Its folder only while nothing lies in it (move: no reply runs), because paths to it may stand anywhere."""
+    row = of(base, chat)
+    p = projects.get(row["project"]) if row else None
+    if not p or not name or row.get("saved") or p["name"] == name or row.get("title") and p["name"] != row["title"] or not row.get("title") and re.sub(r"[^\w.-]+", "-", p["name"]).strip("-._") != Path(row["folder"]).name:
+        return
+    old = Path(row["folder"])
+    title, folder = _free(old.parent, name[:60], p["id"])
+    projects.rename(p["id"], title)
+    row = {**row, "title": title}
+    if move and not link(old):
+        sweep(base, chat)
+        if not old.exists():
+            (folder / HELPERS).mkdir(parents=True)
+            projects.find_or_make(title, str(folder))
+            row["folder"] = str(folder)
+    _put(base, chat, row)
+    sweep(base, chat)
 
 
 def ready(base, chat: str) -> None:

@@ -100,7 +100,7 @@ def kind(access, name: str, args: dict, question: dict | None) -> str:
         return "send" if args.get("internet") is True else "commands"
     if name == "tool":
         return "commands"
-    if name in ("phone", "note", "timer", "roadmap", "lesson", "ask_for_help", "web_search", "web_fetch", "code", "undo", "program", "search_chats"):
+    if name in ("phone", "note", "timer", "roadmap", "lesson", "ask_for_help", "web_search", "web_fetch", "code", "undo", "program", "search_chats", "picture"):
         return "app"
     if name == "ask_contact":
         return "send"

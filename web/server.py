@@ -142,7 +142,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._authorized(query):
             return self._json(401, {"error": "Missing or wrong token. Reload the page."})
         try:
-            body = self._read_json(30_000_000 if path in ("/api/voice", "/api/voice/race", "/api/chats", "/api/chats/old") else 2_000_000) if method == "POST" else {}
+            body = self._read_json(30_000_000 if path in ("/api/pictures", "/api/voice", "/api/voice/race", "/api/chats", "/api/chats/old") else 2_000_000) if method == "POST" else {}
             result = route(self.app, {"query": {k: v[0] for k, v in query.items()}, "body": body})
         except api.ApiError as exc:
             return self._json(exc.status, {"error": str(exc)})
@@ -153,6 +153,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(500, {"error": f"Internal error: {exc}"})
         if isinstance(result, api.Stream):
             return self._stream(result)
+        if isinstance(result, api.File):
+            return self._send(200, result.body, result.kind, {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'"})
         self._json(200, result)
 
     def do_GET(self) -> None:

@@ -5,7 +5,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from core import activity, activity_rules, activity_short, activity_view, options
+from core import activity, activity_rules, activity_short, activity_view, options, site_mine
 
 
 def _n(x, usual: int) -> int:
@@ -30,11 +30,12 @@ def view(app, req):
 
 
 def beat(app, req):
-    """{here}: he has moved the mouse or typed in this window lately, and it is in front. The answer tells how many lines are new, and after how many minutes he counts as away."""
+    """{here}: he has moved the mouse or typed in this window lately, and it is in front. The answer tells how many lines are new, after how many minutes he counts as away, and which websites he closed were cleaned just now (core/site_mine.py)."""
     if req["body"].get("here") is True:
         activity.beat()
     chat = str(req["body"].get("chat") or "")[:40]
-    return {"fresh": activity_view.fresh(app.base), "chat": activity_view.fresh(app.base, chat) if chat else 0, "away": options.Options(app.settings.load())("activity.away")}
+    opt = options.Options(app.settings.load())
+    return {"gone": site_mine.news(app.base, opt), "fresh": activity_view.fresh(app.base), "chat": activity_view.fresh(app.base, chat) if chat else 0, "away": opt("activity.away")}
 
 
 def post(app, req):

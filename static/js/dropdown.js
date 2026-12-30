@@ -1,4 +1,5 @@
 // Custom dropdown — replaces <select>. Exports dropdown({label, shown, choices, onPick}).
+import { fit } from "./on_screen.js";
 import { h } from "./api.js";
 
 // Close every open list when clicking outside (once).
@@ -27,7 +28,7 @@ export function dropdown({ label, shown, value, choices, onPick }) {
     list.append(li);
   }
 
-  btn.onclick = (e) => { e.stopPropagation(); list.classList.toggle("hidden"); };
+  btn.onclick = (e) => { e.stopPropagation(); list.classList.toggle("hidden"); fit(list); };
 
   box.append(btn, list);
   return box;

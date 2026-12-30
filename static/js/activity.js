@@ -4,6 +4,7 @@ import { ask } from "./dialog.js";
 import { pills, info } from "./opts.js";
 import { row_ as line_, rows as lines_ } from "./act_line.js";
 import * as diary from "./diary.js";
+import * as gone from "./gone.js";
 
 const LEVELS = [[2, "Look at this"], [1, "Worth knowing"], [0, "Everything"]];
 const TAGS = [["", "All kinds"], ["new", "Not seen yet"], ["away", "While I was away"], ["gone", "Deleted"], ["made", "New files"], ["changed", "Changed files"], ["internet", "Internet"], ["sent", "Sent out"], ["programs", "Programs"], ["commands", "Commands"], ["installed", "Installed"], ["system", "System and settings"], ["refused", "Not allowed"]];
@@ -97,6 +98,7 @@ async function beat() {
   const here = !document.hidden && document.hasFocus() && Date.now() - touched < away * 60000;
   try { count = await api("/api/activity/here", { here, chat: hands.chat() || "" }); } catch { return; }
   away = count.away || 5;
+  gone.news(count.gone || []);
   $("lookBtn").classList.toggle("hidden", !count.fresh);
   $("lookBtn").textContent = `Look at this (${count.fresh})`;
   await rowsBeside();

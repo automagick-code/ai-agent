@@ -221,7 +221,7 @@ class Mover:
                 (there / "chats.json").write_text(json.dumps(bad, ensure_ascii=False), encoding="utf-8")
                 list_.write_text(json.dumps(good if isinstance(rows, list) else {**rows, "chats": good}, ensure_ascii=False), encoding="utf-8")
         n = 0
-        for part in ("transcripts", "thinking", "stack", "undo", "chats_old", "checks"):
+        for part in ("transcripts", "thinking", "stack", "undo", "chats_old", "checks", "pictures"):
             for path in list((chats / part).glob("*")) if (chats / part).is_dir() else []:
                 name = path.name.split(".")[0]
                 if TRY.match(name) or name in gone:

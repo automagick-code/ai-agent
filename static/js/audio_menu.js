@@ -1,6 +1,7 @@
 // One button for the voice beside the message box (his word 12-27 21:22: five buttons took up half of the row and pushed the model name to the left).
 // The button is the way he used last: headphones (talk without the mouse) or microphone (click, speak, click). Resting on it, or a right click, shows the rest: the other way, and where his words go.
 import { h, $ } from "./api.js";
+import { fit } from "./on_screen.js";
 import * as commands from "./voice_help.js";
 
 const svg = (inner) => { const s = document.createElement("span"); s.className = "au-icon"; s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`; return s; };
@@ -16,7 +17,7 @@ export function init(what) {
   const box = $("audio");
   menu = h("div", { class: "au-menu hidden", role: "menu", "aria-label": "Voice" });
   box.append(menu);
-  const show = (yes, wait) => { clearTimeout(timer); timer = setTimeout(() => { if (yes) draw(); menu.classList.toggle("hidden", !yes); }, wait); };
+  const show = (yes, wait) => { clearTimeout(timer); timer = setTimeout(() => { if (yes) draw(); menu.classList.toggle("hidden", !yes); if (yes) fit(menu); }, wait); };
   box.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") show(true, 250); });
   box.addEventListener("pointerleave", () => show(false, 350));
   box.addEventListener("contextmenu", (e) => { e.preventDefault(); show(menu.classList.contains("hidden"), 0); });

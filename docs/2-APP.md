@@ -304,3 +304,9 @@ The voice menu drew itself anew about 11 times a second and swallowed clicks (me
 
 ## The message box that shut itself (0.39.1, his picture in words 12-29 22:34)
 `chat.js fitInput` measured the height of the text also while a settings page covered the chat: 0, and the box stayed at 8 pixels until the next letter. It measures nothing then, and CSS keeps one line at least.
+
+## Names for chats (0.41.0, his wish 12-30 00:43 and 00:44)
+`core/chat_name.py`: one short question to the loaded model; `static/js/chat_names.js` says when: 20 seconds into a long job, else after the answer, again after 4, 12 and 30 messages of his; two older chats that still have their first words as a name get one after each answer. A double click or F2 = his own name, it stays. The project made for the chat is named with it before the work begins (`chat_folder.begin name=`), and follows later (`follow`): its name always, its folder only while it is empty and nothing runs. Switch `app.names`.
+
+## What pops up stays in the window (0.41.0, his word 12-30 00:47)
+`static/js/on_screen.js`: `tip()` for every small i (drawn in the browser's top layer, so no card cuts it off; below the button or above it), `fit()` for menus. Use these for anything new that pops up. Looked at 270 of them at two window sizes: none outside.

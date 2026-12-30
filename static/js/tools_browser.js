@@ -15,6 +15,8 @@ function openSites() {
   document.body.append(sites); sites.showModal();
 }
 const when = (at) => new Date(at * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+/** gone.js, "See them": the list of what went is open when he gets here. */
+export const showGone = () => { open.add("gone"); st = null; setTimeout(function look(n = 0) { const card = document.getElementById("goneCard"); if (card) card.scrollIntoView({ block: "center" }); else if (n < 20) setTimeout(look, 150, n + 1); }, 150, 0); };
 export const forgetBrowser = () => { st = null; forgetVisits(); };
 const WHAT = [["use", "may work there"], ["login", "may work there and sign in"], ["never", "never"]];
 
@@ -59,12 +61,12 @@ const answer = (x, value, usually, choices, where, put) => h("div", { class: "pe
 
 /** Cookies of websites he closes: where it is not sure whether he has a login, and what went (core/site_mine.py). */
 function closed(m, send, fold, button, row) {
-  if (!m.log.length && !m.maybe.length && !m.logins.length) return [];
+  if (!m.on && !m.log.length && !m.maybe.length && !m.logins.length) return [];
   const say = (name, is) => send({ login: { name, is } }), line = (name, ...more) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, name), h("span", { class: "answer-wrap" }, more));
-  return [head("Cookies of websites you close", "", row?.help || ""), h("div", { class: "perm-card" },
+  return [head("Cookies of websites you close", "", row?.help || ""), h("div", { class: "perm-card", id: "goneCard" },
     m.maybe.length ? fold("maybe", `Do you have a login there? (${m.maybe.length})`, { note: "Not sure, so their cookies stay until you say it. Once for each website.", control: "" }, () => m.maybe.map((n) => line(n, button("Yes, keep them", () => say(n, "login")), button("No login", () => say(n, "no"))))) : "",
     m.logins.length ? fold("logins", `Seen signed in (${m.logins.length})`, { note: "They count as \"Websites where you have a login\".", control: "" }, () => m.logins.map((n) => line(n, button("No login", () => say(n, "no"))))) : "",
-    m.log.length ? fold("gone", "What went", { note: `The last: ${m.log[0][1]}, ${when(m.log[0][0])}${m.log[0][3] === "show" ? ", only shown" : ""}`, control: "" }, () => m.log.map(([t, n, c, how]) => h("div", { class: "small site-did" }, h("span", { class: "muted" }, `${when(t)}  `), `${n}: ${c} cookie${c === 1 ? "" : "s"} ${how === "show" ? "would go" : "deleted"}`))) : "")];
+    fold("gone", `What went${m.log.length ? ` (${m.log.length})` : ""}`, { note: !m.log.length ? "Nothing yet." : `The last: ${m.log[0][1]}, ${when(m.log[0][0])}${m.log[0][3] === "show" ? ", only shown" : ""}`, control: "" }, () => m.log.map(([t, n, c, how]) => h("div", { class: "small site-did" }, h("span", { class: "muted" }, `${when(t)}  `), `${n}: ${c} cookie${c === 1 ? "" : "s"} ${how === "show" ? "would go" : "deleted"}`))))];
 }
 
 /** What the model did there, the newest first (core/site_visits.py). */

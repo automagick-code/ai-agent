@@ -1,6 +1,8 @@
 // Convert chat messages to API history, enriching assistant messages with tool results.
 // So the model can remember what it already did in a reply.
 
+import { withMarks } from "./pictures.js";
+
 export function toHistory(messages) {
   // Last item should be the assistant reply being built — exclude it from history.
   const history = [];
@@ -17,7 +19,7 @@ export function toHistory(messages) {
         content: m.content + "\n\n[Tools already run in that reply]\n" + toolLines.join("\n"),
       });
     } else {
-      history.push({ role: m.role, content: (m.content || "") + (m.role === "user" && m.note ? m.note : "") });      // note: which dictated words are not sure (doubts.js)
+      history.push({ role: m.role, content: withMarks(m.content || "", m.pics) + (m.role === "user" && m.note ? m.note : "") });      // note: which dictated words are not sure (doubts.js)
     }
   }
   return history;

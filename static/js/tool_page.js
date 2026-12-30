@@ -25,7 +25,7 @@ const SETTINGS = {
 export const canSet = (name) => name in SETTINGS || name in ELSEWHERE;
 
 /** The app's own doors: the model needs them to reach a function of the app (his word 12-27 13:10: they are no tools to choose from). They stand folded at the bottom; what they do is set up where the thing itself stands. */
-export const DOORS = ["ask_for_help", "ask_contact", "roadmap", "note", "timer", "setting", "search_chats", "phone", "tool"];
+export const DOORS = ["ask_for_help", "ask_contact", "roadmap", "note", "timer", "setting", "search_chats", "picture", "phone", "tool"];
 
 /** On, Ask, Off (and When named for tools the agent made). */
 export function toolSwitch(t) {

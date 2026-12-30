@@ -97,6 +97,7 @@ GROUPS = [
            "A private window does all of this by itself.", "no", ("no", "No"), ("new", "What it left there"), ("all", "Everything of that website")),
         _c("browser.mine", "Cookies of websites you close", "This one is about YOUR tabs. You close the last tab of a website: after the time in the next row its cookies, and what else it kept in the browser, go. A tab that is open is never touched. Only show me: nothing goes, you see on this page what would. "
            "Where you have a login they stay: that is set under \"Websites where you have a login\". Not sure whether you have one: they stay, and the website stands in a short list on this page. The settings of your browser are not touched; has the browser itself been told to delete cookies, it does that on its own.", "keep", ("keep", "Keep"), ("show", "Only show me"), ("clean", "Delete")),
+        _b("browser.mine_tell", "Tell me when cookies are deleted", "Goes with the row above. A small message in this window that goes away by itself: which website, and how many cookies. It has a button to keep them there next time. Only while you can see this window; what went is always written down on this page.", True),
         _n("browser.forget_wait", "How long after that", "Does it come back to the website within this time, nothing goes yet.", 30, 0, 86400, "seconds"),
         _c("browser.cookies", "Cookies", "The box many websites show. Only necessary: it presses \"reject\" or \"only necessary\", or opens the settings there and switches off what is optional; where a page offers no choice, it accepts.", "reject",
            ("never", "Never"), ("reject", "Only necessary"), ("ask", "Ask"), ("yes", "Accept all")),
@@ -243,6 +244,9 @@ GROUPS = [
     ]),
     ("app", "Running", [
         _b("app.tray", "Icon by the clock", "The app goes on when you close its window: timed jobs, long work, talking to its page from the browser. A click on the icon opens the window again, a right click has Quit. Off: closing the window ends the app and unloads the model.", False),
+        _b("app.names", "Name my chats", "The model gives a chat a short name once it is clear what it is for, in place of the first words you said, and looks again when the chat goes on. A project that was made for this chat gets the same name. Double click on a name to give your own; that one stays. Takes the model a second or two.", True),
+        _b("app.pictures", "Pictures in the chat", "Ctrl+V, dragging a file in, or the small button in the row of the message box. A picture is kept as long as the chat and is deleted with it. The model sees it when it can see pictures. Off: only text goes into the box, and the model has no tool to look at a picture again.", True),
+        _n("app.picture_side", "Longest side of a picture", "A bigger picture is made smaller before it is kept. Bigger = small text is easier to read, but each one takes more of the context.", 1600, 600, 4000, "pixels"),
     ]),
     ("typist", "Type my clipboard", [
         _b("typist.on", "Type my clipboard with a key", "For windows where pasting does not work: press the keys, and what is on this PC's clipboard is typed letter by letter into the window in front. Esc, the same keys again, or changing the window stops it. It also types into password boxes, for it is you who presses.", False),

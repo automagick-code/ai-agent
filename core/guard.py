@@ -10,7 +10,7 @@ import time
 import urllib.request
 from types import SimpleNamespace
 
-from . import guard_limits, guard_steps, guard_yes, steer
+from . import guard_limits, guard_steps, guard_yes, pictures, steer
 from .guard_log import listing, note   # noqa: F401
 
 SECONDS, THINK, MOST = 45, 384, 12000
@@ -50,7 +50,7 @@ def heard(chat: str, messages: list, access=None) -> None:
     if access is not None:
         _access[chat] = access
     before = [next((str(p.get("content") or "") for p in messages[n - 1:n] if p.get("role") == "assistant"), "") for n, m in enumerate(messages) if m.get("role") == "user" and isinstance(m.get("content"), str)]
-    texts = [str(m["content"]).split("\n__NOTE__")[0].removeprefix(steer.PREFIX).strip() for m in messages if m.get("role") == "user" and isinstance(m.get("content"), str)]
+    texts = [pictures.words(str(m["content"]).split("\n__NOTE__")[0].removeprefix(steer.PREFIX)).strip() for m in messages if m.get("role") == "user" and isinstance(m.get("content"), str)]
     if not (texts and texts[-1] == GO):
         _woken.discard(chat)
     _said[chat] = [guard_yes.said(t, asked) for t, asked in zip(texts, before) if t and t.lower().strip(" .!") != GO and not t.startswith(("[app note", "[check]", "[Notes on", "[Older messages"))]
@@ -59,7 +59,8 @@ def heard(chat: str, messages: list, access=None) -> None:
 def adds(chat: str, text: str) -> None:
     """What he sends while it works. He is there."""
     _woken.discard(chat)
-    _said.setdefault(chat, []).append(guard_yes.said(str(text).strip()))
+    if text := pictures.words(text).strip():          # only a picture: he said nothing
+        _said.setdefault(chat, []).append(guard_yes.said(text))
 
 
 def away(chat: str, is_: bool = True) -> None:

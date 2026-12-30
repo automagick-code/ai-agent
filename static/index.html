@@ -66,6 +66,7 @@
       <div id="talkHint" class="hint" role="status"></div>
       <form id="composer" class="composer">
         <div class="composer-box">
+          <div id="pics" class="pics hidden"></div>
           <div class="composer-top">
             <textarea id="input" rows="1" placeholder="Message the model…"></textarea>
           </div>
@@ -73,6 +74,7 @@
             <button id="modeChip" type="button" class="chip mode hidden"></button>
             <span class="grow"></span>
             <button id="modelPill" type="button" class="badge"><i id="modelDot" class="dot down"></i><span id="modelName">No model</span></button>
+            <button id="picBtn" class="mic" type="button" title="Put a picture in. Ctrl+V and dragging a file in work too" aria-label="Put a picture in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg></button>
             <button id="codeBtn" class="mic hidden" type="button" title="Code: puts what you marked, or what you type next, between code signs (Ctrl+E)" aria-label="Code block"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg></button>
             <span id="audio" class="audio">
               <button id="talkBtn" class="mic talk off" type="button" aria-label="Talk without the mouse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg></button>

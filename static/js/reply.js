@@ -6,6 +6,8 @@ import { called } from "./act_line.js";
 import { copyButton } from "./copybtn.js";
 import * as aloud from "./aloud.js";
 import * as choices from "./choices.js";
+import * as pictures from "./pictures.js";
+import { offerRow } from "./pytest_offer.js";
 import { render } from "./md.js";
 
 export const clock = (t) => h("span", { class: "when" }, t ? new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" }) : "");
@@ -30,7 +32,7 @@ export function take(m, ev) {
     return grow("text");
   }
   if (ev.type === "tool" || ev.type === "checked") {
-    const p = { kind: "tool", name: ev.name, detail: ev.detail, ok: ev.ok, result: ev.result, time: Date.now(), ...(ev.look ? { look: ev.look, why: ev.why } : {}), ...(ev.say ? { say: ev.say } : {}) };
+    const p = { kind: "tool", name: ev.name, detail: ev.detail, ok: ev.ok, result: ev.result, time: Date.now(), ...(ev.look ? { look: ev.look, why: ev.why } : {}), ...(ev.say ? { say: ev.say } : {}), ...(ev.offer ? { offer: ev.offer } : {}) };
     m.parts.push(p);
     return p;
   }
@@ -76,7 +78,7 @@ function view(p) {
   }
   const el = h("details", { class: "tool-use" + (p.ok ? "" : " failed") + (p.look ? " look" : "") },
     h("summary", {}, `${p.ok ? "🔧" : "⚠"} ${p.say ? p.say.replace(/^./, (c) => c.toUpperCase()) : `${called(p.name)}${p.detail ? `: ${p.detail}` : ""}`}${p.ok ? "" : " (did not work)"}`, clock(p.time), p.look ? h("button", { type: "button", class: "look-mark", title: "What it did, put back, or: this is fine", onclick: (e) => { e.preventDefault(); dispatchEvent(new CustomEvent("agent-open", { detail: p.look })); } }, p.why) : ""), ...answer(p));
-  return { el, update: () => {} };
+  return { el: p.offer ? h("div", {}, el, offerRow(p.offer)) : el, update: () => {} };
 }
 
 /** What a step gave back. Of a web page only what counts for him; the text the model read is one more click away (his word 12-28 21:49: "completely unreadable"). */
@@ -104,6 +106,7 @@ function older(m) {
 export function message(m, extra) {
   const body = h("div", { class: "parts" }), under = h("div", {}), speed = h("span", { class: "muted" });
   const el = h("div", { class: "msg " + m.role }, h("div", { class: "role" }, m.role === "user" ? "You" : "Model", speed, clock(m.time)), body, under);
+  if (m.pics?.length) el.insertBefore(pictures.row(m.pics), body);
   const shown = new Map();
   let state = "", newest = null;
   const update = () => {
@@ -123,7 +126,7 @@ export function message(m, extra) {
     const rows = [];
     if (m.ask) rows.push(extra.ask(m));
     if (m.error) rows.push(h("div", { class: "error" }, m.error));
-    if (!shown.size && !rows.length) rows.push(h("div", { class: "muted" }, "…"));
+    if (!shown.size && !rows.length && !m.pics?.length) rows.push(h("div", { class: "muted" }, "…"));
     if (m.content && (m.done || m.role === "user")) rows.push(h("span", { class: "row" }, copyButton(m.content.trim()), m.role === "user" ? "" : aloud.button(m.content)));
     if (m.unsure?.length) rows.push(h("div", { class: "small muted" }, `The model was told that these words are not sure: ${m.unsure.join(", ")}`));
     if (m.asis) rows.push(h("details", { class: "small muted" }, h("summary", {}, "As I said it"), h("div", { class: "text" }, m.asis)));      // he dictated it, and it was cleaned up

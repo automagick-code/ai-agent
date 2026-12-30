@@ -208,7 +208,11 @@ def tests(root: Path, target: str = "", windows: bool = WINDOWS) -> Built:
     home, start = found[0]
     if len(found) > 1:
         more += "There are more test folders, name one as target: " + ", ".join(s.relative_to(root).as_posix() for _h, s in found[1:6])
-    if checks._how(home, start) == "pytest" and (has_pytest(root) or not _only_unittest(start)):
+    if checks._how(home, start) == "pytest" and not has_pytest(root) and not _only_unittest(start):      # the app's own runner does the simple ones
+        top = above(home, root)
+        parts = [python(root, top), str(Path(__file__).with_name("small_tests.py")), start.relative_to(top).as_posix(), *(["-p", file] if file else []), *(["-k", ".".join(names)] if names else [])]
+        return Built(line(parts, windows), top, parts, more, tests=True)
+    if checks._how(home, start) == "pytest" and has_pytest(root):
         where = start.relative_to(root).as_posix() + (f"/{file}" if file else "")
         where = where.removeprefix("./") + "".join(f"::{n}" for n in names if file)
         parts = [python(root, root), "-m", "pytest", "-q", where, *(["-k", names[-1]] if names and not file else [])]
@@ -229,7 +233,7 @@ def tests(root: Path, target: str = "", windows: bool = WINDOWS) -> Built:
 
 def _only_unittest(start: Path) -> bool:
     text = "".join(p.read_text(encoding="utf-8", errors="replace") for p in list(start.glob("*test*.py"))[:40])
-    return "TestCase" in text and not re.search(r"^\s*(?:import|from) pytest\b|^def test_", text, re.M)
+    return "TestCase" in text and not re.search(r"^\s*(?:import (?:[\w., ]+, *)?|from )pytest\b|^def test_", text, re.M)
 
 
 def package(folder: Path) -> dict:

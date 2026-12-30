@@ -1,6 +1,7 @@
 // Chat page. Conversations live in the server, with localStorage as a fallback.
 import { api, sse, h, $ } from "./api.js";
 import { initPicker, pickerState } from "./model_picker.js";
+import * as names from "./chat_names.js";
 import { toHistory } from "./history.js";
 import { message, take } from "./reply.js";
 import { askBox } from "./askbox.js";
@@ -11,6 +12,7 @@ import * as project from "./project_pick.js";
 import * as roadmap from "./roadmap.js";
 import * as voice from "./voice.js";
 import * as dictated from "./dictated.js";
+import * as pictures from "./pictures.js";
 import { answered, on as talks } from "./talk.js";
 import { leaves } from "./chat_delete.js";
 import * as waiting from "./waiting.js";
@@ -23,6 +25,7 @@ let chats = [];
 let activeId = null;
 const runs = new Map();       // chat id -> its reply that is being written: { reply, view, steer, abort, doing, since }. The model takes one after the other (core/turns.py)
 const run = () => runs.get(activeId);
+const filled = () => Boolean($("input").value.trim() || pictures.waits() || pictures.waiting().length);      // is there something to send?
 let ready = false;
 let nav = null;
 let stick = null;            // keeps the chat at its end (follow.js)
@@ -68,10 +71,11 @@ export async function init(showView) {
   chatSearch(openChat);
   $("messages").tabIndex = 0;          // so the arrow keys work in it
   // while the model works: text in the box is sent to it; an empty box makes the button Stop
-  $("composer").onsubmit = async (e) => { e.preventDefault(); const wait = dictated.before(); if (wait && !(await wait)) return; const r = run(); if (!r) send(); else if ($("input").value.trim()) r.steer(); else r.abort.abort(); };
+  $("composer").onsubmit = async (e) => { e.preventDefault(); const wait = dictated.before(); if (wait && !(await wait)) return; if (pictures.waits()) await pictures.done(); const r = run(); if (!r) send(); else if (filled()) r.steer(); else r.abort.abort(); };
   $("input").addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!run() || $("input").value.trim()) $("composer").requestSubmit(); }
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!run() || filled()) $("composer").requestSubmit(); }
   });
+  pictures.init({ now: active, chat: () => { if (!active()) newChat(); return active(); }, changed: () => { saveChats(); paintControls(currentServerState); } });
   inputShown.observe($("input"));
   $("input").addEventListener("input", () => {
     if (run()) paintControls(currentServerState);
@@ -106,7 +110,7 @@ export async function reload() {
   renderMessages();
 }
 
-export function onShow() { $("input").focus(); }
+export function onShow() { $("input").focus(); pictures.look(); }
 /** The line under "How can I help?". The model loads by itself, so mostly there is nothing for him to do (his word, 12-27). */
 const loads = () => currentServerState?.server?.state === "starting";
 const standing = () => (ready ? "Type a message below." : loads() || !currentServerState ? "Your model is loading. You can type already." : currentServerState.server.state === "error" ? "The model did not load. Choose one below, beside the microphone." : "No model is loaded. Choose one below, beside the microphone.");
@@ -116,6 +120,7 @@ export function onState(s) {
   const line = document.querySelector("#messages .empty-line");
   if (line) line.textContent = standing();
   paintControls(s);
+  pictures.model(`${s.server.key} ${s.server.state}`);
   pickerState(s);
 }
 
@@ -177,7 +182,7 @@ export function start(text) {
 
 function paintControls(s) {
   const busy = Boolean(run());
-  if (busy && !$("input").value.trim()) {
+  if (busy && !filled()) {
     $("sendBtn").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 5h14v14H5z"/></svg>';
   } else {
     $("sendBtn").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>';
@@ -256,15 +261,18 @@ async function beginIn(projectId, text) {
   send(active(), text);
 }
 
+const kept = () => { saveChats(); renderList(); };
+const named = (c) => names.rename(c, kept, runs.has(c.id));
 function renderList() {
   $("chatList").replaceChildren(...chats.map((c) => h("div", { class: "chat-item" + (c.id === activeId ? " active" : "") + (runs.has(c.id) ? " works" : "") },
-    h("button", { class: "title", title: [c.title, runs.get(c.id)?.doing].filter(Boolean).join("\n"), onclick: () => goTo(c.id) }, c.title),
+    h("button", { class: "title", title: [c.title, runs.get(c.id)?.doing, "Double click: name it yourself"].filter(Boolean).join("\n"), onclick: (e) => { if (e.detail === 2) named(c); else if (e.detail < 2) goTo(c.id); }, onkeydown: (e) => { if (e.key === "F2") named(c); } }, c.title),
     h("button", { class: "del", title: "Delete chat", onclick: () => deleteChat(c.id) }, "✕"))));
 }
 
 async function deleteChat(id) {
   if (!await leaves(id, chats.find((c) => c.id === id)?.title || "", () => runs.get(id)?.abort.abort())) return;
   runs.get(id)?.abort.abort();
+  pictures.forget(id);
   chats = chats.filter((c) => c.id !== id);
   if (activeId === id) activeId = chats[0]?.id || null;
   saveChats();
@@ -312,6 +320,7 @@ const extra = { ask: askCard, changed: changedLine, say };
 const showPlan = () => plan.show(chatId(), Boolean(run()));   // the panel beside the chat
 
 function renderMessages() {
+  pictures.draw();                                    // what waits in the box belongs to the chat that is shown
   showPlan();
   project.show(chatId());
   const box = $("messages");
@@ -350,12 +359,13 @@ function say(text) {
 /** given: text for that chat instead of what stands in the box. */
 async function send(chat = null, given = "") {
   const text = given || $("input").value.trim();
-  if (!text || !ready) return;
+  if (!text && (given || !pictures.waiting().length) || !ready) return;
   if (!chat && !active()) newChat();
   const c = chat || active();
   if (runs.has(c.id)) return;
-  c.messages.push({ role: "user", content: text, time: Date.now(), ...(given ? {} : dictated.sent(text)) });
-  if (c.title === "New chat") c.title = text.slice(0, 40);
+  const pics = given ? [] : pictures.take();
+  c.messages.push({ role: "user", content: text, time: Date.now(), ...(pics.length ? { pics } : {}), ...(given ? {} : dictated.sent(text)) });
+  if (c.title === "New chat") c.title = text.slice(0, 40) || "Picture";
   saveChats();
   let reply;
   const r = { abort: new AbortController(), doing: "Sent to the app", since: Date.now() };
@@ -393,10 +403,11 @@ async function send(chat = null, given = "") {
   };
   r.steer = async () => {
     const text = $("input").value.trim();
-    const more = dictated.with_(text);
+    const pics = [...pictures.waiting()], more = { ...dictated.with_(text), ...(pics.length ? { pics } : {}) };
     let sent = false;
-    try { sent = (await api("/api/chat/note", { chat: c.id, text: text + (more.note || "") })).ok; } catch { /* handled below */ }
+    try { sent = (await api("/api/chat/note", { chat: c.id, text: pictures.withMarks(text, pics) + (more.note || "") })).ok; } catch { /* handled below */ }
     if (!sent) { $("chatHint").textContent = "Could not send that now (it needs a tool switched on). It is still in the box."; return; }
+    pictures.take(c, pics);
     r.said(text, more);
     dictated.clear();
     $("input").value = "";
@@ -406,7 +417,7 @@ async function send(chat = null, given = "") {
     saveChats();
   };
   let last = "Done";
-  const started = Date.now();
+  const started = Date.now(), early = setTimeout(() => names.look(c, [], kept, true), 20000);      // a long job gets its name on the way
   try {
     for await (const ev of sse("/api/chat", { messages: history, chat: c.id, spoken: talks() }, r.abort.signal)) {
       if (ev.type === "ping") continue;
@@ -430,6 +441,7 @@ async function send(chat = null, given = "") {
     if (e.name !== "AbortError") reply.error = e.message;
     else last = "Stopped by you";
   } finally {
+    clearTimeout(early);
     runs.delete(c.id);
     delete reply.ask;
     if (reply.error) last = "Stopped with an error";
@@ -450,5 +462,6 @@ async function send(chat = null, given = "") {
     saveChats();
     renderList();
     paintControls(currentServerState);
+    if (last === "Done") names.look(c, runs.size ? [] : chats, kept);
   }
 }

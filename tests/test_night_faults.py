@@ -81,7 +81,7 @@ class Python(unittest.TestCase):
         self.assertEqual((code, said.strip()), (1, "python: No module named pytesst"))
         why = desk_sort.look("python -m pytest tests -v", "exit code 1 [powershell]\npython: No module named pytest", self.root, self.root)
         self.assertEqual(why.kind, desk_sort.MISSING)
-        self.assertIn("unittest", why.why)
+        self.assertIn("what: tests", why.why)
 
     def test_a_trial_called_test_is_a_program(self):
         (self.root / "test_one.py").write_text("print('one file tried')\n")

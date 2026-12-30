@@ -9,7 +9,7 @@ import shutil
 import urllib.request
 from pathlib import Path
 
-from . import approvals, gates, home, learn_program, live, plan_cards, plan_text, plan_walk, project_also, project_jobs, projects, role_cards, sendable, stack
+from . import approvals, gates, home, learn_program, live, pictures, plan_cards, plan_text, plan_walk, project_also, project_jobs, projects, role_cards, sendable, stack
 
 THINK, MOST = 512, 12000
 WORD = re.compile(r"\bplan(?:s|ne|ned|ning)?\b|\bstep[- ]by[- ]step\b|\bworkflow\b", re.I)
@@ -25,7 +25,7 @@ HERE = ("C:/Tools", os.environ.get("ProgramFiles", "C:/Program Files"), os.envir
 
 def wanted(text: str) -> bool:
     """Is it worth a plan? He says so, or the wish has many parts. Research alone is no plan (his word, 14:44). The planner itself may still answer NO PLAN."""
-    text = " ".join(str(text).split())
+    text = " ".join(pictures.words(text).split())
     if CLOCK.match(text) and len(text) < 400 and not WORD.search(text):      # the timer tool does it in one call (12-25 23:15: a plan with a program of its own came out)
         return False
     return bool(WORD.search(text)) or len(PARTS.findall(text)) >= 3 and len(text) > 80 or len(text) > 400
@@ -33,7 +33,7 @@ def wanted(text: str) -> bool:
 
 def ask(port: int, system: str, text: str, shape: dict | None = None, think: int = THINK, stop=live.stopped, seconds: float = 300) -> dict:
     """{"text", "think"}. No slot is named, so the server takes a free one and the worker's stays filled."""
-    body = {"messages": [{"role": "system", "content": system}, {"role": "user", "content": text}], "stream": True, "max_tokens": MOST, "chat_template_kwargs": {"enable_thinking": True},
+    body = {"messages": [{"role": "system", "content": system}, {"role": "user", "content": pictures.for_planner(text)}], "stream": True, "max_tokens": MOST, "chat_template_kwargs": {"enable_thinking": True},
             "reasoning_budget_tokens": think, "reasoning_budget_message": "\n\nEnough. I write the answer now, with what I found out so far.\n"}
     if shape:
         body["response_format"] = {"type": "json_schema", "json_schema": {"name": "plan", "schema": shape}}

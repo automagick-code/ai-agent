@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+from . import pictures
+
 _VERB = r"(?:make|create|build|write|save|keep|turn|convert|develop|give|want|need)"
 _SMALL = r"(?:me|us|yourself|it|this|that|them|these|those|command|commands|script|scripts|you|to|make|build|create|write|have|into|as|a|an|one|two|three|some|any|new|own|your|my|small|little|simple|quick|reusable|another|more|out|of (?=it|this|that|them))"
 _THING = r"tools?(?!\.\w|[\w-]|\s+(?:list|page|box|bar|tip|tab|call|use|chain|name|button|menu|settings?)s?\b)"
@@ -73,7 +75,7 @@ def names(name: str, texts) -> bool:
 
 def by_him(messages) -> list[str]:
     """What he typed, out of the chat as the page sends it (there only his own messages have the role user)."""
-    return [str(m.get("content") or "") for m in messages if m.get("role") == "user"]
+    return [pictures.words(m.get("content") or "") for m in messages if m.get("role") == "user"]
 
 
 def on_the_way(messages) -> list[str]:

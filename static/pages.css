@@ -25,9 +25,7 @@
 .info-wrap { position: relative; display: inline-flex; vertical-align: middle; font-weight: 400; letter-spacing: 0; }
 .info { width: 16px; height: 16px; font: italic 600 10.5px/1 Georgia, serif; margin-left: 8px; }
 .info-wrap.held .info, .info:hover { border-color: var(--accent); color: var(--accent); }
-.info-pop { display: none; position: absolute; z-index: 40; left: 2px; top: calc(100% + 7px); width: max-content; max-width: min(380px, 62vw); padding: 10px 13px; background: var(--panel2); color: var(--text); border: 1px solid var(--line-hi); border-radius: 12px; box-shadow: 0 10px 34px #000a; font: 400 var(--fs-base)/1.5 var(--font), Inter, sans-serif; white-space: pre-line; text-transform: none; cursor: auto; }
-.info-wrap:hover > .info-pop, .info:focus-visible + .info-pop, .info-wrap.held > .info-pop { display: block; }
-.info-pop::before { content: ""; position: absolute; inset: -8px 0 auto 0; height: 8px; }
+.info-pop { position: fixed; inset: auto; margin: 0; width: max-content; max-width: min(380px, calc(100vw / var(--zoom, 1.2) - 16px)); overflow-y: auto; padding: 10px 13px; background: var(--panel2); color: var(--text); border: 1px solid var(--line-hi); border-radius: 12px; box-shadow: 0 10px 34px #000a; font: 400 var(--fs-base)/1.5 var(--font), Inter, sans-serif; white-space: pre-line; text-transform: none; cursor: auto; }
 
 /* one of several: least left, most right, the chosen one green */
 .steps { padding: 3px; flex-wrap: wrap; border-radius: 18px; } .step { padding: 4px 14px; font-size: var(--fs-base); }
@@ -170,3 +168,14 @@
 .job-fields > .link { justify-self: start; }
 .job-new { margin-left: 8px; } .job-in input[type="text"].job-name { width: 100%; max-width: 420px; }
 .act-sums { width: 100%; margin: 4px 0; border-collapse: collapse; } .act-sums td { padding: 3px 0; vertical-align: top; overflow-wrap: anywhere; } .act-sums td:first-child { width: 72px; } .act-side .act-look { flex-wrap: nowrap; justify-content: space-between; align-items: center; margin: 4px 0; } .act-side .link { text-align: left; padding: 0; } .act-look .act-ok { width: 22px; height: 22px; padding: 0; }
+.pics { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 10px 2px; max-height: 190px; overflow-y: auto; } .composer.dropping .composer-box { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.pic { position: relative; flex: none; } .pic img { display: block; width: auto; height: 56px; min-width: 40px; max-width: 120px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); } .pic-open { padding: 0; background: none; border: 0; border-radius: 8px; cursor: zoom-in; display: block; } .pic-open:focus-visible, .pic-x:focus-visible { outline: 2px solid var(--accent); }
+.pic-x { position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; padding: 0; display: grid; place-items: center; font-size: 10px; line-height: 1; color: var(--text); background: var(--panel2); border: 1px solid var(--line-hi, var(--line)); border-radius: 50%; cursor: pointer; } .pic-x:hover { color: #fff; background: #d9483b; }
+.pic.wait { width: 80px; height: 56px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); animation: live-pulse 1s infinite alternate; } .pic-note { flex: 1 0 100%; }
+.msg-pics { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-bottom: 6px; } .msg-pics img { display: block; width: auto; height: auto; max-width: min(320px, 50vw); max-height: 220px; border-radius: var(--radius); border: 1px solid var(--line); }
+.pic-large { padding: 10px; max-width: 96vw; max-height: 96vh; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); } .pic-large[open] { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; } .pic-large img { min-height: 0; max-width: 100%; max-height: calc(96vh - 70px); object-fit: contain; cursor: zoom-out; } .pic-large::backdrop { background: rgba(0, 0, 0, .7); }
+@media (prefers-reduced-motion: reduce) { .pic.wait { animation: none; } }
+
+/* "news.com closed: 12 cookies deleted" (js/gone.js): above the message box, never on the button that sends */
+.gone-note { position: fixed; right: 16px; bottom: 120px; z-index: 60; max-width: min(380px, calc(100vw / var(--zoom, 1.2) - 32px)); display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line-hi); border-radius: 12px; background: var(--panel); box-shadow: 0 6px 24px #0008; overflow-wrap: anywhere; }
+.pytest-offer { align-items: center; padding: 6px 0 4px; }

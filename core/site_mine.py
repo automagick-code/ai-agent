@@ -9,7 +9,7 @@ from pathlib import Path
 from . import site_groups, site_own, site_rules
 from .store import JsonStore
 
-MOST = 80
+MOST, NEWS = 80, 60
 
 
 def _log(base) -> JsonStore:
@@ -59,6 +59,13 @@ def done(base, name: str, cookies: int, how: str) -> None:
         _log(base).change(lambda d: {"log": [[time.time(), name[:200], int(cookies), how], *(d.get("log") or [])][:MOST]})
 
 
-def view(base) -> dict:
+def news(base, opt) -> list:
+    """What went in the last minute, for the small message (static/js/gone.js), the oldest first: [[when, website, cookies, how]]. The page asks every 15 seconds anyway and knows which ones it has said already."""
+    if opt("browser.mine_tell") is not True:
+        return []
+    return [r for r in reversed(_log(base).load().get("log") or []) if r[2] and time.time() - r[0] < NEWS]
+
+
+def view(base, opt=None) -> dict:
     seen = site_groups.logged(base)
-    return {"log": _log(base).load().get("log") or [], "maybe": sorted(k for k, v in seen.items() if v["is"] == "maybe"), "logins": sorted(k for k, v in seen.items() if v["is"] == "login"), "not": sorted(k for k, v in seen.items() if v["is"] == "no")}
+    return {"on": bool(opt and on(base, opt)), "log": _log(base).load().get("log") or [], "maybe": sorted(k for k, v in seen.items() if v["is"] == "maybe"), "logins": sorted(k for k, v in seen.items() if v["is"] == "login"), "not": sorted(k for k, v in seen.items() if v["is"] == "no")}

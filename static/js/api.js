@@ -42,6 +42,9 @@ export async function* sse(path, body, signal) {
   }
 }
 
+/** The address of something an <img> loads by itself: it can not send the token along. */
+export const link = (path) => `${path}&t=${encodeURIComponent(token)}`;
+
 export function beaconClosed() {
   navigator.sendBeacon(`/api/closed?t=${encodeURIComponent(token)}`);
 }

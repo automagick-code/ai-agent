@@ -1,4 +1,5 @@
 // Words of the message box the listener was not sure of (core/doubts.py): a thin line under them. A click on one offers other choices, or he types it. What stays marked is told to the model with the message, so that it asks before something risky rests on such a word. Nothing here holds him up.
+import { fit } from "./on_screen.js";
 import { api, h, $ } from "./api.js";
 
 let host = null, list = [], right = new Set(), glass = null, menu = null, changed = () => {};
@@ -67,6 +68,7 @@ function open(p) {
   const mark = [...glass.querySelectorAll("u")][places().findIndex((x) => key(x.d) === key(p.d))], at = (mark || $("input")).getBoundingClientRect();
   const zoom = Number(getComputedStyle(document.body).zoom) || 1;              // the size of the app: what is measured is bigger than what is set
   menu.style.left = `${Math.max(8, Math.min(at.left, innerWidth - menu.getBoundingClientRect().width - 8)) / zoom}px`; menu.style.bottom = `${(innerHeight - at.top) / zoom + 6}px`;
+  fit(menu);
   const mine = menu;
   api("/api/voice/other", { word }).then((r) => { if (menu === mine) more.replaceWith(...(r.words.length ? r.words.map(choice) : [h("span", { class: "muted small" }, "No other choice was heard.")])); }).catch(() => more.remove());
 }

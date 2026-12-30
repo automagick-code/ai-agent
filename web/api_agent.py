@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, browse, cards, chat, chat_folder, checks, contacts, context_budget, diary_model, flows, guard, hands, his_facts, home, lastsent, learn_program, lessons, may_say, mcp, notes, once, outside_help, outside_plan, permissions, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack, stack_chat, steer, switcher, tool_words,
+from core import (agent_loop, agent_tools, appdb, approvals, asked, browse, cards, chat, chat_folder, chat_name, checks, contacts, context_budget, diary_model, flows, guard, hands, his_facts, home, lastsent, learn_program, lessons, may_say, mcp, notes, once, outside_help, outside_plan, permissions, picture_send, pictures, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack, stack_chat, steer, switcher, tool_words,
                   thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun
@@ -14,49 +14,51 @@ def _part(settings: dict, name: str, usual: int, low: int, high: int) -> float:
     return min(max(int(settings.get(name) or usual), low), high) / 100
 
 
-def _plain(app, port: int, messages: list, max_tokens: int | None, ctx: int | None):
+def _plain(app, port: int, messages: list, max_tokens: int | None, ctx: int | None, chat_id: str = ""):
     """A chat without tools: the messages as they are, the oldest ones cut when it gets full."""
     s = app.settings.load()
     start = _part(s, "trim_at", 70, 30, 95)
     if ctx:                                           # always leave room for the reply
         start = min(start, 1 - min(max_tokens or ctx // 8, ctx // 4) / ctx)
     sent = context_budget.fit(messages, ctx, start, keep=.35)      # as in a chat with tools (12-26): no summing up, one big piece
-    for e in chat.stream_chat(port, sent, max_tokens=max_tokens):
+    for e in picture_send.Eyes(app.base, chat_id, port, ctx).turn(lambda filled: chat.stream_chat(port, filled, max_tokens=max_tokens), sent):
         yield dict(e, ctx=ctx) if e["type"] == "usage" else e
 
 
 def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = ""):
     """What comes before the work: is it a project (his word, or the planner asks him), the plan of a test run, and "keep it" for a workflow."""
-    job = str(messages[-1].get("content", "")) if messages and messages[-1].get("role") == "user" else ""
+    whole_text = str(messages[-1].get("content", "")) if messages and messages[-1].get("role") == "user" else ""
+    job, name = pictures.words(whole_text).strip(), pictures.words(whole_text).strip() or "a picture"      # job: his words; whole_text: with the lines of his pictures, as the place in the work keeps it
     access = permissions.Access(app, chat_id)
     guard.heard(chat_id, messages, access)                    # his own words, before the app adds anything to them
     def load(key: str) -> None:
         from . import api
         api.load(app, {"body": {"model_key": key}, "query": {}})
 
-    if not chat_id or not job:
-        return turns.take(chat_id, job, lambda: _run(app, port, messages, max_tokens, chat_id))
+    if not chat_id or not whole_text:
+        return turns.take(chat_id, name, lambda: _run(app, port, messages, max_tokens, chat_id))
     if not home.work(app.base, access.trial):
-        return turns.take(chat_id, job, lambda: _run(app, port, messages, max_tokens, chat_id, road=roadmap_chat.Road(app.base, chat_id, access.opt("tool.roadmap") != "off")))
+        return turns.take(chat_id, name, lambda: _run(app, port, messages, max_tokens, chat_id, road=roadmap_chat.Road(app.base, chat_id, access.opt("tool.roadmap") != "off")))
 
     def whole():
         appdb.open_db(app.base)
-        yield from switcher.before(app, port, access, chat_id, job, load)
+        if not pictures.MARK.search(whole_text):                # with a picture the model stays: the best one for this work may not see
+            yield from switcher.before(app, port, access, chat_id, job, load)
         road = roadmap_chat.Road(app.base, chat_id, access.opt("tool.roadmap") != "off")
-        kind = yield from road.before(access, job)
-        ready = "" if kind == "keep out" else (yield from planner.begin_with(app, port, access, chat_id, job, kind == "collect"))
+        kind = yield from road.before(access, whole_text)
+        ready = "" if kind == "keep out" else (yield from planner.begin_with(app, port, access, chat_id, whole_text, kind == "collect"))
         if agent_tools.specs(access.modes, access.opt):
-            chat_folder.begin(app.base, access, chat_id, job, first=len(messages) == 1)
+            chat_folder.begin(app.base, access, chat_id, job, first=len(messages) == 1, name=lambda: chat_name.at_once(port, job, access.opt))
             chat_folder.ready(app.base, chat_id)
         place = planner.root_of(app.base, chat_id, access)
         ready = yield from outside_plan.advise(app, port, access, chat_id, job, ready, place)
         done = planner.keep(app.base, place, access.trial, job)
-        told = [*messages[:-1], dict(messages[-1], content=f"{job}\n\n(The app has done it already: {done} Just tell him so.)")] if done else messages
+        told = [*messages[:-1], dict(messages[-1], content=f"{whole_text}\n\n(The app has done it already: {done} Just tell him so.)")] if done else messages
         if (more := outside_plan.first(chat_id)) and not done:
-            told = [*messages[:-1], dict(messages[-1], content=job + more)]
+            told = [*messages[:-1], dict(messages[-1], content=whole_text + more)]
         yield from _run(app, port, told, max_tokens, chat_id, ready, place, road, load)
 
-    return turns.take(chat_id, job, whole)
+    return turns.take(chat_id, name, whole)
 
 
 def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "", ready: str = "", place: str = "", road=None, load=None):
@@ -71,7 +73,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     access.roots += [f for f in project_also.folders(app.base, chat_id) if f not in access.roots]      # projects he uses beside it
     hands.port_of[0] = port
     ctx = usage.context_size(port) or app.server.status().get("ctx")
-    job = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")
+    job = pictures.words(next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")).strip()
     asks = once.words(access, hands.heard(chat_id, job))      # he asks for mouse and keyboard and has them off: the box comes (core/once.py)
     specs = agent_tools.specs({**access.modes, "input": "ask"} if asks else access.modes, once.Over(access.opt, {"tool.computer": "ask"}) if asks else access.opt) + contacts.specs(app.base) + mcp.for_chat(access)      # with the tools of the MCP servers that are on
     specs = toolkit.tools(settings, specs)
@@ -83,7 +85,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     system = f"{roles.render(app, access=access, project=project.number())}\n{notes.block(app.base, project.number())}{sheet.note(app.base, project.number())}{chat_folder.note(app.base, chat_id)}{'' if chat_id.startswith(timers.MARK) else may_say.chat(access)}{project_jobs.note(app.base, project.id, chat_id)}{roadmap.told(app.base, project.id)}{project_shelf.note(project.id)}{project_also.note(app.base, chat_id)}{learn_program.note(app.base, access.trial)}".strip()
     if not specs:
         messages = ([{"role": "system", "content": system}] if system else []) + messages
-        return runlog.record(app.base, messages, _plain(app, port, messages, max_tokens, ctx), access.trial)
+        return runlog.record(app.base, messages, _plain(app, port, messages, max_tokens, ctx, chat_id), access.trial)
 
     if access.roots[0] == access.project:
         access.roots[0].mkdir(parents=True, exist_ok=True)
@@ -126,6 +128,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     if messages and messages[-1].get("role") == "user":
         messages = [*messages[:-1], dict(messages[-1], content=today.under(str(messages[-1].get("content", ""))) + his_facts.under(job) + flows.under(app.base, job) + role_cards.under(app.base, job, project.number()) + tool_words.under(app.base, job, [x["function"]["name"] for x in specs]) + learned + role_texts.talk(app.base, chat_id, project.number()))]
     messages = [{"role": "system", "content": fit.system(system)}, *messages]
+    eyes = picture_send.Eyes(app.base, chat_id, port, ctx)
     begun = len(messages)                             # what comes after this is of this reply
 
     def gate(name: str, args: dict):
@@ -146,7 +149,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
         thought = thinking.Recorder(app.base, chat_id, messages)
         inside = switcher.Inside(app, port, access, chat_id, fit, load) if load else None
         try:
-            for ev in agent_loop.run(port, messages, specs, fit.execute(tool), max_tokens, gate=gate, ctx=ctx, fit=fit, inbox=inbox, checks=checker, desk=desk, helper=helper, between=inside):
+            for ev in agent_loop.run(port, messages, specs, fit.execute(tool), max_tokens, gate=gate, ctx=ctx, fit=fit, inbox=inbox, checks=checker, desk=desk, helper=helper, between=inside, eyes=eyes):
                 thought.feed(ev)
                 said = "" if ev.get("type") == "tool" else said + ev.get("text", "") if ev.get("type") == "content" else said
                 yield ev

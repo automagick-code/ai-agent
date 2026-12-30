@@ -3,6 +3,7 @@
 //   set = saved here, template = from the all-models defaults, gguf = from the model file, llama = llama.cpp's own.
 // Putting a value back to what is underneath it clears the saved value.
 import { h } from "./api.js";
+import { fit } from "./on_screen.js";
 import { dropdown } from "./dropdown.js";
 import * as tokens from "./tokens.js";
 
@@ -68,7 +69,7 @@ export function settingRow(entry, o, v, modelInfo, save) {
     h("div", { class: "ms-from" }, lines.join("\n")), h("code", {}, entry.flag));
   const reset = o.own ? h("button", { class: "ms-reset", type: "button", title: "Back to default", onclick: () => submit("") }, "↺") : "";
   const error = h("div", { class: "ms-error hidden" });
-  const toggle = (pop) => () => { closePops(pop); pop.classList.toggle("hidden"); };
+  const toggle = (pop) => () => { closePops(pop); pop.classList.toggle("hidden"); fit(pop); };
   const submit = (value) => save(value).catch((e) => {
     error.textContent = e.message;
     error.classList.remove("hidden");
