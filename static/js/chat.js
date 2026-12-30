@@ -72,6 +72,7 @@ export async function init(showView) {
   $("input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!run() || $("input").value.trim()) $("composer").requestSubmit(); }
   });
+  inputShown.observe($("input"));
   $("input").addEventListener("input", () => {
     if (run()) paintControls(currentServerState);
     fitInput();
@@ -205,9 +206,12 @@ function showUsage(ev) {
 
 // The message box grows as you type (up to 200px) and the chat moves up with it,
 // so a word that wraps to a new line never ends up hidden.
+let inputWide = 0;
+const inputShown = new ResizeObserver(([e]) => { const wide = Math.round(e.contentRect.width); if (wide !== inputWide) { inputWide = wide; if (wide) fitInput(); } });      // shown again, or another width: measured anew
 function fitInput() {
   const input = $("input");
   input.style.height = "auto";
+  if (!input.scrollHeight) return;                    // another page covers the chat: nothing to measure, 0 would shut the box (his word 12-29 22:34)
   input.style.height = Math.min(input.scrollHeight, 200) + "px";
   if (input.selectionEnd === input.value.length) input.scrollTop = input.scrollHeight;
   stick.added();

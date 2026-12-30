@@ -301,3 +301,6 @@ The voice menu drew itself anew about 11 times a second and swallowed clicks (me
 
 ## The box beside the chat (0.39.0, his word 12-29 21:32)
 `core/activity_short.py`: files, websites, searches, programs, commands, one line each: how many, or the names when there are only one or two (the rest when he rests on it), and at most three kinds of red with a tick. It was the whole diary of the chat before and got longer with each step.
+
+## The message box that shut itself (0.39.1, his picture in words 12-29 22:34)
+`chat.js fitInput` measured the height of the text also while a settings page covered the chat: 0, and the box stayed at 8 pixels until the next letter. It measures nothing then, and CSS keeps one line at least.

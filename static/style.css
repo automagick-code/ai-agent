@@ -132,7 +132,7 @@ body[data-copy=workshop] .hwbar { border-bottom: 2px solid #c77dff; } body[data-
 .composer-box { flex: 1; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; min-height: 40px; }
 .composer-top { display: flex; align-items: flex-start; gap: 0; padding: 6px 8px 2px; position: relative; }
 .composer textarea { flex: 1; resize: none; max-height: 200px; background: transparent; border: 0; outline: none;
-  padding: 4px 8px; font: inherit; color: inherit; line-height: 1.45; }
+  padding: 4px 8px; font: inherit; color: inherit; line-height: 1.45; box-sizing: border-box; min-height: calc(1.45em + 8px); }
 .composer textarea:focus { /* accent handled by box border via JS if needed */ }
 .send-arrow { flex: none; width: 28px; height: 28px; background: var(--accent); border: 0; border-radius: 50%; cursor: pointer;
   display: inline-grid; place-items: center; color: var(--accent-ink); padding: 0; margin-left: auto; }
@@ -254,7 +254,7 @@ pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 
 #promptStrip, #ctxInfo, #modelPill, #portChip { white-space: nowrap; }
 .composer .bottom-row { flex-wrap: nowrap; gap: 6px; padding: 0 6px 5px 8px; }
 #modelPill { min-width: 0; max-width: 120px; } #modelName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.send-arrow, .mic { width: 24px !important; height: 24px !important; margin: 0; }
+.send-arrow, .mic { width: 20px !important; height: 20px !important; margin: 0; } .send-arrow svg, .mic svg { width: 12px !important; height: 12px !important; }
 .hint:empty { display: none; }
 .composer .role-select { max-width: 120px; cursor: pointer; appearance: none; -webkit-appearance: none;
   text-overflow: ellipsis; padding-right: 9px; }

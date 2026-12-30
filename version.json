@@ -1,18 +1,25 @@
 {
- "version": "0.39.0",
+ "version": "0.39.1",
  "news": [
-  "Timed jobs: a name, a plain sentence, several times in one job, and \"Join them\".",
-  "Results (Jobs): what all your jobs found, in one place. New ones show above the chat list.",
-  "Jobs have fields you fill in yourself, can be used for something else, and can start another job.",
-  "To my phone: never, only when it found something, or every time. It says what is sent.",
-  "Voice commands: say \"voice commands help\", or \"voice commands help delete\". Also on the page Voice.",
-  "Activity: you choose what is red, line by line.",
-  "The agent's browser tabs are closed when a job is done.",
-  "A chat gets a folder only when there is a file to put in it.",
-  "A link you click opens your browser in front.",
-  "\"What it did\" beside the chat: five short lines at most, not a long text."
+  "The message box shut itself to a sliver when words came in while another page was open. It stays open now.",
+  "Smaller buttons below the message box."
  ],
  "past": [
+  {
+   "version": "0.39.0",
+   "news": [
+    "Timed jobs: a name, a plain sentence, several times in one job, and \"Join them\".",
+    "Results (Jobs): what all your jobs found, in one place. New ones show above the chat list.",
+    "Jobs have fields you fill in yourself, can be used for something else, and can start another job.",
+    "To my phone: never, only when it found something, or every time. It says what is sent.",
+    "Voice commands: say \"voice commands help\", or \"voice commands help delete\". Also on the page Voice.",
+    "Activity: you choose what is red, line by line.",
+    "The agent's browser tabs are closed when a job is done.",
+    "A chat gets a folder only when there is a file to put in it.",
+    "A link you click opens your browser in front.",
+    "\"What it did\" beside the chat: five short lines at most, not a long text."
+   ]
+  },
   {
    "version": "0.38.2",
    "news": [
@@ -335,15 +342,6 @@
     "The closed box is called Sandbox. Backup: \"Restore\".",
     "\"Files, by where they are\" has lines between the rows.",
     "The first page says when your model is loading."
-   ]
-  },
-  {
-   "version": "0.15.0",
-   "news": [
-    "Phone (Jobs): talk to your agent from anywhere, by a Telegram bot of your own or by e-mail. Only you are heard. Off until you set it up; the page says how, step by step.",
-    "Videos (Tools): finds copies in folders and subfolders, says what videos are about, sorts them after your yes, cuts short clips with titles and transitions, and makes files for DaVinci Resolve. Off until you switch it on.",
-    "Timed jobs can send their result to your phone.",
-    "Typing letter by letter: a shortest and a longest pause can be set."
    ]
   }
  ]
