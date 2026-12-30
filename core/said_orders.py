@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from core import said_aloud
+from core import said_aloud, said_help
 
 NUMBERS = {w: n for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())} | {"a": 1, "the last": 1, "last": 1, "thirty": 30, "forty": 40, "fifty": 50, "a couple of": 2, "a few": 3}
 _N = r"(\d+|" + "|".join(sorted(map(re.escape, NUMBERS), key=len, reverse=True)) + ")"
@@ -48,7 +48,7 @@ WIPE = [("box", re.compile(rf"{_GO} (?:everything|all(?: of)?(?: the)?(?: text)?
         ("clear", re.compile(rf"{_GO} (?:all (?:of )?(?:that|this|it)|that all|this all|it all|everything|all|the (?:whole|entire) thing|(?:everything|all|what) (?:that )?i(?: just| have)? (?:said|wrote|dictated))", re.I))]
 AGAIN = re.compile(r"undo|undo it|control z|bring it back|put it back", re.I)
 _SOFT = re.compile(r"^(?:(?:and|ok|okay|now|please|no|just|then|so) )+|(?: (?:please|now|again))+$", re.I)
-PAGE = ("sleep", "quiet", "read", "readbox", "allow", "deny", "slower", "faster", "louder", "softer")      # the page does these (static/js/talk.js)
+PAGE = ("sleep", "quiet", "read", "readbox", "allow", "deny", "slower", "faster", "louder", "softer", "help", "nohelp")      # the page does these (static/js/talk.js)
 
 
 def _bare(text: str) -> str:
@@ -76,6 +76,10 @@ def order(raw: str, box: str = "", last: str = "", cursor: bool = False) -> dict
         return {"box": box, "do": "send", "said": ""}
     plain = _SOFT.sub("", said)
     plain = re.sub(r"^(.+?)(?: (?:and )?\1)+$", r"\1", plain, flags=re.I)      # said twice, because it did not work at once
+    if (of := said_help.asked(said)) is not None:    # "voice commands help", "voice commands help delete"
+        return {"box": box, "do": "help", "name": of, "said": ""}
+    if said_help.CLOSE.fullmatch(said):
+        return {"box": box, "do": "nohelp", "said": ""}
     for name, pattern in WIPE:
         if pattern.fullmatch(plain):
             if cursor and name != "clear":

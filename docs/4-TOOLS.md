@@ -159,3 +159,7 @@ Tests: `tests/test_ways.py`, `tests/test_twin_tools.py`, `tests/test_tools2.py`.
 `core/his_facts.py`: a file his words call something that is there ("out of import/prices.csv") is not written by the model under that name; `NOTE` stands behind his message when he says "you decide". Programs do not count (CODE). Measured before: prices made up in 4 of 4 runs of conf_missing_file.
 
 Search results end with a note to the model (12-29): give the address of each thing without being asked; nothing fits exactly = say so and give the nearest, do not ask first. In the chat bare addresses are links (`md.js address()`), also in tables and in `code`.
+
+## Timed jobs since 0.39.0 (`core/job_form.py`, his words 12-29)
+A job has a name, one plain sentence (`about`), several times a day (`times`), fields he fills in himself (`fields`, given to the model at each run), one phone setting (`phone_when`: never, found, always; the app does the sending) and the next job (`next_job`, gets the result of the first). "Join them" makes one job of twins. "Use it for something else" copies the scripts and job flows of the project to `uses/<name>`. A second job in the same project is fine; the same job twice is refused.
+`core/may_say.py`: at the start of a chat the model is told what is switched off; in a timed job, where nobody can press Allow, also what would be asked. About 80 tokens.

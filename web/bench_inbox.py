@@ -1,6 +1,7 @@
 """Bench inbox: lets Claude (or anyone with access to the app's folder) run the tests with the real model, or a restart, without the window.
 Requests are files in config/bench_inbox/*.json, taken in name order, one at a time:
     {"do": "restart"}                                 restarts the app (same model comes back); waits until nothing runs
+    {"do": "memory"}                                  what fills the main memory, only looked at: logs/memory.json
     {"do": "race"}                                    looks for new models that fit this PC (nothing is fetched); the list: logs/race.json
     {"do": "stop"}                                    stops the test or the speed test that runs now (works while busy)
     {"do": "compose", "set": "lang", "part": "stack", "only": ["twelve"], "use": {"window": 100000, "minutes": 25}, "times": 1}
@@ -84,6 +85,11 @@ def step(app) -> str:
             api_check.begin(app)
             _finish(path, req, "looking: logs/selfcheck.json")
             return "selfcheck"
+        if str(req.get("do") or "") == "memory":      # only looks: what fills the main memory
+            from core import ram_use
+            (Path(app.base) / "logs" / "memory.json").write_text(json.dumps(ram_use.look()), encoding="utf-8")
+            _finish(path, req, "looked: logs/memory.json")
+            return "memory"
         if str(req.get("do") or "") == "race":        # only looks for new models and writes the list down; nothing is fetched
             _finish(path, req, "looking: logs/race.json")
             threading.Thread(target=_race, args=(app,), daemon=True).start()

@@ -43,7 +43,7 @@ export function rulesTab() {
     h("div", { class: "muted small" }, ""), ["Read", "Change", "Delete"].map((x) => h("div", { class: "muted small" }, x)),
     st.data.places.map((p) => [h("div", { class: "perm-text" }, INSIDE[p.label] ? name(p.label, p.label) : h("b", {}, p.label), info(p.help), p.cells.some((c) => c.value !== c.default) ? h("span", { class: "place-undo" }, reset(...p.cells.filter((c) => c.value !== c.default).map((c) => c.id))) : ""),
       ...p.cells.map((c, i) => h("div", {}, answer(c, `${p.label}: ${["read", "change", "delete"][i]}`, true))), open.has(p.label) && INSIDE[p.label] ? h("div", { class: "place-more" }, h("div", { class: "sub-rows" }, INSIDE[p.label]())) : ""]).flat().filter(Boolean));
-  return [head("Asking you", ""), smartBox(), head("Unanswered questions", "", "What it asked and you did not answer in time, and what a switch here puts on your list. Allow runs it now. The model hears your answer with your next message in that chat."), queue(), head("Try it", ""), tryBox(),
+  return [head("Asking you", ""), smartBox(), head("Unanswered questions", "", "In a chat it waits as long as set here. Then it goes on with the job without that step: nothing stands still any more. A timed job does not wait at all, because nobody is there. The step is written down below: a command or a file you can still allow (it runs that very moment) or refuse, and the model hears it with your next message. Steps with the mouse or in the browser only count for their moment and go after a day."), queue(), head("Try it", ""), tryBox(),
     head("Whole groups", ""), h("div", { class: "perm-card" }, GROUPS.flatMap(([id, title]) => [row(title, "", pills(MODES, st.old.permissions[id], (v) => saveOld({ permissions: { [id]: v } }))), UNDO[id] ? undoRow(...UNDO[id]) : ""])),
     head("One by one, click a name for its parts and your own lines", setAll(st.data.acts.map((a) => a.id).filter((id) => id !== "do.self")), legend), h("div", { class: "perm-card" }, st.data.acts.map((a) => a.id === "do.send" ? sendRow(a, redraw, tell) : actRow(a, redraw, tell))),
     head("Files, by where they are", setAll(cells), "The answers mean the same as above. The strictest row that fits counts."), h("div", { class: "perm-card" }, table),
@@ -54,7 +54,7 @@ const INSIDE = { "Files it made itself": () => rows("keep.mine"), "Important fil
 /** How long a question waits, and those nobody has answered. */
 function queue() {
   const held = st.data.held, n = held.items.filter((x) => x.state === "open").length;
-  return h("div", { class: "perm-card" }, rows("answers.wait"), h("details", { open: open.has("queue"), ontoggle: (e) => { if (e.target.open) open.add("queue"); else open.delete("queue"); } }, h("summary", {}, `Queue (${n})`), listTab(held, (now) => { st.data.held = now; redraw(); }, tell)));
+  return h("div", { class: "perm-card" }, rows("answers.wait"), h("details", { open: open.has("queue"), ontoggle: (e) => { if (e.target.open) open.add("queue"); else open.delete("queue"); } }, h("summary", {}, `Steps it left out, for you to look at (${n})`), listTab(held, (now) => { st.data.held = now; redraw(); }, tell)));
 }
 /** The security bot (core/guard.py): its switch, and everything it decided. */
 function smartBox() {

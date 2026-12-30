@@ -1,7 +1,9 @@
 // Tools page, tab "Timers": what the app does later, or again and again (core/timers.py reckons the times and starts it).
 import { api, h } from "./api.js";
-import { ask } from "./dialog.js";
 import { toggle } from "./opts.js";
+import { jobsList } from "./jobs_list.js";
+import { only } from "./results.js";
+import { show } from "./nav.js";
 
 let list = null;
 let form = { url: "", limit: "", watch: "change", command: "", tell: "change", then: "", workflow: "", phone: false, what: "", do: "work", how: "once", date: "", time: "09:00", number: 1, every: "days", weekdays: [] };      // a half-filled form survives a redraw
@@ -16,15 +18,9 @@ export function timersTab(redraw, tell) {
   const send = async (body) => {
     try { list = await api("/api/timers", body); tell(""); return true; } catch (e) { tell(e.message, true); return false; }
   };
-  const link = (text, onclick) => h("button", { type: "button", class: "link", onclick }, text);
-  const when = (r) => (r.on ? "next: " + new Date(r.next * 1000).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "switched off");
-  const one = (r) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, r.what),
-    h("div", { class: "muted small" }, `${{ remind: "Reminder", day: "The summary of the day", check: `Check without the model, tells you ${r.tell}`, watch: `Watches, tells you ${r.tell}${r.limit == null ? "" : ` ${r.limit.toLocaleString()}`}` }[r.do] || "The model does it"} · ${r.says} · ${when(r)}${r.ran ? ` · ran ${r.ran} times` : ""}${r.folder ? ` · in ${r.folder}` : ""}${r.phone ? " · the result goes to your phone" : ""}`), r.command ? h("div", { class: "small" }, h("code", {}, r.command), r.then ? ` Then the model: ${r.then}` : "") : "", r.do === "watch" ? course(r) : ""),
-  h("div", { class: "row" }, list.phone || r.phone ? link(r.phone ? "Not to my phone" : "To my phone", () => send({ phone: { id: r.id, on: !r.phone } })) : "", link(r.on ? "Switch off" : "Switch on", () => send({ switch: { id: r.id, on: !r.on } })), link("Do it now", () => send({ now: r.id })),
-    link("Delete", async () => await ask("Delete this timer?") && send({ remove: r.id }))));
-  return [h("h1", {}, "Your timers"),
-  h("div", { class: "perm-card" }, list.rows.length ? list.rows.map(one) : h("div", { class: "muted small pad-y" }, "None yet.")),
-  h("h1", {}, "New timer"), addBox(redraw, send),
+  return [h("h1", {}, "Your jobs"),
+  ...jobsList(list, send, course, (page, job) => { only(job); show("Jobs", "Results"); }, tell),
+  h("h1", {}, "New job"), addBox(redraw, send),
   list.rows.some((r) => r.do === "day" || /Daily summary/.test(r.what)) ? "" : h("div", { class: "perm-card" }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Daily summary"), h("div", { class: "muted small" }, "Every evening at 21:00: what was done, what went wrong, what waits for you. A job flow you can change.")), h("button", { type: "button", class: "btn small", onclick: () => send({ daily: true }) }, "Add it")))];
 }
 
@@ -48,15 +44,16 @@ function addBox(redraw, send) {
   const choose = (key, options, label) => h("select", { "aria-label": label, onchange: (e) => { form[key] = e.target.value; if (form.do === "watch" && form.how === "once") { form.how = "every"; form.every = "days"; } redraw(); } }, options.map(([v, t]) => h("option", { value: v, selected: v === form[key] }, t)));
   const what = h("textarea", { rows: 2, class: "note-box", "aria-label": "What is to be done", placeholder: form.do === "remind" ? "For example: call the dentist" : form.do === "watch" ? "The thing, exactly. For example: the lowest price of a used RTX 5070 on eBay" : form.do === "check" ? "A name for it (may stay empty)" : form.workflow ? "On what? For example: all new files in C:\\Music\\in" : "For example: look for news about llama.cpp and tell me what matters",
     oninput: (e) => { form.what = e.target.value; } }, form.what);
-  const time = input("time", "time", { "aria-label": "Time" }), date = input("date", "date", { "aria-label": "Day" });
+  const time = form.do === "work" && form.how !== "once" ? input("time", "text", { "aria-label": "Time", placeholder: "07:00, 13:00", style: "width:12em", title: "Several times: a comma between them" }) : input("time", "time", { "aria-label": "Time" }), date = input("date", "date", { "aria-label": "Day" });
   const parts = { once: ["on", date, "at", time],
     days: list.days.map((d) => h("label", { class: "small" }, h("input", { type: "checkbox", checked: form.weekdays.includes(d),
       onchange: (e) => { form.weekdays = e.target.checked ? [...form.weekdays, d] : form.weekdays.filter((x) => x !== d); } }), " " + d.slice(0, 3))).concat(["at", time]),
     every: ["every", input("number", "number", { min: 1, "aria-label": "How many", style: "width:5em" }), choose("every", ["minutes", "hours", "days", "weeks", "months"].map((x) => [x, x]), "Unit"),
       ...(["minutes", "hours"].includes(form.every) ? [] : ["at", time])] }[form.how];
   const add = async () => {
-    const body = { what: form.what, do: form.do, ...(form.phone && list.phone ? { phone: true } : {}), ...(form.do === "check" ? { command: form.command, tell: form.tell, then: form.then } : {}), ...(form.do === "watch" ? { url: form.url, tell: form.watch, limit: form.limit } : {}), ...(form.do === "work" && form.workflow ? { workflow: form.workflow } : {}), ...(form.how === "once" ? { date: form.date, time: form.time } : form.how === "days" ? { weekdays: form.weekdays, time: form.time }
-      : { every: form.every, number: form.number, ...(["minutes", "hours"].includes(form.every) ? {} : { time: form.time }) }) };
+    const clock = form.do === "work" ? { times: form.time } : { time: form.time };
+    const body = { what: form.what, do: form.do, ...(form.phone && list.phone ? { phone_when: form.do === "work" ? "found" : "always" } : {}), ...(form.do === "check" ? { command: form.command, tell: form.tell, then: form.then } : {}), ...(form.do === "watch" ? { url: form.url, tell: form.watch, limit: form.limit } : {}), ...(form.do === "work" && form.workflow ? { workflow: form.workflow } : {}), ...(form.how === "once" ? { date: form.date, time: form.time } : form.how === "days" ? { weekdays: form.weekdays, ...clock }
+      : { every: form.every, number: form.number, ...(["minutes", "hours"].includes(form.every) ? {} : clock) }) };
     const kept = form.what;
     form.what = "";
     if (!await send({ add: body })) { form.what = kept; redraw(); }
@@ -71,6 +68,6 @@ function addBox(redraw, send) {
     h("div", { class: "muted small" }, "It only looks. How it looks stands in the job flow \"Watch this for me\", which you can change. The first time it tells you what it sees now, then it keeps quiet until it matters.")] : "";
   return h("div", { class: "perm-card pad form-card" }, what, flows, check, watch, h("div", { class: "row" }, choose("do", [["work", "The model does it"], ["watch", "Watch something for me"], ["check", "Only a command, without the model"], ["remind", "Only remind me"]], "What happens"),
     choose("how", [["once", "Once"], ["days", "On weekdays"], ["every", "Again and again"]], "How often"), ...parts),
-  list.phone ? h("label", { class: "row" }, toggle(form.phone, (on) => { form.phone = on; }, "Send the result to my phone"), "Send the result to my phone") : "",
-  h("div", { class: "row" }, h("button", { type: "button", class: "btn small primary", onclick: add }, "Add timer")));
+  list.phone ? h("label", { class: "row" }, toggle(form.phone, (on) => { form.phone = on; }, "Send the result to my phone"), form.do === "work" ? "To my phone when it finds something (more choices at the job afterwards)" : "Send the result to my phone") : "",
+  h("div", { class: "row" }, h("button", { type: "button", class: "btn small primary", onclick: add }, "Add job")));
 }

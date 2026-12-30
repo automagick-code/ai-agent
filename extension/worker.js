@@ -4,6 +4,11 @@ importScripts("lock.js");                                                  // po
 importScripts("forget.js");                                                // cleaning up after a website
 
 const tabs = new Map();                                                    // tab -> { hosts, held, said, declined, yes }
+// Which tabs are the app's own is kept where it outlives this script: the browser puts it to sleep, and an update loads it anew. Then nobody knew them any more and they stayed open (12-29).
+const ours = { get: async () => (await chrome.storage.local.get("ours")).ours || {}, put: (all) => chrome.storage.local.set({ ours: all }) };
+let queued = Promise.resolve();
+const keepNote = (work) => (queued = queued.then(async () => { const all = await ours.get(); work(all); await ours.put(all); }).catch(() => {}));
+chrome.runtime.onStartup.addListener(() => ours.put({}));                  // the browser was started anew: the numbers of its tabs too
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 let running = false;
 
@@ -102,7 +107,10 @@ function ask(e) {
 chrome.webNavigation.onBeforeNavigate.addListener(ask);
 chrome.webNavigation.onCommitted.addListener(ask);
 const leave = (tab) => chrome.tabs.update(tab, { url: "about:blank" });
-chrome.tabs.onRemoved.addListener((tab) => { const k = tabs.get(tab); if (tabs.delete(tab)) gone(k), chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tab] }); });
+/** A page opened a tab by itself while the app worked in it: it belongs to that work. A tab he opens with a click of his own does not. */
+let working = 0;
+chrome.tabs.onCreated.addListener((t) => { const k = tabs.get(t.openerTabId); if (k && !k.his && working && Date.now() - working < 5000) keepNote((all) => { all[t.id] = t.openerTabId; }); });
+chrome.tabs.onRemoved.addListener((tab) => { keepNote((all) => { delete all[tab]; }); const k = tabs.get(tab); if (tabs.delete(tab)) gone(k), chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tab] }); });
 
 /** One of the functions of page.js, in a world of its own that the page's scripts can not reach. */
 async function run(tab, op, args = []) {
@@ -165,6 +173,7 @@ const DO = {
       const made = place === "window" ? (mine ? await chrome.tabs.create({ active: true, url: "about:blank", windowId: mine }) : (await chrome.windows.create({ focused: false, incognito: Boolean(priv), url: "about:blank", width: 1200, height: 900 })).tabs[0]) : windows.length ? await chrome.tabs.create({ active: place === "front", url: "about:blank", windowId: (windows.find((w) => w.focused && !w.incognito) || windows.find((w) => !w.incognito) || windows[0]).id }) : (await chrome.windows.create({ focused: false, url: "about:blank" })).tabs[0];
       tab = made.id;
       tabs.set(tab, { window: place === "window" ? made.windowId : 0, priv: Boolean(priv) });
+      await keepNote((all) => { all[made.id] = 0; });
       if (place !== "window") try {                                        // a group would pull it into the window he works in
         const old = (await chrome.tabGroups.query({ title: "Agent", windowId: made.windowId }))[0];
         const group = await chrome.tabs.group({ tabIds: tab, ...(old ? { groupId: old.id } : {}) });
@@ -207,6 +216,7 @@ const DO = {
     const off = hand ? [hand.dx, hand.dy] : [0, 0], at = await run(tab, "aim", [number, key, ...off]), k = known(tab);
     if (at.how !== "ok") return { how: at.how };
     k.yes = Boolean(asked);
+    working = Date.now();
     let real = false;
     try {
       await attach(tab);
@@ -221,6 +231,7 @@ const DO = {
         say(tab, "Input.dispatchMouseEvent", { ...spot, type: "mouseReleased" }).catch(() => {});
       }
     } catch { /* another program is looking at this tab: pressed the plain way */ }
+    working = Date.now();
     const how = real ? "ok" : await run(tab, "click", [number, key, asked]);
     if (how === "ok") await settle(tab);
     try { await chrome.debugger.detach({ tabId: tab }); } catch { /* gone already */ }
@@ -257,5 +268,19 @@ const DO = {
   async leave({ tab }) { if (!known(tab).his) await leave(tab); return true; },
   async back({ tab }) { try { await chrome.tabs.goBack(tab); } catch { throw new Error("first"); } await settle(tab); return state(tab); },
   async show({ tab }) { const t = await chrome.tabs.update(tab, { active: true }); await chrome.windows.update(t.windowId, { drawAttention: true }); return true; },
-  async close({ tab }) { const k = tabs.get(tab); if (!k) return true; tabs.delete(tab); gone(k); await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tab] }); if (!k.his) await chrome.tabs.remove(tab); return true; },
+  async tidy({ keep }) {                                                   // the app's own tabs that no work needs now; one he is looking at stays
+    await queued;
+    const all = await ours.get(), gone_ = [];
+    for (const id of Object.keys(all).map(Number)) {
+      if (keep.includes(id) || keep.includes(all[id])) continue;
+      const t = await chrome.tabs.get(id).catch(() => null);
+      if (!t) { gone_.push(id); continue; }
+      if (t.active && (await chrome.windows.get(t.windowId)).focused) continue;
+      tabs.delete(id); gone_.push(id);
+      await chrome.tabs.remove(id).catch(() => {});
+    }
+    await keepNote((now) => { for (const id of gone_) delete now[id]; });
+    return gone_.length;
+  },
+  async close({ tab }) { const k = tabs.get(tab); if (!k) { if (Object.hasOwn(await ours.get(), tab)) await chrome.tabs.remove(tab).catch(() => {}); return true; } tabs.delete(tab); gone(k); await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tab] }); if (!k.his) await chrome.tabs.remove(tab); return true; },
 };

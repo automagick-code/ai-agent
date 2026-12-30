@@ -31,15 +31,18 @@ import { forgetVideos } from "./videos.js";
 import { activityTab, forgetActivity } from "./activity.js";
 import { waysTab, forgetWays } from "./ways.js";
 import { manageTab, forgetManage } from "./manage.js";
+import { list as commandList } from "./voice_help.js";
+import { redList } from "./activity_red.js";
+import { resultsTab, forgetResults } from "./results.js";
 
 const PAGES = {
   rules: () => rulesTab(),
-  voice: () => [...(voiceTop ||= voicePage(tell)).slice(0, 2), ...(mineTop ||= myVoice()), ...groups(["mine"], ["mine.strict"], false), ...voiceTop.slice(2), ...groups(["voice"], ["voice.model", "voice.file"])],
+  voice: () => [...(voiceTop ||= voicePage(tell)).slice(0, 2), ...(mineTop ||= myVoice()), ...groups(["mine"], ["mine.strict"], false), ...voiceTop.slice(2), ...groups(["voice"], ["voice.model", "voice.file"]), head("Voice commands", "", "Everything you can say. By voice: \"voice commands help\", or \"voice commands help delete\" for one subject."), (saidTop ||= h("details", { class: "perm-card" }, h("summary", {}, "Show them all"), commandList()))],
   browser: () => [...browserTab(draw, tell), head("Forms", "", "What the model fills into forms on websites, and what is remembered for that."), ...formsTab(draw, tell, groups(["forms"], [], false))],
   flows: () => flowsTab(draw, tell), programs: () => programsTab(draw, tell, groups(["input", "typist"])),
   tools: () => (at === MCP ? mcpPage() : opened() ? toolPage(opened(), { draw, tell, again, open: openIt, back: () => openIt(""), remove: opened().kind === "built in" ? null : removeIt }) : toolsTab()),
   research: () => [...[researchTab(draw, tell)].flat(), head("Settings", ""), ...groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !RESEARCH.includes(id)), false)],
-  phone: () => phoneTab(draw, tell), activity: () => [...activityTab(), ...groups(["activity"])], manage: () => manageTab(tell),
+  phone: () => phoneTab(draw, tell), activity: () => [...activityTab(), ...redList(tell), ...groups(["activity"])], results: () => resultsTab(draw, tell), manage: () => manageTab(tell),
   ways: () => waysTab(draw, tell), timers: () => timersTab(draw, tell), projects: () => projectTab(tell),
   plans: () => [...roadmapsTab(draw, tell), ...groups(["plan"])], bench: () => benchTab(draw, tell), find: () => found(find),
 };
@@ -53,7 +56,7 @@ const fold = (key, props, title, ...inside) => h("details", { ...props, open: pl
 const removeIt = async () => { const name = at; if (await ask(`Remove the tool ${name}?`)) { at = ""; try { const { said } = await api("/api/tools/card", { op: "remove_made", name }); await load(); tell(said); } catch (e) { tell(e.message, true); } } };
 const mcpPage = () => [h("div", { class: "row tool-back" }, h("button", { type: "button", class: "btn small", onclick: () => openIt("") }, "\u2190 All tools")), head("MCP servers", "", "An MCP server is a pack of tools made by other people. Three steps: paste what its web page gives, press Add, press Start. Its tools then stand under it. New tools begin with Ask."),
   ...groups(["mcp"], ["mcp.seconds", "mcp.most", "mcp.start", "mcp.words"], false), ...[mcpTab(draw, tell, pills)].flat(), head("Limits for all servers", ""), ...groups(["mcp"], ["mcp.on"], false)];
-let tab = "rules", find = "", voiceTop = null, mineTop = null;           // voiceTop: kept while the page is open, else every switch would ask the lists again
+let tab = "rules", find = "", voiceTop = null, mineTop = null, saidTop = null;           // voiceTop: kept while the page is open, else every switch would ask the lists again
 
 export function init() { onDraw(draw); }
 export const onHide = () => forgetManage();
@@ -67,7 +70,7 @@ export async function onShow(_state, sub) {
   const back = sub === "tools" && Boolean(at);         // from the page of a tool, also by the menu
   if (sub === "tools") { at = ""; forgetTool(); }
   if (sub && sub !== tab) { tab = sub; st.said = ""; document.querySelector("#view-tools").scrollTop = 0; }
-  voiceTop = null; mineTop = null; forgetPhone(); forgetManage(); forgetPrograms(); forgetWays(); forgetLessons(); forgetFlowUse(); forgetSend(); forgetActs(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetRoadmaps(); forgetBrowser(); forgetVideos(); forgetActivity();
+  voiceTop = null; mineTop = null; saidTop = null; forgetResults(); forgetPhone(); forgetManage(); forgetPrograms(); forgetWays(); forgetLessons(); forgetFlowUse(); forgetSend(); forgetActs(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetRoadmaps(); forgetBrowser(); forgetVideos(); forgetActivity();
   if (!st.data) st.said = "Loading\u2026";
   draw();                                             // what was there last time stands there at once
   if (back) view_().scrollTop = place.top;

@@ -1,15 +1,46 @@
 """The clock's side of the app (core/timers.py): starts what is due in a chat of its own, and hands the page the list and the news."""
 from __future__ import annotations
 
+import contextlib
+import re
 import threading
 import time
+from pathlib import Path
 
-from core import appdb, approvals, flows, guard, planner, reach, timers, watches
+from core import appdb, approvals, ask_model, flows, guard, job_form, job_results, may_say, permissions, planner, projects, reach, timers, watches
+
+
+def _row(e: dict, last: dict) -> dict:
+    """One job for the page. "what" is the long text for the model, everything else is for him."""
+    r = last.get(e["id"])
+    out = {"id": e["id"], "what": e["what"], "name": job_form.name(e), "named": bool(e.get("name")), "about": e.get("about", ""), "do": e["do"], "says": timers.says(e), "next": e["next"], "on": e.get("on", True), "ran": e.get("ran", 0),
+           "command": e.get("command", ""), "then": e.get("then", ""), "folder": e.get("folder", ""), "times": e.get("times") or [e.get("time") or "09:00"], "daily": job_form.daily(e), "fields": e.get("fields", []),
+           "phone": job_form.phone(e), "asks_phone": job_form.phone(e) == "never" and job_form.asks_phone(e), "next_job": e.get("next_job"), "next_when": e.get("next_when", "always"), "place": e.get("place", ""),
+           "last": {k: r[k] for k in ("at", "found", "short", "bad", "sent")} if r else None, "tell": (watches.TELLS if e["do"] == "watch" else timers.TELLS).get(e.get("tell"), "")}
+    return {**out, **({"url": e.get("url", ""), "seen": e.get("seen", [])[-60:], "missed": e.get("missed", 0), "limit": e.get("limit")} if e["do"] == "watch" else {})}
 
 
 def _view(app) -> dict:
-    return {"rows": [{"id": e["id"], "what": e["what"], "do": e["do"], "says": timers.says(e), "next": e["next"], "on": e.get("on", True), "ran": e.get("ran", 0), "command": e.get("command", ""), **({"url": e.get("url", ""), "seen": e.get("seen", [])[-60:], "missed": e.get("missed", 0), "limit": e.get("limit")} if e["do"] == "watch" else {}), "tell": (watches.TELLS if e["do"] == "watch" else timers.TELLS).get(e.get("tell"), ""), "then": e.get("then", ""), "folder": e.get("folder", ""), "phone": e.get("phone") is True} for e in timers.rows(app.base)],
+    rows, last = timers.rows(app.base), job_results.last(app.base)
+    where = {p["root_path"]: p["name"] for p in projects.listing() if p["root_path"]}
+    return {"rows": [{**_row(e, last), "project": where.get(e.get("folder") or "", "")} for e in rows], "twins": job_form.twins(rows), "phones": list(job_form.PHONE.items()),
             "watch": list(watches.TELLS.items()), "days": list(timers.DAYS), "workflows": planner.every_flow(app.base), "phone": reach.on()}
+
+
+def _explain(app, number) -> None:
+    """The loaded model gives it a name, a sentence and fields. What he wrote himself stays."""
+    e = next((r for r in timers.rows(app.base) if str(r["id"]) == str(number)), None)
+    if not e:
+        raise ValueError("That job is not there any more.")
+    st = app.server.status()
+    if st.get("state") != "ready":
+        raise ValueError("Load a model first: it reads the job and explains it.")
+    flow = ""
+    for path in ([Path(e["workflow"])] if e.get("workflow") else [Path(e["folder"]) / m for m in re.findall(r"workflows[\\/][\w .-]+?\.md", e["what"])] if e.get("folder") else []):
+        with contextlib.suppress(OSError):
+            flow += path.read_text(encoding="utf-8", errors="replace")[:9000]
+    got = job_form.explain(ask_model.asker(st["port"]), e, flow)
+    timers.edit(app.base, e["id"], {**({} if e.get("name") else {"name": got["name"]}), "about": got["about"], **({} if e.get("fields") else {"fields": got["fields"]})})
 
 
 def get(app, req):
@@ -18,7 +49,7 @@ def get(app, req):
 
 
 def post(app, req):
-    """{add: {what, do, date, time, in_minutes, every, number, weekdays}}, {remove: id}, {switch: {id, on}}, {phone: {id, on}} (its result goes to his phone) or {now: id}."""
+    """{add: {what, do, date, time, in_minutes, every, number, weekdays}}, {remove: id}, {switch: {id, on}}, {edit: {id, ...}}, {join: [ids]}, {again: {id, name}}, {explain: id} or {now: id}."""
     b = req["body"]
     if b.get("daily") is True:                        # the job flow that took the place of the page "What it did"
         timers.add(app.base, {"what": f"Do the job flow \"{flows.ready_made(app.base)}\".", "do": "work", "weekdays": list(timers.DAYS), "time": "21:00"})
@@ -32,11 +63,39 @@ def post(app, req):
         timers.remove(app.base, b["remove"])
     elif isinstance(b.get("switch"), dict):
         timers.change(app.base, b["switch"].get("id"), on=b["switch"].get("on") is True)
-    elif isinstance(b.get("phone"), dict):
-        timers.change(app.base, b["phone"].get("id"), phone=b["phone"].get("on") is True)
+    elif isinstance(b.get("edit"), dict):             # {id, name, about, what, times, fields, phone_when, next_job, next_when}
+        appdb.open_db(app.base)
+        timers.edit(app.base, b["edit"].get("id"), b["edit"])
+    elif isinstance(b.get("join"), list):
+        timers.join(app.base, b["join"])
+    elif isinstance(b.get("again"), dict):            # {id, name}: the same job for something else
+        timers.again(app.base, b["again"].get("id"), str(b["again"].get("name") or ""))
+    elif "explain" in b:
+        _explain(app, b["explain"])
     elif "now" in b:
         timers.change(app.base, b["now"], now_=True)
     return _view(app)
+
+
+def results(app, req):
+    """What the jobs found (core/job_results.py). job: only of one; found=1: only where something was found; count=1: how many are new."""
+    q = req.get("query") or {}
+    if q.get("count"):
+        return {"fresh": job_results.fresh(app.base)}
+    job = int(q["job"]) if str(q.get("job") or "").isdigit() else None
+    rows = job_results.listing(app.base, job, q.get("found") == "1")
+    every = job_results.listing(app.base)
+    return {"rows": rows[:100], "more": max(0, len(rows) - 100), "jobs": list({r["job"]: r["name"] for r in reversed(every)}.items())}
+
+
+def results_post(app, req):
+    """{seen: true} or {forget: [ids]}."""
+    b = req["body"]
+    if b.get("seen") is True:
+        job_results.seen(app.base)
+    elif isinstance(b.get("forget"), list):
+        job_results.forget(app.base, [int(x) for x in b["forget"]])
+    return {"fresh": job_results.fresh(app.base)}
 
 
 def news(app, req):
@@ -56,7 +115,7 @@ def _work(app):
         text, held = "", []
         guard.away(chat)                              # nobody is there: the security bot says yes to nothing
         try:
-            for ev in api_agent.run(app, port, [*before, {"role": "user", "content": message}], None, chat):
+            for ev in api_agent.run(app, port, [*before, {"role": "user", "content": message + may_say.timed(permissions.Access(app, chat))}], None, chat):
                 if ev.get("type") == "approve":           # nobody is there: no yes, no deed
                     held.append(str(ev.get("summary") or ev.get("title") or "something")[:200])
                     approvals.answer(str(ev.get("id")), False)
@@ -90,4 +149,4 @@ def start(app) -> None:
     threading.Thread(target=timers.loop, args=(app, _work(app), _ready(app)), daemon=True).start()
 
 
-ROUTES = {("GET", "/api/timers"): get, ("POST", "/api/timers"): post, ("POST", "/api/timers/news"): news}
+ROUTES = {("GET", "/api/timers"): get, ("POST", "/api/timers"): post, ("POST", "/api/timers/news"): news, ("GET", "/api/results"): results, ("POST", "/api/results"): results_post}

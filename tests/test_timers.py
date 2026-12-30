@@ -104,7 +104,7 @@ class Timers(unittest.TestCase):
             yield {"type": "tool", "name": "read_file"}
             yield {"type": "approve", "id": "7", "summary": "delete a.txt"}
             yield {"type": "content", "text": "Three new things."}
-        app = SimpleNamespace(base=self.base, server=SimpleNamespace(status=lambda: {"port": 1}))
+        app = SimpleNamespace(base=self.base, settings=SimpleNamespace(load=lambda: {}), server=SimpleNamespace(status=lambda: {"port": 1}))
         with mock.patch("web.api_agent.run", run), mock.patch("core.approvals.answer") as answer:
             timers.ring(self.base, {"id": 4, "what": "look for news", "do": "work", "kind": "once", "chat": "c1", "folder": "C:\\p"}, api_timers._work(app))
         answer.assert_called_once_with("7", False)

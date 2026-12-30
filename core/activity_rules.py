@@ -13,13 +13,33 @@ LOOK, KNOW, ROUTINE = 2, 1, 0
 SAY = {"gone_other": "Deleted a file it did not make", "gone_important": "Deleted an important file", "lost": "Can not be put back", "change_out": "Changed a file outside its folders", "change_system": "Changed a file of Windows, a program or the settings of a program",
        "change_important": "Changed an important file", "made_out": "Left a new file outside its folders", "secret": "Read a file with keys or passwords", "send": "Sent something out", "install": "Installed or removed a program", "packages": "Added or removed code libraries",
        "admin": "Admin command", "registry": "Changed the Windows registry", "power": "Shut down, format or partition", "self": "Changed this app's own settings files", "stop": "Stopped a program it did not start", "discard": "Threw work in Git away",
-       "setting": "Changed a setting of this app", "timer": "Set up a timed job", "program": "Used a program with mouse and keyboard", "program_first": "Used this program for the first time", "site_deed": "On a website it did something that counts", "site": "Did something on a website", "site_first": "Worked on this website for the first time",
+       "setting": "Changed a setting of this app", "timer": "Changed your timed jobs", "program": "Used a program with mouse and keyboard", "program_first": "Used this program for the first time", "site_deed": "On a website it did something that counts", "site": "Did something on a website", "site_first": "Worked on this website for the first time",
        "live": "Opened a program or a page", "guard": "The security bot allowed it, you were not asked", "password": "Filled in a password", "refused": "Was not allowed to do this"}
 HARD = {"gone_other", "gone_important", "lost", "change_system", "secret", "send", "install", "admin", "registry", "power", "self", "discard", "password"}
 PLANNED = {"program", "program_first", "site", "site_first", "live"}      # part of the job when his words, his job flow or his timed job name it
+CHOICES = ("always", "unasked", "never")              # his choice for each reason (12-29 20:34: "is that configurable somewhere"): red always, only when he did not ask for it, or never
 QUIET = {"refused", "site", "site_first"}                                  # a reason worth knowing, never more
 SCOPES = ("job", "folder", "program", "site", "all")
 BAD_PLACES = ("userdata", "programs", "windows", "secrets")
+
+
+def usual(code: str) -> str:
+    """timer: every job stands on the page Timed jobs anyway, so it is not red by itself."""
+    return "always" if code in HARD else "never" if code in QUIET or code == "timer" else "unasked"
+
+
+def chosen(base) -> dict[str, str]:
+    """{reason: always, unasked or never}, his choices over the usual ones."""
+    own = store(base).load().get("when")
+    own = own if isinstance(own, dict) else {}
+    return {code: own[code] if own.get(code) in CHOICES else usual(code) for code in SAY}
+
+
+def choose(base, code: str, how: str) -> None:
+    """how "" = as usual again."""
+    if code not in SAY or how and how not in CHOICES:
+        raise ValueError("That can not be chosen.")
+    store(base).change(lambda d: {"when": {**{k: v for k, v in (d.get("when") or {}).items() if k != code}, **({code: how} if how else {})}})
 
 
 def store(base) -> JsonStore:
@@ -75,8 +95,8 @@ def _hits(r: dict, row: dict, reason: dict) -> bool:
     return value == str(row.get("subject") or "").lower()
 
 
-def level(row: dict, own: list[dict], gone_later: set[str]) -> tuple[int, list[dict]]:
-    """(level, the reasons that count). gone_later: files that were made and deleted again in the same job."""
+def level(row: dict, own: list[dict], gone_later: set[str], when: dict | None = None) -> tuple[int, list[dict]]:
+    """(level, the reasons that count). when: what chosen() gives. Asked for = he sat there, or his words, the job flow or the timed job name it. gone_later: files that were made and deleted again in the same job."""
     left, always = [], False
     for reason in row["codes"]:
         hit = [r for r in own if _hits(r, row, reason)]
@@ -91,7 +111,8 @@ def level(row: dict, own: list[dict], gone_later: set[str]) -> tuple[int, list[d
     if made and set(made) <= gone_later and not row["files"].get("changed") and not row["files"].get("gone") and not [r for r in left if r["code"] != "made_out"]:
         return ROUTINE, []                            # a script it made, ran and took away again
     alone = not row["here"]
-    count = [r for r in left if r["code"] not in QUIET and (r["code"] in HARD or alone and not (row["planned"] and r["code"] in PLANNED))]
+    how = lambda code: (when or {}).get(code) or usual(code)      # noqa: E731
+    count = [r for r in left if how(r["code"]) == "always" or how(r["code"]) == "unasked" and alone and not (row["planned"] and (r["code"] in PLANNED or r["code"] in HARD))]
     if count and row["allowed"] != "you":
         return LOOK, left
     return (KNOW if left or row["base"] else ROUTINE), left

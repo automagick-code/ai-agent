@@ -1,9 +1,24 @@
 {
- "version": "0.38.2",
+ "version": "0.39.0",
  "news": [
-  "The menu of the voice button takes your clicks again while it listens: \"Click to let it go\", \"Where my cursor is\" and the others"
+  "Timed jobs: a name, a plain sentence, several times in one job, and \"Join them\".",
+  "Results (Jobs): what all your jobs found, in one place. New ones show above the chat list.",
+  "Jobs have fields you fill in yourself, can be used for something else, and can start another job.",
+  "To my phone: never, only when it found something, or every time. It says what is sent.",
+  "Voice commands: say \"voice commands help\", or \"voice commands help delete\". Also on the page Voice.",
+  "Activity: you choose what is red, line by line.",
+  "The agent's browser tabs are closed when a job is done.",
+  "A chat gets a folder only when there is a file to put in it.",
+  "A link you click opens your browser in front.",
+  "\"What it did\" beside the chat: five short lines at most, not a long text."
  ],
  "past": [
+  {
+   "version": "0.38.2",
+   "news": [
+    "The menu of the voice button takes your clicks again while it listens: \"Click to let it go\", \"Where my cursor is\" and the others"
+   ]
+  },
   {
    "version": "0.38.1",
    "news": [
@@ -329,14 +344,6 @@
     "Videos (Tools): finds copies in folders and subfolders, says what videos are about, sorts them after your yes, cuts short clips with titles and transitions, and makes files for DaVinci Resolve. Off until you switch it on.",
     "Timed jobs can send their result to your phone.",
     "Typing letter by letter: a shortest and a longest pause can be set."
-   ]
-  },
-  {
-   "version": "0.14.0",
-   "news": [
-    "Backup and restore (General): settings, chats and projects apart, into one file. Off until you make one.",
-    "What it did (Jobs): each day at a glance, with \"Sum it up\", and every evening by itself when you switch that on.",
-    "The night's tests were read through: your own words now stand beside every planned step, a single wrong sign in a program is put right, and the planner asks less, so long jobs should go faster."
    ]
   }
  ]

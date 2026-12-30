@@ -21,12 +21,12 @@ def _rows(base, where: str, values: tuple) -> list[dict]:
 
 
 def _judged(base, rows: list[dict]) -> list[dict]:
-    own, gone = activity_rules.rules(base), {}
+    own, gone, when = activity_rules.rules(base), {}, activity_rules.chosen(base)
     for r in rows:
         gone.setdefault(r["run"], []).extend((p, r["id"]) for p in r["files"].get("gone", []))
     for r in rows:
         later = {p for p, id_ in gone[r["run"]] if id_ >= r["id"]}
-        r["level"], left = activity_rules.level(r, own, later)
+        r["level"], left = activity_rules.level(r, own, later, when)
         r["why"] = [{"code": x["code"], "say": activity_rules.SAY[x["code"]] + (f": {x['of']}" if x.get("of") else "") + (f" ({x['n']})" if x.get("n", 0) > 1 else "") + (f", {x['old']} of them old" if x.get("old") and x.get("n", 0) > 1 else ", an old one" if x.get("old") else ""),
                      "folder": str(Path(x["files"][0]).parent) if x.get("files") else ""} for x in left]
         r["not"] = why_not.say(r["said"], [x["code"] for x in r["codes"]]) if not r["ok"] else ""

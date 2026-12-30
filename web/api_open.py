@@ -1,8 +1,11 @@
 """An address he clicks in Symphony's window opens in HIS browser, the one Windows has set as usual (his word 12-28 23:04: it always came up in Edge, because the app's own window is one of Edge)."""
 from __future__ import annotations
 
+import threading
 import urllib.parse
 import webbrowser
+
+from core import link_front
 
 
 def post(app, req):
@@ -11,9 +14,19 @@ def post(app, req):
     part = urllib.parse.urlsplit(url)
     if part.scheme not in ("http", "https") or not part.hostname or len(url) > 4000 or any(ord(c) < 33 for c in url):
         raise ValueError("That is no address of a website.")
+    was = link_front.ready()
     if not webbrowser.open(url):                      # on Windows: the usual browser
         raise ValueError("Windows did not open the browser.")
+    if was:
+        threading.Thread(target=_front, args=was, daemon=True).start()
     return {"ok": True}
+
+
+def _front(*was) -> None:
+    try:
+        link_front.after(*was)
+    except (OSError, ValueError):
+        pass                                          # the page is open, only not in front
 
 
 ROUTES = {("POST", "/api/open"): post}

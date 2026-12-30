@@ -222,7 +222,7 @@ class Talk(OnTelegram):
         for e in timers.due(self.base):
             timers.ring(self.base, e, api_timers._work(app))
         self.assertIn("look at the price", self.came("The price is 5."))
-        self.assertFalse(api_timers.post(app, {"body": {"phone": {"id": 1, "on": False}}})["rows"][0]["phone"])
+        self.assertEqual(api_timers.post(app, {"body": {"edit": {"id": 1, "phone_when": "never"}}})["rows"][0]["phone"], "never")
 
     def test_no_model_is_loaded(self):
         self.begin()

@@ -1,0 +1,68 @@
+// The list on the page "Timed jobs" (core/timers.py, core/job_form.py): one card for each job, one group for each project. In sight: name, a plain sentence, when, what it found last. The long text for the model is folded.
+import { api, h } from "./api.js";
+import { ask, choose, askText } from "./dialog.js";
+
+const open = new Set();                                                    // cards he has unfolded
+const day = (at) => new Date(at * 1000).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const KIND = { remind: "Reminder", day: "The summary of the day", check: "Check without the model", watch: "Watches", work: "The model does it" };
+const button = (text, onclick, more = "") => h("button", { type: "button", class: "btn small " + more, onclick }, text);
+const leaf = (path) => String(path).split(/[\\/]/).filter(Boolean).pop() || "";
+
+/** d: what /api/timers gave; send(body) -> true; course(row): the values of a watch; go(page, job): another page. */
+export function jobsList(d, send, course, go, tell) {
+  const groups = new Map();
+  for (const r of d.rows) { const key = r.project || (r.folder ? leaf(r.folder) : ""); groups.set(key, [...(groups.get(key) || []), r]); }
+  const several = groups.size > 1 || ![...groups.keys()].every((k) => !k);
+  return [...d.twins.map((ids) => twins(d, ids, send)),
+    ...(d.rows.length ? [...groups].map(([name, rows]) => h("div", {}, several ? h("h2", { class: "job-group" }, name ? `Project: ${name}` : "Without a project") : "", h("div", { class: "perm-card" }, rows.map((r) => card(d, r, send, course, go, tell))))) : [h("div", { class: "perm-card" }, h("div", { class: "muted small pad-y" }, "None yet."))])];
+}
+
+function twins(d, ids, send) {
+  const rows = d.rows.filter((r) => ids.includes(r.id));
+  return h("div", { class: "note job-twins" }, h("span", { class: "grow" }, `\u201c${rows[0].name}\u201d stands here ${rows.length} times, for ${rows.flatMap((r) => r.times).sort().join(", ")}. It can be one job with all these times.`), button("Join them", () => send({ join: ids }), "primary"));
+}
+
+const last = (r) => (!r.last ? "Has not run yet." : `${r.last.bad ? "It did not work" : r.last.found === false ? "Nothing found" : r.last.found ? "Found something" : "Done"}: ${r.last.short}`);
+
+function card(d, r, send, course, go, tell) {
+  const edit = (more) => send({ edit: { id: r.id, ...more } }), next = d.rows.find((x) => x.id === r.next_job);
+  const when = `${r.says[0].toUpperCase()}${r.says.slice(1)}. ${r.on ? `Next: ${day(r.next)}.` : "Switched off."}`;
+  return h("details", { class: `job-card${r.on ? "" : " off"}`, open: open.has(r.id), ontoggle: (e) => { if (e.target.open) open.add(r.id); else open.delete(r.id); } },
+    h("summary", {}, h("div", { class: "grow" }, h("b", {}, r.name), h("div", { class: "small" }, r.about || (r.do === "work" ? h("span", { class: "muted" }, "No explanation yet. Open it and press \"Explain it\".") : KIND[r.do])),
+      h("div", { class: "muted small" }, when), r.last || r.do === "work" ? h("div", { class: `small${r.last?.bad ? " warn-text" : ""}` }, h("span", { class: "muted" }, r.last ? `Last time, ${day(r.last.at)}: ` : ""), last(r)) : "", r.do === "watch" ? course(r) : "")),
+    h("div", { class: "job-in" },
+      h("div", { class: "row" }, button("Do it now", () => send({ now: r.id })), button("All its results", () => go("results", r.id)), button(r.on ? "Switch off" : "Switch on", () => send({ switch: { id: r.id, on: !r.on } })),
+        r.do === "work" ? button("Explain it", async (e) => { e.target.disabled = true; e.target.textContent = "The model reads it\u2026"; await send({ explain: r.id }); }) : "",
+        r.do === "work" ? button("Use it for something else", async () => { const name = await askText("A name for the second one, for example: Used monitors"); if (name && await send({ again: { id: r.id, name } })) tell("Made, and switched off. Fill in its fields, then switch it on."); }) : "",
+        button("Delete", async () => await ask(`Delete the job "${r.name}"?`, "Delete") && send({ remove: r.id }))),
+      r.do === "work" ? fields(r, edit) : "", r.daily ? times(r, edit) : "", r.do === "work" ? phone(d, r, edit) : "",
+      r.do === "work" ? line("Then start another job", "It gets what this one found.", h("select", { "aria-label": "The job after it", onchange: (e) => edit({ next_job: e.target.value ? Number(e.target.value) : "", next_when: r.next_when }) }, [["", "None"], ...d.rows.filter((x) => x.id !== r.id && x.do === "work").map((x) => [x.id, x.name])].map(([v, t]) => h("option", { value: v, selected: v === (r.next_job || "") }, t))),
+        next ? h("select", { "aria-label": "When", onchange: (e) => edit({ next_job: r.next_job, next_when: e.target.value }) }, [["always", "every time"], ["found", "only when it found something"]].map(([v, t]) => h("option", { value: v, selected: v === r.next_when }, t))) : "") : "",
+      name(r, edit), text(r, edit)));
+}
+
+const line = (title, help, ...control) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, title, help ? h("div", { class: "muted small" }, help) : ""), h("span", { class: "answer-wrap" }, control));
+
+/** What he can change without the model, to use the job for something else. */
+function fields(r, edit) {
+  const rows = r.fields.map((f) => ({ ...f })), save = () => edit({ fields: rows });
+  return h("div", { class: "job-fields" }, h("b", { class: "small" }, "What it works with"), h("div", { class: "muted small" }, rows.length ? "Change it here. It counts from the next run, and before what the job's own text says." : "Nothing to fill in yet. \"Explain it\" suggests fields, or add one."),
+    rows.map((f, i) => h("div", { class: "row" }, h("span", { class: "job-field" }, f.name), h("input", { class: "grow", value: f.value, "aria-label": f.name, placeholder: "as the job says", onchange: (e) => { f.value = e.target.value; save(); } }), h("button", { type: "button", class: "link", "aria-label": `Take ${f.name} away`, onclick: () => { rows.splice(i, 1); save(); } }, "\u00d7"))),
+    h("button", { type: "button", class: "link small", onclick: async () => { const n = await askText("What can be filled in? For example: Highest price"); if (n) { rows.push({ name: n, value: "" }); save(); } } }, "Add a field"));
+}
+
+const times = (r, edit) => { const box = h("input", { value: r.times.join(", "), "aria-label": "Times", placeholder: "07:00, 13:00, 20:00", onchange: () => edit({ times: box.value }) }); return line("Times of the day", "Several with a comma between them.", box); };
+
+function phone(d, r, edit) {
+  const pick = h("select", { "aria-label": "To my phone", onchange: (e) => edit({ phone_when: e.target.value }) }, d.phones.map(([v, t]) => h("option", { value: v, selected: v === r.phone }, t)));
+  const what = { never: "The app sends nothing. The result stands on the page Results and in the chat it was set up in.", found: "You get one short message with what it found: name, price, address, and why. Nothing found: no message.", always: "You get a short message after every run, also when nothing was found." }[r.phone];
+  return h("div", {}, line("To my phone", what + (d.phone ? "" : " No phone is connected now: Security, Trusted connections."), pick),
+    r.asks_phone ? h("div", { class: "note job-twins" }, h("span", { class: "grow" }, "The job's own text also tells the model to write to your phone, and the model decides when. Shall the app do it instead, only when something was found?"), button("Yes, let the app do it", () => edit({ phone_when: "found" }), "primary")) : "");
+}
+
+const name = (r, edit) => line("Name", "", h("input", { value: r.named ? r.name : "", placeholder: r.name, "aria-label": "Name", onchange: (e) => edit({ name: e.target.value }) }));
+
+function text(r, edit) {
+  const box = h("textarea", { rows: 8, class: "note-box", "aria-label": "The text for the model" }, r.what);
+  return h("details", { class: "small" }, h("summary", {}, "The text for the model"), box, r.command ? h("div", { class: "muted" }, `Command: ${r.command}`) : "", r.folder ? h("div", { class: "muted" }, `In ${r.folder}${r.place ? `, its files in ${r.place}` : ""}`) : "", button("Save the text", () => edit({ what: box.value })));
+}

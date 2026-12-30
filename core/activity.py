@@ -111,6 +111,9 @@ class Log:
     def _before(self, name: str, args: dict) -> None:
         """What has to be known before the files are gone."""
         access, now = self.r.access, self.now
+        if name == "timer" and args.get("id"):        # after "remove" nobody knows its name any more
+            from . import job_form, timers
+            now["job"] = next((job_form.name(e) for e in timers.rows(access.base) if str(e["id"]) == str(args["id"])), "")
         now["mine"], now["heart"] = set(mine.load(access.base)), dict(access.important())
         now["parts"] = (self.r.changes.id, len(self.r.changes.files))
         if name in ("delete", "write_file", "edit_file", "read_file") and args.get("path"):
@@ -171,7 +174,7 @@ class Log:
             tags.add("system")
         steps = did.take(access)
         urls, led = [x["url"] for x in steps if x.get("url")], ""
-        plain = "; ".join(x["text"] for x in steps) or did.words(access, name, args)
+        plain = "; ".join(x["text"] for x in steps) or (self._timer(op, args, now) if name == "timer" else "") or did.words(access, name, args)
         if name in ("computer", "browser"):
             subject, led = self._subject(name, args), ""
             with contextlib.suppress(ValueError):     # the button led to another website: it was pressed on the one before
@@ -206,7 +209,7 @@ class Log:
             id_ = con.execute("INSERT INTO acts (run, chat, at, tool, what, subject, tags, codes, files, base, ok, here, planned, allowed, more, undo, said, began, waited) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                               (self.run, access.chat_id, time.time(), name, what, subject, json.dumps(sorted(tags | {k for k in ("made", "changed", "gone") if now[k]})), json.dumps(codes), json.dumps(files), base, ok, row["here"], planned, allowed,
                                now["more"], undo, clean(access.base, said)[:400], now["began"], now["waited"])).lastrowid      # said with ok: it did not do it, but that is no fault (nothing found, held back by his switches)
-        now_level, left = activity_rules.level(row, activity_rules.rules(access.base), set())
+        now_level, left = activity_rules.level(row, activity_rules.rules(access.base), set(), activity_rules.chosen(access.base))
         if now_level == activity_rules.LOOK:
             self.flag = {"act": id_, "why": [*(self.flag or {}).get("why", []), *(activity_rules.SAY[r["code"]] for r in left)]}
 
@@ -249,6 +252,19 @@ class Log:
     def _first(self, name: str, subject: str) -> bool:
         with db(self.r.access.base) as con:
             return not con.execute("SELECT 1 FROM acts WHERE tool=? AND subject=? LIMIT 1", (name, subject)).fetchone()
+
+    @staticmethod
+    def _timer(op: str, args: dict, now: dict) -> str:
+        """"added the job "Hardware Deal Tracker", every day at 07:00 and 13:00"; it had said "add" and the first line of a long text (his picture, 12-29 21:03)."""
+        from . import job_form, timers
+        job = now.get("job") or ""
+        if op == "add":
+            try:
+                e = timers.form(args)
+                return f"added the job \u201c{job_form.name(e)}\u201d, {timers.says(e)}" + (f": {e['about']}" if e.get("about") else "")
+            except (ValueError, KeyError):
+                return "tried to add a job"
+        return {"remove": f"deleted the job \u201c{job}\u201d", "change": f"changed the job \u201c{job}\u201d"}.get(op, "") if job else ""
 
     def _flow(self) -> bool:
         """His message, or the timed job, names a job flow: then what stands in it is known to him."""

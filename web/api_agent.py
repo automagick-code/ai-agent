@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, browse, cards, chat, chat_folder, checks, contacts, context_budget, diary_model, flows, guard, hands, his_facts, home, lastsent, learn_program, lessons, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack, stack_chat, steer, switcher, tool_words,
+from core import (agent_loop, agent_tools, appdb, approvals, asked, browse, cards, chat, chat_folder, checks, contacts, context_budget, diary_model, flows, guard, hands, his_facts, home, lastsent, learn_program, lessons, may_say, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack, stack_chat, steer, switcher, tool_words,
                   thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun
@@ -47,6 +47,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         ready = "" if kind == "keep out" else (yield from planner.begin_with(app, port, access, chat_id, job, kind == "collect"))
         if agent_tools.specs(access.modes, access.opt):
             chat_folder.begin(app.base, access, chat_id, job, first=len(messages) == 1)
+            chat_folder.ready(app.base, chat_id)
         place = planner.root_of(app.base, chat_id, access)
         ready = yield from outside_plan.advise(app, port, access, chat_id, job, ready, place)
         done = planner.keep(app.base, place, access.trial, job)
@@ -79,7 +80,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     projects.adopt(*access.roots, access.project)
     project = projects.OfChat(app.base, chat_id, access)
     project.heard(job)
-    system = f"{roles.render(app, access=access, project=project.number())}\n{notes.block(app.base, project.number())}{sheet.note(app.base, project.number())}{chat_folder.note(app.base, chat_id)}{project_jobs.note(app.base, project.id, chat_id)}{roadmap.told(app.base, project.id)}{project_shelf.note(project.id)}{project_also.note(app.base, chat_id)}{learn_program.note(app.base, access.trial)}".strip()
+    system = f"{roles.render(app, access=access, project=project.number())}\n{notes.block(app.base, project.number())}{sheet.note(app.base, project.number())}{chat_folder.note(app.base, chat_id)}{'' if chat_id.startswith(timers.MARK) else may_say.chat(access)}{project_jobs.note(app.base, project.id, chat_id)}{roadmap.told(app.base, project.id)}{project_shelf.note(project.id)}{project_also.note(app.base, chat_id)}{learn_program.note(app.base, access.trial)}".strip()
     if not specs:
         messages = ([{"role": "system", "content": system}] if system else []) + messages
         return runlog.record(app.base, messages, _plain(app, port, messages, max_tokens, ctx), access.trial)
@@ -162,8 +163,11 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
             approvals._story.pop(chat_id, None)
             if inside:
                 inside.back()
-            if browse._key(access) in browse._tabs and (access.trial or access.opt("browser.tabs") == "close" or browse.private_open(access) or browse.cleans(access)) and not stack.asks_him(said):      # he may still need the page when he is asked something
+            if browse._key(access) in browse._tabs and (access.trial or access.opt("browser.tabs") == "close" or browse.private_open(access) or browse.cleans(access)) and (chat_id.startswith(timers.MARK) or not stack.asks_him(said)):      # he may still need the page when he is asked something
                 browse.done(access)
+            if access.opt("browser.tabs") == "close" and not access.trial:
+                browse.tidy(access)                   # what was left over: tabs a website opened, tabs of a job that was cut off
+            chat_folder.sweep(app.base, chat_id)
             steer.close(chat_id, inbox)
             fit.close()
             desk.log.end()

@@ -1,10 +1,11 @@
 // One button for the voice beside the message box (his word 12-27 21:22: five buttons took up half of the row and pushed the model name to the left).
 // The button is the way he used last: headphones (talk without the mouse) or microphone (click, speak, click). Resting on it, or a right click, shows the rest: the other way, and where his words go.
 import { h, $ } from "./api.js";
+import * as commands from "./voice_help.js";
 
 const svg = (inner) => { const s = document.createElement("span"); s.className = "au-icon"; s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`; return s; };
 const ICON = { talk: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
-  agent: '<path d="M4 5h16v11H9l-5 4z"/>', cursor: '<path d="M9 4h6M9 20h6M12 4v16"/>', pin: '<path d="M9 3h6l-1 7 4 4H6l4-4zM12 14v7"/>' };
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 .9-1 1.7M12 17v.01"/>', agent: '<path d="M4 5h16v11H9l-5 4z"/>', cursor: '<path d="M9 4h6M9 20h6M12 4v16"/>', pin: '<path d="M9 3h6l-1 7 4 4H6l4-4zM12 14v7"/>' };
 let shown = "";                                        // what the menu shows now: drawn anew only when that changes
 let way = "talk", now = { state: "off", place: "agent", pinned: "" }, does = null, timer = null, menu = null;
 try { way = localStorage.getItem("audioWay") === "mic" ? "mic" : "talk"; } catch { /* usual */ }
@@ -58,5 +59,6 @@ function draw() {
       line("agent", "To the agent", "", now.place === "agent", () => does.place("agent")),
       line("cursor", "Where my cursor is", "", now.place === "cursor" && !now.pinned, () => { if (now.pinned) does.pin(false); does.place("cursor"); }),
       line("pin", now.pinned ? `Always to ${now.pinned}` : "Always to the last window", now.pinned ? "Click to let it go" : "While you click elsewhere", Boolean(now.pinned), () => does.pin(!now.pinned)),
-      now.before && !now.pinned ? line("pin", `Again to ${now.before}`, "The window from before", false, () => does.pin(true, true)) : ""] : []));
+      now.before && !now.pinned ? line("pin", `Again to ${now.before}`, "The window from before", false, () => does.pin(true, true)) : ""] : []),
+    line("help", "Voice commands", "Everything you can say", false, () => commands.show("")));
 }

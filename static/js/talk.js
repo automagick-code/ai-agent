@@ -9,6 +9,7 @@ import * as teach from "./teach.js";
 import { leftOut } from "./left_out.js";
 import * as audio from "./audio_menu.js";
 import * as dictated from "./dictated.js";
+import * as commands from "./voice_help.js";
 
 let end = null, state = "off", queue = [], working = false, waiting = 0, pinned = "", before = "", last = "", host = null, wake = "hey agent", idle = 0, beat = null, talks = false, told = 0, set = { turn: 0, far: 2, awake: 10 };
 let place = "agent", pause = 1.1, beats = 0, conversation = "";
@@ -195,6 +196,8 @@ export async function use(r, asleep, during, before) {
   if (to) { setPlace(to); if (!on()) return void start(); if (r.do === to || !r.box.trim()) return; }
   const step = { slower: ["rate", -.2], faster: ["rate", .2], louder: ["volume", .2], softer: ["volume", -.2] }[r.do];
   if (step) { aloud.change({ [step[0]]: aloud.settings()[step[0]] + step[1] }); return void aloud.read("Like this?"); }
+  if (r.do === "help") return void commands.show(r.name || "");
+  if (r.do === "nohelp") return void commands.hide();
   if (r.do === "teach" || r.do === "taught") return void teach.said(r.do, r.name, host.tell);
   if (r.do === "send") { if (host.box().trim()) { last = ""; host.send(); } }
   else if (r.do === "sleep") { aloud.stop(); if (on()) { go("asleep"); tone(false); } }

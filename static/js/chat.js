@@ -14,6 +14,7 @@ import * as dictated from "./dictated.js";
 import { answered, on as talks } from "./talk.js";
 import { leaves } from "./chat_delete.js";
 import * as waiting from "./waiting.js";
+import * as results from "./results.js";
 import * as activity from "./activity.js";
 import { chatSearch } from "./chat_search.js";
 
@@ -89,6 +90,7 @@ export async function init(showView) {
   initPicker(showView);
   waiting.start({ title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, goOn, answered: asked, rules: () => showView("tools", "rules"),
     say: (id, text) => { goTo(id); if (!ready || runs.has(id)) { $("input").value = text; fitInput(); $("input").focus(); } else send(chats.find((c) => c.id === id), text); } });
+  results.start({ title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, page: () => showView("tools", "results") });
   activity.start({ chat: () => activeId, title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, page: () => showView("tools", "activity") });
   renderList();
   renderMessages();

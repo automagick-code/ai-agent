@@ -10,6 +10,11 @@ export async function leaves(id, title, stop) {
   try { d = await api("/api/chat-folder?chat=" + encodeURIComponent(id)); } catch (e) { return ask(`Delete this chat? The app could not look for its folder (${e.message}), so a folder of it would stay.`); }
   if (!d.own && !d.project) return true;               // nothing hangs on it: as always
   const p = d.project;
+  if (!p && d.goes === "all" && !d.files) {           // nothing was made in it: nothing to ask (his word 12-29 20:17)
+    stop();
+    await api("/api/chat-folder", { chat: id, leave: { goes: d.goes, files: d.files }, keep: false });
+    return true;
+  }
   return new Promise((done) => {
     const line = h("div", { class: "warn small", role: "status" }), box = h("dialog", { class: "dialog", "aria-label": "Delete chat" });
     const end = (yes) => { box.close(); box.remove(); done(yes); };

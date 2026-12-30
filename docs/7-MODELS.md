@@ -108,3 +108,6 @@ NOT tried: the real Hugging Face (all pages in the tests are pretended, also the
 Speed test, rules 2 (`speed/session.RULES`): begins from there, `apply.use` leaves the reading settings alone (it had wiped them), nothing that takes over 2 GB more main memory is kept, no "whole model in memory" any more. Older results: state "old". `models.floor` (20 tokens per second): the verdict for models that spill over. Reckoned for his RTX 3060: 20 tokens per second leave room for about half a GB outside the card with a dense model of 10 GB; not measured.
 Why experts all in main memory: his five tests of 12-21 to 12-25 with Ornith: placed by hand 4% at best, all in memory with a cache 25% more writing, 19% less reading.
 Memory before speed (0.38.1): 0.7 to 2 GB more is kept only when at least 15% faster. Slow dense models: `race.slow` is on now, planning tests only; `race_run.judge` keeps one that is 10 points better (`race.worth`) and writes at least 2 tokens per second (`models.floor_plan`).
+
+## What fills the main memory (12-29 21:31, his question)
+`{"do": "memory"}` in the bench inbox writes logs/memory.json (`core/ram_use.py`): for the model's program what is its own and what Windows only keeps because it was read from the file (mmap). It only looks.

@@ -8,7 +8,7 @@ import os
 import threading
 import time
 
-from core import dictate, dictate_pin, doubts, ear_model, live_text, manner, my_voice, options, said_aloud, said_orders, shared_model, talking, teach, voice, voice_joins, voice_stay
+from core import dictate, dictate_pin, doubts, ear_model, live_text, manner, my_voice, options, said_aloud, said_help, said_orders, shared_model, talking, teach, voice, voice_joins, voice_stay
 from . import voice_again
 
 _state = {"running": False, "text": "", "error": "", "stop": False}
@@ -152,9 +152,12 @@ def at_cursor(app, opt, raw: str, names: str, box: str, ago: float, asleep: bool
         if waits and (better := voice_again.final(app, opt, "cursor", names)):
             got = {**got, **better}
     out = {**got, "box": box, "last": "", "asis": "", "doubts": []}
-    if was != base and got["do"] in ("cursor", "agent", "pin", "unpin", "mic", "sleep", "quiet", "taught"):
+    if was != base and got["do"] in ("cursor", "agent", "pin", "unpin", "mic", "sleep", "quiet", "taught", "help", "nohelp"):
         dictate.put(dictate.desk(), was, base, "", "", 0, manner.put_way(app.base, dictate.desk(), opt), str(opt("voice.line")))
-    if got["do"] in ("asleep", "sleep", "quiet", "taught"):
+    if got["do"] in ("asleep", "sleep", "quiet", "taught", "nohelp"):
+        return {**out, "raw": raw}
+    if got["do"] == "help":
+        _front()
         return {**out, "raw": raw}
     if got["do"] in ("cursor", "agent", "pin", "unpin", "mic"):
         return {**out, "do": "", "place": got["do"]}
@@ -164,6 +167,21 @@ def at_cursor(app, opt, raw: str, names: str, box: str, ago: float, asleep: bool
     wrong = dictate.put(dictate.desk(), was, got["box"], got["last"], key, ago, manner.put_way(app.base, dictate.desk(), opt), str(opt("voice.line")))
     voice_again.stands(wrong or key)
     return {**out, "do": "", "said": wrong or got["said"] or voice_again.named(got.get("doubts") or []) or "Typed", "missed": bool(wrong), "pin": dictate_pin.name(), "slow": voice.last["way"]}
+
+
+def _front() -> None:
+    """He asked for the list while another program is in front: Symphony's window comes forward, else he would not see it."""
+    try:
+        d = dictate.desk()
+        if (mine := next((w["id"] for w in d.windows() if w["title"].startswith("Symphony")), 0)):
+            d.focus(mine)
+    except (ValueError, OSError, AttributeError):
+        pass
+
+
+def commands(app, req):
+    """All spoken orders, or those about one word (core/said_help.py)."""
+    return {**said_help.listing(str((req.get("query") or {}).get("of") or "")), "wake": str(options.Options(app.settings.load())("voice.wake") or "hey agent")}
 
 
 def pinned(app, req):
@@ -228,4 +246,4 @@ def drop(app, req):
     return status(app, req)
 
 
-ROUTES = {("POST", "/api/voice/drop"): drop, ("GET", "/api/voice"): status, ("POST", "/api/voice/get"): get, ("POST", "/api/voice"): hear, ("POST", "/api/voice/cursor"): watching, ("POST", "/api/voice/pin"): pinned, ("GET", "/api/voice/pin"): pin_again, ("GET", "/api/voice/vad"): hears}
+ROUTES = {("GET", "/api/voice/commands"): commands, ("POST", "/api/voice/drop"): drop, ("GET", "/api/voice"): status, ("POST", "/api/voice/get"): get, ("POST", "/api/voice"): hear, ("POST", "/api/voice/cursor"): watching, ("POST", "/api/voice/pin"): pinned, ("GET", "/api/voice/pin"): pin_again, ("GET", "/api/voice/vad"): hears}

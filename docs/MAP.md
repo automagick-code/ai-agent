@@ -7,6 +7,7 @@ The work itself: nothing here knows about the page.
 - `core/act_rules.py` EVERY PERMISSION OPENS (his word 12-27 11:52:
 - `core/activity.py` THE LOG OF WHAT THE AGENT DOES ON THIS PC (his wish, 12-27 16:46):
 - `core/activity_rules.py` WHAT IS WORTH A LOOK (his wish, 12-27 16:46 and 16:57):
+- `core/activity_short.py` The box beside the chat (his word 12-29 21:32:
 - `core/activity_view.py` The page Activity:
 - `core/agent_loop.py` Talks to llama-server with tools:
 - `core/agent_tools.py` The agent's tools:
@@ -33,7 +34,7 @@ The work itself: nothing here knows about the page.
 - `core/change_where.py` FIND + COMPARE + EDIT IN ONE REQUEST (his word, 12-24):
 - `core/chat.py` Chat with the running llama-server (OpenAI-style streaming endpoint).
 - `core/chat_desk.py` The commands of the chat with tools go over the command desk (core/desk_run.py):
-- `core/chat_folder.py` A FOLDER FOR EVERY CHAT (his wish, 12-26; a switch, off at first):
+- `core/chat_folder.py` A FOLDER FOR A CHAT (his wish, 12-26; a switch, off at first; 12-29 20:17:
 - `core/chatstore.py` Save and load chats from a JSON file on disk.
 - `core/checks.py` Looks after the model's changes:
 - `core/click_rules.py` What does this button do?
@@ -118,7 +119,9 @@ The work itself: nothing here knows about the page.
 - `core/hubview.py` The page shown in the Model hub:
 - `core/important.py` Important files:
 - `core/in_circles.py` The model goes round in circles in its own thinking:
+- `core/job_form.py` WHAT A TIMED JOB LOOKS LIKE TO HIM (his words 12-29, 20:17 to 21:03):
 - `core/job_pages.py` Web pages the job made itself, in a tab of his browser that does not come to the front:
+- `core/job_results.py` THE PAGE "RESULTS" (his word 12-29 20:34:
 - `core/jobkill.py` Windows:
 - `core/keep_way.py` KEEP THIS AS THE WAY TO DO IT (plan of 12-28, "D.
 - `core/kinds.py` What does a terminal command do?
@@ -130,12 +133,14 @@ The work itself: nothing here knows about the page.
 - `core/learn_program.py` LEARN A PROGRAM (his go, 12-25 21:54):
 - `core/leave_check.py` WHAT HE DOES NOT WANT TO BE SENT, in his own loose words (his wish, 12-26 20:23):
 - `core/lessons.py` LESSONS (his letter H, built 12-26 after everything else):
+- `core/link_front.py` A link he clicked opens in his browser, and the browser comes to the front (his word 12-29 21:30:
 - `core/live.py` Anything slow runs on the side, so the screen always shows what is happening.
 - `core/live_text.py` Words while he still talks (his wish 12-27 21:12):
 - `core/llama_builds.py` llama.cpp from inside the app:
 - `core/llama_keep.py` Which versions of llama.cpp stay on this PC (his note 12-27 16:14:
 - `core/logins.py` Passwords for websites and programs, kept by the app and locked by Windows (config/logins.json).
 - `core/manner.py` HOW IT USES MOUSE AND KEYBOARD, FOR EACH PLACE (his wish 12-27 23:46:
+- `core/may_say.py` THE MODEL KNOWS BEFOREHAND WHAT IT MAY NOT DO (his word 12-29 21:03:
 - `core/mcp/client.py` One conversation with one MCP server:
 - `core/mcp/config.py` config/mcp.json, in the shape every project's README uses:
 - `core/mcp/deck.py` Every tool of an MCP server is one of the app's own cards (kind "mcp"), and a server is a pack of them.
@@ -208,6 +213,7 @@ The work itself: nothing here knows about the page.
 - `core/race_chance.py` WHO IS TRIED NEXT in the model race:
 - `core/race_marks.py` BENCHMARK NUMBERS a maker gives on a model's page:
 - `core/race_pick.py` Which new models are worth a try on THIS PC, and in which size (model race, his wish 12-27 23:14 and 23:17).
+- `core/ram_use.py` What fills the main memory (his question 12-29 21:31:
 - `core/reach/arrived.py` What came with a message:
 - `core/reach/desk.py` Switches the ways on and off, and sends what waits in the outbox.
 - `core/reach/kept.py` What is kept for the ways to his phone.
@@ -253,6 +259,7 @@ The work itself: nothing here knows about the page.
 - `core/runner.py` Runs the agent's tool calls for one reply:
 - `core/runtests.py` Runs a project's tests in its own Python and writes the result as JSON.
 - `core/said_aloud.py` What he dictated, made into writing by plain code, no model:
+- `core/said_help.py` WHAT CAN BE SAID (his wish 12-29 21:12:
 - `core/said_orders.py` What he says TO the box instead of into it:
 - `core/same_text.py` Is this the text the worker means?
 - `core/save_bubble.py` After the app has made a new password and the account was made, his browser asks in a small window of its own whether to keep it.
@@ -448,6 +455,7 @@ The page.
 - `static/js/act_line.js` One line of the log Activity:
 - `static/js/act_row.js` Permissions, one row of "One by one", opened:
 - `static/js/activity.js` "Activity":
+- `static/js/activity_red.js` Page Activity, "What is red":
 - `static/js/aloud.js` Reads answers aloud on this PC:
 - `static/js/api.js` Shared helpers:
 - `static/js/api_page.js` The model server:
@@ -480,6 +488,7 @@ The page.
 - `static/js/hub_detail.js` Model Hub right side:
 - `static/js/hub_list.js` Model Hub left column:
 - `static/js/hub_view.js` Model Hub:
+- `static/js/jobs_list.js` The list on the page "Timed jobs" (core/timers.py, core/job_form.py):
 - `static/js/keys.js` Page Security, "Connections":
 - `static/js/left_out.js` Under the message box:
 - `static/js/lessons.js` Page "Lessons" (core/lessons.py):
@@ -527,6 +536,7 @@ The page.
 - `static/js/readme.js` The description of a model (README.md on Hugging Face) as a clean page of the app's own:
 - `static/js/reply.js` One message on the chat page.
 - `static/js/restart.js` Restarting on purpose:
+- `static/js/results.js` Page Jobs, "Results":
 - `static/js/roadmap.js` The roadmap of the project, over the plan:
 - `static/js/roadmap_card.js` The window of one item of the roadmap:
 - `static/js/roadmaps.js` Page Jobs, "Planning":
@@ -563,6 +573,7 @@ The page.
 - `static/js/videos.js` The page of the tool "video" (core/video):
 - `static/js/videos_lists.js` Page "Videos":
 - `static/js/voice.js` The microphone beside the message box:
+- `static/js/voice_help.js` Everything he can say (core/said_help.py):
 - `static/js/voice_race.js` Page Voice, "Which one is best for my voice?":
 - `static/js/voices.js` Page Voice:
 - `static/js/waiting.js` "Waiting for you (3)" on top of the chat list:

@@ -1,4 +1,4 @@
-"""A FOLDER FOR EVERY CHAT (his wish, 12-26; a switch, off at first): a new chat gets a project of its own, named like the chat. What he asked for lies in it, what the model makes only for itself lies in _helpers.
+"""A FOLDER FOR A CHAT (his wish, 12-26; a switch, off at first; 12-29 20:17: only where there is something to put in it: an empty one goes at the end of each reply and is there again when the next one begins): a new chat gets a project of its own, named like the chat. What he asked for lies in it, what the model makes only for itself lies in _helpers.
 He deletes the chat: its folder goes along to the app's trash, unless he saved the project. What may go is looked at in look(), and only there; not sure = it stays.
 Kept in chat_folders.json: chat -> {project, folder, saved}. Only a folder that stands there, made by the app for this one chat, can ever go."""
 from __future__ import annotations
@@ -55,6 +55,25 @@ def begin(base, access, chat: str, job: str, first: bool) -> None:
     id_ = projects.find_or_make(f"{title}{more}", str(folder))
     _put(base, chat, {"project": id_, "folder": str(folder), "saved": False})
     projects.OfChat(base, chat, None)._keep(id_)
+
+
+def ready(base, chat: str) -> None:
+    """A reply begins: its folder is there, so that everything finds its place."""
+    row = of(base, chat)
+    if row and not Path(row["folder"]).exists():
+        (Path(row["folder"]) / HELPERS).mkdir(parents=True)
+
+
+def sweep(base, chat: str) -> None:
+    """A reply has ended: a folder with nothing in it goes. rmdir only takes empty ones, so nothing can be lost."""
+    row = of(base, chat)
+    if row:
+        for folder in (Path(row["folder"]) / HELPERS, Path(row["folder"])):
+            try:
+                if not link(folder):
+                    folder.rmdir()
+            except OSError:                           # something lies in it, or it is not there
+                pass
 
 
 def note(base, chat: str) -> str:

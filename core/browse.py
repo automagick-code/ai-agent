@@ -127,6 +127,16 @@ def done(access) -> None:
             pass
 
 
+def tidy(access) -> None:
+    """All tabs the app ever opened and that no chat uses now (core knows the living ones, the extension keeps the list). An older extension does not know this order: then nothing happens."""
+    keep = [t.id for (base, _chat), t in list(_tabs.items()) if t.id]
+    try:
+        if bridge.there():
+            bridge.call("tidy", 10, keep=keep)
+    except (bridge.Gone, ValueError, OSError):
+        pass
+
+
 def clean(access, work, args: dict):
     try:
         return work(access, args)

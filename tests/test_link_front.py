@@ -1,0 +1,59 @@
+"""His click on a link brings the browser to the front (core/link_front.py), and what fills the memory (core/ram_use.py)."""
+import unittest
+
+from core import link_front, ram_use
+
+
+class Desk:
+    """A pretend Windows: Symphony (Edge) in front, two windows of Brave behind it."""
+    def __init__(self):
+        self.front, self.asked = 1, []
+        self.w = {1: ("Symphony", "msedge.exe"), 2: ("Agent page", "brave.exe"), 3: ("News", "brave.exe"), 4: ("Letter", "word.exe")}
+
+    def windows(self): return [{"id": i, "title": t} for i, (t, _p) in self.w.items()]
+    def program(self, i): return "C:\\Programs\\" + self.w[i][1]
+    def active(self): return self.front
+    def focus(self, i): self.asked.append(i); self.front = i; return True
+
+
+class Front(unittest.TestCase):
+    def go(self, change, program="brave.exe"):
+        d, n = Desk(), [0]
+        before = link_front.its(d, program)
+
+        def sleep(_s):
+            n[0] += 1
+            if n[0] == 3:
+                change(d)
+        return link_front.after(d, program, before, 1, sleep=sleep), d
+
+    def test_the_window_with_the_new_page_comes(self):
+        ok, d = self.go(lambda d: d.w.update({3: ("Ebay", "brave.exe")}))
+        self.assertEqual((ok, d.asked), (True, [3]))      # not the window of the agent, which stands before it
+
+    def test_a_new_window(self):
+        self.assertEqual(self.go(lambda d: d.w.update({9: ("Ebay", "brave.exe")}))[1].asked, [9])
+
+    def test_nothing_to_see_then_the_front_one(self):
+        self.assertEqual(self.go(lambda d: None)[1].asked, [2])
+
+    def test_he_went_elsewhere(self):
+        ok, d = self.go(lambda d: setattr(d, "front", 4))
+        self.assertEqual((ok, d.asked), (False, []))
+
+    def test_edge_is_his_browser(self):
+        d = Desk()
+        self.assertEqual(link_front.its(d, "msedge.exe"), [])      # never Symphony's own window
+
+    def test_the_command_in_windows(self):
+        self.assertEqual(link_front.exe('"C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe" --single-argument %1'), "brave.exe")
+        self.assertEqual(link_front.exe(""), "")
+
+    def test_memory_of_the_model(self):
+        gb = 2**30
+        got = ram_use.look([{"name": "llama-server.exe", "working": 22 * gb, "own": 3 * gb, "asked": 5 * gb}, {"name": "brave.exe", "working": 2 * gb, "own": gb, "asked": gb}])
+        self.assertEqual((got["model"], got["others"]), ([{"working": 22.0, "own": 3.0, "file": 19.0, "asked": 5.0}], 1.0))
+
+
+if __name__ == "__main__":
+    unittest.main()

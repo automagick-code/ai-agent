@@ -112,15 +112,19 @@ function draw() {
 }
 
 // ---------- beside the chat ----------
-/** The diary of this chat, short, the newest first. chat: its number. given: { all() = shows the page, changed() } */
+/** What it did in this chat, in a few lines that never get more (core/activity_short.py). chat: its number. given: { all() = shows the page, changed(), send() } */
 export async function beside(side, chat, given) {
-  let list = [];
-  try { list = chat ? (await api("/api/diary?" + new URLSearchParams({ chat, days: 7, most: 6 }))).sessions : []; } catch { return; }
-  const now = JSON.stringify([chat, list, open.has("beside")]);
+  let d = null;
+  try { d = chat ? await api("/api/activity?" + new URLSearchParams({ short: chat })) : null; } catch { return; }
+  const now = JSON.stringify([chat, d]);
   if (now === drawn) return;
   drawn = now;
-  const red = list.reduce((n, s) => n + s.look, 0), top = side.querySelector(".act-rows")?.scrollTop || 0;
-  side.replaceChildren(list.length ? h("details", { class: "act-side", open: red > 0 || open.has("beside"), ontoggle: (e) => { if (e.target.open) open.add("beside"); else open.delete("beside"); } }, h("summary", {}, h("i", { class: `act-dot l${red ? 2 : 1}` }), `What it did${red ? `: ${red} to look at` : ""}`),
-    h("div", { class: "act-rows" }, list.map((s) => session(s, { short: true, tick: (x) => tick(x, given.changed), again: () => { drawn = ""; beside(side, chat, given); }, send: given.send }))), h("div", { class: "row" }, h("button", { type: "button", class: "link small", onclick: given.all }, "See everything"))) : "");
-  const box = side.querySelector(".act-rows"); if (box) box.scrollTop = top;
+  if (!d?.steps) return side.replaceChildren();
+  const red = d.look.reduce((n, x) => n + x.n, 0), show = (x) => dispatchEvent(new CustomEvent("agent-open", { detail: x.ids[0] }));
+  side.replaceChildren(h("details", { class: "act-side", open: !open.has("beside-shut"), ontoggle: (e) => { if (e.target.open) open.delete("beside-shut"); else open.add("beside-shut"); } },
+    h("summary", {}, h("i", { class: `act-dot l${red ? 2 : 1}` }), `What it did${red ? `: ${red} to look at` : ""}`),
+    d.look.slice(0, 3).map((x) => h("div", { class: "row act-look" }, h("button", { type: "button", class: "link small act-why", title: "See the newest of them", onclick: () => show(x) }, `${x.say}${x.n > 1 ? ` (${x.n})` : ""}`), h("button", { type: "button", class: "act-ok", title: "OK, seen", "aria-label": `OK, seen: ${x.say}`, onclick: () => given.send({ seen: x.ids }) }, "\u2713"))),
+    d.look.length > 3 ? h("div", { class: "muted small" }, `And ${d.look.length - 3} more kinds.`) : "",
+    h("table", { class: "act-sums" }, h("tbody", {}, d.lines.map((x) => h("tr", { title: x.all.join("\n") }, h("td", { class: "muted" }, x.name), h("td", {}, x.says))))),
+    h("div", { class: "row" }, h("button", { type: "button", class: "link small", onclick: given.all }, "See everything"), d.failed ? h("span", { class: "muted small" }, `${d.failed} of ${d.steps} steps did not work`) : "")));
 }

@@ -156,3 +156,17 @@
 .site-good { color: var(--accent); } .site-bad { color: #ff8078; }
 .diary-open, .diary-open:hover { padding: 0; min-height: 0; background: none; } .diary-open { color: inherit; text-align: left; } .diary-open:hover { color: var(--accent); } .diary-behind { margin: 4px 0 8px; padding-left: 34px; } .diary-behind b { font-weight: 560; } .diary-failed > .diary-open { color: #ff8078; }
 .dialog .warn:empty { display: none; }
+
+/* timed jobs and their results (12-29) */
+.page .job-group { font-size: var(--fs-base); font-weight: 600; margin: 18px 0 6px; }
+.job-card { border-bottom: 1px solid var(--line); } .job-card:last-child { border-bottom: 0; } .job-card.off > summary { opacity: .6; }
+.job-card > summary { display: flex; gap: 10px; padding: 12px 0; cursor: pointer; line-height: 1.5; } .job-card > summary::before { content: "\25B8"; color: var(--muted); } .job-card[open] > summary::before { content: "\25BE"; } .job-card > summary::-webkit-details-marker { display: none; }
+.job-in { padding: 0 0 14px 20px; display: grid; gap: 10px; } .job-in > .row { flex-wrap: wrap; gap: 8px; } .job-in textarea { width: 100%; }
+.job-fields { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px; } .job-field { flex: 0 0 190px; }
+.job-twins { display: flex; gap: 12px; align-items: center; margin: 10px 0; }
+.job-none { padding: 8px 4px; } .job-result { margin-bottom: 12px; } .job-items { width: 100%; margin: 8px 0; } .job-items td { padding: 6px 10px 6px 0; vertical-align: top; border-top: 1px solid var(--line); }
+.job-new { color: var(--bg); background: var(--accent); border-radius: 99px; padding: 0 8px; font-size: var(--fs-small, 12px); } .res-btn { color: var(--accent); }
+.vc-group { margin: 14px 0; } .vc-group table { width: 100%; margin-top: 4px; } .vc-group td { padding: 5px 12px 5px 0; vertical-align: top; border-top: 1px solid var(--line); } .vc-group td:first-child { width: 42%; } .vc-say { color: var(--accent); }
+.job-fields > .link { justify-self: start; }
+.job-new { margin-left: 8px; } .job-in input[type="text"].job-name { width: 100%; max-width: 420px; }
+.act-sums { width: 100%; margin: 4px 0; border-collapse: collapse; } .act-sums td { padding: 3px 0; vertical-align: top; overflow-wrap: anywhere; } .act-sums td:first-child { width: 72px; } .act-side .act-look { flex-wrap: nowrap; justify-content: space-between; align-items: center; margin: 4px 0; } .act-side .link { text-align: left; padding: 0; } .act-look .act-ok { width: 22px; height: 22px; padding: 0; }

@@ -285,3 +285,19 @@ NOT tried: Windows, his voice, a bigger model than Small, the real chat model fo
 ## "Waiting for you" and the pin (12-29)
 The window was modal and locked the page behind it, the voice button too. It is a window beside the page now (`.beside`, `dialog.show()`). A window that was let go can be kept again by name (`dictate_pin.back`, "Again to Claude" in the menu of the voice button). NOT found: what took the pin away on his PC; opening the window did not, in a real Chromium.
 What stands on a card: `core/held_words.py` (his picture of 20:01 showed raw `{'op': 'wait'}`). Which job, what he had asked for, what it wanted, why it did not do it alone, what a click does now. Steps with mouse, keyboard or browser ("moment") get no Allow later, one card for each job, and are left out after a day. "Show me the chat" goes to the place in the chat (`chat.js goTo(id, at)`): before, nothing was to be seen when that chat was open already.
+
+## Voice commands help (0.39.0, his wish 12-29 21:12 and 21:13)
+`core/said_help.py` is the one list of all spoken orders, by subject. It stands in three places: by voice ("voice commands help", "voice commands help delete"; a window beside the page, `static/js/voice_help.js`), in the menu of the voice button, and on the page Voice with a search. A new order in `said_orders.py` has to go on the list: `tests/test_said_help.py` says every example to the listening code and finds an order that is missing.
+While he dictates into another program, Symphony comes to the front to show the list (`api_voice._front`).
+
+## Results, and what is red (0.39.0, his words 12-29 21:03)
+Page Jobs, Results: `core/job_results.py` keeps what each run of a job found (config/job_results.json), "New results (2)" stands above the chat list. A job ends its answer with RESULT, SHORT and ITEM lines (`job_form.order`), which are taken out of the text he reads.
+Activity: every reason for red has a choice of its own (`activity_rules.CHOICES`): always, only when he did not ask for it, never. Timed jobs that were set up or taken away are not red as it comes.
+The folder of a chat is made at the first file (`chat_folder.ready`), an empty one is swept away, and the question at deleting comes only when something is in it.
+The voice menu drew itself anew about 11 times a second and swallowed clicks (mended in 0.38.2, `audio_menu.draw`): probably what made the pin seem to let go or not to take.
+
+## A link he clicks comes to the front (0.39.0, his word 12-29 21:30)
+`core/link_front.py`: opened by Symphony's program, which has no window, the browser stayed behind. The window whose title changed is brought up; went he elsewhere within these seconds, nothing happens. The model's own pages never come to the front. Not tried on his Windows by us.
+
+## The box beside the chat (0.39.0, his word 12-29 21:32)
+`core/activity_short.py`: files, websites, searches, programs, commands, one line each: how many, or the names when there are only one or two (the rest when he rests on it), and at most three kinds of red with a tick. It was the whole diary of the chat before and got longer with each step.

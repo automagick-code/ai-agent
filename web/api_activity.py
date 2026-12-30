@@ -5,7 +5,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from core import activity, activity_rules, activity_view, options
+from core import activity, activity_rules, activity_short, activity_view, options
 
 
 def _n(x, usual: int) -> int:
@@ -19,6 +19,11 @@ def view(app, req):
     q = req["query"]
     if q.get("id"):
         return {"row": activity_view.one(app.base, _n(q["id"], 0))}
+    if "short" in q:                                  # the box beside the chat
+        return activity_short.chat(app.base, str(q["short"])[:40])
+    if q.get("red"):
+        now = activity_rules.chosen(app.base)
+        return {"red": [{"code": c, "say": say, "how": now[c], "usual": activity_rules.usual(c)} for c, say in activity_rules.SAY.items()]}
     if q.get("left"):
         return {"left": activity_view.leftovers(app.base)}
     return {**activity_view.jobs(app.base, q.get("day", ""), _n(q.get("days"), 1), _n(q.get("level"), 0), q.get("tag", ""), q.get("find", ""), q.get("chat", "")), "fresh": activity_view.fresh(app.base)}
@@ -33,7 +38,7 @@ def beat(app, req):
 
 
 def post(app, req):
-    """One of: {seen: [ids]} or {seen_run} or {seen_all}, {fine: {id, code, scope, value}}, {always: the same}, {drop: rule}, {back: id, path}, {remove: [paths]}, {folder: path}."""
+    """One of: {seen: [ids]} or {seen_run} or {seen_all}, {fine: {id, code, scope, value}}, {always: the same}, {red: {code, how}}, {drop: rule}, {back: id, path}, {remove: [paths]}, {folder: path}."""
     b, said = req["body"], ""
     if "seen" in b:
         activity_view.seen(app.base, b["seen"] if isinstance(b["seen"], list) else [])
@@ -44,6 +49,8 @@ def post(app, req):
     elif isinstance(b.get("fine") or b.get("always"), dict):
         r = b.get("fine") or b["always"]
         activity_rules.add(app.base, str(r.get("code")), str(r.get("scope")), str(r.get("value") or ""), "always" in b)
+    elif isinstance(b.get("red"), dict):
+        activity_rules.choose(app.base, str(b["red"].get("code")), str(b["red"].get("how") or ""))
     elif "drop" in b:
         activity_rules.drop(app.base, _n(b["drop"], 0))
     elif "back" in b:
