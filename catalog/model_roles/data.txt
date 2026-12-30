@@ -1,4 +1,5 @@
 name: Data
 about: Messy tables into clean ones, reports, looking things up in logs.
+short: facts
 tests: stack data, stack logs, chat ev_all_four, chat ev_one_at_night, chat ev_low_stock, chat ev_shop_then_more
 counts: right, then speed

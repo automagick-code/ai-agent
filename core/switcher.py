@@ -42,6 +42,9 @@ def best(app, role: str) -> str:
     rows = [m for m in (row or {}).get("models", []) if not m["out"] and m["done"] * 2 >= len(row["tests"])]
     if len(rows) < 2:                                 # one alone was compared with nothing
         return ""
+    now = app.server.status().get("key")
+    if row.get("short") and now in [m["key"] for m in rows] and now not in rows[0]["over"]:      # not shown to be better than the loaded one: a minute of loading for nothing
+        return ""
     return rows[0]["key"] if app.find_quant(rows[0]["key"]) else ""
 
 

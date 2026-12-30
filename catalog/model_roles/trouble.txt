@@ -1,0 +1,4 @@
+name: Troubleshooting
+about: Finds out why something does not work: logs, settings, faulty programs, and says so when it can not be told yet.
+short: trouble
+counts: right

@@ -125,3 +125,6 @@ Before (school, planner, 17:49): 10 of 12, 24.3 min, 96 turns, 145 calls.
 
 ## When tests run by themselves (12-29, his word)
 `core/quiet.py`, group "idle" in the options: day and night (0.38.1; "Only at night" is a choice), after 15 minutes without mouse, keyboard, dictating or a job, in both copies, the model race too. `keep_testing.give_way` looks every two seconds. Cause: his dictating lagged and Pin did not react while a test ran, because only the use of the model had counted. A model loaded only for the tests is let go when he comes back. Not while another program uses over 30% of processor or card (`quiet.look`; measured only between tests, because a test covers everything while it runs).
+
+## A new short case (12-29)
+In `core/short/<kind>_*.py`: `@case(kind, name, level)`, a function of the seed that gives `Q(text, check, good, bad, shape)`. All that decides the answer stands in the text; exactly one answer can be defended; the checker plays it through and takes every right one. In `tests/short_solve_*.py` a solver that reads only the text and reckons another way: `tests/test_short_cases.py` holds the two against each other for eight seeds. Then read it once as the model would.

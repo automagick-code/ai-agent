@@ -7,6 +7,9 @@ Requests are files in config/bench_inbox/*.json, taken in name order, one at a t
     {"do": "stop"}                                    stops the test or the speed test that runs now (works while busy)
     {"do": "compose", "set": "lang", "part": "stack", "only": ["twelve"], "use": {"window": 100000, "minutes": 25}, "times": 1}
                                                       a test with the real model: part "stack" = tasks/stack_try.py, part "chat" = tasks/chat_try.py, part "guard" = tasks/guard_try.py; result in logs/compose/<time>/
+    {"do": "short", "kinds": ["trouble", "plan"], "seeds": 5, "again": 1, "now": false}
+                                                      the short tests (core/short) with the loaded model; no kinds = all, single cases such as "plan.van" too; no seeds = as many as are needed; again 2 = each question twice (does it answer the same?);
+                                                      it waits while he uses the PC ("now": true = only while he uses the model); result: logs/short_tests.md with every wrong answer. {"do": "short", "judge": true}: only judges the kept answers anew, after a checker was mended
     {"do": "speed", "quant": "", "ctx": "", "kv": "", "full": false} the speed test, quick or full; result in logs/speed/
 A taken request moves to config/bench_inbox/done/ with its outcome added. Every 20 s the app writes config/bench_inbox/status.json:
 when it started, the model's state, what runs now, the newest result folder. The model's own tools cannot write in config/,
@@ -154,6 +157,8 @@ def step(app) -> str:
         except ValueError as exc:
             _finish(path, req, f"refused: {exc}")
             return "refused"
+    if what == "short":
+        return _short(app, path, req)
     if what == "compose":                             # the name is from its first use; "set" is always "lang"
         if app.server.status().get("state") != "ready":
             return "waiting for the model"
@@ -165,6 +170,24 @@ def step(app) -> str:
             return "refused"
     _finish(path, req, f"unknown request: {what!r}")
     return "unknown"
+
+
+def _short(app, path: Path, req: dict) -> str:
+    from core.short import store
+    from web import api_bench
+    if req.get("judge") is True:
+        _finish(path, req, f"judged anew: {store.judge_again()} verdicts changed")
+        return "short"
+    if app.server.status().get("state") != "ready":
+        return "waiting for the model"
+    try:
+        kinds = [str(x) for x in req.get("kinds") or []]
+        use = {"seeds": max(0, min(int(req.get("seeds") or 0), 8)), "again": max(1, min(int(req.get("again") or 1), 5)), "by_hand": req.get("now") is True, "waits": True}
+        _finish(path, req, f"started: {api_bench.start(app, {'body': {'part': 'short', 'only': kinds, 'use': use}})['started']}")
+        return "short"
+    except (ValueError, TypeError) as exc:
+        _finish(path, req, f"refused: {exc}")
+        return "refused"
 
 
 def loop(app) -> None:

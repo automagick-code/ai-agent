@@ -1,4 +1,5 @@
 name: Talking
 about: Short jobs and questions in the chat, answers that are read aloud.
+short: tools, rules
 tests: spoken all, chat small_talk, chat files, chat ev_said_before, chat ev_two_things_one_question, chat ev_impossible
 counts: right, then speed

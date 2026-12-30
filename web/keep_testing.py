@@ -14,6 +14,7 @@ from core.store import JsonStore
 GONE = re.compile(r"BROKE: (?:Connection\w*Error|RemoteDisconnected|URLError|IncompleteRead)")      # the model was taken away under it: his copy was closed (12-26 21:19), no fault of the test
 HERE = 20                                             # seconds: a touch of the mouse this short ago means that he is at the PC
 TIMED = {"stack": 40, "chat": 20}                     # minutes, at most
+_short: dict = {}                                    # (model, kind) -> what was left when it was begun last: no progress, no second time
 _last = {"his": 0.0, "mine": None, "parked": False, "load": 0.0, "own": False}                    # when he used it last; the test that this file started: (part, name, folder)
 
 
@@ -95,7 +96,7 @@ def _write_down(app) -> None:
     if way and not _last["parked"] and m:
         with (Path(app.base) / "logs" / "compare.jsonl").open("a", encoding="utf-8") as f:
             f.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M"), "model": app.server.status().get("key", ""), "way": way["way"], "test": name, "right": int(m[1]), "of": int(m[2]), "how": m[3], "minutes": round((time.time() - began) / 60, 1), "folder": Path(folder).name, **_how_it_went(folder, name)}) + "\n")
-    if not way and not _last["parked"]:
+    if not way and not _last["parked"] and part != "short":
         model_roles.keep(app.server.status(), part, name, text, (time.time() - began) / 60)
     wrong = re.search(r"(?m)^not right: (.+)$", text)
     said = f"{m[1]} of {m[2]} | {m[3]}" if m else "- | broken off, no result"
@@ -186,6 +187,7 @@ def step(app) -> str:
         _store(app).update(compare=rest)
     else:
         want = model_roles.next_test(app.base, app.server.status().get("key", ""), kept.get("roles") or [])
+        want = want or _short_next(app.server.status().get("key", ""))
         if want and want[0] in api_bench.parts() and want[1] in api_bench.parts()[want[0]]["names"]:      # a role he put first
             part, name = want
         else:
@@ -196,6 +198,17 @@ def step(app) -> str:
     _last["mine"] = (part, name, got["started"], time.time(), *([way] if way else []))
     _store(app).update(mine=list(_last["mine"]))
     return f"started {name}"
+
+
+def _short_next(key: str) -> tuple[str, str] | None:
+    """The short tests this model has not done come before the next long one: they decide which model is taken for what."""
+    from core.short import bank, table
+    for kind in bank.KINDS if key else ():
+        left = len(table.now().left(key, kind))
+        if left and _short.get((key, kind)) != left:
+            _short[(key, kind)] = left
+            return "short", kind
+    return None
 
 
 def first(app, role: str) -> None:

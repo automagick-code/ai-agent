@@ -283,6 +283,29 @@ The work itself: nothing here knows about the page.
 - `core/shared_model.py` ONE MODEL FOR BOTH COPIES.
 - `core/sheet.py` The project sheet:
 - `core/shell.py` Runs one terminal command:
+- `core/short/ask.py` One question of a short test to the model, the way the app asks:
+- `core/short/bank.py` THE BANK of short tests:
+- `core/short/calib.py` WHICH CASES ARE GOOD FOR ANYTHING?
+- `core/short/code_1.py` Short tests for coding, part 1.
+- `core/short/code_2.py` Short tests for coding, part 2:
+- `core/short/facts_1.py` Short tests for finding facts, part 1:
+- `core/short/facts_2.py` Short tests for finding facts, part 2:
+- `core/short/gen.py` Words and small helpers the short tests are made from.
+- `core/short/plan_1.py` Short tests for planning, part 1:
+- `core/short/plan_2.py` Short tests for planning, part 2:
+- `core/short/report.py` The short tests in words:
+- `core/short/rules_1.py` Short tests for following rules, part 1:
+- `core/short/rules_2.py` Short tests for following rules, part 2:
+- `core/short/sandbox.py` Runs a function a model wrote, for the short tests:
+- `core/short/score.py` IS ONE MODEL REALLY BETTER?
+- `core/short/store.py` What was answered in the short tests:
+- `core/short/table.py` The short tests at one glance:
+- `core/short/tools_1.py` Short tests for calling tools, part 1.
+- `core/short/tools_2.py` Short tests for calling tools, part 2:
+- `core/short/trouble_1.py` Short tests for troubleshooting, part 1:
+- `core/short/trouble_2.py` Short tests for troubleshooting, part 2:
+- `core/short/write_1.py` Short tests for writing, part 1.
+- `core/short/write_2.py` Short tests for writing, part 2:
 - `core/signs.py` What a text on the screen means, read by the app itself:
 - `core/site_check.py` MAY IT GO TO A WEBSITE THAT IS NOT ON HIS LIST?
 - `core/site_feeds.py` THE FREE LISTS OF WEBSITES on the net (his word 12-28 22:02:
@@ -440,6 +463,7 @@ What the page asks: one file for each part, its addresses stand in ROUTES at the
 - `web/api_roadmap.py` The roadmap of a project on the page:
 - `web/api_roles.py` Page Chat, Roles:
 - `web/api_say.py` Reading aloud:
+- `web/api_short.py` Page Models, Model management, "What each model is good at":
 - `web/api_site_lists.py` The lists of good and bad websites on the page Computer use, Browser (core/site_lists.py):
 - `web/api_speed.py` Settings page, part Speed:
 - `web/api_teach.py` Teach a job (core/teach.py):
@@ -461,6 +485,7 @@ What the page asks: one file for each part, its addresses stand in ROUTES at the
 - `web/race_order.py` Puts the line of the model race in order (core/race_chance.py) and writes the reason beside each.
 - `web/race_run.py` The model race at work (core/race.py):
 - `web/server.py` HTTP layer:
+- `web/short_run.py` RUNS THE SHORT TESTS (core/short) with the model that is loaded:
 - `web/voice_again.py` The pieces of a sentence once more as one, after a pause to think (core/voice_joins.py), and "as I said it".
 - `web/voice_live.py` The running piece, before he makes a pause (core/live_text.py).
 - `web/voice_measure.py` How long does listening take on THIS PC, also while a test keeps the processor busy?
@@ -568,6 +593,7 @@ The page.
 - `static/js/send_out.js` Permissions, the row "Send out":
 - `static/js/setting_row.js` Draws ONE setting row from a catalog entry.
 - `static/js/settings.js` Page "General":
+- `static/js/short.js` Models, Model management, "What each model is good at":
 - `static/js/site_lists.js` Computer use, Browser:
 - `static/js/speed.js` Page Model management, part "Settings and speed":
 - `static/js/storage.js` Page "Storage":

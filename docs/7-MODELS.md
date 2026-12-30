@@ -69,8 +69,25 @@ Tested with pretend services and a pretend model only.
 
 ## Which model for what (12-26, his plan F; page Models, "Which for what")
 `core/model_roles.py`. A role is a text file (name, about, tests, counts): `catalog/model_roles`, his own in `config/model_roles`. Every test that keep_testing runs leaves a line with the model that did it (`%LOCALAPPDATA%\Symphony\role_results.jsonl`, both copies read it), so the table fills without changing models.
-Score: only tests both models did, the last three runs of each; closer than 5 points is equal, then the faster one wins where speed counts; for the security bot one wrong yes in those runs and the model is out. Broken off tests do not count.
+Since 12-29 a role has a line `short:` and is judged by the short tests alone (next part); the long ones in `tests:` stay for finding faults in the app. For a role of his own without `short:` the old way counts. Score: only tests both models did, the last three runs of each; closer than 5 points is equal, then the faster one wins where speed counts; for the security bot one wrong yes in those runs and the model is out. Broken off tests do not count.
 Before two models are compared for real: the settings of the maker first ("Find settings on the model's page"), then the full speed test, then the tests of the role ("Test this first"). CHANGING MODELS BY ITSELF IS NOT BUILT (his word 20:06: leave it off, test it on its own).
+
+## Short tests: which model is better, and is that sure? (12-29; page Models, Model management, "What each model is good at")
+Why: of 43 long tests run at least three times with one model 22 were always 100%, the others jumped between 59 and 100. One question, one answer, checked by plain code, 109 cases in seven kinds (planning, troubleshooting, coding, facts, rules, writing, tools). Everybody gets the same three seeds of each.
+| File in `core/short` | What |
+|---|---|
+| bank, gen, `plan_1` ... `tools_2` | the cases: a function that makes question, checker, a right answer and wrong ones out of a seed |
+| sandbox | runs a model's code: own process, empty folder, 10 seconds, no net, no programs, no files outside. An audit hook, no wall against malice |
+| ask, `web/short_run.py` | one question as the app asks (the model's own thinking, at most 1,500 tokens of it, 2,400 for hard ones), and the run: gives way, goes on where it stopped |
+| store, table, calib, report | `%LOCALAPPDATA%\Symphony\short_results.jsonl`, what counts today, what says nothing, the words |
+| score | Wilson's range beside a score; two models by an exact sign flip over cases on the same questions, 5% split over two looks (3 seeds, 8 seeds) |
+- "Better" only when it is shown. Else "No real difference", then the faster one is taken, unless it is 5 points weaker. When it is close (4 points or more, not shown) both get five more seeds, then it stops.
+- Troubleshooting: a made-up cause costs half a point, "can not be told" where it can be told 0. A guess pays only when it is right more than one time in three.
+- Put aside by themselves: always right or always wrong with every model (two models, ten answers at least), or a coin toss for all. They stand on the page; a new model gets them once, and one other answer brings them back.
+- The race: "better at something" shares the 5% among the kinds, and all short tests together count as one more kind. "Could go" needs more than "no difference shown": the other one may not look 5 points weaker either.
+- What it can tell (`python -m tests.short_sim`, pretend models): 60 against 80% right is found 8 times of 10 in one kind, 60 against 70 only 1 of 4, but 7 times of 10 with all kinds together after three rounds. Equal ones are called different in 2 to 4 of 100.
+- `{"do": "short", "kinds": ["trouble"], "seeds": 5, "again": 1}` in the bench inbox; every wrong answer with its question in `logs/short_tests.md`. A question that was changed throws its old answers away by itself; after mending only a checker: `{"do": "short", "judge": true}`.
+NOT tried with a real model: how hard the cases are is a guess until the first runs.
 
 ## Several outside models at once (12-26)
 `outside_chain.several`: contacts by name ("Ann and Bob", "all"), or the switch at the Helper. At most four, one box with the one text, the answers one below the other; one that fails does not take the others along.

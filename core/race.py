@@ -79,10 +79,10 @@ def compare(base, new: str, his: list[str], speeds: dict[str, float], only: str 
     {"better": [...], "worse": [...], "same": [...], "faster": times or 0, "keep": bool, "left": kinds without enough tests}"""
     all_ = model_roles.results()
     out = {"better": [], "worse": [], "same": [], "left": [], "faster": 0.0, "keep": False}
-    mine, theirs, tests = 0.0, 0.0, 0
-    for role in model_roles.roles(base):
-        if only and role["id"] != only:
-            continue
+    mine, theirs, tests, roles = 0.0, 0.0, 0, [r for r in model_roles.roles(base) if not only or r["id"] == only]
+    # "better at something" is asked once for each kind of work, and chance would win one of six far too often. So the kinds share one half of the 5%, all short tests together get the other
+    among = 1 if only else 2 * len(roles)
+    for role in roles:
         a = model_roles._of(all_, new, role["tests"])
         others = [(m, d) for m in his if (d := model_roles._of(all_, m, role["tests"]))]
         both = [(m, d, [t for t in a if t in d]) for m, d in others]
@@ -96,10 +96,14 @@ def compare(base, new: str, his: list[str], speeds: dict[str, float], only: str 
                 best = x
         m, d, same = best
         got, was = _score({t: a[t] for t in same}), _score({t: d[t] for t in same})
-        line = {"role": role["name"], "right": round(100 * got), "was": round(100 * was), "than": m, "minutes": round(sum(a[t]["minutes"] for t in same)), "minutes_was": round(sum(d[t]["minutes"] for t in same)), "tests": len(same)}
-        how = model_roles.better(role, a, d)
+        if look := model_roles.short_look(a, d):      # only the questions both have answered
+            got, was = max(0, look["a"]), max(0, look["b"])
+        line = {"role": role["name"], "right": round(100 * got), "was": round(100 * was), "than": m, "minutes": round(sum(a[t]["minutes"] for t in same)), "minutes_was": round(sum(d[t]["minutes"] for t in same)), "tests": look["n"] if look else len(same), "short": bool(look)}
+        how = model_roles.better(role, a, d, among)
         out["better" if how > 0 else "worse" if how < 0 else "same"].append(line)
         mine, theirs, tests = mine + got * len(same), theirs + was * len(same), tests + len(same)
+    if not only and (line := _together(all_, new, his)):
+        out["better" if line["how"] > 0 else "worse"].append(line)
     top = max((speeds.get(m) or 0 for m in his), default=0)
     if speeds.get(new) and top:
         out["faster"] = round(speeds[new] / top, 2)
@@ -108,20 +112,40 @@ def compare(base, new: str, his: list[str], speeds: dict[str, float], only: str 
     return out
 
 
+def _together(all_: list[dict], new: str, his: list[str]) -> dict | None:
+    """All short tests in one: more questions, so a smaller difference shows. Against the best of his in it. None = no difference is shown."""
+    tests = [("short", k) for k in model_roles.KINDS]
+    a = model_roles._of(all_, new, tests)
+    rest = {m: d for m in his if len(d := model_roles._of(all_, m, tests)) == len(tests)}
+    if len(a) < len(tests) or not rest:
+        return None
+    m = max(rest, key=lambda m: _score(rest[m]))
+    look = model_roles.short_look(a, rest[m], 2)
+    return {"role": "all short tests together", "right": round(100 * look["a"]), "was": round(100 * look["b"]), "than": m, "minutes": round(sum(x["minutes"] for x in a.values())), "minutes_was": round(sum(x["minutes"] for x in rest[m].values())), "tests": look["n"], "short": True, "how": look["how"]} if look["how"] else None
+
+
 def lost_already(base, new: str, his: list[str]) -> str:
     """After a few tests: is it so far behind that the rest is wasted? "" = go on."""
     all_, tests = model_roles.results(), [t for r in model_roles.roles(base) for t in r["tests"]]
     a = model_roles._of(all_, new, tests)
+    if any(_lost_short(a, model_roles._of(all_, m, tests)) for m in his):
+        return f"far behind after {sum(len(x['points']) for x in a.values() if 'points' in x)} short tests"
     if len(a) < EARLY:
         return ""
     gaps = [(_score({t: d[t] for t in same}) - _score({t: a[t] for t in same}), len(same)) for m in his if len(same := [t for t in a if t in (d := model_roles._of(all_, m, tests))]) >= EARLY]
     return f"far behind after {len(a)} tests" if gaps and max(gaps)[0] >= FAR else ""
 
 
+def _lost_short(a: dict, b: dict) -> bool:
+    """After two kinds of work: so far behind that chance is as good as out of the question."""
+    look = model_roles.short_look(a, b)
+    return bool(look and sum("points" in x and t in b for t, x in a.items()) >= 2 and look["b"] - look["a"] >= FAR and look["p"] < .001)
+
+
 def words(c: dict, label) -> str:
     """The report in plain words. label(key) -> name."""
     def line(x: dict) -> str:
-        return f"{x['role']}: {x['right']} % right instead of {x['was']} %, {x['minutes']} minutes instead of {x['minutes_was']} ({x['tests']} tests, against {label(x['than'])})"
+        return f"{x['role']}: {x['right']} % right instead of {x['was']} %, {x['minutes']} minutes instead of {x['minutes_was']} ({x['tests']} {'questions' if x.get('short') else 'tests'}, against {label(x['than'])})"
     out = []
     if c["better"]:
         out.append("Better at " + "; ".join(map(line, c["better"])) + ".")

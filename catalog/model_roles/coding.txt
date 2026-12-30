@@ -1,4 +1,5 @@
 name: Coding
 about: Writes programs and repairs them, also over many files.
+short: code
 tests: stack shop, stack score, stack till, stack trips, stack bikes, chat ev_one_line, chat ev_timer_page
 counts: right, then speed

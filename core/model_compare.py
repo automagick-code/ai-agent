@@ -18,7 +18,7 @@ def beats(roles: list[dict], did: dict, x: str, m: str, speeds: dict, sees: set)
     out = []
     for r in roles:
         a, b = did[x][r["id"]], did[m][r["id"]]
-        if not _enough(r, a, b) or (how := model_roles.better(r, a, b)) < 0:
+        if not _enough(r, a, b) or (how := model_roles.better(r, a, b)) < 0 or not model_roles.as_good(r, a, b):
             return None
         same = [t for t in a if t in b]
         out.append({"role": r["name"], "right": round(100 * sum(a[t]["right"] for t in same) / len(same)), "was": round(100 * sum(b[t]["right"] for t in same) / len(same)), "better": how > 0})

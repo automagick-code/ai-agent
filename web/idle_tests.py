@@ -11,6 +11,8 @@ from pathlib import Path
 
 from core import model_roles, other_backend, quiet, race, shared_model, timers, turns, which_copy
 from core.options import Options
+from core.short import table as short_table
+from core.short.bank import KINDS as SHORT
 from core.store import JsonStore
 from core.quiet import untouched
 from core.video import jobs as video_jobs
@@ -70,7 +72,8 @@ def missing(app) -> list[tuple[str, str, str]]:
     from . import api_bench, api_speed
     star, kept, parts = app.settings.load().get("starred", ""), _store(app).load(), api_bench.parts()
     keys = [q["key"] for m in app.get_scan()["models"] if talks(m) for q in m["quants"]]
-    done = {(r["model"], r["test"]) for r in model_roles.results()}
+    done = {(r["model"], r["test"]) for r in model_roles.results() if not r["test"].startswith("short ")}
+    over = lambda key, t: not short_table.now().left(key, t.split()[1]) if t.startswith("short ") else (key, t) in done      # noqa: E731  short ones: is any question left? When it is close, some come again
     tests = list(dict.fromkeys(" ".join(t) for r in model_roles.roles(app.base) for t in r["tests"] if t[0] in parts and t[1] in parts[t[0]]["names"]))
     speed = {s["quant"] for s in api_speed.tuner(app).table.sessions() if s["state"] == "done"}
     from . import model_renew
@@ -88,7 +91,7 @@ def missing(app) -> list[tuple[str, str, str]]:
         if mine:
             tests = quick if key == mine else full
         out += [(key, "speed", "")] if key not in speed and not renew else []
-        out += [(key, *t.split(" ", 1)) for t in tests if (key, t) not in done]
+        out += [(key, *t.split(" ", 1)) for t in tests if not over(key, t)]
     return [x for x in out if kept["tried"].get("|".join(x), 0) < TRIES]
 
 
@@ -108,6 +111,10 @@ def _runs(app) -> bool:
 def _end(app) -> None:
     """A test has ended: what it found is kept."""
     d, _now["doing"] = _now["doing"], None
+    if d["kind"] == "short":                          # its answers are kept already; it may come again as long as each time brings some
+        if len(short_table.now().tries.get(d["key"], ())) > d["answers"]:
+            _store(app).change(lambda x: {"tried": {k: v for k, v in x["tried"].items() if k != "|".join((d["key"], "short", d["name"]))}})
+        return
     if d.get("stopped"):
         return
     if d["kind"] == "speed":
@@ -167,7 +174,7 @@ def _begin(app, key: str, kind: str, name: str) -> str:
             api_speed.start(app, {"body": {"quant": key, "quick": True}})
     else:
         folder = api_bench.start(app, {"body": {"part": kind, "only": [name], "use": {"window": 100000, "minutes": MINUTES.get(kind, 40), "plan": True}}})["started"]
-    _now["doing"] = {"kind": kind, "name": name, "key": key, "label": st.get("label") or key, "folder": folder, "began": time.time()}
+    _now["doing"] = {"kind": kind, "name": name, "key": key, "label": st.get("label") or key, "folder": folder, "began": time.time(), "answers": len(short_table.now().tries.get(key, ())) if kind == "short" else 0}
     return "started"
 
 
@@ -228,7 +235,7 @@ def view(app) -> dict:
     d, bad = _now["doing"], _store(app).load()["bad"]
     label = {q["key"]: f"{m['name']} \u00b7 {q['quant']}" for m in app.get_scan()["models"] for q in m["quants"]}
     left = len(missing(app))
-    said = f"Now: {'speed test' if d['kind'] == 'speed' else d['name']} with {label.get(d['key'], d['key'])}. " if d else ""
+    said = f"Now: {'speed test' if d['kind'] == 'speed' else 'short tests, ' + SHORT[d['name']][0] if d['kind'] == 'short' else d['name']} with {label.get(d['key'], d['key'])}. " if d else ""
     return {"text": said + (f"{left} test{'s' if left != 1 else ''} missing." if left else "No test is missing.") + (f" Did not load: {', '.join(label.get(k, k) for k in bad)}." if bad else "")}
 
 

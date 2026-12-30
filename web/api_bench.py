@@ -8,13 +8,14 @@ import time
 from pathlib import Path
 
 LOADED = time.time()                                  # this module loads when the app starts: code newer than this is not running
-_state = {"running": False, "stop": False, "now": "", "done": 0, "total": 0, "folder": "", "error": ""}
+_state = {"running": False, "stop": False, "part": "", "now": "", "done": 0, "total": 0, "folder": "", "error": ""}
 _lock = threading.Lock()
 
 
 def parts() -> dict:
     from tasks import chat_try, fake_pc, leave_try, lesson_try, spoken_try, guard_cases, guard_try, input_try, long_jobs, plan_cases, plan_story, plan_try, plan_ways, stack_try, step_cases
-    return {"stack": {"run": stack_try.run, "names": [*stack_try.REAL, *stack_try.FAKE, *sorted(stack_try.DRY)], "usual": ["twelve"]}, "chat": {"run": chat_try.run, "names": [*chat_try.TALKS, "own"], "usual": [x for x in chat_try.TALKS if x != "input" and not x.startswith("ev_")]},
+    from . import short_run
+    return {"short": {"run": short_run.run, "names": short_run.names(), "usual": list(short_run.bank.KINDS)}, "stack": {"run": stack_try.run, "names": [*stack_try.REAL, *stack_try.FAKE, *sorted(stack_try.DRY)], "usual": ["twelve"]}, "chat": {"run": chat_try.run, "names": [*chat_try.TALKS, "own"], "usual": [x for x in chat_try.TALKS if x != "input" and not x.startswith("ev_")]},
             "plan": {"run": plan_try.run, "names": [*plan_try.ASKS, "cases", *plan_cases.CASES, "poor", "ways", "hard", *[f"way_{n}" for n in plan_ways.TESTS], "moves", *step_cases.CASES, *plan_story.STORIES], "usual": list(plan_try.ASKS)}, "input": {"run": input_try.run, "names": [], "usual": []},
             "spoken": {"run": spoken_try.run, "names": ["all"], "usual": ["all"]},
             "learning": {"run": lesson_try.run, "names": ["all"], "usual": ["all"]},
@@ -67,7 +68,7 @@ def start(app, req):
         if _state["running"]:
             raise ValueError("A test is running already.")
         out.mkdir(parents=True, exist_ok=True)
-        _state.update(running=True, stop=False, now=", ".join(only) + (f", {times} times" if times > 1 else ""), done=0, total=1, folder=str(out), error="")
+        _state.update(running=True, stop=False, part=str(body["part"]), now=", ".join(only) + (f", {times} times" if times > 1 else ""), done=0, total=1, folder=str(out), error="")
 
     def work():
         try:
@@ -76,6 +77,8 @@ def start(app, req):
             logging.getLogger(__name__).exception("test")
             _state["error"] = f"{type(exc).__name__}: {exc}"
         try:
+            if _state["part"] == "short":
+                return                                # no long thoughts there to read
             from tasks import confusion
             confusion.write(out)                      # what it thought is worth more than how much was right (his word, 12-27)
         except Exception:
