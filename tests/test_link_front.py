@@ -52,7 +52,7 @@ class Front(unittest.TestCase):
     def test_memory_of_the_model(self):
         gb = 2**30
         got = ram_use.look([{"name": "llama-server.exe", "working": 22 * gb, "own": 3 * gb, "asked": 5 * gb}, {"name": "brave.exe", "working": 2 * gb, "own": gb, "asked": gb}])
-        self.assertEqual((got["model"], got["others"]), ([{"working": 22.0, "own": 3.0, "file": 19.0, "asked": 5.0}], 1.0))
+        self.assertEqual((got["model"], got["others"]), ([{"working": 22.0, "own": 3.0, "file": 19.0, "asked": 5.0, "since": ""}], 1.0))
 
 
 if __name__ == "__main__":
