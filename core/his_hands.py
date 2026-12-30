@@ -3,7 +3,7 @@
 What stands on the page is asked from the page itself through the extension, not from Windows, so a password never comes along. Everything around the page (address bar, tabs, menus, his other tabs) is left alone. Without the extension his browser is not touched at all."""
 from __future__ import annotations
 
-from . import bridge, browse, browse_gate, click_rules, his_browser, job_pages, site_check, site_rules
+from . import bridge, browse, browse_gate, click_rules, his_browser, job_pages, site_check, site_own, site_rules
 from .policy import NotRun
 
 TYPES = {"textbox": "Edit", "password box": "Edit", "list": "ComboBox", "button": "Button", "link": "Hyperlink", "checkbox": "CheckBox", "radio": "RadioButton", "tab": "TabItem", "slider": "Slider", "option": "ListItem", "switch": "CheckBox", "file box": "Button"}
@@ -59,8 +59,8 @@ class Guard:
             raise NotRun(ASK.format("Signing in needs his yes."))
         site_check.press(self.access, d)
         if site_check.step(self.access, self.host, "click", d):
-            raise NotRun(ASK.format("This website is not well known, so pressing there needs his yes."))
-        if (why := click_rules.left(click_rules.reasons(d), self.access.opt)):
+            raise NotRun(ASK.format("On this kind of website it only reads, so pressing there needs his yes."))
+        if (why := click_rules.left(click_rules.reasons(d), site_own.opt(self.access.base, self.host, self.access.opt))):
             raise NotRun(ASK.format(f"This one needs his yes: {'; '.join(why)}."))
 
     def press(self, x: int, y: int) -> None:
@@ -101,7 +101,7 @@ class Guard:
         if d and d.get("own_card"):
             raise NotRun("That box is for a bank card. Only the user fills it in.")
         if not self.own and site_check.step(self.access, self.host, "fill", d):
-            raise NotRun(ASK.format("This website is not well known, so writing there needs his yes.").replace("op click", "op fill"))
+            raise NotRun(ASK.format("On this kind of website it only reads, so writing there needs his yes.").replace("op click", "op fill"))
 
     def write(self, text: str) -> None:
         """Before letters are typed."""

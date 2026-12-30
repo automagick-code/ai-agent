@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from . import act_rules, activity, agent_tools, asked, box, browse, cards, danger, errors, guard, hands, his_facts, important, ladder, lessons, mcp, notes, policy, recipes, settings_tool, shell, textfile, timers, tool_door, tool_twins, toolbox, undo, watch, ways
+from . import act_rules, activity, agent_tools, asked, box, browse, cards, danger, errors, guard, hands, his_facts, important, ladder, lessons, mcp, notes, once, policy, recipes, settings_tool, shell, textfile, timers, tool_door, tool_twins, toolbox, undo, watch, ways
 from .policy import NotRun
 from .reach import may as reach_may, tool as phone_tool
 from .video import tool as video
@@ -81,7 +81,12 @@ class Runner:
 
     def gate(self, name: str, args: dict):
         """The usual rules, and what counts on top while he writes from his phone."""
-        self.log.question = question = reach_may.look(self.access, name, args, self._gate(name, args))
+        once.begin(self.access)
+        try:
+            question = self._gate(name, args)
+        except NotRun as no:                          # on Never: did he ask for exactly this himself?
+            question = once.card(self.access, name, args, no, lambda: self._gate(name, args))
+        self.log.question = question = reach_may.look(self.access, name, args, question)
         return question
 
     def _gate(self, name: str, args: dict):
@@ -120,6 +125,7 @@ class Runner:
 
     # ---------- the call ----------
     def execute(self, name: str, args: dict) -> str:
+        once.did(self.access, name)
         with self.log.step(name, args):
             known = ""
             if name in ("web_fetch", "web_search", "browser", "computer", "run_command", "ask_for_help"):      # which project this is, and what his message or its job flow says about the ways (core/ways.py)
@@ -154,7 +160,9 @@ class Runner:
             return self._undo(args)
         if name == "computer":
             listed, program = hands.rule(self.access, args)      # it came as far as here: he allowed it
-            if listed == "ask":
+            if (host := hands.site(self.access, args)):  # the tab of its job in his browser: a yes for that website, not for programs
+                self.access.asked_for.add(host)
+            elif listed == "ask":
                 self.access.asked_for.add(program)
             elif not listed and str(args.get("op") or "") != "windows":      # a program he always allows is no yes for the others
                 self.access.hands = True

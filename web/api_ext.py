@@ -7,7 +7,7 @@ import secrets
 from pathlib import Path
 from types import SimpleNamespace
 
-from core import bridge, ext_lock, logins, my_details, options, site_check, site_forget, site_rules, timers
+from core import bridge, ext_lock, logins, my_details, options, site_check, site_forget, site_mine, site_rules, timers
 
 
 def ready(app, port: int) -> None:
@@ -51,11 +51,19 @@ def route(app, path: str, body: dict) -> dict:
     if path == "/ext/poll":
         got = bridge.poll(app.base, body.get("browser") or "", body.get("version") or "")
         opt = options.Options(app.settings.load())
-        return {**got, "learn": my_details.way(app.base) == "all", "logins": logins.sites(app.base) if opt("logins.fill") is True else [], "forget": site_forget.anywhere(app.base, opt)}
+        return {**got, "learn": my_details.way(app.base) == "all", "logins": logins.sites(app.base) if opt("logins.fill") is True else [], "forget": site_forget.anywhere(app.base, opt), "mine": site_mine.on(app.base, opt)}
     if path == "/ext/forget":                         # one of its tabs came to a website: does it clean up behind itself there?
         return site_forget.of(app.base, options.Options(app.settings.load()), str(body.get("site") or ""))
     if path == "/ext/cleaned":
         site_forget.done(app.base, str(body.get("site") or "")[:200], int(body.get("cookies") or 0), body.get("whole") is True, body.get("his") is True)
+        return {"ok": True}
+    if path == "/ext/closed":                         # HE closed the last tab of a website (extension/mine.js)
+        return site_mine.closed(app.base, options.Options(app.settings.load()), str(body.get("site") or ""), body.get("maybe") is True)
+    if path == "/ext/signed":                         # he is signed in there: the name of the website, nothing else
+        site_mine.signed(app.base, str(body.get("site") or ""))
+        return {"ok": True}
+    if path == "/ext/emptied":
+        site_mine.done(app.base, str(body.get("site") or ""), int(body.get("cookies") or 0), "clean" if body.get("how") == "clean" else "show")
         return {"ok": True}
     if path == "/ext/login":                          # his click on the key in a password box (extension/fill.js)
         return {"logins": logins.for_him(app.base, str(body.get("site") or "")) if options.Options(app.settings.load())("logins.fill") is True else []}

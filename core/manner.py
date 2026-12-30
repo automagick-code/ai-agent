@@ -7,11 +7,11 @@ import random
 import re
 from pathlib import Path
 
-from . import pointer, program_rules, site_rules, typist
+from . import his_browser, pointer, program_rules, site_rules, typist
 from .store import JsonStore
 
 CHOICES = {"way": ("any", "hands", "human"), "path": ("jump", "even", "person"), "pace": ("slow", "normal", "quick"), "spot": ("middle", "random"), "type": ("quick", "even", "range", "person"), "enter": ("enter", "shift", "space"),
-           "put": ("letters", "paste")}               # put: only for programs, how his dictated words get there (voice.put)
+           "put": ("letters", "paste")}               # put: how his dictated words get there (voice.put)
 NUMBERS = {"speed": (1, 200), "least": (0, 60000), "most": (0, 60000)}
 USUAL = {"way": "hands", "path": "even", "pace": "normal", "spot": "middle", "type": "quick", "speed": 30, "least": 40, "most": 200, "enter": "enter"}      # without any settings (tests)
 PERSON = {"way": "human", "path": "person", "spot": "random", "type": "person"}
@@ -54,6 +54,11 @@ def place(kind: str, name: str = "") -> str:
         if not re.fullmatch(r"[\w .+()\-]{1,60}", name):
             raise ValueError("Write the name of the program's file, such as notepad.")
         return f"program {name}"
+    if kind == "kind":
+        from . import site_groups
+        if name not in site_groups.GROUPS:
+            raise ValueError("There is no such kind of website.")
+        return f"kind {name}"
     if kind == "site":
         return f"site {site_rules.entry(site_rules.typed(name))}"
     raise ValueError("program, browser or site.")
@@ -84,11 +89,12 @@ def of(base, program: str = "", host: str = "", browser: bool = False) -> dict:
     """What is set apart for this place."""
     rows = load(base)
     if host or browser:
-        from . import ladder, ways
+        from . import ladder, site_groups, ways
+        group = rows.get(f"kind {site_groups.of(base, host)}", {}) if host and any(n.startswith("kind ") for n in rows) else {}
         learned = {"type": "even"} if host and ways.letters_on(base, host) else {}      # it was found out that text only gets in there when it is typed
         learned |= {"way": "human"} if host and ladder.way_of(base, host).get("way") == "human" else {}      # it was found out that only this works there
         fit = max((n[5:] for n in rows if n.startswith("site ") and host and (n[5:] == site_rules.entry(host) or site_rules.fits(host, [n[5:]]))), key=len, default="")
-        return {**rows.get("browser", {}), **learned, **(rows.get(f"site {fit}", {}) if fit else {})}
+        return {**rows.get("browser", {}), **group, **learned, **(rows.get(f"site {fit}", {}) if fit else {})}
     return rows.get(f"program {program_rules.name(program)}", {}) if program else {}
 
 
@@ -100,7 +106,10 @@ def letters(base) -> list[str]:
 def put_way(base, desk, opt) -> str:
     """letters or paste: how his dictated words get into the program in front."""
     try:
-        own = of(base, str(desk.program(desk.active()) or "")).get("put")
+        program = str(desk.program(desk.active()) or "")
+        web = his_browser.is_browser(program)
+        apart = web and any("put" in d for n, d in load(base).items() if not n.startswith("program "))      # only then the browser is asked which website it is
+        own = of(base, program, typist.front_site() if apart else "", web).get("put") or (of(base, program).get("put") if web else None)
     except (OSError, AttributeError, ValueError):
         own = None
     return str(own or opt("voice.put"))

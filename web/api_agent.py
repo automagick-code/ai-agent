@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, browse, cards, chat, chat_folder, checks, contacts, context_budget, diary_model, flows, guard, hands, his_facts, home, lastsent, learn_program, lessons, may_say, mcp, notes, outside_help, outside_plan, permissions, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack, stack_chat, steer, switcher, tool_words,
+from core import (agent_loop, agent_tools, appdb, approvals, asked, browse, cards, chat, chat_folder, checks, contacts, context_budget, diary_model, flows, guard, hands, his_facts, home, lastsent, learn_program, lessons, may_say, mcp, notes, once, outside_help, outside_plan, permissions, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack, stack_chat, steer, switcher, tool_words,
                   thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun
@@ -71,11 +71,11 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     access.roots += [f for f in project_also.folders(app.base, chat_id) if f not in access.roots]      # projects he uses beside it
     hands.port_of[0] = port
     ctx = usage.context_size(port) or app.server.status().get("ctx")
-    specs = agent_tools.specs(access.modes, access.opt) + contacts.specs(app.base) + mcp.for_chat(access)      # with the tools of the MCP servers that are on
-    specs = toolkit.tools(settings, specs)
     job = next((str(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"), "")
+    asks = once.words(access, hands.heard(chat_id, job))      # he asks for mouse and keyboard and has them off: the box comes (core/once.py)
+    specs = agent_tools.specs({**access.modes, "input": "ask"} if asks else access.modes, once.Over(access.opt, {"tool.computer": "ask"}) if asks else access.opt) + contacts.specs(app.base) + mcp.for_chat(access)      # with the tools of the MCP servers that are on
+    specs = toolkit.tools(settings, specs)
 
-    hands.heard(chat_id, job)
     appdb.open_db(app.base)
     projects.adopt(*access.roots, access.project)
     project = projects.OfChat(app.base, chat_id, access)

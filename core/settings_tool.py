@@ -24,6 +24,8 @@ def rows(settings: dict) -> dict[str, dict]:
         for way in options.WAYS:
             out[f"file.{id_}.{way}"] = {"label": f"Files, {way}: {label}", "help": help_, "now": opt(f"file.{id_}.{way}"), "can": answers}
     for id_, s in options.SETTINGS.items():
+        if s.get("old"):                              # taken over by something else (core/site_groups.py)
+            continue
         if id_ in HIDDEN or s.get("secret"):
             continue
         can = "on, off" if s["type"] == "switch" else ", ".join(f"{a} ({b})" for a, b in s["choices"]) if s["type"] == "choice" else f"{s['min']} to {s['max']} {s.get('unit', '')}".strip() if s["type"] == "number" else "text" + (", one line each" if s["type"] == "lines" else "")

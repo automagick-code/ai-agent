@@ -99,7 +99,7 @@ def write(desk, text: str, pause: float, down=lambda: False, sleep=time.sleep, s
 def _types_here(app) -> bool:
     """Is his Ctrl+V to type now? Only text, and where he set it (typist.paste)."""
     import ctypes
-    from . import bridge, desktop, his_browser, manner, site_rules
+    from . import desktop, his_browser, manner
     opt = options.Options(app.settings.load())
     if opt("typist.paste") == "off" or not ctypes.WinDLL("user32").IsClipboardFormatAvailable(13):      # 13 = text
         return False
@@ -109,11 +109,23 @@ def _types_here(app) -> bool:
     program, host = str(desk.program(desk.active()) or ""), ""
     web = his_browser.is_browser(program)
     if web:
+        host = front_site()
+    return manner.of(app.base, program, host, web).get("type", "quick") != "quick"
+
+
+_front = [0.0, ""]
+
+
+def front_site() -> str:
+    """The website he has in front of him, "" = none, or no extension. Remembered for two seconds: while he dictates it is asked again and again."""
+    from . import bridge, site_rules
+    if time.time() - _front[0] > 2:
         try:
             host = site_rules.host(str((bridge.call("front", 2) or {}).get("url") or ""))
-        except Exception:                             # no extension, no website in front: then only what is set for the browser counts
+        except Exception:                             # then only what is set for the browser counts
             host = ""
-    return manner.of(app.base, program, host, web).get("type", "quick") != "quick"
+        _front[:] = [time.time(), host]
+    return _front[1]
 
 
 def _paste(user) -> None:
@@ -153,7 +165,8 @@ def _pressed(app, sure: bool = False) -> None:
     try:
         desk, opt = desktop.Desktop(), options.Options(app.settings.load())
         program = str(desk.program(desk.active()) or "")
-        own = manner.of(app.base, program, browser=his_browser.is_browser(program))
+        web = his_browser.is_browser(program)
+        own = manner.of(app.base, program, front_site() if web else "", web)
         if not sure and opt("typist.where") == "listed" and own.get("type", "quick") == "quick":
             return
         each, style, enter = usual(opt, own)

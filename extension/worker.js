@@ -2,6 +2,7 @@
 // The app decides what is allowed (core/browse_gate.py). Nothing here reads a password, what stands in a cookie, or the history.
 importScripts("lock.js");                                                  // post(): signed both ways
 importScripts("forget.js");                                                // cleaning up after a website
+importScripts("mine.js");                                                  // cookies of websites he closes himself
 
 const tabs = new Map();                                                    // tab -> { hosts, held, said, declined, yes }
 // Which tabs are the app's own is kept where it outlives this script: the browser puts it to sleep, and an update loads it anew. Then nobody knew them any more and they stayed open (12-29).
@@ -25,6 +26,7 @@ async function loop() {
       learn(Boolean(job.learn));
       forgets = job.forget === true;
       sweep().catch(() => {});
+      mineOn(job.mine === true).catch(() => {});
       keys(job.logins || []);
       if (job.id) work(job);
     } catch { misses += 1; await wait(3000); }                             // the app is not running

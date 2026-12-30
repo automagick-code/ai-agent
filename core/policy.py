@@ -21,12 +21,21 @@ class NotRun(ValueError):
     """Refused or held back. Not a fault of the tool, and nothing to work around."""
 
 
+class Never(NotRun):
+    """Refused because HE set it to never or off. ids: the settings that say so; about: what it is, in words (core/once.py)."""
+
+    def __init__(self, text: str, ids=(), about: str = "") -> None:
+        super().__init__(text)
+        self.ids, self.about = list(ids), about
+
+
 class Verdict:
     """The strictest answer so far, and why."""
 
     def __init__(self) -> None:
         self.answer, self.why, self.lines = "yes", [], []
         self.say = ""                                  # a refusal in words of its own
+        self.hard, self.ids = False, []                # hard: the app forbids it, not a setting of his; ids: settings that say no
 
     def add(self, answer: str, why: str, line: str = "") -> None:
         if answer == "yes":
@@ -51,6 +60,8 @@ def place(access, verdict: Verdict, path: Path, way: str, line: str = "") -> str
         return kind
     why = access.why_important(path)
     said = {"important": f"{path} is important: {why}"}.get(kind, f"{path} belongs to: {PLACE[kind]}")
+    if answer == "no":
+        verdict.ids.append(f"file.{kind}.{way}")
     verdict.add(answer, f"{said}. It would be {'deleted' if way == 'delete' else 'changed' if way == 'change' else 'read'}", line)
     return kind
 
@@ -63,8 +74,10 @@ def command(access, text: str, cwd: Path) -> Verdict:
         verdict.add(now, "This would open the user's own browser", line)
         verdict.say = "" if now != "no" else f"This would open the user's own browser: {line}. " + his_browser.say(access.opt("browser.on") is True)
     if any(his_browser.around(t) for t in texts):
+        verdict.hard = True
         verdict.add("no", "This reaches for the line to the user's browser past the app")
     if (loop := next(filter(None, (kinds.into_itself(t, cwd) for t in texts)), None)):
+        verdict.hard = True
         verdict.add("no", "This copies a folder into itself, again and again", loop[0])
         whole = loop[0].rstrip("*").rstrip("\\/") or "."
         verdict.say = (f"This would copy {loop[0]} into a folder that lies inside of it, and Windows then copies the copy too, again and again. Leave the new folder out: "
@@ -137,12 +150,15 @@ def settle(access, name: str, args: dict, verdict: Verdict) -> dict | None:
     if verdict.answer == "yes":
         return guard.doubt(access, name, args, verdict)      # None, or a question when it can not be undone and the security bot is on
     why = "; ".join(verdict.why[:4])
+    if verdict.answer == "no" and not verdict.hard and "verdict" in (getattr(access, "over", None) or {}):
+        verdict.answer = "ask"                        # he asked for it himself, and now he is asked (core/once.py)
+    ids = [] if verdict.hard else ["verdict", *verdict.ids]
     shown = "\n".join(verdict.lines[:6]) or str(args.get("command") or args.get("path") or "")[:800]
     if verdict.answer == "no" and verdict.say:
-        raise NotRun(verdict.say)
+        raise Never(verdict.say, ids, why)
     if verdict.answer == "no":
-        raise NotRun(f"{why}. The user has switched this off on the Tools page. This is not an error, and another way to do the same is "
-                     "not allowed either. Do what you can without it, and say in your report what you left out and why.")
+        raise Never(f"{why}. The user has switched this off on the Tools page. This is not an error, and another way to do the same is "
+                    "not allowed either. Do what you can without it, and say in your report what you left out and why.", ids, why)
     if verdict.answer == "think":
         key = (name, str(args.get("command") or args.get("path") or ""))
         reason = " ".join(str(args.get("why") or "").split())

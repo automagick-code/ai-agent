@@ -96,13 +96,14 @@ def asked(access, name: str) -> str:
 
 
 def free(access) -> bool:
-    """His setting: it may go to websites that are not on his list (browser.sites, his word 12-28 20:08)."""
-    return access.opt("browser.sites") == "yes"
+    """His setting: it may go to websites that are not on his list, to all or to some kind of them (site_groups.py; his word 12-28 20:08)."""
+    from . import site_groups
+    return site_groups.free(access.base, access.opt)
 
 
 def may_open(access, name: str) -> bool:
     from . import site_check                          # the lists of good and bad websites; his own list comes before them
-    return not never(access.base, name) and (fits(name, listed(access.base, access.chat_id)) or free(access) and not odd(name) and site_check.goes(access, name))
+    return not never(access.base, name) and (fits(name, listed(access.base, access.chat_id)) or not odd(name) and site_check.goes(access, name))
 
 
 def fence(access) -> list | dict:

@@ -11,7 +11,7 @@ import time
 import urllib.request
 
 from . import his_browser, his_hands, live, manner, pointer, program_rules, typist
-from .policy import NotRun
+from .policy import Never, NotRun
 
 OWN = re.compile(r"^(?:Symphony|Local Agent)\b")
 DULL = {"Pane", "Group", "Custom", "Thumb", "Separator", "ScrollBar", "TitleBar", "Window", "Image"}
@@ -128,8 +128,8 @@ class Hands:
         if OWN.match(found["title"]):
             raise ValueError("That is this app's own window. It is not touched.")
         self.guard = his_hands.of(self.access, self.d, found["id"])
-        if self.access and not self.guard and program_rules.of(self.access.base, self.program(found["id"])) == "never":
-            raise NotRun(f"The user has put {program_rules.name(self.program(found['id']))} on his list of programs you never touch. Do not try another way.")
+        if self.access and not self.guard and program_rules.of(self.access.base, name := program_rules.name(self.program(found["id"]))) == "never" and f"program.{name}" not in (getattr(self.access, "over", None) or {}):
+            raise Never(f"The user has put {name} on his list of programs you never touch. Do not try another way.", [f"program.{name}"], f"mouse and keyboard in {name}")
         if not self.guard and self.his(found["id"]):
             raise ValueError(his_browser.say(bool(self.access and self.access.opt("browser.on"))))
         if self.access:                               # what is set apart for this program or website
@@ -474,9 +474,26 @@ def rule(access, args: dict) -> tuple[str, str]:
     try:
         h = Hands(_the_desk(), access.chat_id, access=access)
         program = program_rules.name(h.program(h.window(args.get("window"))["id"]))
+    except Never:
+        raise
     except (ValueError, OSError):                     # no such window: the step itself says so
         return "", ""
-    return program_rules.of(access.base, program), program
+    listed = program_rules.of(access.base, program)
+    return "ask" if listed == "never" else listed, program      # never comes as far as here only when he asked for it himself
+
+
+def site(access, args: dict) -> str:
+    """The website, when this step is in the tab of the job in his browser, else ""."""
+    if str(args.get("op") or "").strip().lower() in ("windows", "") or not his_hands.has_tab(access):
+        return ""
+    h = Hands(_the_desk(), access.chat_id, access=access)
+    try:
+        h.window(args.get("window"))
+    except NotRun:
+        raise
+    except (ValueError, OSError):                     # no such window: the step itself says so
+        return ""
+    return str(h.guard.host) if h.guard else ""
 
 
 def password_card(access, args: dict) -> dict | None:

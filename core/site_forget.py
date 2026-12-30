@@ -2,11 +2,11 @@
 The work is done in the extension (extension/forget.js): it knows which cookies were there before. This only says where, how and after how long, and writes down what it did."""
 from __future__ import annotations
 
-from . import site_own, site_rules, site_visits
+from . import site_groups, site_own, site_rules, site_visits
 
 
 def anywhere(base, opt) -> bool:
-    return opt("browser.forget") != "no" or any(d.get("forget", "no") != "no" for d in site_own.load(base).values())
+    return bool(site_groups.anywhere(base, opt, "forget") - {"no"}) or any(d.get("forget", "no") != "no" for d in site_own.load(base).values())
 
 
 def of(base, opt, host: str) -> dict:

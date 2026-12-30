@@ -6,7 +6,7 @@ import shutil
 
 from pathlib import Path
 
-from . import held_words, agent_web, box, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, lessons, logins, old_chats, one_sign, policy, recycle, roadmap_words, settings_tool, shell, site_check, textfile, trash
+from . import held_words, agent_web, box, browse, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, lessons, logins, old_chats, one_sign, policy, recycle, roadmap_words, settings_tool, shell, site_check, site_own, textfile, trash
 from .permissions import Access
 from .reach import on as phone_on, tool as phone_tool
 from .video import tool as video
@@ -129,8 +129,8 @@ def gate(access: Access, name: str, args: dict) -> dict | None:
         return gate(access, "run_command", {"command": f'python "{args.get("path") or ""}" {args.get("args") or ""}'.strip(), "why": args.get("why")})
     state = access.opt(f"tool.{name}")
     if not action or access.modes[action] == "off" or state == "off":
-        raise policy.NotRun(f"The tool {name} is not available: the user has switched it off on the Tools page. Use another tool if one fits, "
-                            "or say what you left out.")
+        raise policy.Never(f"The tool {name} is not available: the user has switched it off on the Tools page. Use another tool if one fits, "
+                           "or say what you left out.", [f"tool.{name}", f"mode.{action}"] if action else [], f"use the tool {name}")
     ask = access.modes[action] == "ask" or state == "ask"
     if name == "computer" and str(args.get("op") or "").strip().lower() == "password":
         from . import hands
@@ -140,6 +140,15 @@ def gate(access: Access, name: str, args: dict) -> dict | None:
         verdict = policy.Verdict()
         from . import hands
         listed, program = hands.rule(access, args)
+        if (host := hands.site(access, args)):        # in the tab of the job: a row of its own (browser.hands), not the switch for programs (his word 12-29 23:18)
+            way = "yes" if host == browse.OWN else site_own.opt(access.base, host, access.opt)("browser.hands")
+            if way == "never":
+                raise policy.Never(f"The user does not want mouse and keyboard used on {host}. The tool browser does the same there (op click, fill).", ["browser.hands"], f"mouse and keyboard on {host}")
+            listed, program = ("allow", program) if way == "yes" else ("ask", host)
+            if way == "ask" and host in access.asked_for:
+                listed = "allow"
+            if host != browse.OWN and (clip := browse_gate.clip(access, host, args)):
+                verdict.add("ask", clip, held_words.step(args))
         if listed == "ask" and program not in access.asked_for:
             verdict.add("ask", f"work in {program} with mouse and keyboard until this reply is finished", held_words.step(args))
             return policy.settle(access, name, args, verdict)

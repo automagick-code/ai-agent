@@ -165,6 +165,7 @@ The work itself: nothing here knows about the page.
 - `core/new_tests.py` A new test that shows a change has to fail on the program as it was before (agreed 12-25).
 - `core/notes.py` The user's notes:
 - `core/old_chats.py` Nothing he or the model said gets lost (his go, 12-26):
+- `core/once.py` WHAT STANDS ON NEVER, AND HE ASKS FOR IT HIMSELF (his word 12-29 23:27:
 - `core/one_sign.py` One sign wrong and the whole program is dead:
 - `core/options.py` Every switch and number of the tool system, in one list.
 - `core/other_backend.py` ANOTHER PROGRAM'S MODEL SERVER (his wish 12-27 09:09:
@@ -282,7 +283,9 @@ The work itself: nothing here knows about the page.
 - `core/site_check.py` MAY IT GO TO A WEBSITE THAT IS NOT ON HIS LIST?
 - `core/site_feeds.py` THE FREE LISTS OF WEBSITES on the net (his word 12-28 22:02:
 - `core/site_forget.py` CLEANING UP AFTER A WEBSITE (his word 12-29 00:59):
+- `core/site_groups.py` WHAT COUNTS ON A KIND OF WEBSITE (his word 12-29 23:18:
 - `core/site_lists.py` LISTS OF GOOD AND BAD WEBSITES, kept on this PC (his word 12-28 22:02):
+- `core/site_mine.py` COOKIES OF WEBSITES HE CLOSES HIMSELF (his word 12-29 21:37 and 23:18:
 - `core/site_own.py` WHAT COUNTS ON ONE WEBSITE (his word 12-27 14:00):
 - `core/site_rules.py` On which websites the agent may work in his browser:
 - `core/site_update.py` Fetches the lists of websites (site_feeds.py) into the app (site_lists.py), one after the other:
@@ -588,7 +591,9 @@ The extension for his browser.
 - `extension/forget.js` Cleaning up after a website (his word 12-29 00:59; core/site_forget.py says where and how long):
 - `extension/learn.js` Only there when he switched on "Also what I type myself":
 - `extension/lock.js` The lock on the line to the app (core/ext_lock.py is the other side).
+- `extension/mine.js` Cookies of websites HE closes (his word 12-29 23:18; core/site_mine.py decides, for each website).
 - `extension/page.js` What runs inside a page, in a world of its own that the page's scripts can not reach:
+- `extension/signed.js` Is he signed in here?
 - `extension/worker.js` The agent's hands in his own browser.
 
 ## tasks

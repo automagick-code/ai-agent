@@ -193,7 +193,7 @@ class Rule(Folder):
         self.set["browser.top"] = "10k"
         self.assertIsNotNone(self.gate("https://r50000.test/"))
         self.set["browser.small"] = "no"
-        with self.assertRaisesRegex(NotRun, "not a well-known"):
+        with self.assertRaisesRegex(NotRun, "hardly known"):
             self.gate("https://tiny.example.org/")
         self.set["browser.small"] = "yes"
         self.assertIsNone(self.gate("https://tiny.example.org/"))
@@ -256,7 +256,7 @@ class Rule(Folder):
         hand = his_hands.Guard.__new__(his_hands.Guard)
         hand.access, hand.own, hand.host = self.access, False, "tiny.example.org"
         d = {"kind": "button", "name": "Show more", "href": "", "around": "", "submits": False, "method": "", "secrets": 0, "card": False, "dirty": False}
-        with self.assertRaisesRegex(NotRun, "not well known"):
+        with self.assertRaisesRegex(NotRun, "only reads"):
             hand._button(d)
         with self.assertRaisesRegex(NotRun, "op fill"):
             hand._writes({**d, "kind": "textbox"})
@@ -295,7 +295,7 @@ class Reads(Folder):
         site_rules.rule(self.base, "mine.test", "never")
         opt = lambda k: {"browser.sites": "yes", "browser.small": "read", "browser.top": "100k"}.get(k)      # noqa: E731
         say = lambda name: site_check.verdict(self.base, name, opt)      # noqa: E731
-        self.assertEqual((say("https://www.ebay.com/x")["good"], say("ebay.com")["say"]), (True, "opened: well known (rank 2)"))
+        self.assertEqual((say("https://www.ebay.com/x")["good"], say("ebay.com")["say"]), (True, "opened: well known (rank 2). It counts as: The biggest ones (first 10,000)"))
         self.assertIn("blocked: on a warning list", say("evil.com")["say"])
         self.assertIn("only to read", say("tiny.org")["say"])
         self.assertFalse(say("mine.test")["good"])

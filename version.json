@@ -1,10 +1,19 @@
 {
- "version": "0.39.1",
+ "version": "0.40.0",
  "news": [
-  "The message box shut itself to a sliver when words came in while another page was open. It stays open now.",
-  "Smaller buttons below the message box."
+  "Kinds of websites: where you have a login, the biggest, well known, less known, hardly known. Each opens and has its own answers, also for mouse, typing and clipboard.",
+  "Cookies of websites you close go by themselves, but stay where you have a login. Off as it comes: Computer use, Browser, \"All websites\".",
+  "Mouse and keyboard in the browser: a row of its own, on Allow. It no longer asks each time.",
+  "Something is on Never and you ask for it yourself: a box asks for this one time."
  ],
  "past": [
+  {
+   "version": "0.39.1",
+   "news": [
+    "The message box shut itself to a sliver when words came in while another page was open. It stays open now.",
+    "Smaller buttons below the message box."
+   ]
+  },
   {
    "version": "0.39.0",
    "news": [
@@ -330,18 +339,6 @@
    "version": "0.16.0",
    "news": [
     "Tools: click the name of a tool, and everything that can be set for it stands there. Sandbox, web search, commands, asking for help and MCP servers each have one place now, and one switch."
-   ]
-  },
-  {
-   "version": "0.15.1",
-   "news": [
-    "The page Roles opens again, and \"Test models while I am away\" works in your copy too.",
-    "Model library: tries again when Hugging Face hangs up, and a description that did not come is no longer kept as \"No description\". The tab is called Download.",
-    "Context: type 32K instead of 32768.",
-    "llama.cpp versions stand only in Model settings now. Updates: \"Auto-update\", and one \"Go back\" for each part.",
-    "The closed box is called Sandbox. Backup: \"Restore\".",
-    "\"Files, by where they are\" has lines between the rows.",
-    "The first page says when your model is loading."
    ]
   }
  ]

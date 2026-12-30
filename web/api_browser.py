@@ -1,21 +1,23 @@
 """His side of working in his browser (Computer use, Browser): is the extension there, his list of websites, his details for forms."""
 from __future__ import annotations
 
-from core import appdb, bridge, browser_list, browser_yes, ext_lock, flows, his_browser, manner, my_details, options, program_rules, site_check, site_own, site_rules, site_visits
+from core import appdb, bridge, browser_list, browser_yes, ext_lock, flows, his_browser, manner, my_details, options, program_rules, site_check, site_groups, site_lists, site_mine, site_own, site_rules, site_visits
 
 
 def _sites(base, opt=options.Options({})) -> list[dict]:
     """His list, and the websites the model was on by itself; the one it was on last comes first."""
     rules, own, seen = site_rules.rules(base), site_own.load(base), site_visits.load(base)
-    rows = [{"name": k, "word": site_check.word(base, k, opt), "what": rules.get(k, ""), "own": own.get(k, {}), "at": (seen.get(k) or {}).get("at", 0), "times": (seen.get(k) or {}).get("times", 0), "did": (seen.get(k) or {}).get("did", [])[::-1]} for k in {*rules, *own, *seen}]
+    rows = [{"name": k, "word": site_check.word(base, k, opt), "what": rules.get(k, ""), "own": own.get(k, {}), "group": site_groups.of(base, k), "at": (seen.get(k) or {}).get("at", 0), "times": (seen.get(k) or {}).get("times", 0), "did": (seen.get(k) or {}).get("did", [])[::-1]} for k in {*rules, *own, *seen}]
     return sorted(rows, key=lambda r: (-r["at"], r["name"]))
 
 
 def _view(app, said: str = "") -> dict:
     appdb.open_db(app.base)
+    own, ranked = site_groups.load(app.base, options.Options(app.settings.load())), site_lists.look(app.base, "example.com").ranked
     return {"said": said, **bridge.status(), "manner": manner.load(app.base), "flows": sorted({f["name"] for f in flows.listing(app.base)}), "folder": str(app.base / "extension"), "rules": _sites(app.base, options.Options(app.settings.load())),
             "known": [{"what": r["what"], "label": my_details.LABEL[r["what"]], "value": r["value"], "sites": r["sites"], "by": r.get("by", [])} for k, _l in my_details.FIELDS for r in my_details.rows(app.base) if r["what"] == k], "list": browser_list.look(app.base).get("said", ""),
-            "kinds": [list(f) for f in my_details.FIELDS], "forms": [{"name": k, "what": v, **{"from": [], "fields": {}, **my_details.own(app.base, k)}} for k, v in my_details.sites(app.base).items()], "waiting": my_details.waiting(app.base)}
+            "kinds": [list(f) for f in my_details.FIELDS], "forms": [{"name": k, "what": v, **{"from": [], "fields": {}, **my_details.own(app.base, k)}} for k, v in my_details.sites(app.base).items()], "waiting": my_details.waiting(app.base),
+            "groups": [{"id": g, "name": name, "help": site_groups.HELP[g], "own": own[g], "ready": g == "login" or ranked} for g, name in site_groups.GROUPS.items()], "mine": site_mine.view(app.base)}
 
 
 def get(app, req):
@@ -27,6 +29,10 @@ def post(app, req):
     b, said = req["body"], ""
     if isinstance(b.get("own"), dict):               # what counts on this one website: {name, put}
         site_own.change(app.base, str(b["own"].get("name")), b["own"]["put"] if isinstance(b["own"].get("put"), dict) else {})
+    elif isinstance(b.get("group"), dict):           # what counts on a kind of website: {id, put}
+        site_groups.change(app.base, options.Options(app.settings.load()), str(b["group"].get("id")), b["group"]["put"] if isinstance(b["group"].get("put"), dict) else {})
+    elif isinstance(b.get("login"), dict):           # his word whether he has a login there: {name, is: login, no or ""}
+        site_mine.say(app.base, str(b["login"].get("name")), str(b["login"].get("is") or ""))
     elif isinstance(b.get("manner"), dict):         # how it uses mouse and keyboard there: {kind: browser or site, name, put}
         manner.change(app.base, manner.place(str(b["manner"].get("kind")), str(b["manner"].get("name") or "")), b["manner"]["put"] if isinstance(b["manner"].get("put"), dict) else {})
     elif isinstance(b.get("rule"), dict):

@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 import urllib.parse
 
-from . import click_rules, site_lists, site_rules
+from . import click_rules, site_groups, site_lists, site_rules
 from .policy import NotRun
 
 TOPS = {"10k": 10_000, "100k": 100_000, "1m": 1_000_000}
@@ -48,9 +48,10 @@ def small(base, name: str, opt) -> bool:
 
 # ---------- the tool browser ----------
 def _way(access, name: str) -> str:
-    """For a website that is not well known: no, ask, read or yes. Where he is asked for every new website anyway, nothing is added."""
-    way = access.opt("browser.small")
-    return way if way in ("no", "ask", "read") and site_rules.free(access) and small(access.base, name, access.opt) else "yes"
+    """no, ask, words, read or yes: what he set for this kind of website (site_groups.py). His own list always counts as yes."""
+    if "browser.go" in (getattr(access, "over", None) or {}):
+        return "ask"
+    return "yes" if _his(access.base, name) else site_groups.go(access.base, name, access.opt)
 
 
 def refused(access, name: str) -> str:
@@ -58,13 +59,14 @@ def refused(access, name: str) -> str:
     if (no := warned(access.base, name)):
         return no
     if _way(access, name) == "no":
-        return f"{name} is not a well-known website, and the user has set that such websites are not opened in his browser. Use another one. {HIS}"
+        kind = site_groups.GROUPS.get(site_groups.of(access.base, name), "all websites that are not on his list")
+        return f"The user has set that this kind of website ({kind[0].lower() + kind[1:]}) is not opened in his browser, and {name} is one. Use another one. {HIS}"
     return ""
 
 
 def goes(access, name: str) -> bool:
     """Without a question (site_rules.may_open)."""
-    return not warned(access.base, name) and _way(access, name) not in ("no", "ask")
+    return not warned(access.base, name) and _way(access, name) in ("read", "yes")
 
 
 def loads(url: str) -> str:
@@ -76,7 +78,7 @@ def loads(url: str) -> str:
 def opens(access, name: str, url: str) -> str:
     """What he has to be asked before this address is opened, "" = nothing."""
     file = loads(url)
-    return f"download {file!r} from {name}, a website that is not well known" if file and _way(access, name) == "read" else ""
+    return f"download {file!r} from {name}, where the model may only read" if file and _way(access, name) == "read" else ""
 
 
 def _link(d: dict) -> str:
@@ -98,7 +100,7 @@ def step(access, name: str, op: str, d: dict | None) -> str:
     if _way(access, name) != "read" or op == "click" and _link(d) and not loads(d["href"]) and not click_rules.reasons(d):
         return ""
     what = {"click": "press {!r} on", "fill": "write into {!r} on"}.get(op, "fill in the form on").format(str((d or {}).get("name") or "a button without words")[:120])
-    return f"{what} {name}. It is not a well-known website, so until now the model only reads there. Your yes puts {site_rules.asked(access, name)} on your list of websites"
+    return f"{what} {name}. On this kind of website the model only reads, as you set it. Your yes puts {site_rules.asked(access, name)} on your list of websites"
 
 
 # ---------- reading and searching ----------
@@ -143,9 +145,6 @@ def verdict(base, text: str, opt) -> dict:
         return say(True, "opened: you allowed it yourself")
     if warned(base, name):
         return say(False, f"blocked: {word(base, name, opt)}")
-    if opt("browser.sites") != "yes":
-        return say(True, "you are asked first, as you set it for websites that are not on your list" + (f" ({w})" if (w := word(base, name, opt)) else ""))
-    if not small(base, name, opt):
-        return say(True, f"opened: {word(base, name, opt) or 'nothing is known against it'}")
-    way = {"no": (False, "blocked"), "ask": (True, "you are asked first"), "read": (True, "opened, only to read; you are asked before it presses or fills in something")}.get(opt("browser.small"), (True, "opened"))
-    return say(way[0], f"{way[1]}: {word(base, name, opt)}, not one of the well-known websites")
+    way = {"no": (False, "blocked"), "ask": (True, "you are asked first"), "words": (True, "you are asked first, but not when you named it in the chat"), "read": (True, "opened, only to read; you are asked before it presses or fills in something")}.get(site_groups.go(base, name, opt), (True, "opened"))
+    kind, known = site_groups.GROUPS.get(site_groups.of(base, name), ""), word(base, name, opt)
+    return say(way[0], way[1] + (f": {known or kind}" if known or kind else ": nothing is known against it") + (f". It counts as: {kind}" if kind else ""))

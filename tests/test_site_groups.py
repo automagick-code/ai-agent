@@ -1,0 +1,94 @@
+"""What counts on a kind of website, and the cookies of websites he closes (core/site_groups.py, site_mine.py; his words 12-29 23:18)."""
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from core import options, site_groups, site_lists, site_mine, site_own, site_rules
+
+RANK = {"big.com": 50, "shop.com": 40_000, "less.com": 600_000}
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base, self.set = Path(tmp.name), {}
+        look = lambda base, host: mock.Mock(ranked=True, good=[], bad=[], ads=[], rank=RANK.get(site_rules.whole(host), 0))      # noqa: E731
+        p = mock.patch.object(site_lists, "look", look)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def opt(self, id_):
+        return options.Options({"agent": self.set})(id_)
+
+    def on(self, host, row):
+        return site_own.opt(self.base, host, self.opt)("browser." + row)
+
+
+class Kinds(Base):
+    def test_the_nearest_counts(self):
+        self.assertEqual([site_groups.of(self.base, h) for h in ("www.big.com", "shop.com", "less.com", "tiny.org")], ["top10k", "top100k", "top1m", "unknown"])
+        self.set["browser.post"] = "words"
+        site_groups.change(self.base, self.opt, "top100k", {"post": "yes"})
+        self.assertEqual([self.on(h, "post") for h in ("big.com", "shop.com")], ["words", "yes"])
+        site_rules.rule(self.base, "shop.com", "login")      # a login comes before how well known it is
+        self.assertEqual(self.on("shop.com", "post"), "words")
+        site_groups.change(self.base, self.opt, "login", {"post": "ask"})
+        self.assertEqual(self.on("shop.com", "post"), "ask")
+        site_own.change(self.base, "shop.com", {"post": "never"})      # and the one website before all
+        self.assertEqual(self.on("shop.com", "post"), "never")
+        site_groups.change(self.base, self.opt, "login", {"post": ""})
+        self.assertNotIn("post", site_groups.load(self.base, self.opt)["login"])
+
+    def test_his_rows_of_before_go_on(self):
+        self.assertEqual([site_groups.go(self.base, h, self.opt) for h in ("big.com", "shop.com", "less.com", "tiny.org")], ["yes", "yes", "read", "read"])
+        self.set["browser.top"] = "10k"
+        self.assertEqual(site_groups.go(self.base, "shop.com", self.opt), "read")
+        self.set["browser.sites"] = "ask"              # asked for each: the old row for small ones never made that weaker
+        self.assertEqual(site_groups.go(self.base, "tiny.org", self.opt), "ask")
+        self.assertFalse(site_groups.free(self.base, self.opt))
+
+    def test_one_kind_apart_and_the_others_stay(self):
+        site_groups.change(self.base, self.opt, "unknown", {"go": "no"})
+        self.assertEqual([site_groups.go(self.base, h, self.opt) for h in ("less.com", "tiny.org")], ["read", "no"])
+        self.assertEqual(site_groups.load(self.base, self.opt)["login"], {"mine": "keep"})
+        for bad in ({"go": "often"}, {"nonsense": "yes"}, {"pay": "limit"}):
+            with self.assertRaises(ValueError):
+                site_groups.change(self.base, self.opt, "unknown", bad)
+
+
+class Cookies(Base):
+    def closed(self, host, maybe=False):
+        return site_mine.closed(self.base, self.opt, host, maybe)["how"]
+
+    def test_off_as_it_comes(self):
+        self.assertFalse(site_mine.on(self.base, self.opt))
+        self.assertEqual(self.closed("news.shop.com"), "keep")
+
+    def test_a_login_stays(self):
+        self.set["browser.mine"] = "clean"
+        self.assertTrue(site_mine.on(self.base, self.opt))
+        self.assertEqual(self.closed("shop.com"), "clean")
+        site_mine.signed(self.base, "www.shop.com")
+        self.assertEqual(self.closed("news.shop.com"), "keep")
+        site_mine.say(self.base, "shop.com", "no")      # his word is the last one
+        site_mine.signed(self.base, "shop.com")
+        self.assertEqual(self.closed("shop.com"), "clean")
+
+    def test_not_sure_stays_and_is_asked_once(self):
+        self.set["browser.mine"] = "clean"
+        self.assertEqual(self.closed("less.com", True), "keep")
+        self.assertEqual(site_mine.view(self.base)["maybe"], ["less.com"])
+        site_mine.say(self.base, "less.com", "no")
+        self.assertEqual((self.closed("less.com", True), site_mine.view(self.base)["maybe"]), ("clean", []))
+
+    def test_one_website_apart(self):
+        site_own.change(self.base, "tiny.org", {"mine": "clean"})
+        self.assertTrue(site_mine.on(self.base, self.opt))
+        self.assertEqual((self.closed("tiny.org", True), self.closed("shop.com")), ("clean", "keep"))
+        self.assertEqual(site_mine.closed(self.base, self.opt, "127.0.0.1", False)["how"], "keep")
+
+
+if __name__ == "__main__":
+    unittest.main()

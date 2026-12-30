@@ -2,6 +2,7 @@
 At the start of a chat: what stands on No. In a timed job, where nobody can press Allow: also what would be asked. Only words; the locks are policy.py and runner.py."""
 from __future__ import annotations
 
+from . import once
 from .options import ACTS
 
 HANDS = {"browser": "work on websites in his browser", "computer": "use mouse and keyboard in programs", "phone": "write to his phone", "web_search": "search the web"}
@@ -28,7 +29,7 @@ def rows(access) -> dict[str, list[str]]:
 def chat(access) -> str:
     """For the start of a chat."""
     no = rows(access)["no"]
-    return f"\nThe user has switched these off: {', '.join(no)}. Do not plan on them. Does the job need one, say so at once and go on with the rest." if no else ""
+    return f"\nThe user has switched these off: {', '.join(no)}. Do not plan on them. Does the job need one, say so at once and go on with the rest." + (" Only when he himself asks for exactly that in this chat: try it, the app asks him then." if once.on(access) else "") if no else ""
 
 
 def timed(access) -> str:

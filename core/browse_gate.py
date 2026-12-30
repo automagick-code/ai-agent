@@ -5,7 +5,7 @@ A yes counts for one press of one button as it stood there. Nothing here goes on
 from __future__ import annotations
 
 from . import bridge, browse, browser_yes, click_rules, contacts, his_tab, job_pages, logins, my_details, site_check, site_own, site_rules
-from .policy import NotRun
+from .policy import Never, NotRun
 from .reach import may as reach_may
 
 
@@ -15,6 +15,25 @@ PLAIN = False                                         # only for the tests: also
 def gate(access, args: dict) -> dict | None:
     """None = go ahead, a dict = the card for him, NotRun = no."""
     return browse.clean(access, _gate, args)
+
+
+def clip(access, host: str, args: dict) -> str:
+    """What is on his clipboard goes into this website: what he is asked, "" = nothing (row browser.clip). The text is compared, so it does not matter how the model got it."""
+    way = site_own.opt(access.base, host, access.opt)("browser.clip")
+    text = " ".join(str(args.get("text") or "").split())
+    if way == "yes" or args.get("clipboard") is not True and len(text) < 4:
+        return ""
+    if args.get("clipboard") is not True:
+        from . import clipboard
+        try:
+            own = " ".join(clipboard.paste().split())
+        except (ValueError, OSError):
+            own = ""
+        if len(own) < 4 or own not in text and text not in own:
+            return ""
+    if way == "never":
+        raise Never(f"The user does not want what is on his clipboard put into {host}. Ask him to do it himself, or go on without it.", ["browser.clip"], f"put what is on your clipboard into {host}")
+    return f"put what is on your clipboard into {host}"
 
 
 def _gate(access, args: dict) -> dict | None:
@@ -40,9 +59,9 @@ def _gate(access, args: dict) -> dict | None:
         if not own and site_rules.never(access.base, host):
             raise NotRun(f"The user has put {host} on his list of websites you never touch in the browser. Do not try another way.")
         if not own and (no := site_check.refused(access, host)):
-            raise NotRun(no)
+            raise Never(no, ["browser.go"], f"work on {host}") if site_check._way(access, host) == "no" and not site_check.warned(access.base, host) else NotRun(no)
         if not own and not (site_rules.may_open(access, host) if op == "open" else site_rules.fits(host, site_rules.listed(access.base, access.chat_id))):      # his own tab in front of him is not "going somewhere": there he is asked
-            words = {"kind": "site", "host": site_rules.asked(access, host)} if access.opt("browser.sites") != "ask" else None
+            words = {"kind": "site", "host": site_rules.asked(access, host)} if site_check._way(access, host) != "ask" else None
             why.append(f"work in your browser on {site_rules.asked(access, host)}. Your yes puts it on your list of websites")
             detail += [site_rules.odd(host)]
         why += [] if own or op == "here" else click_rules.left(click_rules.address(url), site_own.opt(access.base, host, access.opt))
@@ -64,7 +83,8 @@ def _gate(access, args: dict) -> dict | None:
             opt = site_own.opt(access.base, host, access.opt)      # what he set for this one website
             r = click_rules.reasons(d) + ([f"the page asks: {tab.wants[key]}"] if key in tab.wants else [])
             if (no := click_rules.no_to(d, r, opt)):
-                raise NotRun(no)
+                never = [k for k in dict.fromkeys(map(click_rules.kind, r)) if opt("browser." + k) == "never"]
+                raise Never(no, ["browser." + k for k in never], f"press {d['name'][:80]!r} on {host}: " + ", ".join(click_rules.KINDS[k] for k in never))
             if contacts.sends(access.chat_id, host, d, r):      # the very text he said yes to, to that contact
                 contacts.sent(access.chat_id)
                 r = []
@@ -104,6 +124,8 @@ def _gate(access, args: dict) -> dict | None:
         if not own and (ask := site_check.step(access, host, op, d)):      # a website that is not well known: until his yes it only reads there
             tab.small, words = True, {"kind": "site", "host": site_rules.asked(access, host)}
             why.append(ask)
+    if op == "fill" and not own and (says := clip(access, host, args)):
+        why.append(says)
     if not why and "ask" in (access.modes["web"], access.opt("tool.browser")):
         why.append(f"work in your browser: {op}")
         detail.append(str(args.get("text") or args.get("number") or "")[:300])

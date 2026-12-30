@@ -14,6 +14,9 @@ KINDS = ("pay", "post", "account", "close", "terms", "delete", "confirm", "unkno
 ANSWERS = {**{k: ("never", "ask", "words", "yes") for k in KINDS}, "cookies": ("never", "reject", "ask", "yes")}
 ANSWERS["private"] = ("no", "said", "yes")
 ANSWERS["forget"] = ("no", "new", "all")              # core/site_forget.py
+ANSWERS["clip"] = ("never", "ask", "yes")            # what is on his clipboard, into this website
+ANSWERS["hands"] = ("never", "ask", "yes")           # mouse and keyboard in the tab of the job (core/hands.py)
+ANSWERS["mine"] = ("keep", "show", "clean")          # cookies of a website he closes himself (core/site_mine.py)
 ANSWERS["pay"] = ("never", "ask", "words", "limit", "yes")
 _MONEY = r"(?:[$€£¥]|USD|EUR|GBP|US\$|CHF)"
 _NUM = r"(\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d\d?)?|\d[\d.,']*\d|\d)"
@@ -50,8 +53,10 @@ def name_of(base, host: str) -> str:
 
 def opt(base, host: str, usual):
     """The settings as they are on this website: opt("browser.pay") and so on."""
-    mine = of(base, host)
-    return lambda id_: mine[id_[8:]] if id_.startswith("browser.") and id_[8:] in mine and id_[8:] in ANSWERS else usual(id_)
+    from . import site_groups
+    over = getattr(usual, "over", None) or {}         # for this one step, because he asked for it himself (core/once.py)
+    mine, kind = of(base, host), site_groups.opt(base, host, usual)      # first this website, then its kind, then all
+    return lambda id_: over[id_] if id_ in over else mine[id_[8:]] if id_.startswith("browser.") and id_[8:] in mine and id_[8:] in ANSWERS else kind(id_)
 
 
 def change(base, name: str, put: dict) -> None:
