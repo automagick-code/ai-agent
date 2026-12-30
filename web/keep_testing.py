@@ -1,5 +1,5 @@
 """KEEP TESTING (his word, 12-26 16:54: "do tests unless I tell you to stop"). While the switch on Tools > Bench is on, the app gives itself one test after the other, round and round, without Claude and without anybody at the PC.
-It gives way to him: does he write in a chat, the test is broken off, and the next one begins when nobody has used the model for five minutes. Requests in the inbox go first.
+It gives way to him: does he write in a chat, dictate, or touch mouse or keyboard, the test is broken off within seconds, and the next one begins when the PC is free again: core/quiet.py, only at night as it comes (his word 12-29). Requests in the inbox go first.
 Every result is one line in logs/keep_testing.md: when, what, how much of it was right, how long."""
 from __future__ import annotations
 
@@ -8,13 +8,13 @@ import re
 import time
 from pathlib import Path
 
-from core import model_roles
+from core import model_roles, quiet
 from core.store import JsonStore
 
 GONE = re.compile(r"BROKE: (?:Connection\w*Error|RemoteDisconnected|URLError|IncompleteRead)")      # the model was taken away under it: his copy was closed (12-26 21:19), no fault of the test
-QUIET = 300                                           # seconds after his last use of the model
+HERE = 20                                             # seconds: a touch of the mouse this short ago means that he is at the PC
 TIMED = {"stack": 40, "chat": 20}                     # minutes, at most
-_last = {"his": 0.0, "mine": None, "parked": False, "load": 0.0}                    # when he used it last; the test that this file started: (part, name, folder)
+_last = {"his": 0.0, "mine": None, "parked": False, "load": 0.0, "own": False}                    # when he used it last; the test that this file started: (part, name, folder)
 
 
 def _store(app) -> JsonStore:
@@ -40,7 +40,6 @@ def on(app) -> bool:
 def switch(app, value: bool) -> None:
     from . import api_bench
     _store(app).update(on=value is True)
-    _last["his"] = 0.0                                # on = now, not in five minutes
     if not value and api_bench._state.get("running") and _last["mine"]:
         api_bench._state["stop"] = True               # he would rather have a test broken off than wait for its end
 
@@ -117,6 +116,31 @@ def _load(app) -> None:
     key = app.settings.load().get("starred", "")
     if key and app.find_quant(key):
         api.load(app, {"body": {"quant": key}})
+        _last["own"] = True
+
+
+def _he_uses(app) -> bool:
+    from core import shared_model
+    return _he_is_here() or shared_model.he_works(app, 15) or shared_model._last["his"] > time.time() - 15 or quiet.untouched() < HERE
+
+
+def give_way(app) -> bool:
+    """Every two seconds while a test runs (web/bench_inbox.py): is he back, or is the night over? The test is stopped and goes on later. A model loaded only for the tests is let go: it fills his memory."""
+    from . import api_bench
+    used = _he_uses(app)
+    if used:
+        _last["his"] = time.time()
+    if not used and quiet.in_hours(quiet.Options(app.settings.load())):
+        return False
+    if api_bench._state.get("running") and _last["mine"]:
+        if not _last["parked"]:
+            api_bench._state["stop"], _last["parked"] = True, True      # it goes on with it afterwards
+        return True
+    if _last["own"] and not api_bench._state.get("running"):
+        _last["own"] = False
+        if not app.server.status().get("borrowed"):
+            app.server.stop()
+    return False
 
 
 def step(app) -> str:
@@ -125,14 +149,12 @@ def step(app) -> str:
     from . import api_bench, api_speed
     theirs = shared_model.his_tests(app)
     app.testing = bool(api_bench._state.get("running")) or api_speed.busy(app) or on(app) and not theirs      # his copy looks at it and begins only when this is False: web/idle_tests.py
-    if on(app):
+    if give_way(app):
+        return "gives way"
+    free = not quiet.why_not(app, _last["his"])
+    if on(app) and free:
         awake.nudge()                                 # the PC must not fall asleep over it
     running = bool(api_bench._state.get("running"))
-    if _he_is_here() or shared_model.he_works(app, 15):
-        _last["his"] = time.time()
-        if running and _last["mine"]:
-            api_bench._state["stop"], _last["parked"] = True, True      # it goes on with it afterwards
-            return "gives way"
     if theirs and running and _last["mine"]:          # the tests of his copy change the model: this one is parked first and goes on after them
         api_bench._state["stop"], _last["parked"] = True, True
         return "gives way"
@@ -144,11 +166,11 @@ def step(app) -> str:
         _write_down(app)
     if theirs:
         return "his copy tests"
-    if on(app) and which_copy.workshop(app.base) and app.server.status().get("state") in ("idle", "error") and not shared_model.other(app) and time.time() - _last["load"] > 600:
+    if on(app) and free and which_copy.workshop(app.base) and app.server.status().get("state") in ("idle", "error") and not shared_model.other(app) and time.time() - _last["load"] > 600:
         _last["load"] = time.time()                   # his copy is closed: the workshop loads the model itself
         _load(app)
         return "loads the model"
-    if not on(app) or app.server.status().get("state") != "ready" or time.time() - _last["his"] < QUIET:
+    if not on(app) or app.server.status().get("state") != "ready" or not free:
         return "rests"
     kept, todo, more, way = _store(app).load(), rounds(), {}, None
     if kept.get("again"):                             # broken off for him: a long job goes on where it stood, a short talk begins anew
@@ -183,4 +205,4 @@ def first(app, role: str) -> None:
 def view(app) -> dict:
     file = Path(app.base) / "logs" / "keep_testing.md"
     rows = file.read_text(encoding="utf-8").splitlines()[3:] if file.is_file() else []
-    return {"on": on(app), "mine": bool(_last["mine"]), "last": [[c.strip() for c in r.strip("|").split("|")] for r in rows[-12:]][::-1], "count": len(rows)}
+    return {"on": on(app), "why": quiet.why_not(app, _last["his"]), "mine": bool(_last["mine"]), "last": [[c.strip() for c in r.strip("|").split("|")] for r in rows[-12:]][::-1], "count": len(rows)}

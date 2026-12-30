@@ -207,6 +207,16 @@ GROUPS = [
         _n("models.steps", "Worth it from", "So many steps of that kind have to lie ahead. A model that you chose yourself for a kind of work is loaded for a single step too.", 2, 1, 10, "steps"),
         _b("models.idle", "Test models while I am away", "New models, and those with tests missing, get their quick speed test and the tests of the kinds of work by themselves. It begins when nobody touched mouse or keyboard and nobody used the model for a quarter of an hour, and loads one model after the other. Come back or is a timed job due: it stops, and the model you had is loaded again, which takes up to a minute. A timed job that lies in the future does not hold it up. While the workshop runs tests, this waits.", False),
     ]),
+    ("idle", "When tests may run by themselves", [
+        _c("idle.when", "When", "Counts for the tests while you are away, for the model race, and for the workshop's tests. In every case only while nobody uses the PC: a touch of the mouse or a key, dictating, or a job for the model stops them within seconds. A test that was stopped goes on or begins anew later.", "night", ("night", "Only at night"), ("away", "Whenever I am away")),
+        _n("idle.from", "Night begins at", "The hour, 0 to 23.", 23, 0, 23, "o'clock"),
+        _n("idle.to", "Night ends at", "The hour, 0 to 23. The same hour as above: all day.", 7, 0, 23, "o'clock"),
+        _n("idle.rest", "Begin after", "So long nobody has to have touched mouse or keyboard, dictated, or used the model.", 15, 1, 240, "minutes"),
+    ]),
+    ("speed", "Settings of models, and the speed test", [
+        _b("models.lean", "Memory-saving start", "For settings you did not choose yourself. Models with experts (MoE) are read from the disk as needed, the experts stay off the graphics card and come onto it when they are used, and Qwen4's big table stays on the disk. The speed test starts from there, and never keeps a setting that takes over 2 GB more main memory. Off: llama.cpp's own defaults, and the speed test goes for speed alone.", True),
+        _n("models.floor", "Fast enough from", "For a model that does not fit into the graphics card as a whole. Writes it at least this fast in the speed test, the overflow is fine; slower, and the test says so and suggests a smaller file.", 20, 1, 200, "tokens per second"),
+    ]),
     ("race", "How the race works", [
         _c("race.how", "Model race", "Looks once a day for new models on Hugging Face that fit your card and memory, takes the most promising one, tests it while you are away with the same tests as yours, and removes it again when it is better at nothing. One at a time. \"Only suggest\": it makes the list, you press \"Try it\". \"By itself\": it downloads too, 5 to 25 GB for each model.", "off", ("off", "Off"), ("suggest", "Only suggest"), ("self", "By itself")),
         _t("race.wish", "What you are after", "In your own words, or names: \"good at coding\", \"Gemma\", \"long planning\". Your model puts the list in order by it. Empty = coding, planning and using tools.", ""),

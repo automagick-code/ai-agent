@@ -124,6 +124,7 @@ The work itself: nothing here knows about the page.
 - `core/ladder.py` THE WAY IN, ONE AFTER THE OTHER (his wish 12-28 00:24):
 - `core/lastsent.py` Keeps the last request sent to the model, for the "What the model sees" button.
 - `core/launch.py` Plans the FULL llama-server command once.
+- `core/lean.py` THE MEMORY-SAVING START (his word, 12-29):
 - `core/learn.py` LEARNING, the one way there is:
 - `core/learn_program.py` LEARN A PROGRAM (his go, 12-25 21:54):
 - `core/leave_check.py` WHAT HE DOES NOT WANT TO BE SENT, in his own loose words (his wish, 12-26 20:23):
@@ -201,6 +202,7 @@ The work itself: nothing here knows about the page.
 - `core/project_tools.py` TOOLS BY PROJECT (his word, 12-25 22:08):
 - `core/projects.py` Projects:
 - `core/prompts.py` System prompt files:
+- `core/quiet.py` WHEN TESTS MAY RUN BY THEMSELVES (his word, 12-29:
 - `core/race.py` THE MODEL RACE (his wish 12-27 23:14 and 23:17):
 - `core/race_chance.py` WHO IS TRIED NEXT in the model race:
 - `core/race_marks.py` BENCHMARK NUMBERS a maker gives on a model's page:

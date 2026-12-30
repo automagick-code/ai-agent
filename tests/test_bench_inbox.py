@@ -19,7 +19,7 @@ class Inbox(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.state = "ready"
-        self.app = SimpleNamespace(base=Path(tmp.name), server=SimpleNamespace(status=lambda: {"state": self.state, "key": "m1", "port": 1}))
+        self.app = SimpleNamespace(base=Path(tmp.name), settings=SimpleNamespace(load=lambda: {"agent": {"idle.when": "away"}}), server=SimpleNamespace(status=lambda: {"state": self.state, "key": "m1", "port": 1}))
         self.box = bench_inbox.folder(self.app)
         self.box.mkdir(parents=True)
         self.go, self.ran, self.speeding = threading.Event(), [], False

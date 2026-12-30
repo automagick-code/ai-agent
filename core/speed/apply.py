@@ -3,13 +3,13 @@ from __future__ import annotations
 
 import copy
 
-from core import flagcheck
+from core import flagcheck, lean
 from core.command import split_custom
 from core.resolve import clean
 from core.command import quoted
 
 # settings that only change speed and memory use, never what the model answers
-SPEED = {"--fit", "--fit-target", "--gpu-layers", "--n-cpu-moe", "--cpu-moe", "--n-cpu-ffn", "--moe-cache-mib", "--moe-cache-cpu-share",
+SPEED = {"--fit", "--fit-target", "--gpu-layers", "--n-cpu-moe", "--cpu-moe", "--n-cpu-ffn", "--moe-cache-mib", "--moe-cache-cpu-share", "--moe-cache-fit",
          "--override-tensor", "--tensor-split", "--split-mode", "--main-gpu", "--batch-size", "--ubatch-size", "--threads", "--threads-batch",
          "--load-mode", "--lazy-mode", "--flash-attn", "--no-kv-offload", "--no-op-offload", "--no-repack", "--prio", "--poll", "--spec-default"}
 # belong to every trial, because they change what is loaded or how full the memory is
@@ -40,8 +40,10 @@ def split(specs: dict, args: list[str]) -> tuple[list[str], dict]:
     base, config = [], {}
     for flag, value in flagcheck.pairs(specs, args):
         name = canonical(specs, flag)
-        if is_speed(name):
+        if is_speed(name) and not lean.stays(name, value):
             config[name] = value
+        elif is_speed(name):                          # how the file is read belongs to every trial
+            base += [name] if value is None else [name, value]
         elif name in CARRY:
             base += [name] if value is None else [name, value]
     return base, config
@@ -73,8 +75,14 @@ def restore(mc, quant: str, before: dict) -> None:
     mc._save(data)
 
 
-def use(mc, entries: list[dict], specs: dict, quant: str, config: dict, ctx: int | None, kv: str | None) -> list[str]:
-    """Writes config as this model's speed settings; every other speed setting of this model goes. Returns warnings."""
+def fresh(mc, entries: list[dict], specs: dict, quant: str) -> list[str]:
+    """How this model is placed and read is chosen by nobody any more, so the memory-saving start counts. Guessing ahead and reading portions stay."""
+    return use(mc, entries, specs, quant, {}, None, None, lambda flag, value: flag in lean.PLACE | lean.READS or flag == "--override-tensor")
+
+
+def use(mc, entries: list[dict], specs: dict, quant: str, config: dict, ctx: int | None, kv: str | None, goes=None) -> list[str]:
+    """Writes config as this model's speed settings; every other speed setting of this model goes, but not how the file is read (he set that, 12-29: a test had wiped it). Returns warnings."""
+    goes = goes or (lambda flag, value: is_speed(flag) and (flag in config or not lean.stays(flag, value)))
     data, warn = mc._data(), []
     scope = data.setdefault("quants", {}).setdefault(quant, {})
     shared = data.get("app") or {}
@@ -83,12 +91,13 @@ def use(mc, entries: list[dict], specs: dict, quant: str, config: dict, ctx: int
     for flag, value in flagcheck.pairs(specs, split_custom(text)):
         name = canonical(specs, flag)
         if name not in specs:                          # an older build's word for a speed setting (--mlock) goes too
-            name = flagcheck.RENAMED.get(name, (name,))[0]
-        if not is_speed(name) and not (name == "--ctx-size" and ctx) and not (name.startswith("--cache-type-") and kv):
+            if is_speed(flagcheck.RENAMED.get(name, (name,))[0]):
+                continue
+        if not goes(name, value) and not (name == "--ctx-size" and ctx) and not (name.startswith("--cache-type-") and kv):
             extra += [flag] if value is None else [flag, value]
     left = dict(config)
     for e in entries:
-        if not is_speed(e["flag"]):
+        if not goes(e["flag"], scope.get(e["id"], shared.get(e["id"]))):
             continue
         scope.pop(e["id"], None)
         if e["flag"] in left:

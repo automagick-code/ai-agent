@@ -79,6 +79,13 @@ class Table:
         self._do("UPDATE sessions SET state='paused' WHERE state='running'")
         return n
 
+    def outdated(self, rules: int) -> int:
+        """Tests made by older rules no longer count: they stay to be read, but nothing can be used or gone on with. Returns how many."""
+        old = [s for s in self._do("SELECT id, facts FROM sessions WHERE state IN ('done', 'paused')") if json.loads(s["facts"] or "{}").get("rules") != rules]
+        for s in old:
+            self._do("UPDATE sessions SET state='old' WHERE id=?", (s["id"],))
+        return len(old)
+
     # --- trials ---
     def begin(self, sid: int, key: str, config: dict, label: str) -> int:
         """Marks a trial as running BEFORE its server starts, so a trial that takes the PC down is known afterwards. Returns how often

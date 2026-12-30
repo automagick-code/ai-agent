@@ -5,7 +5,7 @@ import threading
 import time
 from pathlib import Path
 
-from core import usage, vram
+from core import hardware, usage, vram
 from core.server import ModelServer
 from . import measure, verdict
 
@@ -74,7 +74,7 @@ class Runner:
         if self.idle is None:
             self.idle = self._used()
         out: dict = {"ok": False}
-        said = ""
+        said, before = "", hardware._ram()
         with vram.Monitor(source=self.card) as watch:
             killer = threading.Thread(target=self._watch_cancel, args=(done := threading.Event(),), daemon=True)
             killer.start()
@@ -90,7 +90,9 @@ class Runner:
                 watch.look()
                 if self.server.status()["state"] != "ready":
                     raise measure.ServerGone("stopped at the end")
-                out["ok"] = True
+                out["ok"], now = True, hardware._ram()
+                if before and now:                    # what Windows can not give to other programs; a file that is only mapped does not count
+                    out["ram"] = round(max(0.0, now[0] - before[0]), 1)
             except (measure.ServerGone, ValueError) as exc:
                 said = str(exc)
             finally:

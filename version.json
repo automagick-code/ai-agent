@@ -1,16 +1,26 @@
 {
- "version": "0.37.0",
+ "version": "0.38.0",
  "news": [
-  "Pressing buttons on websites works when the page is behind other windows. A small green pointer shows what it presses (can be switched off)",
-  "Diary: every part opens on a click, with links, whole paths and a button for the folder. What did not work says why, and whether it was your permissions",
-  "Addresses in answers can be clicked, and the model names them without being asked",
-  "When you delete a chat, the app asks what to do with the project only that chat uses: keep it or delete both. Can be switched off under Planning",
-  "New: clean up when it leaves a website. Its cookies there go after 30 seconds, for all websites or only some. Off until you switch it on (Computer use, Browser)",
-  "The list of websites opens in a window of its own",
-  "Dictation: words appear while you talk with a pinned window too, and the pause can go down to 0.2 seconds",
-  "Updates: Symphony comes first, a real progress bar, and no more lines to click away after ffmpeg"
+  "Tests by themselves run only at night now (23:00 to 7:00) and only while nobody uses the PC. Mouse, keyboard, dictating or a job for the model stops them within seconds. Hours and all: Model management, at the bottom",
+  "Models with experts (MoE) get a memory-saving start: read from the disk as needed, the experts come onto the graphics card when they are used. Can be switched off",
+  "The speed test begins from there, keeps your settings for the hard drive, and never keeps what takes over 2 GB more main memory. Older results no longer count: test again",
+  "New button: Back to the memory-saving start, for one model or for all",
+  "Models that spill over from the graphics card: a limit of your own for what is fast enough (20 tokens per second)"
  ],
  "past": [
+  {
+   "version": "0.37.0",
+   "news": [
+    "Pressing buttons on websites works when the page is behind other windows. A small green pointer shows what it presses (can be switched off)",
+    "Diary: every part opens on a click, with links, whole paths and a button for the folder. What did not work says why, and whether it was your permissions",
+    "Addresses in answers can be clicked, and the model names them without being asked",
+    "When you delete a chat, the app asks what to do with the project only that chat uses: keep it or delete both. Can be switched off under Planning",
+    "New: clean up when it leaves a website. Its cookies there go after 30 seconds, for all websites or only some. Off until you switch it on (Computer use, Browser)",
+    "The list of websites opens in a window of its own",
+    "Dictation: words appear while you talk with a pinned window too, and the pause can go down to 0.2 seconds",
+    "Updates: Symphony comes first, a real progress bar, and no more lines to click away after ffmpeg"
+   ]
+  },
   {
    "version": "0.36.1",
    "news": [
@@ -325,17 +335,6 @@
    "news": [
     "Connections (Models): use the model of Unsloth Studio, LM Studio or Ollama in Symphony, or this model in another agent.",
     "Typing letter by letter: for programs you choose, in a job flow, or when you say it. Your key can be kept to those programs."
-   ]
-  },
-  {
-   "version": "0.12.0",
-   "news": [
-    "New look for all settings: one left line, clear names, explanations behind the i, round boxes and lists, green for what is chosen, least to most.",
-    "Model library: each model has a clean page of its own, there at once.",
-    "Updates: \"Install all\" with one restart. llama.cpp stands in one place now.",
-    "New switch: Test models while I am away (Model settings, What each model is good at).",
-    "Copy the settings of one model to another (Model settings). An entry for the Start menu (General).",
-    "Double and useless settings are gone."
    ]
   }
  ]

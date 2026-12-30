@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from core import turns
+from core import quiet, turns
 from tasks import everyday, playroom
 from web import api  # noqa: F401
 from web import api_bench, api_speed, bench_inbox, keep_testing
@@ -15,8 +15,8 @@ class Keep(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.app = SimpleNamespace(base=Path(tmp.name), server=SimpleNamespace(status=lambda: {"state": "ready"}))
-        self.began = []
+        self.app = SimpleNamespace(base=Path(tmp.name), settings=SimpleNamespace(load=lambda: {}), server=SimpleNamespace(status=lambda: {"state": "ready"}))
+        self.began, self.night, self.idle = [], True, 1e9
 
         def start(app, req):
             self.began.append(req["body"]["only"][0])
@@ -24,7 +24,7 @@ class Keep(unittest.TestCase):
             folder.mkdir()
             api_bench._state.update(running=True, stop=False)
             return {"started": str(folder)}
-        for p in (mock.patch.object(api_bench, "start", start), mock.patch.object(api_speed, "busy", lambda a: False), mock.patch.dict(api_bench._state), mock.patch.dict(keep_testing._last, his=0.0, mine=None), mock.patch.object(turns, "line", lambda: self.line)):
+        for p in (mock.patch.object(api_bench, "start", start), mock.patch.object(api_speed, "busy", lambda a: False), mock.patch.dict(api_bench._state), mock.patch.dict(keep_testing._last, his=0.0, mine=None), mock.patch.object(quiet, "in_hours", lambda o, now=None: self.night), mock.patch.object(quiet, "untouched", lambda: self.idle), mock.patch.object(turns, "line", lambda: self.line)):
             self.enterContext(p)
         self.line = []
         (self.app.base / "logs").mkdir()
@@ -68,11 +68,37 @@ class Keep(unittest.TestCase):
         self.assertEqual(keep_testing.step(self.app), "gives way")
         self.assertTrue(api_bench._state["stop"])
         api_bench._state["running"], self.line = False, []
-        self.assertEqual(keep_testing.step(self.app), "rests")      # five minutes
-        keep_testing._last["his"] -= 400
+        self.assertEqual(keep_testing.step(self.app), "rests")      # a quarter of an hour
+        keep_testing._last["his"] -= 1000
         self.assertIn("started", keep_testing.step(self.app))
         keep_testing.switch(self.app, False)
         self.assertTrue(api_bench._state["stop"])
+
+    def test_mouse_dictating_and_morning_stop_it_at_once(self):
+        from core import shared_model
+        for n, change in enumerate((lambda: setattr(self, "idle", 2), shared_model.touched, lambda: setattr(self, "night", False))):
+            self.idle, self.night = 1e9, True
+            shared_model._last["his"] = keep_testing._last["his"] = 0.0
+            keep_testing.switch(self.app, True)
+            keep_testing.step(self.app)
+            self.assertTrue(api_bench._state["running"], n)
+            self.assertFalse(keep_testing.give_way(self.app))
+            change()
+            self.assertTrue(keep_testing.give_way(self.app))
+            self.assertTrue(api_bench._state["stop"])
+            api_bench._state["running"] = False
+            keep_testing.step(self.app)                 # its line is written: parked, goes on later
+            self.assertFalse(api_bench._state["running"])
+            self.assertIn("goes on later", keep_testing.view(self.app)["last"][0][3])
+        shared_model._last["his"] = 0.0
+
+    def test_a_model_loaded_for_the_tests_goes_when_he_comes(self):
+        stopped = []
+        self.app.server.stop = lambda: stopped.append(1)
+        keep_testing._last["own"], self.idle = True, 1
+        keep_testing.give_way(self.app)
+        keep_testing.give_way(self.app)
+        self.assertEqual(stopped, [1])
 
     def test_every_test_exists_and_none_needs_the_mouse(self):
         names = {k: v["names"] for k, v in api_bench.parts().items()}
@@ -142,7 +168,7 @@ class Compare(Keep):
         keep_testing.step(self.app)
         api_bench._state["running"], self.line = False, []
         keep_testing.step(self.app)
-        keep_testing._last["his"] -= 400
+        keep_testing._last["his"] -= 1000
         keep_testing.step(self.app)
         self.assertTrue(used[2]["bare"])                               # parked, and the same way again
         rows = (self.app.base / "logs" / "compare.jsonl").read_text().splitlines()

@@ -6,7 +6,7 @@ from __future__ import annotations
 import socket
 from typing import Any
 
-from . import engine
+from . import engine, lean
 from .command import build_args, preview, split_custom
 from .server import build_command, free_port
 
@@ -67,6 +67,7 @@ def plan(app: Any, entries: list[dict], model: dict, quant: dict, custom: str | 
     model_path = quant["path"]
     n_combined = len(split_custom(combined))
     settings, typed = args[:len(args) - n_combined], args[len(args) - n_combined:]
+    settings += lean.for_launch(app, entries, model, quant, args)      # what nobody chose: the memory-saving start
     # Split typed into template and per-quant custom parts.
     n_template = len(split_custom(template)) if template else 0
     if n_template:

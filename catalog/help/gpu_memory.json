@@ -5,5 +5,6 @@
  "tensor_split": "Only for more than one graphics card. Leave empty.",
  "moe_cache_mib": "Video memory set aside to hold copies of the busiest experts, so they run on the graphics card. When it is full, older ones are swapped out, so it cannot overflow.\nauto = Unsloth's way (needs Unsloth's llama-server). A number = that many MiB. 0 = off.\nNeeds: Keep MoE experts on CPU.",
  "cpu_moe": "For Mixture-of-Experts (MoE) models, which only use a few of their 'expert' parts per word.\nOn = experts stay in normal RAM, the always-used part goes on the graphics card. This is how a model bigger than your card runs well.\nDoes the same as the override  .ffn_.*_exps.=CPU  (use one, not both).\nGoes with: MoE cache.",
- "moe_cache_cpu_share": "When the MoE cache is full and misses, this share of the missed experts is computed by the processor instead of being copied to the card.\n0 (default) to 1. A speed trade only, not a memory limit.\nNeeds: MoE cache on."
+ "moe_cache_cpu_share": "When the MoE cache is full and misses, this share of the missed experts is computed by the processor instead of being copied to the card.\n0 (default) to 1. A speed trade only, not a memory limit.\nNeeds: MoE cache on.",
+ "moe_cache_fit": "The experts stay in main memory and come onto the graphics card when they are used. llama-server picks the sizes itself, from the memory that is free. Used by itself for MoE models (Memory-saving start) unless you place the model by hand.\nNeeds Unsloth's llama-server. Goes with: Load mode mmap, or the experts are locked into main memory."
 }

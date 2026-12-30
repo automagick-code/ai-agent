@@ -1,21 +1,21 @@
 """TESTS WHILE HE IS AWAY (his word 12-27 08:41): a new model, and one with tests missing, gets its quick speed test and the tests of the kinds of work by itself. Switch: models.idle, off as it comes. Only in his own copy. They take turns with the tests of the workshop (web/keep_testing.py): those are parked for them and go on afterwards.
-Away = nobody touched mouse or keyboard and nobody used the model for a quarter of an hour, nothing is downloading, no test of his own runs. A timed job that lies in the future does not count; one that is due does.
+Away = nobody touched mouse or keyboard and nobody used the model for a quarter of an hour, and only at night (core/quiet.py, both can be set), nothing is downloading, no test of his own runs. A timed job that lies in the future does not count; one that is due does.
 Comes he back, or is a timed job due: the test is broken off and the model that was loaded before is loaded again. A speed test goes on later where it stood; another test begins anew.
 Results go where the workshop's go: the table of the speed test, and core/model_roles.py. Nothing of it lands in his chats. The settings of a model are never changed by it."""
 from __future__ import annotations
 
 import logging
-import os
 import re
 import time
 from pathlib import Path
 
-from core import model_roles, other_backend, race, shared_model, timers, turns, which_copy
+from core import model_roles, other_backend, quiet, race, shared_model, timers, turns, which_copy
 from core.options import Options
 from core.store import JsonStore
+from core.quiet import untouched
 from core.video import jobs as video_jobs
 
-QUIET, EVERY, TRIES = 900, 10, 2                      # seconds of rest before it begins; between two looks; so often one test is tried with one model
+EVERY, TRIES = 4, 2                                   # seconds between two looks; so often one test is tried with one model
 MINUTES = {"stack": 40, "chat": 20}
 log = logging.getLogger("web")
 _now = {"doing": None, "home": None, "used": 0.0, "text": "", "loading": "", "asked": False}      # home: the model he had loaded ("" = none), None = nothing was changed yet
@@ -30,16 +30,6 @@ def on(app) -> bool:
     return Options(app.settings.load())("models.idle") is True or race_run.on(app)
 
 
-def untouched() -> float:
-    """Seconds since mouse or keyboard were touched."""
-    if os.name != "nt":
-        return 1e9
-    import ctypes
-    info = (ctypes.c_uint32 * 2)(8, 0)
-    ctypes.windll.user32.GetLastInputInfo(ctypes.byref(info))
-    return ((ctypes.windll.kernel32.GetTickCount() - info[1]) & 0xFFFFFFFF) / 1000
-
-
 def _due(app) -> bool:
     return any(r.get("on", True) and r["next"] <= time.time() + 60 for r in timers.rows(app.base))
 
@@ -52,8 +42,8 @@ def busy(app) -> str:
         return "a chat is working"
     if getattr(app, "ringing", False) or _due(app):
         return "a timed job is due"
-    if min(untouched(), time.time() - _now["used"]) < QUIET:
-        return "you are here"
+    if why := quiet.why_not(app, max(_now["used"], shared_model._last["his"]), untouched()):
+        return why
     if getattr(app, "resting", False):
         return "the window is closed"
     if getattr(app, "downloader", None) and app.downloader.status.get("state") == "running":

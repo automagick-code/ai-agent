@@ -9,13 +9,15 @@ import threading
 import time
 from pathlib import Path
 
-from core import engine as versions, flagcheck, gguf, gpu, launch, llama_builds, vram
+from core import engine as versions, flagcheck, gguf, gpu, launch, lean, llama_builds, vram
+from core.options import Options
 from . import apply, measure, planner, spec, trial, verdict
 from .table import Table, tag
 
 log = logging.getLogger(__name__)
 KV = ("f16", "q8_0")
 MAX_TRIES = 2
+RULES = 2                                             # 2 (12-29): starts from the memory-saving settings; results of other rules no longer count
 
 
 class Tuner:
@@ -25,6 +27,7 @@ class Tuner:
         self.app, self.entries, self.reload, self.card = app, entries, reload, card
         self.table = Table(Path(app.base) / "config" / "speed.sqlite")
         self.table.unfinished()
+        self.table.outdated(RULES)
         self._lock, self._stop, self._thread = threading.Lock(), threading.Event(), None
         self.now = {"running": False, "sid": None, "text": "", "since": 0.0, "error": ""}
 
@@ -80,6 +83,8 @@ class Tuner:
             raise ValueError("A speed test is already running.")
         if s["state"] == "done":
             raise ValueError("That speed test is finished.")
+        if s["state"] == "old":
+            raise ValueError("That speed test was made by the old rules, for speed alone. Start a new one.")
         if s["build"] != self.flags()[1]:
             raise ValueError("llama-server was changed since then, so the old measurements do not count. Start a new speed test.")
         self._launch(s["id"])
@@ -105,9 +110,17 @@ class Tuner:
             base = apply.without(base, "--ctx-size")
         known = [a for a in flagcheck.pairs(specs, base) if not flagcheck.check(specs, *a)]
         base = [x for flag, value in known for x in ([flag] if value is None else [flag, value])]
+        saving = lean.on(self.app)
+        extra = lean.flags(self.app, model, quant, specs, args)
+        base += lean.flat({f: v for f, v in extra.items() if f != lean.CACHE})
+        start = {lean.CACHE: None} if saving and (lean.CACHE in extra or lean.CACHE in args) else {}
+        if lean.CACHE in extra:
+            current = {lean.CACHE: None, **current}
+        if saving and not start and info.get("moe"):       # he placed it by hand: the test begins from the usual start all the same
+            start = {f: v for f, v in lean.flags(self.app, model, quant, specs, []).items() if f == lean.CACHE}
         said = dict(known)
         moe, helpers = bool(info.get("moe")), quant.get("helpers") or []
-        return {"engines": self.engines(), "quant": key, "path": quant["path"], "moe": moe, "layers": int(info.get("block_count") or 0) or 1, "size_mib": round((quant.get("size_gb") or 0) * 1024),
+        return {"rules": RULES, "lean": saving, "start": start, "floor": int(Options(self.app.settings.load())("models.floor")), "engines": self.engines(), "quant": key, "path": quant["path"], "moe": moe, "layers": int(info.get("block_count") or 0) or 1, "size_mib": round((quant.get("size_gb") or 0) * 1024),
                 "vram_total": gpu.total_mib(), "logical": os.cpu_count() or 0, "base": base, "current": current, "quick": quick,
                 "ctx": said.get("--ctx-size") or "", "kv": said.get("--cache-type-k") or "f16", "kv_asked": bool(kv),
                 "max_ctx": int(info.get("context_length") or 0),
@@ -190,8 +203,11 @@ class Tuner:
             elif got["ok"] and got.get("overfull") and kind != "probe":
                 got["why"] = f"only {got['free'] / 1024:.1f} GB of video memory stayed free, which is too little to be safe"
             self.table.end(sid, key, "done" if got["ok"] else "failed", got, time.monotonic() - t0)
-        if not config and kind == "run":
+        first = facts.get("start") or {}
+        if config == first and kind == "run":
             self._lock_in(sid, runner, facts, got)
+            if first and not got["ok"]:               # it does not load like that: also not in everyday use
+                lean.give_up(self.app, facts["quant"])
         return got
 
     def _lock_in(self, sid: int, runner, facts: dict, got: dict) -> None:
@@ -199,7 +215,7 @@ class Tuner:
         if got.get("ok"):
             runner.patience, runner.sizes = got["seconds"], got["sizes"]
             facts["base_wrong"] = got.get("wrong") or {}
-        if "--ctx-size" not in runner.base:
+        if "--ctx-size" not in runner.base and (got.get("ok") or not facts.get("start")):
             ctx = got["ctx"] if got.get("ok") and got.get("ctx") else min(facts["max_ctx"] or 32768, 32768)
             facts["ctx"], facts["ctx_by_auto"] = str(ctx), ctx
             runner.base = runner.base + ["--ctx-size", str(ctx)]
@@ -245,6 +261,18 @@ class Tuner:
         if engine:
             warn.append("This model now runs with the llama.cpp version that won the test. Other models keep theirs. Back to before switches it back.")
         return {"ok": True, "warnings": warn}
+
+    def fresh(self, quant: str = "") -> dict:
+        """The memory-saving start for one model, "" = for all of them. Back to before undoes it."""
+        if self.running():
+            raise ValueError("Wait for the running speed test, or cancel it first.")
+        mc, warn = self.app.model_config, []
+        data = mc._data()
+        for key in [quant] if quant else dict.fromkeys(k for b in ("quants", "custom") for k in data.get(b) or {} if k != "_all"):
+            self.table.remember(key, {**apply.snapshot(mc, key), "own_engine": mc.get_value(versions.SCOPE, key) or ""}, -1)
+            warn += apply.fresh(mc, self.entries, self.flags()[0], key)
+            lean.again(self.app, key)
+        return {"ok": True, "warnings": list(dict.fromkeys(warn))}
 
     def back(self, quant: str) -> dict:
         kept = self.table.before(quant)

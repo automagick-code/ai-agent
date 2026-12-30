@@ -16,6 +16,7 @@ export function origin(entry, v, isQuant, info) {
       : { value: v.app_raw, kind: "template", own: true, from: "Default template (all models)", below };
   }
   if (v?.source?.startsWith("environment")) return { value: null, kind: "llama", from: v.source, below };
+  if (v?.source === "memory-saving start") return { value: v.value, kind: "llama", from: "the app's memory-saving start (Model management, When and how)", below };
   const fact = info?.[entry.max_from];
   if (fact && entry.default_text.includes("from model")) return { value: null, fact, kind: "gguf", from: "the .gguf file", below };
   return { value: null, kind: "llama", from: "llama.cpp's own default", below };

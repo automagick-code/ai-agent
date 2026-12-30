@@ -181,6 +181,7 @@ class Whole(unittest.TestCase):
             return r
         self.made = mock.patch.object(trial, "Runner", made)
         self.made.start()
+        self.app.settings.update(agent={"models.lean": False})      # speed alone, as before 12-29; the memory-saving way: test_the_saving_way
         self.tuner = self.new_tuner()
         self.key = "org/Demo-35B-GGUF::Q4_K_M"
 
@@ -249,6 +250,40 @@ class Whole(unittest.TestCase):
         self.assertIn("chatml", cmd)
         self.tuner.back(self.key)
         self.assertEqual(json.dumps(mc._data(), sort_keys=True), before)
+
+    def test_the_saving_way(self):
+        self.app.settings.update(agent={})
+        mc = self.app.model_config
+        mc.set_value("quants", self.key, {"load_mode": "mmap", "gpu_layers": "all", "fit": "off"})
+        mc.set_value("custom", self.key, "--n-cpu-moe 36")
+        sid = self.go(ctx="32768", kv="q8_0")
+        self.tuner.wait(300)
+        v = self.tuner.view(sid)
+        self.assertEqual((self.tuner.now["error"], v["state"]), ("", "done"))
+        self.assertIn("--moe-cache-fit", self.started()[0])
+        self.assertTrue(all("--load-mode mmap" in x and "--load-mode none" not in x for x in self.started()))
+        self.assertEqual(v["report"]["best"]["--moe-cache-cpu-share"], "0.8")
+        self.assertIn("memory-saving start", report.text(v))
+        self.tuner.use(sid)
+        left = mc._data()["quants"][self.key]
+        self.assertEqual((left["load_mode"], left["moe_cache_fit"]), ("mmap", True))
+        self.assertNotIn("gpu_layers", left)
+        self.assertNotIn("--n-cpu-moe", mc.get_value("custom", self.key) or "")
+        self.tuner.fresh(self.key)
+        self.assertNotIn("moe_cache_fit", mc._data()["quants"][self.key])
+        self.tuner.back(self.key)
+        self.assertEqual(mc.get_value("custom", self.key), "--n-cpu-moe 36")
+
+    def test_the_start_that_does_not_load_is_given_up(self):
+        self.app.settings.update(agent={})
+        with mock.patch.dict(os.environ, {"FAKE_NOCACHE": "1"}):
+            sid = self.go(ctx="32768", quick=True)
+            self.tuner.wait(120)
+        v = self.tuner.view(sid)
+        self.assertEqual(v["state"], "done")
+        self.assertNotIn("--moe-cache-fit", v["report"]["best"])
+        from core import lean
+        self.assertEqual(lean._bad(self.app).load()["bad"], [self.key])
 
     def other_engine(self, tag, boost):
         """A second llama.cpp program in runtime/, as llama_builds.install leaves it."""

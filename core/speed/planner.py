@@ -12,6 +12,7 @@ import math
 from core.speed import breakeven
 
 HEADROOM_MIB = 512          # video memory that must stay free: the desktop and the browser need some, and Windows swaps silently
+MORE_RAM = 2.0              # GB of main memory a setting may take more than the memory-saving start (his word 12-29: saving first, then speed)
 CLEARLY = 0.05              # a gain below 5% is not a gain
 MAX_PROBES = 8
 
@@ -114,6 +115,10 @@ class Plan:
             config, label = {**config, "--n-cpu-moe": room}, label.split(" (with ")[0] + f" (with {room} expert layers in main memory)"
             got = self._run(config, label)
         self.last = got
+        more = (got.get("ram") or 0) - (self.base.get("ram") or 0)
+        if self.f.get("lean") and got.get("ok") and more > MORE_RAM:
+            self.notes.append(f"Not kept: {label}. It takes {more:.0f} GB more main memory.")
+            return False
         did = effect(got, self.best_result)
         if did:
             self.effects.append({"label": label, **did})
@@ -126,13 +131,19 @@ class Plan:
 
     # --- the steps ---
     def go(self) -> dict:
-        self.say("plain default auto (the one everything is compared with)")
-        self.base = self.best_result = self._run({}, "plain default auto")
+        name, start = "the memory-saving start" if self.f.get("lean") else "plain default auto", self.f.get("start") or {}
+        self.say(f"{name} (the one everything is compared with)")
+        self.base = self.best_result = self._run(start, name)
+        if start and not self.base.get("ok"):
+            self.notes.append("The experts could not be fetched as needed here (" + (self.base.get("why") or "it did not load") + "), so llama.cpp's own auto fit is the start.")
+            self.f["start"] = start = {}
+            self.base = self.best_result = self._run({}, name + ", without the cache")
+        self.best = dict(start)
         if self.f.get("current") and not self.quick:
             self.try_(self.f["current"], "your settings of today", "your own settings")
         (self.moe if self.f.get("moe") else self.dense)()
         self.engines()
-        if not self.quick and self.best:
+        if not self.quick and self.kept:
             self.confirm()
         return self.outcome()
 
@@ -140,7 +151,24 @@ class Plan:
         per = max(1.0, self.f["size_mib"] * 0.92 / max(1, self.f["layers"]))
         return math.ceil(max(0, self.f["size_mib"] + spare - (self.f.get("vram_total") or 0)) / per), per
 
+    def saving(self) -> None:
+        """MoE, from the memory-saving start: the experts stay in main memory, only how they get onto the card is tuned. Placing them by hand brought 4% at most in five tests on his PC, all of them in memory with a cache 24% more writing."""
+        if self.f.get("start"):
+            self.try_({**self.best, "--moe-cache-cpu-share": "0.8"}, "the processor computes 80% of the experts that are not on the card", "the processor helps with the experts")
+            self.try_({"--moe-cache-mib": "0"}, "llama.cpp's auto fit, without the cache", "auto fit without the cache")
+        elif not self.allowed({"--moe-cache-mib": "512"}):
+            rest = {"--fit": "off", "--gpu-layers": "all"}
+            seen = self._probe({**rest, "--n-cpu-moe": str(self.f["layers"])}, "does it fit with all experts in main memory")
+            if fits(seen):
+                self.cache(rest, self.f["layers"], seen, self._start()[1])
+        self.batches()
+        self.speculate()
+        if not self.quick:
+            self.threads()
+
     def moe(self) -> None:
+        if self.f.get("lean"):
+            return self.saving()
         rest = {"--fit": "off", "--gpu-layers": "all"}
         start, per = self._start()
         n, seen = lowest_fit("--n-cpu-moe", self.f["layers"], self._probe, rest, start, per)
@@ -217,6 +245,8 @@ class Plan:
                 return
 
     def pinned(self) -> None:
+        if self.f.get("lean"):
+            return                                    # the whole model in main memory for a few percent
         self.try_({**self.best, "--load-mode": "none"}, "model copied into main memory instead of mapped from disk", "model held in main memory")
 
     def speculate(self) -> None:
@@ -244,20 +274,20 @@ class Plan:
 
     def confirm(self) -> None:
         """Measured hours ago is not measured now: the winner and plain auto once more, one after the other."""
-        self.say("measuring the winner and plain auto once more")
+        self.say("measuring the winner and the start once more")
         best = self._run(self.best, "the winner once more", kind="confirm")
-        base = self._run({}, "plain default auto once more", kind="confirm")
+        base = self._run(self.f.get("start") or {}, "the start once more", kind="confirm")
         if self.base.get("ok") and best.get("ok") and base.get("ok"):
             self.best_result = dict(best, turn=(best["turn"] + self.best_result["turn"]) / 2)
             self.base = dict(base, turn=(base["turn"] + self.base["turn"]) / 2)
         elif not best.get("ok"):
             self.notes.append("The winner failed when it was measured a second time, so it is not recommended.")
-            self.best, self.best_result, self.kept = {}, self.base, []
+            self.best, self.best_result, self.kept = dict(self.f.get("start") or {}), self.base, []
 
     def outcome(self) -> dict:
-        ok = bool(self.best) and better(self.best_result, self.base)
-        if self.best and not ok:
-            self.notes.append("Nothing clearly beat plain default auto in the end.")
-        return {"best": self.best if ok else {}, "gain": gain(self.best_result, self.base) if ok and self.base.get("ok") else 0.0,
+        ok = bool(self.kept) and better(self.best_result, self.base)
+        if self.kept and not ok:
+            self.notes.append("Nothing clearly beat the start in the end.")
+        return {"lean": bool(self.f.get("lean")), "best": self.best if ok else {}, "gain": gain(self.best_result, self.base) if ok and self.base.get("ok") else 0.0,
                 "base_result": self.base, "best_result": self.best_result if ok else self.base, "kept": self.kept if ok else [],
                 "notes": self.notes, "fit": self.fit, "effects": self.effects, "guessing": self.guessing, "works": bool(self.best_result.get("ok"))}

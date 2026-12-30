@@ -1,5 +1,5 @@
 {
- "load_mode": "How the model file is read.\nauto: normal. mmap: read from disk as needed, loads fast (needed for Lazy tensor reading). mlock: keep it pinned in RAM so Windows cannot swap it out (needs enough RAM). none: read it all in.",
+ "load_mode": "How the model file is read.\nauto: normal. mmap: read from disk as needed, loads fast (needed for Lazy tensor reading). With a MoE cache, say mmap by name: on auto the experts are locked into main memory. mlock: keep it pinned in RAM so Windows cannot swap it out (needs enough RAM). none: read it all in.",
  "lazy_mode": "Reads certain large tables (Qwen4's 'engram') from the SSD only when needed instead of holding them in memory.\nauto: on for tables over 4 GB. on / off.\nNeeds: Load mode mmap (or auto).",
  "shard": "Extra files holding parts of a split model. Split files are found automatically, so leave empty.",
  "override_tensor": "Forces named parts of the model onto a device. Separate several rules with commas.\nper_layer_token_embd=CPU : keeps Qwen4's engram out of video memory.\n.ffn_.*_exps.=CPU : keeps MoE experts in RAM (same as Keep MoE experts on CPU)."

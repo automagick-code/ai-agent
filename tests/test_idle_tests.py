@@ -27,7 +27,7 @@ class Idle(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name)
-        self.app = NS(base=self.base, server=Server(), settings=JsonStore(self.base / "config" / "settings.json", {"starred": "a::Q4", "agent": {"models.idle": True}}),
+        self.app = NS(base=self.base, server=Server(), settings=JsonStore(self.base / "config" / "settings.json", {"starred": "a::Q4", "agent": {"models.idle": True, "idle.when": "away"}}),
                       get_scan=lambda: {"models": [{"name": "A", "quants": [{"key": "a::Q4", "quant": "Q4"}]}, {"name": "B", "quants": [{"key": "b::Q8", "quant": "Q8"}]}]}, downloader=None)
         self.speed, self.bench, self.loads, self.idle = {"on": False, "done": ["a::Q4"]}, {"running": False, "stop": False}, [], 5000
         tuner = NS(table=NS(sessions=lambda q="": [{"id": 1, "quant": k, "state": "done"} for k in self.speed["done"] if q in ("", k)]), cancel=lambda: self.speed.update(on=False), resume=lambda i: None)

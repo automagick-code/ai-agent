@@ -90,6 +90,11 @@ def back(app, req):
     return tuner(app).back(str(req["body"].get("quant") or ""))
 
 
+def fresh(app, req):
+    """body: quant, "" = all models. The memory-saving start counts again."""
+    return tuner(app).fresh(str(req["body"].get("quant") or ""))
+
+
 def flags(app, req):
     """Do the saved settings still work with the llama-server that is installed now?"""
     from web import api
@@ -111,5 +116,5 @@ def card(app, req):
 
 
 ROUTES = {("GET", "/api/speed"): status, ("GET", "/api/speed/view"): view, ("POST", "/api/speed/start"): start, ("POST", "/api/speed/resume"): resume,
-          ("POST", "/api/speed/cancel"): cancel, ("POST", "/api/speed/use"): use, ("POST", "/api/speed/back"): back,
+          ("POST", "/api/speed/cancel"): cancel, ("POST", "/api/speed/use"): use, ("POST", "/api/speed/back"): back, ("POST", "/api/speed/fresh"): fresh,
           ("GET", "/api/speed/flags"): flags, ("POST", "/api/speed/flags/drop"): drop, ("GET", "/api/speed/card"): card}

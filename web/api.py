@@ -14,7 +14,7 @@ from typing import Any, Iterator
 
 from core import catalog, chat as chat_mod, engine, fitreport, other_backend, prompts
 from core.command import build_args, preview
-from core import options, shared_model, talking
+from core import lean, options, shared_model, talking
 from core.launch import plan
 from core.resolve import resolve, clean
 
@@ -102,7 +102,19 @@ def load(app, req):
     app.server.start(p["model"], port=p["port"], args=p["args"], key=quant_key, exe=p["exe"],
                      label=f"{model['name']} · {quant['quant']}" + ("" if p["exe"] == app.server_path() else f" · {engine.view(app, quant_key, p['args'])['now']}"))
     app.remember_load(quant_key, {"last_model": model["id"], "time": time.time()})
+    if lean.CACHE in p["args"] and lean.CACHE not in req_custom:
+        threading.Thread(target=_without_cache, args=(app, quant_key), daemon=True).start()
     return {"status": "starting"}
+
+
+def _without_cache(app, key: str) -> None:
+    """The memory-saving start is the app's own idea: does the model not come up with the MoE cache, it is loaded once more without, and from then on always."""
+    while (st := app.server.status())["state"] == "starting" and st.get("key") == key:
+        time.sleep(1)
+    chosen = (app.model_config._data().get("quants", {}).get(key) or {}).get("moe_cache_fit") or app.model_config.get_value("app", "moe_cache_fit")
+    if st["state"] == "error" and st.get("key") == key and not chosen:
+        lean.give_up(app, key)
+        load(app, {"body": {"quant": key}})
 
 
 def stop(app, req):
@@ -211,8 +223,11 @@ def api_get_values(app, req):
         raise ApiError(400, "quant query param is required")
     mc = app.model_config
     result = []
+    usual = lean.shown(app, ALL_CATALOG, quant_key)
     for entry_id in sorted(ALL_IDS):
         resolved = _resolve_value(entry_id, quant_key, mc)
+        if resolved["value"] is None and entry_id in usual:
+            resolved = {"value": usual[entry_id], "source": "memory-saving start"}
         raw = mc.get_value("app", entry_id)
         qraw = None
         raw_quants = mc._data().get("quants", {})

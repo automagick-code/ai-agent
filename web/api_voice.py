@@ -8,7 +8,7 @@ import os
 import threading
 import time
 
-from core import dictate, dictate_pin, doubts, ear_model, live_text, manner, my_voice, options, said_aloud, said_orders, talking, teach, voice, voice_joins, voice_stay
+from core import dictate, dictate_pin, doubts, ear_model, live_text, manner, my_voice, options, said_aloud, said_orders, shared_model, talking, teach, voice, voice_joins, voice_stay
 from . import voice_again
 
 _state = {"running": False, "text": "", "error": "", "stop": False}
@@ -67,6 +67,8 @@ def hear(app, req):
     opt = options.Options(app.settings.load())
     names, box = str(opt("voice.names") or ""), str(b.get("box") or "")
     asleep, spoken = b.get("asleep") is True, str(b.get("spoken") or "")
+    if not asleep:                                    # while it only waits for its name, any noise in the room comes here
+        shared_model.touched()
     left, unsure, more, talk = [], False, {}, str(b.get("talk") or "")[:40]
     who, strict = str(opt("mine.who")), float(opt("mine.strict"))
     if b.get("all") is not True and who != "all" and ear_model.ready(app.base) and not (who == "start" and asleep):

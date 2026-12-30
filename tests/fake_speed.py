@@ -37,11 +37,17 @@ LAYERS, PER, FIXED = {"moe": (40, 500, 1500), "dense": (40, 450, 1500), "small":
 ctx = int(val("--ctx-size", "0")) or 40960
 ub = int(val("--ubatch-size", "512"))
 kv = ctx * (0.05 if val("--cache-type-k", "f16") == "f16" else 0.027)
-cache = int(val("--moe-cache-mib", "0"))
+auto = "--moe-cache-fit" in args
+if auto and os.environ.get("FAKE_NOCACHE"):
+    print("GGML_ASSERT(cache) failed", flush=True)
+    sys.exit(3)
+cache = 4000 if auto else int(val("--moe-cache-mib", "0"))
 share = float(val("--moe-cache-cpu-share", "0"))
 fixed = card["idle"] + FIXED + kv + ub * 0.6 + (cache + 380 if cache else 0)
 flag = "--n-cpu-moe" if kind == "moe" else "--n-cpu-ffn"
-if val("--fit", "on") == "on" and flag not in args:
+if auto:
+    out = LAYERS
+elif val("--fit", "on") == "on" and flag not in args:
     out = max(0, math.ceil((fixed + LAYERS * PER - (card["total"] - 1024)) / PER))
 else:
     out = min(LAYERS, int(val(flag, "0")))
@@ -58,7 +64,7 @@ print(f"""0.02.000.000 I load_tensors: offloaded {LAYERS + 1}/{LAYERS + 1} layer
 card_file.write_text(json.dumps(dict(card, used=used)))
 on_card = 1 - out / LAYERS
 if cache:                                             # the cache turns misses into hits, a CPU share helps
-    on_card += min(0.35, cache / 8000) * (1 if share else 0.4)
+    on_card += (0.7 if auto else min(0.35, cache / 8000)) * (1 if share else 0.6 if auto else 0.4)
 write = 12 + 60 * on_card ** 2 if kind != "small" else 60.0
 read = 200 + 500 * on_card + (ub - 512) * 0.12
 if val("--load-mode", "auto") == "none":

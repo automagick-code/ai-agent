@@ -122,3 +122,6 @@ Before (school, planner, 17:49): 10 of 12, 24.3 min, 96 turns, 145 calls.
 - Read there: `run {"what":"command","target":"command","args":["-Command","Copy-Item ..."]}` was run as a program called "command" (twice in one job). Mended in `desk_build.build`. The planner dropped the step that makes notes/output_before.txt and later steps needed it: it noticed by itself and put it back.
 - School finished with Qwen4 and 0.31.2 (02:09): 12 of 12 for the first time, 13 minutes, 110 turns, 4 sent back. The five finished ones before it: 8, 10, 10, 10, 10. Part of that is the test itself (it no longer counts the backup folder, since 0.28.0). One run: no proof.
 - conf_missing_file on 0.31.2 was parked after 6 turns: whether "you decide" helps is OPEN. From 02:13 on his own copy tested models ("Test models while I am away"), the workshop waited, as it should.
+
+## When tests run by themselves (12-29, his word)
+`core/quiet.py`, group "idle" in the options: only at night (23 to 7) and after 15 minutes without mouse, keyboard, dictating or a job, in both copies, the model race too. `keep_testing.give_way` looks every two seconds. Cause: his dictating lagged and Pin did not react while a test ran, because only the use of the model had counted. A model loaded only for the tests is let go when he comes back.

@@ -19,6 +19,11 @@ _last = {"his": 0.0, "wants": 0.0, "on": False}      # on: the app itself runs (
 log = logging.getLogger(__name__)
 
 
+def touched() -> None:
+    """He dictates: that counts as using it, so tests give way in both copies (12-29: the words lagged behind a running test)."""
+    _last["his"] = time.time()
+
+
 def folder() -> Path:
     return Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share") / which_copy.NAME
 

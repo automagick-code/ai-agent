@@ -164,7 +164,13 @@ def loop(app) -> None:
             step(app)
         except Exception:
             log.exception("bench inbox")
-        time.sleep(EVERY)
+        for _ in range(EVERY // 2):                   # he is back: that can not wait for the next look
+            time.sleep(2)
+            try:
+                if keep_testing.give_way(app):
+                    break
+            except Exception:
+                log.exception("giving way")
 
 
 def _race(app) -> None:

@@ -4,7 +4,7 @@ from __future__ import annotations
 import base64
 import binascii
 
-from core import dictate, dictate_pin, ear_model, live_text, manner, my_voice, options, voice, voice_joins
+from core import dictate, dictate_pin, ear_model, live_text, manner, my_voice, options, shared_model, voice, voice_joins
 from . import voice_again
 
 
@@ -23,6 +23,7 @@ def part(app, req):
         sound = None if got["unsure"] else got["sound"]
     if not sound:
         return {}
+    shared_model.touched()
     names = str(opt("voice.names") or "")
     raw = voice.hear(app.base, sound, str(opt("voice.file") or "") or str(opt("voice.model")), names, voice_joins.prompt("cursor" if cursor else "agent", str(b.get("talk") or "")[:40]))
     if cursor:
