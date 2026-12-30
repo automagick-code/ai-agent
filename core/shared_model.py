@@ -52,7 +52,8 @@ def _answers(port) -> bool:
 def tell(app, where: Path | None = None) -> None:
     """Writes this copy's own file."""
     from . import turns
-    if any(not str(c).startswith("try") for c in turns.line()):
+    from .video import jobs as video_jobs
+    if any(not str(c).startswith("try") for c in turns.line()) or video_jobs.busy():
         _last["his"] = time.time()
     st = app.server.status()
     own = st if st["state"] in ("starting", "ready") and (not st.get("borrowed") or st.get("outside") and not which_copy.workshop(app.base)) else None

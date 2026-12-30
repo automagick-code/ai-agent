@@ -60,8 +60,21 @@ def log(base: Path, chat: str, name: str, args: dict, why: str, reason: str) -> 
 
 
 def listing(base: Path) -> dict:
+    from . import held_words
     data = _load(base)
-    return {"items": [x for x in reversed(data["items"])][:60], "log": list(reversed(data.get("log") or []))[:60]}
+    rows = [{**x, "said": held_words.said(x), "moment": x["name"] in held_words.MOMENT} for x in reversed(data["items"]) if not held_words.over(x)]
+    return {"items": rows[:60], "log": list(reversed(data.get("log") or []))[:60]}
+
+
+def forget(base: Path, numbers: list[int]) -> int:
+    """Off the list without a word to the model: he does not care, or that moment is over."""
+    with _lock:
+        data, n = _load(base), 0
+        for x in data["items"]:
+            if x["id"] in numbers and x["state"] == "open":
+                x["state"], n = "gone", n + 1
+        _save(base, data)
+    return n
 
 
 def settle(base: Path, number: int, allowed: bool, run) -> dict:

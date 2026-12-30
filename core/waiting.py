@@ -3,7 +3,7 @@ Three kinds: "ask" = a question with Allow and Deny that stands in a chat now (c
 A step that waits for something else, a file or a time (core/waits.py), is not his to answer and is left out."""
 from __future__ import annotations
 
-from . import approvals, held, home, plan_view, waits
+from . import approvals, held, held_words, home, plan_view, waits
 
 _seen: dict = {}                                      # plan file -> (its times, what it says): most plans never change, and the page asks every few seconds
 
@@ -29,8 +29,7 @@ def _plan(base, path) -> dict | None:
 def rows(base) -> list[dict]:
     """[{kind, id, chat, summary, detail, at}], the questions of now first, then the oldest first."""
     asks = [{"kind": "ask", **q} for q in approvals.waiting()]
-    kept = [{"kind": "held", "id": x["id"], "chat": str(x.get("chat") or ""), "summary": f"{x['name']}: {x['why']}", "detail": str(x.get("shown") or x["args"].get("command") or x["args"].get("path") or x["args"])[:4000], "at": x["time"]}
-            for x in held.listing(base)["items"] if x["state"] == "open"]
+    kept = held_words.cards(base, held._load(base)["items"])
     other = {(r["chat"], r["item"]) for r in waits.rows(base)}
     plans = [p for f in (home.kept(base) / "stack").glob("*.plan.json") if (p := _plan(base, f)) and (p["chat"], p["item"]) not in other]
     return sorted(asks, key=lambda r: r["at"]) + sorted(kept + plans, key=lambda r: r["at"])

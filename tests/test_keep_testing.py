@@ -15,7 +15,7 @@ class Keep(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.app = SimpleNamespace(base=Path(tmp.name), settings=SimpleNamespace(load=lambda: {}), server=SimpleNamespace(status=lambda: {"state": "ready"}))
+        self.app = SimpleNamespace(base=Path(tmp.name), settings=SimpleNamespace(load=lambda: {"agent": {"idle.busy": 100}}), server=SimpleNamespace(status=lambda: {"state": "ready"}))
         self.began, self.night, self.idle = [], True, 1e9
 
         def start(app, req):

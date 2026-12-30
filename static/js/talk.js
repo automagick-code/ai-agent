@@ -10,7 +10,7 @@ import { leftOut } from "./left_out.js";
 import * as audio from "./audio_menu.js";
 import * as dictated from "./dictated.js";
 
-let end = null, state = "off", queue = [], working = false, waiting = 0, pinned = "", last = "", host = null, wake = "hey agent", idle = 0, beat = null, talks = false, told = 0, set = { turn: 0, far: 2, awake: 10 };
+let end = null, state = "off", queue = [], working = false, waiting = 0, pinned = "", before = "", last = "", host = null, wake = "hey agent", idle = 0, beat = null, talks = false, told = 0, set = { turn: 0, far: 2, awake: 10 };
 let place = "agent", pause = 1.1, beats = 0, conversation = "";
 try { place = localStorage.getItem("talkPlace") === "cursor" ? "cursor" : "agent"; } catch { /* usual */ }
 const PLACES = [["agent", "To the agent"], ["cursor", "Where my cursor is"]], CURSOR = "Dictating. Click into any text box and talk. \"Send it\" presses Enter, \"talk to the agent\" comes back here.";
@@ -22,7 +22,7 @@ export function init(page) {
   host = page;
   $("talkBtn").onclick = () => (state === "off" ? start() : stop());
   aloud.onChange(paint);
-  audio.init({ on: () => state !== "off", start: () => start(), stop, place: setPlace, pin: (yes) => pin(yes, true) });
+  audio.init({ on: () => state !== "off", start: () => start(), stop, place: setPlace, pin: (yes, same) => pin(yes, true, "", same) });
   let was = ""; try { was = localStorage.getItem("talkOn") || ""; } catch { /* usual */ }
   if (was) start(was);                                                      // as he left it (his word 12-27 21:16)
 }
@@ -34,15 +34,16 @@ export function setPlace(to) {
   const was = place; place = to;
   try { localStorage.setItem("talkPlace", to); } catch { /* not kept */ }
   last = "";
-  if (to === "agent" && pinned) { pinned = ""; api("/api/voice/pin", { on: false }).catch(() => {}); }
+  if (to === "agent" && pinned) { before = pinned; pinned = ""; api("/api/voice/pin", { on: false }).catch(() => {}); }
   if (state !== "off") { if (to === "cursor") watch(true); else if (was === "cursor") watch(false); if (to !== was) tone(to === "cursor"); host.tell(TEXT[state]()); }
   paint();
 }
 
 /** One window keeps his words while he clicks elsewhere (core/dictate_pin.py). mine: he clicked here, so the window he used before is meant. */
-export async function pin(on_, mine = document.hasFocus(), name = "") {
+export async function pin(on_, mine = document.hasFocus(), name = "", same = false) {
   try {
-    pinned = (await api("/api/voice/pin", { on: on_, mine, name })).pin;
+    const got = await api("/api/voice/pin", { on: on_, mine, name, same });
+    before = got.before || (got.pin ? "" : pinned || before); pinned = got.pin;
     if (on_ && place !== "cursor") return setPlace("cursor");
     if (state !== "off") { tone(on_); host.tell(TEXT[state]()); }
   } catch (e) { host.tell(e.message); }
@@ -62,7 +63,7 @@ export function paint(level = 0, speaking = false) {
   b.classList.toggle("speaking", speaking === true);
   for (const p of document.querySelectorAll(".talk-pin")) { p.textContent = pinned ? `Pinned: ${pinned}` : p.dataset.free; p.classList.toggle("selected", Boolean(pinned)); p.setAttribute("aria-pressed", String(Boolean(pinned))); p.title = pinned ? "Your words go there, wherever you click. Click to let it go." : "Your words stay with the window you used last, while you click elsewhere. By voice, in that window: \"stay here\"."; }
   for (const s of document.querySelectorAll(".talk-place .step")) { const lit = s.dataset.place === place; s.classList.toggle("selected", lit); s.setAttribute("aria-pressed", String(lit)); }
-  audio.paint({ state, place, pinned, wake });
+  audio.paint({ state, place, pinned, before, wake });
   for (const s of document.querySelectorAll(".talk-on")) s.checked = state !== "off";
 }
 
@@ -94,7 +95,7 @@ export async function start(back = "") {
     pieces.part = running;
     end = await open(host.microphone(), pieces);
     last = ""; conversation = String(Date.now());
-    if (place === "cursor") { watch(true); pinned = (await api("/api/voice/pin").catch(() => ({ pin: "" }))).pin; }
+    if (place === "cursor") { watch(true); const kept = await api("/api/voice/pin").catch(() => ({ pin: "" })); pinned = kept.pin; before = kept.before || ""; }
     go(back || "awake");
     if (!back) tone(true);
     beat = setInterval(look, 1000);
@@ -155,7 +156,7 @@ async function write({ samples, during, spoken, asleep, ended, id, still }) {
     const mine = live?.id === id && live.shown !== live.base && host.box() === live.shown ? live : null, box = mine ? mine.base : host.box();
     if (!end) return;
     const r = await api("/api/voice", { sound: encode(samples), box, last, asleep, spoken, still, asis: dictated.own(), talk: conversation, ...(place === "cursor" ? { cursor: true, live: id, ago: (Date.now() - ended) / 1000 } : {}) });
-    if (place === "cursor" && typeof r.pin === "string" && r.pin !== pinned) { pinned = r.pin; paint(); }
+    if (place === "cursor" && typeof r.pin === "string" && r.pin !== pinned) { before = r.pin ? "" : pinned; pinned = r.pin; paint(); }
     if (r.said && place === "cursor" && !r.missed) r.said = `${r.said}, ${((Date.now() - ended) / 1000).toFixed(1)} seconds after your last word${r.slow ? `. It took ${r.slow}` : ""}`;
     if (mine && host.box() === mine.shown) host.set(mine.base);               // the whole piece takes the place of the running words
     leftOut(samples, r, host, (r_, before) => use(r_, false, false, before));

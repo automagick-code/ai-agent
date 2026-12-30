@@ -52,5 +52,6 @@ function draw() {
     ...(way === "talk" ? [h("div", { class: "au-head" }, "Your words go"),
       line("agent", "To the agent", "", now.place === "agent", () => does.place("agent")),
       line("cursor", "Where my cursor is", "", now.place === "cursor" && !now.pinned, () => { if (now.pinned) does.pin(false); does.place("cursor"); }),
-      line("pin", now.pinned ? `Always to ${now.pinned}` : "Always to the last window", now.pinned ? "Click to let it go" : "While you click elsewhere", Boolean(now.pinned), () => does.pin(!now.pinned))] : []));
+      line("pin", now.pinned ? `Always to ${now.pinned}` : "Always to the last window", now.pinned ? "Click to let it go" : "While you click elsewhere", Boolean(now.pinned), () => does.pin(!now.pinned)),
+      now.before && !now.pinned ? line("pin", `Again to ${now.before}`, "The window from before", false, () => does.pin(true, true)) : ""] : []));
 }

@@ -85,3 +85,7 @@ details.perm-card > summary { cursor: pointer; padding: 6px 0; }
 .messages > * { flex-shrink: 0; }
 .site-did { max-height: 220px; overflow-y: auto; margin: 6px 0 0; padding-left: 18px; }
 .bar.steady { height: 6px; margin-top: 6px; border-radius: 3px; overflow: hidden; background: var(--line); } .bar.steady > div { height: 100%; background: var(--accent); border-radius: 3px; transition: width .3s linear; }
+
+.here { outline: 2px solid var(--accent); outline-offset: 6px; border-radius: 10px; }
+/* a window beside the page: what is behind it can still be clicked, and the row with the message box and the voice button stays free */
+.storage-window.beside { position: fixed; top: 24px; left: 0; right: 0; bottom: auto; margin: 0 auto; height: auto; max-height: calc(100vh / var(--zoom, 1.2) - 230px); z-index: 50; box-shadow: 0 18px 60px #000a; }

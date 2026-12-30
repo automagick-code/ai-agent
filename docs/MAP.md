@@ -106,6 +106,7 @@ The work itself: nothing here knows about the page.
 - `core/hardware.py` The numbers in the bar at the top:
 - `core/headless.py` Opens a page in a hidden browser (Brave first, else Edge or Chrome) and hands back the finished page, JavaScript and all.
 - `core/held.py` The user's list:
+- `core/held_words.py` WHAT WAITS FOR HIM, IN PLAIN WORDS (12-29 20:01, his picture:
 - `core/help_request.py` A ready-made question for a stronger model, when the local one is stuck.
 - `core/hf.py` Hugging Face:
 - `core/his_browser.py` No mouse, no keys and no command of the model goes to the user's browser (12-26).

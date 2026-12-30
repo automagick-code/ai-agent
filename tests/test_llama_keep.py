@@ -76,7 +76,7 @@ class Turns(unittest.TestCase):
         for b in (his, shop):
             (b / "logs").mkdir(parents=True)
         server = NS(status=lambda: {"state": "ready", "key": "a"})
-        way = NS(load=lambda: {"agent": {"idle.when": "away"}})
+        way = NS(load=lambda: {"agent": {"idle.when": "away", "idle.busy": 100}})
         his, shop = NS(base=his, server=server, settings=way), NS(base=shop, server=server, settings=way)
         bench, begun = {"running": False, "stop": False}, []
 

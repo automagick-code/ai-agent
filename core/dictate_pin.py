@@ -9,6 +9,7 @@ from . import typist
 
 REST = .5                                             # seconds without mouse and keyboard before the windows change
 MOST = 20                                             # he types and types: after so long a short gap has to do
+_was: dict = {}                                       # the window let go last: it can be kept again by name, also when he has been in others since
 _p = {"id": 0, "title": "", "like": {}}                # like: how to know it again: {program, kind, title}
 
 
@@ -78,7 +79,24 @@ def drop() -> None:
     from . import dictate
     if on():
         dictate._s["touched"] = True
+        _was.update(id=_p["id"], name=_p["title"], like=dict(_p["like"]))
     _p.update(id=0, title="")
+
+
+def last() -> str:
+    """The name of the window kept before; "" while one is kept."""
+    return "" if on() else _was.get("name", "")
+
+
+def back(d) -> str:
+    """The same window as before, whatever he clicked since."""
+    if on() or not _was:
+        return name()
+    if d.kind(_was["id"]) and d.program(_was["id"]) == _was["like"].get("program"):
+        _keep(d, _was["id"])
+    elif not again(d, _was["like"]):
+        raise ValueError(f"{_was['name']} is not open any more.")
+    return name()
 
 
 def _held(d) -> bool:

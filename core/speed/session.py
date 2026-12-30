@@ -120,7 +120,7 @@ class Tuner:
             start = {f: v for f, v in lean.flags(self.app, model, quant, specs, []).items() if f == lean.CACHE}
         said = dict(known)
         moe, helpers = bool(info.get("moe")), quant.get("helpers") or []
-        return {"rules": RULES, "lean": saving, "start": start, "floor": int(Options(self.app.settings.load())("models.floor")), "engines": self.engines(), "quant": key, "path": quant["path"], "moe": moe, "layers": int(info.get("block_count") or 0) or 1, "size_mib": round((quant.get("size_gb") or 0) * 1024),
+        return {"rules": RULES, "lean": saving, "start": start, "floor": int(Options(self.app.settings.load())("models.floor")), "floor_plan": int(Options(self.app.settings.load())("models.floor_plan")), "engines": self.engines(), "quant": key, "path": quant["path"], "moe": moe, "layers": int(info.get("block_count") or 0) or 1, "size_mib": round((quant.get("size_gb") or 0) * 1024),
                 "vram_total": gpu.total_mib(), "logical": os.cpu_count() or 0, "base": base, "current": current, "quick": quick,
                 "ctx": said.get("--ctx-size") or "", "kv": said.get("--cache-type-k") or "f16", "kv_asked": bool(kv),
                 "max_ctx": int(info.get("context_length") or 0),

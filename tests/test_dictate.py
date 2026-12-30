@@ -270,6 +270,16 @@ class Pinned(Dictate):
         self.assertGreaterEqual(self.desk.rest, dictate_pin.REST)
         self.assertEqual(self.desk.text[7], "Hello.")
 
+    def test_the_same_window_again_after_others(self):
+        self.assertEqual(self.say("Stay here.")["place"], "pin")
+        dictate_pin.pin(self.desk)
+        kept = dictate_pin._p["id"]
+        dictate_pin.drop()
+        self.assertEqual((dictate_pin.name(), dictate_pin.last()), ("", "Claude"))
+        self.desk.front = next(w["id"] for w in self.desk.windows() if w["id"] != kept)
+        self.assertEqual(dictate_pin.back(self.desk), "Claude")
+        self.assertEqual((dictate_pin._p["id"], dictate_pin.last()), (kept, ""))
+
     def test_the_button_takes_the_window_before(self):
         dictate._s["seen"] = [(1, 7), (2, 1), (3, 8)]
         self.desk.front = 8

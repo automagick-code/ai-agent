@@ -114,7 +114,12 @@ class Plan(unittest.TestCase):
     def test_fast_but_hungry_is_not_kept(self):
         out, _ = self.plan(lambda c: 5.0 if c.get("--ubatch-size") == "2048" else 10.0, ram=lambda c: 20 if c.get("--ubatch-size") == "2048" else 5)
         self.assertEqual(out["best"], {})
-        self.assertIn("15 GB more main memory", " ".join(out["notes"]))
+        self.assertIn("15.0 GB more main memory", " ".join(out["notes"]))
+
+    def test_a_bit_more_memory_has_to_be_worth_it(self):
+        for turn, kept in ((9.0, False), (7.0, True)):
+            out, _ = self.plan(lambda c: turn if c.get("--ubatch-size") == "2048" else 10.0, ram=lambda c: 6 if c.get("--ubatch-size") == "2048" else 5)
+            self.assertEqual(bool(out["best"]), kept, turn)
 
     def test_the_start_does_not_load(self):
         out, ran = self.plan(lambda c: 0 if "--moe-cache-fit" in c else 8.0 if "--ubatch-size" in c else 10.0)
@@ -128,6 +133,30 @@ class Plan(unittest.TestCase):
 
 
 class Quiet(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(mock.patch.dict(quiet._load, at=0.0, skip=0))
+
+    def test_another_program_keeps_the_pc_busy(self):
+        app, load = NS(settings=NS(load=lambda: {})), {"cpu": 5, "gpu": {"load": 3}}
+        quiet.look(app, False, lambda: load)
+        self.assertEqual(quiet.why_not(app, 0, 1e9), "")
+        load["cpu"] = 80
+        quiet.look(app, True, lambda: load)                    # that is the test itself, and its end in the two looks after it
+        quiet.look(app, False, lambda: load)
+        quiet.look(app, False, lambda: load)
+        self.assertEqual(quiet.why_not(app, 0, 1e9), "")
+        quiet.look(app, False, lambda: load)
+        self.assertIn("busy", quiet.why_not(app, 0, 1e9))
+        quiet._load["at"] -= quiet.CALM
+        self.assertEqual(quiet.why_not(app, 0, 1e9), "")
+        app.settings = NS(load=lambda: {"agent": {"idle.busy": 100}})
+        quiet.look(app, False, lambda: load)
+        self.assertEqual(quiet.why_not(app, 0, 1e9), "")
+
+    def test_by_day_too_unless_he_wants_the_night(self):
+        from core.options import Options
+        self.assertTrue(quiet.in_hours(Options({}), time.mktime((2026, 12, 29, 12, 0, 0, 0, 0, -1))))
+
     def test_night_goes_over_midnight(self):
         at = lambda h: time.mktime((2026, 12, 29, h, 30, 0, 0, 0, -1))
         opt = {"idle.when": "night", "idle.from": 23, "idle.to": 7}.get
@@ -142,6 +171,25 @@ class Quiet(unittest.TestCase):
         with mock.patch.object(quiet, "in_hours", lambda o: False):
             app.settings = NS(load=lambda: {})
             self.assertIn("not night", quiet.why_not(app, 0, 1e9))
+
+
+class SlowPlanner(unittest.TestCase):
+    """A slow model may stay for planning, but it has to be worth it."""
+    def judged(self, right, speed):
+        from core import race, timers
+        from web import race_run
+        put, c = {}, {"better": [{"role": "Planning", "right": right, "was": 70, "than": "a", "minutes": 30, "minutes_was": 5, "tests": 4}], "worse": [], "same": [], "left": [], "faster": .1, "keep": True}
+        with mock.patch.object(race, "compare", lambda *a: c), mock.patch.object(race, "put", lambda b, repo, **k: put.update(k)), mock.patch.object(race_run, "speeds", lambda a: {"n::Q": speed}), mock.patch.object(race_run, "his", lambda a: []), \
+                mock.patch.object(race_run, "_label", lambda a, k: k), mock.patch.object(race_run, "_away", lambda a, r: ""), mock.patch.object(timers, "tell", lambda *a: None):
+            app = NS(base="x", settings=NS(load=lambda: {}))
+            return race_run.judge(app, {"key": "n::Q", "repo": "n", "slow": True}), put["report"]
+
+    def test_worth_it(self):
+        self.assertEqual(self.judged(85, 3)[0], "it stays")
+        for right, speed, why in ((76, 3, "only 6 points better"), (90, 1.2, "1.2 tokens per second")):
+            said, report = self.judged(right, speed)
+            self.assertEqual(said, "it goes again")
+            self.assertIn(why, report)
 
 
 if __name__ == "__main__":

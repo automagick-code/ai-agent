@@ -1,13 +1,24 @@
 {
- "version": "0.38.0",
+ "version": "0.38.1",
  "news": [
-  "Tests by themselves run only at night now (23:00 to 7:00) and only while nobody uses the PC. Mouse, keyboard, dictating or a job for the model stops them within seconds. Hours and all: Model management, at the bottom",
-  "Models with experts (MoE) get a memory-saving start: read from the disk as needed, the experts come onto the graphics card when they are used. Can be switched off",
-  "The speed test begins from there, keeps your settings for the hard drive, and never keeps what takes over 2 GB more main memory. Older results no longer count: test again",
-  "New button: Back to the memory-saving start, for one model or for all",
-  "Models that spill over from the graphics card: a limit of your own for what is fast enough (20 tokens per second)"
+  "Tests by themselves may run by day too, but never while you, one of your jobs or another program works on the PC",
+  "\"Waiting for you\" no longer locks the page behind it: the voice button works meanwhile. Pin gone? \"Again to ...\" brings the same window back",
+  "Memory before speed: what takes more main memory has to be at least 15% faster",
+  "Slow dense models are tried for planning alone, and kept only when clearly better there and at least 2 tokens per second. Both can be set",
+  "\"Waiting for you\" speaks plainly: what it wanted, for which of your requests, why it did not do it alone, and what your click does now. Mouse steps from hours ago can only be tried again or forgotten, and go by themselves after a day",
+  "\"Show me the chat\" (was: Go to it) jumps to the place in the chat"
  ],
  "past": [
+  {
+   "version": "0.38.0",
+   "news": [
+    "Tests by themselves run only at night now (23:00 to 7:00) and only while nobody uses the PC. Mouse, keyboard, dictating or a job for the model stops them within seconds. Hours and all: Model management, at the bottom",
+    "Models with experts (MoE) get a memory-saving start: read from the disk as needed, the experts come onto the graphics card when they are used. Can be switched off",
+    "The speed test begins from there, keeps your settings for the hard drive, and never keeps what takes over 2 GB more main memory. Older results no longer count: test again",
+    "New button: Back to the memory-saving start, for one model or for all",
+    "Models that spill over from the graphics card: a limit of your own for what is fast enough (20 tokens per second)"
+   ]
+  },
   {
    "version": "0.37.0",
    "news": [
@@ -328,13 +339,6 @@
     "Typing letter by letter: speed, even or like a person, and what a new line is can be set, or said in a job flow.",
     "The workshop has a button of its own in the taskbar.",
     "Two faults found in the background tests are mended: a wrong sign in an edit no longer blocks the model, and a question that can not be answered is not asked again and again."
-   ]
-  },
-  {
-   "version": "0.13.0",
-   "news": [
-    "Connections (Models): use the model of Unsloth Studio, LM Studio or Ollama in Symphony, or this model in another agent.",
-    "Typing letter by letter: for programs you choose, in a job flow, or when you say it. Your key can be kept to those programs."
    ]
   }
  ]

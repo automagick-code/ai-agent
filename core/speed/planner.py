@@ -13,6 +13,7 @@ from core.speed import breakeven
 
 HEADROOM_MIB = 512          # video memory that must stay free: the desktop and the browser need some, and Windows swaps silently
 MORE_RAM = 2.0              # GB of main memory a setting may take more than the memory-saving start (his word 12-29: saving first, then speed)
+A_BIT, WORTH = 0.7, 0.15     # GB more that have to be paid for with at least 15% (his word 12-29: memory is worth a lot more than 10%)
 CLEARLY = 0.05              # a gain below 5% is not a gain
 MAX_PROBES = 8
 
@@ -116,8 +117,8 @@ class Plan:
             got = self._run(config, label)
         self.last = got
         more = (got.get("ram") or 0) - (self.base.get("ram") or 0)
-        if self.f.get("lean") and got.get("ok") and more > MORE_RAM:
-            self.notes.append(f"Not kept: {label}. It takes {more:.0f} GB more main memory.")
+        if self.f.get("lean") and got.get("ok") and (more > MORE_RAM or more > A_BIT and gain(got, self.best_result) < WORTH):
+            self.notes.append(f"Not kept: {label}. It takes {more:.1f} GB more main memory" + ("." if more > MORE_RAM else f" and is only {max(0, gain(got, self.best_result)):.0%} faster."))
             return False
         did = effect(got, self.best_result)
         if did:

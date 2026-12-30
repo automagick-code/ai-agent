@@ -6,7 +6,7 @@ let list = [], known = new Set(), hands = null, box = null, drawn = "", said = "
 const key = (x) => `${x.kind}:${x.id}`;
 const when = (s) => new Date(s * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-/** hands: title(chat) or "", open(chat), goOn(chat), answered(id): the chat page. */
+/** hands: title(chat) or "", open(chat, at), goOn(chat), say(chat, text), rules(), answered(id): the chat page. */
 export function start(given) { hands = given; $("waitBtn").onclick = show; look(); setInterval(look, 3000); }
 /** Does a question with Allow and Deny stand in this chat now? */
 export const asks = (chat) => list.some((x) => x.kind === "ask" && x.chat === chat);
@@ -38,11 +38,30 @@ function paint() {
 function one(x) {
   const title = hands.title(x.chat), off = busy.has(key(x)), but = (label, act, more = "") => h("button", { type: "button", class: `btn small${more}`, disabled: off, "data-w": key(x) + label, onclick: act }, label);
   const head = h("div", { class: "muted small" }, `${title || (x.chat.startsWith("timer-") ? "A timed job" : "A chat that is not in the list")} \u00b7 ${when(x.at)}${x.kind === "ask" ? " \u00b7 the chat stands still until you answer" : x.kind === "held" ? " \u00b7 it went on without this" : ""}`),
-    tail = title ? h("button", { type: "button", class: "link", onclick: () => { box.closest("dialog").close(); hands.open(x.chat); } }, "Go to it") : "";
+    tail = title ? h("button", { type: "button", class: "link", onclick: () => { box.closest("dialog").close(); hands.open(x.chat, x.at); } }, "Show me the chat") : "";
   if (x.kind === "ask") return askBox(x, (ok, note, change) => answer(x, ok, note, change), { head, tail, off, key: key(x) });
+  if (x.kind === "held") return card(x, but, head);
   return h("div", { class: "ask-card" }, head, h("b", {}, x.summary), x.detail ? h("pre", {}, x.detail) : "",
     x.kind === "plan" ? but("Go on", () => answer(x, true), " primary") : [but("Allow", () => answer(x, true), " primary"), but(x.kind === "held" ? "No" : "Deny", () => answer(x, false))],
     tail);
+}
+
+/** What it wanted some time ago, in plain words (core/held_words.py). A step with the mouse or in the browser can not be allowed later: the window looks different by now. */
+function card(x, but, head) {
+  const there = hands.title(x.open), leave = () => box.closest("dialog").close();
+  const forget = () => away(x), again = async () => { if (await away(x)) { leave(); hands.say(x.chat, `Yes, you may do this now: ${x.summary.replace(/^It wanted to /, "")}. Look anew first, then go on with what I had asked for.`); } };
+  const line = (label, text) => (text ? h("div", { class: "small" }, h("span", { class: "muted" }, label), text) : "");
+  return h("div", { class: "ask-card" }, x.job ? h("div", { class: "muted small" }, `${x.job} \u00b7 ${when(x.at)}`) : head, h("b", {}, x.summary + (x.more ? `, and ${x.more} more step${x.more > 1 ? "s" : ""} like it` : "")),
+    line("You had asked: ", x.asked && `\u201c${x.asked}\u201d`), line("", x.why), line("", x.now), x.detail ? h("pre", {}, x.detail) : "",
+    x.steps.length > 1 || x.steps[0] && !x.summary.includes(x.steps[0]) ? h("details", { class: "small" }, h("summary", {}, "The steps"), h("ol", {}, x.steps.map((s) => h("li", {}, s)))) : "",
+    h("div", { class: "row", style: "margin-top:8px" }, ...(x.moment ? [x.timed ? but("Open Permissions", () => { leave(); hands.rules(); }) : there ? but("Let it try again", again, " primary") : "", but("Forget it", forget)] : [but("Allow", () => answer(x, true), " primary"), but("No", () => answer(x, false))]),
+      there ? h("button", { type: "button", class: "link", onclick: () => { leave(); hands.open(x.open, x.at); } }, "Show me the chat") : ""));
+}
+async function away(x) {
+  busy.add(key(x)); said = ""; paint();
+  try { await api("/api/held", { forget: x.ids }); list = list.filter((y) => key(y) !== key(x)); } catch (e) { said = e.message; }
+  busy.delete(key(x)); paint();
+  return !said;
 }
 
 async function answer(x, ok, note = "", change = false) {
@@ -60,9 +79,9 @@ async function answer(x, ok, note = "", change = false) {
 function show() {
   if (box) return;
   box = h("div", { class: "page" }); drawn = said = "";
-  const dialog = h("dialog", { class: "dialog storage-window", "aria-label": "Waiting for you" }, h("div", { class: "row window-head" }, h("h1", {}, "Waiting for you"), h("button", { type: "button", class: "btn small", onclick: () => dialog.close() }, "Close")), h("div", { class: "scroll" }, box));
+  const dialog = h("dialog", { class: "dialog storage-window beside", onkeydown: (e) => { if (e.key === "Escape" && !e.defaultPrevented) dialog.close(); }, "aria-label": "Waiting for you" }, h("div", { class: "row window-head" }, h("h1", {}, "Waiting for you"), h("button", { type: "button", class: "btn small", onclick: () => dialog.close() }, "Close")), h("div", { class: "scroll" }, box));
   dialog.addEventListener("close", () => { dialog.remove(); box = null; });
   document.body.append(dialog);
-  dialog.showModal();
+  dialog.show();                                      // not modal: that had locked the page behind it, the voice button with its Pin too (12-29)
   paint();
 }

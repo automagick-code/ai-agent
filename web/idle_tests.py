@@ -1,5 +1,5 @@
 """TESTS WHILE HE IS AWAY (his word 12-27 08:41): a new model, and one with tests missing, gets its quick speed test and the tests of the kinds of work by itself. Switch: models.idle, off as it comes. Only in his own copy. They take turns with the tests of the workshop (web/keep_testing.py): those are parked for them and go on afterwards.
-Away = nobody touched mouse or keyboard and nobody used the model for a quarter of an hour, and only at night (core/quiet.py, both can be set), nothing is downloading, no test of his own runs. A timed job that lies in the future does not count; one that is due does.
+Away = nobody touched mouse or keyboard and nobody used the model for a quarter of an hour, and no other program keeps the PC busy (core/quiet.py, all of it can be set), nothing is downloading, no test of his own runs. A timed job that lies in the future does not count; one that is due does.
 Comes he back, or is a timed job due: the test is broken off and the model that was loaded before is loaded again. A speed test goes on later where it stood; another test begins anew.
 Results go where the workshop's go: the table of the speed test, and core/model_roles.py. Nothing of it lands in his chats. The settings of a model are never changed by it."""
 from __future__ import annotations
@@ -42,6 +42,7 @@ def busy(app) -> str:
         return "a chat is working"
     if getattr(app, "ringing", False) or _due(app):
         return "a timed job is due"
+    quiet.look(app, bool(_now["doing"]) or _now["home"] is not None or api_bench._state.get("running") or api_speed.busy(app) or shared_model.other(app).get("testing") is True)
     if why := quiet.why_not(app, max(_now["used"], shared_model._last["his"]), untouched()):
         return why
     if getattr(app, "resting", False):

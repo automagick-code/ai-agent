@@ -281,3 +281,7 @@ NOT tried: Windows, his voice, a bigger model than Small, the real chat model fo
 
 ## Updates, Symphony first (12-29)
 `web/api_updates.tick` looks for Symphony before the parts, and "Install" for it works while a part is on its way (`_now["own"]`, apart from `_now["text"]`). The bar shows bytes against the size of the last download (`self_update` "size", "bytes"). A part that was updated without trouble says so in its own row for a week ("done"); no line with OK for it.
+
+## "Waiting for you" and the pin (12-29)
+The window was modal and locked the page behind it, the voice button too. It is a window beside the page now (`.beside`, `dialog.show()`). A window that was let go can be kept again by name (`dictate_pin.back`, "Again to Claude" in the menu of the voice button). NOT found: what took the pin away on his PC; opening the window did not, in a real Chromium.
+What stands on a card: `core/held_words.py` (his picture of 20:01 showed raw `{'op': 'wait'}`). Which job, what he had asked for, what it wanted, why it did not do it alone, what a click does now. Steps with mouse, keyboard or browser ("moment") get no Allow later, one card for each job, and are left out after a day. "Show me the chat" goes to the place in the chat (`chat.js goTo(id, at)`): before, nothing was to be seen when that chat was open already.

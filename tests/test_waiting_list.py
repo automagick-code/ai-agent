@@ -31,6 +31,42 @@ class Base(unittest.TestCase):
         return SimpleNamespace(base=self.base, settings=Settings(folders=[str(self.work)], agent=agent))
 
 
+class PlainWords(Base):
+    """12-29 20:01, his picture: "{'op': 'wait', 'seconds': 8}" with an Allow beside it said nothing."""
+    def setUp(self):
+        super().setUp()
+        import time
+
+        from core import chatstore
+        self.now = time.time()
+        chatstore.save(self.base, [{"id": "7", "title": "monitor", "messages": [{"role": "user", "content": "find me a used monitor on newegg", "time": (self.now - 50) * 1000}, {"role": "user", "content": "later", "time": (self.now + 900) * 1000}]}])
+        self.blind = "do this with mouse and keyboard (the app can not see what this would press there)"
+
+    def test_his_two_cards(self):
+        held.add(self.base, "7", "computer", {"op": "click", "question": "Where is the Condition filter header with the expandable options (New, Used, Recertified)?"}, self.blind)
+        held.add(self.base, "timer-3-1", "computer", {"op": "wait", "seconds": 8}, "use the mouse and the keyboard until this reply is finished (moving the mouse or holding Esc stops it)")
+        a, b = waiting.rows(self.base)
+        self.assertEqual(a["summary"], "It wanted to click on \u201cCondition filter header with the expandable options (New, Used, Recertified)\u201d")
+        self.assertEqual(a["asked"], "find me a used monitor on newegg")
+        self.assertIn("could not tell which button", a["why"])
+        self.assertEqual((b["summary"], b["steps"], b["timed"]), ("It wanted to use the mouse and the keyboard", ["wait 8 seconds"], True))
+        for x in (a, b):
+            self.assertTrue(x["moment"])
+            self.assertNotIn("{", x["summary"] + x["why"] + x["now"] + x["detail"])
+
+    def test_many_steps_of_one_job_are_one_card_and_go_after_a_day(self):
+        for n in range(3):
+            held.add(self.base, "7", "computer", {"op": "click", "on": f"B{n}", "window": "Notepad"}, self.blind)
+        held.add(self.base, "7", "run_command", {"command": "del x.txt"}, "it deletes a file", "del x.txt")
+        one, command = sorted(waiting.rows(self.base), key=lambda x: not x["moment"])
+        self.assertEqual((one["ids"], one["more"], one["steps"][2]), ([1, 2, 3], 2, "click on \u201cB2\u201d in Notepad"))
+        self.assertEqual((command["summary"], command["detail"], command["moment"]), ("It wanted to run a command", "del x.txt", False))
+        from core import held_words
+        self.assertEqual([x["name"] for x in held._load(self.base)["items"] if not held_words.over(x, self.now + 90000)], ["run_command"])      # what is no moment stays
+        self.assertEqual(held.forget(self.base, one["ids"]), 3)
+        self.assertEqual(len(waiting.rows(self.base)), 1)
+
+
 class WithWords(Base):
     """12-28 00:15: "reply to an ask with something like yes, but ..."."""
 

@@ -205,6 +205,12 @@ def judge(app, r: dict, why: str = "") -> str:
     said = race.words(c, lambda k: _label(app, k))
     if why and not c["better"]:
         said, c["keep"] = f"{why[0].upper()}{why[1:]}. {said}".strip(), False
+    if r.get("slow") and c["better"]:                 # slow is fine for a planner, but it has to be worth it (his word 12-29)
+        speed, need, least = speeds(app).get(r["key"]) or 0, int(opt(app, "race.worth")), int(opt(app, "models.floor_plan"))
+        ahead = max(x["right"] - x["was"] for x in c["better"])
+        if speed and speed < least or ahead < need:
+            said = "Not worth it as a planner: " + (f"{speed:.1f} tokens per second, under your {least}. " if speed and speed < least else f"only {ahead} points better, you want {need}. ") + said
+            c["keep"] = False
     follows = r.get("follows") or ""
     if follows and not why and not c["worse"] and (c["same"] or c["better"]):      # the newer version of one he has: as good is enough
         c["keep"] = True

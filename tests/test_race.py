@@ -85,7 +85,7 @@ class Round(Idle):
         self.app.find_quant = lambda k: True
         self.down = NS(status={"state": "idle", "repo": ""}, start=self.fetch, cancel=lambda: None)
         self.app.downloader = self.down
-        self.app.settings.update(agent={"race.how": "self", "idle.when": "away"})
+        self.app.settings.update(agent={"race.how": "self", "idle.when": "away", "idle.busy": 100})
         results = lambda: [{"model": m, "label": m, "test": t, "right": self.marks.get(m, 0), "of": 10, "minutes": 1, "wrong_yes": 0} for m, t in self.kept]      # noqa: E731
         for p in (mock.patch.object(model_roles, "results", results), mock.patch.object(race_run, "room", lambda: (12, 31)), mock.patch.object(race_run, "FREE", 0),
                   mock.patch.object(race_pick, "found", lambda *a: [{"repo": "new/One-GGUF", "made": "2026-12-20", "downloads": 5}]),
@@ -133,11 +133,11 @@ class Round(Idle):
         self.assertIn("Better at R: 100 % right instead of 80 %", r["report"])
 
     def test_only_suggest_waits_for_his_click(self):
-        self.app.settings.update(agent={"race.how": "suggest", "idle.when": "away"})
+        self.app.settings.update(agent={"race.how": "suggest", "idle.when": "away", "idle.busy": 100})
         race_run.look(self.app)
         self.go(5)
         self.assertEqual(race.rows(self.base)[0]["state"], "found")
-        self.app.settings.update(agent={"race.how": "suggest", "idle.when": "away", "models.idle": True})
+        self.app.settings.update(agent={"race.how": "suggest", "idle.when": "away", "idle.busy": 100, "models.idle": True})
         self.speed["done"].append("b::Q8")
         api_race.post(self.app, {"body": {"go": "new/One-GGUF"}})
         self.go()

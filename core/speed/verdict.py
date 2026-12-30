@@ -72,7 +72,7 @@ def advice(facts: dict, outcome: dict) -> list[str]:
     floor, write = facts.get("floor") or 0, best.get("write") or 0
     if floor and write and not place.get("all_on_gpu"):
         out.append(f"It writes {write:.0f} tokens per second. " + (f"That is over your limit of {floor}, so the overflow into main memory is fine." if write >= floor
-                   else f"That is under your limit of {floor}: too much of it lies outside the card. Take a smaller file of this model, or a smaller context."))
+                   else f"That is under your limit of {floor} for everyday work, because too much of it lies outside the card. " + ("For planning alone it can still be worth it, when its plans are clearly better: the planning tests tell. Else take" if write >= (facts.get("floor_plan") or 2) else "Also too slow for planning. Take") + " a smaller file of this model, or a smaller context."))
     if best.get("ram") is not None:
         out.append(f"It takes about {best['ram']:.0f} GB of main memory for good. What is only read from the disk is not in that, because Windows can give that room away.")
     free, kv_mib = best.get("free"), place.get("kv_mib") or 0

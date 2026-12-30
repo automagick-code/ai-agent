@@ -148,6 +148,8 @@ def held_post(app, req):
             desk.log.question = {"said": "you"}       # he has just pressed Allow
             return desk.execute(item["name"], item["args"])
         raise ValueError("This cannot be run from here.")
+    if isinstance(req["body"].get("forget"), list):
+        return {"gone": held.forget(app.base, [int(x) for x in req["body"]["forget"]]), "held": held.listing(app.base)}
     item = held.settle(app.base, int(req["body"].get("id") or 0), req["body"].get("ok") is True, go)
     return {"item": item, "held": held.listing(app.base)}
 

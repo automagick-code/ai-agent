@@ -6,7 +6,7 @@ import shutil
 
 from pathlib import Path
 
-from . import agent_web, box, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, lessons, logins, old_chats, one_sign, policy, recycle, roadmap_words, settings_tool, shell, site_check, textfile, trash
+from . import held_words, agent_web, box, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, lessons, logins, old_chats, one_sign, policy, recycle, roadmap_words, settings_tool, shell, site_check, textfile, trash
 from .permissions import Access
 from .reach import on as phone_on, tool as phone_tool
 from .video import tool as video
@@ -141,14 +141,14 @@ def gate(access: Access, name: str, args: dict) -> dict | None:
         from . import hands
         listed, program = hands.rule(access, args)
         if listed == "ask" and program not in access.asked_for:
-            verdict.add("ask", f"work in {program} with mouse and keyboard until this reply is finished", str(args)[:300])
+            verdict.add("ask", f"work in {program} with mouse and keyboard until this reply is finished", held_words.step(args))
             return policy.settle(access, name, args, verdict)
         if listed:
             return policy.settle(access, name, args, verdict)
         if ask and not access.hands:
-            verdict.add("ask", "use the mouse and the keyboard until this reply is finished (moving the mouse or holding Esc stops it)", str(args)[:300])
+            verdict.add("ask", "use the mouse and the keyboard until this reply is finished (moving the mouse or holding Esc stops it)", held_words.step(args))
         elif ask and getattr(access, "by_guard", False) and (special := guard_steps.window(access, args)):      # his own click counts for the reply, a yes of the bot only for ordinary steps
-            verdict.add("ask", f"do this with mouse and keyboard ({special})", str(args)[:300])
+            verdict.add("ask", f"do this with mouse and keyboard ({special})", held_words.step(args))
         return policy.settle(access, name, args, verdict)
     try:
         if name == "run_command":

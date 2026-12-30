@@ -1,5 +1,5 @@
 """KEEP TESTING (his word, 12-26 16:54: "do tests unless I tell you to stop"). While the switch on Tools > Bench is on, the app gives itself one test after the other, round and round, without Claude and without anybody at the PC.
-It gives way to him: does he write in a chat, dictate, or touch mouse or keyboard, the test is broken off within seconds, and the next one begins when the PC is free again: core/quiet.py, only at night as it comes (his word 12-29). Requests in the inbox go first.
+It gives way to him: does he write in a chat, dictate, or touch mouse or keyboard, the test is broken off within seconds, and the next one begins when the PC is free again: core/quiet.py, day or night, never while he or another program works (his word 12-29). Requests in the inbox go first.
 Every result is one line in logs/keep_testing.md: when, what, how much of it was right, how long."""
 from __future__ import annotations
 
@@ -149,6 +149,8 @@ def step(app) -> str:
     from . import api_bench, api_speed
     theirs = shared_model.his_tests(app)
     app.testing = bool(api_bench._state.get("running")) or api_speed.busy(app) or on(app) and not theirs      # his copy looks at it and begins only when this is False: web/idle_tests.py
+    if on(app):
+        quiet.look(app, bool(api_bench._state.get("running")) or theirs or api_speed.busy(app))
     if give_way(app):
         return "gives way"
     free = not quiet.why_not(app, _last["his"])

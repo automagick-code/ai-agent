@@ -5,16 +5,17 @@ import { reload } from "./chat.js";
 
 const when = (seconds) => new Date(seconds * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const size = (n) => n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : n > 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.ceil(n / 1e3) + " KB";
-const STATE = { open: "waiting for you", running: "running", done: "allowed, done", failed: "allowed, failed", no: "you said no" };
+const STATE = { open: "waiting for you", running: "running", done: "allowed, done", failed: "allowed, failed", no: "you said no", gone: "forgotten" };
 
 export function listTab(held, changed, tell) {
   const answer = async (id, ok, button) => {
     button.parentElement.querySelectorAll("button").forEach((b) => (b.disabled = true));
     try { const out = await api("/api/held", { id, ok }); changed(out.held); if (out.item.state === "failed") tell(out.item.result, true); } catch (e) { tell(e.message, true); }
   };
-  const one = (x) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, `${x.id}. ${x.name}`), h("span", { class: "muted small" }, `  ${when(x.time)} · ${STATE[x.state] || x.state}`),
-    h("div", { class: "small" }, x.why), h("pre", {}, x.shown || JSON.stringify(x.args)), x.result ? h("details", { class: "small" }, h("summary", {}, "Answer"), h("pre", {}, x.result)) : ""),
-  x.state === "open" ? h("div", { class: "row" }, h("button", { type: "button", class: "btn primary small", onclick: (e) => answer(x.id, true, e.target) }, "Allow"),
+  const one = (x) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, x.said || x.name), h("span", { class: "muted small" }, `  ${when(x.time)} · ${STATE[x.state] || x.state}`),
+    h("div", { class: "small" }, x.why), x.moment ? "" : h("pre", {}, x.shown || JSON.stringify(x.args)), x.result ? h("details", { class: "small" }, h("summary", {}, "Answer"), h("pre", {}, x.result)) : ""),
+  x.state === "open" && x.moment ? h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: async () => { try { changed((await api("/api/held", { forget: [x.id] })).held); } catch (e) { tell(e.message, true); } } }, "Forget it"))
+    : x.state === "open" ? h("div", { class: "row" }, h("button", { type: "button", class: "btn primary small", onclick: (e) => answer(x.id, true, e.target) }, "Allow"),
     h("button", { type: "button", class: "btn small", onclick: (e) => answer(x.id, false, e.target) }, "No")) : "");
   const open = held.items.filter((x) => x.state === "open"), rest = held.items.filter((x) => x.state !== "open");
   return [h("div", { class: "perm-card" }, open.length ? open.map(one) : h("div", { class: "muted small pad-y" }, "Nothing is waiting.")),

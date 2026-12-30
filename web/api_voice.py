@@ -171,18 +171,18 @@ def pinned(app, req):
     b = req["body"]
     if b.get("on") is True:
         dictate.watch()
-        name = dictate_pin.pin(dictate.desk(), b.get("mine") is True, str(b.get("name") or "")[:60])
+        name = dictate_pin.back(dictate.desk()) if b.get("same") is True else dictate_pin.pin(dictate.desk(), b.get("mine") is True, str(b.get("name") or "")[:60])
         app.settings.update(pinned=dictate_pin.like())
         return {"pin": name}
     dictate_pin.drop()
     app.settings.update(pinned={})
-    return {"pin": ""}
+    return {"pin": "", "before": dictate_pin.last()}
 
 
 def pin_again(app, req):
     """The page begins to listen: the window he kept last time, when it can be found (his wish 12-27 21:12)."""
     like = app.settings.load().get("pinned")
-    return {"pin": dictate_pin.again(dictate.desk(), like) if like and os.name == "nt" else dictate_pin.name()}
+    return {"pin": dictate_pin.again(dictate.desk(), like) if like and os.name == "nt" else dictate_pin.name(), "before": dictate_pin.last()}
 
 
 def hears(app, req):

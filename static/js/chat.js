@@ -87,7 +87,8 @@ export async function init(showView) {
   }
   activeId = chats[0]?.id || null;
   initPicker(showView);
-  waiting.start({ title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, goOn, answered: asked });
+  waiting.start({ title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, goOn, answered: asked, rules: () => showView("tools", "rules"),
+    say: (id, text) => { goTo(id); if (!ready || runs.has(id)) { $("input").value = text; fitInput(); $("input").focus(); } else send(chats.find((c) => c.id === id), text); } });
   activity.start({ chat: () => activeId, title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, page: () => showView("tools", "activity") });
   renderList();
   renderMessages();
@@ -228,11 +229,15 @@ export async function openChat(hit) {
 }
 
 /** Shows a chat. false = it is not there any more. */
-function goTo(id) {
+function goTo(id, at = 0) {
   if (!chats.some((c) => c.id === id)) return false;
   activeId = id;
   renderList(); renderMessages(); paintControls(currentServerState); showDoing();
   nav?.("chat");
+  if (at) {                                           // the place in the chat where it happened, else nothing seems to happen when this chat is open already
+    const n = active().messages.findLastIndex((m) => (m.time || 0) / 1000 <= at + 5), el = $("messages").children[n];
+    if (el) setTimeout(() => { el.scrollIntoView({ block: "start" }); el.classList.add("here"); setTimeout(() => el.classList.remove("here"), 2500); }, 80);
+  }
   return true;
 }
 
