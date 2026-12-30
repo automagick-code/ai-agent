@@ -1,14 +1,20 @@
 {
- "version": "0.38.1",
+ "version": "0.38.2",
  "news": [
-  "Tests by themselves may run by day too, but never while you, one of your jobs or another program works on the PC",
-  "\"Waiting for you\" no longer locks the page behind it: the voice button works meanwhile. Pin gone? \"Again to ...\" brings the same window back",
-  "Memory before speed: what takes more main memory has to be at least 15% faster",
-  "Slow dense models are tried for planning alone, and kept only when clearly better there and at least 2 tokens per second. Both can be set",
-  "\"Waiting for you\" speaks plainly: what it wanted, for which of your requests, why it did not do it alone, and what your click does now. Mouse steps from hours ago can only be tried again or forgotten, and go by themselves after a day",
-  "\"Show me the chat\" (was: Go to it) jumps to the place in the chat"
+  "The menu of the voice button takes your clicks again while it listens: \"Click to let it go\", \"Where my cursor is\" and the others"
  ],
  "past": [
+  {
+   "version": "0.38.1",
+   "news": [
+    "Tests by themselves may run by day too, but never while you, one of your jobs or another program works on the PC",
+    "\"Waiting for you\" no longer locks the page behind it: the voice button works meanwhile. Pin gone? \"Again to ...\" brings the same window back",
+    "Memory before speed: what takes more main memory has to be at least 15% faster",
+    "Slow dense models are tried for planning alone, and kept only when clearly better there and at least 2 tokens per second. Both can be set",
+    "\"Waiting for you\" speaks plainly: what it wanted, for which of your requests, why it did not do it alone, and what your click does now. Mouse steps from hours ago can only be tried again or forgotten, and go by themselves after a day",
+    "\"Show me the chat\" (was: Go to it) jumps to the place in the chat"
+   ]
+  },
   {
    "version": "0.38.0",
    "news": [
@@ -331,14 +337,6 @@
     "Backup and restore (General): settings, chats and projects apart, into one file. Off until you make one.",
     "What it did (Jobs): each day at a glance, with \"Sum it up\", and every evening by itself when you switch that on.",
     "The night's tests were read through: your own words now stand beside every planned step, a single wrong sign in a program is put right, and the planner asks less, so long jobs should go faster."
-   ]
-  },
-  {
-   "version": "0.13.1",
-   "news": [
-    "Typing letter by letter: speed, even or like a person, and what a new line is can be set, or said in a job flow.",
-    "The workshop has a button of its own in the taskbar.",
-    "Two faults found in the background tests are mended: a wrong sign in an edit no longer blocks the model, and a question that can not be answered is not asked again and again."
    ]
   }
  ]

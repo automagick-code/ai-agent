@@ -5,6 +5,7 @@ import { h, $ } from "./api.js";
 const svg = (inner) => { const s = document.createElement("span"); s.className = "au-icon"; s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`; return s; };
 const ICON = { talk: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   agent: '<path d="M4 5h16v11H9l-5 4z"/>', cursor: '<path d="M9 4h6M9 20h6M12 4v16"/>', pin: '<path d="M9 3h6l-1 7 4 4H6l4-4zM12 14v7"/>' };
+let shown = "";                                        // what the menu shows now: drawn anew only when that changes
 let way = "talk", now = { state: "off", place: "agent", pinned: "" }, does = null, timer = null, menu = null;
 try { way = localStorage.getItem("audioWay") === "mic" ? "mic" : "talk"; } catch { /* usual */ }
 
@@ -43,7 +44,11 @@ export function paint(d) {
   if (menu && !menu.classList.contains("hidden")) draw();
 }
 
+/** While it listens, paint() comes about eleven times a second with the loudness. Drawn anew each time, the button went away between pressing and letting go of the mouse, and no click ever arrived (12-29 21:06: "it just won't let go"). */
 function draw() {
+  const key = JSON.stringify([now, way]);
+  if (key === shown) return;
+  shown = key;
   const line = (id, text, more, lit, onclick) => h("button", { type: "button", role: "menuitemradio", class: `au-line${lit ? " lit" : ""}`, "aria-checked": String(lit), "data-au": id, onclick: (e) => { e.currentTarget.blur(); onclick(); draw(); } }, svg(ICON[id]), h("span", {}, text, h("small", {}, more)));
   const state = { off: "Click the button to begin", awake: "Listening. Click to end", asleep: `Asleep. Say "${now.wake}"` }[now.state];
   menu.replaceChildren(
