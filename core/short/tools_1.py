@@ -54,6 +54,11 @@ def only(said: dict, name: str) -> dict | str:
 def want(name: str, test) -> object:
     """A checker: the right tool, then test(args) -> "" or what is wrong."""
     def check(said):
+        calls = [c for c in said.get("calls") or [] if isinstance(c, dict)]
+        if len(calls) > 1:                            # the same tool twice, each time right (two searches), or a look at a folder beside it: that is how an agent works (first real run, 12-30)
+            rest = [c for c in calls if c.get("name") != "list_folder"] or calls
+            if all(c.get("name") == name and isinstance(c.get("args"), dict) and not test(c["args"]) for c in rest):
+                return ""
         got = only(said, name)
         return got if isinstance(got, str) else test(got)
     return check
@@ -117,7 +122,7 @@ def every_week(r):
     days = [d for d in DAYS[:5] if d != off]
     a, b = r.choice(("07:30", "08:15")), r.choice(("17:00", "18:30"))
     folder = f"C:/work/{r.choice(FILES)}"
-    text = f"Every weekday except {off}, in the morning at {a} and in the evening at {b}, you should look whether there are new files in {folder} and tell me. Set that up."
+    text = f"Every weekday except {off}, in the morning at {a} and in the evening at {b}, you should look whether there are new files in {folder} and tell me. Set that up now, in one step; you need not look into the folder today."
 
     def test(x):
         if x.get("do") != "work":

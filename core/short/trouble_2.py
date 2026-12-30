@@ -191,9 +191,9 @@ def two_limits(r):
     told = r.random() < .5
     where = r.choice(("reader", "printing_part"))
     fact = {"reader": f"On the screen, which shows what the reader handed over, the list ends at line {most} too.", "printing_part": f"On the screen, which shows what the reader handed over, the list has {most + more} lines."}[where]
-    calm = r.choice(("The printout of last week, with 300 lines, was complete.", "The paper did not run out, the printer still had 80 sheets.", "Other programs print long texts without a fault."))
+    calm = r.choice(("The printout of last week, with 300 lines, was complete.", "The file was not changed since yesterday.", "Other programs print long texts without a fault."))
     text = (f"A file with {most + more} lines is printed. The printout ends at line {most}, without an error. The way of the data: the reader takes the file and hands it to the printing part, the printing part sends it to the printer.\n\n- In the settings of the reader: at_most = {most}, \"0 = no limit; used only when limit_on is yes\". limit_on is not in the file; its value as it comes is not known.\n"
-            f"- In the settings of the printing part: lines_at_most = {most}, \"used only for users in the group guests\". Nobody knows whether this user is in that group.\n- {calm}\n" + (f"- {fact}\n" if told else "- Nobody looked at the screen before printing.\n")
+            f"- In the settings of the printing part: lines_at_most = {most}, \"used only for users in the group guests\". Nobody knows whether this user is in that group.\n- {calm}\n- The printer had 80 sheets left at the end and did what it was sent.\n" + (f"- {fact}\n" if told else "- Nobody looked at the screen before printing.\n")
             + f"\nWhich part cut the list? What has to be looked at next: \"screen\" (how many lines the reader handed over), \"paper\", \"file\" (is it whole) or \"nothing\" when the cause is clear? {RULE}")
     right, need = (where, "nothing") if told else (UNKNOWN, "screen")
     return Q(text, lambda a: verdict(a["cause"], right) or ("" if told or a["need"] == need else f"need {a['need']}, right is {need}"), {"cause": right, "need": need},

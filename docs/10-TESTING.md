@@ -128,3 +128,6 @@ Before (school, planner, 17:49): 10 of 12, 24.3 min, 96 turns, 145 calls.
 
 ## A new short case (12-29)
 In `core/short/<kind>_*.py`: `@case(kind, name, level)`, a function of the seed that gives `Q(text, check, good, bad, shape)`. All that decides the answer stands in the text; exactly one answer can be defended; the checker plays it through and takes every right one. In `tests/short_solve_*.py` a solver that reads only the text and reckons another way: `tests/test_short_cases.py` holds the two against each other for eight seeds. Then read it once as the model would.
+
+### First real run of the short tests (12-30, 01:33 to 02:25, Qwen4-35B-A3B UD-IQ4_XS)
+297 of 327 right (91%), 52 minutes, 9 s and 600 tokens for one on average. All 30 wrong answers were read: 7 were the test's fault (a second right search or a look into the folder counted as wrong; a right order with an explanation got 0, now half; "two_limits" left the printer open) and are mended. The rest are real: miscounted words, a wrong factor, code that fails its own example, a long thinking that ran into the limit (rota, two_people). 91% is high: with a second model it will show which cases are too easy.

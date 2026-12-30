@@ -82,7 +82,14 @@ def two_rules_clash(r):
     text += lines(r.sample(rows, 6)) + "\n\nIn which order are they called? Only the names, with commas between them."
     by_time = [w for w in sorted(who, key=came.get) if w != left]
     want = ", ".join(order)
-    return Q(text, lambda t: "" if [low(x) for x in bare(t).split(",")] == [low(x) for x in order] else f"{bare(t)[:100]}, right is {want}", want, [", ".join(x) for x in (by_time, order[::-1], [*order, left]) if x != order])
+
+    def check(t):
+        same = lambda x: [low(y).strip("*. ") for y in x.split(",")] == [low(y) for y in order]      # noqa: E731
+        if same(bare(t)):
+            return ""
+        first = bare(t).splitlines()[0]
+        return ("the order is right, but more was written than the names", .5) if same(first) else f"{bare(t)[:100]}, right is {want}"
+    return Q(text, check, want, [", ".join(x) for x in (by_time, order[::-1], [*order, left]) if x != order])
 
 
 @case("rules", "say_it_in", 2)
