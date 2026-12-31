@@ -10,7 +10,7 @@
 .road-row.dropped .plan-what { text-decoration: line-through; }
 .road-state { flex: none; color: var(--muted); }
 .road-ask { flex: none; color: var(--warn); }
-.road-dialog { width: min(620px, 94vw); max-height: 86vh; overflow: auto; }
+.road-dialog { width: min(620px, calc(94vw / var(--zoom, 1.2))); max-height: calc(86vh / var(--zoom, 1.2)); overflow: auto; }
 .road-dialog h4 { margin: 14px 0 4px; }
 .road-words { white-space: pre-wrap; overflow-wrap: anywhere; padding: 4px 8px; margin: 4px 0; border-left: 2px solid var(--line-hi); }
 .road-buttons { margin-top: 14px; }

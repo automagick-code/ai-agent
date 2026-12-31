@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from . import act_rules, activity, agent_tools, asked, box, browse, cards, danger, errors, guard, hands, his_facts, important, ladder, lessons, mcp, notes, once, policy, recipes, settings_tool, shell, textfile, timers, tool_door, tool_twins, toolbox, undo, watch, ways
+from . import act_rules, activity, agent_tools, asked, box, browse, cards, danger, errors, guard, hands, held_words, his_facts, important, ladder, lessons, mcp, notes, once, policy, recipes, settings_tool, shell, textfile, timers, tool_door, tool_twins, toolbox, undo, watch, ways
 from .policy import NotRun
 from .reach import may as reach_may, tool as phone_tool
 from .video import tool as video
@@ -87,6 +87,8 @@ class Runner:
         except NotRun as no:                          # on Never: did he ask for exactly this himself?
             question = once.card(self.access, name, args, no, lambda: self._gate(name, args))
         self.log.question = question = reach_may.look(self.access, name, args, question)
+        if question and name in held_words.MOMENT and self.access.chat_id.startswith(timers.MARK):
+            raise NotRun(f"{activity.ALONE}: {str(question['summary']).removeprefix('Wants to: ')}. Do not wait and do not try it again. Go on with what needs no yes, and say at the end what is missing.")
         return question
 
     def _gate(self, name: str, args: dict):

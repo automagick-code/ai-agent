@@ -80,12 +80,13 @@ class Log:
         self._items: collections.deque = collections.deque(maxlen=200)
         self._next = 1
 
-    def begin(self, method: str, path: str, body: bytes | None) -> dict | None:
+    def begin(self, method: str, path: str, body: bytes | None, asks: dict | None = None) -> dict | None:
+        """asks: {who, part} (core/asker.py)."""
         path = path.split("?")[0]
         if method != "POST" or path not in PATHS:
             return None
         with self._lock:
-            item = {"id": self._next, "endpoint": path, "state": "running", "started": time.time(),
+            item = {"id": self._next, "endpoint": path, "who": "", "part": "", **(asks or {}), "state": "running", "started": time.time(),
                     "seconds": None, "status": None, "prompt": _preview(body or b""), "prompt_tokens": None,
                     "output_tokens": None, "tokens_per_second": None, "stop": None, "first": None,
                     "prompt_speed": None, "reply": "", **_request(body or b""), "sent": _sent(body or b""),

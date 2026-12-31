@@ -9,7 +9,8 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Iterator
 
-from . import approvals, errors, help_request, in_circles, lastsent, live, sendable, textcalls, usage
+from . import approvals, asker, errors, help_request, in_circles, lastsent, live, sendable, textcalls, usage
+from .activity import ALONE
 from .policy import NotRun
 
 MAX_REPEATS = 3     # the same failing call or error this many times = stuck
@@ -21,7 +22,7 @@ MAX_TEXT_CALLS = 3  # tool calls written as text: told so at most this many time
 def _turn(port: int, body: dict, calls: dict) -> Iterator[dict[str, Any]]:
     """One model reply. Yields text events and collects tool requests into *calls*."""
     req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=sendable.body(body),
-                                 headers={"Content-Type": "application/json"}, method="POST")
+                                 headers=asker.headers(), method="POST")
     heard, started = False, time.monotonic()
     said = started
     try:
@@ -82,6 +83,8 @@ def stuck(messages: list, call: dict, error: str) -> str:
 
 def refused(question: dict, answer: bool | None) -> str:
     """What the model is told when the user did not say yes."""
+    if question.get("alone"):
+        return f"NOT RUN: {ALONE}. This is not an error. Do not wait and do not try it again. Go on with what needs no yes, and say at the end what is missing."
     reason = "The user did not answer in time" if answer is None else "The user denied this"
     if question.get("note") and question.get("change"):
         return f"NOT RUN: not yet. The user does not say no, he wants it changed first. His words: \"{question['note']}\". Do it that way now: make the changed call."

@@ -155,6 +155,10 @@ def gate(access: Access, name: str, args: dict) -> dict | None:
             return policy.settle(access, name, args, verdict)
         if listed:
             return policy.settle(access, name, args, verdict)
+        if ask and str(args.get("op") or "").strip().lower() == "wait":      # it only waits
+            return policy.settle(access, name, args, verdict)
+        if ask and not access.hands and (why := hands.lost(access, args)):
+            raise ValueError(why)
         if ask and not access.hands:
             verdict.add("ask", "use the mouse and the keyboard until this reply is finished (moving the mouse or holding Esc stops it)", held_words.step(args))
         elif ask and getattr(access, "by_guard", False) and (special := guard_steps.window(access, args)):      # his own click counts for the reply, a yes of the bot only for ordinary steps

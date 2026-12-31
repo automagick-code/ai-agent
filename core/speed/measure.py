@@ -11,6 +11,8 @@ import statistics
 import urllib.error
 import urllib.request
 
+from .. import asker
+
 TOLERANCE = 0.05            # two runs further apart than this get a third
 TURN_PROMPT, TURN_REPLY = 3000, 500      # a typical step of this app: tokens newly read, tokens written
 # what the model writes in this app, counted over 1157 real replies (12-21): 74% thinking, 10% words to the user, 16% tool calls (code is in those)
@@ -104,7 +106,7 @@ class Client:
         self.base = f"http://127.0.0.1:{port}"
 
     def post(self, path: str, body: dict, timeout: float) -> dict:
-        request = urllib.request.Request(self.base + path, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+        request = urllib.request.Request(self.base + path, data=json.dumps(body).encode(), headers=asker.headers())
         try:
             with urllib.request.urlopen(request, timeout=timeout) as r:
                 return json.loads(r.read())

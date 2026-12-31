@@ -8,12 +8,27 @@ LAYERS = re.compile(r"offloaded (\d+)/(\d+) layers to GPU")
 BUFFER = re.compile(r"(\S+)\s+(model|KV|compute) buffer size\s*=\s*([\d.]+) MiB")
 
 
+HEAD = 4_000_000                                      # all this stands where the model is loaded, at the beginning
+_last: dict[str, tuple[bytes, str]] = {}
+
+
 def report(log: Path) -> str:
-    """'GPU layers 41/41 · weights 7.1 GB on GPU, 15.0 GB in RAM · chat memory 1.2 GB on GPU', or ''."""
+    """'GPU layers 41/41 · weights 7.1 GB on GPU, 15.0 GB in RAM · chat memory 1.2 GB on GPU', or ''.
+    The page asks every second, and the log grows until the model is loaded anew: 12-30 all of it was read each time, 3.7 seconds, and dictating stood still. Now only the beginning, and it is worked out once."""
     try:
-        text = Path(log).read_text(encoding="utf-8", errors="replace")
+        with open(log, "rb") as f:
+            head = f.read(HEAD)
     except OSError:
         return ""
+    had = _last.get(str(log))
+    if had and had[0] == head:
+        return had[1]
+    said = _report("\n".join(ln for ln in head.decode("utf-8", "replace").splitlines() if "buffer size" in ln or "offloaded" in ln))
+    _last[str(log)] = (head, said)
+    return said
+
+
+def _report(text: str) -> str:
     sizes: dict[tuple[str, bool], float] = {}
     for device, kind, mib in BUFFER.findall(text):
         gpu = device.startswith(("CUDA", "Vulkan", "ROCm", "Metal", "SYCL")) and "Host" not in device

@@ -30,7 +30,7 @@ def wait(info: dict):
         for _ in range(int(info.get("wait") or WAIT_SECONDS)):
             if entry[0].wait(1):
                 asked["said"] = "you" if entry[1] else "no"
-                asked.update(note=entry[2].get("note", ""), change=entry[2].get("change", False))
+                asked.update(note=entry[2].get("note", ""), change=entry[2].get("change", False), alone=entry[2].get("alone", False))
                 return entry[1]
             yield {"type": "ping"}
         return None                       # nobody answered
@@ -77,11 +77,12 @@ def why(key: str, port: int, more: str = "") -> str:
     return str(got.get("answer") or "").strip()[:1500]
 
 
-def answer(key: str, allowed: bool, note: str = "", change: bool = False) -> None:
-    """note: his words with it. change: not run, but wanted in his way."""
+def answer(key: str, allowed: bool, note: str = "", change: bool = False, alone: bool = False) -> None:
+    """note: his words with it. change: not run, but wanted in his way. alone: a timed job, nobody was there; that is no "no" of his."""
     entry = _pending.get(key)
     if not entry:
         raise ValueError("That question is no longer waiting.")
+    entry[2]["alone"] = alone
     if note := str(note or "").strip()[:4000]:
         allowed = allowed and not change
         entry[2].update(note=note, change=change)

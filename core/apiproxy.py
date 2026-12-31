@@ -8,11 +8,11 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Callable
 
-from . import reqlog
+from . import asker, reqlog
 
 PORT = 8137
 DROP_REQUEST = {"host", "origin", "referer", "connection", "accept-encoding", "if-none-match",
-                "if-modified-since", "content-length"}
+                "if-modified-since", "content-length", asker.HEADER.lower()}
 DROP_RESPONSE = {"connection", "keep-alive", "transfer-encoding", "content-length", "content-encoding",
                  "server", "date"}
 
@@ -48,7 +48,7 @@ class Handler(BaseHTTPRequestHandler):
             headers["Origin"] = f"http://127.0.0.1:{port}"
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length) if length else None
-        item = reqlog.log.begin(self.command, self.path, body)
+        item = reqlog.log.begin(self.command, self.path, body, asker.read(self.headers.get(asker.HEADER)))
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3600)
         status, cancelled = None, False
         try:

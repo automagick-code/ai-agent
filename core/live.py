@@ -4,6 +4,7 @@ While it runs, a status goes to the screen every second. That also lets the serv
 Work that takes very long writes where it is stuck to logs/stuck.txt."""
 from __future__ import annotations
 
+import contextvars
 import logging
 import queue
 import socket
@@ -59,7 +60,7 @@ def call(label: str, fn, *args):
         finally:
             done.set()
 
-    thread = threading.Thread(target=work, daemon=True)
+    thread = threading.Thread(target=contextvars.copy_context().run, args=(work,), daemon=True)      # who asks (core/asker.py) goes along
     started, noted = time.monotonic(), False
     thread.start()
     while not done.wait(TICK):

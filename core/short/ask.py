@@ -6,7 +6,7 @@ import time
 import urllib.error
 import urllib.request
 
-from .. import sendable
+from .. import asker, sendable
 from . import bank
 
 SECONDS = 900                                         # a slow model may take its time: how fast it is, the speed test says. The limit that counts is that of the tokens
@@ -35,7 +35,7 @@ def body(case: bank.Case, q: bank.Q) -> dict:
 
 def one(port: int, case: bank.Case, q: bank.Q, stop=lambda: False, seconds: float = SECONDS) -> dict:
     """{"text", "think", "calls": [{"name", "args"}], "tokens", "seconds", "cut"}. Raises Dropped or Refused."""
-    request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=sendable.body(body(case, q)), headers={"Content-Type": "application/json"}, method="POST")
+    request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=sendable.body(body(case, q)), headers=asker.headers(), method="POST")
     said, calls, tokens, parts, end, began, looked = {"text": "", "think": ""}, {}, 0, 0, "", time.monotonic(), 0.0
     try:
         with urllib.request.urlopen(request, timeout=120) as response:

@@ -19,6 +19,7 @@ The work itself: nothing here knows about the page.
 - `core/approvals.py` Waits for the user to press Allow or Deny.
 - `core/ask_model.py` One question to the loaded model beside a chat, with the answer held to a JSON shape by llama-server.
 - `core/asked.py` Did HE ask for it, in his own words in this chat?
+- `core/asker.py` WHO ASKS THE MODEL (his word 12-30 18:02:
 - `core/autostart.py` STARTS WITH WINDOWS (his wish, 12-26):
 - `core/awake.py` The PC does not fall asleep while a reply is being worked on (his go, 12-26).
 - `core/backup.py` BACKUP (his word, 12-27):

@@ -55,7 +55,7 @@ class Log(unittest.TestCase):
                 desk.execute("browser", {"op": "click", "number": 3})
         plain, paid = sorted(self.lines(), key=lambda r: r["id"])
         self.assertEqual((plain["subject"].endswith("newegg.com"), plain["what"], plain["level"]), (True, "pressed \"Specs\"", 1))
-        self.assertEqual((paid["level"], [w["say"] for w in paid["why"]][-1]), (2, "On a website it did something that counts: pay, buy or order something"))
+        self.assertEqual((paid["level"], [w["say"] for w in paid["why"]][-1]), (2, "On a website it paid, sent, deleted or confirmed something, or made an account: pay, buy or order something"))
         self.assertIn("newegg.com: pressed \"Add to cart\"", desk.log.words)
 
     def test_the_tests_with_the_model_are_no_work_of_his(self):

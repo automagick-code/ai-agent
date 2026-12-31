@@ -107,7 +107,7 @@ class Timers(unittest.TestCase):
         app = SimpleNamespace(base=self.base, settings=SimpleNamespace(load=lambda: {}), server=SimpleNamespace(status=lambda: {"port": 1}))
         with mock.patch("web.api_agent.run", run), mock.patch("core.approvals.answer") as answer:
             timers.ring(self.base, {"id": 4, "what": "look for news", "do": "work", "kind": "once", "chat": "c1", "folder": "C:\\p"}, api_timers._work(app))
-        answer.assert_called_once_with("7", False)
+        answer.assert_called_once_with("7", False, alone=True)
         self.assertTrue(seen[0][1].startswith("timer-4-"))
         self.assertIn("look for news", seen[0][0])
         self.assertIn("C:\\p", seen[0][0])

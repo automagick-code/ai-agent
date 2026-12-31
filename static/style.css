@@ -170,7 +170,7 @@ pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 
 .form input:focus { border-color: var(--accent); }
 .row { display: flex; gap: 10px; align-items: center; } .row.end { justify-content: flex-end; }
 
-.dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; width: min(440px, 92vw); }
+.dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; width: min(440px, calc(92vw / var(--zoom, 1.2))); }
 .dialog::backdrop { background: rgba(0, 0, 0, .62); }
 .offline { background: var(--err); color: #fff; text-align: center; padding: 6px; position: fixed; top: 0; left: 0; right: 0; z-index: 10; }
 
@@ -261,7 +261,7 @@ pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 
 .composer .role-select option { background: var(--panel); color: var(--text, inherit); }
 .live.busy::before { content: "●"; margin-right: 6px; color: var(--accent); animation: live-pulse 1s infinite alternate; }
 @keyframes live-pulse { to { opacity: .2; } }
-dialog.seen { width: min(900px, 90vw); max-height: 85vh; background: var(--panel2); color: inherit; border: 1px solid var(--line); border-radius: var(--radius); }
+dialog.seen { width: min(900px, calc(90vw / var(--zoom, 1.2))); max-height: calc(85vh / var(--zoom, 1.2)); background: var(--panel2); color: inherit; border: 1px solid var(--line); border-radius: var(--radius); }
 dialog.seen pre { white-space: pre-wrap; word-wrap: break-word; }
 #promptStrip .role-select { min-width: 0; }
 
@@ -270,7 +270,7 @@ dialog.seen pre { white-space: pre-wrap; word-wrap: break-word; }
 #modelPill .dot { width: 7px; height: 7px; }
 .dot.down { background: var(--err); }
 /* Boxes with details (tool cards, logs) */
-dialog.mem-dialog { width: min(720px, 94vw); max-height: 88vh; overflow: auto; background: var(--panel2); color: inherit; border: 1px solid var(--line-hi, var(--line)); border-radius: var(--radius); padding: 14px 18px; }
+dialog.mem-dialog { width: min(720px, calc(94vw / var(--zoom, 1.2))); max-height: calc(88vh / var(--zoom, 1.2)); overflow: auto; background: var(--panel2); color: inherit; border: 1px solid var(--line-hi, var(--line)); border-radius: var(--radius); padding: 14px 18px; }
 dialog.mem-dialog::backdrop, dialog.seen::backdrop { background: #0008; }
 .mem-dialog textarea { width: 100%; min-height: 5em; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-field); padding: 6px 8px; }
 .mem-dialog .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; }

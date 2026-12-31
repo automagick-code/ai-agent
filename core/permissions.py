@@ -73,11 +73,15 @@ class Access:
     def locked(self, path: Path) -> bool:
         return any(path == x or x in path.parents for x in self.locks())
 
-    def made_it(self, path: Path) -> bool:
+    def own_files(self) -> set[str]:
+        """What it made itself in the last days (keep.mine)."""
         if self._made is None:
             oldest = time.time() - float(self.opt("keep.mine")) * 86400
             self._made = {p for p, at in mine.load(self.base).items() if at >= oldest}
-        return str(path) in self._made
+        return self._made
+
+    def made_it(self, path: Path) -> bool:
+        return str(path) in self.own_files()
 
     def made(self, new=(), gone=()) -> None:
         mine.note(self.base, new, gone)

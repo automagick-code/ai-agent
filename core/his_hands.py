@@ -139,6 +139,19 @@ def has_tab(access) -> bool:
     return bool(access and access.opt("browser.on") is True and bridge.there() and browse._key(access) in browse._tabs)
 
 
+def window(access, desk) -> dict | None:
+    """He named no window: the one with the tab of this job, brought to its front (12-30: "scroll" on a page of the job asked him for mouse and keyboard, because it did not say where)."""
+    if not has_tab(access):
+        return None
+    tab = browse.tab_of(access)
+    tab.show()
+    front = bridge.call("front") or {}
+    title = str(front.get("title") or "")[:40]
+    if front.get("tab") != tab.id or not title:
+        return None
+    return next((w for w in desk.windows() if str(w["title"]).startswith(title) and his_browser.is_browser(desk.program(w["id"]))), None)
+
+
 def of(access, desk, id_: int):
     """A guard when this window is his browser and the extension is in it, else None."""
     program = getattr(desk, "program", None)

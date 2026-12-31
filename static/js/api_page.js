@@ -4,12 +4,16 @@ import * as meter from "./ctxmeter.js";
 
 const FILTERS = [["all", "All"], ["running", "In flight"], ["completed", "Completed"], ["error", "Errors"], ["cancelled", "Cancelled"]];
 let full = { sent: "", reply: "" };
-let items = [], filter = "all", query = "", selected = null, shown = "";
+let items = [], tests = true, filter = "all", query = "", selected = null, shown = "";
 
 const num = (v, unit = "") => (v == null ? "–" : v.toLocaleString() + unit);
 const ago = (t) => { const s = Math.max(0, Math.round(Date.now() / 1000 - t)); return s < 90 ? s + "s ago" : Math.round(s / 60) + "m ago"; };
 const tile = (label, value, sub) => h("div", { class: "tile" }, h("div", { class: "muted small" }, label), h("b", {}, value),
   sub ? h("div", { class: "muted small" }, sub) : "");
+
+/** Who asked, and which part of the app (core/asker.py). */
+const asks = (i) => [i.who || "Symphony", i.part].filter(Boolean).join(" \u00b7 ");
+const plain = (i) => i.endpoint === "/v1/chat/completions";      // nearly all are: only another one is worth naming
 
 export function init() {
   $("apiMini").onclick = () => { $("apiPanel").showModal(); poll(); };
@@ -18,7 +22,7 @@ export function init() {
   $("apiFilterPills").replaceChildren(...FILTERS.map(([id, label]) => h("button", {
     type: "button", class: "pill" + (id === filter ? " selected" : ""), "data-filter": id,
     onclick: () => { filter = id; document.querySelectorAll("#apiFilterPills .pill").forEach((b) => b.classList.toggle("selected", b.dataset.filter === id)); list(); },
-  }, label)));
+  }, label)), h("label", { class: "api-tests" }, h("input", { type: "checkbox", checked: tests, onchange: (e) => { tests = e.target.checked; list(); } }), " Show tests"));
   $("apiCopyBtn").onclick = () => navigator.clipboard.writeText($("apiServerAddr").value).catch(() => {});
   setInterval(poll, 2000);
   poll();
@@ -65,9 +69,9 @@ async function load() {
 }
 
 function list() {
-  const rows = items.filter((i) => (filter === "all" || i.state === filter) && (!query || (i.prompt || "").toLowerCase().includes(query)));
+  const rows = items.filter((i) => (tests || i.who !== "Test") && (filter === "all" || i.state === filter) && (!query || (i.prompt || "").toLowerCase().includes(query) || asks(i).toLowerCase().includes(query)));
   $("apiList").replaceChildren(...rows.map((i) => h("div", { class: "api-row" + (i.id === selected ? " selected" : ""), onclick: async () => { selected = i.id; await load(); list(); } },
-    h("div", { class: "api-line" }, h("span", {}, h("i", { class: "dot " + (i.state === "completed" ? "ready" : i.state === "running" ? "starting" : "error") }), " ", i.endpoint.replace("/v1", "")),
+    h("div", { class: "api-line" }, h("span", {}, h("i", { class: "dot " + (i.state === "completed" ? "ready" : i.state === "running" ? "starting" : "error") }), " ", h("b", {}, asks(i)), plain(i) ? "" : h("span", { class: "muted small" }, " " + i.endpoint.replace("/v1", ""))),
       h("span", { class: "muted small" }, ago(i.started))),
     h("div", { class: "api-line muted small" }, h("span", {}, i.model || ""), h("span", {}, [num(i.seconds, " s"), num(i.tokens_per_second, " tok/s")].join(" · "))),
     h("div", { class: "api-preview muted small" }, i.reply || i.prompt || ""))));
@@ -83,7 +87,7 @@ function detail(i) {
   if (!i) return $("apiDetail").replaceChildren(h("div", { class: "muted small" }, "Select a request to see details."));
   const grid = (...tiles) => h("div", { class: "tiles" }, tiles);
   const block = (title, text) => (text ? [h("h3", {}, title), h("pre", {}, text)] : []);
-  $("apiDetail").replaceChildren(h("div", { class: "badge" }, i.state), h("h2", {}, `POST ${i.endpoint}`), h("div", { class: "muted small" }, i.model || ""),
+  $("apiDetail").replaceChildren(h("div", { class: "badge" }, i.state), h("h2", {}, asks(i)), h("div", { class: "muted small" }, [`POST ${i.endpoint}`, i.model].filter(Boolean).join(" \u00b7 ")),
     ...block("Everything sent to the model", mine.sent), ...block("Reply", mine.reply),
     h("h3", {}, "Timing"), grid(tile("Started", new Date(i.started * 1000).toLocaleTimeString()), tile("Total time", num(i.seconds, " s")),
       tile("First token", num(i.first, " s")), tile("Prompt speed", num(i.prompt_speed, " tok/s")), tile("Generation speed", num(i.tokens_per_second, " tok/s"))),

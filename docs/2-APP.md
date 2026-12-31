@@ -310,3 +310,14 @@ The voice menu drew itself anew about 11 times a second and swallowed clicks (me
 
 ## What pops up stays in the window (0.41.0, his word 12-30 00:47)
 `static/js/on_screen.js`: `tip()` for every small i (drawn in the browser's top layer, so no card cuts it off; below the button or above it), `fit()` for menus. Use these for anything new that pops up. Looked at 270 of them at two window sizes: none outside.
+
+## Why dictating and the settings stood still (0.43.0, his word 12-30 18:02)
+Measured on his running copy: 4 ms, then 3.7 seconds of nothing, again and again. The page asks `/api/state` each second, and `core/fitreport.py` read the WHOLE llama-server log each time; the log grows until the model is loaded anew (60 MB after a day of tests), and searching it holds up every other thread. Now only the first 4 MB, worked out once and kept while they are the same; `ModelServer.tail_log` reads only the end. 60 MB: 2 to 4 ms. The log itself has no limit of size yet; it begins anew with each load.
+Rule: nothing that the page asks again and again may read a file that grows from beginning to end.
+
+## Who asks the model (0.43.0)
+`core/asker.py`: each request of the app carries a header `X-Symphony-Asks: for whom|which part` (chat, timed job, test, from your phone; security bot, planner ...). `for whom` is a context variable that goes along into the threads of `core/live.py`; the part is found by the file that asked. `core/reqlog.py` keeps it, `core/apiproxy.py` does not send it on. Without it: "Another program". The API window shows it instead of the address, and "Show tests" hides the tests.
+A new way to the model has to use `asker.headers()`.
+
+## Windows and the size of the app (0.43.0)
+vw and vh do not know the zoom of the app: `94vw` was 113% of the window. Always `calc(94vw / var(--zoom, 1.2))`. All dialogs looked at 1920, 960 and 700 wide: none outside.

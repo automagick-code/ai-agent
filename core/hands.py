@@ -5,12 +5,13 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import random
 import re
 import time
 import urllib.request
 
-from . import his_browser, his_hands, live, manner, pointer, program_rules, typist
+from . import asker, his_browser, his_hands, live, manner, pointer, program_rules, typist
 from .policy import Never, NotRun
 
 OWN = re.compile(r"^(?:Symphony|Local Agent)\b")
@@ -48,7 +49,7 @@ def look_at(png: bytes, question: str, kind: str = "png", what: str = "a picture
     shape = {"type": "object", "properties": {"answer": {"type": "string"}, "x": {"type": "integer"}, "y": {"type": "integer"}}, "required": ["answer", "x", "y"]}
     body = {"messages": [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": f"data:image/{kind};base64," + base64.b64encode(png).decode()}}, {"type": "text", "text": text}]}],
             "max_tokens": 1500, "temperature": 0, "stream": False, "chat_template_kwargs": {"enable_thinking": False}, "response_format": {"type": "json_schema", "json_schema": {"name": "seen", "schema": shape}}}
-    request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
+    request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(), headers=asker.headers(), method="POST")
     with urllib.request.urlopen(request, timeout=180) as r:
         return json.loads(json.loads(r.read())["choices"][0]["message"]["content"])
 
@@ -121,6 +122,7 @@ class Hands:
         if not wish:
             known = _view.get(self.chat, {}).get("id")
             found = next((w for w in rows if w["id"] == known), None)      # never just the one in front: that may be anything, also what he is writing in
+            found = found or his_hands.window(self.access, self.d)
         else:
             found = next((w for w in rows if w["title"].lower() == wish), None) or next((w for w in rows if wish in w["title"].lower()), None)
         if not found:
@@ -480,6 +482,19 @@ def rule(access, args: dict) -> tuple[str, str]:
         return "", ""
     listed = program_rules.of(access.base, program)
     return "ask" if listed == "never" else listed, program      # never comes as far as here only when he asked for it himself
+
+
+def lost(access, args: dict) -> str:
+    """Why this step has no window to work in, "" = it has one, or needs none. Then there is nothing to ask him: the model has to say which one."""
+    if str(args.get("op") or "").strip().lower() not in TOUCH or os.name != "nt" and _desk is None:
+        return ""
+    try:
+        Hands(_the_desk(), access.chat_id, access=access).window(args.get("window"))
+    except (Never, NotRun):
+        return ""                                     # said in its own place
+    except (ValueError, OSError) as exc:
+        return str(exc)
+    return ""
 
 
 def site(access, args: dict) -> str:

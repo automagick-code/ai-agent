@@ -7,6 +7,8 @@ import threading
 import time
 from pathlib import Path
 
+from core import asker
+
 LOADED = time.time()                                  # this module loads when the app starts: code newer than this is not running
 _state = {"running": False, "stop": False, "part": "", "now": "", "done": 0, "total": 0, "folder": "", "error": ""}
 _lock = threading.Lock()
@@ -71,6 +73,7 @@ def start(app, req):
         _state.update(running=True, stop=False, part=str(body["part"]), now=", ".join(only) + (f", {times} times" if times > 1 else ""), done=0, total=1, folder=str(out), error="")
 
     def work():
+        asker.testing()
         try:
             part["run"](app, out, tuple(only), lambda: _state["stop"], use, times)
         except Exception as exc:

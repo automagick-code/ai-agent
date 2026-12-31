@@ -92,7 +92,7 @@
 .project-job { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .project-job > div { min-width: 0; }
 .project-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.project-dialog { width: min(620px, 94vw); max-height: 86vh; overflow: auto; }
+.project-dialog { width: min(620px, calc(94vw / var(--zoom, 1.2))); max-height: calc(86vh / var(--zoom, 1.2)); overflow: auto; }
 .project-dialog h4 { margin: 16px 0 4px; }
 .project-kept { margin: 0; padding-left: 18px; }
 .project-kept li { margin: 2px 0; overflow-wrap: anywhere; }

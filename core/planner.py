@@ -9,7 +9,7 @@ import shutil
 import urllib.request
 from pathlib import Path
 
-from . import approvals, gates, home, learn_program, live, pictures, plan_cards, plan_text, plan_walk, project_also, project_jobs, projects, role_cards, sendable, stack
+from . import approvals, asker, gates, home, learn_program, live, pictures, plan_cards, plan_text, plan_walk, project_also, project_jobs, projects, role_cards, sendable, stack
 
 THINK, MOST = 512, 12000
 WORD = re.compile(r"\bplan(?:s|ne|ned|ning)?\b|\bstep[- ]by[- ]step\b|\bworkflow\b", re.I)
@@ -37,7 +37,7 @@ def ask(port: int, system: str, text: str, shape: dict | None = None, think: int
             "reasoning_budget_tokens": think, "reasoning_budget_message": "\n\nEnough. I write the answer now, with what I found out so far.\n"}
     if shape:
         body["response_format"] = {"type": "json_schema", "json_schema": {"name": "plan", "schema": shape}}
-    request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=sendable.body(body), headers={"Content-Type": "application/json"}, method="POST")
+    request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=sendable.body(body), headers=asker.headers(), method="POST")
     said = {"text": "", "think": ""}
     with urllib.request.urlopen(request, timeout=seconds) as response:
         for raw in response:

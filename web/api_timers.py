@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from core import appdb, approvals, ask_model, flows, guard, job_form, job_results, may_say, permissions, planner, projects, reach, timers, watches
+from core import activity, appdb, approvals, ask_model, flows, guard, job_form, job_results, may_say, permissions, planner, projects, reach, timers, watches
 
 
 def _row(e: dict, last: dict) -> dict:
@@ -118,16 +118,18 @@ def _work(app):
             for ev in api_agent.run(app, port, [*before, {"role": "user", "content": message + may_say.timed(permissions.Access(app, chat))}], None, chat):
                 if ev.get("type") == "approve":           # nobody is there: no yes, no deed
                     held.append(str(ev.get("summary") or ev.get("title") or "something")[:200])
-                    approvals.answer(str(ev.get("id")), False)
+                    approvals.answer(str(ev.get("id")), False, alone=True)
                 elif ev.get("type") == "tool":
                     text = ""
+                    if (said := str(ev.get("result") or "")).startswith(f"NOT RUN: {activity.ALONE}: "):
+                        held.append(said.removeprefix(f"NOT RUN: {activity.ALONE}: ").split(". Do not wait")[0][:200])
                 elif ev.get("type") == "content":
                     text += ev.get("text", "")
                 elif ev.get("type") == "error":
                     raise ValueError(ev.get("message") or "the model stopped")
         finally:
             guard.away(chat, False)
-        return (text.strip() or "It ended without a result.") + ("\n\nThis needed your yes, so it was not done: " + "; ".join(held) if held else "")
+        return (text.strip() or "It ended without a result.") + ("\n\nThis needed your yes, so it was not done: " + "; ".join(dict.fromkeys(held)) if held else "")
     return work
 
 

@@ -21,6 +21,7 @@ log = logging.getLogger(__name__)
 _lock = threading.RLock()
 _here = [0.0]                                         # when his page said last that he is sitting at it
 BEAT = 45                                             # seconds a word of the page counts
+ALONE = "Nobody was there to say yes to this step"      # what a timed job is told; the line is red then (his word 12-30 18:24)
 TEST = "lang-try"                                     # the tests with the real model (tasks/playroom.py): no work of his, so they are not written down (his word 12-28 22:12)
 SHOWN = 400                                           # files of one action that are named
 READS = {"read_file", "list_folder", "search_files", "find_files", "query_database", "code", "read_clipboard", "undo", "program", "roadmap", "note", "lesson", "copy_to_clipboard", "picture"}
@@ -114,6 +115,7 @@ class Log:
         if name == "timer" and args.get("id"):        # after "remove" nobody knows its name any more
             from . import job_form, timers
             now["job"] = next((job_form.name(e) for e in timers.rows(access.base) if str(e["id"]) == str(args["id"])), "")
+        now["fresh"] = access.own_files()
         now["mine"], now["heart"] = set(mine.load(access.base)), dict(access.important())
         now["parts"] = (self.r.changes.id, len(self.r.changes.files))
         if name in ("delete", "write_file", "edit_file", "read_file") and args.get("path"):
@@ -136,8 +138,8 @@ class Log:
     # ---------- the line ----------
     def _kind(self, path: str, now: dict) -> str:
         p = Path(path)
-        if any(x in now["heart"] for x in (p, *p.parents)):
-            return "important"
+        if any(x in now["heart"] for x in (p, *p.parents)):      # its own, for as many days as they count as its own (keep.mine), are not his
+            return "mine" if path in now["fresh"] else "heart" if any(r in p.parents for r in self.r.access.roots) else "important"
         kind = places.kind(self.r.access, p)
         if path in now["mine"]:
             return "mine" if kind in ("outside", "project", "mine") else kind
@@ -221,9 +223,9 @@ class Log:
             for p in now[key][:2000]:
                 sort[key].setdefault(self._kind(p, now), []).append(p)
         named = lambda files: {"files": files[:20], "n": len(files), **({"cut": True} if len(files) > 20 else {})}
-        if hit := sort["gone"].get("important"):
+        if hit := [*sort["gone"].get("important", []), *sort["gone"].get("heart", [])]:      # "heart": an important one inside a project; changing it there is the work (his word 12-30 18:07), deleting it is not
             why("gone_important", **named(hit))
-        if hit := [p for k, v in sort["gone"].items() if k not in ("mine", "important") for p in v]:
+        if hit := [p for k, v in sort["gone"].items() if k not in ("mine", "important", "heart") for p in v]:
             aged = [p for p in hit if time.time() - now["was"].get(p, time.time()) > old]
             why("gone_other", **named(hit), **({"old": len(aged)} if aged else {}))
         if hit := [p for p in now["lost"] if p in now["gone"] and p not in now["mine"]]:
@@ -303,7 +305,7 @@ class Log:
             self._run(by)
             with db(self.r.access.base) as con:
                 con.execute("INSERT INTO acts (run, chat, at, tool, what, subject, tags, codes, files, base, ok, here, planned, allowed, more, undo, said, began, waited) VALUES (?,?,?,?,?,'',?,?,'{}',1,0,?,0,'',0,'',?,?,?)",
-                            (self.run, self.r.access.chat_id, time.time(), name, clean(self.r.access.base, self._what(name, args))[:1500], '["refused"]', '[{"code": "refused"}]', by == "you" and here(), clean(self.r.access.base, str(why))[:400], time.time(), waited))
+                            (self.run, self.r.access.chat_id, time.time(), name, clean(self.r.access.base, self._what(name, args))[:1500], '["refused"]', json.dumps([{"code": "refused"}, *([{"code": "alone"}] if by == "timer" and str(why).startswith(ALONE) else [])]), by == "you" and here(), clean(self.r.access.base, str(why))[:400], time.time(), waited))
 
     def mark(self) -> dict:
         """For the line in the chat: what of the last call is worth a look, once."""

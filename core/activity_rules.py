@@ -12,9 +12,10 @@ from .store import JsonStore
 LOOK, KNOW, ROUTINE = 2, 1, 0
 SAY = {"gone_other": "Deleted a file it did not make", "gone_important": "Deleted an important file", "lost": "Can not be put back", "change_out": "Changed a file outside its folders", "change_system": "Changed a file of Windows, a program or the settings of a program",
        "change_important": "Changed an important file", "made_out": "Left a new file outside its folders", "secret": "Read a file with keys or passwords", "send": "Sent something out", "install": "Installed or removed a program", "packages": "Added or removed code libraries",
-       "admin": "Admin command", "registry": "Changed the Windows registry", "power": "Shut down, format or partition", "self": "Changed this app's own settings files", "stop": "Stopped a program it did not start", "discard": "Threw work in Git away",
-       "setting": "Changed a setting of this app", "timer": "Changed your timed jobs", "program": "Used a program with mouse and keyboard", "program_first": "Used this program for the first time", "site_deed": "On a website it did something that counts", "site": "Did something on a website", "site_first": "Worked on this website for the first time",
-       "live": "Opened a program or a page", "guard": "The security bot allowed it, you were not asked", "password": "Filled in a password", "refused": "Was not allowed to do this"}
+       "admin": "Admin command", "registry": "Changed the Windows registry", "power": "Shut down, format or partition", "self": "Changed Symphony's settings files directly, not through its settings", "stop": "Stopped a program it did not start", "discard": "Threw work in Git away",
+       "setting": "Changed one of Symphony's settings, with your yes", "timer": "Changed your timed jobs", "program": "Used a program with mouse and keyboard", "program_first": "Used a program with mouse and keyboard that it never used before", "site_deed": "On a website it paid, sent, deleted or confirmed something, or made an account", "site": "Did something on a website", "site_first": "Worked on this website for the first time",
+       "live": "Opened a program or a page", "guard": "The security bot allowed it, you were not asked", "password": "Filled in a password", "refused": "Was not allowed to do this",
+       "alone": "A timed job could not do a step, because nobody was there to say yes"}
 HARD = {"gone_other", "gone_important", "lost", "change_system", "secret", "send", "install", "admin", "registry", "power", "self", "discard", "password"}
 PLANNED = {"program", "program_first", "site", "site_first", "live"}      # part of the job when his words, his job flow or his timed job name it
 CHOICES = ("always", "unasked", "never")              # his choice for each reason (12-29 20:34: "is that configurable somewhere"): red always, only when he did not ask for it, or never
@@ -25,7 +26,7 @@ BAD_PLACES = ("userdata", "programs", "windows", "secrets")
 
 def usual(code: str) -> str:
     """timer: every job stands on the page Timed jobs anyway, so it is not red by itself."""
-    return "always" if code in HARD else "never" if code in QUIET or code == "timer" else "unasked"
+    return "always" if code in HARD or code == "alone" else "never" if code in QUIET or code == "timer" else "unasked"
 
 
 def chosen(base) -> dict[str, str]:

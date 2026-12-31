@@ -1,9 +1,19 @@
 {
- "version": "0.42.0",
+ "version": "0.43.0",
  "news": [
-  "Short, fair model tests: about 100 small questions in seven kinds, troubleshooting is new. Two models count as different only when that is really shown."
+  "Dictating and the settings no longer stand still after a day: Symphony read its whole model log every second.",
+  "Timed jobs: on the page of their own browser tab they use mouse and keyboard without asking. What needs your yes while nobody is there is left out at once, without a card, and stands red in Activity.",
+  "Activity: changing an important file in a project, or one your agent made itself lately, is no longer worth a look. Deleting one still is. Clearer words in \"What is red\".",
+  "\"Waiting for you\" and all other windows fit when Symphony is only half as wide as the screen.",
+  "The API window says who asked: a chat, a timed job, a test, the security bot. Tests can be hidden."
  ],
  "past": [
+  {
+   "version": "0.42.0",
+   "news": [
+    "Short, fair model tests: about 100 small questions in seven kinds, troubleshooting is new. Two models count as different only when that is really shown."
+   ]
+  },
   {
    "version": "0.41.0",
    "news": [
@@ -332,18 +342,6 @@
     "Websites (Computer use, Browser): one list. Click a website and set everything for it alone, with words of its own. Buying: \"Allow up to an amount\", only for these words, so many times.",
     "Trusted connections: money, passwords, security and deleting can be allowed from the phone too, when you want that.",
     "The agent's tabs can be closed when a job is done."
-   ]
-  },
-  {
-   "version": "0.17.0",
-   "news": [
-    "Roles (Chat): one page in place of Prompt, Roles and ask for help. Each role has its text, model, job flow and when it counts, and you can make your own. The Helper: what is done in each case of being stuck.",
-    "Security, a group of its own: Connections (every model and key once), Trusted connections (Telegram, e-mail), Passwords.",
-    "Planning shows the roadmaps too. \"What it did\" is now the job flow \"Daily summary\": add it under Timed jobs.",
-    "Videos stand at the tool \"video\". Long videos: a picture for each minute (you can change that), and chapters from what is said and seen. ffmpeg stands under Updates.",
-    "Tools: \"Add a tool\", and the app's own functions folded at the bottom.",
-    "The model is confused less often by the app's own texts.",
-    "A model whose file name has more behind the size (Q4_K_M-MTP) shows its size instead of \"unknown\". Its settings stay."
    ]
   }
  ]

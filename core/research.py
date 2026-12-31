@@ -7,6 +7,7 @@ import json
 import re
 import urllib.request
 
+from . import asker
 
 LINES = re.compile(r"(?<![\w-])--[a-z]|llama-server|llama\.cpp|engram|mtp|dflash|draft|\bRAM\b|VRAM|offload|recommend", re.I)
 DOC_LINK = re.compile(r"https://(?:docs\.)?unsloth\.ai/[\w/.\-]*[\w/]")
@@ -23,7 +24,7 @@ def ask_model(port: int, user: str, system: str = SYSTEM) -> str:
             "max_tokens": 1500, "temperature": 0.1, "stream": False,
             "chat_template_kwargs": {"enable_thinking": False}}
     request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"}, method="POST")
+                                     headers=asker.headers(), method="POST")
     try:
         with urllib.request.urlopen(request, timeout=900) as response:
             message = json.loads(response.read())["choices"][0]["message"]

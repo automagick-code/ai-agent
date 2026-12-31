@@ -21,6 +21,7 @@
 .api-row { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; cursor: pointer; flex: none; }
 .api-row.selected { border-color: var(--accent); }
 .api-row .dot { display: inline-block; }
+.api-tests { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
 .api-line { display: flex; justify-content: space-between; gap: 8px; }
 .api-preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @container (max-width: 560px) { .api-layout { flex-direction: column; } .api-list { width: auto; max-height: 40%; } }
@@ -51,7 +52,7 @@
 .ms-slider-wrap { display: flex; align-items: center; gap: 8px; }
 .ms-slider { width: 130px; accent-color: var(--accent); }
 #previewText { white-space: pre-wrap; max-height: 360px; }
-.sug-dialog { width: min(640px, 94vw); max-height: 85vh; overflow: auto; }
+.sug-dialog { width: min(640px, calc(94vw / var(--zoom, 1.2))); max-height: calc(85vh / var(--zoom, 1.2)); overflow: auto; }
 .sug-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line); }
 .mem-row span { flex: 1; }
 .mem-row input { align-self: flex-start; }
@@ -100,6 +101,6 @@ textarea.prompt-box { min-height: 7em; max-height: 60vh; }
 /* words the listener was not sure of (static/js/doubts.js) */
 .doubt-glass { position: absolute; overflow: hidden; pointer-events: none; color: transparent; white-space: pre-wrap; overflow-wrap: break-word; box-sizing: border-box; }
 .doubt-glass:empty { display: none; } .doubt-glass u { text-decoration: underline dotted 2px var(--accent); text-underline-offset: 4px; text-decoration-skip-ink: none; }
-.doubt-menu { position: fixed; z-index: 60; display: grid; gap: 8px; max-width: min(360px, 94vw); padding: 10px 12px; background: var(--panel); border: 1px solid var(--line-hi); border-radius: 12px; box-shadow: 0 12px 40px #0009; }
+.doubt-menu { position: fixed; z-index: 60; display: grid; gap: 8px; max-width: min(360px, calc(94vw / var(--zoom, 1.2))); padding: 10px 12px; background: var(--panel); border: 1px solid var(--line-hi); border-radius: 12px; box-shadow: 0 12px 40px #0009; }
 .doubt-menu input { background: var(--bg); color: var(--text); border: 1px solid var(--line-hi); border-radius: 99px; padding: 5px 13px; outline: none; } .doubt-menu input:focus { border-color: var(--accent); }
 .hint .doubt-word { margin-left: 4px; padding: 0 4px; }

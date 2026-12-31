@@ -8,7 +8,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Iterator
 
-from . import lastsent, live, sendable
+from . import asker, lastsent, live, sendable
 
 from . import usage
 
@@ -37,7 +37,7 @@ def stream_chat(port: int, messages: list[dict[str, str]], max_tokens: int | Non
     lastsent.save(body)
     req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions",
                                  data=sendable.body(body),
-                                 headers={"Content-Type": "application/json"}, method="POST")
+                                 headers=asker.headers(), method="POST")
     started = time.monotonic()
     try:
         with contextlib.closing(live.lines(req, timeout)) as response:

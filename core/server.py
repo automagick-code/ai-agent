@@ -77,7 +77,9 @@ class ModelServer:
 
     def tail_log(self, lines: int = 12) -> str:
         try:
-            return "\n".join(self.log_path.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:])
+            with self.log_path.open("rb") as f:       # only the end: after a day of work the log has many megabytes
+                f.seek(max(0, f.seek(0, 2) - lines * 1000))
+                return "\n".join(f.read().decode("utf-8", "replace").splitlines()[-lines:])
         except OSError:
             return ""
 

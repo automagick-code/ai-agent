@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, browse, cards, chat, chat_folder, chat_name, checks, contacts, context_budget, diary_model, flows, guard, hands, his_facts, home, lastsent, learn_program, lessons, may_say, mcp, notes, once, outside_help, outside_plan, permissions, picture_send, pictures, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack, stack_chat, steer, switcher, tool_words,
+from core import (agent_loop, agent_tools, appdb, approvals, asked, asker, browse, cards, chat, chat_folder, chat_name, checks, contacts, context_budget, diary_model, flows, guard, hands, his_facts, home, lastsent, learn_program, lessons, may_say, mcp, notes, once, outside_help, outside_plan, permissions, picture_send, pictures, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack, stack_chat, steer, switcher, tool_words,
                   thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun
@@ -30,6 +30,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     whole_text = str(messages[-1].get("content", "")) if messages and messages[-1].get("role") == "user" else ""
     job, name = pictures.words(whole_text).strip(), pictures.words(whole_text).strip() or "a picture"      # job: his words; whole_text: with the lines of his pictures, as the place in the work keeps it
     access = permissions.Access(app, chat_id)
+    asker.tell(chat_id, access.trial)
     guard.heard(chat_id, messages, access)                    # his own words, before the app adds anything to them
     def load(key: str) -> None:
         from . import api

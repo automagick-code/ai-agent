@@ -172,3 +172,7 @@ Where pytest is missing, `core/small_tests.py` (with small_pytest, small_patch, 
 
 ## Pictures in the chat (0.41.0, his words 12-30 00:06 and 00:36)
 `core/pictures.py` (files beside his chats: pictures/<chat>/, gone with the chat), `core/picture_send.py`, `web/api_pictures.py`, `static/js/pictures.js`. A message stays plain text with one line `[picture 1: 1-ab12cd34.png 1600x900]`; the real picture goes in right before the request, for all pictures that still stand in the chat (at most 8), because taking them out would make llama-server read the chat anew. The tool `picture` looks at an older one again. The line does not count as his words (guard, once). The model can not use a pasted picture as a file yet.
+
+## Red in Activity (0.43.0, his words 12-30 18:07 and 18:24)
+- Changing an important file is a reason only outside of his projects, and never for a file the agent made within `keep.mine` days. Deleting one it did not make counts everywhere. Lines from before are judged by the same rule when they are shown (`activity_view._judged`).
+- "alone": a timed job could not do a step because nobody was there to say yes. Red always, his to change in "What is red". What stands on No is his own choice and stays "worth knowing".

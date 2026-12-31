@@ -5,7 +5,7 @@ import base64
 import json
 import urllib.request
 
-from core import ask_model, pagepics
+from core import ask_model, asker, pagepics
 
 from . import facts, ffmpeg, words
 
@@ -22,7 +22,7 @@ def see(port: int, jpeg: bytes, at: float) -> dict:
     ask = (f"This is one picture out of a video, at {ffmpeg.clock(at)}. seen: one or two short sentences, what is to be seen and what is being done. words: a title or heading that can clearly be read in it, else empty.")
     body = {"messages": [{"role": "system", "content": RULE}, {"role": "user", "content": [{"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}}, {"type": "text", "text": ask}]}],
             "max_tokens": 300, "temperature": 0, "stream": False, "chat_template_kwargs": {"enable_thinking": False}, "response_format": {"type": "json_schema", "json_schema": {"name": "seen", "schema": SEEN}}}
-    request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
+    request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(), headers=asker.headers(), method="POST")
     with urllib.request.urlopen(request, timeout=180) as r:
         got = json.loads(json.loads(r.read())["choices"][0]["message"]["content"])
     return {"seen": " ".join(str(got.get("seen") or "").split())[:400], "words": " ".join(str(got.get("words") or "").split())[:160]}

@@ -7,6 +7,8 @@ import hashlib
 import json
 import urllib.request
 
+from . import asker
+
 _cache: dict[str, str] = {}
 SHARE = 5                      # notes are about 1/5 of the removed text
 LOW, HIGH = 1000, 12000        # tokens
@@ -35,7 +37,7 @@ def _ask(port: int, system: str, user: str, max_tokens: int) -> str:
     body = {"messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "max_tokens": max_tokens, "stream": False, "chat_template_kwargs": {"enable_thinking": False}}
     request = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"}, method="POST")
+                                     headers=asker.headers(), method="POST")
     with urllib.request.urlopen(request, timeout=900) as response:
         return json.loads(response.read())["choices"][0]["message"]["content"] or ""
 
