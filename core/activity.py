@@ -117,10 +117,22 @@ class Log:
             now["job"] = next((job_form.name(e) for e in timers.rows(access.base) if str(e["id"]) == str(args["id"])), "")
         now["fresh"] = access.own_files()
         now["mine"], now["heart"] = set(mine.load(access.base)), dict(access.important())
+        if name == "delete" and args.get("path"):
+            with contextlib.suppress(Exception):
+                self._whole(access.resolve_for(name, args["path"]), now)
         now["parts"] = (self.r.changes.id, len(self.r.changes.files))
         if name in ("delete", "write_file", "edit_file", "read_file") and args.get("path"):
             with contextlib.suppress(Exception):
                 self.about(access.resolve_for(name, args["path"]))
+
+    @staticmethod
+    def _whole(top: Path, now: dict) -> None:
+        """A folder in which every file is its own is its own too: only files are written down (his picture of 12-30 19:11: "deleted sample_research (not its own)")."""
+        if top.is_dir() and not top.is_symlink():
+            inside = [str(Path(d) / n) for d, _sub, names in os.walk(top) for n in names][:mine.MOST + 1]
+            if all(p in now["mine"] for p in inside):
+                now["mine"].add(str(top))
+                now["fresh"] = now["fresh"] | {str(top)}
 
     def about(self, path) -> None:
         """Remembers how old a file is, before it is changed or deleted."""
@@ -232,7 +244,7 @@ class Log:
             why("lost", **named(hit))
         if now["name"] == "delete" and now["gone"] and not self.r.access.last_trash and now["gone"][0] not in now["mine"]:
             why("lost", **named(now["gone"]))
-        for code, places_, key in (("change_important", ("important",), "changed"), ("change_out", ("outside",), "changed"), ("change_system", activity_rules.BAD_PLACES, "changed"), ("made_out", ("outside", *activity_rules.BAD_PLACES), "made")):
+        for code, places_, key in (("change_important", ("important",), "changed"), ("change_project", ("heart",), "changed"), ("change_out", ("outside",), "changed"), ("change_system", activity_rules.BAD_PLACES, "changed"), ("made_out", ("outside", *activity_rules.BAD_PLACES), "made")):
             if hit := [p for k in places_ for p in sort[key].get(k, [])]:
                 why(code, **named(hit))
         if now["name"] == "read_file" and any(places.secret(p) for p in [*now["was"], str(now["args"].get("path") or "")]):

@@ -9,7 +9,7 @@ def _apart(r: dict) -> tuple[list, set]:
     codes = {c["code"]: c for c in r["codes"] if c["code"] in FILES}
     lost = ", which can not be put back" if "lost" in codes else ""
     out, said = [], set()
-    for code, begin, end in (("gone_important", "deleted {0} (important)", lost), ("gone_other", "deleted {0} (not its own)", lost), ("change_important", "changed {0} (important)", ""), ("change_system", "changed {0}, of Windows, a program or its settings", ""),
+    for code, begin, end in (("gone_important", "deleted {0} (important)", lost), ("gone_other", "deleted {0} (not its own)", lost), ("change_important", "changed {0} (important)", ""), ("change_project", "changed {0} (important)", ""), ("change_system", "changed {0}, of Windows, a program or its settings", ""),
                              ("change_out", "changed {0} outside its folders", ""), ("made_out", "made {0} outside its folders", "")):
         if c := codes.get(code):
             files, n = [p for p in c.get("files", []) if p not in said], c.get("n", 1)

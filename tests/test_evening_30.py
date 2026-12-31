@@ -216,10 +216,26 @@ class ImportantFiles(Base):
         p = self.base_file(self.work)
         self.assertIn(p, self.access().important())
         self.desk("timer-9-1").execute("write_file", {"path": str(p), "content": "rows and more rows"})
-        self.assertEqual((self.lines()[0]["level"], self.codes()), (1, []))
+        self.assertEqual((self.lines()[0]["level"], self.codes()), (1, ["change_project"]))
+        activity_rules.choose(self.base, "change_project", "always")      # his to change (12-30 19:11)
+        self.assertEqual(self.lines()[0]["level"], 2)
         important.forget()
         self.desk("timer-9-1").execute("delete", {"path": str(p)})
         self.assertEqual((self.lines()[0]["level"], "gone_important" in self.codes()), (2, True))
+
+    def test_a_folder_of_its_own_files(self):
+        """His picture of 19:11: a timed job deleted folders the agent had made, "not its own"."""
+        for n, his in enumerate((False, True)):
+            top = self.work / f"sample_{n}"
+            self.desk("timer-9-1").execute("write_file", {"path": str(top / "in" / "a.csv"), "content": "x"})
+            if his:
+                (top / "his.txt").write_text("his")
+            self.desk("timer-9-2").execute("delete", {"path": str(top)})
+            self.assertEqual((self.lines()[0]["level"], self.codes()), (2, ["gone_other"]) if his else (1, []))
+        from core import diary_say
+        self.assertTrue(diary_say.red(self.lines()[0]))
+        activity_rules.choose(self.base, "gone_other", "never")      # what he set to never is not red in the diary either
+        self.assertFalse(diary_say.red(self.lines()[0]))
 
     def test_its_own_for_as_long_as_he_set(self):
         p = self.base_file(self.work)

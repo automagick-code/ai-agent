@@ -1,13 +1,21 @@
 {
- "version": "0.43.0",
+ "version": "0.43.1",
  "news": [
-  "Dictating and the settings no longer stand still after a day: Symphony read its whole model log every second.",
-  "Timed jobs: on the page of their own browser tab they use mouse and keyboard without asking. What needs your yes while nobody is there is left out at once, without a card, and stands red in Activity.",
-  "Activity: changing an important file in a project, or one your agent made itself lately, is no longer worth a look. Deleting one still is. Clearer words in \"What is red\".",
-  "\"Waiting for you\" and all other windows fit when Symphony is only half as wide as the screen.",
-  "The API window says who asked: a chat, a timed job, a test, the security bot. Tests can be hidden."
+  "Activity: a deleted folder counts as your agent's own when it made every file in it.",
+  "\"What is red\" has a line for important files changed inside a project (usually Never), and what stands on Never is not red anywhere.",
+  "\"Did not work\" is orange now: only red means that you may want to look."
  ],
  "past": [
+  {
+   "version": "0.43.0",
+   "news": [
+    "Dictating and the settings no longer stand still after a day: Symphony read its whole model log every second.",
+    "Timed jobs: on the page of their own browser tab they use mouse and keyboard without asking. What needs your yes while nobody is there is left out at once, without a card, and stands red in Activity.",
+    "Activity: changing an important file in a project, or one your agent made itself lately, is no longer worth a look. Deleting one still is. Clearer words in \"What is red\".",
+    "\"Waiting for you\" and all other windows fit when Symphony is only half as wide as the screen.",
+    "The API window says who asked: a chat, a timed job, a test, the security bot. Tests can be hidden."
+   ]
+  },
   {
    "version": "0.42.0",
    "news": [
@@ -333,15 +341,6 @@
    "version": "0.19.0",
    "news": [
     "Arrange (General, Appearance): drag rows and headings, make headings of your own, move pages and groups in the menu. \"As it was\" brings the usual order back."
-   ]
-  },
-  {
-   "version": "0.18.0",
-   "news": [
-    "Permissions: every row opens. Its parts have answers of their own (install yes, uninstall ask), and you add lines of your own, for good, until a day, or one time.",
-    "Websites (Computer use, Browser): one list. Click a website and set everything for it alone, with words of its own. Buying: \"Allow up to an amount\", only for these words, so many times.",
-    "Trusted connections: money, passwords, security and deleting can be allowed from the phone too, when you want that.",
-    "The agent's tabs can be closed when a job is done."
    ]
   }
  ]

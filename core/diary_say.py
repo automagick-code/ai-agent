@@ -9,7 +9,7 @@ from .did import PLAIN
 
 RED = HARD | {"site_deed", "made_out", "change_out", "change_important", "setting", "stop"}
 QUIET = {"program", "program_first", "site", "site_first", "refused", "site_deed", "password"}      # said in another way, or no news
-FILES = {"gone_other", "gone_important", "lost", "change_out", "change_system", "change_important", "made_out"}
+FILES = {"gone_other", "gone_important", "lost", "change_out", "change_system", "change_important", "change_project", "made_out"}
 LOOKED = {"read_file", "list_folder", "search_files", "find_files", "code", "query_database"}
 TOOLS = {"note": "its notes", "lesson": "its lessons", "roadmap": "the roadmap", "undo": "undo", "program": "the list of background programs", "read_clipboard": "the clipboard", "copy_to_clipboard": "the clipboard", "video": "the video tool", "sandbox": "the sandbox", "timer": "timed jobs", "setting": "the settings", "tool": "its own tools"}
 DEED = {"run_command": "a command", "write_file": "write", "edit_file": "change", "delete": "delete", "browser": "in your browser", "computer": "mouse and keyboard", "web_fetch": "read a page", "phone": "write to you"}      # what was not allowed
@@ -46,7 +46,7 @@ def bad(r: dict) -> bool:
 
 def counts(r: dict) -> bool:
     """r["why"] is what is left after his own rules ("This is fine")."""
-    return any(w["code"] in RED for w in r["why"])
+    return any(w["code"] in RED and not w.get("off") for w in r["why"])
 
 
 def red(r: dict) -> bool:

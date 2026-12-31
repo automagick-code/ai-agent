@@ -28,16 +28,24 @@ def _in_project(path: str) -> bool:
         return False
 
 
+def _anew(x: dict, made: dict) -> dict | None:
+    if x["code"] != "change_important" or x.get("cut") or not x.get("files"):
+        return x
+    if all(p in made for p in x["files"]):
+        return None
+    return {**x, "code": "change_project"} if all(p in made or _in_project(p) for p in x["files"]) else x
+
+
 def _judged(base, rows: list[dict]) -> list[dict]:
     own, gone, when = activity_rules.rules(base), {}, activity_rules.chosen(base)
     made = mine.load(base) if any(x["code"] == "change_important" for r in rows for x in r["codes"]) else {}
     for r in rows:
         gone.setdefault(r["run"], []).extend((p, r["id"]) for p in r["files"].get("gone", []))
-    for r in rows:                                    # lines from before 0.43: an important file inside a project, or one it had made itself, is no reason (his word 12-30 18:07)
-        r["codes"] = [x for x in r["codes"] if x["code"] != "change_important" or x.get("cut") or not x.get("files") or not all(p in made or _in_project(p) for p in x["files"])]
+    for r in rows:                                    # lines from before 0.43 did not tell inside a project from outside, nor what it had made itself (his word 12-30 18:07)
+        r["codes"] = [x for x in (_anew(x, made) for x in r["codes"]) if x]
         later = {p for p, id_ in gone[r["run"]] if id_ >= r["id"]}
         r["level"], left = activity_rules.level(r, own, later, when)
-        r["why"] = [{"code": x["code"], "say": activity_rules.SAY[x["code"]] + (f": {x['of']}" if x.get("of") else f": {r['subject']}" if x["code"] in ("program_first", "site_first") and r["subject"] else "") + (f" ({x['n']})" if x.get("n", 0) > 1 else "") + (f", {x['old']} of them old" if x.get("old") and x.get("n", 0) > 1 else ", an old one" if x.get("old") else ""),
+        r["why"] = [{"code": x["code"], "off": when[x["code"]] == "never", "say": activity_rules.SAY[x["code"]] + (f": {x['of']}" if x.get("of") else f": {r['subject']}" if x["code"] in ("program_first", "site_first") and r["subject"] else "") + (f" ({x['n']})" if x.get("n", 0) > 1 else "") + (f", {x['old']} of them old" if x.get("old") and x.get("n", 0) > 1 else ", an old one" if x.get("old") else ""),
                      "folder": str(Path(x["files"][0]).parent) if x.get("files") else ""} for x in left if x["code"] != "refused" or not any(y["code"] == "alone" for y in left)]
         r["not"] = why_not.say(r["said"], [x["code"] for x in r["codes"]]) if not r["ok"] else ""
     return rows
