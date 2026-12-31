@@ -1,7 +1,7 @@
 <!--
 page: The chat
 opens: chat
-files: static/js/chat.js, static/js/askbox.js, static/js/chat_names.js, static/js/pictures.js, core/chat_name.py, core/steer.py, core/turns.py, core/context_budget.py, core/old_chats.py, core/approvals.py
+files: static/js/chat.js, static/js/askbox.js, static/js/chat_names.js, static/js/live_open.js, static/js/pictures.js, core/chat_name.py, core/steer.py, core/turns.py, core/context_budget.py, core/old_chats.py, core/approvals.py
 -->
 # The chat
 
@@ -19,6 +19,7 @@ Here you tell the agent what you want. It answers, and it does things: it reads 
 A picture can also be dragged into the window, or put in with the picture button. The model has to be one that can see; if it can not, Symphony says so at once.
 
 ## While it works
+- **Thinking and steps** open by themselves while they run, and shut when the next one begins. What you open yourself stays open. Change it under General, Appearance, "Open by itself while it works".
 - **You can go on writing.** What you send now reaches the model at its next step: "leave out the ones from 2019". It needs at least one tool switched on.
 - **"Stop"** as the first word of a message stops the work, and so does the stop button.
 - **Several chats:** there is one model, so one chat works and the others wait in line. While a chat waits for your Allow, the next one has the model.

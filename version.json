@@ -1,12 +1,19 @@
 {
- "version": "0.45.0",
+ "version": "0.45.1",
  "news": [
-  "Help: a ? beside the name of each page and at the bottom left opens the manual, with a search. The first pages are there: First steps, The chat, Permissions. The others follow bit by bit.",
-  "Help, \"All settings\": what each one does, what is usual, and what yours is set to. Symphony makes this list itself.",
-  "Links you click bring your browser to the front: it no longer gives up when another window comes up for a moment.",
-  "Your model's tabs close, also when its answer ended with a question: after 5 minutes without an answer, yours to change (Computer use, Browser)."
+  "Thinking and steps open by themselves again while they run, and shut when they are done. Yours to change: General, Appearance, \"Open by itself while it works\".",
+  "Clicking a step works while the answer is still coming in: the page stands still while the mouse button is down."
  ],
  "past": [
+  {
+   "version": "0.45.0",
+   "news": [
+    "Help: a ? beside the name of each page and at the bottom left opens the manual, with a search. The first pages are there: First steps, The chat, Permissions. The others follow bit by bit.",
+    "Help, \"All settings\": what each one does, what is usual, and what yours is set to. Symphony makes this list itself.",
+    "Links you click bring your browser to the front: it no longer gives up when another window comes up for a moment.",
+    "Your model's tabs close, also when its answer ended with a question: after 5 minutes without an answer, yours to change (Computer use, Browser)."
+   ]
+  },
   {
    "version": "0.44.0",
    "news": [
@@ -335,19 +342,6 @@
     "Versions of llama.cpp: the newest two of each kind stay, older ones go. \"Remove old ones\" clears what is there now, after showing you the list.",
     "Speed test: a saved setting that a llama.cpp does not know is named, with its model, and can be mended right there.",
     "\"Test models while I am away\" and the tests of the workshop take turns."
-   ]
-  },
-  {
-   "version": "0.21.0",
-   "news": [
-    "Teach a job (Jobs, Job flows): do a task once while the app watches, say why you do it, and your model writes the steps down as a job flow. New, not tried on a real PC yet.",
-    "Permissions is one page. Undo has a switch for changed and one for deleted files; the trash and the disk space stand under General, Storage. \"Waiting for you\" stands above the chat list.",
-    "Roles: all in one list, each with its text. Planning can have a model, each case of the Helper has its own text, and each note says who gets it.",
-    "Connections: a pasted key is kept at once, every service can be changed or removed. \"Where the model runs\": one of three, and setups kept under a name.",
-    "Trusted connections: each has its own permissions and behavior, with ready sets to start from. Strangers are no longer noted unless you want that.",
-    "Appearance: fonts and sizes show themselves in the list, and there are sizes for page titles, headings and the menu.",
-    "Tools: short texts, and going back brings you to the same place. Your own words for a tool can count for one project, one role, or certain words only.",
-    "Model library: files with unusual names are listed one by one instead of as one \"unknown\". ffmpeg has Auto-update."
    ]
   }
  ]

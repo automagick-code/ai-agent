@@ -335,3 +335,6 @@ Keeping it true: `python -m tools.help_check` says which pages have to be read a
 
 ## Links to the front, again (0.45.0, his word 12-30 21:16)
 Until then `link_front.after` gave up when any other window was in front for a blink, and nothing asked Windows for the right beforehand. Now `allow()` before the link is opened (Alt with a key that does nothing, AllowSetForegroundWindow), the usual browser is asked from Windows itself, and he is left alone only when he stays in a third program for a second. How it went stands in logs/app.log, "a link he clicked: ...". NOT tried on a real Windows.
+
+## Thinking and steps open while they run (0.45.1, his word 12-30 23:27)
+`static/js/live_open.js`: the running part is open (220 pixels high, at its end) and shuts when the next begins, unless he touched it. The choice (closed, thinking, both = usual) is kept in the browser, page Appearance. `follow.js` holds the page still while the mouse button is down: before, 1 of 14 clicks on a step worked while text came in.

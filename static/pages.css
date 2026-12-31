@@ -187,3 +187,4 @@
 .help-settings dt { margin-top: 12px; } .help-settings dt span { color: var(--muted); } .help-settings dt.changed { border-left: 3px solid var(--warn); padding-left: 8px; } .help-settings dt.changed span:first-of-type { color: var(--text); } .help-settings dd { margin: 2px 0 0; color: var(--muted); font-size: 13px; max-width: 84ch; } .help-note { color: var(--warn); }
 .help-mark { background: none; border: 1px solid var(--line-hi); color: var(--muted); width: 18px; height: 18px; border-radius: 50%; font: 600 11px/1 inherit; margin-left: 8px; padding: 0; cursor: pointer; vertical-align: 3px; } .help-mark:hover, .help-mark:focus-visible { color: var(--accent); border-color: var(--accent); }
 @media (max-width: 760px) { .help-body { flex-direction: column; } .help-list { width: auto; max-height: 120px; border-right: 0; border-bottom: 1px solid var(--line); } }
+.live > .think-text { max-height: 220px; overflow: auto; overscroll-behavior: contain; }

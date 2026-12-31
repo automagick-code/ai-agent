@@ -8,6 +8,7 @@ import * as aloud from "./aloud.js";
 import * as choices from "./choices.js";
 import * as pictures from "./pictures.js";
 import { offerRow } from "./pytest_offer.js";
+import { live } from "./live_open.js";
 import { render } from "./md.js";
 
 export const clock = (t) => h("span", { class: "when" }, t ? new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" }) : "");
@@ -54,7 +55,7 @@ function cutText(p) {
 }
 
 // Makes the element of one part. Its update() brings it up to date without making it again.
-function view(p) {
+function view(p, running = false) {
   if (p.kind === "text") {
     const text = document.createTextNode(p.text.trimStart());
     const el = h("div", { class: "text" }, text);
@@ -62,8 +63,8 @@ function view(p) {
   }
   if (p.kind === "think") {
     const text = document.createTextNode(p.text);
-    const el = h("details", { class: "think" }, h("summary", {}, "Thinking", clock(p.time)), h("div", { class: "think-text" }, text));
-    return { el, update: () => add(text, p.text) };
+    const el = h("details", { class: "think" }, h("summary", {}, "Thinking", clock(p.time)), h("div", { class: "think-text" }, text)), now = running ? live(el, "think") : null;
+    return { el, update: () => { add(text, p.text); now?.grown(); }, close: () => now?.shut() };
   }
   if (p.kind === "cut") {
     const line = h("summary", {}, cutText(p), clock(p.time)), notes = h("div", { class: "think-text" });
@@ -78,7 +79,8 @@ function view(p) {
   }
   const el = h("details", { class: "tool-use" + (p.ok ? "" : " failed") + (p.look ? " look" : "") },
     h("summary", {}, `${p.ok ? "🔧" : "⚠"} ${p.say ? p.say.replace(/^./, (c) => c.toUpperCase()) : `${called(p.name)}${p.detail ? `: ${p.detail}` : ""}`}${p.ok ? "" : " (did not work)"}`, clock(p.time), p.look ? h("button", { type: "button", class: "look-mark", title: "What it did, put back, or: this is fine", onclick: (e) => { e.preventDefault(); dispatchEvent(new CustomEvent("agent-open", { detail: p.look })); } }, p.why) : ""), ...answer(p));
-  return { el: p.offer ? h("div", {}, el, offerRow(p.offer)) : el, update: () => {} };
+  const now = running ? live(el, "tool") : null;
+  return { el: p.offer ? h("div", {}, el, offerRow(p.offer)) : el, update: () => {}, close: () => now?.shut() };
 }
 
 /** What a step gave back. Of a web page only what counts for him; the text the model read is one more click away (his word 12-28 21:49: "completely unreadable"). */
@@ -113,7 +115,7 @@ export function message(m, extra) {
     for (const p of older(m)) {
       if (!shown.has(p)) {
         newest?.close?.();                          // no empty lines between a text and the step after it
-        const made = newest = view(p);
+        const made = newest = view(p, Boolean(m.parts) && !m.done && m.role !== "user");
         shown.set(p, made);
         body.append(made.el);
       } else if (p === last({ parts: older(m) }) || p.kind === "cut") shown.get(p).update();
