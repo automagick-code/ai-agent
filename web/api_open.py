@@ -1,11 +1,14 @@
 """An address he clicks in Symphony's window opens in HIS browser, the one Windows has set as usual (his word 12-28 23:04: it always came up in Edge, because the app's own window is one of Edge)."""
 from __future__ import annotations
 
+import logging
 import threading
 import urllib.parse
 import webbrowser
 
 from core import link_front
+
+log = logging.getLogger("links")
 
 
 def post(app, req):
@@ -24,9 +27,9 @@ def post(app, req):
 
 def _front(*was) -> None:
     try:
-        link_front.after(*was)
-    except (OSError, ValueError):
-        pass                                          # the page is open, only not in front
+        link_front.after(*was, say=lambda text: log.info("a link he clicked: %s", text))      # never which one
+    except (OSError, ValueError) as exc:
+        log.info("a link he clicked: the page is open, not in front (%s)", exc)
 
 
 ROUTES = {("POST", "/api/open"): post}

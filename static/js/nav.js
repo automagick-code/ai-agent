@@ -2,6 +2,7 @@
 import { h, $ } from "./api.js";
 import { setFind } from "./tools.js";
 import { info } from "./opts.js";
+import { mark } from "./help.js";
 import * as arrange from "./arrange.js";
 
 const workshop = document.body.dataset.copy === "workshop";
@@ -50,6 +51,6 @@ export function paint(view, sub = "") {
   if (g) { open = g[0]; last[g[0]] = page; }
   draw(view, sub);
   $("pageTitle").classList.toggle("hidden", !page);
-  if (page) $("pageTitle").replaceChildren(h("h1", {}, page[0], page[4] ? info(page[4]) : ""), h("div", { class: "muted" }, page[3]));
+  if (page) $("pageTitle").replaceChildren(h("h1", {}, page[0], page[4] ? info(page[4]) : "", mark(page[0])), h("div", { class: "muted" }, page[3]));
   arrange.here(view, sub);
 }

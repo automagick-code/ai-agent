@@ -1,0 +1,51 @@
+<!--
+page: The chat
+opens: chat
+files: static/js/chat.js, static/js/askbox.js, static/js/chat_names.js, static/js/pictures.js, core/chat_name.py, core/steer.py, core/turns.py, core/context_budget.py, core/old_chats.py, core/approvals.py
+-->
+# The chat
+
+Here you tell the agent what you want. It answers, and it does things: it reads and changes files, runs commands, searches the web. You see every step.
+
+## Keys
+
+| Key | What it does |
+|---|---|
+| Enter | Sends |
+| Shift + Enter | A new line |
+| Ctrl + V | Puts in text, or a picture |
+| Ctrl + E | Marks something as code |
+
+A picture can also be dragged into the window, or put in with the picture button. The model has to be one that can see; if it can not, Symphony says so at once.
+
+## While it works
+- **You can go on writing.** What you send now reaches the model at its next step: "leave out the ones from 2019". It needs at least one tool switched on.
+- **"Stop"** as the first word of a message stops the work, and so does the stop button.
+- **Several chats:** there is one model, so one chat works and the others wait in line. While a chat waits for your Allow, the next one has the model.
+- **A chat goes on working** while you look at another one or at the settings. Closing Symphony's window ends the work, unless the icon by the clock is switched on (General).
+
+## When it asks you
+Some steps need your yes. A box comes up in the chat, with what it wants to do:
+- **Allow** or **Deny.** Both can carry a line for the model.
+- **Change it first:** the step is not run; the model does it your way.
+- **Why?** It explains itself first. The question stays open.
+
+If you do not answer in time (10 minutes, unless you change it), the job goes on without that step. What was left out stands under "Waiting for you", above the list of chats. What it may do without asking: see Permissions.
+
+## Undo
+After a reply that changed files there is a line that says what changed, with a button to put it back. A file that somebody changed afterwards is left alone. Deleted files are in the trash: General, Updates and start, Storage.
+
+## The list of chats
+- **Names** come by themselves, once it is clear what the chat is for. Double click on a name, or press F2, to give your own. Yours stays.
+- **Search** looks through all chats, also through what was said in them.
+- **Deleting** a chat with the x: if only this chat used a project, you are asked whether the project shall go too.
+
+## What the model remembers
+- **In one chat:** everything, until its memory (the "context") is full. The small numbers at the bottom left show how full it is. In a long job Symphony clears the chat for the model by itself and keeps the plan, the place in it, and your own words. You still see everything.
+- **From other chats:** nothing by itself. When you speak of something from before, the model can search your old chats. A new chat in a project gets a list of that project's jobs.
+- **Notes:** say "remember that ..." and it writes a note that counts in later chats. They stand under Chat, Roles.
+
+## Known limits
+- The model can be wrong, and it can sound sure while it is. Check what matters.
+- If you delete a chat with the x, the notes the program keeps about it (every tool step, and its thinking) stay on the disk until you delete them under Storage.
+- A picture in the chat can be looked at by the model, but not yet used as a file.

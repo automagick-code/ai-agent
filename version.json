@@ -1,13 +1,22 @@
 {
- "version": "0.44.0",
+ "version": "0.45.0",
  "news": [
-  "Symphony can be installed by others: \"Install Symphony\" on GitHub gets everything, Python too, and repairs an installation. \"Uninstall Symphony\" asks what shall stay.",
-  "Browser: as long as the extension was never connected, its settings are gray and say how to set it up. It works in Brave, Chrome and Edge.",
-  "General: \"Report a problem\" writes a text for GitHub without anything private. You read it first.",
-  "New installations begin with more careful permissions for websites. Yours stay as they are.",
-  "Symphony has a license now (MIT) and a front page on GitHub."
+  "Help: a ? beside the name of each page and at the bottom left opens the manual, with a search. The first pages are there: First steps, The chat, Permissions. The others follow bit by bit.",
+  "Help, \"All settings\": what each one does, what is usual, and what yours is set to. Symphony makes this list itself.",
+  "Links you click bring your browser to the front: it no longer gives up when another window comes up for a moment.",
+  "Your model's tabs close, also when its answer ended with a question: after 5 minutes without an answer, yours to change (Computer use, Browser)."
  ],
  "past": [
+  {
+   "version": "0.44.0",
+   "news": [
+    "Symphony can be installed by others: \"Install Symphony\" on GitHub gets everything, Python too, and repairs an installation. \"Uninstall Symphony\" asks what shall stay.",
+    "Browser: as long as the extension was never connected, its settings are gray and say how to set it up. It works in Brave, Chrome and Edge.",
+    "General: \"Report a problem\" writes a text for GitHub without anything private. You read it first.",
+    "New installations begin with more careful permissions for websites. Yours stay as they are.",
+    "Symphony has a license now (MIT) and a front page on GitHub."
+   ]
+  },
   {
    "version": "0.43.1",
    "news": [
@@ -339,12 +348,6 @@
     "Appearance: fonts and sizes show themselves in the list, and there are sizes for page titles, headings and the menu.",
     "Tools: short texts, and going back brings you to the same place. Your own words for a tool can count for one project, one role, or certain words only.",
     "Model library: files with unusual names are listed one by one instead of as one \"unknown\". ffmpeg has Auto-update."
-   ]
-  },
-  {
-   "version": "0.20.0",
-   "news": [
-    "Dictate anywhere: click the headphones beside the message box, choose \"Cursor\", click into any text box of any program and talk. \"Send it\" presses Enter, \"talk to the agent\" comes back. Also under Chat, Voice."
    ]
   }
  ]

@@ -12,6 +12,7 @@ Work only in the workshop `ai-agent`, never in the user's own copy `Symphony`. T
 5. `code` op check: names that are not there, calls that do not fit. Then `run` what tests with the file of this part, then all tests.
 6. Look at the page with your own eyes when something on it changed.
 7. Number and news in `version.json`, one or two lines in the docs about that part, `python -m tools.make_map`.
+8. `python -m tools.help_check`: pages of the help whose files changed are read again beside the code, put right, and ticked.
 
 ## A new setting
 One line in a group of `core/options.py`: `_b` switch, `_c` choice, `_n` number, `_t` text. It shows up by itself on the page its group belongs to (`static/js/tools.js`, PAGES). Read it with `access.opt("group.name")` or `options.Options(settings)("group.name")`. Risky things are OFF as they come, and everything can be changed by the user: nothing is locked.

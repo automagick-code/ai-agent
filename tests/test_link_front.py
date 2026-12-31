@@ -41,6 +41,27 @@ class Front(unittest.TestCase):
         ok, d = self.go(lambda d: setattr(d, "front", 4))
         self.assertEqual((ok, d.asked), (False, []))
 
+    def test_a_window_for_a_blink_does_not_end_it(self):
+        """12-30 21:16: something came up for a moment while the page was opened, and the browser stayed behind."""
+        d, n = Desk(), [0]
+        before = link_front.its(d, "brave.exe")
+
+        def sleep(_s):
+            n[0] += 1
+            d.front = {1: 777, 2: 4, 3: 0}.get(n[0], 1)      # one that nobody sees, one that is gone at once, none
+            if n[0] == 6:
+                d.w[3] = ("Ebay", "brave.exe")
+        said = []
+        self.assertTrue(link_front.after(d, "brave.exe", before, 1, sleep=sleep, say=said.append))
+        self.assertEqual((d.asked, said), ([3], ["brought to the front"]))
+
+    def test_windows_says_no(self):
+        d, said = Desk(), []
+        d.focus = lambda i: d.asked.append(i) and False
+        self.assertFalse(link_front.after(d, "brave.exe", link_front.its(d, "brave.exe"), 1, sleep=lambda s: None, say=said.append))
+        self.assertEqual(len(d.asked), 4)             # not on and on
+        self.assertEqual(said, ["it stayed behind: 2 windows of brave.exe"])
+
     def test_edge_is_his_browser(self):
         d = Desk()
         self.assertEqual(link_front.its(d, "msedge.exe"), [])      # never Symphony's own window

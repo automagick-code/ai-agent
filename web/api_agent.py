@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, asker, browse, cards, chat, chat_folder, chat_name, checks, contacts, context_budget, diary_model, flows, guard, hands, his_facts, home, lastsent, learn_program, lessons, may_say, mcp, notes, once, outside_help, outside_plan, permissions, picture_send, pictures, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack, stack_chat, steer, switcher, tool_words,
+from core import (agent_loop, agent_tools, appdb, approvals, asked, asker, browse, cards, chat, chat_folder, chat_name, checks, contacts, context_budget, diary_model, flows, guard, hands, his_facts, home, lastsent, learn_program, lessons, may_say, mcp, notes, once, outside_help, outside_plan, permissions, picture_send, pictures, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack, stack_chat, steer, switcher, tab_keeper, tool_words,
                   thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun
@@ -31,6 +31,7 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     job, name = pictures.words(whole_text).strip(), pictures.words(whole_text).strip() or "a picture"      # job: his words; whole_text: with the lines of his pictures, as the place in the work keeps it
     access = permissions.Access(app, chat_id)
     asker.tell(chat_id, access.trial)
+    tab_keeper.busy(access)
     guard.heard(chat_id, messages, access)                    # his own words, before the app adds anything to them
     def load(key: str) -> None:
         from . import api
@@ -167,8 +168,10 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
             approvals._story.pop(chat_id, None)
             if inside:
                 inside.back()
-            if browse._key(access) in browse._tabs and (access.trial or access.opt("browser.tabs") == "close" or browse.private_open(access) or browse.cleans(access)) and (chat_id.startswith(timers.MARK) or not stack.asks_him(said)):      # he may still need the page when he is asked something
+            if browse._key(access) in browse._tabs and (access.trial or access.opt("browser.tabs") == "close" or browse.private_open(access) or browse.cleans(access)) and (chat_id.startswith(timers.MARK) or not stack.asks_him(said) or not access.opt("browser.tabs_wait")):      # he may still need the page when he is asked something
                 browse.done(access)
+            elif access.opt("browser.tabs") == "close":
+                tab_keeper.wait(access)
             if access.opt("browser.tabs") == "close" and not access.trial:
                 browse.tidy(access)                   # what was left over: tabs a website opened, tabs of a job that was cut off
             chat_folder.sweep(app.base, chat_id)

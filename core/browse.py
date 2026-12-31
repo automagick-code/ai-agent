@@ -127,7 +127,7 @@ def done(access) -> None:
             pass
 
 
-def tidy(access) -> None:
+def tidy(_access=None) -> None:
     """All tabs the app ever opened and that no chat uses now (core knows the living ones, the extension keeps the list). An older extension does not know this order: then nothing happens."""
     keep = [t.id for (base, _chat), t in list(_tabs.items()) if t.id]
     try:

@@ -1,4 +1,5 @@
 // Page shell: navigation, status bar, heartbeat. Each view module exports init/onShow/onState.
+import * as help from "./help.js";
 import { start as startLook } from "./look.js";
 import { api, beaconClosed, fmt, h, $ } from "./api.js";
 import * as models from "./models.js";
@@ -102,6 +103,7 @@ $("newChat").onclick = () => { showView("chat"); chat.newChat(); };
 $("gearBtn").onclick = () => $("sideChat").classList.contains("hidden") ? showView("chat") : showView(...lastSettings);
 $("quitBtn").onclick = quit;
 $("restartBtn").onclick = () => restart();
+$("helpBtn").onclick = () => help.open($("sideChat").classList.contains("hidden") ? "" : "chat");
 window.addEventListener("pagehide", beaconClosed);
 setInterval(() => api("/api/ping").catch(() => {}), 4000);
 setInterval(poll, 1000);

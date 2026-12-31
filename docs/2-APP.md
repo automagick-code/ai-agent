@@ -328,3 +328,10 @@ vw and vh do not know the zoom of the app: `94vw` was 113% of the window. Always
 - `core/new_here.py`: the installer leaves config/new_here; the first start then puts chats and projects into Symphony's folder and begins with careful answers (CAREFUL). A copy without the mark, his, is never touched. A new row whose usual value is "go ahead" with something that leaves the PC belongs in CAREFUL.
 - `core/report_problem.py`: a text for GitHub without paths, addresses, quoted words and names; he reads it first, nothing is sent.
 - Tried: both scripts in a real PowerShell 7 on Linux with pretend downloads (15 checks); every page as a new user sees it. NOT tried: a real Windows. When Python changes: address, fingerprint, folder name (python3152 stands in many places).
+
+## The help (0.45.0, his go 12-30 21:10)
+`help/*.md`: one page each, with a comment on top: its name, which page of the settings opens it (`opens`), and the files it describes. `core/help_pages.py` reads them and makes "All settings" out of `core/options.py`; `static/js/help.js` is the window (search, ? beside the name of each page, ? at the bottom left). A page of the settings without help shows the settings and says so.
+Keeping it true: `python -m tools.help_check` says which pages have to be read again because one of their files changed, and which are missing; `python -m tools.help_check NAME` ticks a page after somebody read the page AND its files (docs/HELP.md). Run it before each new version. Claude writes the pages, not the local model (his question 21:02). Order: what is used most first.
+
+## Links to the front, again (0.45.0, his word 12-30 21:16)
+Until then `link_front.after` gave up when any other window was in front for a blink, and nothing asked Windows for the right beforehand. Now `allow()` before the link is opened (Alt with a key that does nothing, AllowSetForegroundWindow), the usual browser is asked from Windows itself, and he is left alone only when he stays in a third program for a second. How it went stands in logs/app.log, "a link he clicked: ...". NOT tried on a real Windows.

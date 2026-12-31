@@ -46,6 +46,8 @@ Then, in Symphony, under the gear at the bottom left:
 - Websites and documents can hold text that tries to give your agent orders. Symphony guards against that, but no guard is perfect. Do not leave it alone with your bank.
 - Models make mistakes. Check what matters.
 
+**How does it all work?** The [help](help/) explains it page by page; in Symphony it opens with the ? at the bottom left. It is still growing.
+
 **Something is wrong?** General, Updates and start, "Report a problem" writes the technical part for you, without anything private.
 
 ## For people who want to change it

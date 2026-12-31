@@ -22,7 +22,7 @@ export const forgetBrowser = () => { st = null; forgetVisits(); };
 const WHAT = [["use", "may work there"], ["login", "may work there and sign in"], ["never", "never"]];
 
 export function browserTab(redraw, tell) {
-  const items = set.data.groups.find((g) => g.id === "browser").items, first = ["browser.on", "browser.whole", "browser.place", "browser.pointer", "browser.tabs"], usual = items.filter((x) => !first.includes(x.id));
+  const items = set.data.groups.find((g) => g.id === "browser").items, first = ["browser.on", "browser.whole", "browser.place", "browser.pointer", "browser.tabs", "browser.tabs_wait"], usual = items.filter((x) => !first.includes(x.id));
   const top = [head("Working in your browser", ""), h("div", { class: "perm-card" }, first.map((id) => items.find((x) => x.id === id)).filter(Boolean).map(settingRow))];
   const load = () => api("/api/browser").then((d) => { st = d; redraw(); if (!d.there) return api("/api/browser", { connect: true }); }).catch((e) => tell(e.message, true));
   if (!st) { load(); return [...top, h("p", { class: "muted small" }, "Loading…")]; }

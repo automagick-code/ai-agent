@@ -174,3 +174,6 @@ Timed jobs: a step with mouse or browser that would ask is refused at once (`run
 
 ## Without the extension everything is gray (0.44.0, his word 12-30 20:51)
 `bridge.state`: there, closed (it was connected on this PC before: his browser is only closed, nothing is gray) or new. New: `static/js/browser_setup.js` puts the steps on top of the page Browser and the rest into a disabled fieldset, the tool browser shows "Set it up", `may_say` and `ways` tell the model. The page notices by itself when the extension has come. It works in Brave, Chrome and Edge, not only in Brave as he thought.
+
+## Its tabs go, also after a question (0.45.0, his word 12-30 21:16)
+At the end of a job the tab stayed when the answer ended with a question, and nobody closed it later; his model ends nearly every answer that way. `core/tab_keeper.py`: such a tab waits `browser.tabs_wait` minutes (5), and every 3 minutes what belongs to no chat goes, also after a new start of the app. A tab he is looking at stays.

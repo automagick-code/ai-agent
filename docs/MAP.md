@@ -110,6 +110,7 @@ The work itself: nothing here knows about the page.
 - `core/headless.py` Opens a page in a hidden browser (Brave first, else Edge or Chrome) and hands back the finished page, JavaScript and all.
 - `core/held.py` The user's list:
 - `core/held_words.py` WHAT WAITS FOR HIM, IN PLAIN WORDS (12-29 20:01, his picture:
+- `core/help_pages.py` THE HELP (his word 12-30 20:51 and 21:10:
 - `core/help_request.py` A ready-made question for a stronger model, when the local one is stuck.
 - `core/hf.py` Hugging Face:
 - `core/his_browser.py` No mouse, no keys and no command of the model goes to the user's browser (12-26).
@@ -351,6 +352,7 @@ The work itself: nothing here knows about the page.
 - `core/store.py` Tiny JSON file store.
 - `core/summarize.py` Asks the loaded model to turn old messages into notes (uses the 'Compressor' role).
 - `core/switcher.py` CHANGING THE MODEL FOR A KIND OF WORK (his word 12-26:
+- `core/tab_keeper.py` THE TABS OF THE MODEL GO (his word 12-30 21:16:
 - `core/talking.py` Talking back and forth (static/js/talk.js):
 - `core/teach.py` TEACH A JOB (his wish, 12-27:
 - `core/teach_eyes.py` What he does on this PC, for a lesson (core/teach.py):
@@ -442,6 +444,7 @@ What the page asks: one file for each part, its addresses stand in ROUTES at the
 - `web/api_diary.py` The diary (core/diary.py):
 - `web/api_ext.py` What the extension in his browser calls (extension/worker.js):
 - `web/api_general.py` Pages General and Storage:
+- `web/api_help.py` The manual for the window (core/help_pages.py, static/js/help.js).
 - `web/api_hub.py` Hub API routes:
 - `web/api_hubview.py` The page panel of the Model hub (core/hubview.py).
 - `web/api_jobs.py` Pages Job flows and Web search (the places), checking the notes, taking a project off the list.
@@ -531,6 +534,7 @@ The page.
 - `static/js/fonts.js` Which fonts are on this PC (Settings > Appearance).
 - `static/js/formsites.js` Page "Forms":
 - `static/js/gone.js` The small message "news.com closed:
+- `static/js/help.js` THE MANUAL (his word 12-30 21:10):
 - `static/js/history.js` Convert chat messages to API history, enriching assistant messages with tool results.
 - `static/js/hub_detail.js` Model Hub right side:
 - `static/js/hub_list.js` Model Hub left column:
@@ -697,6 +701,7 @@ Tests with the real model.
 ## tools
 Small helpers for building.
 
+- `tools/help_check.py` Is the help still true?
 - `tools/help_for.py` Prints only one flag's entry from catalog/llama-help.txt.
 - `tools/make_map.py` Writes docs/MAP.md:
 - `tools/make_symphony.py` ONCE, 12-26:

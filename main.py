@@ -18,7 +18,7 @@ if str(BASE) not in sys.path:
 
 from core.app import SETTINGS_DEFAULTS, App  # noqa: E402
 from core.store import JsonStore  # noqa: E402
-from core import autostart, home, mcp, new_here, notes, reach, restore_start, say, self_update, shared_model, site_update, timers, tray, typist, which_copy  # noqa: E402
+from core import autostart, home, mcp, new_here, notes, reach, restore_start, say, self_update, shared_model, site_update, tab_keeper, timers, tray, typist, which_copy  # noqa: E402
 from web.server import make_server  # noqa: E402
 from web import api_backup, api_updates  # noqa: E402
 
@@ -125,6 +125,7 @@ def main() -> None:
     threading.Thread(target=idle_tests.loop, args=[app], daemon=True).start()
     api_timers.start(app)
     api_waits.start(app)
+    tab_keeper.start(app)
     api_phone.start(app)
     threading.Thread(target=bench_inbox.loop, args=[app], daemon=True).start()
     if again or "--quiet" in sys.argv:    # 12-19 22:21: after a restart from the bench inbox no window came back and the app quit

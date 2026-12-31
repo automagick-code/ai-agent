@@ -495,8 +495,8 @@ from . import api_backup, api_day  # noqa: E402
 ROUTES.update(api_backup.ROUTES)
 ROUTES.update(api_day.ROUTES)
 ROUTES[("GET", "/api/hardware")] = lambda app, req: hardware.read()
-from . import api_check  # noqa: E402
-ROUTES.update(api_check.ROUTES)
+from . import api_check, api_help  # noqa: E402
+ROUTES.update({**api_check.ROUTES, **api_help.ROUTES})
 from . import api_race, api_short  # noqa: E402
 ROUTES.update(api_short.ROUTES)
 ROUTES.update(api_race.ROUTES)

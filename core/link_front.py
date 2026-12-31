@@ -7,9 +7,22 @@ import re
 import time
 
 
+def _asked() -> str:
+    """Windows' own answer to "what opens https"; the place in the registry has changed with Windows 11."""
+    import ctypes
+    size = ctypes.c_ulong(1000)
+    text = ctypes.create_unicode_buffer(size.value)
+    return exe(f'"{text.value}"') if ctypes.windll.shlwapi.AssocQueryStringW(0, 2, "https", "open", text, ctypes.byref(size)) == 0 and text.value else ""
+
+
 def usual() -> str:
     """The program file of the browser Windows has set as usual, "" = not known."""
     import winreg
+    try:
+        if (told := _asked()) and told != "openwith.exe":
+            return told
+    except (OSError, AttributeError):
+        pass
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice") as k:
             kind = winreg.QueryValueEx(k, "ProgId")[0]
@@ -29,22 +42,38 @@ def its(d, program: str) -> list[dict]:
     return [w for w in d.windows() if not w["title"].startswith("Symphony") and d.program(w["id"]).replace("/", "\\").rsplit("\\", 1)[-1].lower() == program]
 
 
-def after(d, program: str, before: list[dict], was: int, most: float = 6, sleep=time.sleep) -> bool:
-    """Waits until the page is there: a window that is new or has another title. Went he to another window meanwhile, it leaves him alone. Shows nothing which one it was: the front one of the browser after 2 seconds."""
-    old, waited = {w["id"]: w["title"] for w in before}, 0.0
+def after(d, program: str, before: list[dict], was: int, most: float = 6, sleep=time.sleep, say=lambda text: None) -> bool:
+    """Waits until the page is there: a window that is new or has another title. Shows nothing which one it was: the front one of the browser after 2 seconds.
+    It leaves him alone only when he is in a window of a third program that stays: until 12-30 any window that came up for a blink ended it (his word 21:16: the browser still stayed behind)."""
+    old, waited, other, tries = {w["id"]: w["title"] for w in before}, 0.0, 0.0, 0
     while waited < most:
-        now = d.active()
-        rows = its(d, program)
+        now, rows = d.active(), its(d, program)
         if now in [w["id"] for w in rows]:
-            return True                               # it came by itself
-        if was and now and now != was:
+            say("it came by itself")
+            return True
+        known = {w["id"] for w in d.windows()}
+        other = other + 0.15 if was and now != was and now in known else 0.0
+        if other > 1:
+            say("he went to another window")
             return False
         hit = next((w for w in rows if old.get(w["id"]) != w["title"]), None) or (rows[0] if rows and waited >= 2 else None)
-        if hit:
-            return d.focus(hit["id"])
+        if hit and tries < 4:
+            tries += 1
+            if d.focus(hit["id"]):
+                say("brought to the front")
+                return True
         sleep(0.15)
         waited += 0.15
+    say(f"it stayed behind: {len(rows)} windows of {program}")
     return False
+
+
+def allow(d) -> None:
+    """BEFORE the link is opened. Windows lets a program come to the front by itself when the one that starts it may do so; a touch of Alt with a key that does nothing makes us that one, and the right is handed on to the browser."""
+    import ctypes
+    for key, down in ((18, True), (0xE8, True), (0xE8, False), (18, False)):      # as in desktop.focus, which works for the kept window
+        d.key(key, down)
+    ctypes.windll.user32.AllowSetForegroundWindow(-1)
 
 
 def ready():
@@ -54,6 +83,10 @@ def ready():
     try:
         from . import desktop
         d, program = desktop.Desktop(), usual()
-        return (d, program, its(d, program), d.active()) if program else None
+        if not program:
+            return None
+        was = d.active()
+        allow(d)
+        return d, program, its(d, program), was
     except (OSError, ValueError, AttributeError):
         return None
