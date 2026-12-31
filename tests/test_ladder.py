@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest import mock
 
-from core import browse, hands, ladder, manner, options, ways
+from core import bridge, browse, hands, ladder, manner, options, ways
 from core.policy import NotRun
 
 
@@ -24,6 +24,9 @@ class Ladder(unittest.TestCase):
         self.page = "https://shop.example.com/a"
         browse._tabs[browse._key(self.access)] = NS(url=lambda: self.page, run=lambda op, *a: True, picture=lambda: b"jpg", described=1)
         self.addCleanup(browse._tabs.clear)
+        connected = mock.patch.object(bridge, "state", lambda base: "there")
+        connected.start()
+        self.addCleanup(connected.stop)
 
     def after(self, name, said, failed, **args):
         return ladder.after(self.access, name, args, said, failed)

@@ -164,6 +164,7 @@ The work itself: nothing here knows about the page.
 - `core/moved_paths.py` PATHS AFTER A MOVE:
 - `core/my_details.py` What goes into forms:
 - `core/my_voice.py` ONLY MY VOICE (his wish, 12-27:
+- `core/new_here.py` THE FIRST START OF A NEW INSTALLATION (12-30 21:02, a version for others):
 - `core/new_tests.py` A new test that shows a change has to fail on the program as it was before (agreed 12-25).
 - `core/notes.py` The user's notes:
 - `core/old_chats.py` Nothing he or the model said gets lost (his go, 12-26):
@@ -248,6 +249,7 @@ The work itself: nothing here knows about the page.
 - `core/recipes.py` Tools the agent made itself.
 - `core/record.py` THE RECORD:
 - `core/recycle.py` Delete = send to the Windows Recycle Bin, so a mistake can be undone.
+- `core/report_problem.py` SOMETHING IS WRONG (12-30 21:02, for people who do not know the app from inside):
 - `core/reqlog.py` Keeps the last 200 model requests in memory (never written to disk:
 - `core/research.py` Reads a model's own pages and asks the loaded model which llama-server flags they recommend.
 - `core/resolve.py` Decides each setting's value and where it came from.
@@ -508,6 +510,7 @@ The page.
 - `static/js/backup.js` Page General, block "Backup" (core/backup.py, core/restore.py):
 - `static/js/bars.js` The two bars beside the chat:
 - `static/js/best.js` How well each model did the tests for a kind of work (core/model_roles.py).
+- `static/js/browser_setup.js` WORKING IN HIS BROWSER NEEDS THE EXTENSION (his word 12-30 20:51):
 - `static/js/chat.js` Chat page.
 - `static/js/chat_delete.js` The question before a chat is deleted that has a folder of its own or in which a project was begun:
 - `static/js/chat_names.js` Names for chats (core/chat_name.py):

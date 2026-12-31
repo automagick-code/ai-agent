@@ -1,0 +1,6 @@
+# Not needed by Symphony itself: for the scripts the model writes (web requests, charts, pictures, PDF). The installer puts them into Symphony's own Python; one that can not be had stops nothing.
+requests==2.34.2
+matplotlib==3.11.2
+numpy==2.5.5
+pillow==13.0.0
+fpdf2==2.9.0

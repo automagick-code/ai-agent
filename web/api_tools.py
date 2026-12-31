@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import agent_tools, ask_model, cards, guard, held, learn, mcp, options, permissions, projects, project_tools, recipes, sheet, tool_twins, toolbox, trash, undo
+from core import agent_tools, ask_model, bridge, cards, guard, held, learn, mcp, options, permissions, projects, project_tools, recipes, sheet, tool_twins, toolbox, trash, undo
 from core.runner import Runner
 
 
@@ -30,7 +30,7 @@ def page(app, req):
         tools.append(one(name, "built in", action, spec["function"]["description"], of.get(name, [])))
     tools += [one(r["name"], r["kind"], r["kind"], r["card"].get("about", ""), [r]) for r in rows if r["kind"] in ("recipe", "script")]
     programs = [dict(_brief(r, own), name=r["name"], about=r["card"]["known"].get("about") or "", release=r["card"]["known"].get("version") or "") for r in rows if r["kind"] == "program" and isinstance(r["card"].get("known"), dict)]
-    return dict(options.page(settings), tools=tools, programs=programs, learned=learn.listing(rows, own), twins=tool_twins.groups(app.base, opt, rows, rates, own), joined=tool_twins.joined(rows), tests=project_tools.all_tests(app.base, own), groups_on=access.modes, held=held.listing(app.base), guard=guard.listing(app.base)[:60])
+    return dict(options.page(settings), extension=bridge.state(app.base), tools=tools, programs=programs, learned=learn.listing(rows, own), twins=tool_twins.groups(app.base, opt, rows, rates, own), joined=tool_twins.joined(rows), tests=project_tools.all_tests(app.base, own), groups_on=access.modes, held=held.listing(app.base), guard=guard.listing(app.base)[:60])
 
 
 def _brief(row: dict, own: dict) -> dict:

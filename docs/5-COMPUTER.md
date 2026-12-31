@@ -171,3 +171,6 @@ When cookies went, a small message says so in Symphony's window for 12 seconds (
 ## No window named (0.43.0, his card of 12-30 14:55)
 "scroll" and "see" on the page of a job named no window; the app then took the general question for mouse and keyboard. Now `his_hands.window` takes the browser window with the tab of the job, so the row `browser.hands` counts. No window at all: the model is told to name one (`hands.lost`), he is not asked. `wait` never asks.
 Timed jobs: a step with mouse or browser that would ask is refused at once (`runner.gate`, `activity.ALONE`): no card, one line in the job's result, and red in Activity. There is no setting for each job: mouse and keyboard are set for the whole app (his word 18:24).
+
+## Without the extension everything is gray (0.44.0, his word 12-30 20:51)
+`bridge.state`: there, closed (it was connected on this PC before: his browser is only closed, nothing is gray) or new. New: `static/js/browser_setup.js` puts the steps on top of the page Browser and the rest into a disabled fieldset, the tool browser shows "Set it up", `may_say` and `ways` tell the model. The page notices by itself when the extension has come. It works in Brave, Chrome and Edge, not only in Brave as he thought.

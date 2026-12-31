@@ -3,7 +3,8 @@ import { api, h } from "./api.js";
 import { manner, said } from "./manner.js";
 import { waysButton } from "./ways.js";
 import { siteLists } from "./site_lists.js";
-import { head, st as set, settingRow, info } from "./opts.js";
+import { gray, steps } from "./browser_setup.js";
+import { load as loadAll, head, st as set, settingRow, info } from "./opts.js";
 import { week, visited, visits, forgetVisits } from "./diary_sites.js";
 
 let st = null, fresh = { name: "", what: "use" };
@@ -28,10 +29,10 @@ export function browserTab(redraw, tell) {
   const send = async (body) => { try { st = await api("/api/browser", body); if (st.said) tell(st.said); redraw(); return true; } catch (e) { tell(e.message, true); return false; } };
   const button = (label, onclick, first) => h("button", { type: "button", class: "btn small" + (first ? " primary" : ""), onclick }, label);
   const pick = (value, onchange, more = []) => h("select", { "aria-label": "What the model may do there", onchange: (e) => onchange(e.target.value) }, [...WHAT, ...more].map(([id, text]) => h("option", { value: id, selected: id === value }, text)));
-  const line = st.there ? h("p", { class: "small" }, `● Connected to ${st.browser || "your browser"}.`) : h("div", { class: "perm-card" }, h("b", {}, "Put the extension into your browser (once)"),
-    h("ol", { class: "small" }, h("li", {}, "In your browser open the page with your extensions: menu, Extensions, Manage extensions."), h("li", {}, "Switch on \"Developer mode\" (top right)."), h("li", {}, "Press \"Load unpacked\" and pick this folder: ", h("code", {}, st.folder))),
-    h("div", { class: "row" }, button("Copy the folder's name", () => navigator.clipboard.writeText(st.folder).then(() => tell("Copied.")), true), button("Look again", load)),
-    h("p", { class: "muted small" }, "It works in Chrome, Edge and Brave. The browser warns that it can read websites: it only talks to this app on this PC, and the app only lets the model onto websites you said yes to. Was it connected before? Then your browser is just closed."));
+  const isnew = st.state === "new", go = { look: load, tell };
+  const line = st.there ? h("p", { class: "small" }, `\u25cf Connected to ${st.browser || "your browser"}.`) : isnew ? steps(st.folder, go)
+    : h("div", { class: "perm-card" }, h("p", { class: "small" }, "Your browser is closed, or the extension is switched off there. Symphony connects by itself when it is open."), steps(st.folder, { ...go, again: true }));
+  if (isnew) wait(load);
   const name = h("input", { value: fresh.name, "aria-label": "Website", placeholder: "Website, such as example.com", autocomplete: "off", oninput: (e) => { fresh.name = e.target.value; } });
   const fold = (id, title, right, body) => h("div", { class: "with-sub" }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("button", { type: "button", class: "link tool-name", "aria-expanded": String(open.has(id)), onclick: () => { if (open.has(id)) open.delete(id); else open.add(id); redraw(); } }, `${open.has(id) ? "\u25be" : "\u25b8"} ${title}`), right.note ? h("div", { class: "muted small" }, right.note) : ""), h("span", { class: "answer-wrap" }, right.control)), open.has(id) ? h("div", { class: "sub-rows" }, body()) : "");
   const fit = st.rules.filter((r) => !look || r.name.includes(look.toLowerCase().trim())), rules = (all || look ? fit : fit.slice(0, SHOWN)).map((r) => { const n = Object.keys(r.own).length; return fold(r.name, r.name, { note: [r.word, r.at ? `last there ${when(r.at)}${r.times > 1 ? `, opened ${r.times} times` : ""}` : "", visited(r.name), n ? `${n} thing${n > 1 ? "s" : ""} set apart from the others` : "", said(st.manner[`site ${r.name}`])].filter(Boolean).join(", "), control: pick(r.what, (what) => send({ rule: what === "drop" ? { name: r.name, what: "", drop: true } : { name: r.name, what } }), [...(r.what ? [] : [["", "as for all websites"]]), ["drop", "take off the list"]]) }, () => [...visits(r.name, did(r)), ...site(r, usual, send, st.groups.find((g) => g.id === r.group)), ...manner(st.manner[`site ${r.name}`] || {}, { ...st.manner.browser, ...st.manner[`kind ${r.group}`] }, (put) => send({ manner: { kind: "site", name: r.name, put } }), r.name, true)]); });
@@ -42,7 +43,7 @@ export function browserTab(redraw, tell) {
       h("div", { class: "row pad-y", style: "flex-wrap:wrap" }, name, pick(fresh.what, (what) => { fresh.what = what; }), button("Add", async () => { const n = fresh.name.trim(); if (n && await send({ rule: fresh })) { open.add(st.rules.find((x) => n.includes(x.name))?.name || n); fresh = { name: "", what: "use" }; redraw(); } }, true)))];
   if (sites?.isConnected) { const box = sites.querySelector(".scroll"), top_ = box.scrollTop; box.querySelector(".page").replaceChildren(...[inside()].flat()); box.scrollTop = top_; }
   const last = st.rules.find((r) => r.at);
-  return [...top, line,
+  return [isnew ? line : "", ...[gray(isnew, ...top)].flat(), isnew ? "" : line, ...[gray(isnew,
     head("Websites", "", "One list for the whole app: those you set, and those the model went to by itself. What you do not set for a website follows its kind, further down."),
     h("div", { class: "perm-card" }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, `Your list of websites (${st.rules.length})`), h("div", { class: "muted small" }, last ? `The last one: ${last.name}, ${when(last.at)}. What it did on each, and what it may do there.` : "What it did on each, and what it may do there.")), button("Open the list", () => { openSites(); redraw(); }, true))),
     head("What it may do, by kind of website", "", "First counts what you set for the one website in your list, then its kind from the top down, then \"All websites\"."),
@@ -51,7 +52,18 @@ export function browserTab(redraw, tell) {
       st.groups.map((g) => fold(`kind ${g.id}`, g.name, { note: g.ready ? apart(g, usual) : "Counts once the lists of websites are fetched, further down on this page.", control: info(g.help) },
         () => usual.filter((x) => x.type === "choice").map((x) => answer(x, g.own[key(x)], `As for all websites (${called(x, x.value)})`, x.choices, g.name, (v) => send({ group: { id: g.id, put: { [key(x)]: v } } }))).concat(manner(st.manner[`kind ${g.id}`] || {}, st.manner.browser || {}, (put) => send({ manner: { kind: "kind", name: g.id, put } }), g.name, true))))),
     ...closed(st.mine, send, fold, button, usual.find((x) => x.id === "browser.mine")),
-    ...siteLists(redraw, tell, load)];
+    ...siteLists(redraw, tell, load))].flat()];
+}
+
+let waits = 0;
+/** Nobody has to press anything: it looks whether the extension has come, while this page is open. */
+function wait(load) {
+  clearTimeout(waits);
+  waits = setTimeout(async () => {
+    if (!document.querySelector(".setup-card")) return;
+    try { if ((await api("/api/browser/state")).state !== "new") { await loadAll(); return load(); } } catch { /* later */ }
+    wait(load);
+  }, 2500);
 }
 
 const key = (x) => (x.id === "browser.sites" ? "go" : x.id.slice(8)), called = (x, v) => x.choices.find((c) => c[0] === v)?.[1] || "";

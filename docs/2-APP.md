@@ -321,3 +321,10 @@ A new way to the model has to use `asker.headers()`.
 
 ## Windows and the size of the app (0.43.0)
 vw and vh do not know the zoom of the app: `94vw` was 113% of the window. Always `calc(94vw / var(--zoom, 1.2))`. All dialogs looked at 1920, 960 and 700 wide: none outside.
+
+## A version other people can install (0.44.0, his words 12-30 20:51 to 21:04)
+- `Install Symphony.bat`, `Uninstall Symphony.bat`: a few lines for cmd, below the line `#PSSTART` the PowerShell 5.1 part. ASCII and CRLF only (`tests/test_for_others.py`). The installer gets the branch `release` from GitHub, the embeddable Python 3.15.2 from python.org (fingerprint inside; it stands on two pages of python.org), pip and `catalog/python_extras.txt` (NOT needed by Symphony, only by scripts of the model). Run again = repair: only the program's files. `$His` there has to be the same as `self_update.KEEP`; a new folder of the program has to be named in the uninstaller.
+- How it starts: Symphony.vbs -> python3152\pythonw.exe start.py (a waiting update is put in place, or taken back) -> main.py. The restart button goes through start.py too.
+- `core/new_here.py`: the installer leaves config/new_here; the first start then puts chats and projects into Symphony's folder and begins with careful answers (CAREFUL). A copy without the mark, his, is never touched. A new row whose usual value is "go ahead" with something that leaves the PC belongs in CAREFUL.
+- `core/report_problem.py`: a text for GitHub without paths, addresses, quoted words and names; he reads it first, nothing is sent.
+- Tried: both scripts in a real PowerShell 7 on Linux with pretend downloads (15 checks); every page as a new user sees it. NOT tried: a real Windows. When Python changes: address, fingerprint, folder name (python3152 stands in many places).

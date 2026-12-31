@@ -1,11 +1,21 @@
 {
- "version": "0.43.1",
+ "version": "0.44.0",
  "news": [
-  "Activity: a deleted folder counts as your agent's own when it made every file in it.",
-  "\"What is red\" has a line for important files changed inside a project (usually Never), and what stands on Never is not red anywhere.",
-  "\"Did not work\" is orange now: only red means that you may want to look."
+  "Symphony can be installed by others: \"Install Symphony\" on GitHub gets everything, Python too, and repairs an installation. \"Uninstall Symphony\" asks what shall stay.",
+  "Browser: as long as the extension was never connected, its settings are gray and say how to set it up. It works in Brave, Chrome and Edge.",
+  "General: \"Report a problem\" writes a text for GitHub without anything private. You read it first.",
+  "New installations begin with more careful permissions for websites. Yours stay as they are.",
+  "Symphony has a license now (MIT) and a front page on GitHub."
  ],
  "past": [
+  {
+   "version": "0.43.1",
+   "news": [
+    "Activity: a deleted folder counts as your agent's own when it made every file in it.",
+    "\"What is red\" has a line for important files changed inside a project (usually Never), and what stands on Never is not red anywhere.",
+    "\"Did not work\" is orange now: only red means that you may want to look."
+   ]
+  },
   {
    "version": "0.43.0",
    "news": [
@@ -335,12 +345,6 @@
    "version": "0.20.0",
    "news": [
     "Dictate anywhere: click the headphones beside the message box, choose \"Cursor\", click into any text box of any program and talk. \"Send it\" presses Enter, \"talk to the agent\" comes back. Also under Chat, Voice."
-   ]
-  },
-  {
-   "version": "0.19.0",
-   "news": [
-    "Arrange (General, Appearance): drag rows and headings, make headings of your own, move pages and groups in the menu. \"As it was\" brings the usual order back."
    ]
   }
  ]

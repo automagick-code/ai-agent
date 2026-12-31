@@ -8,7 +8,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-from . import program_rules, site_rules
+from . import bridge, program_rules, site_rules
 from .store import JsonStore
 
 KINDS = {"read": ("Read a web page", ("tools", "browser", "human")), "search": ("Search the web", ("tools", "browser")), "press": ("Press and fill in on a website", ("browser", "human")),
@@ -140,6 +140,8 @@ def missing(access, kind: str, way: str) -> str:
         return "the web is switched off"
     if way == "browser" and (opt("browser.on") is not True or opt("tool.browser") == "off"):
         return "working in your browser is switched off"
+    if way == "browser" and bridge.state(access.base) == "new":
+        return "Symphony's extension is not in your browser yet (Computer use, Browser)"
     if way in ("window", "human") and (modes.get("input") == "off" or opt("tool.computer") == "off" or kind in ("read", "press") and opt("browser.on") is not True):
         return "mouse and keyboard are switched off"
     if way == "command" and (modes.get("run") == "off" or opt("tool.run_command") == "off"):

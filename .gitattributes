@@ -5,3 +5,5 @@ AGENTS.md export-ignore
 .gitignore export-ignore
 .gitattributes export-ignore
 tools/make_symphony.py export-ignore
+# double-clicked on Windows: line ends stay as they are
+*.bat -text

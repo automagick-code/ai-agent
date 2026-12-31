@@ -14,7 +14,7 @@ def _sites(base, opt=options.Options({})) -> list[dict]:
 def _view(app, said: str = "") -> dict:
     appdb.open_db(app.base)
     own, ranked = site_groups.load(app.base, options.Options(app.settings.load())), site_lists.look(app.base, "example.com").ranked
-    return {"said": said, **bridge.status(), "manner": manner.load(app.base), "flows": sorted({f["name"] for f in flows.listing(app.base)}), "folder": str(app.base / "extension"), "rules": _sites(app.base, options.Options(app.settings.load())),
+    return {"said": said, **bridge.status(), "state": bridge.state(app.base), "manner": manner.load(app.base), "flows": sorted({f["name"] for f in flows.listing(app.base)}), "folder": str(app.base / "extension"), "rules": _sites(app.base, options.Options(app.settings.load())),
             "known": [{"what": r["what"], "label": my_details.LABEL[r["what"]], "value": r["value"], "sites": r["sites"], "by": r.get("by", [])} for k, _l in my_details.FIELDS for r in my_details.rows(app.base) if r["what"] == k], "list": browser_list.look(app.base).get("said", ""),
             "kinds": [list(f) for f in my_details.FIELDS], "forms": [{"name": k, "what": v, **{"from": [], "fields": {}, **my_details.own(app.base, k)}} for k, v in my_details.sites(app.base).items()], "waiting": my_details.waiting(app.base),
             "groups": [{"id": g, "name": name, "help": site_groups.HELP[g], "own": own[g], "ready": g == "login" or ranked} for g, name in site_groups.GROUPS.items()], "mine": site_mine.view(app.base, options.Options(app.settings.load()))}
@@ -85,4 +85,9 @@ def programs_post(app, req):
     return programs_get(app, req)
 
 
-ROUTES = {("GET", "/api/programs"): programs_get, ("POST", "/api/programs"): programs_post, ("GET", "/api/browser"): get, ("POST", "/api/browser"): post}
+def state(app, req):
+    """Only whether the extension is there: the page asks again and again while he sets it up."""
+    return {"state": bridge.state(app.base)}
+
+
+ROUTES = {("GET", "/api/browser/state"): state, ("GET", "/api/programs"): programs_get, ("POST", "/api/programs"): programs_post, ("GET", "/api/browser"): get, ("POST", "/api/browser"): post}

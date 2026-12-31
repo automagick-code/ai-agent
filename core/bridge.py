@@ -9,9 +9,11 @@ import threading
 import time
 from pathlib import Path
 
+from . import ext_lock
+
 HOLD = 20                                             # seconds one question of the extension waits for an order
 FRESH = 40                                            # so long after the last question it counts as there
-NONE = ("The user's browser does not answer. Either it is closed, or the small extension of this app is not in it yet (Computer use, Browser shows how, it takes a minute, once). "
+NONE = ("The user's browser does not answer. Either it is closed, or the small extension of this app is not in it yet (it works in Brave, Chrome and Edge, not in Firefox; Computer use, Browser shows how, it takes a minute, once). "
         "Tell him that and stop with this part. Reading (web_fetch) and searching (web_search) work without it.")
 
 
@@ -34,6 +36,11 @@ def newest(base) -> str:
 
 def there() -> bool:
     return time.monotonic() - _seen["at"] < FRESH and bool(_seen["at"])
+
+
+def state(base) -> str:
+    """there = the extension answers now; closed = it was connected on this PC before, so his browser is only closed; new = never yet, and all that needs it is gray (his word 12-30 20:51)."""
+    return "there" if there() else "closed" if ext_lock.secret(base) else "new"
 
 
 def status() -> dict:

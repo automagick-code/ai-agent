@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest import mock
 
-from core import activity_rules, chat_folder, job_form, job_results, may_say, reach, timers
+from core import activity_rules, bridge, chat_folder, job_form, job_results, may_say, reach, timers
 from core.reach import outbox
 
 os.environ["LOCAL_AGENT_QUIET"] = "1"
@@ -135,12 +135,13 @@ class Results(Base):
 
 
 class Knows(Base):
+    @mock.patch.object(bridge, "state", lambda base: "there")
     def test_what_it_may_not_do_is_said_before(self):
-        a = NS(opt={"do.install": "no", "do.packages": "ask", "do.send": "later", "browser.on": True}.get, modes={})
+        a = NS(opt={"do.install": "no", "do.packages": "ask", "do.send": "later", "browser.on": True}.get, modes={}, base=self.base)
         self.assertIn("install or uninstall programs", may_say.chat(a))
         self.assertNotIn("libraries", may_say.chat(a))
         self.assertIn("refused: add or remove code libraries", may_say.timed(a))
-        self.assertEqual(may_say.chat(NS(opt={"browser.on": True}.get, modes={})), "")
+        self.assertEqual(may_say.chat(NS(opt={"browser.on": True}.get, modes={}, base=self.base)), "")
 
     def test_what_is_red_is_his_choice(self):
         row = {"codes": [{"code": "send"}], "files": {}, "base": 1, "here": False, "planned": True, "allowed": ""}

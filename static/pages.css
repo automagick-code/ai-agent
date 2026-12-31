@@ -179,3 +179,5 @@
 /* "news.com closed: 12 cookies deleted" (js/gone.js): above the message box, never on the button that sends */
 .gone-note { position: fixed; right: 16px; bottom: 120px; z-index: 60; max-width: min(380px, calc(100vw / var(--zoom, 1.2) - 32px)); display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line-hi); border-radius: 12px; background: var(--panel); box-shadow: 0 6px 24px #0008; overflow-wrap: anywhere; }
 .pytest-offer { align-items: center; padding: 6px 0 4px; }
+.not-yet { border: 0; margin: 0; padding: 0; min-width: 0; } .not-yet[disabled] { opacity: .45; filter: grayscale(1); } .not-yet[disabled] * { cursor: not-allowed; } .setup-card { border-color: var(--accent); } .setup-steps li { margin: 8px 0; }
+.report-body { padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; } .report-text { min-height: 320px; width: 100%; font: 12px/1.5 ui-monospace, Consolas, monospace; resize: vertical; }

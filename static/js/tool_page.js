@@ -7,6 +7,7 @@ import { placesBox } from "./places.js";
 import { videosTab } from "./videos.js";
 import { lessonsTab, boxState } from "./lessons.js";
 import { show } from "./nav.js";
+import { isNew, setItUp } from "./browser_setup.js";
 import { titleOf, textsOf } from "./tool_texts.js";
 
 export const RESEARCH = ["web.deep_pages", "web.deep_minutes", "web.research"];
@@ -29,6 +30,7 @@ export const DOORS = ["ask_for_help", "ask_contact", "roadmap", "note", "timer",
 
 /** On, Ask, Off (and When named for tools the agent made). */
 export function toolSwitch(t) {
+  if (t.name === "browser" && isNew()) return setItUp();
   const master = MASTER[t.name], off = master && value(master) === false;
   const states = [["on", "On"], ["ask", "Ask"], ["off", "Off"]];
   return pills(t.kind === "built in" ? states : [["named", "When named"], ...states], off ? "off" : t.state, (v) => save({ ["tool." + t.name]: master && v === "off" ? "on" : v, ...(master ? { [master]: v !== "off" } : {}) }), t.name);

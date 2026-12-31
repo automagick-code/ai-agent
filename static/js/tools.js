@@ -18,6 +18,7 @@ import { roadmapsTab, forgetRoadmaps } from "./roadmaps.js";
 import * as chat from "./chat.js";
 import { mcpTab, forgetMcp } from "./tools_mcp.js";
 import { browserTab, forgetBrowser } from "./tools_browser.js";
+import { gray, isNew } from "./browser_setup.js";
 import { forgetLessons } from "./lessons.js";
 import { flowsTab, forgetFlows } from "./flows.js";
 import { forgetPlaces } from "./places.js";
@@ -38,7 +39,7 @@ import { resultsTab, forgetResults } from "./results.js";
 const PAGES = {
   rules: () => rulesTab(),
   voice: () => [...(voiceTop ||= voicePage(tell)).slice(0, 2), ...(mineTop ||= myVoice()), ...groups(["mine"], ["mine.strict"], false), ...voiceTop.slice(2), ...groups(["voice"], ["voice.model", "voice.file"]), head("Voice commands", "", "Everything you can say. By voice: \"voice commands help\", or \"voice commands help delete\" for one subject."), (saidTop ||= h("details", { class: "perm-card" }, h("summary", {}, "Show them all"), commandList()))],
-  browser: () => [...browserTab(draw, tell), head("Forms", "", "What the model fills into forms on websites, and what is remembered for that."), ...formsTab(draw, tell, groups(["forms"], [], false))],
+  browser: () => [...browserTab(draw, tell), ...[gray(isNew(), head("Forms", "", "What the model fills into forms on websites, and what is remembered for that."), ...formsTab(draw, tell, groups(["forms"], [], false)))].flat()],
   flows: () => flowsTab(draw, tell), programs: () => programsTab(draw, tell, groups(["input", "typist"])),
   tools: () => (at === MCP ? mcpPage() : opened() ? toolPage(opened(), { draw, tell, again, open: openIt, back: () => openIt(""), remove: opened().kind === "built in" ? null : removeIt }) : toolsTab()),
   research: () => [...[researchTab(draw, tell)].flat(), head("Settings", ""), ...groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !RESEARCH.includes(id)), false)],

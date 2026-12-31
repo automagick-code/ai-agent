@@ -2,7 +2,7 @@
 At the start of a chat: what stands on No. In a timed job, where nobody can press Allow: also what would be asked. Only words; the locks are policy.py and runner.py."""
 from __future__ import annotations
 
-from . import once
+from . import bridge, once
 from .options import ACTS
 
 HANDS = {"browser": "work on websites in his browser", "computer": "use mouse and keyboard in programs", "phone": "write to his phone", "web_search": "search the web"}
@@ -16,6 +16,8 @@ def rows(access) -> dict[str, list[str]]:
             out[how].append(name[0].lower() + name[1:])
     if access.opt("browser.on") is not True:
         out["no"].append(HANDS["browser"])
+    elif bridge.state(access.base) == "new":
+        out["no"].append(HANDS["browser"] + " (not set up yet: his page Computer use, Browser, shows how)")
     for tool in ("computer", "web_search"):
         how = access.opt(f"tool.{tool}")
         mode = access.modes.get("input" if tool == "computer" else "web")

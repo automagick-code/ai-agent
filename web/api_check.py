@@ -5,7 +5,7 @@ import json
 import threading
 from pathlib import Path
 
-from core import selfcheck
+from core import report_problem, selfcheck
 
 
 def begin(app) -> None:
@@ -31,4 +31,8 @@ def post(app, req):
     return selfcheck.view()
 
 
-ROUTES = {("GET", "/api/selfcheck"): get, ("POST", "/api/selfcheck"): post}
+def problem(app, req):
+    return {"text": report_problem.text(app.base), "url": report_problem.NEW}
+
+
+ROUTES = {("GET", "/api/problem"): problem, ("GET", "/api/selfcheck"): get, ("POST", "/api/selfcheck"): post}

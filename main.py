@@ -16,8 +16,9 @@ BASE = Path(__file__).resolve().parent
 if str(BASE) not in sys.path:
     sys.path.insert(0, str(BASE))
 
-from core.app import App  # noqa: E402
-from core import autostart, home, mcp, notes, reach, restore_start, say, self_update, shared_model, site_update, timers, tray, typist, which_copy  # noqa: E402
+from core.app import SETTINGS_DEFAULTS, App  # noqa: E402
+from core.store import JsonStore  # noqa: E402
+from core import autostart, home, mcp, new_here, notes, reach, restore_start, say, self_update, shared_model, site_update, timers, tray, typist, which_copy  # noqa: E402
 from web.server import make_server  # noqa: E402
 from web import api_backup, api_updates  # noqa: E402
 
@@ -97,6 +98,8 @@ def main() -> None:
             logging.warning("the old one still runs: the backup waits for the next start")
         else:
             logging.info("backup: %s", restore_start.at_start(BASE))
+    if new_here.settle(BASE, JsonStore(BASE / "config" / "settings.json", SETTINGS_DEFAULTS)):
+        logging.info("a new installation: chats and projects stand in its own folder")
     settled = home.settle(BASE)           # once: his chats leave the agent's folder, before anything opens them
     if settled:
         logging.info("his things: %s", settled)
