@@ -4,7 +4,7 @@ A yes counts for one press of one button as it stood there. Nothing here goes on
 (click_rules.KINDS): the box, his words in the chat, or nothing. A new website and signing in: his words in the chat, the box, or his list under Computer use, Browser."""
 from __future__ import annotations
 
-from . import bridge, browse, browser_yes, click_rules, contacts, grants, guard, his_tab, job_pages, logins, my_details, page_sight, site_check, site_own, site_rules
+from . import bridge, browse, browser_yes, click_rules, contacts, downloads, grants, guard, his_tab, job_pages, logins, my_details, page_sight, site_check, site_own, site_rules
 from .policy import Never, NotRun
 from .reach import may as reach_may
 
@@ -34,6 +34,30 @@ def clip(access, host: str, args: dict) -> str:
     if way == "never":
         raise Never(f"The user does not want what is on his clipboard put into {host}. Ask him to do it himself, or go on without it.", ["browser.clip"], f"put what is on your clipboard into {host}")
     return f"put what is on your clipboard into {host}"
+
+
+def _download(access, tab, args: dict, about: list) -> dict | None:
+    """A file a website wants to give it: what it is, from where, and why it wants it (his word 01-01 14:50)."""
+    if not tab.files:
+        raise ValueError("No download waits. Press the link of the file first (op click): it is held then, and you are told its name and size.")
+    f, why = tab.files[-1], " ".join(str(args.get("text") or "").split())
+    if len(why) < 8:
+        raise ValueError("Say in text why you need this file, in one plain sentence. The user reads it, and it is kept with the file.")
+    host = site_rules.host(f["url"]) if str(f.get("url")).startswith("http") else site_rules.host(tab.url())
+    page = site_rules.host(tab.url())
+    tab.passed = ("download", None, f["id"])
+    if (no := site_check.warned(access.base, host) or site_check.warned(access.base, page)):
+        raise NotRun(no)
+    whole = site_rules.asked(access, page)
+    if site_own.opt(access.base, page, access.opt)("browser.download") == "yes" or (kept := grants.has(access.base, "browser.download", whole, getattr(access, "project_now", None))) == "yes":
+        return None
+    if kept == "never":
+        raise NotRun(f"He said that he does not want to be asked about downloads from {whole}.")
+    known = downloads.site(access.base, f["url"] if str(f.get("url")).startswith("http") else tab.url())
+    detail = "\n".join(x for x in (f"File: {f['name']}{browse._big(f)}", f"From: {str(f.get('url'))[:400]}", f"The website: {known}", f"On the page: {tab.url()[:300]}", "It can run or has something inside: for using it you are asked once more." if not downloads.safe(f["name"]) else "It is data, nothing in it runs by itself.") if x)
+    about = [("browser.download", whole, f"downloads from {whole}")]
+    return {"summary": f"Wants to: download {f['name'][:120]} from {host}", "detail": detail, "reason": why[:400], "wait": access.opt("answers.wait"), "deeds": ["download"], "about": about, "hold": lambda: access.hold("browser", args, f"download {f['name'][:120]} from {host}", detail, about),
+            **browser_yes.spare({"kind": "deed", "host": page, "deeds": ["download"], "button": f["name"]}, access.chat_id, access.base)}
 
 
 def _gate(access, args: dict) -> dict | None:
@@ -73,6 +97,8 @@ def _gate(access, args: dict) -> dict | None:
         tab = browse.tab_of(access)
         if op == "click":
             page_sight.place(tab, args)                # by sight: x and y become a number, then everything as usual
+        if op == "download":
+            return _download(access, tab, args, about)
         n = browse.number(args)
         tab.passed, tab.within, tab.small = None, False, False
         host, d = browse.here(access, tab), tab.describe(n)
@@ -109,7 +135,7 @@ def _gate(access, args: dict) -> dict | None:
                 detail.append(f"You are asked because {limit}.")
             if r:
                 detail += [f"{name}: {value}" for name, value in d["fields"] if value and value != "not ticked"] + ["Around it on the page: " + d["around"][:400]]
-            if d.get("login") and d["kind"] in ("button", "link") and (out or not site_rules.may_sign_in(access.base, access.chat_id, host)):
+            if d.get("login") and d["kind"] in ("button", "link") and (out or not site_own.signs(access, host)):
                 deeds.append("login")
                 login, words = True, {"kind": "login", "host": site_rules.asked(access, host)}
                 why.append(f"sign in on {host} with the login that stands in the form (your browser put it there; the model does not see the password)")
@@ -127,7 +153,7 @@ def _gate(access, args: dict) -> dict | None:
                 raise NotRun("This page is not encrypted (http), so no password is put into it. Is there one with https, open that.")
             if op == "password":
                 row = logins.find(access.base, host, str(args.get("text") or ""), site=True)
-                if not site_rules.may_sign_in(access.base, access.chat_id, host):
+                if not site_own.signs(access, host):
                     login, words = True, {"kind": "login", "host": site_rules.asked(access, host)}
                     why.append(f"put the password the app keeps for {row['name']}{' (' + row['user'] + ')' if row.get('user') else ''} into the form on {host}. The model does not see it")
                     about.append(("login", site_rules.asked(access, host), f"sign in on {site_rules.asked(access, host)}"))

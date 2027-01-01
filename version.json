@@ -1,15 +1,27 @@
 {
- "version": "0.59.0",
+ "version": "0.60.0",
  "news": [
-  "Permissions are switches now: on = it does it, off = it has to ask you. Programs and websites too.",
-  "When it asks: Once, In this project, Always, No, or Later. You can write something with it.",
-  "Always counts only for exactly what was asked about, and stays whatever the switch says.",
-  "It is told first that you would rather not, so it only asks when it matters, and you see its reason.",
-  "A yes counts hours later too: it is done then, and the chat goes on.",
-  "Questions of timed jobs wait under Waiting for you.",
-  "Once on a website counts for that chat, no longer for good."
+  "What you asked for stands in the chat itself. A file comes only when you want one or it is very long; if the answer is only \"I made a file\", the file is shown in the chat.",
+  "Files and websites in the chat are links, also in the tool steps.",
+  "Downloads: a file is held until your yes, and the question says what it is, where it is from and why.",
+  "New list of downloads under Computer use, Browser, with the whole story of each file.",
+  "Programs from the internet only run after your yes. New switch: Permissions, \"Run downloaded files\".",
+  "Signing in where a login is there already no longer asks. Each website can have its own answer.",
+  "The browser extension needs one more right: if downloads are not held, press its round arrow in your browser once."
  ],
  "past": [
+  {
+   "version": "0.59.0",
+   "news": [
+    "Permissions are switches now: on = it does it, off = it has to ask you. Programs and websites too.",
+    "When it asks: Once, In this project, Always, No, or Later. You can write something with it.",
+    "Always counts only for exactly what was asked about, and stays whatever the switch says.",
+    "It is told first that you would rather not, so it only asks when it matters, and you see its reason.",
+    "A yes counts hours later too: it is done then, and the chat goes on.",
+    "Questions of timed jobs wait under Waiting for you.",
+    "Once on a website counts for that chat, no longer for good."
+   ]
+  },
   {
    "version": "0.58.0",
    "news": [
@@ -383,12 +395,6 @@
    "version": "0.31.2",
    "news": [
     "\"You decide\" counts for the whole job: your model no longer asks again at every step where you could choose."
-   ]
-  },
-  {
-   "version": "0.31.1",
-   "news": [
-    "A yes to a website counts for all of it: ebay.com with signin.ebay.com and the rest. Switch: Computer use, Browser, \"A yes counts for the whole website\"."
    ]
   }
  ]

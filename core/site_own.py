@@ -12,6 +12,7 @@ from .store import JsonStore
 
 KINDS = ("pay", "post", "account", "close", "terms", "delete", "confirm", "unknown")
 ANSWERS = {**{k: ("never", "ask", "words", "yes") for k in KINDS}, "cookies": ("reject", "yes")}
+ANSWERS["login"] = ANSWERS["download"] = ("never", "ask", "words", "yes")
 ANSWERS["private"] = ("no", "said", "yes")
 ANSWERS["forget"] = ("no", "new", "all")              # core/site_forget.py
 ANSWERS["clip"] = ("never", "ask", "yes")            # what is on his clipboard, into this website
@@ -66,6 +67,12 @@ def opt(base, host: str, usual):
     over = getattr(usual, "over", None) or {}         # for this one step, because he asked for it himself (core/once.py)
     mine, kind = of(base, host), site_groups.opt(base, host, usual)      # first this website, then its kind, then all
     return lambda id_: over[id_] if id_ in over else mine[id_[8:]] if id_.startswith("browser.") and id_ not in options_fixed.FIXED and id_[8:] in mine and mine[id_[8:]] in ANSWERS.get(id_[8:], ()) else kind(id_)
+
+
+def signs(access, host: str) -> bool:
+    """May it sign in there without a question? His word about this website first, then what he allowed before, then the switch for all."""
+    mine = of(access.base, host).get("login")
+    return mine == "yes" if mine else site_rules.may_sign_in(access.base, access.chat_id, host) or opt(access.base, host, access.opt)("browser.login") == "yes"
 
 
 def change(base, name: str, put: dict) -> None:

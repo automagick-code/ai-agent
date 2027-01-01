@@ -1,7 +1,7 @@
 <!--
 page: Permissions
 opens: Permissions
-files: core/policy.py, core/act_rules.py, core/send_rules.py, core/danger.py, core/kinds.py, core/places.py, core/permissions.py, core/guard.py, core/guard_limits.py, core/once.py, core/held.py, core/asking.py, core/grants.py, static/js/askbox.js, core/important.py, static/js/perms.js
+files: core/policy.py, core/downloads.py, core/act_rules.py, core/send_rules.py, core/danger.py, core/kinds.py, core/places.py, core/permissions.py, core/guard.py, core/guard_limits.py, core/once.py, core/held.py, core/asking.py, core/grants.py, static/js/askbox.js, core/important.py, static/js/perms.js
 -->
 # Permissions
 
@@ -27,6 +27,9 @@ It does not ask about every little thing. First it is told that you would rather
 Click **Say something with it** to write to the model: "take another program", "explain it better". "Send only this" does not run it, the model does it your way. Write "never ask about this" and press No, and it never asks about it again.
 
 **No answer in time?** The job goes on without that step. Your yes still counts hours later: it is done then, and the chat goes on.
+
+## Downloaded files
+Symphony writes down what came from outside: the website, the page, when, what for, and who signed it. **Run downloaded files** is off at first. The question shows all of this, so that you can judge it. "Always" counts for exactly this file; when it changes, you are asked again.
 
 ## How it decides
 **What the command does.** Symphony reads the command and the script it starts, and looks whether something in it deletes, sends, installs and so on. Each of these has a row. Click its name for its parts, and for lines of your own.

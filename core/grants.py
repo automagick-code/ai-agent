@@ -45,8 +45,10 @@ def keep(base, about: list, project=None, answer: str = "yes") -> list[str]:
         if project is None and answer == "yes" and sw == "mode.input" and key:
             program_rules.put(base, key, "allow")
         elif project is None and answer == "yes" and sw in ("browser.sites", "login"):
+            if sw == "login" and "login" in site_own.load(base).get(key, {}):
+                site_own.change(base, key, {"login": ""})
             site_rules.rule(base, key, "login" if sw == "login" or site_rules.rules(base).get(key) == "login" else "use")
-        elif project is None and answer == "yes" and sw.startswith("browser.") and sw[8:] in site_own.KINDS:
+        elif project is None and answer == "yes" and sw.startswith("browser.") and sw[8:] in site_own.ANSWERS:
             site_own.change(base, key, {sw[8:]: "yes"})
         else:
             new.append({"sw": sw, "key": key_of(key), "label": str(label or key)[:200], "answer": answer, "project": project, "at": time.time()})

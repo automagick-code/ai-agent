@@ -1,21 +1,25 @@
 // A small, safe Markdown reader for model cards: builds elements, never injects HTML.
 import { h } from "./api.js";
+import { file, isFile, linked } from "./file_links.js";
 
+let inChat = false;
 function inline(text) {
   const out = [];
   const pattern = /\[([^\]]*)\]\((https?:\/\/[^)\s]+)[^)]*\)|\*\*([^*]+)\*\*|`([^`]+)`|(https?:\/\/[^\s<>|)\]"'`*]*[^\s<>|)\]"'`*.,;:!?])/g;
   let at = 0, m;
   while ((m = pattern.exec(text))) {
-    out.push(text.slice(at, m.index));
+    out.push(...plain(text.slice(at, m.index)));
     if (m[2]) out.push(h("a", { href: m[2], target: "_blank", rel: "noopener" }, m[1] || m[2]));
     else if (m[3]) out.push(h("b", {}, m[3]));
     else if (m[5] || /^https?:\/\/\S+$/.test(m[4])) out.push(address(m[5] || m[4]));
-    else out.push(h("code", {}, m[4]));
+    else out.push(h("code", {}, inChat && isFile(m[4]) ? file(m[4]) : m[4]));
     at = pattern.lastIndex;
   }
-  out.push(text.slice(at));
+  out.push(...plain(text.slice(at)));
   return out.filter((x) => x !== "");
 }
+
+const plain = (text) => (inChat ? linked(text) : [text]);
 
 /** A bare address: it opens in his browser, and stands there without its long tail (his word 12-29 00:18: "they're not hyperlinks"). */
 const address = (url) => h("a", { href: url, target: "_blank", rel: "noopener", title: url }, url.length > 90 ? `${url.replace(/^https?:\/\//, "").slice(0, 80)}\u2026` : url);
@@ -26,6 +30,7 @@ const cells = (line) => line.trim().replace(/^\||\|$/g, "").split("|").map((c) =
 export function render(source, { chat = false } = {}) {
   const text = chat ? source.replace(/\r/g, "") : source.replace(/^---[\s\S]*?\n---\n/, "").replace(/\r/g, "")
     .replace(/<!--[\s\S]*?-->/g, "").replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[\s*\]\([^)]*\)/g, "");
+  inChat = chat;
   const lines = text.split("\n");
   const out = [];
   let list = null;

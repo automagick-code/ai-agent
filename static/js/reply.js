@@ -9,6 +9,7 @@ import * as choices from "./choices.js";
 import * as pictures from "./pictures.js";
 import { offerRow } from "./pytest_offer.js";
 import { wayRow } from "./way_offer.js";
+import { linked } from "./file_links.js";
 import { atFirst, live } from "./live_open.js";
 import { render } from "./md.js";
 
@@ -79,18 +80,25 @@ function view(p, running = false) {
     return { el, update };
   }
   const el = h("details", { class: "tool-use" + (p.ok ? "" : " failed") + (p.look ? " look" : "") },
-    h("summary", {}, `${p.ok ? "🔧" : "⚠"} ${p.say ? p.say.replace(/^./, (c) => c.toUpperCase()) : `${called(p.name)}${p.detail ? `: ${p.detail}` : ""}`}${p.ok ? "" : " (did not work)"}`, clock(p.time), p.look ? h("button", { type: "button", class: "look-mark", title: "What it did, put back, or: this is fine", onclick: (e) => { e.preventDefault(); dispatchEvent(new CustomEvent("agent-open", { detail: p.look })); } }, p.why) : ""), ...answer(p));
+    h("summary", {}, `${p.ok ? "🔧" : "⚠"} `, ...linked(p.say ? p.say.replace(/^./, (c) => c.toUpperCase()) : `${called(p.name)}${p.detail ? `: ${p.detail}` : ""}`), p.ok ? "" : " (did not work)", page(p), clock(p.time), p.look ? h("button", { type: "button", class: "look-mark", title: "What it did, put back, or: this is fine", onclick: (e) => { e.preventDefault(); dispatchEvent(new CustomEvent("agent-open", { detail: p.look })); } }, p.why) : ""), ...answer(p));
   const now = running ? live(el, "tool") : null;
   return { el: p.offer ? h("div", {}, el, offerRow(p.offer)) : el, update: () => {}, close: () => now?.shut() };
+}
+
+/** The web page a step was on, when its line does not say it already: a click opens it. */
+function page(p) {
+  if (!["web_fetch", "browser"].includes(p.name)) return "";
+  const url = (/Page ['"][^\n]*['"] at (https?:\S+)/.exec(p.result || "") || /^(https?:\S+)/.exec(p.detail || "") || [])[1];
+  return !url || (!p.say && (p.detail || "").includes(url)) ? "" : h("a", { class: "step-page", href: url, target: "_blank", rel: "noreferrer", title: url }, "open the page");
 }
 
 /** What a step gave back. Of a web page only what counts for him; the text the model read is one more click away (his word 12-28 21:49: "completely unreadable"). */
 function answer(p) {
   const text = String(p.result || ""), at = text.search(/<<<[0-9a-f]{6}/);
-  if (p.name !== "browser" || at < 0) return [h("div", { class: "think-text" }, text)];
+  if (p.name !== "browser" || at < 0) return [h("div", { class: "think-text" }, ...linked(text))];
   const page = /Page '([^\n]*)' at (https?:\S+)/.exec(text) || /Page "([^\n]*)" at (https?:\S+)/.exec(text), first = text.slice(0, page ? page.index : at).trim();
-  return [h("div", { class: "think-text" }, first && first !== "Pressed." ? h("div", {}, first) : "", page ? h("div", {}, h("b", {}, page[1]), h("br"), h("a", { href: page[2], target: "_blank", rel: "noreferrer" }, page[2].replace(/^https?:\/\//, "").slice(0, 90))) : ""),
-    h("details", { class: "seen-page" }, h("summary", {}, "What the model got to read"), h("div", { class: "think-text" }, text.slice(at + 9).trim()))];
+  return [h("div", { class: "think-text" }, first && first !== "Pressed." ? h("div", {}, ...linked(first)) : "", page ? h("div", {}, h("b", {}, page[1]), h("br"), h("a", { href: page[2], target: "_blank", rel: "noreferrer" }, page[2].replace(/^https?:\/\//, "").slice(0, 90))) : ""),
+    h("details", { class: "seen-page" }, h("summary", {}, "What the model got to read"), h("div", { class: "think-text" }, ...linked(text.slice(at + 9).trim())))];
 }
 
 // Only the new end is added: a selection in the earlier text stays.

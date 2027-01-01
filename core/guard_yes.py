@@ -8,7 +8,7 @@ from .guard_words import NOT, clean, sentences
 
 TAIL = 1200                                           # of what the model wrote before his answer
 KINDS = {"site": "work on a website (fill in forms, press buttons there)", "login": "use one saved login", "tool": "make a tool of its own",
-         "web_pay": "this may cost money", "web_account": "this makes an account", "web_close": "this closes an account", "web_terms": "this accepts terms", "web_post": "this sends or posts something", "web_delete": "this deletes or cancels something", "web_confirm": "this confirms something", "web_unknown": "this presses a button that can not be read"}      # what others may ask with guard.clearly_allowed
+         "web_pay": "this may cost money", "web_account": "this makes an account", "web_close": "this closes an account", "web_terms": "this accepts terms", "web_post": "this sends or posts something", "web_delete": "this deletes or cancels something", "web_confirm": "this confirms something", "web_download": "this downloads a file", "web_unknown": "this presses a button that can not be read"}      # what others may ask with guard.clearly_allowed
 _YES = re.compile(r"^\W*(?:(?:ok(?:ay)?|yes|yeah|yep|yup|ya|sure|fine|alright|all right|good|great|perfect|please|go ahead|do it|do that|go for it|please do|sounds good|of course|absolutely|definitely|agreed|allowed|approved"
                   r"|(?:that'?s|that is|it'?s) (?:fine|ok(?:ay)?|good|alright)|you (?:can|may)|i allow (?:it|that))\b[\s,.!]*)+", re.I)
 _REST = re.compile(r"^(?:(?:with me|for me|by me|that you do (?:that|it|this)|you do (?:that|it|this)|if you do (?:that|it)|you (?:can|may) do (?:that|it|this)|do (?:that|it|this)|then|now|thanks|thank you|and go|go|this time|this once|for this)\b[\s,.!]*)*$", re.I)
@@ -19,6 +19,7 @@ SPEAKS = {"login": re.compile(r"\b(?:log(?:ged|ging)? ?in(?:to)?|log ?on|sign(?:
           "web_pay": re.compile(r"\b(?:pay|buy|order|purchase|book|reserve|subscribe|donate|bid|rent|renew|check ?out)\b", re.I), "web_close": re.compile(r"\b(?:close|delete|cancel|remove|deactivate|get rid of)\b", re.I), "web_account": re.compile(r"\b(?:accounts?|sign(?:ing)? ?(?:me )?up|register|join|profile|membership)\b", re.I),
           "web_delete": re.compile(r"\b(?:delete|remove|cancel|unsubscribe|erase|close|clear|empty|get rid of)\b", re.I), "web_post": re.compile(r"\b(?:send|post|publish|submit|reply|answer|comment|upload|share|message|write|apply|fill|contact|e-?mail|tweet|vote|follow|invite|list|put|register|sign|order|book|buy)\b", re.I),
           **dict.fromkeys(("web_terms", "web_confirm", "web_unknown"), re.compile(r"\b(?:pay|buy|order|purchase|book|reserve|subscribe|donate|bid|rent|renew|send|post|publish|submit|reply|answer|comment|upload|share|message|write|apply|fill|contact|e-?mail|tweet|vote|follow|invite|register|sign|join|create|make|open|close|delete|remove|cancel|unsubscribe|accept|agree|confirm|approve|allow|connect|change|switch|update|save|set)\b", re.I)),
+          "web_download": re.compile(r"\b(?:download|get|fetch|save|grab)\b", re.I),
           "site": re.compile(r"\b(?:go to|open|use|visit|fill|enter|submit|register|sign|log ?in|post|book|click|type|do|work|search|download|check|get)\b", re.I)}
 MAKES = re.compile(r"\b(?:make|create|build|write|save|add|keep|turn)\b", re.I)
 

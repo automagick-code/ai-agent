@@ -55,7 +55,7 @@ class Guard:
             raise NotRun(no)
         if d["kind"] == "file box":
             raise NotRun("Files are not sent this way. The user does that by hand.")
-        if d.get("login") and d["kind"] in ("button", "link") and not site_rules.may_sign_in(self.access.base, self.access.chat_id, self.host):
+        if d.get("login") and d["kind"] in ("button", "link") and not site_own.signs(self.access, self.host):
             raise NotRun(ASK.format("Signing in needs his yes."))
         site_check.press(self.access, d)
         if site_check.step(self.access, self.host, "click", d):

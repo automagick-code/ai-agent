@@ -87,6 +87,7 @@ The work itself: nothing here knows about the page.
 - `core/dictate_pin.py` One window keeps his words (his wish, 12-27 19:12):
 - `core/did.py` IN PLAIN WORDS WHAT ONE STEP DID in his browser or with mouse and keyboard, for the log and the chat (his word 12-28 21:49:
 - `core/doubts.py` WORDS THE LISTENER WAS NOT SURE OF (his words, 12-28 21:49:
+- `core/downloads.py` WHAT WAS DOWNLOADED, AND WHAT IS KNOWN ABOUT IT (his words 01-01 14:21 and 14:50:
 - `core/ear.py` Runs in a process of its own (core/ear_model.py starts it) and keeps the small model loaded that tells voices apart:
 - `core/ear_model.py` The small model that tells voices apart (3D-Speaker CAM++, Apache 2.0:
 - `core/engine.py` Which llama.cpp runs THIS model?
@@ -465,6 +466,7 @@ What the page asks: one file for each part, its addresses stand in ROUTES at the
 - `web/api_day.py` Page Jobs, What it did (core/day.py, core/day_say.py).
 - `web/api_diary.py` The diary (core/diary.py):
 - `web/api_ext.py` What the extension in his browser calls (extension/worker.js):
+- `web/api_files.py` FILES AS LINKS IN THE CHAT (his word 01-01 14:18:
 - `web/api_general.py` Pages General and Storage:
 - `web/api_help.py` The manual for the window (core/help_pages.py, static/js/help.js).
 - `web/api_hub.py` Hub API routes:
@@ -552,8 +554,10 @@ The page.
 - `static/js/diary_sites.js` Page Computer use, Browser:
 - `static/js/dictated.js` What he dictated into the message box, until it is sent:
 - `static/js/doubts.js` Words of the message box the listener was not sure of (core/doubts.py):
+- `static/js/downloads.js` Page Computer use, Browser:
 - `static/js/dropdown.js` Custom dropdown — replaces <select>.
 - `static/js/eyes.js` "Another model for looking" on the page "Your browser":
+- `static/js/file_links.js` Everything in the chat that is a file or an address is a link (his word 01-01 14:18).
 - `static/js/flow_pick.js` "Follow this job flow":
 - `static/js/flows.js` Page "Job flows":
 - `static/js/follow.js` Keeps the chat at its end while text comes in, but only as long as you are there.
@@ -674,6 +678,7 @@ The extension for his browser.
 
 - `extension/again.js` THE BROWSER WAS STARTED ANEW, and it brings back the tabs of last time under new numbers.
 - `extension/behind.js` What stands BEHIND a page:
+- `extension/downloads.js` DOWNLOADS that one of the app's own tabs starts (his words 01-01 14:21 and 14:50):
 - `extension/fields.js` What a box of a form asks for:
 - `extension/fill.js` Only on the websites he keeps a password for in the app (page Passwords):
 - `extension/forget.js` Cleaning up after a website (his word 12-29 00:59; core/site_forget.py says where and how long):
@@ -692,6 +697,7 @@ The extension for his browser.
 Tests with the real model.
 
 - `tasks/browser_again.py` The browser is started anew and brings its tabs back:
+- `tasks/browser_download.py` Downloads, tried with a real browser and the real extension (extension/downloads.js).
 - `tasks/browser_real.py` Working in his browser, tried with a real one:
 - `tasks/browser_sight.py` Pages that come in late, frames, the data behind a page and pressing by sight, tried with a real browser and the real extension.
 - `tasks/chat_try.py` The real chat with the real model:

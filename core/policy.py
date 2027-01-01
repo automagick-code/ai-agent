@@ -12,7 +12,7 @@ import difflib
 import re
 from pathlib import Path
 
-from . import act_rules, danger, grants, guard, his_browser, kinds, options, places, send_rules
+from . import act_rules, danger, downloads, grants, guard, his_browser, kinds, options, places, send_rules
 
 PLACE = {p[0]: p[1] for p in options.PLACES}
 ACT = {a[0]: a[1] for a in options.ACTS}
@@ -52,7 +52,7 @@ class Verdict:
                 answer, why = "no", f"{why}. He said that he does not want to be asked about this"
             elif answer != "think":
                 answer = "ask"
-                self.about.append((sw, str(key), (line or why)[:200]))
+                self.about.append((sw, str(key), (why if sw == "do.opened" else line or why)[:200]))
         if options.ORDER[answer] > options.ORDER[self.answer]:
             self.answer, self.why, self.lines = answer, [], []
         if answer == self.answer:
@@ -99,6 +99,8 @@ def command(access, text: str, cwd: Path) -> Verdict:
         if act != "send":
             now, by = act_rules.said(access.base, act, "\n".join([*texts, line]), access.opt(f"do.{act}"))
             verdict.add(now, ACT[act] + (f" ({by})" if by else ""), line, f"do.{act}", line)
+    for r in downloads.named(access.base, "\n".join(texts) if len(texts) > 1 else text, cwd):
+        verdict.add(access.opt("do.opened"), f"Use something that was downloaded: {r['name']}", downloads.story(r), "do.opened", r.get("sha256") or r["path"])
     for answer, why, line in send_rules.said(access.base, texts, acts.get("send", ""), access.opt("do.send")):
         verdict.add(answer, why, line, "do.send", line)
     if "delete" in acts and access.modes["delete"] != "allow":

@@ -18,6 +18,7 @@ class Tab:
 
     def __init__(self, hosts, id_: int | None = None) -> None:
         self.hosts, self.id, self.his = hosts, id_, id_ is not None
+        self.files: list[dict] = []
         self.held, self.said, self.passed, self.wall, self.wants = "", [], None, "", {}
         self._url = self._doc = self.declined = self.what = ""      # what: what the box filled last asks for (name, e-mail ...)
         self.small = False                            # his yes to this step lets it work on a website that is not well known (site_check.py)
@@ -33,6 +34,7 @@ class Tab:
     def _take(self, got: dict) -> dict:
         self.id, self._url, self._doc = got.get("tab", self.id), str(got.get("url") or ""), str(got.get("doc") or "")
         self.held, self.failed, self.declined = str(got.get("held") or ""), bool(got.get("failed")), str(got.get("declined") or "")
+        self.files = [f for f in got.get("files") or [] if isinstance(f, dict)]      # downloads that wait for a yes (extension/downloads.js)
         for kind, text, yes in got.get("said") or []:
             self.said.append(f"The page showed a small window: {str(text)[:300]!r}. " + ("" if kind in ("alert", "beforeunload") else "It was answered with yes, as the user had said." if yes else "It was answered with no. To say yes, press the same button again: then the user is asked."))
         return got

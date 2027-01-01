@@ -6,6 +6,7 @@ import { toHistory } from "./history.js";
 import { message, take } from "./reply.js";
 import { askBox } from "./askbox.js";
 import { follow } from "./follow.js";
+import * as fileLinks from "./file_links.js";
 import * as meter from "./ctxmeter.js";
 import * as plan from "./plan_panel.js";
 import * as project from "./project_pick.js";
@@ -53,6 +54,7 @@ const active = () => chats.find((c) => c.id === activeId);
 export async function init(showView) {
   nav = showView;
   stick = follow($("messages"));
+  fileLinks.start(() => activeId || "");
   plan.speaks(say);
   voice.init({
     box: () => $("input").value, answer: () => active()?.messages.findLast((m) => m.role !== "user" && m.done && m.content)?.content || "", busy: () => Boolean(run()), far: () => plan.far() || run()?.doing || "",
@@ -379,10 +381,10 @@ function changedLine(m) {
     saveChats();
     line.replaceWith(changedLine(m));
   };
-  line.append(`${m.undone ? "Undone" : "Changed"} ${n} file${n === 1 ? "" : "s"}: ${names.slice(0, 4).join(", ")}${n > 4 ? "…" : ""} `,
+  line.append(`${m.undone ? "Undone" : "Files"}${m.undone || !m.done ? `: ${names.slice(0, 4).join(", ")}${n > 4 ? "…" : ""}` : ""} `,
     m.done ? h("button", { type: "button", class: "link", onclick: flip }, m.undone ? "Put back" : "Undo") : "");
   if (m.undoNote) line.append(h("div", { class: "warn" }, m.undoNote));
-  return line;
+  return m.done && !m.undone ? h("div", {}, line, fileLinks.files(m.changed.files, fileLinks.answerInFile(m))) : line;
 }
 
 function askCard(m) {

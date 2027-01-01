@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from core import agent_tools, approvals, bridge, browse, browser_yes, click_rules, ext_lock, guard, hands, his_browser, his_tab, my_details, options, permissions, places, policy, site_rules
+from core import agent_tools, approvals, bridge, browse, browser_yes, click_rules, ext_lock, guard, hands, his_browser, his_tab, my_details, options, permissions, places, policy, site_own, site_rules
 from core.app import App
 from core.policy import NotRun
 from tests.helpers import FAKE_PREFIX
@@ -296,8 +296,8 @@ class Permission(Folder):
         tab.run = lambda op, *a: {"human": "a check for humans", "text": "verify you are human"}
         self.assertIsNone(agent_tools.gate(access, "browser", {"op": "click", "number": 1}))
 
-    def test_signing_in_needs_a_yes_once(self):
-        access = self.access(**{"browser.on": True})
+    def test_signing_in_when_it_is_off_needs_a_yes_once(self):
+        access = self.access(**{"browser.on": True, "browser.login": "ask"})
         self.tab(dict(button("Log in", secrets=1, submits=True, method="post"), key="k", fields=[], login=True))
         go = lambda: agent_tools.gate(access, "browser", {"op": "click", "number": 1})      # noqa: E731
         self.assertIn("sign in on good.test", go()["summary"])
@@ -306,6 +306,15 @@ class Permission(Folder):
         self.assertIsNone(go())
         site_rules.rule(self.base, "good.test", "use")
         self.assertIn("sign in", go()["summary"])
+
+    def test_signing_in_where_a_login_is_there(self):
+        """As it comes: no question. One website can have another answer."""
+        access = self.access(**{"browser.on": True})
+        self.tab(dict(button("Log in", secrets=1, submits=True, method="post"), key="k", fields=[], login=True))
+        go = lambda: agent_tools.gate(access, "browser", {"op": "click", "number": 1})      # noqa: E731
+        self.assertIsNone(go())
+        site_own.change(self.base, "good.test", {"login": "ask"})
+        self.assertIn("sign in on good.test", go()["summary"])
 
     def test_never_and_another_website(self):
         access = self.access(**{"browser.on": True})
@@ -318,7 +327,7 @@ class Permission(Folder):
 
     def test_mouse_and_keyboard_in_the_tab_of_the_job(self):
         """With the extension: only that tab, only what the tool browser may too."""
-        access, desk = self.access(**{"browser.on": True}), Fake()
+        access, desk = self.access(**{"browser.on": True, "browser.login": "ask"}), Fake()
         desk.rows[2]["title"] = "Shop - Brave"
         desk.program = lambda i: r"C:\\B\\brave.exe" if i == 3 else r"C:\Windows\\explorer.exe"
         desk.controls = lambda i: [{"type": "Document", "name": "", "rect": [100, 100, 1100, 800], "on": True}]

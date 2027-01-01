@@ -23,7 +23,7 @@ HEAVY = [
     ("this gives a permission or confirms something", _r(r"confirm|authori[sz]e|allow|grant|approve|connect|link account|bestätigen|erlauben|genehmigen|verbinden|confirmer|autoriser|approuver|confirmar|autorizar|permitir|conferma|autorizza|consenti|bevestig\w*|toestaan")),
 ]
 CLOSES = re.compile(r"\b(?:delete|close|remove|deactivate|disable|cancel|löschen|schließen|deaktivieren|supprimer|fermer|eliminar|borrar|cerrar|elimina|chiudi|excluir|encerrar|verwijderen)\b", re.I)
-KINDS = {"pay": "pay, buy or order something", "account": "make an account", "close": "close an account", "terms": "accept terms", "cookies": "accept cookies", "post": "send or post something", "delete": "delete or cancel something", "unknown": "press a button when the app can not tell what it does", "confirm": "confirm something, or press a button the app can not read"}
+KINDS = {"download": "download a file", "pay": "pay, buy or order something", "account": "make an account", "close": "close an account", "terms": "accept terms", "cookies": "accept cookies", "post": "send or post something", "delete": "delete or cancel something", "unknown": "press a button when the app can not tell what it does", "confirm": "confirm something, or press a button the app can not read"}
 _KIND = [("cost money", "pay"), ("closes an account", "close"), ("an account", "account"), ("accepts cookies", "cookies"), ("accepts terms", "terms"), ("sends or", "post"), ("deletes", "delete"), ("can not read what", "unknown")]
 
 

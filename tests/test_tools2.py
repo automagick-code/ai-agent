@@ -262,7 +262,7 @@ class Advice(unittest.TestCase):
 class Roles(unittest.TestCase):
     def test_only_the_old_built_in_lines_change(self):
         base = Path(tempfile.mkdtemp())
-        old = next(iter(roles.OLD_LINES))
+        old = next(x for x in roles.OLD_LINES if "findstr" in x)
         roles.save(base, "Do it all", f"My own rule.\n{old}\nAnother.")
         text = roles.read(base, "Do it all")
         self.assertNotIn("findstr", text)

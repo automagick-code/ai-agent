@@ -17,6 +17,7 @@ ACTS = [
     ("discard", "Git: throw work away", "reset --hard, clean, restore, force push, deleting a branch.", "think"),
     ("send", "Send out", "git push, upload, post, mail: something leaves this PC. Searching and downloading do not count.", "later"),
     ("download", "Download files", "curl, wget, git clone, Invoke-WebRequest.", "yes"),
+    ("opened", "Run downloaded files", "Programs, scripts, archives and copied git projects that came from the internet. Off: it asks, and shows where the file is from and why it got it. Tables, texts, pictures and PDFs may always be read.", "no"),
     ("packages", "Add or remove code libraries", "With pip (Python), npm (JavaScript) or cargo (Rust).", "ask"),
     ("install", "Install or uninstall programs", "winget, msiexec, setup files.", "no"),
     ("admin", "Admin commands", "Services, users, scheduled tasks, drivers, run as administrator.", "no"),
@@ -92,6 +93,8 @@ GROUPS = [
         *(_c("browser." + id_, label, help_, usual, ("ask", "Ask"), ("words", "Smart"), ("yes", "Allow"), ("never", "Never")) for id_, label, help_, usual in (
             ("pay", "Buy", "Paying, buying, ordering. Ask: a box each time. Smart: no box when you clearly said so in the chat (needs Smart permissions on the page Permissions). Allow: it just does it.", "ask"),
             ("post", "Send or post", "Something of yours leaves for other people: a message, a comment, a form, a file. Searching, filtering and sorting do not count. The app goes by the words on the button, and by what was typed before.", "words"),
+            ("login", "Sign in", "On websites where a login is there already: one your browser filled in, or a password kept in this app. Where there is none, nothing happens. Off: it asks you first. Each website can have its own answer.", "yes"),
+            ("download", "Download files", "A file a website wants to give it. Off: it asks you, and says what it is, where it comes from and why it wants it. It goes into the folder Downloads of the project, and running it is another switch: Security, Permissions, \"Run downloaded files\".", "ask"),
             ("account", "Create account", "Sign up, Register, Join. The app makes up the password and keeps it (page Passwords).", "words"),
             ("close", "Close account", "Deleting, closing or deactivating an account.", "ask"),
             ("terms", "Accept terms", "\"I agree\", also when it stands beside the button. Cookie banners have a row of their own.", "words"),

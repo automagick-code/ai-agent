@@ -7,10 +7,10 @@ import re
 import secrets
 import time
 
-from . import agent_web, behind, bridge, browser_yes, click_rules, did as did_, his_tab, job_pages, keep_way, logins, manner, my_details, page_sight, save_bubble, site_parts, site_check, site_forget, site_own, site_rules, site_visits, timers, ways, quiet
+from . import downloads, agent_web, behind, bridge, browser_yes, click_rules, did as did_, his_tab, job_pages, keep_way, logins, manner, my_details, page_sight, save_bubble, site_parts, site_check, site_forget, site_own, site_rules, site_visits, timers, ways, quiet
 from .policy import NotRun
 
-OPS = ("open", "here", "read", "look", "scroll", "behind", "parts", "name", "teach", "keep", "click", "fill", "details", "password", "new_password", "back", "close")
+OPS = ("open", "here", "read", "look", "scroll", "behind", "parts", "name", "teach", "keep", "click", "fill", "details", "password", "new_password", "download", "back", "close")
 AWAY = 3600                                           # seconds without mouse and keyboard: then nobody looks at a tab, also when it is in front
 PART = 9000                                           # characters of a page in one answer
 OWN = "a page of this job"                            # stands for the website's name
@@ -230,6 +230,8 @@ def _run(access, args: dict) -> str:
     tab = tab_of(access)
     if op == "read":
         return _page(access, tab, args.get("part"))
+    if op == "download":
+        return _download(access, tab, args)
     if op == "back":
         tab.back()
         return _page(access, tab)
@@ -387,6 +389,31 @@ def _save_there() -> bool:
         return False
 
 
+def _big(f: dict) -> str:
+    return f" ({downloads.size(f['size'])})" if f.get("size") else ""
+
+
+def _download(access, tab, args: dict) -> str:
+    """After his yes: the browser keeps the file, and it goes into the folder Downloads of the project, with all that is known about it (core/downloads.py)."""
+    passed, tab.passed = tab.passed, None
+    if not passed or passed[0] != "download":
+        raise NotRun("This was not looked at first. Send it again.")
+    f = next((x for x in tab.files if x["id"] == passed[2]), None)
+    if not f:
+        raise ValueError("That download does not wait any more. Press its link once more.")
+    got = bridge.call("download", 130, id=f["id"])
+    tab.files = [x for x in tab.files if x is not f]
+    if got.get("state") == "asks":
+        return f"The browser itself asks the user whether he wants to keep {f['name']} (it thinks that it may be dangerous). He has to answer that in the browser's list of downloads. Tell him; go on with the rest."
+    if got.get("state") != "complete":
+        return f"The download of {f['name']} did not end well: {got.get('error') or got.get('state')}. " + ("It is large and goes on in the browser; the file will lie in the user's own folder for downloads, in Symphony." if got.get("state") == "slow" else "Nothing was kept.")
+    words = getattr(access, "his_words", None)
+    row = downloads.take(access.base, access.place_now or access.roots[0], got, f, why=str(args.get("text") or ""), chat=access.chat_id, project=access.project_now, job=str((words() if callable(words) else words or [""])[-1] if words else ""))
+    _noted(access, site_rules.host(tab.url()), f"downloaded {row['name']}", url=f.get("url") or tab.url())
+    return (f"WORKED. It lies here: {row['path']}\n{downloads.story(row)}\n" + ("It is data: you may read it." if downloads.safe(row["path"]) else
+            "Running, opening or unpacking it needs the user's yes (Run downloaded files). Say in the chat what it is for before you ask."))
+
+
 def _page(access, tab, part=None) -> str:
     out = []
     if tab.held and (no := site_check.address(access.base, tab.held)):
@@ -396,6 +423,8 @@ def _page(access, tab, part=None) -> str:
         return "\n".join([*out, *tab.said])
     out += tab.said
     tab.said = []
+    for f in tab.files:
+        out.append(f"A DOWNLOAD WAITS: {f['name']}{_big(f)} from {str(f.get('url'))[:300]}. Nothing was kept yet. Is it what the job needs: op download, with text: why you need it, in one plain sentence for the user. Else leave it, it goes by itself.")
     if tab.failed or not tab.url().startswith("http"):
         return "\n".join([*out, "The page could not be opened."])
     try:

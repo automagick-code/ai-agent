@@ -389,3 +389,6 @@ Usual now (`job_form.shows`: made); any chat can be chosen at the job (`in_chat`
 ## What is known about a project stands with it (0.58.0, his word 01-01 13:47)
 `core/know.py`, `static/js/project_know.js`, page Jobs, Projects: notes (told in every chat of it) and lessons (told when a job fits) in one list; they go when the project is deleted (`project_drop`). Old notes that name a project or its files move to it once (`notes.sorted`). Roles shows only notes for every project, Tools only lessons for every project.
 Gone as settings, always on: logins.save, logins.fill. The page Permissions stands in the group Security.
+
+## The answer stands in the chat (0.60.0, his word 01-01 14:18)
+`core/roles.py ANSWER` and the research steps (`stack_kinds.py`) say it to the model: what he asked for stands in the chat, a file only when he wants one or it is too long. When an answer is only "I made a file", the page shows the file itself (`file_links.answerInFile`). Files and addresses are links in answers, tool steps and results (`static/js/file_links.js`, `web/api_files.py`: opens with its program; what can run only shows its folder).

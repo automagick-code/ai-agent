@@ -7,6 +7,7 @@ importScripts("mine.js");                                                  // co
 importScripts("behind.js");                                                // the data a page loads
 importScripts("lesson.js");                                                // learning mode: he shows what is what
 importScripts("again.js");                                                 // its own tabs, after the browser was started anew
+importScripts("downloads.js");                                             // files its own tabs download
 importScripts("sight.js");                                                 // a picture with numbers, and frames
 
 const tabs = new Map();                                                    // tab -> { hosts, held, said, declined, yes }
@@ -45,6 +46,7 @@ async function loop() {
       forgets = job.forget === true;
       sweep().catch(() => {});
       noted();
+      dropOld().catch(() => {});
       mineOn(job.mine === true).catch(() => {});
       keys(job.logins || []);
       if (job.id) work(job);
@@ -148,7 +150,7 @@ async function run(tab, op, args = []) {
 async function state(tab) {
   await Promise.race([known(tab).asks, wait(4000)]);
   const t = await chrome.tabs.get(tab), f = await chrome.webNavigation.getFrame({ tabId: tab, frameId: 0 }).catch(() => null), k = known(tab);
-  const out = { tab, url: f?.url || t.url || "", doc: f?.documentId || "", failed: Boolean(f?.errorOccurred), held: k.held || "", said: k.said || [], declined: k.declined || "" };
+  const out = { tab, url: f?.url || t.url || "", doc: f?.documentId || "", failed: Boolean(f?.errorOccurred), held: k.held || "", said: k.said || [], declined: k.declined || "", files: waitingFor(tab) };
   k.held = ""; k.said = []; k.declined = "";
   return out;
 }
@@ -309,6 +311,8 @@ const DO = {
     return done;
   },
   async leave({ tab }) { if (!known(tab).his) await leave(tab); return true; },
+  async download(args) { return bring(args); },
+  async arrived(args) { return arrived(args); },
   async back({ tab }) { try { await chrome.tabs.goBack(tab); } catch { throw new Error("first"); } await settle(tab); return state(tab); },
   async show({ tab }) { const t = await chrome.tabs.update(tab, { active: true }); await chrome.windows.update(t.windowId, { drawAttention: true }); return true; },
   async tidy({ keep, most, away }) {                                             // the app's own tabs that no work needs now; one he is looking at stays. most: never more than so many, the ones websites opened go first, the oldest before the others

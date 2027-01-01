@@ -1,7 +1,7 @@
 <!--
 page: Browser
 opens: Browser
-files: static/js/tools_browser.js, static/js/browser_setup.js, static/js/site_parts.js, core/browse.py, core/tab_keeper.py, core/site_rules.py, core/site_own.py, core/page_sight.py, extension/worker.js
+files: static/js/tools_browser.js, static/js/browser_setup.js, static/js/site_parts.js, core/browse.py, core/tab_keeper.py, core/site_rules.py, core/site_own.py, core/page_sight.py, core/downloads.py, static/js/downloads.js, extension/worker.js, extension/downloads.js
 -->
 # Browser
 
@@ -28,10 +28,19 @@ Symphony notices by itself when the extension is there. The browser warns that i
 ## What it may do on a website
 First counts what you set for that website, then its kind, then "All websites".
 - **All websites:** what it may do by itself: buy, send or post, create an account, delete or cancel, and so on. A yes for ebay.com also counts for signin.ebay.com.
+- **Sign in:** on at first. It counts only where a login is there already: one your browser filled in, or a password kept in Symphony. Each website can have its own answer.
 - **Kinds of websites:** where you have a login, the biggest ones, less known ones. They count once the lists of websites are fetched, further down on the page.
 - **Your list of websites:** each one you set or the model went to. "Never" keeps it away from there.
 
 **Parts of a website** stand below it, such as search.ebay.com below ebay.com. A part follows its website in everything until you set something for it. One comes by itself only when the usual way failed there and another way worked.
+
+## Downloads
+When the model presses a link and a file comes, the file is held first. Nothing lies on your PC yet. **Download files** is off at first, so you are asked, and you see what it is, how big, where it comes from, on which page, and what the model wants with it.
+
+- It goes into the folder "Downloads" of the project. Symphony looks at it: who signed it, and what Windows Defender says.
+- The model may read a list or a text from there. To run a program from there it asks you, and the question shows the whole story of the file. That switch is under Permissions, "Run downloaded files".
+- **Downloads** on this page lists every file: from where, when, why, and what was done with it. What commands fetch is listed too.
+- Your own downloads are left alone.
 
 ## What stays in your browser
 - **Cookie banners:** Necessary rejects what is optional. All accepts everything.
@@ -41,6 +50,7 @@ First counts what you set for that website, then its kind, then "All websites".
 When a job went well on a website, a line under the answer asks whether to keep the way. The model then goes by it the next time. It stands at the website as "How it is done here", where you can change or remove it.
 
 ## When something is odd
+- **Downloads are not held:** the extension needs one more right since version 2.8. Press the round arrow at the extension in your browser once, and allow it.
 - **It says the browser is not connected:** is your browser open, and is the extension switched on there?
 - **A tab stayed open:** it goes within half an hour. A tab you are looking at always stays.
 - **It can not read a page:** open Jobs, Activity. The line of that website says why.

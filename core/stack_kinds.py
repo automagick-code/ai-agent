@@ -16,7 +16,7 @@ HOW = """This is research. How it is done here:
 4. Pages that say different things: write down both, and which is newer.
 5. Halfway look at your questions again and search for those that are still open.
 6. At the end read the notes file and write the report ({report}): the answer first, then why, what you left out and why, what is not certain, and all addresses. Every number and every name in it must stand in your notes.
-7. In the chat: the answer in a few plain sentences, and where the report is."""
+7. In the chat: the answer itself, whole: the ranking, the table, the recommendation with its reasons, each thing with its link, up to about 60 lines. The report is only for reading on, so name it in one line at the end."""
 
 
 def is_research(what: str) -> bool:

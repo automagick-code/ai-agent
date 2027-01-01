@@ -47,6 +47,7 @@ class Access:
         self.warned: set = set()             # what the model was told to think twice about in this reply
         self._made = None
         self.allowed: set = set()            # (switch, exact thing) he said yes to for the step that runs now
+        self.place_now = None                # its folder
         self.project_now = None              # the number of the project this chat belongs to (core/runner.py)
         self.asked_for: set = set()          # programs on his list as "ask" that he was asked about in this reply
         self.hands = False                   # he has said yes to mouse and keyboard: that counts for this whole reply

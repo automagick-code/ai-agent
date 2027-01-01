@@ -1,7 +1,7 @@
 <!--
 page: The chat
 opens: chat
-files: static/js/chat.js, static/js/askbox.js, static/js/chat_names.js, static/js/live_open.js, static/js/pictures.js, core/chat_name.py, core/steer.py, core/turns.py, core/context_budget.py, core/old_chats.py, core/approvals.py
+files: static/js/chat.js, static/js/askbox.js, static/js/chat_names.js, static/js/live_open.js, static/js/pictures.js, static/js/file_links.js, web/api_files.py, core/chat_name.py, core/steer.py, core/turns.py, core/context_budget.py, core/old_chats.py, core/approvals.py
 -->
 # The chat
 
@@ -27,6 +27,12 @@ Before it answers, the model thinks. You can read along: the thinking stays open
 - **"Stop"** as the first word of a message stops the work, and so does the stop button.
 - **Several chats:** there is one model, so one chat works and the others wait in line. While a chat waits for your answer, the next one has the model.
 - **A chat goes on working** while you look at another one or at the settings. Closing Symphony's window ends the work, unless the icon by the clock is switched on (General).
+
+## The answer
+What you asked for stands in the chat itself. A file comes only when you ask for one, or when it is too long to read here. If the model answers only with "I made a file", Symphony shows the file in the chat.
+
+- **Files and websites are links,** also in the steps. Click a file to open it. For one that can run, its folder opens.
+- **Show here** under an answer puts the file into the chat.
 
 ## When it asks you
 Some steps need your yes. A box comes up in the chat, with what it wants to do:

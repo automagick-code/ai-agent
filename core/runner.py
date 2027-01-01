@@ -1,11 +1,12 @@
 """Runs the agent's tool calls for one reply: what the cards say, permissions, copies for Undo, a clear answer, and how often each tool works."""
 from __future__ import annotations
 
+import contextlib
 import re
 import time
 from pathlib import Path
 
-from . import act_rules, activity, agent_tools, asked, asking, box, browse, cards, danger, errors, grants, guard, hands, held_words, his_facts, important, ladder, lessons, mcp, notes, once, policy, recipes, settings_tool, shell, textfile, timers, tool_door, tool_twins, toolbox, undo, watch, ways
+from . import act_rules, activity, agent_tools, asked, asking, box, browse, cards, danger, downloads, errors, grants, guard, hands, held_words, his_facts, important, ladder, lessons, mcp, notes, once, policy, recipes, settings_tool, shell, textfile, timers, tool_door, tool_twins, toolbox, undo, watch, ways
 from .policy import NotRun
 from .reach import may as reach_may, tool as phone_tool
 from .video import tool as video
@@ -82,7 +83,7 @@ class Runner:
     def gate(self, name: str, args: dict):
         """The usual rules, and what counts on top while he writes from his phone."""
         once.begin(self.access)
-        self.access.project_now, self.access.allowed = self.project(), set()
+        self.access.project_now, self.access.place_now, self.access.allowed = self.project(), self.folder(), set()
         try:
             question = self._gate(name, args)
         except NotRun as no:                          # on Never: did he ask for exactly this himself?
@@ -267,6 +268,12 @@ class Runner:
                 self.log.files(more=True)
         if lists.get("gone"):
             important.forget()
+        got = []
+        if not failed:
+            with contextlib.suppress(OSError, ValueError):      # what came from the internet is no file of the model's own (core/downloads.py)
+                got = downloads.after_command(self.base, command, cwd, lists.get("made", []), why=str(given.get("why") or ""), chat=self.access.chat_id, project=self.project(), job=str((self.said() or [""])[-1]))
+                self.access.made(gone=got)
+                downloads.ran(self.base, [r["id"] for r in downloads.named(self.base, command, cwd)], command)
         if files:
             files += _untrue([*lists.get("made", []), *lists.get("changed", [])])
             if any(his_facts.named(self.said(), p) for p in lists.get("made", [])):
@@ -278,6 +285,8 @@ class Runner:
             for path in [*lists.get("made", []), *lists.get("changed", [])][:200]:
                 self.checker.by_command(Path(path))
         parts = [text]
+        if got:
+            parts.append(f"[Downloaded: {', '.join(p.name for p in got[:5])}. Running or unpacking what came from the internet needs the user's yes.]")
         if files:
             parts.append(f"[{files}]")
         if used:

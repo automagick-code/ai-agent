@@ -204,3 +204,5 @@
 .proj-know form input { flex: 1; } .proj-know { border-top: 1px solid var(--line); margin-top: 8px; }
 .ask-words > summary { cursor: pointer; color: var(--muted); padding: 4px 0; } .ask-words .ask-note { width: 100%; margin: 4px 0; }
 .page input.switch { flex: none; width: 36px; align-self: center; }
+.file-link { text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; cursor: pointer; } .step-page { margin-left: 8px; }
+.made-files { margin: 4px 0 8px; } .file-text { max-height: 70vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 6px 0; } .made-files .run-table { max-height: 70vh; overflow: auto; }

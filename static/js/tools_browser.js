@@ -6,6 +6,7 @@ import { siteLists } from "./site_lists.js";
 import { gray, steps } from "./browser_setup.js";
 import { partsOf } from "./site_parts.js";
 import { load as loadAll, head, st as set, rows, info, isOn, mayBe, toggle } from "./opts.js";
+import { downloads } from "./downloads.js";
 import { week, visited, visits, forgetVisits } from "./diary_sites.js";
 
 let st = null, fresh = { name: "", what: "use" };
@@ -51,7 +52,7 @@ export function browserTab(redraw, tell) {
       fold("*", "All websites", { note: ["What counts where nothing else is set.", said(st.manner.browser)].filter(Boolean).join(" "), control: "" }, () => [...rows(usual), ...manner(st.manner.browser || {}, null, (put) => send({ manner: { kind: "browser", put } }), "your browser", true)]),
       st.groups.map((g) => fold(`kind ${g.id}`, g.name, { note: g.ready ? apart(g, usual) : "Counts once the lists of websites are fetched, further down on this page.", control: info(g.help) },
         () => usual.filter((x) => x.type === "choice").map((x) => answer(x, g.own[key(x)], `As for all websites (${called(x, x.value)})`, x.choices, g.name, (v) => send({ group: { id: g.id, put: { [key(x)]: v } } }))).concat(manner(st.manner[`kind ${g.id}`] || {}, st.manner.browser || {}, (put) => send({ manner: { kind: "kind", name: g.id, put } }), g.name, true))))),
-    ...siteLists(redraw, tell, load))].flat()];
+    ...downloads(), ...siteLists(redraw, tell, load))].flat()];
 }
 
 let waits = 0;
@@ -103,7 +104,7 @@ function site(r, usual, send, kind, above = "") {
   const field = (id, label, help, more) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, label), help.length > 64 ? info(help) : h("div", { class: "muted small" }, help)), h("input", { value: own[id] ?? "", "aria-label": `${label}, ${r.name}`, autocomplete: "off", onchange: (e) => put({ [id]: e.target.value }), ...more }));
   const note = h("textarea", { rows: 3, "aria-label": `Your own words for ${r.name}`, placeholder: "For example: always choose standard shipping, never the newsletter. Search in the section Tools first.", style: "width:100%", onchange: (e) => put({ note: e.target.value }) }); note.value = own.note || "";
   const line = (label, help, control) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, label), info(help)), control);
-  return [...partsOf(r, send), above ? "" : line("Sign in", "With the login your browser keeps for it, or the password kept in this app. Off: it asks you.", toggle(r.what === "login", (on) => send({ rule: { name: r.name, what: on ? "login" : "use" } }), `Sign in, ${r.name}`)),
+  return [...partsOf(r, send),
   ...kinds.flatMap((x) => [one(x), ...(x.id === "browser.pay" && ["yes", "limit"].includes(own.pay) ? [line("Only up to an amount", "It buys without asking as long as it stays inside your limits. Anything above: you are asked.", toggle(own.pay === "limit", (on) => put({ pay: on ? "limit" : "yes" }), `Limit, ${r.name}`))] : []), ...(x.id === "browser.pay" && own.pay === "limit" ? [
     field("most", "At most", "In the money the page shows. The app reads the price on the page itself, not the model. Can it not read one, or is it more: you are asked.", { type: "number", min: 0, step: "any", placeholder: "25" }),
     field("words", "Only for", "Words of the thing; one of them has to stand on the page. Empty = anything.", { placeholder: "coffee filters, Hario V60" }),

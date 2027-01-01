@@ -24,7 +24,7 @@ def soften(access, name: str, args: dict, question: dict | None) -> dict | None:
     key = ("asks", *_key(name, args))
     if any(k == key or len(k) == 3 and k[:2] == key[:2] and name == "run_command" and difflib.SequenceMatcher(None, k[2], key[2]).ratio() > .8 for k in access.warned):      # a small change in the command is still the same wish
         question = {k: v for k, v in question.items() if k != "guard"}
-        question["reason"] = " ".join(str(args.get("why") or "").split())[:400] or question.get("reason") or ""
+        question["reason"] = question.get("reason") or " ".join(str(args.get("why") or "").split())[:400]
         return {k: v for k, v in question.items() if k != "reason" or v}
     access.warned.add(key)
     text = SOFT.format(what=str(question["summary"]).removeprefix("Wants to: ").rstrip("."), why=" with why: your reason in one plain sentence for him" if name in ("run_command", "write_file", "edit_file", "delete") else "") + (f" {question['hint']}" if question.get("hint") else "")
