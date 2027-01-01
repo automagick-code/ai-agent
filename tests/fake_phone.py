@@ -143,7 +143,7 @@ class Phone(unittest.TestCase):
         self.status = {"state": "ready", "port": self.model.server_port, "ctx": 32000, "label": "Fake"}
         self.app.server = SimpleNamespace(status=lambda: self.status, log_path=self.top / "none.log")
         self.app.proxy = SimpleNamespace(server_address=("127.0.0.1", self.model.server_port))
-        self.set(**{"learn.on": False, "plan.where": "test"})
+        self.set(**{"learn.on": False, "plan.where": "test", "plan.chat_folder": False})
         self.app.settings.update(folders=[str(self.root)], check_edits=False)
         for p in (mock.patch.object(home, "work", lambda base, trial=False: self.root), mock.patch.object(secret_box, "_crypt", lambda d, lock: bytes(b ^ 90 for b in d)),
                   mock.patch.dict(os.environ, {"LOCAL_AGENT_QUIET": "1"}), mock.patch.object(way_telegram.Way, "WAIT", 0), mock.patch.object(line.Line, "opt", self.fast)):

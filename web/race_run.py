@@ -7,7 +7,7 @@ import shutil
 import threading
 import time
 
-from core import ask_model, hardware, hf, model_origin, model_roles, race, race_pick, timers
+from core import ask_model, hardware, hf, model_origin, model_roles, race, race_pick, switcher, timers
 from core.options import Options
 
 from . import model_renew
@@ -84,7 +84,7 @@ def look(app) -> int:
             if len([n for n in new if n["quant"]]) >= LOOKED:
                 break
             try:
-                new.append({**f, **race_pick.look_all(f, card, ram, opt(app, "race.slow") is True, not f.get("wished"))})
+                new.append({**f, **race_pick.look_all(f, card, ram, planner_wanted(app), not f.get("wished"))})
                 if again:
                     late.remove(f)
             except ValueError as exc:
@@ -204,6 +204,11 @@ def _away(app, r: dict) -> str:
 
 def _label(app, key: str) -> str:
     return next((f"{m['name']} {q['quant']}" for m in app.get_scan()["models"] for q in m["quants"] if q["key"] == key), key.split("/")[-1].replace("::", " "))
+
+
+def planner_wanted(app) -> bool:
+    """Slow models are only looked for when the role Planning takes a model of its own (his word 01-01 11:49). Whether models are switched by role does not matter here."""
+    return switcher.choices(app.base).get("planning", "") != "stay"
 
 
 def judge(app, r: dict, why: str = "") -> str:

@@ -24,6 +24,9 @@ _CMD = re.compile(r"&&|\|\||%\w+%|>\s*nul\b|(?:^|[&|\n])\s*(?:if\s+(?:not\s+)?(?
                   r"|\bcd\s+/d\b|(?:^|[&|;\n])\s*(?:dir|del|erase|rmdir|rd|copy|move|xcopy|type|ren|mklink|findstr)\b[^|;&\n]*\s/[a-z]|^\s*\"[^\"\n]+\"\s+\S|\\\"|\^\s*\n|\^[&|<>]", re.I | re.M)
 
 
+LONG = 60                                             # a time limit below this is a short try: then it is stopped as before
+
+
 class Hung(ValueError):
     """It was stopped by the patience of whoever ran it (core/lang/patience.py). why: silent, question, user."""
     why = ""
@@ -180,6 +183,10 @@ def run(command: str, cwd: Path, timeout: float | None = None, opt=None, env: di
                 stop = Hung(f"{patient.said}\n{_read(out, most)}")
                 stop.why = why
                 raise stop
+        elif spent >= timeout >= LONG:                # his word 01-01 11:49: the model decides, not the clock. A Ghidra run takes an hour
+            quiet = time.time() - out.stat().st_mtime
+            return _keep(process, command, out, opt, f"Still running after {timeout:g} seconds{ran}; nothing was stopped. Its last output came {quiet:.0f} seconds ago. Is that normal for this work (a big file, an install, a long analysis)? Then wait on: program, op wait, with seconds up to "
+                         f"{opt('run.most')}, as often as it takes, or do other steps meanwhile. Does it hang or wait for an answer, stop it.")
         elif spent >= timeout:
             _kill(process)
             raise ValueError(f"Stopped after {timeout:g} seconds. Do not run programs that wait forever. If it only needs longer: seconds (at most "

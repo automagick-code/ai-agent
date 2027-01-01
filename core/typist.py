@@ -45,20 +45,11 @@ def rest(c: str, each: float, style: str) -> float:
     return max(each * .2, random.gauss(each * long, each * long * .35))
 
 
-def style_of(opt) -> str:
-    """As rest() wants it."""
-    return f"{int(opt('typist.least'))}-{int(opt('typist.most'))}" if opt("typist.style") == "range" else str(opt("typist.style"))
-
-
 def usual(opt, own: dict) -> tuple[float, str, str]:
-    """(seconds for a letter, style, new line) for his key: its own settings, and before them what is set for the program in front."""
+    """(seconds for a letter, style, new line) for his Ctrl+V: like a person, unless the program in front has its own."""
     kind = own.get("type", "quick")
-    if kind == "quick":
-        style = style_of(opt)
-    else:
-        style = {"person": "human", "range": f"{int(own.get('least', opt('input.least')))}-{int(own.get('most', opt('input.most')))}"}.get(kind, kind)
-    speed = own.get("speed") or (opt("typist.speed") if kind == "quick" else opt("input.speed"))
-    return 1 / max(1, float(speed)), style, str(own.get("enter") or opt("typist.enter"))
+    style = {"quick": "human", "person": "human", "range": f"{int(own.get('least', opt('input.least')))}-{int(own.get('most', opt('input.most')))}"}.get(kind, kind)
+    return 1 / max(1, float(own.get("speed") or opt("input.speed"))), style, str(own.get("enter") or "shift")
 
 
 def line(desk, way: str) -> None:
@@ -101,16 +92,14 @@ def _types_here(app) -> bool:
     import ctypes
     from . import desktop, his_browser, manner
     opt = options.Options(app.settings.load())
-    if opt("typist.paste") == "off" or not ctypes.WinDLL("user32").IsClipboardFormatAvailable(13):      # 13 = text
+    if not ctypes.WinDLL("user32").IsClipboardFormatAvailable(13):      # 13 = text
         return False
-    if opt("typist.paste") == "all":
-        return True
     desk = desktop.Desktop()
     program, host = str(desk.program(desk.active()) or ""), ""
     web = his_browser.is_browser(program)
     if web:
         host = front_site()
-    return manner.of(app.base, program, host, web).get("type", "quick") != "quick"
+    return (manner.of(app.base, program, host, web).get("clip") or ("on" if opt("typist.paste") == "all" else "off")) == "on"
 
 
 _front = [0.0, ""]
@@ -167,10 +156,7 @@ def _pressed(app, sure: bool = False) -> None:
         program = str(desk.program(desk.active()) or "")
         web = his_browser.is_browser(program)
         own = manner.of(app.base, program, front_site() if web else "", web)
-        if not sure and opt("typist.where") == "listed" and own.get("type", "quick") == "quick":
-            return
         each, style, enter = usual(opt, own)
-        time.sleep(float(opt("typist.wait")))
         write(desk, clipboard.paste(), each, lambda: any(desk.u.GetAsyncKeyState(k) & 0x8000 for k in (16, 17, 18, 91, 92)), style=style, enter=enter)
     except (ValueError, OSError) as exc:
         log.warning("typing the clipboard: %s", exc)
@@ -203,9 +189,9 @@ def _listen(app, mods: int, code: int, ready: threading.Event, paste: bool = Fal
 
 def follow(app) -> str:
     """Fits it to the settings: at the start of the app and after each change of them. "" = fine, else what is wrong."""
-    opt = options.Options(app.settings.load())
-    want = str(opt("typist.keys")).lower().replace(" ", "") if opt("typist.on") is True and not which_copy.workshop(app.base) else ""
-    paste = opt("typist.paste") != "off" and not which_copy.workshop(app.base)
+    from . import manner
+    opt, want = options.Options(app.settings.load()), ""
+    paste = (opt("typist.paste") == "all" or manner.clips(app.base)) and not which_copy.workshop(app.base)
     want += "|paste" if paste else ""
     if want == _state["keys"] and (not want or _state["thread"]):
         return _state["said"] if want else ""

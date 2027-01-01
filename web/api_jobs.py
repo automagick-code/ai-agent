@@ -60,7 +60,8 @@ def check_notes(app, req):
 
 
 def lessons_get(app, req):
-    return {"rows": lessons.view(app.base)}
+    names = {p["id"]: p["name"] for p in projects.listing()}
+    return {"rows": [{**r, "of": names.get(r.get("project"), "") if r.get("project") else ""} for r in lessons.view(app.base)]}
 
 
 def lessons_post(app, req):

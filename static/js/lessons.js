@@ -3,6 +3,7 @@ import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
 import { info } from "./opts.js";
 
+const seen = new Set();                                 // projects whose lessons he unfolded
 let d = null, draft = null, box = null;
 export const forgetLessons = () => { d = null; box = null; };
 const button = (label, onclick, more = "") => h("button", { type: "button", class: "btn small " + more, onclick }, label);
@@ -17,13 +18,14 @@ export function lessonsTab(redraw, tell, settings) {
       h("div", { class: "row" }, button("Keep", async () => { const put = draft; draft = null; if (!await send({ put })) { draft = put; redraw(); } }, "primary"), button("Cancel", () => { draft = null; redraw(); })));
   };
   const one = (r) => draft?.id === r.id ? editor() : h("div", { class: "perm-row" + (r.on || r.waits ? "" : " off") }, h("div", { class: "perm-text" }, h("b", {}, r.topic), info(`Counts for: ${r.when}. From ${r.by}, ${new Date(r.at * 1000).toLocaleDateString()}.` + (r.used ? ` Went along ${r.used} times.` : r.waits ? "" : " Not used yet.")), h("div", { class: "small" }, r.text), r.old ? h("div", { class: "muted small" }, h("b", {}, "Takes the place of: "), r.old) : "",
-    r.weak ? h("div", { class: "warn small" }, `It does not seem to help: in ${r.wrong} of ${r.used} jobs things went wrong all the same. Change it or remove it.`) : r.idle ? h("div", { class: "muted small" }, "Not used for two months. It can go.") : ""),
+    r.weak ? h("div", { class: "warn small" }, `It does not seem to help: in ${r.wrong} of ${r.used} jobs things went wrong all the same. It goes by itself at the next start.`) : r.idle ? h("div", { class: "muted small" }, "Not used for two months. It can go.") : ""),
   h("span", { class: "answer-wrap" }, r.waits ? button("Keep", () => send({ id: r.id, keep: true }), "primary") : h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: r.on, onchange: (e) => send({ id: r.id, on: e.target.checked }) }), h("span", {}, "On")),
     button("Change", () => { draft = { id: r.id, topic: r.topic, when: r.when, text: r.text }; redraw(); }), button(r.waits ? "No" : "Remove", async () => (r.waits || await ask(`Remove "${r.topic}"?`)) && send({ id: r.id, drop: true }))));
   const waits = d.rows.filter((r) => r.waits), kept = d.rows.filter((r) => !r.waits);
   return [...settings, ...(waits.length ? [h("h1", {}, `Shall it keep this? (${waits.length})`), h("div", { class: "perm-card" }, waits.map(one))] : []),
     h("div", { class: "page-head tools-head" }, h("h1", {}, `Lessons (${kept.length})`), draft ? "" : button("Write one", () => { draft = { topic: "", when: "", text: "" }; redraw(); })),
-    draft && !draft.id ? editor() : "", h("div", { class: "perm-card" }, kept.length ? kept.map(one) : h("div", { class: "muted small pad-y" }, "None yet. Say \"learn this\" in a chat, or wait for a job in which something went wrong."))];
+    draft && !draft.id ? editor() : "", ...[...new Set(kept.map((r) => r.of).filter(Boolean))].sort().map((name) => h("details", { class: "perm-card", open: seen.has(name), ontoggle: (e) => (e.target.open ? seen.add(name) : seen.delete(name)) }, h("summary", {}, `Only in the project ${name} (${kept.filter((r) => r.of === name).length})`), kept.filter((r) => r.of === name).map(one))),
+    h("div", { class: "perm-card" }, kept.length ? kept.filter((r) => !r.of).map(one) : h("div", { class: "muted small pad-y" }, "None yet. Say \"learn this\" in a chat, or wait for a job in which something went wrong."))];
 }
 
 /** Under the switches of the sandbox: is there something it can run in? */

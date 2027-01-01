@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from core import appdb, bridge, browser_list, browser_yes, ext_lock, flows, his_browser, ladder, link_front, manner, my_details, options, program_rules, sight_switch, site_check, site_groups, site_lists, site_mine, site_own, site_parts, site_rules, site_visits, switcher
+from core import typist
 
 
 def _sites(base, opt=options.Options({})) -> list[dict]:
@@ -75,6 +76,7 @@ def post(app, req):
         site_mine.say(app.base, str(b["login"].get("name")), str(b["login"].get("is") or ""))
     elif isinstance(b.get("manner"), dict):         # how it uses mouse and keyboard there: {kind: browser or site, name, put}
         manner.change(app.base, manner.place(str(b["manner"].get("kind")), str(b["manner"].get("name") or "")), b["manner"]["put"] if isinstance(b["manner"].get("put"), dict) else {})
+        typist.follow(app)
     elif isinstance(b.get("below"), dict):
         _part(app, b["below"])
     elif isinstance(b.get("way"), dict):             # what works there, his word; "" = it finds out by itself
@@ -139,6 +141,7 @@ def programs_post(app, req):
     b = req["body"]
     if isinstance(b.get("put"), dict) or b.get("drop") is True:
         manner.change(app.base, manner.place("program", b.get("name")), None if b.get("drop") else b["put"])
+        typist.follow(app)
         if not b.get("drop"):
             return programs_get(app, req)
     program_rules.put(app.base, req["body"].get("name"), str(req["body"].get("what") or ""))

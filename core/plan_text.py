@@ -99,3 +99,11 @@ def plan(text: str, asked: str) -> dict:
     note = re.sub(r"^\W*note\W+", "", got["note"], flags=re.I)
     return {"project": " ".join(asked.split())[:60], "asked": [{"what": asked, "gives": "something done"}], "rules": [], "note": note,
             "goals": [{"goal": project(text) or (" ".join(asked.split()[:8]) + (" ..." if len(asked.split()) > 8 else "")), "covers": [1], "cards": cards}] if cards else []}
+
+
+_HOLD = re.compile(r"\b(?:show me (?:the|your) plan(?: first)?|plan (?:it )?first|(?:wait|hold on|hold off|stop)[\w ,]{0,30}(?:before you (?:start|begin|do)|for my (?:go|ok|okay|yes))|(?:don'?t|do not) (?:start|begin|do anything|build anything)\b[\w ]{0,20}(?:yet|until|before)?|only (?:make|write) (?:a|the) plan)\b", re.I)
+
+
+def hold(job: str) -> bool:
+    """He wants to see the plan before the work begins. Else a plan starts at once (his word 01-01 11:49)."""
+    return bool(_HOLD.search(str(job or "")))

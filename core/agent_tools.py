@@ -98,7 +98,7 @@ ACTION = {s["function"]["name"]: a for a, s in SPECS}
 
 def specs(modes: dict, opt=None) -> list[dict]:
     """The tools the model gets to see. What is switched off is not in the prompt at all."""
-    here = {"browser": lambda: opt("browser.on") is True, "sandbox": lambda: box.there(opt), "lesson": lambda: opt("learn.lessons") is True, "phone": phone_on, "video": lambda: opt("video.on") is True, "picture": lambda: opt("app.pictures") is True}      # only there when he switched them on
+    here = {"browser": lambda: opt("browser.on") is True, "sandbox": lambda: box.there(opt), "lesson": lambda: opt("learn.on") is True, "phone": phone_on, "video": lambda: opt("video.on") is True, "picture": lambda: opt("app.pictures") is True}      # only there when he switched them on
     tools = [s for a, s in SPECS if modes.get(a) != "off" and not (opt and opt(f"tool.{s['function']['name']}") == "off") and (s["function"]["name"] not in here or opt and here[s["function"]["name"]]())]
     plan = {s["function"]["name"] for a, s in SPECS if a in ("plan", "input")}
     return tools if any(s["function"]["name"] not in plan for s in tools) else []          # the plan alone is not worth it
@@ -288,9 +288,12 @@ def run(access: Access, name: str, args: dict) -> str:
             return textfile.read(path, args.get("start_line"), args.get("end_line"))
         if name != "edit_file":
             raise ValueError(f"There is no tool called {name}.")
+        other = next((k for k in args if k not in ("path", "old_text", "new_text", "all", "why") and re.search(r"old|search|find|from|replac", str(k), re.I)), "")
+        if not str(args.get("old_text") or "").strip() and (other or "old_text" in args and args["old_text"] is not None):      # a lesson of his model, 01-01 11:55: "edit_file appends on mismatch". The text to replace had not arrived, and the new one went to the end
+            raise ValueError("Nothing was changed: " + (f"there is no argument {other}, it is called old_text." if other else "old_text is empty.") + " Give the exact lines to replace in old_text. To add something at the end of the file, leave old_text out.")
         before, made, encoding, said = textfile.edit(path, str(args.get("old_text") or ""), str(args["new_text"]), args.get("all") is True)
         made, sign = one_sign.mend(path, made)
         textfile.save(path, made, encoding)
-        return f"Saved {path}.{said}{sign}" + checks.syntax(path, made, before)
+        return f"Saved {path}.{'' if args.get('old_text') else ' ADDED AT THE END of the file (no old_text was given), nothing was replaced.'}{said}{sign}" + checks.syntax(path, made, before)
     except KeyError as exc:
         raise ValueError(f"Missing argument: {exc.args[0]}") from exc

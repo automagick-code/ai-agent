@@ -52,7 +52,7 @@ class Each(unittest.TestCase):
 
     def test_his_key_follows_the_program(self):
         opt = self.access.opt
-        self.assertEqual(typist.usual(opt, {}), (1 / opt("typist.speed"), "even", "enter"))
+        self.assertEqual(typist.usual(opt, {}), (1 / opt("input.speed"), "human", "shift"))
         self.assertEqual(typist.usual(opt, {"type": "person", "speed": 4, "enter": "shift"}), (.25, "human", "shift"))
         self.assertEqual(typist.usual(opt, {"type": "range", "least": 50, "most": 90})[1], "50-90")
 

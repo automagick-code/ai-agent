@@ -47,10 +47,10 @@ class Typing(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             app = SimpleNamespace(base=Path(tmp), settings=SimpleNamespace(load=lambda: {"agent": {}}))
             self.assertEqual((typist.follow(app), typist._state["thread"]), ("", None))
-            on = SimpleNamespace(base=Path(tmp), settings=SimpleNamespace(load=lambda: {"agent": {"typist.on": True, "typist.keys": "ctrl+vv"}}))
+            on = SimpleNamespace(base=Path(tmp), settings=SimpleNamespace(load=lambda: {"agent": {"typist.paste": "all"}}))
             with mock.patch.object(typist.which_copy, "workshop", lambda b: True):
                 self.assertEqual(typist.follow(on), "")
-            self.assertIn("last key", typist.follow(on))
+            self.assertIn(typist.follow(on), ("Only on Windows.", ""))
             typist.follow(app)
 
 

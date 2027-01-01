@@ -174,7 +174,7 @@ class Runner:
         if name == "timer":
             return timers.tool(self.base, args, self.access.chat_id, self.folder())
         if name == "lesson":
-            return lessons.tool(self.base, args)
+            return lessons.tool(self.base, args, self.project())
         if name == "phone":
             return phone_tool.run(self.access, args)
         if name == "sandbox":

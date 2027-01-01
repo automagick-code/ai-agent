@@ -1,4 +1,4 @@
-"""Important files: a label, not a lock. Found by themselves (databases, git, most used code) or named by
+"""Important files: a label, not a lock. Found by themselves (databases, git, the program files of a project) or named by
 the project sheet. Deleting or emptying one means: think twice."""
 from __future__ import annotations
 
@@ -36,6 +36,8 @@ def _most_used(base: Path, root: Path, count: int) -> list[Path]:
 
 def table(base: Path, opt, roots, sheet=None) -> dict[Path, str]:
     """path -> why it is important."""
+    if opt("important.on") is False:
+        return {}
     key = "|".join(map(str, roots))
     at, out = _seen.get(key, (0.0, {}))
     if time.monotonic() - at < FRESH and at:
@@ -44,7 +46,7 @@ def table(base: Path, opt, roots, sheet=None) -> dict[Path, str]:
     for root in roots:
         try:
             if opt("important.code"):
-                out |= {p: "one of the most used code files" for p in _most_used(base, root, int(opt("important.code")))}
+                out |= {p: "a program file of the project" for p in _most_used(base, root, int(opt("important.code")))}
             if opt("important.db"):
                 out |= {p: "a database: it holds saved data" for p in _databases(root)}
             if opt("important.git") and (root / ".git").exists():

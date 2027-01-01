@@ -12,7 +12,7 @@ import { titleOf, textsOf } from "./tool_texts.js";
 
 export const RESEARCH = ["web.deep_pages", "web.deep_minutes", "web.research"];
 /** One switch, not two: these are only there while a setting of their own is on. The switch of the tool moves both. */
-const MASTER = { sandbox: "box.on", video: "video.on", browser: "browser.on", lesson: "learn.lessons" };
+const MASTER = { sandbox: "box.on", video: "video.on", browser: "browser.on", lesson: "learn.on" };
 const ELSEWHERE = { browser: ["Computer use", "Browser"], computer: ["Computer use", "Programs"], timer: ["Jobs", "Timed jobs"], roadmap: ["Jobs", "Planning"], phone: ["Security", "Trusted connections"], note: ["Chat", "Roles"], undo: ["Permissions", "Permissions"], ask_contact: ["Security", "Connections"], ask_for_help: ["Chat", "Roles"], web_fetch: ["Tools", "Tools", "web_search"] };
 const value = (id) => st.data.groups.flatMap((g) => g.items).find((x) => x.id === id)?.value;
 
@@ -21,7 +21,7 @@ const SETTINGS = {
   web_search: (draw, tell) => [...placesBox(draw, tell), ...groups(["web"], RESEARCH, false)],
   run_command: () => groups(["run"], [], false),
   video: (draw, tell) => videosTab(draw, tell, groups(["video"], ["video.on"], false)),
-  lesson: (draw, tell) => lessonsTab(draw, tell, groups(["learn"], ["learn.lessons"], false)),
+  lesson: (draw, tell) => lessonsTab(draw, tell, groups(["learn"], ["learn.on"], false)),
 };
 export const canSet = (name) => name in SETTINGS || name in ELSEWHERE;
 

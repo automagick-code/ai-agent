@@ -8,7 +8,7 @@ import { drawBackup, hideBackup } from "./backup.js";
 import { head, st, load, onDraw, row, toggle, settingRow, rows } from "./opts.js";
 
 export function onHide() { hideUpdates(); hideBackup(); }
-const KEPT = ["keep.days", "keep.gb", "keep.free", "keep.copy", "keep.files"];      // the switches of Undo stand under Permissions
+const KEPT = ["keep.days", "keep.gb", "keep.free"];      // the switches of Undo stand under Permissions
 export function init() {}
 
 export async function onShow() {

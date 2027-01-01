@@ -11,10 +11,11 @@ from . import his_browser, pointer, program_rules, site_rules, typist
 from .store import JsonStore
 
 CHOICES = {"way": ("any", "hands", "human"), "path": ("jump", "even", "person"), "pace": ("slow", "normal", "quick"), "spot": ("middle", "random"), "type": ("quick", "even", "range", "person"), "enter": ("enter", "shift", "space"),
-           "put": ("letters", "paste")}               # put: how his dictated words get there (voice.put)
+           "put": ("letters", "paste"), "clip": ("on", "off")}               # put: how his dictated words get there (voice.put)
 NUMBERS = {"speed": (1, 200), "least": (0, 60000), "most": (0, 60000)}
-USUAL = {"way": "hands", "path": "even", "pace": "normal", "spot": "middle", "type": "quick", "speed": 30, "least": 40, "most": 200, "enter": "enter"}      # without any settings (tests)
+USUAL = {"way": "hands", "path": "even", "pace": "normal", "spot": "middle", "type": "quick", "speed": 30, "least": 40, "most": 200, "enter": "shift"}      # without any settings (tests)
 PERSON = {"way": "human", "path": "person", "spot": "random", "type": "person"}
+OFFICE = {"winword", "excel", "powerpnt", "soffice", "wordpad"}      # there Shift+Enter is something else: a line inside the paragraph, or one cell up
 LONGEST = 240                                         # seconds for one box of a website; a longer text goes faster
 
 
@@ -97,7 +98,8 @@ def of(base, program: str = "", host: str = "", browser: bool = False) -> dict:
         for name in site_rules.chain([n[5:] for n in rows if n.startswith("site ")], host) if host else ():      # the website, then its part
             own |= rows[f"site {name}"]
         return {**rows.get("browser", {}), **group, **learned, **own}
-    return rows.get(f"program {program_rules.name(program)}", {}) if program else {}
+    name = program_rules.name(program) if program else ""
+    return {**({"enter": "enter"} if name in OFFICE else {}), **rows.get(f"program {name}", {})} if name else {}
 
 
 def letters(base) -> list[str]:
@@ -117,6 +119,19 @@ def put_way(base, desk, opt) -> str:
     return str(own or opt("voice.put"))
 
 
+def new_line(base, desk) -> str:
+    """How a new line is made in the program in front: Shift+Enter, which sends nothing in a chat; in Word and Excel it is Enter."""
+    try:
+        return str(of(base, str(desk.program(desk.active()) or "")).get("enter") or "shift")
+    except (OSError, AttributeError, ValueError):
+        return "shift"
+
+
+def clips(base) -> bool:
+    """Is there a place of its own where Ctrl+V types?"""
+    return any(d.get("clip") == "on" for d in load(base).values())
+
+
 class Manner:
     """What counts now at one place. said: what he said in this chat ("" = nothing), usual: the settings (id -> value) or None."""
 
@@ -132,6 +147,8 @@ class Manner:
     def __call__(self, k: str):
         if self.said == "human" and k in PERSON:
             return PERSON[k]
+        if k in ("path", "spot") and k not in self.own:      # they follow the way (his word 01-01): no settings of their own any more
+            return PERSON[k] if self.way == "human" else USUAL[k]
         got = self.own.get(k)
         got = self._usual(k) if got is None else got
         return "person" if k == "type" and got == "quick" and self.way == "human" else got

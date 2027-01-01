@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, asker, browse, cards, chat, chat_folder, chat_name, checks, contacts, context_budget, diary_model, flows, guard, hands, his_facts, home, keep_way, lastsent, learn_program, lessons, may_say, mcp, notes, once, outside_help, outside_plan, permissions, picture_send, pictures, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, sight_switch, shell, stack, stack_chat, steer, switcher, tab_keeper, tool_words,
+from core import (agent_loop, agent_tools, appdb, approvals, asked, asker, browse, cards, chat, chat_folder, chat_name, checks, contacts, context_budget, diary_model, flows, guard, hands, his_facts, home, keep_way, lastsent, learn_program, lessons, may_say, mcp, notes, once, outside_help, outside_plan, permissions, picture_send, pictures, plan_text, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, sight_switch, shell, stack, stack_chat, steer, switcher, tab_keeper, tool_words,
                   thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun
@@ -102,7 +102,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     desk.checker = checker = checks.Checker(app.base, access, project.folder() or None, on=permissions.check_edits(settings))
     fit = stack_chat.Fit(app.base, chat_id, ctx or 32000, _part(settings, "trim_at", 70, 30, 95), root=str(access.roots[0]), desk=desk, project=project.number,
                          planner=planner.Planner(port, str(access.roots[0]), shared=planner.shared(app.base, access.trial), small=bool(access.opt("plan.parts")), ready=ready, told=role_cards.told(app.base, "planning", project.number()),
-                                                 first_red=access.opt("plan.begin") == "wait" and not chat_id.startswith("timer-"), later_red=access.opt("plan.added") == "wait" and not chat_id.startswith("timer-"))
+                                                 first_red=(access.opt("plan.begin") == "wait" or plan_text.hold(job)) and not chat_id.startswith("timer-"), later_red=access.opt("plan.added") == "wait" and not chat_id.startswith("timer-"))
                          if planner.on(access) else None, trial=access.trial, road=road)
     specs = fit.specs(tool_words.add(app.base, cards.describe(specs, project.number()), project.number()))
 
@@ -126,7 +126,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
         shape = lambda rows: {x["function"]["name"]: x["function"]["parameters"] if mcp.looks_mcp(x["function"]["name"]) else None for x in rows}
         if shape(first) == shape(specs):              # the same tools, perhaps in other words: the start of the prompt stays as it was, so the server's cache holds
             system, specs = saved[0] if saved[0] and (project.id is None or not place or str(access.roots[0]) in saved[0]) else system, first      # another project: its folder has to stand there
-    learned, ids = lessons.under(app.base, job) if access.opt("learn.lessons") is True and not access.trial else ("", [])
+    learned, ids = lessons.under(app.base, job, project.number()) if access.opt("learn.on") is True and not access.trial else ("", [])
     if messages and messages[-1].get("role") == "user":
         messages = [*messages[:-1], dict(messages[-1], content=today.under(str(messages[-1].get("content", ""))) + his_facts.under(job) + flows.under(app.base, job) + role_cards.under(app.base, job, project.number()) + tool_words.under(app.base, job, [x["function"]["name"] for x in specs]) + learned + role_texts.talk(app.base, chat_id, project.number()))]
     messages = [{"role": "system", "content": fit.system(system)}, *messages]
@@ -187,13 +187,13 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
                 except OSError:                       # a copy to read, nothing depends on it
                     pass
             keep(said)
-            if access.opt("learn.lessons") is True and not access.trial:
+            if access.opt("learn.on") is True and not access.trial:
                 try:
                     lessons.count(app.base, ids, lessons.faults(messages[begun:]) >= lessons.WRONG)
                 except OSError:
                     pass
                 if lessons.faults(messages[begun:]) >= lessons.WRONG and access.opt("learn.look_back") != "off":
-                    lessons.later(app, port, job, list(messages[begun:]), access.opt("learn.look_back"), ids)
+                    lessons.later(app, port, job, list(messages[begun:]), access.opt("learn.look_back"), ids, project.number())
 
     def keep(said: str) -> None:
         """Save the whole history for the next message (a failed save must not break the reply)."""

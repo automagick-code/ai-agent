@@ -76,6 +76,9 @@ def areas(access, command: str, cwd: Path) -> list[Path]:
     return out[:6]
 
 
+MODELS = (".gguf", ".safetensors", ".ckpt", ".pt", ".pth", ".onnx", ".vhdx", ".iso")      # never copied (his word 01-01 11:49); deleted ones can still be put back, by a second name for the same file
+
+
 class Watch:
     """Around one command."""
 
@@ -120,7 +123,7 @@ class Watch:
                         now[path] = was
                         room -= size
                         continue
-                    if size > limit or size > room:
+                    if size > limit or size > room or path.lower().endswith(MODELS):
                         if self.opt("keep.gone") is not False and not self.quiet.match(os.path.basename(path)):
                             self._link(path)
                         continue

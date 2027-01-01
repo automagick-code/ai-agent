@@ -43,7 +43,7 @@ def part(app, req):
     box = voice_again.put_behind(opt, names, base, voice_again.writer(opt, names, cursor)(text), voice_again.way(opt, cursor) != "off" and bool(voice_joins.going("cursor" if cursor else "agent", str(b.get("talk") or "")[:40], base)))
     if not cursor:
         return {"box": box}
-    wrong = dictate.put(dictate.desk(), was, box, last, "", 0, manner.put_way(app.base, dictate.desk(), opt), str(opt("voice.line")), copy=lambda t: None)
+    wrong = dictate.put(dictate.desk(), was, box, last, "", 0, manner.put_way(app.base, dictate.desk(), opt), manner.new_line(app.base, dictate.desk()), copy=lambda t: None)
     live_text._now.update(typed=dictate._s["box"])
     if wrong:
         live_text._now.update(off=True, words=live_text._now["words"] if wrong.startswith("Stopped") else 0)

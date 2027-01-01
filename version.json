@@ -1,15 +1,30 @@
 {
- "version": "0.55.0",
+ "version": "0.56.0",
  "news": [
-  "Browser page: short names, and eight settings fewer. What has no real downside is simply on.",
-  "Smaller settings stand in a drop-down below the one they belong to (small arrow before the name). What has no effect at the moment is not shown. The search still finds the old names.",
-  "Dictating in the middle of a text: it adds the blanks on both sides, and writes a capital only where a sentence begins.",
-  "New voice commands: \"press space\", \"press delete three times\", \"delete the next word\", \"select the last three words\", \"go to the end of the line\" and more. Right after a click \"space\" or \"delete\" alone is enough.",
-  "Voice page: listening models and voices stand folded under Models. One Clean-up, one Auto-send; seven settings fewer.",
-  "Phone: \"Only messages\" is a button, quiet hours are one row.",
-  "Help: a new page for Voice."
+  "About 40 settings fewer: your answers to the list of 29.",
+  "\"Dictated words\" (typed or pasted) is back for all programs, and for all websites: Computer use, Programs and Browser.",
+  "Type my clipboard is one switch: Ctrl+V types. A program or a website can have its own answer.",
+  "Long commands are no longer cut off: your model is told that one still runs, and decides whether to wait.",
+  "Lessons about one project stay in that project. A lesson that does not help goes by itself.",
+  "Mended: a change to a file could land at its end when the text to replace had not arrived.",
+  "Plans start at once. Say \"show me the plan first\" when you want to look.",
+  "A chat that makes something gets its own folder.",
+  "Copies for undo: 50 GB stay free, and model files are never copied.",
+  "Help: new pages for Programs and Planning."
  ],
  "past": [
+  {
+   "version": "0.55.0",
+   "news": [
+    "Browser page: short names, and eight settings fewer. What has no real downside is simply on.",
+    "Smaller settings stand in a drop-down below the one they belong to (small arrow before the name). What has no effect at the moment is not shown. The search still finds the old names.",
+    "Dictating in the middle of a text: it adds the blanks on both sides, and writes a capital only where a sentence begins.",
+    "New voice commands: \"press space\", \"press delete three times\", \"delete the next word\", \"select the last three words\", \"go to the end of the line\" and more. Right after a click \"space\" or \"delete\" alone is enough.",
+    "Voice page: listening models and voices stand folded under Models. One Clean-up, one Auto-send; seven settings fewer.",
+    "Phone: \"Only messages\" is a button, quiet hours are one row.",
+    "Help: a new page for Voice."
+   ]
+  },
   {
    "version": "0.54.0",
    "news": [
@@ -362,14 +377,6 @@
    "version": "0.29.1",
    "news": [
     "Model race, after its first real search: also finds the packings that squeeze a model better, so that a good one fits after all; knows models with experts that do not say so in their name; leaves out tiny ones and those that make pictures, films or voices."
-   ]
-  },
-  {
-   "version": "0.29.0",
-   "news": [
-    "Like a person, everywhere you want it: the mouse and the typing can be set for each program, for your browser as a whole and for each website (Computer use: click the name of a program or website). Like a person, the fastest, or each thing on its own: how the mouse moves, where it clicks, how it types and how fast. A program can also have its own way for dictated words, letters or paste. Your browser's extension loads itself anew for this.",
-    "Symphony on your phone: a page of its own in your phone's browser, brought there by Tailscale. You see the answer while it is written, say yes or no, send photos, start jobs. Nothing is opened in your firewall. Off as it comes: Security, Trusted connections, Add Phone page; it tells you the four steps.",
-    "Another model in the middle of a job: when a step of a plan is something your other model does better, it is loaded for those steps, and then the one from before comes back. Off as it comes: Models, \"Also in the middle of a job\"."
    ]
   }
  ]

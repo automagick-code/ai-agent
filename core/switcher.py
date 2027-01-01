@@ -56,6 +56,9 @@ def kind(base, port: int, job: str, ask=planner.ask) -> str:
     return got if got in ids else ""
 
 
+STEPS = 2                                             # so many steps of that kind have to lie ahead, else loading takes longer than they do
+
+
 def _held(app, chat: str) -> str:
     """Why the card is not free, "" = it is."""
     if any(c != chat for c in turns.line()):
@@ -121,7 +124,7 @@ class Inside:
     def __init__(self, app, port: int, access, chat: str, fit, load, sleep=time.sleep) -> None:
         self.app, self.port, self.access, self.chat, self.fit, self.load, self.sleep = app, port, access, chat, fit, load, sleep
         self.home, self.at, self.no = app.server.status().get("key") or "", None, set()      # no: models he did not want in this job, or that did not start
-        self.on = access.opt("models.inside") is True and access.opt("models.switch") in ("ask", "auto") and not access.trial and not chat.startswith(("timer-", "try"))
+        self.on = access.opt("models.switch") in ("ask", "auto") and not access.trial and not chat.startswith(("timer-", "try"))
 
     def ahead(self, role: str) -> int:
         """So many steps of this kind lie ahead, this one too, before another kind comes for which a model is set."""
@@ -145,7 +148,7 @@ class Inside:
         role = role_of(walk.kind(here))
         want = best(self.app, role) if role else ""
         now = self.app.server.status()
-        if not want or want == now.get("key") or want in self.no or _held(self.app, self.chat) or role not in choices(self.app.base) and self.ahead(role) < int(self.access.opt("models.steps")):
+        if not want or want == now.get("key") or want in self.no or _held(self.app, self.chat) or role not in choices(self.app.base) and self.ahead(role) < STEPS:
             return
         name = next(r["name"] for r in model_roles.roles(self.app.base) if r["id"] == role)
         model, quant = self.app.find_quant(want)

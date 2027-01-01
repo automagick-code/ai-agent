@@ -41,7 +41,7 @@ Off at first. When it is on, a second, short question goes to your model before 
 **You have something on No, and ask for it yourself:** then a box can come, "Do it this one time?". This needs Smart permissions. The setting stays as it is, and the model can not bring up this box by itself.
 
 ## Important files
-Databases, the history of a git project, the most used code files, and what the project's sheet names. "Show the important files the app found" lists them. Files under "Locked files and folders" can be read and never changed, whatever else you allow.
+Databases, the history of a git project, the program files of a project, and what the project's sheet names. One switch turns all of this off: "Protect important files". "Show the important files the app found" lists them. Files under "Locked files and folders" can be read and never changed, whatever else you allow.
 
 ## Files it made itself
 The model may change and delete these freely. After 7 days such a file counts as one of yours. You can change the number: click the name of the row.
@@ -49,7 +49,7 @@ The model may change and delete these freely. After 7 days such a file counts as
 ## Undo and trash
 - Before a file is changed, a copy is kept. Before and after a command, Symphony looks at the folder, so that also what a command did can be undone.
 - Deleted files go to the app's trash, or to the Recycle Bin, as you choose. Both kinds of copies stay 30 days, or until they take 20 GB.
-- **Not covered:** folders with more than 60,000 files, folders in the list "Folders without undo", and files over 100 MB that a command wrote over. All three numbers are yours to change.
+- **Not covered:** folders with more than 60,000 files, folders in the list "Folders without undo", model files, and files over 500 MB that a command wrote over. You can change the list of folders.
 
 ## Nobody is there
 A timed job does not wait for you. A step that needs your yes is left out, the job goes on, and the step is red under Jobs, Activity.

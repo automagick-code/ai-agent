@@ -58,10 +58,10 @@ class Access:
 
     def important(self) -> dict:
         table = important.table(self.base, self.opt, self.roots)
-        if not any(why.startswith("one of the most used") for why in table.values()):
+        if not any(why.startswith("a program file") for why in table.values()):
             return table
         fresh = {p for p, at in mine.load(self.base).items() if time.time() - at < 6 * 3600}      # it wrote that file today itself: a helper of the job, not the heart of his program
-        return {p: why for p, why in table.items() if not (why.startswith("one of the most used") and str(p) in fresh)}
+        return {p: why for p, why in table.items() if not (why.startswith("a program file") and str(p) in fresh)}
 
     def why_important(self, path: Path) -> str:
         table = self.important()

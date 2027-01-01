@@ -25,7 +25,7 @@ WAIT_MOST = 25                         # longer than this for one source: try th
 DAY = 86400
 _lock = threading.Lock()
 _turn = random.randrange(len(FREE))    # which free service starts; moves on with every search
-_memory: dict = {"rest": {}, "last": {}, "cache": {}}
+_memory: dict = {"rest": {}, "last": {}, "cache": {}, "pace": {}}
 
 
 def _file(name: str) -> Path | None:
@@ -33,8 +33,8 @@ def _file(name: str) -> Path | None:
 
 
 def _load() -> dict:
-    state = {"rest": {}, "last": {}, "cache": {}}
-    for key, name in (("rest", "web_search.json"), ("cache", "web_cache.json")):
+    state = {"rest": {}, "last": {}, "cache": {}, "pace": {}}
+    for key, name in (("rest", "web_search.json"), ("cache", "web_cache.json"), ("pace", "web_pace.json")):
         path = _file(name)
         if path is None:
             state[key] = _memory[key]
@@ -51,7 +51,7 @@ def _save(state: dict) -> None:
     now = time.time()
     state["cache"] = dict(sorted(((q, v) for q, v in state["cache"].items() if now - v["at"] < DAY), key=lambda x: x[1]["at"])[-300:])
     _memory.update(state)
-    for key, name in (("rest", "web_search.json"), ("cache", "web_cache.json")):
+    for key, name in (("rest", "web_search.json"), ("cache", "web_cache.json"), ("pace", "web_pace.json")):
         path = _file(name)
         if path is not None:
             try:
@@ -213,6 +213,7 @@ def search(query: str, opt=None) -> str:
             rest = state["rest"].get(name, {})
             if rest.get("until", 0) > time.time():
                 continue
+            gap = max(gap, float(state.get("pace", {}).get(name) or 0))
             pause = state["last"].get(name, 0) + gap * random.uniform(1, 1.5) - time.time()
             if pause > WAIT_MOST:
                 continue
@@ -228,6 +229,7 @@ def search(query: str, opt=None) -> str:
                 return str(exc)
             except src.Blocked as exc:
                 _rest(state, name, REST_BLOCKED, rest)
+                _slower(state, name, gap)
                 problems.append(f"{name}: too many requests ({str(exc)[:80]})")
                 continue
             except (ValueError, KeyError, TypeError, AttributeError) as exc:
@@ -236,6 +238,7 @@ def search(query: str, opt=None) -> str:
                 problems.append(f"{name}: {'too many requests' if blocked else str(exc)[:120]}")
                 continue
             state["rest"].pop(name, None)             # it works again: forget its failures
+            _slower(state, name, gap, .95)            # a little quicker each time, down to the usual pause
             items = [x for x in items if x.get("url")]
             if not items:
                 problems.append(f"{name}: no results")
@@ -262,6 +265,11 @@ def hits(query: str, opt=None) -> list[dict]:
     search(query, opt)
     items = list((_load()["cache"].get(" ".join(str(query).split()).lower()) or {}).get("items") or [])
     return site_check.results(agent_web.home, items, opt)[0] if agent_web.home else items
+
+
+def _slower(state: dict, name: str, gap: float, by: float = 1.6) -> None:
+    """The pause between two searches at one place fits itself: longer after "too many requests", slowly back while it goes well (his word 01-01 11:49)."""
+    state.setdefault("pace", {})[name] = round(min(gap * by, 120), 1)
 
 
 def _rest(state: dict, name: str, seconds: int, before: dict) -> None:

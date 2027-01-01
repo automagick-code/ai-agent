@@ -120,7 +120,7 @@ def taken_back(app, opt, b: dict) -> None:
         was, _last = dictate.before()
         there = live_text.end(str(b["live"]), was)
         if there and not there["skip"]:
-            dictate.put(dictate.desk(), was, there["base"], "", "", 0, manner.put_way(app.base, dictate.desk(), opt), str(opt("voice.line")))
+            dictate.put(dictate.desk(), was, there["base"], "", "", 0, manner.put_way(app.base, dictate.desk(), opt), manner.new_line(app.base, dictate.desk()))
 
 
 def lesson(got: dict, box: str) -> dict:
@@ -153,7 +153,7 @@ def at_cursor(app, opt, raw: str, names: str, box: str, ago: float, asleep: bool
             got = {**got, **better}
     out = {**got, "box": box, "last": "", "asis": "", "doubts": []}
     if was != base and got["do"] in ("cursor", "agent", "pin", "unpin", "mic", "sleep", "quiet", "taught", "help", "nohelp"):
-        dictate.put(dictate.desk(), was, base, "", "", 0, manner.put_way(app.base, dictate.desk(), opt), str(opt("voice.line")))
+        dictate.put(dictate.desk(), was, base, "", "", 0, manner.put_way(app.base, dictate.desk(), opt), manner.new_line(app.base, dictate.desk()))
     if got["do"] in ("asleep", "sleep", "quiet", "taught", "nohelp"):
         return {**out, "raw": raw}
     if got["do"] == "help":
@@ -164,7 +164,7 @@ def at_cursor(app, opt, raw: str, names: str, box: str, ago: float, asleep: bool
     key = "enter" if got["do"] == "send" else got.get("key", "")
     if got["box"] == was and not key:
         return {**out, "do": "", **({"said": "Typed"} if there else {})}
-    wrong = dictate.put(dictate.desk(), was, got["box"], got["last"], key, ago, manner.put_way(app.base, dictate.desk(), opt), str(opt("voice.line")))
+    wrong = dictate.put(dictate.desk(), was, got["box"], got["last"], key, ago, manner.put_way(app.base, dictate.desk(), opt), manner.new_line(app.base, dictate.desk()))
     voice_again.stands(wrong or key)
     return {**out, "do": "", "said": wrong or got["said"] or voice_again.named(got.get("doubts") or []) or "Typed", "missed": bool(wrong), "pin": dictate_pin.name(), "slow": voice.last["way"]}
 

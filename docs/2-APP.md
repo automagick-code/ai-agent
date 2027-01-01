@@ -374,3 +374,14 @@ Usual now (`job_form.shows`: made); any chat can be chosen at the job (`in_chat`
 
 ## Dictating in the middle of a text (0.55.0, his word 01-01 09:18)
 `core/caret.py around()`: the letters before and behind the cursor and whether something is marked, by UI Automation (text pattern), 0.35 s at most; None = the program does not tell. `dictate._put` asks it once, for the first words after a click: `lead` (blank, capital) is kept in `_s["lead"]` and fits every later version of the same words, so the better text after a pause does not lose the blank; `tail` puts a blank behind and the cursor back before it. Keys: `said_orders._key`, `dictate._keys` ("ctrl+shift+left x3"). In Symphony's own box the page presses them (`talk.js press`). Tests: `tests/test_caret.py` with a pretend box. NOT tried on a real Windows.
+
+
+## The list of 29 (0.56.0, his answers of 01-01 11:49)
+`core/options_fixed.py` GONE: no setting any more, the usual value in options.py is the fixed one; `clean(app)` takes saved ones out once at the start, turns "ask" of models.switch into On and "where I set it" of Ctrl+V into `clip: on` at those programs. About 130 settings are left.
+- New: `important.on` (one switch; program files = all of the code map but tests), `keep.free` usual 50 GB, copies up to 500 MB, model files and disk images never copied (`watch.MODELS`), away after 10 minutes everywhere.
+- Plans start at once; "show me the plan first" and the like in his message: `plan_text.hold`.
+- New line: `manner.new_line`, Shift+Enter, Enter in Word, Excel and so on (`manner.OFFICE`). Ctrl+V: `typist.paste` off/on, at a program or website `clip`.
+- Commands: at the time limit (from 60 s on) a command is no longer killed, the model is told and decides (`shell.LONG`).
+- Pauses between searches learn for each place (`search_chain._slower`, config/web_pace.json).
+- The race looks for slow models only when the role Planning is not on "whatever is loaded".
+- Lessons: of one project only there (`project`, `lessons.adopt` for old ones), one that went along four times and did not help in half of them goes by itself. edit_file without old_text but with an empty or wrongly named one is refused: it had added the text at the end.

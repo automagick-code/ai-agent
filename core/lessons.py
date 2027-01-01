@@ -4,7 +4,8 @@ Learned from Hermes: its notes were good because a SECOND LOOK after the job wro
 - It goes along only when his message is about it ("when": words of such jobs), at most three at once. It is a hint, never an order.
 - Written when he says "learn this" (tool "lesson"), or by a second look of the local model after a job in which several steps went wrong. What the second look writes waits for his Keep, unless he set it to go by itself.
 - Counted: how often it went along and in how many of those jobs things went wrong all the same. One that does not help is offered for removal on the page Lessons.
-- learn.lessons off = none is written, none goes along."""
+- What is about the files of one project belongs to it ("project") and goes along only there (his word 01-01 11:49).
+- learn.on off = none is written, none goes along."""
 from __future__ import annotations
 
 import json
@@ -58,7 +59,7 @@ def _topic(text) -> str:
     return " ".join(re.findall(r"\w+", str(text).lower()))
 
 
-def put(base, topic, when, text, by: str, waits: bool = False, id_: int | None = None, instead: int = 0) -> dict:
+def put(base, topic, when, text, by: str, waits: bool = False, id_: int | None = None, instead: int = 0, project=None) -> dict:
     """by: you or the model. id_: he changes one on the page. instead: a proposal that takes the place of this lesson once he says Keep."""
     topic, when, text = " ".join(str(topic or "").split())[:80], ", ".join(p for p in (" ".join(x.split()) for x in str(when or "").split(",")) if _words(p))[:200], str(text or "").strip()
     if not topic or not when or not text:
@@ -72,7 +73,7 @@ def put(base, topic, when, text, by: str, waits: bool = False, id_: int | None =
             raise ValueError("This one is gone.")
         if waits and (any(_topic(r["topic"]) == _topic(topic) and not r.get("waits") and r["text"] == text for r in all_)):
             return {}
-        new = {"id": old["id"] if old else max((r["id"] for r in all_), default=0) + 1, "topic": topic, "when": when, "text": text, "by": by if not id_ else old.get("by", by), "at": time.time(), "waits": waits, "on": True, "used": 0, "wrong": 0, **({"instead": instead} if instead and waits else {})}
+        new = {"id": old["id"] if old else max((r["id"] for r in all_), default=0) + 1, "topic": topic, "when": when, "text": text, "by": by if not id_ else old.get("by", by), "at": time.time(), "waits": waits, "on": True, "used": 0, "wrong": 0, **({"project": p} if (p := (old or {}).get("project") or project) else {}), **({"instead": instead} if instead and waits else {})}
         all_ = [r for r in all_ if r["id"] != new["id"]] + [new]
         if waits:
             gone = [r["id"] for r in all_ if r.get("waits")][:-WAITING]
@@ -132,13 +133,51 @@ def twin(base, topic: str, when: str, sure: bool = False) -> dict | None:
     return None
 
 
-def under(base, message: str) -> tuple[str, list[int]]:
+def under(base, message: str, project=None) -> tuple[str, list[int]]:
     """What goes along below his message, and the ids for count()."""
-    hits = [r for r in rows(base) if r.get("on") and not r.get("waits") and fits(r, message[:4000])]
+    hits = [r for r in rows(base) if r.get("on") and not r.get("waits") and r.get("project") in (None, project) and fits(r, message[:4000])]
     hits = sorted(hits, key=lambda r: (r.get("wrong", 0) - r.get("used", 0) / 2, -r["at"]))[:AT_ONCE]
     if not hits:
         return "", []
     return "\n\n(Learned in earlier jobs; a hint that may be out of date, take it only where it fits:\n" + "\n".join(f"- {r['topic']}: {r['text']}" for r in hits) + ")", [r["id"] for r in hits]
+
+
+def weak(r: dict) -> bool:
+    """It went along often, and things went wrong all the same."""
+    return r.get("used", 0) >= 4 and r.get("wrong", 0) * 2 >= r["used"]
+
+
+_FILE = re.compile(r"[\w-]+\.(?:py|csv|md|xlsx|js|ts|json|txt|ps1|bat|sql|db|html)\b", re.I)
+
+
+def adopt(base, projects: list[dict]) -> int:
+    """Old lessons that are about the files of ONE project go to it: two names of files in them lie in its folder, or the only one does. projects: {id, folder}."""
+    with _lock:
+        all_, n = rows(base), 0
+        names: dict = {}
+        for r in all_:
+            files = {f.lower() for f in _FILE.findall(f"{r['topic']} {r['text']}")}
+            if r.get("project") or not files:
+                continue
+            for p in projects:
+                if p["id"] not in names and p.get("folder") and Path(p["folder"]).is_dir():
+                    names[p["id"]] = {x.name.lower() for _n, x in zip(range(20_000), Path(p["folder"]).rglob("*"))}
+            hits = [p for p in projects if len(files & names.get(p["id"], set())) >= min(2, len(files))]
+            if len(hits) == 1:
+                r["project"], n = hits[0]["id"], n + 1
+        if n:
+            _save(base, all_)
+        return n
+
+
+def tidy(base) -> int:
+    """Once at the start: those that had not helped before it went by itself."""
+    with _lock:
+        all_ = rows(base)
+        left = [r for r in all_ if r.get("waits") or not weak(r)]
+        if len(left) < len(all_):
+            _save(base, left)
+        return len(all_) - len(left)
 
 
 def count(base, ids: list[int], wrong: bool) -> None:
@@ -149,23 +188,23 @@ def count(base, ids: list[int], wrong: bool) -> None:
         for r in all_:
             if r["id"] in ids:
                 r["used"], r["last"], r["wrong"] = r.get("used", 0) + 1, time.time(), r.get("wrong", 0) + bool(wrong)
-        _save(base, all_)
+        _save(base, [r for r in all_ if r["id"] not in ids or not weak(r)])      # one that does not help goes by itself (his word 01-01 11:49)
 
 
 def view(base) -> list[dict]:
     """For the page, the proposals first. weak: it went along often, and things went wrong all the same."""
-    return sorted(({**r, "old": next((o["text"] for o in rows(base) if o["id"] == r.get("instead")), ""), "weak": r.get("used", 0) >= 4 and r.get("wrong", 0) * 2 >= r["used"], "idle": not r.get("used") and time.time() - r["at"] > 60 * 86400} for r in rows(base)), key=lambda r: (not r.get("waits"), not r["weak"], -r["at"]))
+    return sorted(({**r, "old": next((o["text"] for o in rows(base) if o["id"] == r.get("instead")), ""), "weak": weak(r), "idle": not r.get("used") and time.time() - r["at"] > 60 * 86400} for r in rows(base)), key=lambda r: (not r.get("waits"), not r["weak"], -r["at"]))
 
 
-def tool(base, args: dict) -> str:
+def tool(base, args: dict, project=None) -> str:
     op = str(args.get("op") or "").strip().lower()
     if op in ("list", ""):
-        return "\n".join(f"{r['id']}. {r['topic']} (when: {r['when']}): {r['text']}" for r in rows(base) if not r.get("waits")) or "No lessons yet."
+        return "\n".join(f"{r['id']}. {r['topic']} (when: {r['when']}): {r['text']}" for r in rows(base) if not r.get("waits") and r.get("project") in (None, project)) or "No lessons yet."
     if op == "keep":
         id_ = int(args.get("id") or 0) or None
         if not id_ and args.get("new") is not True and (old := twin(base, str(args.get("topic") or ""), str(args.get("when") or ""))):
             raise ValueError(f"Not kept yet: lesson {old['id']} is close to it. {old['topic']} (when: {old['when']}): {old['text']}\nThe same thing? Call keep again with id {old['id']} and ONE text that keeps what is still right and corrects the rest. Something else? Call keep again with new true.")
-        r = put(base, args.get("topic"), args.get("when"), args.get("text"), "the model", id_=id_)
+        r = put(base, args.get("topic"), args.get("when"), args.get("text"), "the model", id_=id_, project=None if args.get("everywhere") is True else project)
         return f"Kept as lesson {r['id']}: {r['topic']}. It goes along when a job has: {r['when']}. He sees and changes it on the page Lessons."
     if op == "drop":
         change(base, int(args.get("id") or 0), drop=True)
@@ -193,7 +232,7 @@ def _story(job: str, messages: list) -> str:
     return f"THE JOB: {job[:1500]}\n\nWHAT HAPPENED:\n" + (text if len(text) < 24_000 else text[:9000] + "\n...\n" + text[-15_000:])
 
 
-def look_back(base, port: int, job: str, messages: list, way: str, stop=lambda: False, ask=planner.ask, went=()) -> dict:
+def look_back(base, port: int, job: str, messages: list, way: str, stop=lambda: False, ask=planner.ask, went=(), project=None) -> dict:
     """The second look, after the reply. way: ask (it waits for his Keep) or on. went: the lessons that went along in this job; it went wrong all the same, so they are looked at first."""
     if way not in ("ask", "on") or faults(messages) < WRONG:
         return {}
@@ -210,10 +249,10 @@ def look_back(base, port: int, job: str, messages: list, way: str, stop=lambda: 
     if any(_topic(r["topic"]) == _topic(got["topic"]) or old and r.get("instead") == old["id"] for r in rows(base) if r.get("waits")):
         return {}
     waits = way == "ask"
-    return put(base, got["topic"], got["when"], str(got["text"])[:MOST], "a look back", waits=waits, id_=old["id"] if old and not waits else None, instead=old["id"] if old else 0)
+    return put(base, got["topic"], got["when"], str(got["text"])[:MOST], "a look back", waits=waits, id_=old["id"] if old and not waits else None, instead=old["id"] if old else 0, project=project)
 
 
-def later(app, port: int, job: str, messages: list, way: str, went=()) -> None:
+def later(app, port: int, job: str, messages: list, way: str, went=(), project=None) -> None:
     """In the background, and it gives way as soon as somebody writes."""
     from . import turns
     from .timers import toast
@@ -221,7 +260,7 @@ def later(app, port: int, job: str, messages: list, way: str, went=()) -> None:
     def work():
         try:
             time.sleep(3)
-            if not turns.line() and (r := look_back(app.base, port, job, messages, way, lambda: bool(turns.line()), went=went)):
+            if not turns.line() and (r := look_back(app.base, port, job, messages, way, lambda: bool(turns.line()), went=went, project=project)):
                 toast("Symphony", f"Learned: {r['topic']}" + (". It waits for your Keep on the page Lessons." if r["waits"] else ""))
         except Exception:                             # nobody waits for it
             pass

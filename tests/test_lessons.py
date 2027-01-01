@@ -37,13 +37,29 @@ class Lessons(Base):
     def test_counted_off_dropped(self):
         id_ = lessons.put(self.base, "T", "backup photos", "x", "you")["id"]
         for _ in range(4):
+            self.assertEqual(len(lessons.rows(self.base)), 1)
             lessons.count(self.base, [id_], True)
-        self.assertTrue(lessons.view(self.base)[0]["weak"])
+        self.assertEqual(lessons.rows(self.base), [])     # four times along, four times wrong all the same: it goes by itself
+        id_ = lessons.put(self.base, "T", "backup photos", "x", "you")["id"]
         lessons.change(self.base, id_, on=False)
         self.assertEqual(lessons.under(self.base, "backup my photos")[1], [])
         self.assertIn("backup", lessons.tool(self.base, {"op": "list"}))
         lessons.tool(self.base, {"op": "drop", "id": id_})
         self.assertEqual(lessons.rows(self.base), [])
+
+    def test_of_one_project_only(self):
+        lessons.put(self.base, "prices.csv columns", "price history", "history/prices.csv has no term column; build_report.py reads it", "the model")
+        lessons.put(self.base, "winget needs quotes", "install with winget", "put the id in quotes", "the model")
+        folder = self.base / "deals" / "history"
+        folder.mkdir(parents=True)
+        (folder / "prices.csv").write_text("a")
+        (self.base / "deals" / "build_report.py").write_text("a")
+        (self.base / "other").mkdir()
+        self.assertEqual(lessons.adopt(self.base, [{"id": 7, "folder": str(self.base / "deals")}, {"id": 8, "folder": str(self.base / "other")}]), 1)
+        self.assertEqual([len(lessons.under(self.base, "show the price history", p)[1]) for p in (7, 8, None)], [1, 0, 0])
+        self.assertEqual(len(lessons.under(self.base, "install this with winget", 8)[1]), 1)
+        lessons.tool(self.base, {"op": "keep", "topic": "track needs full data", "when": "run the tracker", "text": "x"}, 8)
+        self.assertEqual([len(lessons.under(self.base, "run the tracker now", p)[1]) for p in (7, 8)], [0, 1])
 
     def test_the_second_look(self):
         bad = [{"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "run_command", "arguments": "{}"}}]}] + [{"role": "tool", "content": "error: no such option"}] * 3
@@ -115,7 +131,7 @@ class InTheMiddle(Base):
             loaded.append(key)
             server.now = {"state": "ready", "key": key, "label": key}
         app = SimpleNamespace(base=self.base, server=server, find_quant=lambda k: ({"name": k[0]}, {"quant": "Q4", "key": k}))
-        access = SimpleNamespace(opt={"models.switch": way, "models.inside": inside, "models.steps": steps}.get, trial=False)
+        access = SimpleNamespace(opt={"models.switch": way, "models.inside": inside}.get, trial=False)
         plan = {"goals": [{"cards": [{"card": c, "state": ""} for c in cards]}]}
         s = SimpleNamespace(here={"id": 0}, walk=SimpleNamespace(plan=plan, kind=lambda n: cards[n["id"]]))
         switcher.choose(self.base, "coding", chosen)
@@ -139,7 +155,6 @@ class InTheMiddle(Base):
         self.assertEqual(self.go(["coding", "coding"]), ["b::Q4", "a::Q4"])      # back at the end
         self.assertEqual(self.go(["look", "coding", "write"]), [])      # one step is not worth it
         self.assertEqual(self.go(["look", "coding", "write"], chosen="b::Q4"), ["b::Q4", "a::Q4"])      # he chose it
-        self.assertEqual(self.go(["coding", "coding"], inside=False), [])
         self.assertEqual(self.go(["coding"] * 4, way="ask", yes=False), [])
 
 
@@ -166,7 +181,7 @@ class Box(Base):
             self.assertNotIn("sandbox", names(options.Options({})))
         with mock.patch.object(box, "ready", lambda opt, **k: {"linux": "no", "windows": "no", "tool": ""}):
             self.assertNotIn("sandbox", names(self.access().opt))
-        self.assertNotIn("lesson", names(options.Options({"agent": {"learn.lessons": False}})))
+        self.assertNotIn("lesson", names(options.Options({"agent": {"learn.on": False}})))
 
     def test_linux(self):
         did = []

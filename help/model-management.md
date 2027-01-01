@@ -47,5 +47,5 @@ This counts for the tests and for the race. They only run while nobody uses the 
 "Back to the memory-saving start" undoes what the test chose.
 
 ## When something is odd
-- **No test ever runs:** look at "Not while the PC is busy". Another program that uses the processor or the graphics card holds them back. Is "Test models while I am away" on?
+- **No test ever runs:** they begin when nobody has touched the PC for 10 minutes, and wait while another program works hard. Is "Test models while I am away" on?
 - **Two models count as equal although one has a point more:** with few questions one point can be luck. Only a difference that is really shown counts.

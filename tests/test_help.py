@@ -30,7 +30,7 @@ class Help(unittest.TestCase):
     def test_all_settings_are_there_and_no_key_is_shown(self):
         rows = help_pages.settings({"agent": {"keep.mine": 30, "web.tavily": "tvly-secret", "browser.tabs": "keep"}})
         of = {r["label"]: r for r in rows}
-        self.assertGreater(len(rows), 170)
+        self.assertGreater(len(rows), 130)
         self.assertEqual((of["Files it made count as its own for"]["now"], of["Files it made count as its own for"]["changed"]), ("30 days", True))
         self.assertEqual((of["Close tabs when done"]["usual"], of["Close tabs when done"]["now"]), ("On", "Off"))
         self.assertNotIn("tvly-secret", str(rows))

@@ -152,7 +152,7 @@ def settle(app, opt, was: str, got: dict, key: str = "", ago: float = 0.0) -> st
     """The better text takes the place of the quick one in the other program. "" = all went well."""
     if got["box"] == was and not key:
         return ""
-    wrong = dictate.put(dictate.desk(), was, got["box"], got["last"], key, ago, manner.put_way(app.base, dictate.desk(), opt), str(opt("voice.line")))
+    wrong = dictate.put(dictate.desk(), was, got["box"], got["last"], key, ago, manner.put_way(app.base, dictate.desk(), opt), manner.new_line(app.base, dictate.desk()))
     stands(wrong or key)
     return wrong
 

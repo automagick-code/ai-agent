@@ -35,7 +35,7 @@ Say it alone, with a short pause before and after. In the middle of a sentence t
 "Voice commands help" shows all of them.
 
 ## How the text gets into a program
-It is typed: Symphony sends each line as letters, all in one go, and your clipboard is not touched. Some windows take no letters, such as another PC through Moonlight. For those go to Computer use, Programs, click the program, "Mouse and typing", "Choose each thing", and set **Dictated words** to Pasted.
+It is typed: Symphony sends each line as letters, all in one go, and your clipboard is not touched. Some windows take no letters, such as another PC through Moonlight. For those go to Computer use, Programs and set **Dictated words** to Pasted. A program or a website can have its own answer: click its name.
 
 ## Models
 - **Listening:** the models that turn your voice into text. Does it hear you wrong: take a larger one. Too slow: a smaller one. "Second pass" lets a bigger one listen to the whole sentence once more after a pause. "Own model file" takes a file of your own.

@@ -209,8 +209,8 @@ class Switches(Base):
         from core import important, mine
         path, old = self.put("verify.py"), self.put("old.py")
         mine.note(self.base, [path], ())
-        with mock.patch.object(important, "table", return_value={path: "one of the most used code files", old: "one of the most used code files"}):
-            self.assertEqual(self.access.important(), {old: "one of the most used code files"})
+        with mock.patch.object(important, "table", return_value={path: "a program file of the project", old: "a program file of the project"}):
+            self.assertEqual(self.access.important(), {old: "a program file of the project"})
 
     def test_change_where_in_a_folder_he_named(self):
         from core import change_where

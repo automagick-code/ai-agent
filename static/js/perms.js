@@ -18,7 +18,7 @@ function undoRow(id, rest = []) {
   const s = item(id), on = open.has(id);
   return h("div", { class: "with-sub" }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, rest.length ? name(id, s.label) : h("b", {}, s.label), info(s.help)), h("span", { class: "answer-wrap" }, control(s))), on && rest.length ? h("div", { class: "sub-rows" }, rows(...rest)) : "");
 }
-const UNDO = { change: ["keep.change", ["keep.skip", "keep.quiet"]], delete: ["keep.gone", ["keep.delete"]], run: ["keep.watch"] };
+const UNDO = { change: ["keep.change", ["keep.skip"]], delete: ["keep.gone", ["keep.delete"]] };
 
 /** Looked for only when it is opened: that takes seconds. */
 function importantList() {
