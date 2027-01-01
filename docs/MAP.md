@@ -356,6 +356,7 @@ The work itself: nothing here knows about the page.
 - `core/stack_check_words.py` For stack_check.py:
 - `core/stack_kinds.py` Own instructions for some kinds of jobs (his word, 12-24 19:01 and 19:32):
 - `core/stack_view.py` What the Plan panel shows of a stack (core/stack.py), and his clicks on their way back into it.
+- `core/stay_awake.py` KEEPS THE HEADPHONES AWAKE (his word 01-01 00:37 and 00:40):
 - `core/steer.py` Notes the user sends while the model is working.
 - `core/step_before.py` WHAT IS THERE ALREADY (12-26):
 - `core/storage.py` WHAT TAKES UP HOW MUCH, and deleting chats (his wish, 12-26 18:47).
@@ -442,6 +443,7 @@ What the page asks: one file for each part, its addresses stand in ROUTES at the
 - `web/api.py` API routes.
 - `web/api_activity.py` The page Activity (core/activity.py):
 - `web/api_agent.py` The chat.
+- `web/api_awake.py` Page Voice:
 - `web/api_backend.py` Page Models, Connections:
 - `web/api_backup.py` Page General, block Backup:
 - `web/api_bench.py` The tests with the real model:
@@ -523,6 +525,7 @@ The page.
 - `static/js/arrange.js` ARRANGE (his word 12-27 11:52):
 - `static/js/askbox.js` The box "It needs your yes" (core/approvals.py), in the chat and in the window "Waiting for you":
 - `static/js/audio_menu.js` One button for the voice beside the message box (his word 12-27 21:22:
+- `static/js/awake.js` Page Voice, "Keep the headphones awake" (core/stay_awake.py):
 - `static/js/backup.js` Page General, block "Backup" (core/backup.py, core/restore.py):
 - `static/js/bars.js` The two bars beside the chat:
 - `static/js/best.js` How well each model did the tests for a kind of work (core/model_roles.py).

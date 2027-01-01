@@ -497,10 +497,11 @@ ROUTES.update(api_day.ROUTES)
 ROUTES[("GET", "/api/hardware")] = lambda app, req: hardware.read()
 from . import api_check, api_help  # noqa: E402
 ROUTES.update({**api_check.ROUTES, **api_help.ROUTES})
-from . import api_jobruns, api_race, api_short, api_working  # noqa: E402
+from . import api_awake, api_jobruns, api_race, api_short, api_working  # noqa: E402
 ROUTES.update(api_short.ROUTES)
 ROUTES.update(api_working.ROUTES)
 ROUTES.update(api_jobruns.ROUTES)
+ROUTES.update(api_awake.ROUTES)
 ROUTES.update(api_race.ROUTES)
 
 from . import api_ways  # noqa: E402

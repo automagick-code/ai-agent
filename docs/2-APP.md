@@ -356,3 +356,6 @@ Over the message box: `job_run.js runBar`, GET /api/timers/of (its own job, one 
 The version stands beside the name (`__VERSION__`, web/server.py). Messages under Updates are a folded list of the last 7 days, nothing to click away.
 Roles: "Seeing" (the model that looks; the choice stands only there, Computer use, Browser has a button to it). Plain chat and Compressor are only shown while one of them stands in place of Main. Talking moved to the page Voice (`roles.js talkingBox`).
 CAREFUL: `node --check file.js` says nothing about faults in these files (they are modules); copy to .mjs first.
+
+## Keep the headphones awake (0.52.0, his word 01-01 00:37 and 00:40)
+Page Voice, off as it comes: `stay.on`, `stay.minutes` (15), `stay.level` (4 of 10; each step twice as loud, the hiss goes 2^(level-1) up and down of 32,767). `core/stay_awake.py` plays it with PlaySoundW (winmm) while `quiet.untouched()` is below the minutes; a piece of 65 seconds, begun anew each 60, so it follows the output chosen in Windows. `static/js/awake.js`: what it does right now, and "Let me hear it". The sound itself was never tried on a Windows PC by us.

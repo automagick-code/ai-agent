@@ -338,6 +338,11 @@ GROUPS = [
            "Only for models that are on this PC. \"Which one is best for my voice?\" shows whether it is worth it.", "same", ("same", "The same model"), *((k, voice.TITLES[k]) for k in ("medium", "best", "turbo8", "large"))),
         _c("voice.model", "Which one listens", "Works for those that were downloaded; the microphone in the chat does that the first time.", "small", *((k, k) for k in voice.MODELS)),
     ]),
+    ("stay", "Keep the headphones awake", [
+        _b("stay.on", "Keep them awake while I use the PC", "For headphones that go to sleep when nothing plays. While you use mouse or keyboard, a hiss too quiet to hear goes to the sound output that is chosen in Windows, also when Symphony's window is closed but it still runs. It takes a little of their battery.", False),
+        _n("stay.minutes", "Stop after so long without mouse and keyboard", "Then they may go to sleep. It begins again with your next touch. 0 = it never stops. As long as it plays, Windows does not go to sleep by itself.", 15, 0, 240, "minutes"),
+        _n("stay.level", "Loudness of the hiss", "1 is the quietest, each step is twice as loud. Do you hear it: lower. Do the headphones still go to sleep: higher.", 4, 1, 10),
+    ]),
     ("mine", "Other voices", [
         _c("mine.who", "Whose words count", "The one who starts: the first voice after you switched the headphones on, or after the wake words, and it stays with that voice; others and the television are left out. Nothing has to be taught. Only my voice: always yours, once you have taught it below. "
            "A small line under the message box says what was left out, and a click takes it in all the same. All of this needs the small model above; without it everybody counts.", "start", ("all", "Everybody"), ("start", "The one who starts"), ("mine", "Only my voice")),
