@@ -1,5 +1,5 @@
 """THE TABS OF THE MODEL GO (his word 12-30 21:16: they still stayed open). At the end of a job web/api_agent.py closes its tab, but not when the answer ended with a question to him: he may still need the page. His model ends nearly every answer that way, and nobody closed the tab afterwards.
-So: such a tab waits `browser.tabs_wait` minutes. And every few minutes, also after a new start of the app, what belongs to no chat any more goes. A tab he is looking at stays; so does everything while "Its tabs when a job is done" stands on "Leave them open"."""
+So: such a tab waits `browser.tabs_idle` minutes. And every few minutes, also after a new start of the app, what belongs to no chat any more goes. A tab he is looking at stays; so does everything while "Close tabs when done" is off."""
 from __future__ import annotations
 
 import logging
@@ -16,7 +16,7 @@ def wait(access, now=time.monotonic) -> None:
     """The answer ended with a question: the tab goes later."""
     key = browse._key(access)
     if tab := browse._tabs.get(key):
-        _waits[key] = (tab, now() + 60 * float(access.opt("browser.tabs_wait")))
+        _waits[key] = (tab, now() + 60 * (float(access.opt("browser.tabs_idle")) or 1e6))
 
 
 def busy(access) -> None:

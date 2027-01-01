@@ -8,7 +8,7 @@ from core import dictate, dictate_pin, doubts, manner, options, said_aloud, said
 
 def way(opt, cursor: bool) -> str:
     """How it is cleaned up: "off", "light", "model"."""
-    return str(opt("voice.tidy_there" if cursor else "voice.tidy"))
+    return str(opt("voice.tidy"))
 
 
 def writer(opt, names: str, cursor: bool):

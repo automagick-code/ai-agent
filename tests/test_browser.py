@@ -405,7 +405,7 @@ class Page(Folder):
 
     def test_every_question_group_has_its_switch(self):
         group = next(g for g in options.page({})["groups"] if g["id"] == "browser")
-        self.assertEqual([(s["id"], s["value"]) for s in group["items"]][:4], [("browser.on", False), ("browser.sites", "yes"), ("browser.pay", "ask"), ("browser.post", "words")])
+        self.assertLessEqual({("browser.on", False), ("browser.sites", "yes"), ("browser.pay", "ask"), ("browser.post", "words")}, {(s["id"], s["value"]) for s in group["items"]})
         self.assertTrue(policy.ACT)
 
 

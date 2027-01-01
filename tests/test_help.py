@@ -32,7 +32,7 @@ class Help(unittest.TestCase):
         of = {r["label"]: r for r in rows}
         self.assertGreater(len(rows), 170)
         self.assertEqual((of["Files it made count as its own for"]["now"], of["Files it made count as its own for"]["changed"]), ("30 days", True))
-        self.assertEqual((of["Its tabs when a job is done"]["usual"], of["Its tabs when a job is done"]["now"]), ("Close them", "Leave them open"))
+        self.assertEqual((of["Close tabs when done"]["usual"], of["Close tabs when done"]["now"]), ("On", "Off"))
         self.assertNotIn("tvly-secret", str(rows))
         self.assertTrue(all(r["now"] == r["usual"] for r in help_pages.settings({}) if not r["changed"]))
 

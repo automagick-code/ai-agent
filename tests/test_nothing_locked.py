@@ -51,10 +51,10 @@ class Acts(Base):
 
 class Sites(Base):
     def test_one_website_apart_from_the_others(self):
-        so.change(self.base, "https://shop.example.com/x", {"post": "yes", "cookies": "never", "note": "standard shipping"})
+        so.change(self.base, "https://shop.example.com/x", {"post": "yes", "cookies": "yes", "note": "standard shipping"})
         usual = {"browser.post": "ask", "browser.pay": "ask", "browser.cookies": "reject"}.get
         mine, other = so.opt(self.base, "www.shop.example.com", usual), so.opt(self.base, "example.com", usual)
-        self.assertEqual([mine(f"browser.{k}") for k in ("post", "pay", "cookies")], ["yes", "ask", "never"])
+        self.assertEqual([mine(f"browser.{k}") for k in ("post", "pay", "cookies")], ["yes", "ask", "yes"])
         self.assertEqual(other("browser.post"), "ask")
         so.change(self.base, "example.com", {"post": "never"})
         self.assertEqual(so.opt(self.base, "a.shop.example.com", usual)("browser.post"), "yes")      # the nearer name counts

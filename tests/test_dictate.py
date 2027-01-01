@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+from core import options_fixed
 from core import dictate, dictate_pin, options, said_orders
 from web import api_voice
 
@@ -167,6 +168,7 @@ class Dictate(unittest.TestCase):
         self.say("New sentence")
         self.assertTrue(self.desk.text[7].endswith("\nNew sentence"))
 
+    @mock.patch.object(options_fixed, "FIXED", set())      # the code for it is still there
     def test_paste(self):
         self.app.settings.d["voice.put"] = "paste"
         self.say("Hello there.")

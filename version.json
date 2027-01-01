@@ -1,13 +1,25 @@
 {
- "version": "0.54.0",
+ "version": "0.55.0",
  "news": [
-  "Settings that do nothing with your choice are folded away behind three small dots beside it, on every page. A click shows them. Example: the hours of the night, while tests may run whenever you are away. Switch: General, Updates and start, \"Fold away what does not count now\".",
-  "The workshop's tests go on again: a test that is broken off three times is set aside for a day, and the next one gets its turn. One long test had stood in the way for two days.",
-  "Your model gets long steps of a plan whole. They were cut off in the middle of a sentence, and it had to guess the rest.",
-  "Deleting a file works again when the log \"Write down what the agent does\" is off. It failed every time.",
-  "Help: new pages for Model management, Timed jobs and Browser."
+  "Browser page: short names, and eight settings fewer. What has no real downside is simply on.",
+  "Smaller settings stand in a drop-down below the one they belong to (small arrow before the name). What has no effect at the moment is not shown. The search still finds the old names.",
+  "Dictating in the middle of a text: it adds the blanks on both sides, and writes a capital only where a sentence begins.",
+  "New voice commands: \"press space\", \"press delete three times\", \"delete the next word\", \"select the last three words\", \"go to the end of the line\" and more. Right after a click \"space\" or \"delete\" alone is enough.",
+  "Voice page: listening models and voices stand folded under Models. One Clean-up, one Auto-send; seven settings fewer.",
+  "Phone: \"Only messages\" is a button, quiet hours are one row.",
+  "Help: a new page for Voice."
  ],
  "past": [
+  {
+   "version": "0.54.0",
+   "news": [
+    "Settings that do nothing with your choice are folded away behind three small dots beside it, on every page. A click shows them. Example: the hours of the night, while tests may run whenever you are away. Switch: General, Updates and start, \"Fold away what does not count now\".",
+    "The workshop's tests go on again: a test that is broken off three times is set aside for a day, and the next one gets its turn. One long test had stood in the way for two days.",
+    "Your model gets long steps of a plan whole. They were cut off in the middle of a sentence, and it had to guess the rest.",
+    "Deleting a file works again when the log \"Write down what the agent does\" is off. It failed every time.",
+    "Help: new pages for Model management, Timed jobs and Browser."
+   ]
+  },
   {
    "version": "0.53.0",
    "news": [
@@ -358,15 +370,6 @@
     "Like a person, everywhere you want it: the mouse and the typing can be set for each program, for your browser as a whole and for each website (Computer use: click the name of a program or website). Like a person, the fastest, or each thing on its own: how the mouse moves, where it clicks, how it types and how fast. A program can also have its own way for dictated words, letters or paste. Your browser's extension loads itself anew for this.",
     "Symphony on your phone: a page of its own in your phone's browser, brought there by Tailscale. You see the answer while it is written, say yes or no, send photos, start jobs. Nothing is opened in your firewall. Off as it comes: Security, Trusted connections, Add Phone page; it tells you the four steps.",
     "Another model in the middle of a job: when a step of a plan is something your other model does better, it is loaded for those steps, and then the one from before comes back. Off as it comes: Models, \"Also in the middle of a job\"."
-   ]
-  },
-  {
-   "version": "0.28.0",
-   "news": [
-    "Model race (Models): new models against yours. It finds those that fit your card and memory, takes one at a time, tests it while you are away with the same tests as yours, removes it when it is better at nothing, and writes a report when it is worth keeping. Off as it comes: \"Only suggest\" or \"By itself\". You can name models yourself.",
-    "The mouse: like a person, straight or at once; three speeds; another spot in the button each time. Computer use, Programs.",
-    "Better tools for programming, in any project: your model reads C, C++, C#, Java, Go, Rust, Lua and more, builds projects and gets the mistakes one by one, and after each change the app looks through all the code for names that are missing and calls that do not fit.",
-    "Check Symphony (General, at the bottom): goes through every part on your PC and says what does not work."
    ]
   }
  ]

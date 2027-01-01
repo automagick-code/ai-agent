@@ -43,7 +43,7 @@ class Page(unittest.TestCase):
     def test_every_setting_has_a_text(self):
         for _id, _title, items in options.GROUPS:
             for s in items:
-                self.assertTrue(s["label"] and (s["help"] or _id in ("plan", "memory", "important")), s["id"])
+                self.assertTrue(s["label"] and (s["help"] or s.get("old") or _id in ("plan", "memory", "important")), s["id"])
         gone = {"run.output", "plan.pick", "web.deep_rounds", "learn.after", "sheet.make", "answers.label"} & set(options.SETTINGS)
         self.assertEqual(gone, set())
         self.assertEqual(options.Options({"agent": {"run.output": 5, "learn.fix": "no", "do.install": "ask"}})("do.install"), "ask")      # old saved ones do no harm

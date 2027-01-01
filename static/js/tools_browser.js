@@ -5,7 +5,7 @@ import { waysButton } from "./ways.js";
 import { siteLists } from "./site_lists.js";
 import { gray, steps } from "./browser_setup.js";
 import { partsOf } from "./site_parts.js";
-import { load as loadAll, head, st as set, settingRow, rows, info } from "./opts.js";
+import { load as loadAll, head, st as set, rows, info } from "./opts.js";
 import { week, visited, visits, forgetVisits } from "./diary_sites.js";
 
 let st = null, fresh = { name: "", what: "use" };
@@ -23,8 +23,8 @@ export const forgetBrowser = () => { st = null; forgetVisits(); };
 const WHAT = [["use", "may work there"], ["login", "may work there and sign in"], ["never", "never"]];
 
 export function browserTab(redraw, tell) {
-  const items = set.data.groups.find((g) => g.id === "browser").items, first = ["browser.on", "browser.whole", "browser.place", "browser.pointer", "browser.tabs", "browser.tabs_most", "browser.tabs_idle", "browser.tabs_wait", "browser.keep_way", "browser.with", "browser.sight", "browser.behind", "browser.frames"], usual = items.filter((x) => !first.includes(x.id) && !x.id.startsWith("browser.model"));
-  const top = [head("Working in your browser", ""), h("div", { class: "perm-card" }, rows(first.map((id) => items.find((x) => x.id === id)).filter(Boolean)), h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Which model looks at pages"), h("div", { class: "muted small" }, "Chosen at the role \"Seeing\".")), h("button", { type: "button", class: "btn small", onclick: () => show("Chat", "Roles") }, "Open Roles")))];
+  const items = set.data.groups.find((g) => g.id === "browser").items, first = ["browser.on", "browser.place", "browser.pointer", "browser.with", "browser.tabs", "browser.tabs_most", "browser.tabs_idle", "browser.keep_way"], usual = items.filter((x) => !first.includes(x.id) && !x.id.startsWith("browser.model"));
+  const top = [head("Browser settings", ""), h("div", { class: "perm-card" }, rows(first.map((id) => items.find((x) => x.id === id)).filter(Boolean)), h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Vision model"), h("div", { class: "muted small" }, "Chosen at the role \"Seeing\".")), h("button", { type: "button", class: "btn small", onclick: () => show("Chat", "Roles") }, "Open Roles")))];
   const load = () => api("/api/browser").then((d) => { st = d; redraw(); if (!d.there) return api("/api/browser", { connect: true }); }).catch((e) => tell(e.message, true));
   if (!st) { load(); return [...top, h("p", { class: "muted small" }, "Loading…")]; }
   const send = async (body) => { try { st = await api("/api/browser", body); if (st.said) tell(st.said); redraw(); return true; } catch (e) { tell(e.message, true); return false; } };
@@ -49,10 +49,9 @@ export function browserTab(redraw, tell) {
     h("div", { class: "perm-card" }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, `Your list of websites (${st.rules.length})`), h("div", { class: "muted small" }, last ? `The last one: ${last.name}, ${when(last.at)}. What it did on each, and what it may do there.` : "What it did on each, and what it may do there.")), button("Open the list", () => { openSites(); redraw(); }, true))),
     head("What it may do, by kind of website", "", "First counts what you set for the one website in your list, then its kind from the top down, then \"All websites\"."),
     h("div", { class: "perm-card" },
-      fold("*", "All websites", { note: ["What counts where nothing else is set.", said(st.manner.browser)].filter(Boolean).join(" "), control: "" }, () => [...usual.map(settingRow), ...manner(st.manner.browser || {}, null, (put) => send({ manner: { kind: "browser", put } }), "your browser", true)]),
+      fold("*", "All websites", { note: ["What counts where nothing else is set.", said(st.manner.browser)].filter(Boolean).join(" "), control: "" }, () => [...rows(usual), ...manner(st.manner.browser || {}, null, (put) => send({ manner: { kind: "browser", put } }), "your browser", true)]),
       st.groups.map((g) => fold(`kind ${g.id}`, g.name, { note: g.ready ? apart(g, usual) : "Counts once the lists of websites are fetched, further down on this page.", control: info(g.help) },
         () => usual.filter((x) => x.type === "choice").map((x) => answer(x, g.own[key(x)], `As for all websites (${called(x, x.value)})`, x.choices, g.name, (v) => send({ group: { id: g.id, put: { [key(x)]: v } } }))).concat(manner(st.manner[`kind ${g.id}`] || {}, st.manner.browser || {}, (put) => send({ manner: { kind: "kind", name: g.id, put } }), g.name, true))))),
-    ...closed(st.mine, send, fold, button, usual.find((x) => x.id === "browser.mine")),
     ...siteLists(redraw, tell, load))].flat()];
 }
 
@@ -71,16 +70,6 @@ const key = (x) => (x.id === "browser.sites" ? "go" : x.id.slice(8)), called = (
 /** What is set apart for a kind of website, in one line. */
 const apart = (g, usual) => usual.filter((x) => g.own[key(x)]).map((x) => `${x.label}: ${called(x, g.own[key(x)])}`).concat(said(st.manner[`kind ${g.id}`]) || []).join(" \u00b7 ") || "As for all websites.";
 const answer = (x, value, usually, choices, where, put) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, x.label), x.help ? info(x.help) : ""), h("select", { "aria-label": `${x.label}, ${where}`, onchange: (e) => put(e.target.value) }, h("option", { value: "" }, usually), choices.map(([v, t]) => h("option", { value: v, selected: v === value }, t))));
-
-/** Cookies of websites he closes: where it is not sure whether he has a login, and what went (core/site_mine.py). */
-function closed(m, send, fold, button, row) {
-  if (!m.on && !m.log.length && !m.maybe.length && !m.logins.length) return [];
-  const say = (name, is) => send({ login: { name, is } }), line = (name, ...more) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, name), h("span", { class: "answer-wrap" }, more));
-  return [head("Cookies of websites you close", "", row?.help || ""), h("div", { class: "perm-card", id: "goneCard" },
-    m.maybe.length ? fold("maybe", `Do you have a login there? (${m.maybe.length})`, { note: "Not sure, so their cookies stay until you say it. Once for each website.", control: "" }, () => m.maybe.map((n) => line(n, button("Yes, keep them", () => say(n, "login")), button("No login", () => say(n, "no"))))) : "",
-    m.logins.length ? fold("logins", `Seen signed in (${m.logins.length})`, { note: "They count as \"Websites where you have a login\".", control: "" }, () => m.logins.map((n) => line(n, button("No login", () => say(n, "no"))))) : "",
-    fold("gone", `What went${m.log.length ? ` (${m.log.length})` : ""}`, { note: !m.log.length ? "Nothing yet." : `The last: ${m.log[0][1]}, ${when(m.log[0][0])}${m.log[0][3] === "show" ? ", only shown" : ""}`, control: "" }, () => m.log.map(([t, n, c, how]) => h("div", { class: "small site-did" }, h("span", { class: "muted" }, `${when(t)}  `), `${n}: ${c} cookie${c === 1 ? "" : "s"} ${how === "show" ? "would go" : "deleted"}`))))];
-}
 
 /** What the model did there, the newest first (core/site_visits.py). */
 function did(r) {
@@ -115,6 +104,6 @@ function site(r, usual, send, kind, above = "") {
   return [...partsOf(r, send), ...kinds.flatMap((x) => [one(x), ...(x.id === "browser.pay" && own.pay === "limit" ? [
     field("most", "At most", "In the money the page shows. The app reads the price on the page itself, not the model. Can it not read one, or is it more: you are asked.", { type: "number", min: 0, step: "any", placeholder: "25" }),
     field("words", "Only for", "Words of the thing; one of them has to stand on the page. Empty = anything.", { placeholder: "coffee filters, Hario V60" }),
-    field("left", "How often", "1 = one time only. Empty = no limit.", { type: "number", min: 0, placeholder: "1" }), field("until", "Until", "The last day it counts. Empty = no end.", { type: "date" })] : []), ...(x.id === "browser.forget" && ["new", "all"].includes(own.forget || kind?.own.forget || x.value) ? [field("wait", "How long after that", "Seconds. Empty = as for all websites.", { type: "number", min: 0, placeholder: String(usual.find((y) => y.id === "browser.forget_wait")?.value ?? 30) })] : [])]),
+    field("left", "How often", "1 = one time only. Empty = no limit.", { type: "number", min: 0, placeholder: "1" }), field("until", "Until", "The last day it counts. Empty = no end.", { type: "date" })] : []), ...(x.id === "browser.forget" && ["new", "all"].includes(own.forget || kind?.own.forget || x.value) ? [field("wait", "Delay", "Seconds. Empty = as for all websites.", { type: "number", min: 0, placeholder: String(usual.find((y) => y.id === "browser.forget_wait")?.value ?? 30) })] : [])]),
     h("div", { class: "perm-row" }, h("div", { class: "perm-text", style: "flex:1" }, h("b", {}, "Your own words for this website"), h("div", { class: "muted small" }, above ? `The model reads them with every page there, together with those for ${above}.` : "The model reads them with every page there, before those for all websites."), note)), h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "How it is done here"), h("div", { class: "muted small" }, own.flow ? "Each time the model comes here it is told to follow these steps." : "Nothing is kept: the model finds its own way each time. To keep one: say \"save how you did it on this website\" in the chat, or press \"Keep this as the way to do it here\" at a visit above.")), h("select", { "aria-label": `Job flow for ${r.name}`, onchange: (e) => put({ flow: e.target.value }) }, h("option", { value: "" }, above ? `As for ${above}` : "Nothing, it finds its own way"), [...new Set([...st.flows, ...(own.flow ? [own.flow] : [])])].map((f) => h("option", { value: f, selected: f === own.flow }, f)))), waysButton(`site ${r.name}`)];
 }

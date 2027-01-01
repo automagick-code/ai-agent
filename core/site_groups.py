@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import logins, site_lists, site_rules
+from . import logins, options_fixed, site_lists, site_rules
 from .store import JsonStore
 
 GROUPS = {"login": "Websites where you have a login", "top10k": "The biggest ones (first 10,000)", "top100k": "Well known (first 100,000)", "top1m": "Less known (first million)", "unknown": "Hardly known"}
@@ -89,7 +89,7 @@ def of(base, host: str) -> str:
 def opt(base, host: str, usual):
     """The settings as they are on this kind of website."""
     mine = load(base, usual).get(of(base, host), {})
-    return lambda id_: mine[id_[8:]] if id_.startswith("browser.") and id_[8:] in mine else usual(id_)
+    return lambda id_: mine[id_[8:]] if id_.startswith("browser.") and id_ not in options_fixed.FIXED and id_[8:] in mine else usual(id_)
 
 
 def go(base, host: str, usual) -> str:

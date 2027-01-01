@@ -48,5 +48,6 @@ export function listeners() {
     h("details", { class: "pad-y" }, h("summary", {}, "One that is not in this list"), h("ol", { class: "small" }, h("li", {}, "Open ", h("a", { href: "https://huggingface.co/models?search=whisper%20ggml", target: "_blank", rel: "noreferrer" }, "Hugging Face, searched for \"whisper ggml\""), " and get a file whose name begins with ggml and ends in .bin."),
       h("li", {}, "Put it into the app's folder ", h("code", {}, "runtime\\voice"), "."), h("li", {}, "Write the file's name here. Empty = the one that is in use above.")),
       ...(st.data ? [settingRow(st.data.groups.flatMap((g) => g.items).find((x) => x.id === "voice.file"))] : [])),
+    ...(st.data ? [settingRow(st.data.groups.flatMap((g) => g.items).find((x) => x.id === "voice.second"))] : []),
   ]);
 }

@@ -365,3 +365,12 @@ Usual now (`job_form.shows`: made); any chat can be chosen at the job (`in_chat`
 
 ## Settings that do nothing now are folded away (0.54.0, his word 01-01 07:48 and 08:02)
 `core/options_needs.py` NEEDS: setting, the one it hangs on, the answers that make it count (one is enough; a chain counts too). `opts.js rows(items)` draws a card: what does not count stands behind three dots at the row it hangs on, no line of text (his word: no junk text). Is that row on another page, the setting stays. Only what has NO effect is in the list: what can still count for one website or program of its own (well known, cookies of websites) is not. Switch `app.fold`. The search of the settings always finds all.
+
+## Fewer settings (0.55.0, his words 01-01 08:28, 09:18, 10:04)
+- `core/options_fixed.py`: FIXED (no setting any more: the usual value, whatever was saved), HIDDEN (works, but is set elsewhere), WAS (old names, for the search). The code behind them still asks `opt(...)`, so nothing else had to change; what belongs to `browser.mine` (site_mine.py, gone.js, extension/mine.js) is switched off by it and can be taken out one day.
+- `core/options_needs.py` of(): `needs` (no effect = not on the page) and `below` (drop-down below its parent). `opts.js rows` draws both; the three dots of 0.54.0 are gone.
+- Names: one or two words, no sentence; the explanation behind the i.
+- Phone: "Only messages" is a set of its own (`own.view start`), its rows are hidden then. Quiet hours: two settings in one row.
+
+## Dictating in the middle of a text (0.55.0, his word 01-01 09:18)
+`core/caret.py around()`: the letters before and behind the cursor and whether something is marked, by UI Automation (text pattern), 0.35 s at most; None = the program does not tell. `dictate._put` asks it once, for the first words after a click: `lead` (blank, capital) is kept in `_s["lead"]` and fits every later version of the same words, so the better text after a pause does not lose the blank; `tail` puts a blank behind and the cursor back before it. Keys: `said_orders._key`, `dictate._keys` ("ctrl+shift+left x3"). In Symphony's own box the page presses them (`talk.js press`). Tests: `tests/test_caret.py` with a pretend box. NOT tried on a real Windows.

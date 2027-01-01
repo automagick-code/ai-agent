@@ -81,10 +81,10 @@ function rules(w, send, on) {
   const start = async (x) => { if (x.id === "all" && !await ask(`${x.help} Whoever holds your phone or gets into your mail could do all of it too. Set this for ${w.title}?`)) return; send({ way: w.id, start: x.id }); };
   const [may, how] = ["phone_may", "phone"].map((id) => w.groups.find((g) => g.id === id));
   return h("div", {}, h("details", { open: folds.may, ontoggle: (e) => { folds.may = e.target.open; } }, h("summary", {}, may.title, info("Only for this connection. What needs no yes at the PC needs none here: the page Permissions counts as always. This table is about the questions. \"Only at the PC\": it is not done, and the question waits on the page Waiting for you.")),
-    h("div", { class: "row pad-y", style: "flex-wrap:wrap" }, "Start from: ", d.starts.map((x) => h("span", {}, button(x.title, () => start(x), w.start === x.id ? "primary" : ""), info(x.help)))), may.items.map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, back(s), field(s))))),
+    h("div", { class: "row pad-y", style: "flex-wrap:wrap" }, "Start from: ", d.starts.map((x) => h("span", {}, button(x.title, () => start(x), w.start === x.id ? "primary" : ""), info(x.help)))), w.start === "talk" ? h("p", { class: "muted small pad-y" }, "It only answers, reads and looks things up. To allow more, start from another set.") : may.items.map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, back(s), field(s))))),
   h("details", { open: folds.how, ontoggle: (e) => { folds.how = e.target.open; } }, h("summary", {}, "Times and behavior"),
     row("Results of jobs come here", "They go to one connection.", d.first === w.id ? h("span", { class: "muted" }, "Yes") : w.on ? button("Send them here", () => send({ first: w.id })) : h("span", { class: "muted" }, on.length ? `They go to ${on.find((x) => x.id === d.first)?.title || on[0].title}` : "Switch it on first")),
-    how.items.map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, back(s), field(s))))),
+    how.items.filter((s) => s.id !== "phone.quiet_to").map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, back(s), field(s), ...(s.id === "phone.quiet_from" ? ["to", field(how.items.find((x) => x.id === "phone.quiet_to"))] : []))))),
   h("div", { class: "row pad-y" }, button("Remove this connection", async () => { if (await ask(`Remove ${w.title}, with its key and its settings?`) && await send({ way: w.id, remove: true })) open = ""; })));
 }
 

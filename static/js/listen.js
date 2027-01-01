@@ -72,10 +72,8 @@ async function vad() {
 const read = (key, usual) => { try { return JSON.parse(localStorage.getItem(key)) ?? usual; } catch { return usual; } };
 export const device = () => read("voiceMic", "");
 /** What the browser does with the sound first: takes the loudspeakers out (echo), hiss and fans (noise), and makes quiet speech louder (gain). None of them tells people apart, that is core/my_voice.py. "echo": only the first, for a good microphone that sounds dull with the others. */
-export const cleaning = () => read("voiceClean", "all");
 export function asked(device) {
-  const c = cleaning();
-  return { audio: { channelCount: 1, echoCancellation: c !== "off", noiseSuppression: c === "all", autoGainControl: c === "all", ...(device ? { deviceId: { ideal: device } } : {}) } };
+  return { audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(device ? { deviceId: { ideal: device } } : {}) } };
 }
 
 /** Opens the microphone. Returns stop(). */

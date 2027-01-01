@@ -17,26 +17,27 @@ Symphony notices by itself when the extension is there. The browser warns that i
 ## What it can do there
 - It works in tabs of its own, in a green group called "Agent". Your own tabs are never closed.
 - It uses your logins where you are signed in. It never sees a password.
-- It can get three things of a page: the text, the data the website loads in the background (lists, prices), and a picture with a number on each button. "What comes with every page" decides which. The picture needs a model that can see.
+- It can get three things of a page: the text, the data the website loads in the background (lists, prices), and a picture with a number on each button. **Page loading** decides which come with every page. A model that can not see gets a description in words in place of the picture.
 - A check whether you are human is yours to press. Symphony does not get around it.
 
 ## Its tabs
-They are closed when a job is done, also those a website opened by itself and those left over from before your browser was started again. Three more settings:
-- at most 4 tabs at once
-- a tab nobody used for 30 minutes goes, also while the job runs
-- when the model asked you something, its tab waits 5 minutes for your answer
-
-With "Leave them open" two of these do nothing, and they are folded away behind the three dots.
+**Close tabs when done** is on at first. It closes the model's own tabs, those a website opened by itself, and those left over from before your browser was started again. Click its name for two more:
+- **Max tabs:** at most 4 at once.
+- **Close unused tabs:** a tab nobody used for 30 minutes goes. This also counts while the model waits for your answer.
 
 ## What it may do on a website
 First counts what you set for that website, then its kind, then "All websites".
-- **All websites:** what it may do by itself: pay, send, make an account, delete, and so on.
+- **All websites:** what it may do by itself: buy, send or post, create an account, delete or cancel, and so on. A yes for ebay.com also counts for signin.ebay.com.
 - **Kinds of websites:** where you have a login, the biggest ones, less known ones. They count once the lists of websites are fetched, further down on the page.
 - **Your list of websites:** each one you set or the model went to. "Never" keeps it away from there.
 
 **Parts of a website** stand below it, such as search.ebay.com below ebay.com. A part follows its website in everything until you set something for it. One comes by itself only when the usual way failed there and another way worked.
 
-## Keep what worked
+## What stays in your browser
+- **Cookie banners:** Necessary rejects what is optional. All accepts everything.
+- **Clear site data:** what a website stored while the model was there goes again, 30 seconds after it left. New takes only what came in that visit, so your own logins stay. All takes everything of that website. It is off at first. Cookies of websites you visit yourself are up to your browser.
+
+## Remember what works
 When a job went well on a website, a line under the answer asks whether to keep the way. The model then goes by it the next time. It stands at the website as "How it is done here", where you can change or remove it.
 
 ## When something is odd

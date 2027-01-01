@@ -20,7 +20,7 @@ class Help(unittest.TestCase):
                             self.assertRegex(said_aloud.signs(say.replace("\u2026", "yes")), r'"yes"|\(yes\)')
                     else:
                         for cursor in (False, True) if not r["where"] else (r["where"] == "cursor",):
-                            self.assertTrue(said_orders.order(say, "I like llama a lot. And two words more", "more", cursor), (say, cursor))
+                            self.assertTrue(said_orders.order(say, *(("", "") if r["what"].startswith(("Right after", "The same without", "Marks")) else ("I like llama a lot. And two words more", "more")), cursor), (say, cursor))
 
     def test_every_order_of_the_code_stands_in_the_list(self):
         done = set()

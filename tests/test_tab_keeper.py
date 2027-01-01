@@ -29,10 +29,10 @@ class Keeper(unittest.TestCase):
 
     def test_it_waits_then_goes(self):
         tab_keeper.wait(self.access, lambda: 0)
-        self.assertEqual((tab_keeper.look(lambda: 299), self.tab.closed), (0, 0))
-        self.assertEqual((tab_keeper.look(lambda: 300), self.tab.closed), (1, 1))
+        self.assertEqual((tab_keeper.look(lambda: 1799), self.tab.closed), (0, 0))
+        self.assertEqual((tab_keeper.look(lambda: 1800), self.tab.closed), (1, 1))
         self.assertEqual(browse._tabs, {})
-        self.assertEqual(tab_keeper.look(lambda: 999), 0)
+        self.assertEqual(tab_keeper.look(lambda: 2999), 0)
 
     def test_he_answers_in_time(self):
         tab_keeper.wait(self.access, lambda: 0)

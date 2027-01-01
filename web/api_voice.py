@@ -21,7 +21,7 @@ def status(app, req):
         voice.warm(app.base, str(opt("voice.file") or "") or str(opt("voice.model")))
     if options.Options(app.settings.load())("mine.who") != "all":
         ear_model.warm(app.base)
-    return {**voice.status(app.base), **{k: _state[k] for k in ("running", "text", "error")}, "send": bool(options.Options(app.settings.load())("voice.send")), "model": str(options.Options(app.settings.load())("voice.model")), "wake": str(options.Options(app.settings.load())("voice.wake") or ""),
+    return {**voice.status(app.base), **{k: _state[k] for k in ("running", "text", "error")}, "send": float(options.Options(app.settings.load())("voice.turn")) > 0, "model": str(options.Options(app.settings.load())("voice.model")), "wake": str(options.Options(app.settings.load())("voice.wake") or ""),
             **{k: options.Options(app.settings.load())(f"voice.{k}") for k in ("turn", "far", "awake")}}
 
 

@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from core import options_fixed
 from core import options, site_groups, site_lists, site_mine, site_own, site_rules
 
 RANK = {"big.com": 50, "shop.com": 40_000, "less.com": 600_000}
@@ -66,6 +67,7 @@ class Cookies(Base):
         self.assertFalse(site_mine.on(self.base, self.opt))
         self.assertEqual(self.closed("news.shop.com"), "keep")
 
+    @mock.patch.object(options_fixed, "FIXED", set())      # the code for it is still there
     def test_a_login_stays(self):
         self.set["browser.mine"] = "clean"
         self.assertTrue(site_mine.on(self.base, self.opt))
@@ -76,6 +78,7 @@ class Cookies(Base):
         site_mine.signed(self.base, "shop.com")
         self.assertEqual(self.closed("shop.com"), "clean")
 
+    @mock.patch.object(options_fixed, "FIXED", set())      # the code for it is still there
     def test_not_sure_stays_and_is_asked_once(self):
         self.set["browser.mine"] = "clean"
         self.assertEqual(self.closed("less.com", True), "keep")
@@ -83,12 +86,14 @@ class Cookies(Base):
         site_mine.say(self.base, "less.com", "no")
         self.assertEqual((self.closed("less.com", True), site_mine.view(self.base)["maybe"]), ("clean", []))
 
+    @mock.patch.object(options_fixed, "FIXED", set())      # the code for it is still there
     def test_one_website_apart(self):
         site_own.change(self.base, "tiny.org", {"mine": "clean"})
         self.assertTrue(site_mine.on(self.base, self.opt))
         self.assertEqual((self.closed("tiny.org", True), self.closed("shop.com")), ("clean", "keep"))
         self.assertEqual(site_mine.closed(self.base, self.opt, "127.0.0.1", False)["how"], "keep")
 
+    @mock.patch.object(options_fixed, "FIXED", set())      # the code for it is still there
     def test_the_small_message(self):
         self.assertFalse(site_mine.view(self.base, self.opt)["on"])
         self.set["browser.mine"] = "show"

@@ -94,7 +94,7 @@ class Cookies(unittest.TestCase):
         self.assertIn("necessary", click_rules.no_to(both, ["this accepts cookies"], opt()))
         self.assertEqual((click_rules.no_to(alone, ["this accepts cookies"], opt()), click_rules.left(["this accepts cookies"], opt())), ("", []))      # nothing to choose
         self.assertEqual(click_rules.no_to(both, ["this accepts cookies"], opt(cookies="yes")), "")
-        self.assertEqual(click_rules.left(["this accepts cookies"], opt(cookies="ask")), ["this accepts cookies"])
+        self.assertIn("necessary", click_rules.no_to(both, ["this accepts cookies"], opt(cookies="never")))      # "Never" is gone (01-01): a website that insists on a click stayed shut
         self.assertEqual(click_rules.reasons(button("Reject all", around=both["around"])), [])
         terms = click_rules.reasons(button("I agree to the terms", around="cookies"))
         self.assertIn("this accepts terms", terms)

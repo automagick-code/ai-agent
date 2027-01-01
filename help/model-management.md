@@ -37,7 +37,7 @@ The table under "What it is compared in" shows the test that runs now and the re
 ## When tests may run by themselves
 This counts for the tests and for the race. They only run while nobody uses the PC. Touch the mouse, dictate or give the model a job, and they stop within seconds. They go on, or begin anew, when the PC is free again.
 
-"Only at night" brings two more settings: when the night begins and when it ends. With "Whenever I am away" these two do nothing, so they are folded away behind the three dots beside "When".
+"Only at night" brings two more settings: when the night begins and when it ends. With "Whenever I am away" these two do nothing, so they are not there. With "Only at night" click the small arrow beside "When".
 
 ## Settings and speed of one model
 1. Choose the model.

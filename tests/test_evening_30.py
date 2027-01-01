@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+from core import options_fixed
 from core import activity, activity_rules, activity_view, agent_loop, agent_tools, approvals, asker, browse, fitreport, hands, held, his_hands, important, live, mine, permissions, policy, reqlog, runner, server, undo
 
 LOAD = "load_tensors: offloaded 41/42 layers to GPU\nload_tensors:        CUDA0 model buffer size =  7270.40 MiB\n"
@@ -153,6 +154,7 @@ class PageOfTheJob(Base):
             agent_tools.gate(access, "computer", {"op": "scroll"})
         self.assertIn("Say which window", str(no.exception))
 
+    @mock.patch.object(options_fixed, "FIXED", set())      # the code for it is still there
     def test_other_windows_still_ask(self):
         access = self.access()
         self.assertIn("mouse and the keyboard", agent_tools.gate(access, "computer", {"op": "click", "on": "1", "window": "Notepad"})["summary"])

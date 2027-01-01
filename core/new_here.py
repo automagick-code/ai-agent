@@ -7,7 +7,7 @@ from pathlib import Path
 
 MARK = "new_here"
 # he has not met the app yet: it asks where the usual value is "go ahead" with something that leaves the PC or can not be taken back
-CAREFUL = {"browser.sites": "ask", "browser.clip": "ask", "browser.unknown": "ask", "browser.post": "ask", "browser.account": "ask", "browser.terms": "ask", "browser.delete": "ask", "browser.confirm": "ask", "do.discard": "ask"}
+CAREFUL = {"browser.sites": "ask", "browser.unknown": "ask", "browser.post": "ask", "browser.account": "ask", "browser.terms": "ask", "browser.delete": "ask", "browser.confirm": "ask", "do.discard": "ask"}
 
 
 def settle(base, settings) -> bool:

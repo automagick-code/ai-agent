@@ -4,6 +4,7 @@ import unittest
 from array import array
 from unittest import mock
 
+from core import options_fixed
 from core import dictate, my_voice, tidy, voice_joins
 from core.said_aloud import write
 from tests.test_dictate import Dictate
@@ -115,6 +116,7 @@ class Joins(Dictate):
         self.box = ""
         self.assertEqual(self.hear("New one.", asis="old words")["asis"], "")
 
+    @mock.patch.object(options_fixed, "FIXED", set())      # the code for it is still there
     def test_switched_off(self):
         self.app.settings.d.update({"voice.join": False, "voice.tidy": "off"})
         self.hear("Um the.")
@@ -142,7 +144,7 @@ class Joins(Dictate):
         self.assertEqual(self.desk.text[7], "I want I want the list.")
 
     def test_the_model_in_another_program(self):
-        self.app.settings.d["voice.tidy_there"] = "model"
+        self.app.settings.d["voice.tidy"] = "model"
         with mock.patch.object(voice_again, "by_model", side_effect=lambda app, t, n: t.replace("I went, I drove", "I drove")):
             self.assertTrue(self.hear("I went, I drove home.", True)["again"])
             self.assertEqual(self.desk.text[7], "I went, I drove home.")        # at once
@@ -153,6 +155,7 @@ class Joins(Dictate):
             api_voice.hear(self.app, {"body": {"sound": sound(), "box": "", "talk": "t", "cursor": True}})
         self.assertEqual(self.desk.text[7], "I drove home. I drove back.\n")
 
+    @mock.patch.object(options_fixed, "FIXED", set())      # the code for it is still there
     def test_with_the_clipboard_it_is_put_there_once(self):
         self.app.settings.d["voice.put"] = "paste"
         with mock.patch.object(dictate, "_paste", lambda d, t: d.char(t)):

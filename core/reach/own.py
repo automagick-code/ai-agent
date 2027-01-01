@@ -90,8 +90,8 @@ def start(base, id_: str, which: str) -> None:
 
 def view(base, id_: str, kind: str) -> dict:
     opt = kept.opt(base, id_)
-    groups = [{"id": g, "title": title, "items": [dict(s, value=opt(s["id"])) for s in items if s["id"] != "phone.minutes" or kind in ("mail", "flow")]} for g, title, items in options.GROUPS if g in GROUPS]
-    return {"groups": groups, "start": next((k for k, (_t, _h, v) in START.items() if all(opt(i) == x for i, x in v.items())), "")}
+    groups = [{"id": g, "title": title, "items": [dict(s, value=opt(s["id"])) for s in items if not s.get("old") and (s["id"] != "phone.minutes" or kind in ("mail", "flow"))]} for g, title, items in options.GROUPS if g in GROUPS]
+    return {"groups": groups, "start": "talk" if opt("phone.only_talk") is True else next((k for k, (_t, _h, v) in START.items() if all(opt(i) == x for i, x in v.items())), "")}
 
 
 def gate_talk(opt, name_: str) -> None:

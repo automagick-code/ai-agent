@@ -59,7 +59,7 @@ class FirstStart(Base):
         self.assertTrue(new_here.settle(self.base, self.settings))
         self.assertEqual(json.loads((self.base / "config" / "home.json").read_text())["chats"], str(self.base / "Chats"))
         opt = options.Options(self.settings.load())
-        self.assertEqual((opt("browser.sites"), opt("browser.clip"), opt("browser.on")), ("ask", "ask", False))
+        self.assertEqual((opt("browser.sites"), opt("browser.post"), opt("browser.on")), ("ask", "ask", False))
         self.settings.update(agent={"browser.sites": "yes"})
         self.assertFalse(new_here.settle(self.base, self.settings))      # only once
         self.assertEqual(options.Options(self.settings.load())("browser.sites"), "yes")

@@ -10,10 +10,12 @@ ASK = re.compile(r"(?:(?:show|give|list|open|read)(?: me)? )?(?:the |all |my )*(
 CLOSE = re.compile(r"(?:close|hide) (?:the )?(?:voice |commands? )*(?:help|list)", re.I)
 GROUPS = [
     ("Send and keys", "send enter submit press key tab", [
-        (["send it"], "Sends the message; in another program it presses Enter.", BOTH), (["press enter", "press tab", "press escape"], "Presses that key.", CURSOR)]),
+        (["send it"], "Sends the message; in another program it presses Enter.", BOTH), (["press space", "press delete", "press backspace three times"], "Presses that key.", BOTH), (["press enter", "press tab", "press arrow left", "press control c"], "These too, and escape, home, end, page up, F5 and so on.", CURSOR), (["space", "delete", "backspace"], "The same without \"press\", when you say nothing else right after a click.", CURSOR)]),
     ("Delete and take back", "delete erase remove clear undo scratch backspace back wrong", [
         (["scratch that"], "The last piece you said goes.", BOTH), (["delete the last sentence"], "The last sentence goes.", BOTH), (["backspace three words", "delete the last word"], "So many words go.", BOTH),
-        (["delete all that"], "All you have said since your last click goes.", BOTH), (["delete the entire line"], "The line goes, also what you typed yourself.", BOTH), (["delete everything in the box"], "The whole box is emptied.", BOTH), (["undo"], "Takes the last change back.", CURSOR)]),
+        (["delete all that"], "All you have said since your last click goes.", BOTH), (["delete the entire line"], "The line goes, also what you typed yourself.", BOTH), (["delete everything in the box"], "The whole box is emptied.", BOTH), (["delete the next word", "delete the last two words"], "Right after a click: the words beside the cursor go.", CURSOR), (["undo"], "Takes the last change back.", CURSOR)]),
+    ("Move and mark", "move go select mark highlight cursor beginning end", [
+        (["go to the end of the line", "go to the beginning"], "Moves the cursor.", CURSOR), (["select the last word", "select the next three words", "select everything"], "Marks it. Then talk, and your words take its place.", CURSOR)]),
     ("Correct", "correct change replace fix learn word name spell clean", [
         (["change llama to lama"], "Changes a word that stands there.", BOTH), (["learn the word Ornith"], "It writes this word right from now on.", BOTH), (["exactly as I said it"], "Undoes the clean-up: every word as you said it.", BOTH)]),
     ("Where your words go", "where cursor pin unpin window agent mode microphone go dictate anywhere", [
@@ -46,11 +48,12 @@ def listing(of: str = "") -> dict:
     """{groups: [{name, rows: [{say, what, where}]}], of, none}: none = nothing fits that word, so all is shown."""
     words = [w[:-1] if len(w) > 4 and w.endswith("s") else w for w in re.findall(r"\w+", str(of).lower()) if w not in ("the", "a", "an", "to", "and", "it", "for")]
     rows = lambda g: [{"say": say, "what": what, "where": where} for say, what, where in g[2]]      # noqa: E731
-    every, out = [{"name": g[0], "rows": rows(g)} for g in GROUPS], []
+    every, out, beside = [{"name": g[0], "rows": rows(g)} for g in GROUPS], [], []
     if words:
         for g in GROUPS:
             if any(w in g[1].split() or w in g[0].lower() for w in words):
                 out.append({"name": g[0], "rows": rows(g)})
             elif hits := [r for r in rows(g) if any(re.search(rf"(?<!\w){re.escape(w)}", f"{' '.join(r['say'])} {r['what']}".lower()) for w in words)]:
-                out.append({"name": g[0], "rows": hits})
+                beside.append({"name": g[0], "rows": hits})
+        out += beside                                 # first the subject itself, then single lines of others
     return {"groups": out or every, "of": of if out else "", "none": of if words and not out else ""}

@@ -32,6 +32,7 @@ The work itself: nothing here knows about the page.
 - `core/browser_list.py` Looks once a day into the list his browser keeps for filling in forms (a file on this PC, "Web Data"), when he switched that on (forms.list, off as it comes).
 - `core/browser_yes.py` Did he say yes in the chat already?
 - `core/cards.py` A card for every tool:
+- `core/caret.py` WHAT STANDS AROUND THE CURSOR in the program in front (his word 01-01 09:18:
 - `core/catalog.py` Reads the settings catalog (catalog/*.json) and checks it for mistakes.
 - `core/change_where.py` FIND + COMPARE + EDIT IN ONE REQUEST (his word, 12-24):
 - `core/chat.py` Chat with the running llama-server (OpenAI-style streaming endpoint).
@@ -175,6 +176,7 @@ The work itself: nothing here knows about the page.
 - `core/once.py` WHAT STANDS ON NEVER, AND HE ASKS FOR IT HIMSELF (his word 12-29 23:27:
 - `core/one_sign.py` One sign wrong and the whole program is dead:
 - `core/options.py` Every switch and number of the tool system, in one list.
+- `core/options_fixed.py` SETTINGS THAT ARE NO SETTINGS ANY MORE (his word 01-01 08:28 and 09:18:
 - `core/options_needs.py` WHICH SETTINGS COUNT ONLY WITH ANOTHER ONE (his wish 01-01:
 - `core/other_backend.py` ANOTHER PROGRAM'S MODEL SERVER (his wish 12-27 09:09:
 - `core/outside.py` OUTSIDE MODELS AS ADVISERS (his wish, 12-26):

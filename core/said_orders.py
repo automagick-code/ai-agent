@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from core import said_aloud, said_help
+from core import caret, said_aloud, said_help
 
 NUMBERS = {w: n for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())} | {"a": 1, "the last": 1, "last": 1, "thirty": 30, "forty": 40, "fifty": 50, "a couple of": 2, "a few": 3}
 _N = r"(\d+|" + "|".join(sorted(map(re.escape, NUMBERS), key=len, reverse=True)) + ")"
@@ -39,7 +39,16 @@ PIN_TO = re.compile(r"pin (?:it )?(?:to )?(?:the )?(\w+(?: \w+){0,2}?)(?: window
 # a lesson (core/teach.py): "watch me", "I'll teach you something", "watch me do the weekly report"; "done teaching"
 TEACH = re.compile(r"(?:(?:ok(?:ay)?|now|hey) )*(?:watch me|(?:i(?:'ll| will| want to| am going to|'m going to) |let me )?(?:teach|show) you (?:something(?: new)?|a (?:new )?(?:job|task)|how to (?P<how>.+))|start teaching)(?: do (?P<do>.+))?", re.I)
 TAUGHT = re.compile(r"(?:(?:ok(?:ay)?|now|i'?m|i am|we'?re) )*(?:done|finished|stop|end) (?:teaching|showing(?: you)?|the lesson|watching(?: me)?)", re.I)
-KEY = re.compile(r"(?:press|hit|push) (?:the )?(enter|return|tab|escape)(?: key)?", re.I)
+_KEYS = {"enter": "enter", "return": "enter", "tab": "tab", "escape": "escape", "esc": "escape", "space": "space", "spacebar": "space", "space bar": "space", "delete": "delete", "backspace": "backspace", "back space": "backspace",
+         **{f"{a}{b}": b for a in ("", "arrow ", "cursor ") for b in ("left", "right", "up", "down")}, **{f"{b} arrow": b for b in ("left", "right", "up", "down")}, "home": "home", "end": "end", "page up": "page up", "page down": "page down", **{f"{f} {n}".replace("f ", "f"): f"f{n}" for f in "f" for n in range(1, 13)}}
+_TIMES = rf"(?: (?:(?P<twice>twice)|(?P<times>{_N[1:-1]}) times?))?"
+KEY = re.compile(rf"(?:press|hit|push|tap) (?:on )?(?:the )?(?P<held>(?:(?:control|ctrl|shift|alt) (?:and |plus )?)*)(?P<key>{'|'.join(sorted(map(re.escape, _KEYS), key=len, reverse=True))}|(?<=[a-z] )[a-z])(?: (?:key|button))?{_TIMES}", re.I)      # his word 01-01: "press space", "press delete three times"
+BARE = {"space": "space", "spacebar": "space", "space bar": "space", "delete": "delete", "backspace": "backspace", "back space": "backspace"}      # without "press": only when it is all he says right after a click
+MARKED = re.compile(r"(?:delete|erase|remove|scratch|clear) (?:that|this|it)", re.I)
+AWAY = [(re.compile(rf"{_DEL} (?:the )?(?:last |previous )?{_N} words?", re.I), "ctrl+backspace"), (re.compile(rf"{_DEL} (?:the )?(?:last |previous )word", re.I), "ctrl+backspace"),
+        (re.compile(rf"{_DEL} (?:the )?next (?:{_N} )?words?", re.I), "ctrl+delete"), (re.compile(rf"(?:select|mark|highlight) (?:the )?(?:last |previous )(?:{_N} )?words?", re.I), "ctrl+shift+left"), (re.compile(rf"(?:select|mark|highlight) (?:the )?next (?:{_N} )?words?", re.I), "ctrl+shift+right")]
+GO = [(re.compile(r"(?:go|jump) to the (?:beginning|start)(?: of the line)?", re.I), "home"), (re.compile(r"(?:go|jump) to the end(?: of the line)?", re.I), "end"),
+      (re.compile(r"(?:go|jump) to the (?:beginning|start|top) of the (?:text|box|message|page)", re.I), "ctrl+home"), (re.compile(r"(?:go|jump) to the (?:end|bottom) of the (?:text|box|message|page)", re.I), "ctrl+end"), (re.compile(r"(?:select|mark|highlight) (?:all|everything)", re.I), "ctrl+a")]
 AT_CURSOR = ("back", "back1", "sentence", "scratch", "clear", "change", "learn", "asis", "sleep", "quiet")      # "allow it" or "slower" said to another program is text
 # his own way of saying it (12-27 17:43, all of it came out as text): "delete all that", "backspace the entire line"
 _GO = r"(?:back ?space|delete|erase|remove|clear|scratch|cancel|take (?:back|out|away)|get rid of|wipe)"
@@ -64,6 +73,32 @@ def _find(box: str, wrong: str) -> re.Match | None:
     bits = [re.escape(w) for w in re.findall(r"[^\W_]+(?:'\w+)?", wrong)]
     hits = list(re.finditer(r"(?<!\w)" + r"[\W_]+".join(bits) + r"(?!\w)", box, re.I)) if bits else []
     return hits[-1] if hits else None
+
+
+def _key(said: str, plain: str, box: str, cursor: bool) -> str:
+    """The keys he names, "" = none. Without the word "press" only in another program and right after a click, when nothing of this stands there yet: in the middle of a sentence "space" and "delete" are words."""
+    count = lambda w: f" x{n}" if (n := int(w) if w.isdigit() else NUMBERS[w.lower()]) > 1 else ""      # noqa: E731
+    if m := KEY.fullmatch(said):
+        held = "".join(f"{ {'control': 'ctrl'}.get(w, w) }+" for w in re.findall(r"control|ctrl|shift|alt", m["held"].lower()))
+        name = _KEYS.get(m["key"].lower(), "") or m["key"].lower()
+        if not cursor and (held or name not in ("space", "delete", "backspace", "left", "right", "home", "end")):      # in Symphony's own box the page does these few (static/js/talk.js)
+            return ""
+        return held + name + (" x2" if m["twice"] else count(m["times"]) if m["times"] else "") if len(name) > 1 or held else ""
+    if not cursor:
+        return ""
+    for pattern, key in GO:
+        if pattern.fullmatch(plain):
+            return key
+    if box.strip():
+        return ""
+    if plain.lower() in BARE:
+        return BARE[plain.lower()]
+    if MARKED.fullmatch(plain):
+        return "delete" if (caret.around() or {"marked": True})["marked"] else ""
+    for pattern, key in AWAY:
+        if m := pattern.fullmatch(plain):
+            return key + (count(m[1]) if m.re.groups and m[1] else "")
+    return ""
 
 
 def order(raw: str, box: str = "", last: str = "", cursor: bool = False) -> dict | None:
@@ -99,8 +134,8 @@ def order(raw: str, box: str = "", last: str = "", cursor: bool = False) -> dict
         return {"box": box, "do": "taught", "said": ""}
     if not cursor and (m := TEACH.fullmatch(said)):
         return {"box": box, "do": "teach", "name": (m["how"] or m["do"] or "")[:60], "said": ""}
-    if cursor and (m := KEY.fullmatch(said)):
-        return {"box": box, "do": "key", "key": {"return": "enter"}.get(m[1].lower(), m[1].lower()), "said": ""}
+    if key := _key(said, plain, box, cursor):
+        return {"box": box, "do": "key", "key": key, "said": "Pressed " + key.replace("ctrl", "Ctrl").replace(" x", ", times ")}
     for name, pattern in ORDERS:
         m = pattern.fullmatch(said)
         if not m or cursor and name not in AT_CURSOR:

@@ -1,7 +1,7 @@
 // The microphone beside the message box: click, speak, click. What was said is put into the box as text. Everything happens on this PC (core/voice.py).
 import { api, h, $ } from "./api.js";
 import { RATE, encode } from "./wav.js";
-import { asked, cleaning } from "./listen.js";
+import { asked } from "./listen.js";
 import { leftOut } from "./left_out.js";
 import * as aloud from "./aloud.js";
 import * as talk from "./talk.js";
@@ -10,7 +10,7 @@ import { panel } from "./talk_panel.js";
 import { choose } from "./audio_menu.js";
 import { speakers, listeners } from "./voices.js";
 import { voiceRace } from "./voice_race.js";
-import { head, pills, row } from "./opts.js";
+import { head, row } from "./opts.js";
 
 const SILENT = 0.004;
 const MIC = "voiceMic";                     // kept in this browser only
@@ -95,9 +95,10 @@ export const openSetup = async () => setup(await api("/api/voice"));
 
 /** The page Voice: everything about speaking and listening that is kept in this browser; the other switches stand below it. */
 export function voicePage(say) {
-  return [head("Microphone", "", "Two ways to speak, both beside the message box. The microphone: click, speak, click; the text stands in the box. The headphones: talk without the mouse; you see what you say, \"send it\" sends, and it answers aloud in a few sentences. \"Read it to me\" reads all of it, you can talk into its answer, \"go to sleep\" ends it and the wake words bring it back. All on this PC, no sound is kept."), h("div", { class: "perm-card" }, mics(), cleaner(), panel()),
-    head("Listening models", "", "Turns your voice into text. It runs on the processor and in normal memory, never on the graphics card. Does it hear you wrong: take a larger one. Is it too slow: a smaller one. Names it never gets right: write them into \"Names it should know\" below, that helps most. Not sure which one: \"Which one is best for my voice?\" below tries those you have."), listeners(), ...voiceRace(),
-    h("h1", {}, "Reading aloud"), h("div", { class: "perm-card" }, aloud.panel()), h("h1", {}, "More voices"), speakers()];
+  return [head("Microphone", "", "Two ways to speak, both beside the message box. The microphone: click, speak, click; the text stands in the box. The headphones: talk without the mouse; you see what you say, \"send it\" sends, and it answers aloud in a few sentences. \"Read it to me\" reads all of it, you can talk into its answer, \"go to sleep\" ends it and the wake words bring it back. All on this PC, no sound is kept."), h("div", { class: "perm-card" }, mics(), panel()),
+    head("Models", "", "The models for speaking and listening. All of them run on this PC."), h("details", { class: "perm-card" }, h("summary", {}, "Listening"), h("p", { class: "muted small" }, "Turns your voice into text, on the processor. Does it hear you wrong: take a larger one. Too slow: a smaller one."), listeners(), ...voiceRace()),
+    h("details", { class: "perm-card" }, h("summary", {}, "Voices for reading aloud"), speakers()),
+    h("h1", {}, "Reading aloud"), h("div", { class: "perm-card" }, aloud.panel())];
 }
 
 /** Which microphone. The names are only there once the microphone was allowed. */
@@ -106,10 +107,6 @@ function mics() {
   navigator.mediaDevices?.enumerateDevices().then((all) => all.filter((d) => d.kind === "audioinput" && d.label && !["default", "communications"].includes(d.deviceId)).forEach((d) => pick.append(h("option", { value: d.deviceId, selected: d.deviceId === keep.get(MIC, "") }, d.label)))).catch(() => {});
   return row("Which one", "", pick);
 }
-
-/** What the browser does with the sound before anybody listens. */
-const cleaner = () => row("Cleaning of the sound", "Done by the browser. Echo: what comes out of your loudspeakers is taken out again, so it does not hear itself. All: also hiss and fans, and quiet speech is made louder, so the distance to the microphone counts less. Off or Echo only can sound better with a good headset. It counts from the next time you start to speak. Did you change it: teach it your voice again, for you sound a bit different then.",
-  pills([["off", "Off"], ["echo", "Echo only"], ["all", "All"]], cleaning(), (v) => keep.set("voiceClean", v), "Cleaning of the sound"));
 
 /** The first time: what would be downloaded, and from where. Nothing starts before his click. */
 function setup(v) {

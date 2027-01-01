@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+from core import options_fixed
 from core import options, said_aloud, talking
 from core.said_orders import ends_with_send, join, order, woke
 from web import api_voice
@@ -67,6 +68,7 @@ class Page(unittest.TestCase):
         self.assertIn("Ornith", app.told("Learn the word O R N I T H")["said"])
         self.assertEqual(app.told("ask ornith now")["text"], "ask Ornith now")
 
+    @mock.patch.object(options_fixed, "FIXED", set())      # the code for it is still there
     def test_all_off(self):
         app = App(**{"voice.orders": False, "voice.signs": False, "voice.tidy": "off"})
         self.assertEqual(app.told("Send it.")["do"], "")

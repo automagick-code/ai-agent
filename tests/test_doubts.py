@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from core import options_fixed
 from core import doubts, voice, voice_joins, voice_server as vs
 from core.doubts import Heard
 from tests.test_voice_joins import Joins, sound
@@ -60,6 +61,7 @@ class Reads(unittest.TestCase):
 
 
 class Marks(Joins):
+    @mock.patch.object(options_fixed, "FIXED", set())      # the code for it is still there
     def test_they_follow_the_text(self):
         r = self.hear(Heard("Feed the lama and.", [("Feed", .9), ("the", .9), ("lama", .2), ("and", .9)]))
         self.assertEqual([d["word"] for d in r["doubts"]], ["lama"])

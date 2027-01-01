@@ -177,6 +177,19 @@ async function again() {
 }
 
 /** What came back is done. before: the box as it was sent; what he typed meanwhile stays. */
+/** A key he named, in the message box: where the cursor stands, and so that Ctrl+Z takes it back. */
+function press(key) {
+  const box = document.getElementById("input"), [name, times] = key.split(" x");
+  box.focus();
+  for (let n = Number(times || 1); n > 0; n -= 1) {
+    const at = box.selectionStart, line = box.value.lastIndexOf("\n", at - 1) + 1, end = box.value.indexOf("\n", at);
+    const to = { left: Math.max(0, at - 1), right: Math.min(box.value.length, box.selectionEnd + 1), home: line, end: end < 0 ? box.value.length : end }[name];
+    if (to !== undefined) box.setSelectionRange(to, to);
+    else if (name === "space") document.execCommand("insertText", false, " ");
+    else document.execCommand(name === "delete" ? "forwardDelete" : "delete");
+  }
+}
+
 export async function use(r, asleep, during, before) {
   if (r.do === "asleep") {                                                   // while it reads aloud it hears itself: only "stop" and the wake words count then
     if (during && /^\W*(?:stop|stop (?:talking|reading)|be quiet|quiet|enough|shut up)\W*$/i.test(r.raw || "")) aloud.stop();
@@ -201,6 +214,7 @@ export async function use(r, asleep, during, before) {
   if (r.do === "teach" || r.do === "taught") return void teach.said(r.do, r.name, host.tell);
   if (r.do === "send") { if (host.box().trim()) { last = ""; host.send(); } }
   else if (r.do === "sleep") { aloud.stop(); if (on()) { go("asleep"); tone(false); } }
+  else if (r.do === "key" && place !== "cursor") press(r.key);
   else if (r.do === "quiet") aloud.stop();
   else if (r.do === "read") aloud.read(host.answer() || "There is no answer yet.");
   else if (r.do === "readbox") aloud.read(host.box() || "The box is empty.");

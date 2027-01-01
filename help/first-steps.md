@@ -28,7 +28,7 @@ llama.cpp is the program that runs the model on your graphics card.
 ## Signs in the settings
 - **i** explains the setting beside it.
 - **?** opens the help for the page.
-- **Three dots:** some settings do nothing with what you chose there, so they are folded away. Click the dots to see them. Yours to switch off: General, Updates and start, "Fold away what does not count now".
+- **A small arrow before a name:** smaller settings belong to this one. Click the name to open them. What has no effect at the moment is not shown at all.
 - **A round arrow** beside a setting means that you changed it. Click it to go back to what is usual.
 
 ## Where your things are

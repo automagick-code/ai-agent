@@ -2,9 +2,11 @@
 import json
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 from types import SimpleNamespace
 
+from core import options_fixed
 from core import browse, options, site_forget, site_own, site_visits
 from web import api_ext
 
@@ -23,6 +25,7 @@ class Forget(unittest.TestCase):
         self.assertFalse(site_forget.anywhere(self.base, self.opt))
         self.assertEqual(site_forget.of(self.base, self.opt, "www.newegg.com")["how"], "no")
 
+    @mock.patch.object(options_fixed, "FIXED", set())      # the code for it is still there
     def test_for_one_website_and_for_all(self):
         site_own.change(self.base, "newegg.com", {"forget": "new", "wait": "5"})
         self.assertTrue(site_forget.anywhere(self.base, self.opt))

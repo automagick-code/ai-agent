@@ -9,16 +9,16 @@ import os
 import threading
 import time
 
-from . import dictate_pin, typist
+from . import caret, dictate_pin, typist
 
 NOWHERE = ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd")      # the desktop and the bar at the bottom: no text goes there
-KEYS = {"enter": 13, "tab": 9, "escape": 27}
+KEYS = {"enter": 13, "tab": 9, "escape": 27, "space": 32, "backspace": 8, "delete": 46, "left": 37, "up": 38, "right": 39, "down": 40, "home": 36, "end": 35, "page up": 33, "page down": 34, "ctrl": 17, "shift": 16, "alt": 18, **{f"f{n}": 111 + n for n in range(1, 13)}}
 TOUCH = (1, 2, 4, 8, 9, 13, 27, *range(33, 41), 46, *range(48, 58), *range(65, 91))      # mouse buttons, and the keys that move the cursor or write
 CHORDS = {"line": ((), 35, (16,), 36, (), 8), "box": ((17,), 65, (), 8), "undo": ((17,), 90)}      # End, Shift+Home, Backspace; Ctrl+A, Backspace; Ctrl+Z
 ON = 900                                              # seconds: so long a sentence goes on behind the one before, with a blank between them
 QUIET = 150                                           # seconds without a word from the page, then the watcher ends
 _one = threading.Lock()
-_s = {"box": "", "last": "", "seen": [], "touched": False, "typing": False, "until": 0.0, "thread": None, "at": 0.0, "where": 0}
+_s = {"box": "", "last": "", "seen": [], "touched": False, "typing": False, "until": 0.0, "thread": None, "at": 0.0, "where": 0, "lead": None}
 
 
 def desk():
@@ -64,7 +64,7 @@ def watch(on: bool = True) -> None:
 def before() -> tuple[str, str]:
     """(what it typed here, the last piece of it). Empty after a click, a key or another window."""
     if _s["touched"]:
-        _s.update(box="", last="", touched=False)
+        _s.update(box="", last="", touched=False, lead=None)
     return _s["box"], _s["last"]
 
 
@@ -91,6 +91,20 @@ def _chord(d, name: str) -> None:
         for k in held:
             d.key(k, False)
         time.sleep(.02)
+
+
+def _keys(d, name: str) -> None:
+    """"delete", "delete x3", "ctrl+shift+left x2"."""
+    name, _, times = name.partition(" x")
+    *held, last = name.split("+")
+    held, code = [KEYS[k] for k in held], KEYS.get(last) or ord(last.upper())
+    for _ in range(max(1, min(int(times or 1), 200))):
+        for k in held:
+            d.key(k, True)
+        _press(d, code)
+        for k in reversed(held):
+            d.key(k, False)
+        time.sleep(.01)
 
 
 def _paste(d, text: str) -> None:
@@ -120,10 +134,17 @@ def _put(d, was: str, box: str, last: str, key: str, meant: int, way: str, newli
             copy(new.strip())
         why = "No text box is in front." if not front or front == meant or not meant else "Another window came to the front."
         return why + (" What you said is in the clipboard." if new.strip() else " Nothing was done.")
+    fresh, blank = bool(new) and not was and key not in CHORDS, False
+    if fresh:                                         # he clicked or pressed a key: what stands around the cursor? Not known: a blank when it typed here a moment ago ("lineDelete" was one word, 12-27)
+        at = caret.around()
+        _s["lead"] = caret.lead(at) if at else {"space": True, "case": ""} if _s["where"] == front and time.monotonic() - _s["at"] < ON else None
+        blank = bool(at) and caret.tail(at)
+    if _s["lead"] and box:
+        box = caret.fit(box, _s["lead"])
+        keep = len(os.path.commonprefix((was, box)))
+        off, new = len(was) - keep, box[keep:]
     if key in CHORDS:                                 # this very order may take away what he wrote himself: he said the line, or the box
         off, new = 0, ""
-    elif new and not was and _s["where"] == front and time.monotonic() - _s["at"] < ON and new[0] not in " \n,.;:?!":
-        new, box = " " + new, " " + box               # he clicked or pressed a key in between: "lineDelete" was one word (12-27)
     typist._state["stop"] = False
     _s["typing"] = True
     try:
@@ -144,12 +165,15 @@ def _put(d, was: str, box: str, last: str, key: str, meant: int, way: str, newli
             _s.update(box="", last="")
             copy(new[done:])
             return "Stopped. The rest is in the clipboard."
+        if blank:                                     # in the middle of a text: a blank behind the new words, and the cursor back before it
+            (_paste if way == "paste" else dictate_pin.write)(d, " ", *(() if way == "paste" else (newline,)))
+            _press(d, KEYS["left"])
         if key:
             time.sleep(.12)                           # the program first takes the letters
             if d.active() != front:
                 return "Another window came to the front, so the key was not pressed."
-            _chord(d, key) if key in CHORDS else _press(d, KEYS[key])
-        _s.update(box="" if key else box, last="" if key else last, at=time.monotonic(), where=0 if key else front)
+            _chord(d, key) if key in CHORDS else _keys(d, key)
+        _s.update(box="" if key else box, last="" if key else last, at=time.monotonic(), where=0 if key else front, lead=None if key else _s["lead"])
         time.sleep(.03)                               # the watcher must not take our own last key for his
         return ""
     finally:
