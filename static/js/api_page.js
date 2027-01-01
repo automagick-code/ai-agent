@@ -1,6 +1,7 @@
 // The model server: a few numbers under the chats; a click opens every request, nearly full screen.
 import { api, h, $ } from "./api.js";
 import * as meter from "./ctxmeter.js";
+import { now as running } from "./working.js";
 
 const FILTERS = [["all", "All"], ["running", "In flight"], ["completed", "Completed"], ["error", "Errors"], ["cancelled", "Cancelled"]];
 let full = { sent: "", reply: "" };
@@ -49,14 +50,16 @@ async function poll() {
   const specTile = () => !sp.on ? tile("Spec", "off") : tile("Spec pass", sp.rate == null ? "–" : Math.round(sp.rate * 100) + "%",
     sp.drafted ? `${compact(sp.accepted)} of ${compact(sp.drafted)} drafted · ${(sp.types || []).join(", ")}` : (sp.types || []).join(", ") + " · nothing drafted yet");
   const mini = (label, value, about, more = "") => h("span", { class: more, title: about }, h("b", {}, value), label && " " + label);
-  $("apiMini").replaceChildren(meter.line(mini), mini("t/s", last == null ? "–" : String(Math.round(last)), "Speed of the last reply, tokens a second"),
+  const fly = Math.max(flying, running.flying), whose = [...new Set(items.filter((i) => i.state === "running").map((i) => i.who || "Symphony"))].join(", ");
+  $("apiMini").replaceChildren(meter.line(mini), h("span", { class: "room fly" + (fly ? " on" : ""), title: fly ? "The model works at this right now" : "The model has nothing to do right now" }, h("i", { class: "dot" }), fly ? ` ${fly} in flight${whose ? `: ${whose}` : ""}` : " idle"),
+    mini("t/s", last == null ? "–" : String(Math.round(last)), fly ? "Speed of the last finished reply, tokens a second" : "Nothing runs now. This was the speed of the last reply, tokens a second", fly ? "" : "old"),
     mini("Spec", sp.on && sp.rate != null ? Math.round(sp.rate * 100) + "%" : "–", "How many of the tokens guessed ahead were right"),
     mini("Req", String(items.length), "Requests" + (flying ? `, ${flying} running` : "")), mini("Err", String(errors), "Errors", errors ? "bad" : ""),
     mini("tok", compact(tokens), `Tokens: ${compact(sum("prompt_tokens"))} in, ${compact(sum("output_tokens"))} out`), mini("avg", avg.replace(" ", ""), "Time of a request, on average"));
   if (!$("apiPanel").open) return;
   $("apiCounters").replaceChildren(tile("In flight", String(flying)), tile("Requests", String(items.length)), tile("Errors", String(errors)),
     tile("Avg time", times.length ? (times.reduce((a, b) => a + b) / times.length).toFixed(1) + " s" : "–"),
-    tile("Speed", num(last, " tok/s")), specTile(), tile("Tokens", num(sum("prompt_tokens") + sum("output_tokens")), `${num(sum("prompt_tokens"))} in · ${num(sum("output_tokens"))} out`));
+    tile("Last speed", num(last, " tok/s"), flying ? "" : "nothing runs now"), specTile(), tile("Tokens", num(sum("prompt_tokens") + sum("output_tokens")), `${num(sum("prompt_tokens"))} in · ${num(sum("output_tokens"))} out`));
   await load();
   list();
 }

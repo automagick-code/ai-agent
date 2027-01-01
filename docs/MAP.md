@@ -109,6 +109,7 @@ The work itself: nothing here knows about the page.
 - `core/hands.py` The tool "computer":
 - `core/hardware.py` The numbers in the bar at the top:
 - `core/headless.py` Opens a page in a hidden browser (Brave first, else Edge or Chrome) and hands back the finished page, JavaScript and all.
+- `core/headless_data.py` THE HIDDEN BROWSER, LISTENING (his word 12-31 20:28:
 - `core/held.py` The user's list:
 - `core/held_words.py` WHAT WAITS FOR HIM, IN PLAIN WORDS (12-29 20:01, his picture:
 - `core/help_pages.py` THE HELP (his word 12-30 20:51 and 21:10:
@@ -376,6 +377,7 @@ The work itself: nothing here knows about the page.
 - `core/tidy_check.py` Did the model keep to what he said?
 - `core/tidy_model.py` The clean-up by the loaded model (setting voice.tidy "By the model"):
 - `core/timers.py` Timers:
+- `core/timers_owed.py` TIMED JOBS WHOSE TIME HAS COME BUT THAT ARE NOT DONE (12-31 20:34:
 - `core/today.py` The date.
 - `core/tool_cards_copy.py` THE TOOLS THE AGENT MADE, in a backup of the settings alone.
 - `core/tool_door.py` A TOOL THE AGENT MADE MAY USE TOOLS OF MCP SERVERS INSIDE (his word 12-27 07:46).
@@ -489,6 +491,7 @@ What the page asks: one file for each part, its addresses stand in ROUTES at the
 - `web/api_voice_race.py` Page Voice, "Which one is best for my voice?" (core/voice_race.py, static/js/voice_race.js).
 - `web/api_waits.py` Stop here until ...
 - `web/api_ways.py` The page Ways (core/ways.py):
+- `web/api_working.py` What is being worked at right now (static/js/working.js):
 - `web/bench_inbox.py` Bench inbox:
 - `web/idle_tests.py` TESTS WHILE HE IS AWAY (his word 12-27 08:41):
 - `web/keep_testing.py` KEEP TESTING (his word, 12-26 16:54:
@@ -644,6 +647,7 @@ The page.
 - `static/js/waiting.js` "Waiting for you (3)" on top of the chat list:
 - `static/js/wav.js` One channel, 16 kHz, 16 bit, as text:
 - `static/js/ways.js` The page Ways:
+- `static/js/working.js` WHAT IS RUNNING:
 
 ## extension
 The extension for his browser.

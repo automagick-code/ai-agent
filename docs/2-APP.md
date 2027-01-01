@@ -338,3 +338,8 @@ Until then `link_front.after` gave up when any other window was in front for a b
 
 ## Thinking and steps open while they run (0.45.1, his word 12-30 23:27)
 `static/js/live_open.js`: the running part is open (220 pixels high, at its end) and shuts when the next begins, unless he touched it. The choice (closed, thinking, both = usual) is kept in the browser, page Appearance. `follow.js` holds the page still while the mouse button is down: before, 1 of 14 clicks on a step worked while text came in.
+
+## What is running, and timed jobs that got lost (0.49.0, his words 12-31 20:28 to 20:34)
+His job of 8 PM never ran. Found by reading: `timers.due` wrote the next time down and took the job, and if the app was restarted while it waited or worked, nothing knew of it any more. Also, one fault in `ready()` dropped all jobs that were due with it. Now `core/timers_owed.py`: the job stays under "owed" in timers.json until it has ended, runs again after a restart (twice at most, then he is told), and `state()` says what it waits for (the model, a model test, the job before it). `timers.one` runs one job; a fault in it stops no other.
+`turns.working()` and `turns.stop()`, `web/api_working.py` (GET /api/working, POST {stop}), `static/js/working.js`: shining chats, timed jobs above the list with an X, "Now:" at the job (`jobs_list.js`), names in the question before a restart, "idle" or "in flight" on the small bar.
+A step that waits until he leaves the mouse alone leaves the line (`turns.PC`), so others have the model meanwhile. In a timed job the first mouse step in the job's own browser tab is sent back once with "use the tool browser" (`hands._spared`).

@@ -3,6 +3,6 @@ Made by `tools/help_check.py`, do not edit. A page is only ticked by somebody wh
 
 | Page | Title | Checked in | Fingerprint |
 |---|---|---|---|
-| first-steps | First steps | 0.45.1 | ca755254497fc6dc |
-| chat | The chat | 0.45.1 | 85e9b64ed4eef072 |
+| first-steps | First steps | 0.49.0 | 64c005c9bf041c7a |
+| chat | The chat | 0.49.0 | f314fff9a826b993 |
 | permissions | Permissions | 0.45.1 | 187a3c4a77287d9f |

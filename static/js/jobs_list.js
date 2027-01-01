@@ -1,6 +1,7 @@
 // The list on the page "Timed jobs" (core/timers.py, core/job_form.py): one card for each job, one group for each project. In sight: name, a plain sentence, when, what it found last. The long text for the model is folded.
 import { api, h } from "./api.js";
 import { ask, choose, askText } from "./dialog.js";
+import { does, since } from "./working.js";
 
 const open = new Set();                                                    // cards he has unfolded
 const day = (at) => new Date(at * 1000).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -29,7 +30,7 @@ function card(d, r, send, course, go, tell) {
   const when = `${r.says[0].toUpperCase()}${r.says.slice(1)}. ${r.on ? `Next: ${day(r.next)}.` : "Switched off."}`;
   return h("details", { class: `job-card${r.on ? "" : " off"}`, open: open.has(r.id), ontoggle: (e) => { if (e.target.open) open.add(r.id); else open.delete(r.id); } },
     h("summary", {}, h("div", { class: "grow" }, h("b", {}, r.name), h("div", { class: "small" }, r.about || (r.do === "work" ? h("span", { class: "muted" }, "No explanation yet. Open it and press \"Explain it\".") : KIND[r.do])),
-      h("div", { class: "muted small" }, when), r.last || r.do === "work" ? h("div", { class: `small${r.last?.bad ? " warn-text" : ""}` }, h("span", { class: "muted" }, r.last ? `Last time, ${day(r.last.at)}: ` : ""), last(r)) : "", r.do === "watch" ? course(r) : "")),
+      h("div", { class: "muted small" }, when), r.now ? h("div", { class: "small job-now" }, h("b", {}, "Now: "), `${does(r.now)}, ${since(r.now.since)}`) : "", r.last || r.do === "work" ? h("div", { class: `small${r.last?.bad ? " warn-text" : ""}` }, h("span", { class: "muted" }, r.last ? `Last time, ${day(r.last.at)}: ` : ""), last(r)) : "", r.do === "watch" ? course(r) : "")),
     h("div", { class: "job-in" },
       h("div", { class: "row" }, button("Do it now", () => send({ now: r.id })), button("All its results", () => go("results", r.id)), button(r.on ? "Switch off" : "Switch on", () => send({ switch: { id: r.id, on: !r.on } })),
         r.do === "work" ? button("Explain it", async (e) => { e.target.disabled = true; e.target.textContent = "The model reads it\u2026"; await send({ explain: r.id }); }) : "",

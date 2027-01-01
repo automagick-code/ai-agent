@@ -11,7 +11,7 @@ import re
 import time
 import urllib.request
 
-from . import asker, his_browser, his_hands, live, manner, pointer, program_rules, typist
+from . import asker, his_browser, his_hands, live, manner, pointer, program_rules, turns, typist
 from .policy import Never, NotRun
 
 OWN = re.compile(r"^(?:Symphony|Local Agent)\b")
@@ -90,7 +90,7 @@ class Hands:
         while (left := max(still, self.quiet - self.idle())) > 0:
             if waited >= LONGEST:
                 raise Stopped("STOPPED: the user has been working at his PC for half an hour. Do nothing more on the screen; tell him how far it is.")
-            live.say(f"Waiting: you are using the PC. It goes on {self.quiet:.0f} seconds after your last input")
+            live.say(f"{turns.PC}. It goes on {self.quiet:.0f} seconds after your last input")
             self.sleep(min(left, 1))
             waited, still = waited + min(left, 1), max(0.0, still - 1)
             if live.stopped() or self.d.escape():
@@ -457,8 +457,17 @@ class Hands:
 _desk = None
 
 
+_spared: dict = {}                                    # timed job -> True: it was told once that it needs no mouse in the browser
+
+
 def tool(args: dict, chat: str = "", way: str = "any", quiet: float = QUIET, access=None) -> str:
-    return Hands(_the_desk(), chat, way=way, quiet=quiet, access=access).do(args)
+    h = Hands(_the_desk(), chat, way=way, quiet=quiet, access=access)
+    if access and chat.startswith("timer-") and chat not in _spared and str(args.get("op") or "").strip().lower() in TOUCH and h.idle() < quiet and site(access, args):
+        if len(_spared) > 200:                        # once for each job: does it need the mouse after all, it waits for it as before
+            _spared.clear()
+        _spared[chat] = True
+        raise NotRun("The user is at his PC, so mouse and keyboard are his now, and this step would have to wait for them. In your browser tab you need neither: tool browser, op look, scroll, click and fill work there while he does something else.")
+    return h.do(args)
 
 
 def _the_desk():

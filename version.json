@@ -1,11 +1,21 @@
 {
- "version": "0.48.0",
+ "version": "0.49.0",
  "news": [
-  "With every page it opens in your browser your model gets all three now: the text, the data the website loads in the background (CDP), and the picture with numbers. It listens while the page loads, so nothing is loaded twice. To change: Computer use, Browser, \"What comes with every page\".",
-  "A page that only has a captcha box in some form is read now. Only a check that stands in place of the page still stops it, until you have pressed it.",
-  "Updates come from the one main branch on GitHub now; the second one (\"release\") is no longer needed."
+  "A timed job is no longer lost when the app restarts while it waits or works: it runs again afterwards.",
+  "You see what is running: a working chat shines in the list, and timed jobs stand above it with what they wait for and a button to stop them.",
+  "The small bar at the bottom left says idle or how many requests are in flight, and the old speed is grey.",
+  "A job that waits for your mouse no longer holds up the others.",
+  "The quick web reader also listens to the data behind a page. Setting: Quick reading: the data behind a page too."
  ],
  "past": [
+  {
+   "version": "0.48.0",
+   "news": [
+    "With every page it opens in your browser your model gets all three now: the text, the data the website loads in the background (CDP), and the picture with numbers. It listens while the page loads, so nothing is loaded twice. To change: Computer use, Browser, \"What comes with every page\".",
+    "A page that only has a captcha box in some form is read now. Only a check that stands in place of the page still stops it, until you have pressed it.",
+    "Updates come from the one main branch on GitHub now; the second one (\"release\") is no longer needed."
+   ]
+  },
   {
    "version": "0.47.0",
    "news": [
@@ -345,12 +355,6 @@
    "version": "0.24.2",
    "news": [
     "Dictating is about four times as quick: the listening model stays loaded. \"Period\" or \"open parentheses\" as the first word after a pause works, and so does a pair with a pause in the middle."
-   ]
-  },
-  {
-   "version": "0.24.1",
-   "news": [
-    "Dictating: \"delete all that\", \"backspace the entire line\", \"delete everything in the box\" and \"undo\" work now, also in the same breath as text. \"Period\", \"comma\", \"quote\" work with a pause around them. Words no longer stick together after a click."
    ]
   }
  ]

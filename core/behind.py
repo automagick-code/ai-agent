@@ -94,13 +94,13 @@ def listed(found: list[dict]) -> str:
     return "Behind this page:\n" + "\n".join(f"{n}. {r['where']} ({len(r['text']):,} characters): {r['holds']}"[:420] for n, r in enumerate(found[:40], 1)) + "\nop behind with a number shows one (part for more of it), with text only the entries in which these words stand."
 
 
-def short(found: list[dict], most: int = 1300) -> str:
+def short(found: list[dict], most: int = 1300, how: str = "op behind with a number shows one, with text finds the entries with these words; no new load") -> str:
     """The list under every page: what lies there, not what is in it."""
     if not found:
         return ""
     lines = [f"{n}. {r['where'][:110]}: {r['holds'][:150]}" for n, r in enumerate(found, 1)]
     text = "\n".join(lines)
-    return "DATA BEHIND THIS PAGE (op behind with a number shows one, with text finds the entries with these words; no new load):\n" + (text[:most].rsplit("\n", 1)[0] + f"\n(and more, {len(found)} in all: op behind)" if len(text) > most else text)
+    return f"DATA BEHIND THIS PAGE ({how}):\n" + (text[:most].rsplit("\n", 1)[0] + f"\n(and more, {len(found)} in all)" if len(text) > most else text)
 
 
 def find(found: list[dict], text: str) -> str:
@@ -124,7 +124,7 @@ def find(found: list[dict], text: str) -> str:
             at = max(0, r["text"].lower().find(words[0]) - 200)
             hits.append((n, r["text"][at:at + 700]))
     if not hits:
-        return f"These words stand in nothing behind this page: {text[:100]!r}. op behind without text lists what is there."
+        return f"These words stand in nothing behind this page: {text[:100]!r}. Try fewer words, or look at the list."
     out = [f"{len(hits)} entries fit" + (f", the first {FOUND}:" if len(hits) > FOUND else ":")]
     for n, x in hits[:FOUND]:
         t = x if isinstance(x, str) else json.dumps(x, ensure_ascii=False, separators=(",", ":"))
@@ -134,7 +134,7 @@ def find(found: list[dict], text: str) -> str:
 
 def one(found: list[dict], number: int, part) -> str:
     if not 1 <= number <= len(found):
-        raise ValueError(f"There is no number {number} behind this page. op behind without a number lists what is there." if found else "Nothing stands behind this page.")
+        raise ValueError(f"There is no number {number} behind this page: it has {len(found)}." if found else "Nothing stands behind this page.")
     text = found[number - 1]["text"]
     parts = max(1, -(-len(text) // PART))
     at = min(max(int(part) if str(part or "").isdigit() else 1, 1), parts)

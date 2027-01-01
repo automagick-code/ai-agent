@@ -15,7 +15,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import home as own_home, job_form, job_results
+from . import home as own_home, job_form, job_results, timers_owed
 
 log = logging.getLogger(__name__)
 _lock = threading.RLock()
@@ -335,7 +335,7 @@ def due(base, now: datetime | None = None) -> list[dict]:
             if not e.get("on", True) or e["next"] > now.timestamp():
                 continue
             late = int((now.timestamp() - e["next"]) / 60)
-            out.append({**e, "late": late if late >= LATE else 0, "phone": e.pop("phone_now", False) or e.get("phone", False)})
+            out.append(timers_owed.note(d, {**e, "late": late if late >= LATE else 0, "phone": e.pop("phone_now", False) or e.get("phone", False)}, e["next"]))
             if e["kind"] == "once":
                 d["rows"].remove(e)
             else:
@@ -530,24 +530,52 @@ def tidy(base, days: int = 7) -> None:
 
 
 def loop(app, work, ready, every: float = 10) -> None:
-    """The app's own thread, one timer after the other: there is one model. ready() waits until the model is loaded and nobody uses it."""
+    """The app's own thread, one timer after the other: there is one model. ready(say) waits until the model is loaded and nobody uses it. What a restart cut off comes first (timers_owed.py)."""
     tidy(app.base)
+    try:
+        before = timers_owed.left(app.base)
+    except Exception:
+        log.exception("timed jobs that were cut off")
+        before = []
     while True:
         time.sleep(every)
         try:
-            for e in sorted(due(app.base), key=lambda e: e["do"] != "remind"):      # a reminder never waits for work
-                if e["do"] == "check" and not e.get("then"):      # nobody has to wait for it
-                    threading.Thread(target=ring, args=(app.base, e, work), daemon=True).start()
-                    continue
-                app.ringing = True
-                if e["do"] == "day":
-                    from . import day_say
-                    day_say.evening(app, e, ready)
-                    continue
-                if e["do"] in ("work", "watch"):
-                    ready()
-                ring(app.base, e, work)
-        except Exception:                             # a fault in one timer never stops the others
+            rows, before = sorted([*before, *due(app.base)], key=lambda e: e["do"] != "remind"), []      # a reminder never waits for work
+        except Exception:
             log.exception("timers")
-        finally:
-            app.ringing = False
+            continue
+        for e in rows:
+            one(app, e, work, ready)
+
+
+def one(app, e: dict, work, ready) -> None:
+    """A fault in one timer never stops the others, and he is told of it."""
+    def say(why: str) -> None:
+        timers_owed.here["why"][e["id"]] = why
+        if e["id"] in timers_owed.here["skip"]:
+            raise InterruptedError
+    try:
+        if e["do"] == "check" and not e.get("then"):      # nobody has to wait for it
+            threading.Thread(target=ring, args=(app.base, e, work), daemon=True).start()
+            return
+        app.ringing = True
+        if e["do"] == "day":
+            from . import day_say
+            day_say.evening(app, e, ready)
+            return
+        if e["do"] in timers_owed.KINDS:
+            try:
+                say("starts in a moment")
+                ready(say)
+            except ValueError as exc:
+                tell(app.base, e.get("chat") or "", f"**{job_form.name(e)}**\n\nIt did not run: {exc}", job_form.name(e), phone=e.get("phone"))
+                return
+            timers_owed.begin(app.base, e)
+        ring(app.base, e, work)
+    except InterruptedError:                          # he stopped it while it waited
+        log.info("timer %s was stopped while it waited", e["id"])
+    except Exception:
+        log.exception("timer %s", e["id"])
+    finally:
+        app.ringing = False
+        timers_owed.done(app.base, e)

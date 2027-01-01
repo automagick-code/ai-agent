@@ -65,7 +65,7 @@ def evening(app, e: dict, ready) -> None:
         text = "Nothing was done on this day."
     else:
         try:
-            ready(300)
+            ready(most=300)
             text = make(base, app.server.status().get("port"), date)
         except Exception as exc:                      # he is told in any case
             log.warning("no summary: %s", exc)

@@ -16,6 +16,7 @@ import * as pictures from "./pictures.js";
 import { answered, on as talks } from "./talk.js";
 import { leaves } from "./chat_delete.js";
 import * as waiting from "./waiting.js";
+import * as working from "./working.js";
 import * as results from "./results.js";
 import * as activity from "./activity.js";
 import { chatSearch } from "./chat_search.js";
@@ -93,6 +94,7 @@ export async function init(showView) {
   }
   activeId = chats[0]?.id || null;
   initPicker(showView);
+  working.start({ has: (id) => chats.some((c) => c.id === id), paint: renderList });
   waiting.start({ title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, goOn, answered: asked, rules: () => showView("tools", "rules"),
     say: (id, text) => { goTo(id); if (!ready || runs.has(id)) { $("input").value = text; fitInput(); $("input").focus(); } else send(chats.find((c) => c.id === id), text); } });
   results.start({ title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, page: () => showView("tools", "results") });
@@ -264,7 +266,7 @@ async function beginIn(projectId, text) {
 const kept = () => { saveChats(); renderList(); };
 const named = (c) => names.rename(c, kept, runs.has(c.id));
 function renderList() {
-  $("chatList").replaceChildren(...chats.map((c) => h("div", { class: "chat-item" + (c.id === activeId ? " active" : "") + (runs.has(c.id) ? " works" : "") },
+  $("chatList").replaceChildren(...chats.map((c) => h("div", { class: "chat-item" + (c.id === activeId ? " active" : "") + (runs.has(c.id) || working.state(c.id) ? " works" : "") + ((working.state(c.id) || (runs.has(c.id) ? "works" : "")) === "works" ? " shine-in" : "") },
     h("button", { class: "title", title: [c.title, runs.get(c.id)?.doing, "Double click: name it yourself"].filter(Boolean).join("\n"), onclick: (e) => { if (e.detail === 2) named(c); else if (e.detail < 2) goTo(c.id); }, onkeydown: (e) => { if (e.key === "F2") named(c); } }, c.title),
     h("button", { class: "del", title: "Delete chat", onclick: () => deleteChat(c.id) }, "✕"))));
 }

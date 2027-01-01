@@ -22,8 +22,10 @@ def _row(e: dict, last: dict) -> dict:
 
 def _view(app) -> dict:
     rows, last = timers.rows(app.base), job_results.last(app.base)
+    from . import api_working
+    now = {r["job"]: r for r in api_working.rows(app) if r.get("job")}
     where = {p["root_path"]: p["name"] for p in projects.listing() if p["root_path"]}
-    return {"rows": [{**_row(e, last), "project": where.get(e.get("folder") or "", "")} for e in rows], "twins": job_form.twins(rows), "phones": list(job_form.PHONE.items()),
+    return {"rows": [{**_row(e, last), "project": where.get(e.get("folder") or "", ""), "now": now.get(str(e["id"]))} for e in rows], "twins": job_form.twins(rows), "phones": list(job_form.PHONE.items()),
             "watch": list(watches.TELLS.items()), "days": list(timers.DAYS), "workflows": planner.every_flow(app.base), "phone": reach.on()}
 
 
@@ -134,16 +136,18 @@ def _work(app):
 
 
 def _ready(app):
-    def ready(most: float = 7200) -> None:
+    def ready(say=lambda why: None, most: float = 7200) -> None:
         from . import api_bench, api_control
         if getattr(app, "resting", False):            # the window is closed and the model was unloaded for it
             api_control.wake(app)
         end = time.monotonic() + most
         while time.monotonic() < end:
-            if app.server.status().get("state") == "ready" and not api_bench._state["running"]:
+            state = app.server.status().get("state")
+            if state == "ready" and not api_bench._state["running"]:
                 return
+            say("waits for the end of the model test" if state == "ready" else "waits for the model, it is loading" if state in ("loading", "starting") else "waits: no model is loaded")
             time.sleep(5)
-        raise ValueError("no model was free for two hours")
+        raise ValueError("no model was loaded and free for two hours.")
     return ready
 
 

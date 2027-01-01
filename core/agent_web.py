@@ -17,7 +17,7 @@ import zlib
 from html.parser import HTMLParser
 from pathlib import Path
 
-from . import page_shell
+from . import behind, page_shell
 from .policy import NotRun
 
 AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Symphony"
@@ -178,15 +178,50 @@ def to_text(html: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
-def fetch(url: str, browser: bool = False) -> str:
-    text, body, kind = load(url, browser)
-    return (text or "(the page has no text)") + (page_shell.note(body, text) if kind == "text/html" else "")
+_heard: dict[str, list] = {}                          # address -> the data behind it, of the last pages read (behind.py)
+
+
+def fetch(url: str, browser: bool = False, data: str = "no") -> str:
+    """data: "always" = every page that has scripts is opened in the hidden browser, which listens to the data it loads; "needed" = only one that is not there without scripts; "no"."""
+    text, body, kind = load(url, browser, data)
+    lies = behind.short(_heard.get(url) or [], how="web_fetch with the same url and number shows one, with text finds the entries with these words") if data != "no" else ""
+    return (lies + "\n\nTHE TEXT OF THE PAGE:\n" if lies else "") + (text or "(the page has no text)") + (page_shell.note(body, text) if kind == "text/html" else "")
+
+
+def look_behind(url: str, args: dict, browser: bool, data: str) -> str:
+    """web_fetch with number or text: out of what was heard when this page was read; not read yet, it is now."""
+    if url not in _heard:
+        load(url, browser, "always" if data != "no" else "no")
+    found = _heard.get(url) or []
+    if args.get("number") not in (None, ""):
+        try:
+            return behind.one(found, int(args["number"]), args.get("part"))
+        except (TypeError, OverflowError):
+            raise ValueError("number: which one of the list, such as 2.") from None
+    if not found:
+        raise ValueError("Nothing stands behind this page that is not in its text. Read it with web_fetch without text and number.")
+    return behind.find(found, str(args["text"]).strip())
+
+
+def _listened(url: str, text: str, body: str) -> tuple[str, str]:
+    """The same page from the hidden browser, with the data behind it. It brings less, or fails: what was there stays."""
+    from . import headless_data
+    try:
+        seen, got = headless_data.page(url, home)
+    except ValueError:
+        return text, body
+    rows = behind.rows(got)
+    while len(_heard) >= 12:
+        _heard.pop(next(iter(_heard)))
+    _heard[url] = rows
+    now = to_text(seen)
+    return (now, seen) if page_shell.better(body, text, seen, now) or len(now) >= len(text) * .7 else (text, body)
 
 
 WALL = re.compile(r"security checkpoint|just a moment\.\.\.|checking (?:your|if the) (?:browser|site)|verify(?:ing)? (?:that )?you are (?:a )?human|attention required! \| cloudflare|enable javascript and cookies to continue|are you a robot|unusual traffic from your", re.I)
 
 
-def load(url: str, browser: bool = False) -> tuple[str, str, str]:
+def load(url: str, browser: bool = False, data: str = "no") -> tuple[str, str, str]:
     """(text, the page as it came, its kind). browser: a page that refuses plain reading, or is built by JavaScript, is opened in the hidden browser instead."""
     try:
         body, kind = _get(url)
@@ -195,7 +230,10 @@ def load(url: str, browser: bool = False) -> tuple[str, str, str]:
             raise
         body, kind = "", "text/html"
     text = to_text(body) if kind == "text/html" else body
-    if browser and kind == "text/html" and (len(text) < 300 or page_shell.shell(body, text)):
+    _heard.pop(url, None)
+    if browser and kind == "text/html" and data != "no" and (not body or len(text) < 300 or page_shell.shell(body, text) or data == "always" and re.search(r"<script\b", body, re.I)):
+        text, body = _listened(url, text, body)
+    if browser and kind == "text/html" and url not in _heard and (len(text) < 300 or page_shell.shell(body, text)):
         from . import headless
         try:
             seen = headless.page(url, home)
@@ -205,6 +243,7 @@ def load(url: str, browser: bool = False) -> tuple[str, str, str]:
             if not body:
                 raise
     if len(text) < 1500 and WALL.search(text):         # 12-23: "Vercel Security Checkpoint" became a source of an answer
+        _heard.pop(url, None)
         raise ValueError("this page only shows a check for robots, not its text. Take another page.")
     return text, body, kind
 

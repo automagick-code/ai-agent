@@ -111,9 +111,9 @@ class Folders(Base):
     def test_restart_asks_only_when_a_chat_works(self):
         from web import api, api_control  # noqa: F401
         app = SimpleNamespace(base=self.base, server=SimpleNamespace(status=lambda: {"state": "idle"}), shutdown=lambda: None, restart=False)
-        with mock.patch.object(turns, "line", return_value=["a"]):
-            self.assertEqual(api_control.restart(app, {"body": {"ask": True}}), {"busy": 1})
+        with mock.patch.object(turns, "working", return_value=[{"chat": "a", "name": "his words", "since": 1, "doing": "", "state": "works"}]):
+            self.assertEqual(api_control.restart(app, {"body": {"ask": True}})["busy"], 1)
         self.assertFalse(app.restart)
-        with mock.patch.object(turns, "line", return_value=[]):
+        with mock.patch.object(turns, "working", return_value=[]):
             api_control.restart(app, {"body": {"ask": True}})
         self.assertTrue(app.restart)
