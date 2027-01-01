@@ -42,14 +42,24 @@ def look(now=time.monotonic) -> int:
     return n
 
 
+def idle(minutes: float, now=time.monotonic) -> int:
+    """A job that hangs or waits keeps no tab for ever (his word 12-31 21:11: two were left, and he closes the extra ones himself)."""
+    gone = [k for k, t in browse.living() if minutes and getattr(t, "used", None) is not None and now() - t.used > 60 * minutes]
+    for key in gone:
+        _waits.pop(key, None)
+        browse.part(key)
+    return len(gone)
+
+
 def run(app, stop: threading.Event | None = None) -> None:
     stop, last = stop or threading.Event(), 0.0
     while not stop.wait(LOOK):
         try:
             look()
-            if bridge.there() and time.monotonic() - last > SWEEP and options.Options(app.settings.load())("browser.tabs") == "close":
+            if bridge.there() and time.monotonic() - last > SWEEP and (opt := options.Options(app.settings.load()))("browser.tabs") == "close":
                 last = time.monotonic()
-                browse.tidy(None)
+                idle(float(opt("browser.tabs_idle")))
+                browse.tidy(None, most=int(opt("browser.tabs_most")))
         except Exception:                             # a fault here must not end it
             logging.getLogger(__name__).exception("closing the tabs of the model")
 

@@ -141,7 +141,7 @@ class WhenItIsHeard(Base):
         def run(app, port, messages, most, chat):
             seen.append(guard._alone(chat))
             yield {"type": "content", "text": "done"}
-        app = SimpleNamespace(server=SimpleNamespace(status=lambda: {"port": 1}))
+        app = SimpleNamespace(base=self.base, server=SimpleNamespace(status=lambda: {"port": 1}))
         with mock.patch.object(api_agent, "run", run), mock.patch.object(api_timers.may_say, "timed", lambda a: ""), mock.patch.object(api_timers.permissions, "Access"):
             self.assertEqual(api_timers._work(app)("chat9", "go on"), "done")
         self.assertEqual((seen, guard._alone("chat9")), ([True], False))

@@ -74,6 +74,14 @@ def _preview(body: bytes) -> str:
         return ""
 
 
+def _live(i: dict) -> float | None:
+    """Tokens a second over the last seconds, while it writes. None: it reads, or is over."""
+    marks = list(i["_marks"])
+    if i["state"] != "running" or len(marks) < 2 or time.time() - marks[-1][0] > 3 or marks[-1][0] - marks[0][0] < .3:
+        return None
+    return round((marks[-1][1] - marks[0][1]) / (marks[-1][0] - marks[0][0]), 1)
+
+
 class Log:
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -90,7 +98,7 @@ class Log:
                     "seconds": None, "status": None, "prompt": _preview(body or b""), "prompt_tokens": None,
                     "output_tokens": None, "tokens_per_second": None, "stop": None, "first": None,
                     "prompt_speed": None, "reply": "", **_request(body or b""), "sent": _sent(body or b""),
-                    "_tail": b"", "_all": bytearray()}
+                    "_tail": b"", "_all": bytearray(), "_n": 0, "_marks": collections.deque()}
             self._next += 1
             self._items.appendleft(item)
             if len(self._items) > FULL:
@@ -101,6 +109,10 @@ class Log:
         if item is not None:
             if item["first"] is None:
                 item["first"] = round(time.time() - item["started"], 2)
+            item["_n"] += chunk.count(b"data:")       # one piece of a stream is one token
+            item["_marks"].append((time.time(), item["_n"]))
+            while len(item["_marks"]) > 2 and item["_marks"][-1][0] - item["_marks"][0][0] > 5:
+                item["_marks"].popleft()
             item["_tail"] = (item["_tail"] + chunk)[-65536:]
             if len(item["_all"]) < LIMIT:
                 item["_all"] += chunk
@@ -128,7 +140,7 @@ class Log:
 
     def items(self) -> list[dict]:
         with self._lock:
-            return [{k: v for k, v in i.items() if k not in ("_tail", "_all", "sent", "full_reply")}
+            return [{**{k: v for k, v in i.items() if k not in ("_tail", "_all", "_n", "_marks", "sent", "full_reply")}, "live": _live(i)}
                     for i in self._items]
 
     def one(self, number: int) -> dict:

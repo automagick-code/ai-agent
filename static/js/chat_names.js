@@ -6,7 +6,7 @@ const AGAIN = [4, 12, 30], OLD = 2;                      // looked at again afte
 const words = (c) => c.messages.filter((m) => m.role === "user" && m.content).map((m) => String(m.content));
 /** Is it still the first words he said? */
 const first = (c) => { const t = words(c)[0] || ""; return c.title === "Picture" || c.title === t.slice(0, 40) || c.title === t.slice(0, 40).trim(); };
-const due = (c) => { const n = words(c).length; return c.id !== "timers" && c.name !== "his" && n > 0 && (first(c) && (c.name || 0) < n || AGAIN.some((x) => n >= x && (c.name || 0) < x)); };
+const due = (c) => { const n = words(c).length; return c.id !== "timers" && !c.job && c.name !== "his" && n > 0 && (first(c) && (c.name || 0) < n || AGAIN.some((x) => n >= x && (c.name || 0) < x)); };
 let busy = false;
 
 async function one(c, runs = false) {

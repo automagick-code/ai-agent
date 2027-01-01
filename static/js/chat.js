@@ -17,6 +17,7 @@ import { answered, on as talks } from "./talk.js";
 import { leaves } from "./chat_delete.js";
 import * as waiting from "./waiting.js";
 import * as working from "./working.js";
+import * as jobRun from "./job_run.js";
 import * as results from "./results.js";
 import * as activity from "./activity.js";
 import { chatSearch } from "./chat_search.js";
@@ -41,7 +42,7 @@ async function saveChats() {
   // the list stays short (30 chats, 6 MB); what leaves it is kept by the app and found with the search (core/old_chats.py)
   const size = (c) => JSON.stringify(c).length, gone = [];
   let all = chats.reduce((n, c) => n + size(c), 0);
-  for (let i = chats.length - 1; i > 0 && (i >= 30 || all > 6_000_000); i--) if (chats[i].id !== activeId && !runs.has(chats[i].id)) { gone.push(chats[i]); all -= size(chats[i]); }
+  for (let i = chats.length - 1; i > 0 && (i >= 30 || all > 6_000_000); i--) if (chats[i].id !== activeId && !runs.has(chats[i].id) && !chats[i].job) { gone.push(chats[i]); all -= size(chats[i]); }
   if (gone.length) try { await api("/api/chats/old", { keep: gone }); chats = chats.filter((c) => !gone.includes(c)); renderList(); } catch { /* they stay in the list */ }
   try { localStorage.setItem(KEY, JSON.stringify(chats)); } catch { /* */ }
   try { await api("/api/chats", { chats: chats }); } catch { /* server save optional */ }
@@ -94,10 +95,12 @@ export async function init(showView) {
   }
   activeId = chats[0]?.id || null;
   initPicker(showView);
-  working.start({ has: (id) => chats.some((c) => c.id === id), paint: renderList });
+  working.start({ has: (id) => Boolean(id) && chats.some((c) => c.id === id), paint: renderList, came: (r) => { if (!chats.some((c) => c.id === r.home)) jobChat(r.job, r.name); }, looked: () => jobRun.live($("messages"), activeId) });
+  jobRun.start(() => { renderList(); if (active()?.job) renderMessages(true); });
+  addEventListener("job-chat", async (e) => { await jobChat(e.detail.job, e.detail.name); goTo(`job-${e.detail.job}`); });
   waiting.start({ title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, goOn, answered: asked, rules: () => showView("tools", "rules"),
     say: (id, text) => { goTo(id); if (!ready || runs.has(id)) { $("input").value = text; fitInput(); $("input").focus(); } else send(chats.find((c) => c.id === id), text); } });
-  results.start({ title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, page: () => showView("tools", "results") });
+  results.start({ title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, page: () => showView("tools", "results"), job: (job, name) => dispatchEvent(new CustomEvent("job-chat", { detail: { job, name } })) });
   activity.start({ chat: () => activeId, title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, page: () => showView("tools", "activity") });
   renderList();
   renderMessages();
@@ -142,6 +145,27 @@ export function newChat() {
   $("input").focus();
 }
 
+/** The chat of a timed job (job_run.js). Made when its first run begins, or when he opens it; what it found before comes along. */
+async function jobChat(job, name) {
+  const id = `job-${job}`;
+  let c = chats.find((x) => x.id === id);
+  if (c) return c;
+  c = { id, job: Number(job), title: name, name: "his", messages: [] };
+  chats.unshift(c);
+  activeId ||= id;
+  renderList();
+  try {
+    const { rows } = await api(`/api/results?job=${job}`);
+    const there = new Set(c.messages.map((m) => m.run?.id));
+    c.messages.unshift(...rows.slice(0, 20).reverse().filter((r) => !there.has(r.id)).map(ranAs));
+  } catch { /* only from now on */ }
+  saveChats();
+  renderList();
+  if (activeId === id) renderMessages();
+  return c;
+}
+const ranAs = (r) => ({ role: "assistant", content: [r.short, r.text].filter(Boolean).join("\n\n"), time: r.at * 1000, done: r.at * 1000, run: r });
+
 /** What timers brought (core/timers.py): it goes into the chat it came from, or into one called "Timers". */
 let had = [];
 export async function news() {
@@ -151,17 +175,21 @@ export async function news() {
   const goes = [];
   for (const n of got) {
     let c = chats.find((x) => x.id === n.chat);
+    if (!c && n.chat.startsWith("job-")) c = await jobChat(n.job, n.named);
     if (!c && n.title) { c = { id: n.chat, title: n.title, messages: [] }; chats.unshift(c); activeId ||= c.id; }      // he wrote from his phone (core/reach)
     c ||= chats.find((x) => x.id === "timers");
     if (!c) { c = { id: "timers", title: "Timers", messages: [] }; chats.unshift(c); activeId ||= c.id; }
     if (runs.has(c.id)) continue;       // not in the middle of a reply: it comes with the next look
+    if (n.run && c.messages.some((m) => m.run?.id === n.run.id)) { had.push(n.id); continue; }
     if (!c.messages.some((m) => m.news === n.id)) {
       if (n.said) c.messages.push({ role: "user", content: n.said, time: n.at * 1000 });
-      c.messages.push({ role: "assistant", content: n.text, parts: [{ kind: "text", text: n.text }], time: n.at * 1000, done: n.at * 1000, news: n.id });
+      c.messages.push({ role: "assistant", content: n.text, parts: [{ kind: "text", text: n.text }], time: n.at * 1000, done: n.at * 1000, news: n.id, ...(n.run ? { run: n.run } : {}) });
+      if (c.job) c.messages = c.messages.filter((m, k, all) => !m.run || all.slice(k).filter((x) => x.run).length <= 60);      // older ones stay on the page Results
       if (n.go && n.chat === c.id) goes.push([c, n.go]);
     }
     had.push(n.id);
   }
+  if (got.some((n) => n.run)) dispatchEvent(new Event("job-results"));
   await saveChats();
   renderList();
   renderMessages();
@@ -265,10 +293,15 @@ async function beginIn(projectId, text) {
 
 const kept = () => { saveChats(); renderList(); };
 const named = (c) => names.rename(c, kept, runs.has(c.id));
+/** The chat of a job stands in the list while it runs and until he has ticked its results off; one he wrote into, or looks at, stays. */
+const inList = (c) => !c.job || c.id === activeId || Boolean(working.state(c.id)) || jobRun.open(c.job) || c.messages.some((m) => m.role === "user");
 function renderList() {
-  $("chatList").replaceChildren(...chats.map((c) => h("div", { class: "chat-item" + (c.id === activeId ? " active" : "") + (runs.has(c.id) || working.state(c.id) ? " works" : "") + ((working.state(c.id) || (runs.has(c.id) ? "works" : "")) === "works" ? " shine-in" : "") },
-    h("button", { class: "title", title: [c.title, runs.get(c.id)?.doing, "Double click: name it yourself"].filter(Boolean).join("\n"), onclick: (e) => { if (e.detail === 2) named(c); else if (e.detail < 2) goTo(c.id); }, onkeydown: (e) => { if (e.key === "F2") named(c); } }, c.title),
-    h("button", { class: "del", title: "Delete chat", onclick: () => deleteChat(c.id) }, "✕"))));
+  const item = (c) => h("div", { class: "chat-item" + (c.id === activeId ? " active" : "") + (runs.has(c.id) || working.state(c.id) ? " works" : "") + ((working.state(c.id) || (runs.has(c.id) ? "works" : "")) === "works" ? " shine-in" : "") },
+    h("button", { class: "title", title: [c.title, runs.get(c.id)?.doing, "Double click: name it yourself"].filter(Boolean).join("\n"), onclick: (e) => { if (e.detail === 2) named(c); else if (e.detail < 2) goTo(c.id); }, onkeydown: (e) => { if (e.key === "F2") named(c); } }, c.title), c.job && jobRun.open(c.job) ? h("span", { class: "job-new", title: "Results you have not ticked off" }, String(jobRun.open(c.job))) : "",
+    h("button", { class: "del", title: "Delete chat", onclick: () => deleteChat(c.id) }, "✕"));
+  const jobs = chats.filter((c) => c.job && inList(c));
+  $("jobChats").replaceChildren(...(jobs.length ? [h("div", { class: "side-label" }, "Timed jobs"), ...jobs.map(item)] : []));
+  $("chatList").replaceChildren(...chats.filter((c) => !c.job).map(item));
 }
 
 async function deleteChat(id) {
@@ -321,20 +354,23 @@ const extra = { ask: askCard, changed: changedLine, say };
 
 const showPlan = () => plan.show(chatId(), Boolean(run()));   // the panel beside the chat
 
-function renderMessages() {
+function renderMessages(stay = false) {
   pictures.draw();                                    // what waits in the box belongs to the chat that is shown
   showPlan();
   project.show(chatId());
   const box = $("messages");
   const c = active();
   if (!c || !c.messages.length) {
-    box.replaceChildren(h("div", { class: "empty-chat" }, h("div", { class: "big" }, "How can I help?"),
+    box.replaceChildren(c?.job ? h("div", { class: "muted small" }, "No result yet. Each run of this job leaves one here. A run starts with an empty memory, so what stands here does not fill it.") : h("div", { class: "empty-chat" }, h("div", { class: "big" }, "How can I help?"),
       h("div", { class: "empty-line" }, standing()), project.jobs()));
+    jobRun.live(box, activeId);
     return;
   }
   // the reply that is being written keeps its element, also when you look at another chat in between
-  box.replaceChildren(...c.messages.map((m) => (m === run()?.reply ? run().view.el : message(m, extra).el)));
-  stick.jump();
+  const at = box.scrollTop, newest = c.messages.findLast((m) => m.run);
+  box.replaceChildren(...c.messages.map((m) => (m === run()?.reply ? run().view.el : m.run ? jobRun.card(m, m === newest) : message(m, extra).el)));
+  jobRun.live(box, activeId);
+  if (stay) box.scrollTop = at; else stick.jump();
 }
 
 // What is happening right now, under the chat. Counts up so a silent wait is visible.

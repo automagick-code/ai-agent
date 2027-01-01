@@ -5,13 +5,15 @@ let rows = [], hands = null, drawn = "", stopping = new Set();
 export const now = { flying: 0, who: [] };
 const SAY = { works: "working", turn: "waits for its turn", you: "waits for your answer", pc: "waits until you leave the mouse alone" }, KIND = { timer: "Timed job", phone: "From your phone", test: "Test", chat: "Chat" };
 export const since = (s) => { const m = Math.floor((Date.now() / 1000 - s) / 60); return m < 1 ? "just now" : m < 90 ? `${m} min` : `${Math.round(m / 60)} h`; };
-/** What a chat does now, "" = nothing. */
-export const state = (chat) => rows.find((r) => r.chat === chat)?.state || "";
+/** What a chat does now, "" = nothing. home: the chat of a timed job, in which its results stand. */
+export const state = (chat) => rows.find((r) => r.chat === chat || r.home === chat)?.state || "";
+const all = () => rows;
+export { all as rows };
 /** What it does, in words; one that waits says for what. */
 export const does = (r) => (r.state === "wait" ? r.doing : SAY[r.state]);
 export const told = (r) => `${KIND[r.kind]}, ${does(r)}, ${since(r.since)}`;
 
-/** hands: has(chat): does it stand in the list? paint(): draw the list anew. */
+/** hands: has(chat): does it stand in the list? paint(): draw the list anew. came(row): a job begins. looked(): after each look. */
 export function start(given) { hands = given; look(); setInterval(look, 2000); }
 
 async function look() {
@@ -21,13 +23,15 @@ async function look() {
   Object.assign(now, { flying: got.flying, who: got.who });
   const before = JSON.stringify(rows.map((r) => [r.chat, r.state]));
   rows = got.rows;
+  for (const r of rows) if (r.home?.startsWith("job-")) hands.came?.(r);
   for (const c of stopping) if (!rows.some((r) => r.chat === c)) stopping.delete(c);
   if (JSON.stringify(rows.map((r) => [r.chat, r.state])) !== before) hands.paint();
+  hands.looked?.();
   paint();
 }
 
 function paint() {
-  const alone = rows.filter((r) => !hands.has(r.chat)), key = JSON.stringify([alone.map((r) => [r.chat, r.state, r.doing, since(r.since)]), [...stopping]]);
+  const alone = rows.filter((r) => !hands.has(r.chat) && !hands.has(r.home)), key = JSON.stringify([alone.map((r) => [r.chat, r.state, r.doing, since(r.since)]), [...stopping]]);
   if (key === drawn) return;
   drawn = key;
   $("workBox").replaceChildren(...alone.map((r) => h("div", { class: "work-row", title: [r.name, told(r), r.doing].filter(Boolean).join("\n") },

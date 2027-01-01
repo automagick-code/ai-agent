@@ -127,12 +127,37 @@ def done(access) -> None:
             pass
 
 
-def tidy(_access=None) -> None:
+def living() -> list:
+    """[(key, tab)] of the tabs the app opened, the one not used for the longest time first."""
+    return sorted(((k, t) for k, t in list(_tabs.items()) if t.id and not t.his), key=lambda kt: getattr(kt[1], "used", 0.0))
+
+
+def part(key) -> None:
+    """This tab goes, also in the middle of a job: it opens the page again when it needs it."""
+    tab = _tabs.pop(key, None)
+    if tab and not tab.his:
+        try:
+            tab.close()
+        except (bridge.Gone, ValueError, OSError):
+            pass
+
+
+def room(access) -> None:
+    """Before one more tab is opened: never more than browser.tabs_most."""
+    if access.opt("browser.tabs") == "keep":
+        return
+    most, there = max(1, int(access.opt("browser.tabs_most") or 4)), living()
+    for key, _tab in there[:max(0, len(there) - most + 1)]:
+        part(key)
+    tidy(most=most - 1)
+
+
+def tidy(_access=None, most: int | None = None) -> None:
     """All tabs the app ever opened and that no chat uses now (core knows the living ones, the extension keeps the list). An older extension does not know this order: then nothing happens."""
     keep = [t.id for (base, _chat), t in list(_tabs.items()) if t.id]
     try:
         if bridge.there():
-            bridge.call("tidy", 10, keep=keep)
+            bridge.call("tidy", 10, keep=keep, **({} if most is None else {"most": most}))
     except (bridge.Gone, ValueError, OSError):
         pass
 
@@ -146,7 +171,11 @@ def clean(access, work, args: dict):
 
 
 def run(access, args: dict) -> str:
-    return clean(access, _run, args)
+    try:
+        return clean(access, _run, args)
+    finally:
+        if tab := _tabs.get(_key(access)):
+            tab.used = time.monotonic()
 
 
 def _run(access, args: dict) -> str:
@@ -171,6 +200,8 @@ def _run(access, args: dict) -> str:
             if old and not old.his and getattr(old, "private", False) != private:      # the other kind of window
                 old.close()
                 old = None
+            if not (old and not old.his):
+                room(access)
             tab = old if old and not old.his else his_tab.Tab(_hosts(access, url))
             tab.private, tab.pointer = private, access.opt("browser.pointer") is True
             tab.hosts, tab.passed, tab.place = _hosts(access, url), None, str(access.opt("browser.place") or "tab")

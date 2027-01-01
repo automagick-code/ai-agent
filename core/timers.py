@@ -15,7 +15,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import home as own_home, job_form, job_results, timers_owed
+from . import home as own_home, job_form, job_results, job_runs, timers_owed
 
 log = logging.getLogger(__name__)
 _lock = threading.RLock()
@@ -387,7 +387,8 @@ def tell(base, chat: str, text: str, title: str, **more) -> None:
         from .reach import on, outbox
         if on():
             outbox.put(base, text, title)
-    undo.say(base, chat, f"A timer rang meanwhile, and the user was shown this: {text[:1500]}")
+    if not chat.startswith("job-"):                   # there the result itself stands in the chat
+        undo.say(base, chat, f"A timer rang meanwhile, and the user was shown this: {text[:1500]}")
     toast(title, text)
 
 
@@ -435,6 +436,11 @@ def order(e: dict) -> str:
             + (f" Work in the folder {e['folder']}" if e.get("folder") else "") + ")")
 
 
+def of(base, chat: str) -> dict:
+    """The job whose run works in this chat, {} = none."""
+    return next((r for r in [*rows(base), *(_load(base).get("owed") or [])] if str(r["id"]) == chat[len(MARK):].split("-")[0]), {}) if chat.startswith(MARK) else {}
+
+
 def _worked(work, e: dict, chat: str, message: str) -> str:
     if not e.get("outside"):
         return work(chat, message)
@@ -474,13 +480,15 @@ def ring(base, e: dict, work) -> None:
         return check(base, e, work)
     if e["do"] == "remind":
         return tell(base, e.get("chat") or "", f"{late}Reminder: {e['what']}", "Reminder", phone=e.get("phone"))
+    chat = f"{MARK}{e['id']}-{int(time.time())}"
     try:
-        chat = f"{MARK}{e['id']}-{int(time.time())}"
         if e.get("folder"):                           # it works in its project
             from . import appdb, projects
             appdb.open_db(base)
             found = next((p for p in projects.listing() if p["root_path"] and Path(p["root_path"]) == Path(e["folder"])), None)
             projects.OfChat(base, chat, None)._keep(found and found["id"])
+            if job_form.shows(e) == "own":            # what he writes below the results is work in the same project
+                projects.OfChat(base, job_form.home(e), None)._keep(found and found["id"])
         if e["do"] == "watch":
             from . import appdb, watches
             appdb.open_db(base)
@@ -498,9 +506,13 @@ def ring(base, e: dict, work) -> None:
         return tell(base, e.get("chat") or "", f"{late}**{name}**\n\n{text}", name, phone=e.get("phone"))
     when = job_form.phone(e)
     send = when == "always" or when == "found" and (got["found"] is True or bad) or e.get("phone") is True and when == "never"      # the last: "do it now" from his phone
-    row = job_results.add(base, e, name, got, bad, send)
-    short = job_results.words(got, name)
-    tell(base, e.get("chat") or "", late + short + (f"\n\n{got['text']}" if got["text"] and got["text"] != got["short"] else ""), name, phone=False)
+    done = job_runs.ended(chat)
+    row, short, at = job_results.add(base, {**e, **done}, name, got, bad, send), job_results.words(got, name), job_form.home(e)
+    whole = late + short + (f"\n\n{got['text']}" if got["text"] and got["text"] != got["short"] else "")
+    if at:                                            # the page draws the run: the result, its files, and the steps folded (job_run.js)
+        tell(base, at, whole, name, phone=False, named=name, job=e["id"], run={k: row[k] for k in ("id", "job", "name", "at", "bad", "found", "short", "items", "text", "run", "began", "files") if k in row})
+    else:
+        toast(name, short)
     if send:
         from .reach import on, outbox
         if on():
@@ -568,7 +580,7 @@ def one(app, e: dict, work, ready) -> None:
                 say("starts in a moment")
                 ready(say)
             except ValueError as exc:
-                tell(app.base, e.get("chat") or "", f"**{job_form.name(e)}**\n\nIt did not run: {exc}", job_form.name(e), phone=e.get("phone"))
+                tell(app.base, job_form.home(e), f"**{job_form.name(e)}**\n\nIt did not run: {exc}", job_form.name(e), phone=e.get("phone"), named=job_form.name(e), job=e["id"])
                 return
             timers_owed.begin(app.base, e)
         ring(app.base, e, work)

@@ -1,0 +1,126 @@
+"""The chat of a timed job: each run with its steps, its files, and ticked off (12-31 21:03; core/job_runs.py, sheet_look.py, web/api_jobruns.py)."""
+import tempfile
+import time
+import unittest
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace as NS
+from unittest import mock
+
+from core import job_form, job_results, job_runs, reqlog, sheet_look, timers, undo
+from web import api, api_jobruns, api_timers  # noqa: F401 (api first)
+
+SHEET = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="inlineStr"><is><t>Price</t></is></c></row><row r="2"><c r="A2" t="s"><v>1</v></c><c r="C2"><v>120</v></c></row><row r="3"><c r="A3"><f>SUM(C2)</f></c></row></sheetData></worksheet>'
+
+
+def book(path: Path) -> None:
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("xl/workbook.xml", '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="Deals" sheetId="1"/></sheets></workbook>')
+        z.writestr("xl/sharedStrings.xml", '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Item</t></si><si><r><t>RTX </t></r><r><t>3060</t></r></si></sst>')
+        z.writestr("xl/worksheets/sheet1.xml", SHEET)
+
+
+class Runs(unittest.TestCase):
+    def setUp(self):
+        self.base, self.work = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        self.app = NS(base=self.base, settings=NS(load=lambda: {}), server=NS(status=lambda: {"port": 1}))
+        self.enterContext(mock.patch.object(timers, "toast", lambda *a: None))
+        timers.add(self.base, {"what": "look for deals", "name": "Deals", "every": "days", "time": "20:00"}, chat="c1", folder=str(self.work))
+
+    def ring(self, **more):
+        def run(app, port, messages, most, chat):
+            self.asked = messages
+            yield {"type": "reasoning", "text": "I "}
+            yield {"type": "reasoning", "text": "look."}
+            yield {"type": "tool", "name": "web_fetch", "detail": "a.test", "ok": True, "result": "z" * 9000}
+            self.during = job_runs.look(self.base, chat)
+            book(self.work / "deals.xlsx")
+            (self.work / "help.py").write_text("x")
+            yield {"type": "content", "text": "I wrote them down.\nRESULT: found\nSHORT: One good deal\nITEM: RTX 3060 | $120 | https://a.test/1 | cheap"}
+        e = {**timers.rows(self.base)[0], **more}
+        with mock.patch("web.api_agent.run", run):
+            timers.ring(self.base, e, api_timers._work(self.app))
+        return timers.news(self.base)
+
+    def test_a_run_lands_in_the_chat_of_the_job(self):
+        (self.work / "old.csv").write_text("a,b")
+        import os
+        os.utime(self.work / "old.csv", (1, 1))
+        n = self.ring()[0]
+        self.assertEqual((n["chat"], n["named"], n["job"]), ("job-1", "Deals", 1))
+        self.assertEqual(len(self.asked), 1)          # an empty start: only the order
+        self.assertEqual([Path(f["path"]).name for f in n["run"]["files"]], ["deals.xlsx"])
+        self.assertFalse(self.during["over"])
+        kept = job_runs.look(self.base, n["run"]["run"])
+        self.assertEqual([e["type"] for e in kept["events"]], ["reasoning", "tool", "content"])
+        self.assertEqual(kept["events"][0]["text"], "I look.")
+        self.assertLess(len(kept["events"][1]["result"]), 6100)
+        self.assertEqual(undo.news(self.base, "job-1"), "")
+
+    def test_a_run_that_hangs_is_stopped(self):
+        closed = []
+
+        def run(app, port, messages, most, chat):
+            try:
+                while True:
+                    yield {"type": "status", "text": "waits"}
+            finally:
+                closed.append(1)
+        clock = iter(range(0, 10**6, 50))
+        with mock.patch("web.api_agent.run", run), mock.patch.object(api_timers, "time", NS(monotonic=lambda: next(clock), time=time.time)):
+            timers.edit(self.base, 1, {"longest": "5"})
+            timers.ring(self.base, timers.rows(self.base)[0], api_timers._work(self.app))
+        self.assertIn("stopped after 5 minutes", timers.news(self.base)[0]["text"])
+        self.assertEqual(closed, [1])
+
+    def test_his_choice_where(self):
+        self.assertEqual(self.ring(shows="made")[0]["chat"], "c1")
+        timers.news(self.base, [x["id"] for x in timers.news(self.base)])
+        self.assertEqual(self.ring(shows="none"), [])
+        self.assertEqual(len(job_results.listing(self.base)), 2)
+        self.assertEqual(timers.edit(self.base, 1, {"shows": "none"})["shows"], "none")
+        self.assertEqual(job_form.home({"id": 3, "do": "remind", "chat": "c4"}), "c4")
+
+    def test_ticked_off_one_by_one(self):
+        self.ring()
+        self.ring()
+        self.assertEqual(job_results.waiting(self.base), {"1": [1, 2]})
+        self.assertEqual(api_timers.results_post(self.app, {"body": {"seen": [1]}}), {"fresh": 1, "jobs": {"1": [2]}})
+        api_timers.results_post(self.app, {"body": {"seen": True}})
+        self.assertEqual(job_results.fresh(self.base), 0)
+
+    def test_a_table_is_shown_and_nothing_else_is_opened(self):
+        self.ring()
+        got = api_jobruns.post(self.app, {"body": {"do": "show", "result": 1, "n": 0}})
+        self.assertEqual((got["rows"], got["sheet"]), ([["Item", "", "Price"], ["RTX 3060", "", "120"], ["=SUM(C2)", "", ""]], "Deals"))
+        for b in ({"result": 1, "n": 5}, {"result": 9, "n": 0}, {"result": 1, "n": -1}, {"result": 1, "n": "../x"}):
+            with self.assertRaises(ValueError):
+                api_jobruns.post(self.app, {"body": {"do": "show", **b}})
+        for bad in ("../../x", "", "a/b"):
+            self.assertTrue(job_runs.look(self.base, bad)["gone"])
+
+    def test_tables(self):
+        f = self.work / "a.csv"
+        f.write_text("name;price\n\nRTX;1,5\n" + "x;1\n" * 80)
+        got = sheet_look.look(f)
+        self.assertEqual((got["rows"][1], len(got["rows"]), got["more"]), (["RTX", "1,5"], 60, 22))
+        (self.work / "b.xlsx").write_text("no zip")
+        with self.assertRaises(ValueError):
+            sheet_look.look(self.work / "b.xlsx")
+
+    def test_the_speed_right_now(self):
+        log = reqlog.Log()
+        item = log.begin("POST", "/v1/chat/completions", b"{}")
+        self.assertIsNone(log.items()[0]["live"])
+        now = time.time()
+        for n in range(11):
+            with mock.patch.object(reqlog.time, "time", lambda n=n: now + n / 10):
+                log.feed(item, b"data: {}\n\ndata: {}\n\n")
+        with mock.patch.object(reqlog.time, "time", lambda: now + 1.1):
+            self.assertEqual(log.items()[0]["live"], 20)
+        log.end(item, 200)
+        self.assertIsNone(log.items()[0]["live"])
+
+
+if __name__ == "__main__":
+    unittest.main()

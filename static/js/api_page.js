@@ -1,7 +1,6 @@
 // The model server: a few numbers under the chats; a click opens every request, nearly full screen.
 import { api, h, $ } from "./api.js";
 import * as meter from "./ctxmeter.js";
-import { now as running } from "./working.js";
 
 const FILTERS = [["all", "All"], ["running", "In flight"], ["completed", "Completed"], ["error", "Errors"], ["cancelled", "Cancelled"]];
 let full = { sent: "", reply: "" };
@@ -38,7 +37,9 @@ async function poll() {
     items = data.items;
   } catch { return; }
   const speeds = items.filter((i) => i.tokens_per_second != null);
-  const last = speeds[0]?.tokens_per_second;
+  const wrote = speeds.filter((i) => i.output_tokens >= 20), pieces = wrote.reduce((n, i) => n + i.output_tokens, 0);
+  const usual = pieces ? pieces / wrote.reduce((s, i) => s + i.output_tokens / i.tokens_per_second, 0) : null;      // long replies count more
+  const live = items.find((i) => i.state === "running" && i.live != null)?.live;
   const flying = items.filter((i) => i.state === "running").length;
   const errors = items.filter((i) => i.state === "error").length;
   const sum = (k) => items.reduce((t, i) => t + (i[k] || 0), 0);
@@ -50,16 +51,16 @@ async function poll() {
   const specTile = () => !sp.on ? tile("Spec", "off") : tile("Spec pass", sp.rate == null ? "–" : Math.round(sp.rate * 100) + "%",
     sp.drafted ? `${compact(sp.accepted)} of ${compact(sp.drafted)} drafted · ${(sp.types || []).join(", ")}` : (sp.types || []).join(", ") + " · nothing drafted yet");
   const mini = (label, value, about, more = "") => h("span", { class: more, title: about }, h("b", {}, value), label && " " + label);
-  const fly = Math.max(flying, running.flying), whose = [...new Set(items.filter((i) => i.state === "running").map((i) => i.who || "Symphony"))].join(", ");
-  $("apiMini").replaceChildren(meter.line(mini), h("span", { class: "room fly" + (fly ? " on" : ""), title: fly ? "The model works at this right now" : "The model has nothing to do right now" }, h("i", { class: "dot" }), fly ? ` ${fly} in flight${whose ? `: ${whose}` : ""}` : " idle"),
-    mini("t/s", last == null ? "–" : String(Math.round(last)), fly ? "Speed of the last finished reply, tokens a second" : "Nothing runs now. This was the speed of the last reply, tokens a second", fly ? "" : "old"),
+  const whose = [...new Set(items.filter((i) => i.state === "running").map((i) => i.who || "Symphony"))].join(", ");
+  $("apiMini").replaceChildren(meter.line(mini), h("span", { class: "fly" + (flying ? " on" : ""), title: flying ? `The model works for: ${whose}. ${live == null ? "It is reading" : "Tokens a second, right now"}` : "The model has nothing to do right now" }, h("i", { class: "dot" }), flying ? (live == null ? " reads" : [" ", h("b", {}, String(Math.round(live))), " now"]) : " idle"),
+    mini("avg t/s", usual == null ? "\u2013" : String(Math.round(usual)), "Tokens a second, on average over the last replies"),
     mini("Spec", sp.on && sp.rate != null ? Math.round(sp.rate * 100) + "%" : "–", "How many of the tokens guessed ahead were right"),
     mini("Req", String(items.length), "Requests" + (flying ? `, ${flying} running` : "")), mini("Err", String(errors), "Errors", errors ? "bad" : ""),
-    mini("tok", compact(tokens), `Tokens: ${compact(sum("prompt_tokens"))} in, ${compact(sum("output_tokens"))} out`), mini("avg", avg.replace(" ", ""), "Time of a request, on average"));
+    mini("tok", compact(tokens), `Tokens: ${compact(sum("prompt_tokens"))} in, ${compact(sum("output_tokens"))} out`), mini("each", avg.replace(" ", ""), "Time of a request, on average"));
   if (!$("apiPanel").open) return;
   $("apiCounters").replaceChildren(tile("In flight", String(flying)), tile("Requests", String(items.length)), tile("Errors", String(errors)),
     tile("Avg time", times.length ? (times.reduce((a, b) => a + b) / times.length).toFixed(1) + " s" : "–"),
-    tile("Last speed", num(last, " tok/s"), flying ? "" : "nothing runs now"), specTile(), tile("Tokens", num(sum("prompt_tokens") + sum("output_tokens")), `${num(sum("prompt_tokens"))} in · ${num(sum("output_tokens"))} out`));
+    live == null ? "" : tile("Speed now", num(live, " tok/s")), tile("Average speed", usual == null ? "\u2013" : `${usual.toFixed(1)} tok/s`), specTile(), tile("Tokens", num(sum("prompt_tokens") + sum("output_tokens")), `${num(sum("prompt_tokens"))} in · ${num(sum("output_tokens"))} out`));
   await load();
   list();
 }

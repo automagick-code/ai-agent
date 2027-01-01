@@ -1,13 +1,23 @@
 {
- "version": "0.49.0",
+ "version": "0.50.0",
  "news": [
-  "A timed job is no longer lost when the app restarts while it waits or works: it runs again afterwards.",
-  "You see what is running: a working chat shines in the list, and timed jobs stand above it with what they wait for and a button to stop them.",
-  "The small bar at the bottom left says idle or how many requests are in flight, and the old speed is grey.",
-  "A job that waits for your mouse no longer holds up the others.",
-  "The quick web reader also listens to the data behind a page. Setting: Quick reading: the data behind a page too."
+  "Each timed job has a chat of its own: every run leaves its result there, the steps are folded, and it stays in the list until you press OK, seen.",
+  "You see which files a run made or changed, and tables can be shown in the chat.",
+  "Tabs that websites opened by themselves are closed now, and the model never has more than 4 tabs open. Both can be changed under Computer use, Browser.",
+  "A run that hangs is stopped after 3 hours. Change it at the job.",
+  "The small bar shows the speed only while the model writes, and the average otherwise."
  ],
  "past": [
+  {
+   "version": "0.49.0",
+   "news": [
+    "A timed job is no longer lost when the app restarts while it waits or works: it runs again afterwards.",
+    "You see what is running: a working chat shines in the list, and timed jobs stand above it with what they wait for and a button to stop them.",
+    "The small bar at the bottom left says idle or how many requests are in flight, and the old speed is grey.",
+    "A job that waits for your mouse no longer holds up the others.",
+    "The quick web reader also listens to the data behind a page. Setting: Quick reading: the data behind a page too."
+   ]
+  },
   {
    "version": "0.48.0",
    "news": [
@@ -349,12 +359,6 @@
    "version": "0.24.3",
    "news": [
     "Your model gets confused less on big jobs: a big step is cut into parts only once, the first small step says clearly \"make the change\", and Python it writes in the wrong place of a call runs all the same. A job no longer breaks off when a step of the plan is gone."
-   ]
-  },
-  {
-   "version": "0.24.2",
-   "news": [
-    "Dictating is about four times as quick: the listening model stays loaded. \"Period\" or \"open parentheses\" as the first word after a pause works, and so does a pair with a pause in the middle."
    ]
   }
  ]

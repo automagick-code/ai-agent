@@ -1,0 +1,133 @@
+"""EACH RUN OF A TIMED JOB, STEP BY STEP (his word 12-31 21:03: "collapse the whole run and then just show the result", and he could not see whether it makes its spreadsheet). A run still begins with an empty context in a hidden chat of its own; what happened in it is kept here, for the chat of the job (static/js/job_run.js): the events in the order they came, and the files the run left.
+One file for each run in job_runs/, gone after 30 days. Beside it: what of a table can be shown in the page (sheet_look.py)."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import threading
+import time
+from pathlib import Path
+
+from . import home
+
+DAYS, MOST, TEXT = 30, 1500, 6000                     # days kept; events of one run; letters of one step
+SKIP = {"node_modules", "__pycache__", "venv", "env", "_helpers", "_backup_original"}
+CODE = {".py", ".pyc", ".log", ".tmp", ".bak", ".lock", ".new", ".db", ".db-journal", ".db-wal", ".db-shm"}      # what a job needs for itself
+FIRST = (".xlsx", ".csv", ".tsv", ".ods", ".docx", ".pdf", ".md", ".html", ".txt")
+_lock = threading.Lock()
+_live: dict[str, dict] = {}                           # chat of the run -> {"events", "grows"}
+_last: dict[str, dict] = {}                           # what just ended, until ring() has made its result
+
+
+def _file(base, run: str) -> Path:
+    if not re.fullmatch(r"[\w-]{1,80}", str(run)):
+        raise ValueError("There is no such run.")
+    return home.kept(base) / "job_runs" / f"{run}.json"
+
+
+def begin(run: str) -> None:
+    with _lock:
+        _live[run] = {"events": [], "grows": None, "began": time.time(), "changed": []}
+
+
+def event(run: str, ev: dict) -> None:
+    """Words that grow are put together for a second, so that it stays a short list."""
+    kind = ev.get("type")
+    if kind not in ("content", "reasoning", "tool", "checked", "cut", "error", "changed"):
+        return
+    with _lock:
+        r = _live.get(run)
+        if r is None:
+            return
+        g = r["grows"]
+        if g and (kind != g["type"] or time.time() - g["at"] > 1.5):
+            r["events"].append({"type": g["type"], "text": g["text"]})
+            g = r["grows"] = None
+        if kind in ("content", "reasoning"):
+            if g:
+                g["text"] += str(ev.get("text") or "")
+            else:
+                r["grows"] = {"type": kind, "text": str(ev.get("text") or ""), "at": time.time()}
+            return
+        if kind == "changed":
+            r["changed"] += [str(f) for f in ev.get("files") or []]
+            return
+        keep = {k: v for k, v in ev.items() if k in ("type", "name", "detail", "ok", "result", "say", "message", "state", "before", "after", "seconds", "notes")}
+        for k in ("result", "notes", "detail"):
+            if isinstance(keep.get(k), str) and len(keep[k]) > TEXT:
+                keep[k] = keep[k][:TEXT] + "\n(shortened here)"
+        r["events"].append({**keep, "at": time.time()})
+
+
+def end(base, run: str, folders=()) -> None:
+    with _lock:
+        r = _live.pop(run, None)
+    if r is None:
+        return
+    if r["grows"]:
+        r["events"].append({"type": r["grows"]["type"], "text": r["grows"]["text"]})
+    _last[run] = {"run": run, "began": r["began"], "files": files(folders, r["began"], r["changed"])}
+    together: list = []
+    for e in r["events"]:
+        if together and e["type"] in ("content", "reasoning") and together[-1]["type"] == e["type"]:
+            together[-1]["text"] += e["text"]
+        else:
+            together.append(dict(e))
+    try:
+        file = _file(base, run)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(json.dumps(together[-MOST:], ensure_ascii=False), encoding="utf-8")
+        for old in file.parent.glob("*.json"):
+            if old.stat().st_mtime < time.time() - DAYS * 86400:
+                old.unlink()
+    except OSError:
+        pass                                          # the result counts, not how it came about
+
+
+def ended(run: str) -> dict:
+    """{run, began, files} of a run that has just ended, once."""
+    return _last.pop(run, {})
+
+
+def look(base, run: str, after: int = 0) -> dict:
+    """{events from after on, n, over}: also while it runs."""
+    with _lock:
+        r = _live.get(run)
+        if r is not None:
+            return {"events": r["events"][after:], "n": len(r["events"]), "over": False}
+    try:
+        rows = json.loads(_file(base, run).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"events": [], "n": 0, "over": True, "gone": True}
+    return {"events": rows[after:], "n": len(rows), "over": True}
+
+
+def files(folders, since: float, also=()) -> list[dict]:
+    """[{path, size, new}]: what he could want to open, made or changed since then, tables first. also: files the run is known to have changed, wherever they lie."""
+    found, seen = {}, 0
+    for folder in {str(f) for f in folders if f}:
+        for at, dirs, names in os.walk(folder):
+            dirs[:] = [d for d in dirs if not d.startswith(".") and d.lower() not in SKIP]
+            seen += len(names)
+            for n in names:
+                _put(found, os.path.join(at, n), since)
+            if seen > 20000:
+                break
+    for p in also:
+        _put(found, p, since)
+    rank = lambda f: (next((i for i, x in enumerate(FIRST) if f["path"].lower().endswith(x)), 99), -f["at"])      # noqa: E731
+    return [{k: f[k] for k in ("path", "size", "new")} for f in sorted(found.values(), key=rank)[:12]]
+
+
+def _put(found: dict, path: str, since: float) -> None:
+    name = os.path.basename(path)
+    if name.startswith((".", "~$")) or os.path.splitext(name)[1].lower() in CODE:
+        return
+    try:
+        s = os.stat(path)
+    except OSError:
+        return
+    if s.st_mtime >= since - 1:
+        born = getattr(s, "st_birthtime", s.st_ctime if os.name == "nt" else 0)
+        found[os.path.normcase(os.path.abspath(path))] = {"path": path, "size": s.st_size, "new": born >= since - 1, "at": s.st_mtime}

@@ -49,7 +49,7 @@ def left(base) -> list[dict]:
         d["owed"] = [o for o in rows if o not in over]
         timers._save(base, d)
     for o in over:
-        timers.tell(base, o.get("chat") or "", f"**{job_form.name(o)}**\n\nIt was cut off twice because the app closed while it worked, so it is not tried again. \"Do it now\" under Jobs, Timed jobs starts it.", job_form.name(o), phone=o.get("phone"))
+        timers.tell(base, job_form.home(o), f"**{job_form.name(o)}**\n\nIt was cut off twice because the app closed while it worked, so it is not tried again. \"Do it now\" under Jobs, Timed jobs starts it.", job_form.name(o), phone=o.get("phone"), named=job_form.name(o), job=o["id"])
     return [{**{k: v for k, v in o.items() if k not in ("at", "tries")}, "late": max(1, int((time.time() - o["at"]) / 60)), "cut": o["tries"] > 0} for o in d["owed"]]
 
 
@@ -62,7 +62,7 @@ def state(base) -> list[dict]:
         d = timers._load(base)
     at_work, now = {r["chat"][len(timers.MARK):].split("-")[0] for r in turns.working() if r["chat"].startswith(timers.MARK)}, datetime.now().timestamp()
     rows = {o["id"]: (o, o["at"]) for o in d.get("owed") or []} | {r["id"]: (r, r["next"]) for r in d["rows"] if r.get("on", True) and r["do"] in KINDS and r["next"] <= now}
-    return [{"id": i, "name": job_form.name(e), "since": at, "why": here["why"].get(i) or ("waits for the timed job before it" if at_work else "starts in a moment")} for i, (e, at) in rows.items() if str(i) not in at_work]
+    return [{"id": i, "name": job_form.name(e), "home": job_form.home(e), "since": at, "why": here["why"].get(i) or ("waits for the timed job before it" if at_work else "starts in a moment")} for i, (e, at) in rows.items() if str(i) not in at_work]
 
 
 def skip(base, number) -> bool:

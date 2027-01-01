@@ -2,12 +2,14 @@
 // So the model can remember what it already did in a reply.
 
 import { withMarks } from "./pictures.js";
+import { forModel } from "./job_run.js";
 
 export function toHistory(messages) {
   // Last item should be the assistant reply being built — exclude it from history.
   const history = [];
   for (let i = 0; i < messages.length; i++) {
     const m = messages[i];
+    if (m.run) { history.push({ role: "assistant", content: forModel(m, m === messages.findLast((x) => x.run)) }); continue; }
     const tools = m.parts ? m.parts.filter((p) => p.kind === "tool") : m.tools || [];
     if (m.role === "assistant" && tools.length > 0) {
       // Attach tool results to content

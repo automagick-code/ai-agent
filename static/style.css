@@ -327,3 +327,9 @@ dialog.mem-dialog::backdrop, dialog.seen::backdrop { background: #0008; }
 .work-text { flex: 1; min-width: 0; } .work-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); } .work-say { color: var(--muted); font-size: .85em; line-height: 1.3; } .job-now { color: var(--accent); }
 .work-row .del { flex: none; width: 18px; height: 18px; display: grid; place-items: center; background: none; border: 0; border-radius: 50%; color: var(--muted); cursor: pointer; font-size: 9px; } .work-row .del:hover, .work-row .del:focus-visible { background: var(--line-hi); color: var(--text); }
 .api-mini .old b { color: var(--muted); } .api-mini .fly .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--line-hi); } .api-mini .fly.on { color: var(--text); } .api-mini .fly.on .dot { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+
+/* the chat of a timed job (job_run.js) */
+.job-chats { flex: none; overflow: visible; } .job-chats:empty { display: none; }
+.run-card { border: 1px solid var(--line-hi); border-radius: 14px; background: var(--panel); padding: 10px 14px; } .run-card > summary { cursor: pointer; } .run-in { display: grid; gap: 10px; padding-top: 8px; } .run-in > p { margin: 0; }
+.run-live { border-color: var(--accent); } .run-steps > div { margin-top: 8px; max-height: 60vh; overflow: auto; } .run-file { gap: 8px; align-items: center; flex-wrap: wrap; } .run-files { display: grid; gap: 6px; } .run-file .grow { min-width: 12em; overflow-wrap: anywhere; }
+.run-table { overflow: auto; max-height: 50vh; border: 1px solid var(--line); border-radius: 10px; margin: 6px 0; } .run-table table { border-collapse: collapse; } .run-table :is(td, th) { border-bottom: 1px solid var(--line); padding: 4px 10px; text-align: left; white-space: nowrap; max-width: 28em; overflow: hidden; text-overflow: ellipsis; }

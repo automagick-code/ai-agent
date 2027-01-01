@@ -115,7 +115,9 @@ chrome.webNavigation.onCommitted.addListener(ask);
 const leave = (tab) => chrome.tabs.update(tab, { url: "about:blank" });
 /** A page opened a tab by itself while the app worked in it: it belongs to that work. A tab he opens with a click of his own does not. */
 let working = 0;
-chrome.tabs.onCreated.addListener((t) => { const k = tabs.get(t.openerTabId); if (k && !k.his && working && Date.now() - working < 5000) keepNote((all) => { all[t.id] = t.openerTabId; }); });
+const child = (tab, from) => { if (from === undefined || !working || Date.now() - working > 5000 || tabs.get(from)?.his) return; keepNote((all) => { if (tabs.has(from)) all[tab] = from; else if (Object.hasOwn(all, from)) all[tab] = all[from] || from; }); };      // also one that such a tab opened in its turn
+chrome.tabs.onCreated.addListener((t) => child(t.id, t.openerTabId));
+chrome.webNavigation.onCreatedNavigationTarget.addListener((e) => child(e.tabId, e.sourceTabId));      // 12-31: a tab opened by a script often names no opener, so it was never closed
 chrome.tabs.onRemoved.addListener((tab) => { keepNote((all) => { delete all[tab]; }); const k = tabs.get(tab); if (tabs.delete(tab)) gone(k), chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tab] }); });
 
 /** One of the functions of page.js, in a world of its own that the page's scripts can not reach. */
@@ -292,14 +294,21 @@ const DO = {
   async leave({ tab }) { if (!known(tab).his) await leave(tab); return true; },
   async back({ tab }) { try { await chrome.tabs.goBack(tab); } catch { throw new Error("first"); } await settle(tab); return state(tab); },
   async show({ tab }) { const t = await chrome.tabs.update(tab, { active: true }); await chrome.windows.update(t.windowId, { drawAttention: true }); return true; },
-  async tidy({ keep }) {                                                   // the app's own tabs that no work needs now; one he is looking at stays
+  async tidy({ keep, most }) {                                             // the app's own tabs that no work needs now; one he is looking at stays. most: never more than so many, the ones websites opened go first, the oldest before the others
     await queued;
-    const all = await ours.get(), gone_ = [];
+    const all = await ours.get(), gone_ = [], opened = [];                 // opened: by a website, in work that still goes on
     for (const id of Object.keys(all).map(Number)) {
-      if (keep.includes(id) || keep.includes(all[id])) continue;
+      if (keep.includes(id)) continue;
+      if (keep.includes(all[id])) { opened.push(id); continue; }
       const t = await chrome.tabs.get(id).catch(() => null);
       if (!t) { gone_.push(id); continue; }
       if (t.active && (await chrome.windows.get(t.windowId)).focused) continue;
+      tabs.delete(id); gone_.push(id);
+      await chrome.tabs.remove(id).catch(() => {});
+    }
+    for (let over = most === undefined ? 0 : keep.length + opened.length - most; over > 0 && opened.length; over -= 1) {
+      const id = opened.sort((a, b) => a - b).shift(), t = await chrome.tabs.get(id).catch(() => null);
+      if (t && t.active && (await chrome.windows.get(t.windowId)).focused) continue;
       tabs.delete(id); gone_.push(id);
       await chrome.tabs.remove(id).catch(() => {});
     }

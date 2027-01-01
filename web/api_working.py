@@ -13,8 +13,9 @@ def rows(app) -> list[dict]:
             jobs = {str(e["id"]): e for e in timers.rows(app.base)} if jobs is None else jobs
             e = jobs.get(r["chat"][len(timers.MARK):].split("-")[0])
             r["name"], r["job"] = job_form.name(e) if e else "A timed job", r["chat"][len(timers.MARK):].split("-")[0]
+            r["home"] = job_form.home(e) if e else ""
         out.append({**r, "kind": kind})
-    return out + [{"chat": f"{timers.MARK}{w['id']}", "name": w["name"], "since": w["since"], "doing": w["why"], "state": "wait", "kind": "timer", "job": str(w["id"])} for w in timers_owed.state(app.base)]
+    return out + [{"chat": f"{timers.MARK}{w['id']}", "name": w["name"], "since": w["since"], "doing": w["why"], "state": "wait", "kind": "timer", "job": str(w["id"]), "home": w["home"]} for w in timers_owed.state(app.base)]
 
 
 def get(app, req):

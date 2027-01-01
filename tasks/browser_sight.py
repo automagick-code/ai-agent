@@ -31,6 +31,7 @@ PAGES = {
     "/inner": "<p>The price list inside the frame: 42 dollars</p><input type=password value=hunter22><button>Order</button>",
     "/draw": "<title>Draw</title><body style='margin:0'><canvas id=c width=600 height=400 style='background:#dde'></canvas><p id=r></p><script>c.onclick = (e) => { r.textContent = 'hit ' + e.offsetX + ',' + e.offsetY + ' ' + e.isTrusted; }</script>",
     "/sight": "<title>Sight</title><body style='margin:20px;font:16px sans-serif'><h1>Cards for sale</h1><button onclick=\"r.textContent='pressed A'\">Show A</button> <button onclick=\"r.textContent='pressed B'\">Show B</button> <button>Buy now</button><p id=r></p><div style='height:3000px'></div><button>Far down</button>",
+    "/pops": "<title>Pops</title><p>A page that opens others</p><button onclick=\"window.open('/forum')\">Open one more</button>",
     "/forum": f"<title>Forum</title><body style='font:16px sans-serif'><header><a href=/>Home</a></header><div class=list>{ROWS}</div><footer>About us</footer>",
     "/forum2": "<title>Other forum</title><body style='font:16px sans-serif'><div class=list>" + ROWS.replace("Thread", "Topic").replace("RTX", "Radeon") + "</div>",
 }
@@ -152,6 +153,7 @@ def main() -> int:
             m = re.search(r"hit (\d+),(\d+) true", s)
             check("a drawing is pressed at just that spot", bool(m) and abs(int(m[1]) - 100) < 4 and abs(int(m[2]) - 50) < 4, card + s)
             learning(do, check, keep, app, mine, tab, access, ctx)
+            few(do, check, ctx)
             ctx.close()
         srv.shutdown()
     print("all good" if not bad else f"{len(bad)} BAD")
@@ -196,6 +198,29 @@ def learning(do, check, keep, app, mine, tab, access, ctx):
     _c, s = do("look")
     keep(s, "forum.jpg")
     check("the page itself can not reach it", page.evaluate("globalThis.__teach === undefined && document.querySelector('symphony-teach').shadowRoot === null"))
+
+
+def few(do, check, ctx) -> None:
+    """Never an endless number of tabs (12-31 21:11)."""
+    from core import tab_keeper
+    there = lambda: [p.url for p in ctx.pages if "good.test" in p.url]      # noqa: E731
+    do("close")                                       # the one in which he was teaching
+    do("open", url="http://good.test/pops")
+    for _ in range(6):
+        do("click", number=1)
+    still = ctx.new_page()                            # his own tab, the one he looks at
+    still.wait_for_timeout(1500)
+    before = len(there())
+    browse.tidy(None, most=4)
+    still.wait_for_timeout(1000)
+    check("a website opens many: no more than four stay", before > 4 and 1 < len(there()) <= 4, (before, there()))
+    for _k, t in browse.living():
+        t.used = time.monotonic() - 9999
+    tab_keeper.idle(30)
+    browse.tidy(None, most=4)
+    still.wait_for_timeout(1000)
+    check("nobody uses them while the job hangs: all go", not there() and not still.is_closed(), there())
+    still.close()
 
 
 if __name__ == "__main__":

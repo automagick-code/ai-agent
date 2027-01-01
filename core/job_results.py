@@ -67,7 +67,7 @@ def words(r: dict, name: str = "") -> str:
 def add(base, e: dict, name: str, r: dict, bad: bool = False, sent: bool = False) -> dict:
     with _lock:
         rows = _load(base)
-        row = {"id": max((x["id"] for x in rows), default=0) + 1, "job": e.get("id"), "name": name, "at": time.time(), "chat": e.get("chat") or "", "folder": e.get("folder") or "", "bad": bad, "sent": sent, "seen": False, **r}
+        row = {"id": max((x["id"] for x in rows), default=0) + 1, "job": e.get("id"), "name": name, "at": time.time(), "chat": e.get("chat") or "", "folder": e.get("folder") or "", "bad": bad, "sent": sent, "seen": False, **r, **{k: e[k] for k in ("run", "began", "files") if k in e}}
         _save(base, [*rows, row])
         return row
 
@@ -85,15 +85,29 @@ def last(base) -> dict[int, dict]:
     return out
 
 
+def _new(r: dict) -> bool:
+    """Worth his look, and not ticked off. A run that found nothing and made no file is not."""
+    return not r["seen"] and bool(r["found"] is not False or r["bad"] or r.get("files"))
+
+
 def fresh(base) -> int:
-    return sum(1 for r in _load(base) if not r["seen"] and (r["found"] or r["bad"]))
+    return sum(map(_new, _load(base)))
 
 
-def seen(base) -> None:
+def waiting(base) -> dict[str, list[int]]:
+    """job -> its results that he has not ticked off."""
+    out: dict = {}
+    for r in _load(base):
+        if _new(r):
+            out.setdefault(str(r["job"]), []).append(r["id"])
+    return out
+
+
+def seen(base, ids=None) -> None:
+    """ids: only these; None = all."""
     with _lock:
         rows = _load(base)
-        if any(not r["seen"] for r in rows):
-            _save(base, [{**r, "seen": True} for r in rows])
+        _save(base, [{**r, "seen": True} if ids is None or r["id"] in ids else r for r in rows])
 
 
 def forget(base, ids) -> None:

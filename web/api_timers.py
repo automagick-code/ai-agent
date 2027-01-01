@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from core import activity, appdb, approvals, ask_model, flows, guard, job_form, job_results, may_say, permissions, planner, projects, reach, timers, watches
+from core import activity, appdb, approvals, ask_model, flows, guard, job_form, job_results, job_runs, may_say, permissions, planner, projects, reach, timers, watches
 
 
 def _row(e: dict, last: dict) -> dict:
@@ -15,7 +15,7 @@ def _row(e: dict, last: dict) -> dict:
     r = last.get(e["id"])
     out = {"id": e["id"], "what": e["what"], "name": job_form.name(e), "named": bool(e.get("name")), "about": e.get("about", ""), "do": e["do"], "says": timers.says(e), "next": e["next"], "on": e.get("on", True), "ran": e.get("ran", 0),
            "command": e.get("command", ""), "then": e.get("then", ""), "folder": e.get("folder", ""), "times": e.get("times") or [e.get("time") or "09:00"], "daily": job_form.daily(e), "fields": e.get("fields", []),
-           "phone": job_form.phone(e), "asks_phone": job_form.phone(e) == "never" and job_form.asks_phone(e), "next_job": e.get("next_job"), "next_when": e.get("next_when", "always"), "place": e.get("place", ""),
+           "phone": job_form.phone(e), "shows": job_form.shows(e), "longest": job_form.longest(e), "chat": job_form.home(e), "asks_phone": job_form.phone(e) == "never" and job_form.asks_phone(e), "next_job": e.get("next_job"), "next_when": e.get("next_when", "always"), "place": e.get("place", ""),
            "last": {k: r[k] for k in ("at", "found", "short", "bad", "sent")} if r else None, "tell": (watches.TELLS if e["do"] == "watch" else timers.TELLS).get(e.get("tell"), "")}
     return {**out, **({"url": e.get("url", ""), "seen": e.get("seen", [])[-60:], "missed": e.get("missed", 0), "limit": e.get("limit")} if e["do"] == "watch" else {})}
 
@@ -25,7 +25,7 @@ def _view(app) -> dict:
     from . import api_working
     now = {r["job"]: r for r in api_working.rows(app) if r.get("job")}
     where = {p["root_path"]: p["name"] for p in projects.listing() if p["root_path"]}
-    return {"rows": [{**_row(e, last), "project": where.get(e.get("folder") or "", ""), "now": now.get(str(e["id"]))} for e in rows], "twins": job_form.twins(rows), "phones": list(job_form.PHONE.items()),
+    return {"rows": [{**_row(e, last), "project": where.get(e.get("folder") or "", ""), "now": now.get(str(e["id"]))} for e in rows], "twins": job_form.twins(rows), "phones": list(job_form.PHONE.items()), "shows": list(job_form.SHOWS.items()),
             "watch": list(watches.TELLS.items()), "days": list(timers.DAYS), "workflows": planner.every_flow(app.base), "phone": reach.on()}
 
 
@@ -83,7 +83,7 @@ def results(app, req):
     """What the jobs found (core/job_results.py). job: only of one; found=1: only where something was found; count=1: how many are new."""
     q = req.get("query") or {}
     if q.get("count"):
-        return {"fresh": job_results.fresh(app.base)}
+        return {"fresh": job_results.fresh(app.base), "jobs": job_results.waiting(app.base)}
     job = int(q["job"]) if str(q.get("job") or "").isdigit() else None
     rows = job_results.listing(app.base, job, q.get("found") == "1")
     every = job_results.listing(app.base)
@@ -91,13 +91,15 @@ def results(app, req):
 
 
 def results_post(app, req):
-    """{seen: true} or {forget: [ids]}."""
+    """{seen: true or [ids]} or {forget: [ids]}."""
     b = req["body"]
     if b.get("seen") is True:
         job_results.seen(app.base)
+    elif isinstance(b.get("seen"), list):
+        job_results.seen(app.base, {x for x in b["seen"] if isinstance(x, int)})
     elif isinstance(b.get("forget"), list):
         job_results.forget(app.base, [int(x) for x in b["forget"]])
-    return {"fresh": job_results.fresh(app.base)}
+    return {"fresh": job_results.fresh(app.base), "jobs": job_results.waiting(app.base)}
 
 
 def news(app, req):
@@ -115,9 +117,16 @@ def _work(app):
         if not port:
             raise ValueError("no model is loaded")
         text, held = "", []
+        job_runs.begin(chat)
+        e, began = timers.of(app.base, chat), time.monotonic()
+        most, runs = 60 * job_form.longest(e) if e else 0, None
         guard.away(chat)                              # nobody is there: the security bot says yes to nothing
         try:
-            for ev in api_agent.run(app, port, [*before, {"role": "user", "content": message + may_say.timed(permissions.Access(app, chat))}], None, chat):
+            runs = api_agent.run(app, port, [*before, {"role": "user", "content": message + may_say.timed(permissions.Access(app, chat))}], None, chat)
+            for ev in runs:
+                job_runs.event(chat, ev)
+                if most and time.monotonic() - began > most:
+                    raise ValueError(f"It was stopped after {most // 60} minutes. That is the longest time of a run; you can change it at the job.")
                 if ev.get("type") == "approve":           # nobody is there: no yes, no deed
                     held.append(str(ev.get("summary") or ev.get("title") or "something")[:200])
                     approvals.answer(str(ev.get("id")), False, alone=True)
@@ -130,7 +139,9 @@ def _work(app):
                 elif ev.get("type") == "error":
                     raise ValueError(ev.get("message") or "the model stopped")
         finally:
+            getattr(runs, "close", lambda: None)()      # a run that is stopped ends here, and closes its tab
             guard.away(chat, False)
+            job_runs.end(app.base, chat, [e.get("folder"), e.get("place")])
         return (text.strip() or "It ended without a result.") + ("\n\nThis needed your yes, so it was not done: " + "; ".join(dict.fromkeys(held)) if held else "")
     return work
 

@@ -127,6 +127,7 @@ The work itself: nothing here knows about the page.
 - `core/job_form.py` WHAT A TIMED JOB LOOKS LIKE TO HIM (his words 12-29, 20:17 to 21:03):
 - `core/job_pages.py` Web pages the job made itself, in a tab of his browser that does not come to the front:
 - `core/job_results.py` THE PAGE "RESULTS" (his word 12-29 20:34:
+- `core/job_runs.py` EACH RUN OF A TIMED JOB, STEP BY STEP (his word 12-31 21:03:
 - `core/jobkill.py` Windows:
 - `core/keep_way.py` KEEP THIS AS THE WAY TO DO IT (plan of 12-28, "D.
 - `core/kinds.py` What does a terminal command do?
@@ -290,6 +291,7 @@ The work itself: nothing here knows about the page.
 - `core/settings_tool.py` The tool "setting":
 - `core/shared_model.py` ONE MODEL FOR BOTH COPIES.
 - `core/sheet.py` The project sheet:
+- `core/sheet_look.py` The first lines of a table, to be seen in the page:
 - `core/shell.py` Runs one terminal command:
 - `core/short/ask.py` One question of a short test to the model, the way the app asks:
 - `core/short/bank.py` THE BANK of short tests:
@@ -456,6 +458,7 @@ What the page asks: one file for each part, its addresses stand in ROUTES at the
 - `web/api_help.py` The manual for the window (core/help_pages.py, static/js/help.js).
 - `web/api_hub.py` Hub API routes:
 - `web/api_hubview.py` The page panel of the Model hub (core/hubview.py).
+- `web/api_jobruns.py` The chat of a timed job (static/js/job_run.js):
 - `web/api_jobs.py` Pages Job flows and Web search (the places), checking the notes, taking a project off the list.
 - `web/api_llama.py` App page, part "llama.cpp":
 - `web/api_logins.py` Page Keys, the passwords the app keeps (core/logins.py).
@@ -550,6 +553,7 @@ The page.
 - `static/js/hub_detail.js` Model Hub right side:
 - `static/js/hub_list.js` Model Hub left column:
 - `static/js/hub_view.js` Model Hub:
+- `static/js/job_run.js` THE CHAT OF A TIMED JOB (his word 12-31 21:03):
 - `static/js/jobs_list.js` The list on the page "Timed jobs" (core/timers.py, core/job_form.py):
 - `static/js/keys.js` Page Security, "Connections":
 - `static/js/left_out.js` Under the message box:
