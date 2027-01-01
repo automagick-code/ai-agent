@@ -135,6 +135,12 @@ class Sight(unittest.TestCase):
         with mock.patch.object(hands, "look_at", lambda *a: {"answer": "in words"}):
             self.assertIn("in words", page_sight.look(self.access, tab))
 
+    def test_a_blind_model_when_one_with_eyes_comes(self):
+        self.sees, self.access.eyes_soon = False, lambda: True
+        with self.assertRaisesRegex(NotRun, "op look once more"):
+            page_sight.look(self.access, Tab())
+        self.assertTrue(self.access.looked)
+
     def test_old_ones_go_and_his_stay(self):
         his = pictures.keep(self.base, "c1", JPG)
         rows = [{"role": "user", "content": f"this one\n[picture 1: {his['name']} 1x1]"}] + [{"role": "tool", "content": page_sight.look(self.access, Tab())} for _ in range(7)]

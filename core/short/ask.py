@@ -1,6 +1,7 @@
 """One question of a short test to the model, the way the app asks: streamed, with the thinking the model comes with, and a limit on it like the planner's (core/planner.py). No slot is named, so what a chat has read stays."""
 from __future__ import annotations
 
+import base64
 import json
 import time
 import urllib.error
@@ -25,6 +26,10 @@ def body(case: bank.Case, q: bank.Q) -> dict:
     think = bank.THINK[case.level]
     said = [{"role": "system", "content": q.system}] if q.system else []
     said += list(q.before) + ([{"role": "user", "content": bank.asked(q)}] if q.text else [])      # without a text it goes on after the answer of a tool
+    if q.picture:
+        from .sight_1 import DIR
+        data = base64.b64encode((DIR / f"{q.picture}.jpg").read_bytes()).decode()
+        said[-1] = {"role": "user", "content": [{"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{data}"}}, {"type": "text", "text": bank.asked(q)}]}
     out = {"messages": said, "stream": True, "stream_options": {"include_usage": True}, "max_tokens": think + bank.ANSWER, "reasoning_budget_tokens": think, "reasoning_budget_message": ENOUGH}
     if q.shape:
         out["response_format"] = {"type": "json_schema", "json_schema": {"name": "answer", "schema": q.shape}}

@@ -7,9 +7,9 @@ import unittest
 from pathlib import Path
 
 from core.short import bank, gen, sandbox, write_1
-from tests import short_solve_1, short_solve_2, short_solve_3, short_solve_4
+from tests import short_solve_1, short_solve_2, short_solve_3, short_solve_4, short_solve_5
 
-SOLVE = {**short_solve_1.SOLVE, **short_solve_2.SOLVE, **short_solve_3.SOLVE, **short_solve_4.SOLVE}
+SOLVE = {**short_solve_1.SOLVE, **short_solve_2.SOLVE, **short_solve_3.SOLVE, **short_solve_4.SOLVE, **short_solve_5.SOLVE}
 
 
 def said(q, answer) -> dict:

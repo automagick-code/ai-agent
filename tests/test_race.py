@@ -198,6 +198,16 @@ class FromTheFirstRealSearch(unittest.TestCase):
             got = race_pick.look("i/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF", 12, 31, False, True)
         self.assertEqual((got["quant"], got["slow"]), ("IQ3_XXS", False))
 
+    def test_a_table_for_the_disk_does_not_count(self):
+        from core import gguf_far
+        file = lambda n, gb: {"name": f"Agent-Venus-35BA3B-IQ3_XXS-0000{n}-of-00002.gguf", "size": int(gb * 1e9)}      # noqa: E731
+        info = lambda: {"facts": {"params": 56.4e9, "arch": "qwen4exp"}, "quants": [{"quant": "IQ3_XXS", "files": [file(1, 14.8), file(2, 11.5)], "size": int(26.3e9)}]}      # noqa: E731
+        for table, want in ((11.5, "IQ3_XXS"), (0, "")):
+            with mock.patch.object(race_pick.hf, "repo_info", return_value=info()), mock.patch.object(gguf_far, "_of", lambda repo, name, size, names: int(table * 1e9) if "00002-of" in name else 0):
+                got = race_pick.look("a/Agent-Venus-35BA3B-GGUF", 12, 31.1, False)
+            self.assertEqual(got["quant"], want, got["why"])
+            self.assertIn("stays on the disk" if want else "too big", got["why"])
+
     def test_what_was_tested_is_never_fetched_again(self):
         with tempfile.TemporaryDirectory() as t:
             (Path(t) / "config").mkdir()

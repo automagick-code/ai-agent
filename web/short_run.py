@@ -7,7 +7,7 @@ import shutil
 import time
 from pathlib import Path
 
-from core import quiet, shared_model, turns
+from core import picture_send, quiet, shared_model, turns
 from core.short import ask, bank, report, store, table
 
 BAD, REST = 3, 3                                      # so many questions in a row the server may refuse; seconds between two looks while it waits
@@ -36,6 +36,12 @@ def model(app) -> dict:
     return {"key": st.get("key") or "", "label": str(st.get("label") or st.get("key") or "").split(" \u00b7 Unsloth")[0], "build": next((p for p in Path(exe).parts if p.startswith("llama.cpp")), Path(exe).parent.name) if exe else "", "state": st.get("state"), "port": st.get("port")}
 
 
+def sees(app) -> bool:
+    """Can the loaded model see? No answer just now counts as no: the questions come again at the next run."""
+    port = app.server.status().get("port")
+    return bool(port and picture_send.sees(port))
+
+
 def todo(key: str, only, seeds: int = 0, again: int = 1) -> list[tuple[str, int, int]]:
     """What is missing, kind after kind. only: kinds and single cases."""
     now, out = table.now(), []
@@ -53,9 +59,12 @@ def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -
     seeds, again, by_hand = int(use.get("seeds") or 0), max(1, int(use.get("again") or 1)), use.get("by_hand") is True
     who, only = model(app), tuple(only) or tuple(bank.KINDS)
     did, failed, refused, began, how = [], [], 0, time.time(), "finished"
+    if any(o.split(".")[0] in bank.EYES for o in only) and not sees(app):      # it would refuse every picture, and three refusals end a run
+        only = tuple(o for o in only if o.split(".")[0] not in bank.EYES)
+        how = how if only else "stopped: this model can not see pictures"
     dropped = lambda: stop() or (by_hand or use.get("waits")) and held(app, by_hand)      # noqa: E731  the others are stopped from outside
     seen: set = set()
-    while not stop():
+    while only and not stop():
         left = [x for x in todo(who["key"], only, seeds, again) if x not in seen]      # after the first three seeds five more may be wanted
         if not left:
             break

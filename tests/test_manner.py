@@ -63,7 +63,7 @@ class Each(unittest.TestCase):
         self.assertEqual(manner.of(self.base, "PuTTY.exe"), {"type": "even"})
 
     def test_the_page_can_set_it(self):
-        app = NS(base=self.base, settings=NS(load=lambda: {}))
+        app = NS(base=self.base, settings=NS(load=lambda: {}), get_scan=lambda: {"models": []})
         got = api_browser.programs_post(app, {"body": {"name": "notepad", "put": manner.PERSON}})
         self.assertEqual(got["rules"], [{"name": "notepad", "what": "", "own": manner.PERSON}])
         self.assertEqual(api_browser.programs_post(app, {"body": {"name": "notepad", "drop": True}})["rules"], [])

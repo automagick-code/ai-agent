@@ -10,7 +10,7 @@ def get(app, req):
     who = short_run.model(app)
     ready = who["state"] == "ready"
     mine = api_bench._state["running"] and api_bench._state.get("part") == "short"
-    left = {k: short_run.seconds_left(who["key"], [k]) for k in bank.KINDS} if ready and not mine else {}
+    left = {k: short_run.seconds_left(who["key"], [k]) for k in bank.KINDS if k not in bank.EYES or short_run.sees(app)} if ready and not mine else {}
     return {**report.view(), "model": who["label"] if ready else "", "key": who["key"] if ready else "", "left": left, "running": bool(mine), "busy": bool(api_bench._state["running"] and not mine), "now": api_bench._state["now"] if mine else "", "done": api_bench._state["done"], "total": api_bench._state["total"], "stopping": bool(mine and api_bench._state["stop"]), "error": api_bench._state["error"]}
 
 

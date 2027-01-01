@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, asker, browse, cards, chat, chat_folder, chat_name, checks, contacts, context_budget, diary_model, flows, guard, hands, his_facts, home, lastsent, learn_program, lessons, may_say, mcp, notes, once, outside_help, outside_plan, permissions, picture_send, pictures, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, shell, stack, stack_chat, steer, switcher, tab_keeper, tool_words,
+from core import (agent_loop, agent_tools, appdb, approvals, asked, asker, browse, cards, chat, chat_folder, chat_name, checks, contacts, context_budget, diary_model, flows, guard, hands, his_facts, home, lastsent, learn_program, lessons, may_say, mcp, notes, once, outside_help, outside_plan, permissions, picture_send, pictures, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, sight_switch, shell, stack, stack_chat, steer, switcher, tab_keeper, tool_words,
                   thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun
@@ -149,7 +149,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
         said = ""                                     # the reply's text after its last tool step
         approvals._story[chat_id] = lambda: messages
         thought = thinking.Recorder(app.base, chat_id, messages)
-        inside = switcher.Inside(app, port, access, chat_id, fit, load) if load else None
+        inside = sight_switch.Sight(app, port, access, chat_id, fit, load, switcher.Inside(app, port, access, chat_id, fit, load)) if load else None
         try:
             for ev in agent_loop.run(port, messages, specs, fit.execute(tool), max_tokens, gate=gate, ctx=ctx, fit=fit, inbox=inbox, checks=checker, desk=desk, helper=helper, between=inside, eyes=eyes):
                 thought.feed(ev)

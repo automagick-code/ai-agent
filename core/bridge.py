@@ -100,4 +100,8 @@ def call(do: str, timeout: float = 30, **args):
         raise ValueError("The user went on to another page meanwhile. Send op here again.")
     if got["error"] == "first":
         raise ValueError("There is no page before this one in this tab. Use op open with the address.")
+    if got["error"] == "unknown":                     # an older extension does not have this step yet
+        raise ValueError(f"The extension in the user's browser is an older version ({_seen['version'] or 'not known'}) and can not do this yet. Tell him: on the browser's page with extensions, press the round arrow at Symphony once. Until then use op read.")
+    if "debugger is already attached" in got["error"]:
+        raise ValueError("The developer tools are open on this tab (F12), or another program is connected to it, and the browser lets only one in. Ask the user to close them there, then try again. Do not open them yourself: the app does not need them.")
     raise ValueError(f"The browser can not do that on this page ({got['error'][:160]}). Some pages (the browser's own, its shop, PDF files) are closed to extensions.")

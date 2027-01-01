@@ -1,7 +1,7 @@
 """His side of working in his browser (Computer use, Browser): is the extension there, his list of websites, his details for forms."""
 from __future__ import annotations
 
-from core import appdb, bridge, browser_list, browser_yes, ext_lock, flows, his_browser, link_front, manner, my_details, options, program_rules, site_check, site_groups, site_lists, site_mine, site_own, site_parts, site_rules, site_visits
+from core import appdb, bridge, browser_list, browser_yes, ext_lock, flows, his_browser, link_front, manner, my_details, options, program_rules, sight_switch, site_check, site_groups, site_lists, site_mine, site_own, site_parts, site_rules, site_visits, switcher
 
 
 def _sites(base, opt=options.Options({})) -> list[dict]:
@@ -12,13 +12,20 @@ def _sites(base, opt=options.Options({})) -> list[dict]:
     return sorted(rows, key=lambda r: (-r["at"], r["name"]))
 
 
+def _eyes(app) -> dict:
+    """Which model looks at websites (core/sight_switch.py)."""
+    have, chosen = sight_switch.eyes(app), switcher.choices(app.base).get("sight", "")
+    best = "" if chosen else switcher.best(app, "sight")
+    return {"models": have, "chosen": chosen, "best": next((m["label"] for m in have if m["key"] == best), "")}
+
+
 def _view(app, said: str = "") -> dict:
     appdb.open_db(app.base)
     own, ranked = site_groups.load(app.base, options.Options(app.settings.load())), site_lists.look(app.base, "example.com").ranked
     return {"said": said, **bridge.status(), "state": bridge.state(app.base), "manner": manner.load(app.base), "flows": sorted({f["name"] for f in flows.listing(app.base)}), "folder": str(app.base / "extension"), "rules": _sites(app.base, options.Options(app.settings.load())),
             "known": [{"what": r["what"], "label": my_details.LABEL[r["what"]], "value": r["value"], "sites": r["sites"], "by": r.get("by", [])} for k, _l in my_details.FIELDS for r in my_details.rows(app.base) if r["what"] == k], "list": browser_list.look(app.base).get("said", ""),
             "kinds": [list(f) for f in my_details.FIELDS], "forms": [{"name": k, "what": v, **{"from": [], "fields": {}, **my_details.own(app.base, k)}} for k, v in my_details.sites(app.base).items()], "waiting": my_details.waiting(app.base),
-            "groups": [{"id": g, "name": name, "help": site_groups.HELP[g], "own": own[g], "ready": g == "login" or ranked} for g, name in site_groups.GROUPS.items()], "mine": site_mine.view(app.base, options.Options(app.settings.load()))}
+            "groups": [{"id": g, "name": name, "help": site_groups.HELP[g], "own": own[g], "ready": g == "login" or ranked} for g, name in site_groups.GROUPS.items()], "eyes": _eyes(app), "mine": site_mine.view(app.base, options.Options(app.settings.load()))}
 
 
 def get(app, req):
@@ -38,6 +45,10 @@ def post(app, req):
         manner.change(app.base, manner.place(str(b["manner"].get("kind")), str(b["manner"].get("name") or "")), b["manner"]["put"] if isinstance(b["manner"].get("put"), dict) else {})
     elif isinstance(b.get("part"), dict):            # learning mode: {site, id, name, does} or {site, id, drop: true}
         site_parts.change(app.base, str(b["part"].get("site")), str(b["part"].get("id")), b["part"].get("drop") is True, **{k: b["part"][k] for k in ("name", "does") if k in b["part"]})
+    elif isinstance(b.get("eyes"), str):              # the model that looks, "" = the best in the tests
+        if b["eyes"] and b["eyes"] not in [m["key"] for m in sight_switch.eyes(app)]:
+            raise ValueError("That model is not on this PC, or it can not see.")
+        switcher.choose(app.base, "sight", b["eyes"])
     elif b.get("teach"):                              # the website opens in his browser, with the box on it
         link_front.soon(bridge.status()["browser"])
         bridge.call("lesson", 20, url="https://" + site_rules.entry(site_rules.typed(b["teach"])))

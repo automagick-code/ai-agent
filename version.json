@@ -1,14 +1,25 @@
 {
- "version": "0.46.0",
+ "version": "0.47.0",
  "news": [
-  "Your model really sees web pages now: it gets the screenshot itself, with a number on every button, and can press what it sees, also things without a name. All your permissions count there too.",
-  "Learning mode: point at a thread, a price or a button on a website and say what it is. It finds all that are like it, on other pages there too. Say \"let me show you this website\" in a chat, or: Computer use, Browser, your list of websites, \"Show it what is what\".",
-  "It can look behind a page, at the data a website loads in the background. Keys and passwords are left out.",
-  "Pages that fill in late are waited for, frames inside a page are read, and a page that came back nearly empty is noticed, so that it goes on with the next way.",
-  "\"In front\" brings your browser to the front of the screen when the model opens its first page, not only the tab.",
-  "Mended: pressing a button without a name ended with an error."
+  "Another model for looking at websites: Computer use, Browser. Off, ask, or by itself, with a choice which model, and a switch for timed jobs. It is loaded once, when a job first looks at a page, and yours comes back at the end.",
+  "New short tests \"Websites, by sight\": 14 questions about pictures of made-up web pages, for models that can see. They tell which of your models finds its way on a page (Models, Model management).",
+  "The model race no longer leaves out models such as Agent-Venus as too big: the table that stays on the disk does not count as memory.",
+  "Mended: \"How it sees a page\" also stood at each single website, where it could not be set.",
+  "The small i and ? sit in the middle of their circles and on one line with the text.",
+  "Looking behind a page: your model is told that this is the CDP, without a port, and it says in plain words when the extension is too old or the developer tools are in the way."
  ],
  "past": [
+  {
+   "version": "0.46.0",
+   "news": [
+    "Your model really sees web pages now: it gets the screenshot itself, with a number on every button, and can press what it sees, also things without a name. All your permissions count there too.",
+    "Learning mode: point at a thread, a price or a button on a website and say what it is. It finds all that are like it, on other pages there too. Say \"let me show you this website\" in a chat, or: Computer use, Browser, your list of websites, \"Show it what is what\".",
+    "It can look behind a page, at the data a website loads in the background. Keys and passwords are left out.",
+    "Pages that fill in late are waited for, frames inside a page are read, and a page that came back nearly empty is noticed, so that it goes on with the next way.",
+    "\"In front\" brings your browser to the front of the screen when the model opens its first page, not only the tab.",
+    "Mended: pressing a button without a name ended with an error."
+   ]
+  },
   {
    "version": "0.45.1",
    "news": [
@@ -338,12 +349,6 @@
    "version": "0.24.0",
    "news": [
     "Other voices (Chat, Voice): it stays with the voice that started talking, and leaves out other people and the television. Nothing to teach. Needs a small model: press \"Get it\" there. What was left out can be taken in with a click. \"Cleaning of the sound\" is the setting for hiss and echo."
-   ]
-  },
-  {
-   "version": "0.23.0",
-   "news": [
-    "Activity (Jobs): everything the agent did on this PC, job by job, written down by the app itself. What is worth a look is red, there, in the chat and beside it, with \"Put back\", \"This is fine\" and a list of the files it left behind."
    ]
   }
  ]

@@ -131,3 +131,6 @@ In `core/short/<kind>_*.py`: `@case(kind, name, level)`, a function of the seed 
 
 ### First real run of the short tests (12-30, 01:33 to 02:25, Qwen4-35B-A3B UD-IQ4_XS)
 297 of 327 right (91%), 52 minutes, 9 s and 600 tokens for one on average. All 30 wrong answers were read: 7 were the test's fault (a second right search or a look into the folder counted as wrong; a right order with an explanation got 0, now half; "two_limits" left the printer open) and are mended. The rest are real: miscounted words, a wrong factor, code that fails its own example, a long thinking that ran into the limit (rota, two_people). 91% is high: with a second model it will show which cases are too easy.
+
+### Short tests by sight (0.47.0)
+Kind "sight": 14 cases in `core/short/sight_1.py` (reading, comparing, state of a page) and `sight_2.py` (where to press, thousandths of the picture). 72 pictures of made-up pages in `catalog/short_pics`, drawn by `python -m tasks.make_short_pics CHROMIUM`; what stands where comes from the page itself (pages.json). Drawn anew = other fingerprints, old answers do not count any more. Eight pictures of each page: a seed above 8 shows one again with another question. Models without an mmproj file do not get them, and "everything together" leaves them out (`bank.TEXT`). No model has done them yet: look at the first run for faulty questions.

@@ -1,0 +1,4 @@
+name: Websites, by sight
+about: Looks at the picture of a web page: reads it, sees what state it is in, and finds the place to press.
+short: sight
+counts: right, then speed

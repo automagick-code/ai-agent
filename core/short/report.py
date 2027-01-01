@@ -35,7 +35,7 @@ def say(t: Table, kinds: list[str], name: str, rows: list[dict]) -> str:
 
 def together(t: Table) -> dict:
     """All kinds at once: far more questions, so smaller differences show."""
-    kinds = list(bank.KINDS)
+    kinds = list(bank.TEXT)
     rows = []
     for m in t.models():
         lines = [x for k in kinds if (x := t.line(m, k))]

@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 from . import model_roles, race_pick
+from .short.bank import TEXT
 from .store import JsonStore
 
 STATES = ("found", "getting", "testing", "kept", "gone", "failed", "skipped")
@@ -114,7 +115,7 @@ def compare(base, new: str, his: list[str], speeds: dict[str, float], only: str 
 
 def _together(all_: list[dict], new: str, his: list[str]) -> dict | None:
     """All short tests in one: more questions, so a smaller difference shows. Against the best of his in it. None = no difference is shown."""
-    tests = [("short", k) for k in model_roles.KINDS]
+    tests = [("short", k) for k in TEXT]
     a = model_roles._of(all_, new, tests)
     rest = {m: d for m in his if len(d := model_roles._of(all_, m, tests)) == len(tests)}
     if len(a) < len(tests) or not rest:

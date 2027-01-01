@@ -54,7 +54,7 @@ class Line(Folder):
         self.assertEqual(bridge._answers, {})
 
     def test_errors_in_words(self):
-        for said, kind, word in (("closed", bridge.Gone, "op open"), ("No tab with id: 5.", bridge.Gone, "op open"), ("Cannot access a chrome:// URL", ValueError, "closed to extensions")):
+        for said, kind, word in (("closed", bridge.Gone, "op open"), ("No tab with id: 5.", bridge.Gone, "op open"), ("Cannot access a chrome:// URL", ValueError, "closed to extensions"), ("unknown", ValueError, "older version"), ("Another debugger is already attached to the tab with id: 5.", ValueError, "F12")):
             threading.Thread(target=lambda s=said: bridge.answer(bridge.poll(self.base, "x", "", 5)["id"], {"ok": False, "error": s}), daemon=True).start()
             with self.assertRaisesRegex(kind, word):
                 bridge.call("state", tab=5)

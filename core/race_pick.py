@@ -96,12 +96,14 @@ def choose(quants: list[dict], params: float, moe: bool, card: float, ram: float
         on = f" ({gb - q['aside'] / 1e9:.1f} GB on it, the rest in main memory)" if q.get("aside") else ""
         return q, f"{gb:.1f} GB, fits into the card as a whole{on} ({b:.1f} bits)", False
     if moe:
-        there = [r for r in rows if r[1] <= most]
+        runs = lambda r: r[1] - r[0].get("disk", 0) / 1e9      # noqa: E731  what has to be in memory: not the table that is looked up on the disk
+        there = [r for r in rows if runs(r) <= most]
         if there:
             top = [r for r in there if r[2] <= BEST_MOE] or [min(there, key=lambda r: r[2])]
-            q, gb, b = max(top, key=lambda r: r[1])
-            return q, f"{gb:.1f} GB, its experts partly in main memory ({b:.1f} bits)", False
-        return None, f"too big: the smallest usable size has {min(r[1] for r in rows):.0f} GB, about {most:.0f} GB fit", False
+            q, gb, b = max(top, key=runs)
+            disk = f", {q['disk'] / 1e9:.1f} GB of it a table that stays on the disk" if q.get("disk") else ""
+            return q, f"{gb:.1f} GB{disk}, its experts partly in main memory ({b:.1f} bits)", False
+        return None, f"too big: the smallest usable size has {min(map(runs, rows)):.0f} GB, about {most:.0f} GB fit", False
     there = [r for r in rows if r[1] <= most]
     if slow and there:
         q, gb, b = min(there, key=lambda r: (abs(r[2] - 4.5), r[1]))
@@ -163,6 +165,11 @@ def look(repo: str, card: float, ram: float, slow: bool, small: bool = False, mo
             if x["size"] - x["aside"] <= (card - CARD_FREE) * 1e9:
                 break
     q, why, crawls = choose(info["quants"], params, moe, card, ram, slow)
+    if moe and not q and why.startswith("too big"):   # a part of it may be a table for the disk (12-31: Agent-Venus, 26.3 GB, 11.5 of them such a table)
+        most = max(card - CARD_FREE, 1) + ram * RAM_SHARE
+        for x in [x for x in info["quants"] if not x.get("helper") and x["size"] / 1e9 <= most + 25 and bits(x, params) <= BEST_MOE][:8]:
+            x["disk"] = gguf_far.on_disk(repo, x)
+        q, why, crawls = choose(info["quants"], params, moe, card, ram, slow)
     if q and small and 0 < params < SMALL:
         q, why = None, f"too small to beat yours ({params / 1e9:.1f} billion numbers)"
     return {"repo": repo, "quant": q["quant"] if q else "", "gb": round(q["size"] / 1e9, 1) if q else 0, "why": why, "slow": crawls, "moe": moe, "params": facts.get("params") or 0, "license": facts.get("license") or ""}

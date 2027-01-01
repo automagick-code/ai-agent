@@ -11,7 +11,7 @@ from pathlib import Path
 
 from core import model_roles, other_backend, quiet, race, shared_model, timers, turns, which_copy
 from core.options import Options
-from core.short import table as short_table
+from core.short import bank, table as short_table
 from core.short.bank import KINDS as SHORT
 from core.store import JsonStore
 from core.quiet import untouched
@@ -75,6 +75,8 @@ def missing(app) -> list[tuple[str, str, str]]:
     done = {(r["model"], r["test"]) for r in model_roles.results() if not r["test"].startswith("short ")}
     over = lambda key, t: not short_table.now().left(key, t.split()[1]) if t.startswith("short ") else (key, t) in done      # noqa: E731  short ones: is any question left? When it is close, some come again
     tests = list(dict.fromkeys(" ".join(t) for r in model_roles.roles(app.base) for t in r["tests"] if t[0] in parts and t[1] in parts[t[0]]["names"]))
+    blind = {q["key"] for m in app.get_scan()["models"] for q in m["quants"] if not q.get("mmproj")}      # no eyes: the questions with pictures are not for it
+    eyes = {f"short {k}" for k in bank.EYES}
     speed = {s["quant"] for s in api_speed.tuner(app).table.sessions() if s["state"] == "done"}
     from . import model_renew
     renew = model_renew.runner(app) or {}
@@ -91,7 +93,7 @@ def missing(app) -> list[tuple[str, str, str]]:
         if mine:
             tests = quick if key == mine else full
         out += [(key, "speed", "")] if key not in speed and not renew else []
-        out += [(key, *t.split(" ", 1)) for t in tests if not over(key, t)]
+        out += [(key, *t.split(" ", 1)) for t in tests if not over(key, t) and not (t in eyes and key in blind)]
     return [x for x in out if kept["tried"].get("|".join(x), 0) < TRIES]
 
 

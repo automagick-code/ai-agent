@@ -16,8 +16,12 @@ KINDS = {"plan": ("Planning", "Puts steps in the right order, keeps to time, mon
          "facts": ("Finding facts", "Finds, counts and connects things in a text, and sees when something is not in it."),
          "rules": ("Following rules", "Does exactly what it was told, also when rules get in each other's way."),
          "write": ("Writing", "Short texts with everything in them that has to be, and nothing that must not."),
-         "tools": ("Using tools", "Takes the right tool and fills it in right. The agent does this all day.")}
-FILES = ("plan_1", "plan_2", "trouble_1", "trouble_2", "code_1", "code_2", "facts_1", "facts_2", "rules_1", "rules_2", "write_1", "write_2", "tools_1", "tools_2")
+         "tools": ("Using tools", "Takes the right tool and fills it in right. The agent does this all day."),
+         "sight": ("Websites, by sight", "Looks at a picture of a web page: reads it and finds the place to press. Only models that can see get these.")}
+EYES = ("sight",)                                     # kinds with pictures: they do not count in "everything together", else a model that can not see would never be complete
+TEXT = tuple(k for k in KINDS if k not in EYES)
+PICS = 8                                              # so many pictures there are of each page (catalog/short_pics)
+FILES = ("plan_1", "plan_2", "trouble_1", "trouble_2", "code_1", "code_2", "facts_1", "facts_2", "rules_1", "rules_2", "write_1", "write_2", "tools_1", "tools_2", "sight_1", "sight_2")
 THINK = {1: 1500, 2: 1500, 3: 2400}                   # tokens it may think, by how hard a case is; the planner of the app sets such a limit too
 ANSWER = 1300                                         # tokens for the answer itself
 # Guessing must not pay: with -0.5 for a made-up cause a guess is only worth it when it is right more than one time in three. "It can not be told" where it can: 0
@@ -34,6 +38,7 @@ class Q:
     tools: list | None = None                         # the answer is a call of one of these
     before: list = field(default_factory=list)        # what was said before in this chat
     system: str = ""
+    picture: str = ""                                 # a file in catalog/short_pics, without its ending
 
 
 @dataclass
@@ -42,14 +47,15 @@ class Case:
     kind: str
     level: int                                        # 1 easy, 2 middle, 3 hard
     make: object
+    page: str = ""                                    # the kind of page that is shown; the seed says which of them
 
 
 CASES: dict[str, Case] = {}
 
 
-def case(kind: str, name: str, level: int):
+def case(kind: str, name: str, level: int, page: str = ""):
     def keep(fn):
-        CASES[f"{kind}.{name}"] = Case(f"{kind}.{name}", kind, level, fn)
+        CASES[f"{kind}.{name}"] = Case(f"{kind}.{name}", kind, level, fn, page)
         return fn
     return keep
 
@@ -66,14 +72,24 @@ def of(kind: str) -> list[str]:
 
 @functools.lru_cache(maxsize=4000)
 def make(id_: str, seed: int) -> Q:
-    return all_()[id_].make(random.Random(f"{id_}/{seed}"))
+    c, r = all_()[id_], random.Random(f"{id_}/{seed}")
+    if not c.page:
+        return c.make(r)
+    pic = f"{c.page}-{(seed - 1) % PICS + 1}"
+    q = c.make(r, pic)
+    q.picture = pic
+    return q
 
 
 @functools.lru_cache(maxsize=4000)
 def mark(id_: str, seed: int) -> str:
     """The fingerprint of a question. A case that was changed has another one, and answers to the old question do not count any more."""
     q = make(id_, seed)
-    return f"{zlib.crc32(json.dumps([q.system, q.before, q.text, q.shape, q.tools], ensure_ascii=False).encode()):08x}"
+    shown = []
+    if q.picture:
+        from .sight_1 import truth
+        shown = [truth(q.picture)["print"]]
+    return f"{zlib.crc32(json.dumps([q.system, q.before, q.text, q.shape, q.tools, *shown], ensure_ascii=False).encode()):08x}"
 
 
 def found_json(text: str):

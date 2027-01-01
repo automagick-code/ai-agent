@@ -188,3 +188,6 @@ He asked for a debugging port or another browser. Neither: the extension already
 - `Tab.small` was a method and a switch at once: every press of a button without a name ended with an error since 12-28. The method is `little` now.
 - **In front** (`browser.place`): only the tab came up, never the window. Now `link_front.soon` at the first page of a job. Only he can try it.
 Real Chromium: `python -m tasks.browser_sight` (21 checks), `tasks.browser_real` as before (four old lines expect "ask first").
+
+### Another model for looking (0.47.0, his words 12-31 19:28)
+`core/sight_switch.py` around `switcher.Inside` (between two turns): the first op look of a reply sets `access.looked`; then the model of the kind "sight" is loaded (`switcher.best`: his choice in config/model_choice.json, else the best in the tests), once, and the one from before comes back at the end. `browser.model` off / ask / auto, `browser.model_timed`. Only models with an mmproj file. Is the loaded one blind and another comes, the model is told to look once more. The kind "sight" is never taken by the switch for other kinds of work. Tried with pretend servers, NOT with real models.

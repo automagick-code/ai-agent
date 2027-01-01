@@ -48,6 +48,9 @@ class Running(Place):
         self.enterContext(mock.patch.dict(api_bench._state, running=False, stop=False, part="", now="", done=0, total=0, folder="", error=""))
         self.out = self.base / "out"
         self.out.mkdir()
+        self.enterContext(mock.patch.object(short_run, "sees", lambda app: self.eyes))
+
+    eyes = True
 
     def go(self, *only, stop=lambda: False, **use):
         short_run.run(self.app, self.out, only, stop, use)
@@ -299,7 +302,7 @@ class InTheApp(Place):
         store._add([*rows(A, lambda c, s: 1, self.kinds), *rows(B, lambda c, s: s == 1, self.kinds)])
         c = race.compare(self.base, A, [B], {})
         self.assertTrue(c["keep"])
-        self.assertEqual(len(c["better"]), 7)                         # six kinds of work, and all together
+        self.assertEqual(len(c["better"]), 8)                         # seven kinds of work, and all together
         self.assertIn("Better at Coding: 100 % right instead of 33 %", race.words(c, str))
         self.assertIn("(48 questions, against", race.words(c, str))
         worse = race.compare(self.base, B, [A], {})
@@ -329,11 +332,11 @@ class InTheApp(Place):
         with mock.patch("web.api_speed.tuner", lambda app: NS(table=NS(sessions=lambda: [{"quant": A, "state": "done"}]))):
             left = idle_tests.missing(app)
         self.assertEqual({x[:2] for x in left}, {(A, "short")})       # no long test is needed any more to choose a model
-        self.assertEqual({x[2] for x in left}, set(bank.KINDS) - {"plan", "facts"})
+        self.assertEqual({x[2] for x in left}, set(bank.TEXT) - {"plan", "facts"})       # no eyes (mmproj): nothing with pictures
 
     def test_keep_testing_takes_them_first_but_not_for_ever(self):
         with mock.patch.dict(keep_testing._short, clear=True):
-            got = [keep_testing._short_next(A) for _ in range(9)]
+            got = [keep_testing._short_next(A) for _ in range(10)]
             self.assertEqual(got, [*(("short", k) for k in bank.KINDS), None, None])      # nothing came of them: the long tests go on
             store._add(rows(A, lambda c, s: 1, ("plan",), seeds=(1,)))
             self.assertEqual(keep_testing._short_next(A), ("short", "plan"))

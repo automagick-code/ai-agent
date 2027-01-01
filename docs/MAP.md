@@ -305,6 +305,8 @@ The work itself: nothing here knows about the page.
 - `core/short/rules_2.py` Short tests for following rules, part 2:
 - `core/short/sandbox.py` Runs a function a model wrote, for the short tests:
 - `core/short/score.py` IS ONE MODEL REALLY BETTER?
+- `core/short/sight_1.py` Short tests for seeing a web page:
+- `core/short/sight_2.py` Short tests for seeing a web page, part 2:
 - `core/short/store.py` What was answered in the short tests:
 - `core/short/table.py` The short tests at one glance:
 - `core/short/tools_1.py` Short tests for calling tools, part 1.
@@ -313,6 +315,7 @@ The work itself: nothing here knows about the page.
 - `core/short/trouble_2.py` Short tests for troubleshooting, part 2:
 - `core/short/write_1.py` Short tests for writing, part 1.
 - `core/short/write_2.py` Short tests for writing, part 2:
+- `core/sight_switch.py` ANOTHER MODEL FOR THE EYES (his words 12-31 19:28:
 - `core/signs.py` What a text on the screen means, read by the app itself:
 - `core/site_check.py` MAY IT GO TO A WEBSITE THAT IS NOT ON HIS LIST?
 - `core/site_feeds.py` THE FREE LISTS OF WEBSITES on the net (his word 12-28 22:02:
@@ -532,6 +535,7 @@ The page.
 - `static/js/dictated.js` What he dictated into the message box, until it is sent:
 - `static/js/doubts.js` Words of the message box the listener was not sure of (core/doubts.py):
 - `static/js/dropdown.js` Custom dropdown — replaces <select>.
+- `static/js/eyes.js` "Another model for looking" on the page "Your browser":
 - `static/js/flow_pick.js` "Follow this job flow":
 - `static/js/flows.js` Page "Job flows":
 - `static/js/follow.js` Keeps the chat at its end while text comes in, but only as long as you are there.
@@ -696,6 +700,7 @@ Tests with the real model.
 - `tasks/long_till.py` Long job 9:
 - `tasks/long_trips.py` Long job 8:
 - `tasks/long_words.py` Long job 6:
+- `tasks/make_short_pics.py` DRAWS THE PICTURES of the short tests "Websites, by sight" (core/short/sight_1.py, sight_2.py):
 - `tasks/plan_cases.py` SITUATIONS for the planner (his idea, 12-25 12:38):
 - `tasks/plan_story.py` A STORY:
 - `tasks/plan_try.py` PLANS ON PAPER:
