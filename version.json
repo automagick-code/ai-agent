@@ -1,9 +1,18 @@
 {
- "version": "0.52.0",
+ "version": "0.53.0",
  "news": [
-  "Headphones that go to sleep: a sound too quiet to hear keeps them awake while you use the PC, and ends 15 minutes after your last touch. Off until you switch it on: Chat, Voice, Keep the headphones awake."
+  "Results of a timed job stand in the chat that made it, each run as one card. What was in a second chat moves over by itself. Change it at the job.",
+  "Websites: one row for each main website, with its parts below it, such as search.ebay.com or ebay.com/sch. Each part can have its own settings, and the rest comes from the main one.",
+  "When the usual way fails on one part of a website and another one works, only that part is remembered differently.",
+  "After a restart of your browser, tabs the model left open are recognized and closed. Yours stay."
  ],
  "past": [
+  {
+   "version": "0.52.0",
+   "news": [
+    "Headphones that go to sleep: a sound too quiet to hear keeps them awake while you use the PC, and ends 15 minutes after your last touch. Off until you switch it on: Chat, Voice, Keep the headphones awake."
+   ]
+  },
   {
    "version": "0.51.0",
    "news": [
@@ -354,16 +363,6 @@
    "version": "0.27.0",
    "news": [
     "Trusted connections, \"Add Your own\": two job flows of yours, one that reads new messages and one that answers, such as web mail in your browser. With a secret word, pairing, and permissions of its own."
-   ]
-  },
-  {
-   "version": "0.26.0",
-   "news": [
-    "One voice button beside the message box instead of five. Rest on it to see the choices: headphones or microphone, and where your words go. By voice: \"change to cursor mode\", \"agent mode\", \"pin mode\", \"microphone mode\", \"pin Claude\", alone or after \"hey agent\".",
-    "Words appear while you are still talking, and are put right at the next pause. Off: Chat, Voice, \"Words while you talk\". Headphones, cursor and the pinned window come back as you left them after a restart.",
-    "\"Install all\" takes Symphony first and restarts only when everything is there. The list in the Model library can be dragged. The code button is off as it comes: Appearance, or Ctrl+E.",
-    "Settings from a model's page: everything that works can be ticked, also what is not recommended. The page of the original counts as the same model as your quant.",
-    "Your model can take a word out of a whole project in one go, except where you say it must stay."
    ]
   }
  ]

@@ -60,7 +60,7 @@ def place(kind: str, name: str = "") -> str:
             raise ValueError("There is no such kind of website.")
         return f"kind {name}"
     if kind == "site":
-        return f"site {site_rules.entry(site_rules.typed(name))}"
+        return f"site {site_rules.place(name)}"
     raise ValueError("program, browser or site.")
 
 
@@ -93,8 +93,10 @@ def of(base, program: str = "", host: str = "", browser: bool = False) -> dict:
         group = rows.get(f"kind {site_groups.of(base, host)}", {}) if host and any(n.startswith("kind ") for n in rows) else {}
         learned = {"type": "even"} if host and ways.letters_on(base, host) else {}      # it was found out that text only gets in there when it is typed
         learned |= {"way": "human"} if host and ladder.way_of(base, host).get("way") == "human" else {}      # it was found out that only this works there
-        fit = max((n[5:] for n in rows if n.startswith("site ") and host and (n[5:] == site_rules.entry(host) or site_rules.fits(host, [n[5:]]))), key=len, default="")
-        return {**rows.get("browser", {}), **group, **learned, **(rows.get(f"site {fit}", {}) if fit else {})}
+        own: dict = {}
+        for name in site_rules.chain([n[5:] for n in rows if n.startswith("site ")], host) if host else ():      # the website, then its part
+            own |= rows[f"site {name}"]
+        return {**rows.get("browser", {}), **group, **learned, **own}
     return rows.get(f"program {program_rules.name(program)}", {}) if program else {}
 
 

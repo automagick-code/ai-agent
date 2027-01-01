@@ -7,10 +7,11 @@ import re
 import secrets
 import time
 
-from . import agent_web, behind, bridge, browser_yes, click_rules, did as did_, his_tab, job_pages, keep_way, logins, manner, my_details, page_sight, save_bubble, site_parts, site_check, site_forget, site_own, site_rules, site_visits, timers, ways
+from . import agent_web, behind, bridge, browser_yes, click_rules, did as did_, his_tab, job_pages, keep_way, logins, manner, my_details, page_sight, save_bubble, site_parts, site_check, site_forget, site_own, site_rules, site_visits, timers, ways, quiet
 from .policy import NotRun
 
 OPS = ("open", "here", "read", "look", "scroll", "behind", "parts", "name", "teach", "keep", "click", "fill", "details", "password", "new_password", "back", "close")
+AWAY = 3600                                           # seconds without mouse and keyboard: then nobody looks at a tab, also when it is in front
 PART = 9000                                           # characters of a page in one answer
 OWN = "a page of this job"                            # stands for the website's name
 OFF = "Working in the browser is switched off. Say what you need it for and that the user can switch it on under Computer use, Browser. Reading (web_fetch, also with the path of a page you made yourself) and searching (web_search) work without it."
@@ -157,7 +158,7 @@ def tidy(_access=None, most: int | None = None) -> None:
     keep = [t.id for (base, _chat), t in list(_tabs.items()) if t.id]
     try:
         if bridge.there():
-            bridge.call("tidy", 10, keep=keep, **({} if most is None else {"most": most}))
+            bridge.call("tidy", 10, keep=keep, **({} if most is None else {"most": most}), **({"away": True} if quiet.untouched() > AWAY else {}))
     except (bridge.Gone, ValueError, OSError):
         pass
 

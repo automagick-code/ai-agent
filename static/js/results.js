@@ -13,7 +13,7 @@ export const only = (job) => { at = { job: String(job || ""), found: "" }; d = n
 export function start(given) { hands = given; $("resBtn").onclick = () => { only(""); hands.page(); }; count(); setInterval(count, 20000); addEventListener("job-results", count); }
 async function count() {
   if (document.hidden) return;
-  try { const { fresh, jobs } = await api("/api/results?count=1"); heard(jobs); $("resBtn").classList.toggle("hidden", !fresh); $("resBtn").textContent = `New results (${fresh})`; } catch { /* the app is away */ }
+  try { const { fresh, jobs, homes } = await api("/api/results?count=1"); heard(jobs, homes); $("resBtn").classList.toggle("hidden", !fresh); $("resBtn").textContent = `New results (${fresh})`; } catch { /* the app is away */ }
 }
 
 export function resultsTab(redraw, tell) {

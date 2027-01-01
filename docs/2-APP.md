@@ -359,3 +359,6 @@ CAREFUL: `node --check file.js` says nothing about faults in these files (they a
 
 ## Keep the headphones awake (0.52.0, his word 01-01 00:37 and 00:40)
 Page Voice, off as it comes: `stay.on`, `stay.minutes` (15), `stay.level` (4 of 10; each step twice as loud, the hiss goes 2^(level-1) up and down of 32,767). `core/stay_awake.py` plays it with PlaySoundW (winmm) while `quiet.untouched()` is below the minutes; a piece of 65 seconds, begun anew each 60, so it follows the output chosen in Windows. `static/js/awake.js`: what it does right now, and "Let me hear it". The sound itself was never tried on a Windows PC by us.
+
+## Results stand in the chat that made the job (0.53.0, his word 01-01 07:30)
+Usual now (`job_form.shows`: made); any chat can be chosen at the job (`in_chat`), or a chat of its own, or none. `timers.homes`: is the chat gone or not known, it is the oldest chat of the same project. `chat.js moveRuns`: what stood in the job's own chat moves over, in its place by time, and that chat goes unless he wrote into it. A hidden chat comes back when a result arrives (`bring`). The number of results not ticked off stands at the chat (`job_run.js openIn`).

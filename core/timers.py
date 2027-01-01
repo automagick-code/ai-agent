@@ -403,7 +403,7 @@ def tell(base, chat: str, text: str, title: str, **more) -> None:
         from .reach import on, outbox
         if on():
             outbox.put(base, text, title)
-    if not chat.startswith("job-"):                   # there the result itself stands in the chat
+    if not chat.startswith("job-") and not more.get("run"):                   # there the result itself stands in the chat
         undo.say(base, chat, f"A timer rang meanwhile, and the user was shown this: {text[:1500]}")
     toast(title, text)
 
@@ -503,8 +503,9 @@ def ring(base, e: dict, work) -> None:
             appdb.open_db(base)
             found = next((p for p in projects.listing() if p["root_path"] and Path(p["root_path"]) == Path(e["folder"])), None)
             projects.OfChat(base, chat, None)._keep(found and found["id"])
-            if job_form.shows(e) == "own":            # what he writes below the results is work in the same project
-                projects.OfChat(base, job_form.home(e), None)._keep(found and found["id"])
+            at = job_form.home(e)
+            if at and projects.OfChat(base, at, None).id is None:      # what he writes below the results is work in the same project
+                projects.OfChat(base, at, None)._keep(found and found["id"])
         if e["do"] == "watch":
             from . import appdb, watches
             appdb.open_db(base)
@@ -546,6 +547,27 @@ def follow(base, e: dict, row: dict, work) -> None:
         ring(base, {**after, "given": f"{row['name']}\n{job_results.words(row)}\n\n{row['text']}", "depth": depth}, work)
 
 
+def homes(base) -> None:
+    """The chat a job belongs to: does the one that made it not exist any more, or is it not known (set up on the page, joined, changed), it is the oldest chat of the same project."""
+    from . import appdb, chatstore, old_chats, projects
+    chats = [c for c in chatstore.load(base) if isinstance(c, dict) and c.get("id") and not c.get("job")]
+    there = {str(c["id"]) for c in chats}
+    lost = [e for e in rows(base) if e["do"] == "work" and e.get("shows") not in ("own", "none") and str(e.get("chat") or "") not in there and not old_chats.there(base, str(e.get("chat") or ""))]
+    if not lost:
+        return
+    appdb.open_db(base)
+    by: dict = {}
+    for c in sorted(chats, key=lambda c: min((m["time"] for m in c.get("messages") or [] if isinstance(m, dict) and isinstance(m.get("time"), (int, float))), default=9e15)):
+        if c["id"] != "timers" and (p := projects.get(projects.OfChat(base, str(c["id"]), None).id)) and p.get("root_path"):
+            by.setdefault(str(Path(p["root_path"])), str(c["id"]))
+    with _lock:
+        d = _load(base)
+        for e in d["rows"]:
+            if any(e["id"] == x["id"] for x in lost):
+                e["chat"] = e.get("folder") and by.get(str(Path(e["folder"]))) or e.get("chat") or ""
+        _save(base, d)
+
+
 def tidy(base, days: int = 7) -> None:
     """The chats of old rings go."""
     for home in ("transcripts", "stack", "thinking"):
@@ -560,6 +582,10 @@ def tidy(base, days: int = 7) -> None:
 def loop(app, work, ready, every: float = 10) -> None:
     """The app's own thread, one timer after the other: there is one model. ready(say) waits until the model is loaded and nobody uses it. What a restart cut off comes first (timers_owed.py)."""
     tidy(app.base)
+    try:
+        homes(app.base)
+    except Exception:
+        log.exception("the chats of timed jobs")
     try:
         before = timers_owed.left(app.base)
     except Exception:

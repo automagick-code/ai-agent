@@ -661,6 +661,7 @@ The page.
 ## extension
 The extension for his browser.
 
+- `extension/again.js` THE BROWSER WAS STARTED ANEW, and it brings back the tabs of last time under new numbers.
 - `extension/behind.js` What stands BEHIND a page:
 - `extension/fields.js` What a box of a form asks for:
 - `extension/fill.js` Only on the websites he keeps a password for in the app (page Passwords):
@@ -679,6 +680,7 @@ The extension for his browser.
 ## tasks
 Tests with the real model.
 
+- `tasks/browser_again.py` The browser is started anew and brings its tabs back:
 - `tasks/browser_real.py` Working in his browser, tried with a real one:
 - `tasks/browser_sight.py` Pages that come in late, frames, the data behind a page and pressing by sight, tried with a real browser and the real extension.
 - `tasks/chat_try.py` The real chat with the real model:

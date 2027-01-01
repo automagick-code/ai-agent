@@ -17,6 +17,7 @@ EMPTY = re.compile(r"^(?:ERROR|error:|NOT RUN)|\b(?:403|429|503)\b.{0,40}\b(?:fo
 STEPS = ("click", "fill", "read", "details", "back")
 AGAIN = 30 * 86400                                    # seconds after which a learned way is looked at anew
 WAYS = ("tools", "browser", "human")
+MANY = 4                                              # so many parts that need the same way, and it is the whole website
 HANDS = ("click", "double", "right", "drag", "type", "key")
 ORDER_AGAIN = 600                                     # seconds in which the same order is not held against the model twice
 _trouble: dict = {}                                   # (chat, website, way) -> when that way failed last
@@ -32,9 +33,9 @@ def known(base) -> dict:
 
 
 def way_of(base, host: str) -> dict:
-    """What is known about this website: {} or {way, why, at, his}."""
+    """What is known about this page: {} or {way, why, at, his}. What was found out for its part (search.example.com, example.com/search) comes before what is known of the whole website."""
     rows = known(base)
-    row = rows.get(max((n for n in rows if n == host or site_rules.fits(host, [n])), key=len, default=""), {})
+    row = rows.get(next(iter(site_rules.chain(rows, host)[::-1]), ""), {})
     return {} if row and not row.get("his") and time.time() - row.get("at", 0) > AGAIN else row
 
 
@@ -42,10 +43,53 @@ def put(base, name: str, way: str, why: str = "", his: bool = False) -> None:
     """way "" = forgotten."""
     if way and way not in WAYS:
         raise ValueError("There is no such way.")
-    name = site_rules.entry(site_rules.typed(name) if his else name)
+    name = site_rules.place(name) if his else site_rules.entry(name)
     if not his and known(base).get(name, {}).get("his"):
         return                                        # what he said stands
     _store(base).change(lambda d: {name: {"way": way, "why": why[:200], "at": time.time(), "his": his} if way else None})
+
+
+def forget(base, name: str) -> None:
+    """All that was found out for this place."""
+    _store(base).change(lambda d: {name: None})
+    _fine_file(base).change(lambda d: {name: None})
+
+
+# ---------- a website and its parts (his word 01-01 06:48 and 06:52) ----------
+# A part gets an entry of its own only when the usual way of the website failed there and another one worked. As long as everything works the usual way, there is nothing to keep apart.
+def _spot(host: str) -> str:
+    """Where a failure counts: this part of the website, so that it is not held against the others."""
+    part = site_rules.area(host)
+    return str(host) + (f"/{part}" if part else "")
+
+
+def _fine_file(base) -> JsonStore:
+    return JsonStore(Path(base) / "config" / "site_fine.json")
+
+
+def _fine(base, host: str, way: str) -> None:
+    """This way works on this website."""
+    name, d = site_rules.entry(str(host)), _fine_file(base).load()
+    if host and time.time() - (d.get(name) or {}).get(way, 0) > 86400:      # once a day is enough
+        old = sorted(d, key=lambda k: max(d[k].values(), default=0))[:max(0, len(d) - 400)]
+        _fine_file(base).change(lambda now: {**{k: None for k in old}, name: {**(now.get(name) or {}), way: time.time()}})
+
+
+def found(base, host: str, way: str, failed: str, why: str) -> None:
+    """One way failed here and this one worked. Did the failed one work elsewhere on the website, it is kept for this part alone; else for the website."""
+    name, part, rows = site_rules.entry(str(host)), site_rules.area(host), known(base)
+    if rows.get(name, {}).get("his"):
+        return                                        # what he said of the website stands for its parts too
+    usual = time.time() - (_fine_file(base).load().get(name) or {}).get(failed, 0) < AGAIN or rows.get(name, {}).get("way") == failed
+    if not part or not usual and f"{name}/{part}" not in rows:
+        return put(base, name, way, why)
+    put(base, f"{name}/{part}", way, why)
+    rows = known(base)
+    same = [n for n, r in rows.items() if n.startswith(name + "/") and r["way"] == way and not r.get("his")]
+    if way == "browser" and len(same) >= MANY and not rows.get(name, {}).get("his"):      # by now it is the website and no exception
+        put(base, name, way, why)
+        for n in same:
+            put(base, n, "")
 
 
 def _host(url: str) -> str:
@@ -85,17 +129,17 @@ def which(access, name: str, args: dict) -> tuple | None:
     op = str(args.get("op") or "").strip().lower()
     if name in ("web_fetch", "web_search"):
         host = _host(str(args.get("url") or "")) if name == "web_fetch" else ""
-        return None if name == "web_fetch" and not host else ("read" if name == "web_fetch" else "search", "tools", "", host, host or "search")
+        return None if name == "web_fetch" and not host else ("read" if name == "web_fetch" else "search", "tools", "", host, _spot(host) or "search")
     if name == "browser" and op in ("open", "read", "look", "behind", "scroll", "parts", *STEPS):
         host = op == "open" and _host(str(args.get("url") or "")) or _open_page(access)
         search = op == "open" and re.search(r"[?&](?:q|query|p)=", str(args.get("url") or "")) and re.search(r"search|duckduckgo|bing|google|brave", host)
-        return ("search" if search else "read" if op in ("open", "read", "look", "behind", "scroll", "parts") else "press", "browser", "", host, "search" if search else host) if host else None
+        return ("search" if search else "read" if op in ("open", "read", "look", "behind", "scroll", "parts") else "press", "browser", "", host, "search" if search else _spot(host)) if host else None
     if name == "computer" and op in HANDS:
         if program := _program(access, args):
             from . import manner
             return "program", "human" if manner.here(access, program=program).way == "human" else "window", program, "", program
         host = _open_page(access)
-        return ("press", "human", "", host, host) if host else None
+        return ("press", "human", "", host, _spot(host)) if host else None
     if name == "run_command" and (program := _named(access, str(args.get("command") or ""))):
         return "program", "command", program, "", program
     return None
@@ -145,13 +189,18 @@ def _lately(access, place: str, r: dict) -> bool:
     return time.monotonic() - _trouble.get((access.chat_id, place, _key(r)), -1e9) < 3600
 
 
-def _went(access, kind: str, place: str, way: str, why: str) -> None:
+def _went(access, kind: str, place: str, way: str, why: str, host: str = "") -> None:
     """This way worked. Did another one fail here not long ago, it is remembered."""
     others = [w for w in ("command", "window", "tools", "browser", "human") if w != way]
     if way in WAYS and kind != "program":
         others = [WAYS[WAYS.index(way) - 1]] if way != "tools" else []
-    if place and any(time.monotonic() - _trouble.pop((access.chat_id, place, w), -1e9) < 3600 for w in others):
-        ways.learn(access.base, f"program {place}", way, why) if kind == "program" else put(access.base, place, way, why)
+    bad = [w for w in others if place and time.monotonic() - _trouble.pop((access.chat_id, place, w), -1e9) < 3600]
+    if bad and kind == "program":
+        ways.learn(access.base, f"program {place}", way, why)
+    elif bad and host:
+        found(access.base, host, way, bad[0], why)
+    if host and way != "human":
+        _fine(access.base, host, way)
 
 
 def _failed(access, place: str, way: str) -> None:
@@ -217,10 +266,12 @@ def _after(access, name: str, args: dict, said: str, failed: bool) -> str:
             return ""
         return _next(access, kind, way, program, host, place, url)
     if name == "browser" and op in ("open", "read") and len(said) > 700 and "NOT OPENED" not in said:
-        _went(access, "read", host, "browser", "Its page could not be read by the tools, in your browser it could.")
+        _went(access, "read", place, "browser", "Its page could not be read by the tools, in your browser it could.", host)
         return HUMAN.strip() if way_of(access.base, host).get("way") == "human" and _once(access, "human " + host) else ""
     if name == "computer":
-        _went(access, kind, place, way, "Commands for it failed, in its window it worked." if kind == "program" else "Pressing its buttons through the browser did not work, with mouse and keyboard it did.")
+        _went(access, kind, place, way, "Commands for it failed, in its window it worked." if kind == "program" else "Pressing its buttons through the browser did not work, with mouse and keyboard it did.", host)
+    if name == "web_fetch" and len(said) > 700 or name == "browser" and op in ("click", "fill"):      # the usual way works here
+        _fine(access.base, host, way)
     if name == "run_command":
         _went(access, kind, place, way, "In its window it failed, by command it worked.")
     return ""

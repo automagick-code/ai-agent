@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest import mock
 
-from core import bridge, browse, hands, ladder, manner, options, ways
+from core import bridge, browse, hands, ladder, manner, options, site_rules, ways
 from core.policy import NotRun
 
 
@@ -58,8 +58,9 @@ class Ladder(unittest.TestCase):
         self.assertEqual(ladder.before(self.access, "web_fetch", {"url": "https://other.example.org"}), "")
         self.after("browser", "It is grey.", True, op="click")
         self.after("computer", "Click on Button.", False, op="click")
-        self.assertEqual(ladder.way_of(self.base, "shop.example.com")["way"], "human")
-        self.assertEqual(manner.here(self.access, host="shop.example.com", browser=True).way, "human")
+        self.assertEqual(ladder.way_of(self.base, site_rules.host(self.page))["way"], "human")      # for this part; the rest of the website goes on as before (tests/test_site_places.py)
+        self.assertEqual(ladder.way_of(self.base, "shop.example.com")["way"], "browser")
+        self.assertEqual(manner.here(self.access, host=site_rules.host(self.page), browser=True).way, "human")
         with mock.patch.object(time, "time", return_value=time.time() + 40 * 86400):      # a month later: looked at anew
             self.assertEqual(ladder.way_of(self.base, "shop.example.com"), {})
 

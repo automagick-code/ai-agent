@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest import mock
 
-from core import job_form, job_results, job_runs, reqlog, sheet_look, timers, timers_owed, undo
+from core import appdb, chatstore, job_form, job_results, job_runs, projects, reqlog, sheet_look, timers, timers_owed, undo
 from web import api, api_jobruns, api_timers  # noqa: F401 (api first)
 
 SHEET = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="inlineStr"><is><t>Price</t></is></c></row><row r="2"><c r="A2" t="s"><v>1</v></c><c r="C2"><v>120</v></c></row><row r="3"><c r="A3"><f>SUM(C2)</f></c></row></sheetData></worksheet>'
@@ -47,7 +47,7 @@ class Runs(unittest.TestCase):
         import os
         os.utime(self.work / "old.csv", (1, 1))
         n = self.ring()[0]
-        self.assertEqual((n["chat"], n["named"], n["job"]), ("job-1", "Deals", 1))
+        self.assertEqual((n["chat"], n["named"], n["job"]), ("c1", "Deals", 1))      # the chat that made the job (01-01 07:30)
         self.assertEqual(len(self.asked), 1)          # an empty start: only the order
         self.assertEqual([Path(f["path"]).name for f in n["run"]["files"]], ["deals.xlsx"])
         self.assertFalse(self.during["over"])
@@ -55,7 +55,7 @@ class Runs(unittest.TestCase):
         self.assertEqual([e["type"] for e in kept["events"]], ["reasoning", "tool", "content"])
         self.assertEqual(kept["events"][0]["text"], "I look.")
         self.assertLess(len(kept["events"][1]["result"]), 6100)
-        self.assertEqual(undo.news(self.base, "job-1"), "")
+        self.assertEqual(undo.news(self.base, "c1"), "")
 
     def test_a_run_that_hangs_is_stopped(self):
         closed = []
@@ -73,6 +73,25 @@ class Runs(unittest.TestCase):
         self.assertIn("stopped after 5 minutes", timers.news(self.base)[0]["text"])
         self.assertEqual(closed, [1])
 
+    def test_which_chat_a_job_belongs_to(self):
+        """01-01 07:30: changed several times, and its results stood in a second chat."""
+        appdb.open_db(self.base)
+        pid = projects.find_or_make("Deals", str(self.work))
+        talk = lambda i, t: {"id": i, "title": i, "messages": [{"role": "user", "content": "x", "time": t}]}      # noqa: E731
+        chatstore.save(self.base, [talk("new", 9000), talk("old", 1000), talk("other", 1), {"id": "job-1", "job": 1, "messages": []}])
+        for c in ("new", "old"):
+            projects.OfChat(self.base, c, None)._keep(pid)
+        timers.homes(self.base)
+        self.assertEqual(job_form.home(timers.rows(self.base)[0]), "old")      # "c1" is gone: the oldest of the project
+        timers.edit(self.base, 1, {"in_chat": "other"})
+        timers.homes(self.base)
+        self.assertEqual(job_form.home(timers.rows(self.base)[0]), "other")      # his choice stays
+        timers.edit(self.base, 1, {"shows": "own"})
+        self.assertEqual(job_form.home(timers.rows(self.base)[0]), "job-1")
+        timers.add(self.base, {"what": "x", "name": "Alone", "every": "days", "time": "20:00"})
+        timers.homes(self.base)
+        self.assertEqual(job_form.home(timers.rows(self.base)[1]), "job-2")      # nothing known: a chat of its own
+
     def test_run_it_from_the_chat(self):
         of = lambda chat: [j["id"] for j in api_timers.of_chat(self.app, {"query": {"chat": chat}})["jobs"]]      # noqa: E731
         self.assertEqual((of("job-1"), of("c1"), of("c2"), of("")), ([1], [1], [], []))      # its own chat, the one it was made in, another one
@@ -83,7 +102,7 @@ class Runs(unittest.TestCase):
         self.assertEqual(len(timers_owed.left(self.base)), 1)      # and it still runs when the app is restarted meanwhile
 
     def test_his_choice_where(self):
-        self.assertEqual(self.ring(shows="made")[0]["chat"], "c1")
+        self.assertEqual(self.ring(shows="own")[0]["chat"], "job-1")
         timers.news(self.base, [x["id"] for x in timers.news(self.base)])
         self.assertEqual(self.ring(shows="none"), [])
         self.assertEqual(len(job_results.listing(self.base)), 2)
@@ -94,7 +113,7 @@ class Runs(unittest.TestCase):
         self.ring()
         self.ring()
         self.assertEqual(job_results.waiting(self.base), {"1": [1, 2]})
-        self.assertEqual(api_timers.results_post(self.app, {"body": {"seen": [1]}}), {"fresh": 1, "jobs": {"1": [2]}})
+        self.assertEqual(api_timers.results_post(self.app, {"body": {"seen": [1]}}), {"fresh": 1, "jobs": {"1": [2]}, "homes": {"1": "c1"}})
         api_timers.results_post(self.app, {"body": {"seen": True}})
         self.assertEqual(job_results.fresh(self.base), 0)
 

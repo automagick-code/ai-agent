@@ -8,6 +8,7 @@ from pathlib import Path
 from . import site_rules
 from .store import JsonStore
 
+PARTS = 30                                            # of one website
 SITES, DID = 300, 40                                  # so many websites are kept, and so many steps for each; the oldest go first
 
 
@@ -20,13 +21,32 @@ def load(base) -> dict:
 
 
 def note(base, host: str, did: str) -> None:
-    name = site_rules.whole(site_rules.entry(host))
+    own = site_rules.entry(str(host))
+    name = site_rules.whole(own)
 
     def change(d: dict) -> dict:
         old = d.get(name) or {}
-        now = {name: {"at": time.time(), "first": old.get("first") or time.time(), "times": old.get("times", 0) + did.startswith("opened"), "did": [*old.get("did", []), [time.time(), " ".join(did.split())[:200]]][-DID:]}}
+        now = {name: {"at": time.time(), "first": old.get("first") or time.time(), "times": old.get("times", 0) + did.startswith("opened"), "did": [*old.get("did", []), [time.time(), " ".join(did.split())[:200]]][-DID:], "parts": _with(old, own, did) if own != name else old.get("parts") or {}}}
         rows = sorted((k for k, v in d.items() if k != name and isinstance(v, dict) and v.get("at")), key=lambda k: d[k]["at"])
         return {**now, **{k: {} for k in rows[:max(0, len(rows) + 1 - SITES)]}}
+    _store(base).change(change)
+
+
+def _with(old: dict, part: str, did: str) -> dict:
+    """search.ebay.com below ebay.com: when it was there last, and how often."""
+    rows = dict(old.get("parts") or {})
+    was = rows.pop(part, None) or {}
+    return dict([*rows.items(), (part, {"at": time.time(), "times": was.get("times", 0) + did.startswith("opened")})][-PARTS:])
+
+
+def part(base, place: str, on: bool = True) -> None:
+    """He puts a part of a website into the list, or takes it off."""
+    name = site_rules.main(place)
+
+    def change(d: dict) -> dict:
+        old = d.get(name) or {"at": 1, "times": 0, "did": []}
+        rows = {k: v for k, v in (old.get("parts") or {}).items() if k != place}
+        return {name: {**old, "parts": {**rows, place: {"at": 0, "times": 0}} if on else rows}}
     _store(base).change(change)
 
 

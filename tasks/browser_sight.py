@@ -31,6 +31,7 @@ PAGES = {
     "/inner": "<p>The price list inside the frame: 42 dollars</p><input type=password value=hunter22><button>Order</button>",
     "/draw": "<title>Draw</title><body style='margin:0'><canvas id=c width=600 height=400 style='background:#dde'></canvas><p id=r></p><script>c.onclick = (e) => { r.textContent = 'hit ' + e.offsetX + ',' + e.offsetY + ' ' + e.isTrusted; }</script>",
     "/sight": "<title>Sight</title><body style='margin:20px;font:16px sans-serif'><h1>Cards for sale</h1><button onclick=\"r.textContent='pressed A'\">Show A</button> <button onclick=\"r.textContent='pressed B'\">Show B</button> <button>Buy now</button><p id=r></p><div style='height:3000px'></div><button>Far down</button>",
+    "/stay": "<title>Stay</title><p>A page with a form</p><input aria-label=Name><script>addEventListener('beforeunload', (e) => { e.preventDefault(); e.returnValue = 'x'; });</script>",
     "/pops": "<title>Pops</title><p>A page that opens others</p><button onclick=\"window.open('/forum')\">Open one more</button>",
     "/forum": f"<title>Forum</title><body style='font:16px sans-serif'><header><a href=/>Home</a></header><div class=list>{ROWS}</div><footer>About us</footer>",
     "/forum2": "<title>Other forum</title><body style='font:16px sans-serif'><div class=list>" + ROWS.replace("Thread", "Topic").replace("RTX", "Radeon") + "</div>",
@@ -153,7 +154,7 @@ def main() -> int:
             m = re.search(r"hit (\d+),(\d+) true", s)
             check("a drawing is pressed at just that spot", bool(m) and abs(int(m[1]) - 100) < 4 and abs(int(m[2]) - 50) < 4, card + s)
             learning(do, check, keep, app, mine, tab, access, ctx)
-            few(do, check, ctx)
+            few(do, check, ctx, access)
             ctx.close()
         srv.shutdown()
     print("all good" if not bad else f"{len(bad)} BAD")
@@ -200,7 +201,7 @@ def learning(do, check, keep, app, mine, tab, access, ctx):
     check("the page itself can not reach it", page.evaluate("globalThis.__teach === undefined && document.querySelector('symphony-teach').shadowRoot === null"))
 
 
-def few(do, check, ctx) -> None:
+def few(do, check, ctx, access) -> None:
     """Never an endless number of tabs (12-31 21:11)."""
     from core import tab_keeper
     there = lambda: [p.url for p in ctx.pages if "good.test" in p.url]      # noqa: E731
@@ -220,6 +221,17 @@ def few(do, check, ctx) -> None:
     browse.tidy(None, most=4)
     still.wait_for_timeout(1000)
     check("nobody uses them while the job hangs: all go", not there() and not still.is_closed(), there())
+    asked = []
+    ctx.on("dialog", lambda d: asked.append(d.type))      # nobody answers it, as on his PC
+    for how in ("closed by the app", "left over, taken by the sweep"):      # 01-01 06:55: three tabs were still there in the morning
+        do("open", url="http://good.test/stay")
+        do("fill", number=1, text="Ann")
+        still.bring_to_front()
+        key = browse._key(access)
+        browse.part(key) if how.startswith("closed") else (browse._tabs.pop(key), browse.tidy(None))
+        still.wait_for_timeout(1500)
+        check(f"a page that asks \"Leave?\" goes too: {how}", not there(), (there(), asked))
+        print("   asked:", asked)
     still.close()
 
 

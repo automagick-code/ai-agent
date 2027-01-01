@@ -17,6 +17,7 @@ ANSWERS["forget"] = ("no", "new", "all")              # core/site_forget.py
 ANSWERS["clip"] = ("never", "ask", "yes")            # what is on his clipboard, into this website
 ANSWERS["hands"] = ("never", "ask", "yes")           # mouse and keyboard in the tab of the job (core/hands.py)
 ANSWERS["mine"] = ("keep", "show", "clean")          # cookies of a website he closes himself (core/site_mine.py)
+LIMITS = ("most", "left", "until", "words")           # of paying
 ANSWERS["pay"] = ("never", "ask", "words", "limit", "yes")
 _MONEY = r"(?:[$€£¥]|USD|EUR|GBP|US\$|CHF)"
 _NUM = r"(\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d\d?)?|\d[\d.,']*\d|\d)"
@@ -41,14 +42,22 @@ def load(base) -> dict:
 
 
 def of(base, host: str) -> dict:
-    """What counts for this address: the longest name of the list that fits it (shop.example.com before example.com)."""
-    rows = load(base)
-    fit = max((n for n in rows if n == site_rules.entry(host) or site_rules.fits(host, [n])), key=len, default="")
-    return rows.get(fit, {})
+    """What counts for this page: what is set for the website, over it what is set for its part (search.example.com, example.com/search). His words for both are read; the limits for paying go together with the answer for paying."""
+    rows, out = load(base), {}
+    for name in site_rules.chain(rows, host):
+        d = rows[name]
+        if "pay" in d:
+            out = {k: v for k, v in out.items() if k not in LIMITS}
+        both = "\n".join(x for x in (out.get("note"), d.get("note")) if x)
+        out = {**out, **{k: v for k, v in d.items() if k not in LIMITS or "pay" in d or "pay" not in out}, **({"note": both} if both else {})}
+    return out
 
 
 def name_of(base, host: str) -> str:
-    return max((n for n in load(base) if n == site_rules.entry(host) or site_rules.fits(host, [n])), key=len, default="")
+    """The place whose limits for paying count."""
+    rows = load(base)
+    fit = site_rules.chain(rows, host)
+    return next((n for n in reversed(fit) if "pay" in rows[n]), fit[-1] if fit else "")
 
 
 def opt(base, host: str, usual):
@@ -61,7 +70,7 @@ def opt(base, host: str, usual):
 
 def change(base, name: str, put: dict) -> None:
     """put: {kind: answer or "" (as for all websites), note, most, left, until, words}."""
-    name = site_rules.entry(site_rules.typed(name))
+    name = site_rules.place(name)
     now = dict(load(base).get(name) or {})
     for k, v in put.items():
         if k in ANSWERS:

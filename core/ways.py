@@ -55,7 +55,7 @@ def place(kind: str, name: str = "") -> str:
     if kind == "program" and re.fullmatch(r"[\w .+()\-]{1,60}", program_rules.name(name)):
         return f"program {program_rules.name(name)}"
     if kind == "site":
-        return f"site {site_rules.entry(site_rules.typed(name))}"
+        return f"site {site_rules.place(name)}"
     raise ValueError("Which program, website or project?")
 
 
@@ -124,7 +124,7 @@ def rows(access, kind: str, program: str = "", host: str = "") -> tuple[list[dic
     if now:
         return [{"way": w, "on": True} for w in now] + [{"way": w, "on": False} for w in KINDS[kind][1] if w not in now], "chat"
     have, project = load(access.base), getattr(access, "project_now", None)
-    places = [f"site {n}" for n in sorted((n[5:] for n in have if n.startswith("site ") and host and (n[5:] == host or site_rules.fits(host, [n[5:]]))), key=len, reverse=True)] + (["browser"] if host or kind == "press" else [])
+    places = [f"site {n}" for n in (site_rules.chain([n[5:] for n in have if n.startswith("site ")], host)[::-1] if host else ())] + (["browser"] if host or kind == "press" else [])
     places += [f"program {program}"] if program else []
     for where in (*places, f"project {project}", "all"):
         if got := (have.get(where) or {}).get(kind):

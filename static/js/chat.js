@@ -98,8 +98,13 @@ export async function init(showView) {
   activeId = chats[0]?.id || null;
   initPicker(showView);
   working.start({ has: (id) => Boolean(id) && chats.some((c) => c.id === id), paint: renderList, came: (r) => { if (!chats.some((c) => c.id === r.home)) jobChat(r.job, r.name); }, looked: () => { jobRun.live($("messages"), activeId); jobRun.runBar($("runBar"), activeId); } });
-  jobRun.start(() => { renderList(); if (active()?.job) renderMessages(true); });
-  addEventListener("job-chat", async (e) => { await jobChat(e.detail.job, e.detail.name); goTo(`job-${e.detail.job}`); });
+  jobRun.start(() => { moveRuns(); renderList(); if (active()?.messages.some((m) => m.run)) renderMessages(true); });
+  addEventListener("job-chat", async (e) => {
+    const at = jobRun.homeOf(e.detail.job);
+    if (at && !at.startsWith("job-") && await bring(at)) return goTo(at);
+    await jobChat(e.detail.job, e.detail.name);
+    goTo(`job-${e.detail.job}`);
+  });
   waiting.start({ title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, goOn, answered: asked, rules: () => showView("tools", "rules"),
     say: (id, text) => { goTo(id); if (!ready || runs.has(id)) { $("input").value = text; fitInput(); $("input").focus(); } else send(chats.find((c) => c.id === id), text); } });
   results.start({ title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, page: () => showView("tools", "results"), job: (job, name) => dispatchEvent(new CustomEvent("job-chat", { detail: { job, name } })) });
@@ -166,6 +171,33 @@ async function jobChat(job, name) {
   if (activeId === id) renderMessages();
   return c;
 }
+/** A chat that may be hidden: it comes back into the list. */
+async function bring(id) {
+  let c = chats.find((x) => x.id === id);
+  if (c) return c;
+  try { c = (await api("/api/chats/old", { back: id })).chat; } catch { return null; }
+  if (!c) return null;
+  chats.unshift(c);
+  hidden.look();
+  return c;
+}
+
+/** His word 01-01 07:30: the runs belong into the chat that made the job. What stood in a chat of the job's own goes there, in its place by time. */
+function moveRuns() {
+  let moved = false;
+  for (const from of chats.filter((c) => c.job)) {
+    const to = chats.find((c) => c.id === jobRun.homeOf(from.job));
+    if (!to || to === from || runs.has(to.id) || runs.has(from.id)) continue;
+    for (const m of from.messages.filter((x) => x.run && !to.messages.some((y) => y.run?.id === x.run.id))) {
+      const at = to.messages.findIndex((x) => x.role === "user" && x.time > m.time);      // before what he wrote later, never between a question and its answer
+      to.messages.splice(at < 0 ? to.messages.length : at, 0, m);
+    }
+    from.messages = from.messages.filter((x) => !x.run);
+    if (!from.messages.length) { chats = chats.filter((c) => c !== from); if (activeId === from.id) { activeId = to.id; renderMessages(); } }
+    moved = true;
+  }
+  if (moved) saveChats();
+}
 const ranAs = (r) => ({ role: "assistant", content: [r.short, r.text].filter(Boolean).join("\n\n"), time: r.at * 1000, done: r.at * 1000, run: r });
 
 /** What timers brought (core/timers.py): it goes into the chat it came from, or into one called "Timers". */
@@ -177,7 +209,8 @@ export async function news() {
   const goes = [];
   for (const n of got) {
     let c = chats.find((x) => x.id === n.chat);
-    if (!c && n.chat.startsWith("job-")) c = await jobChat(n.job, n.named);
+    if (!c && n.run && !n.chat.startsWith("job-")) c = await bring(n.chat);
+    if (!c && (n.run || n.chat.startsWith("job-"))) c = await jobChat(n.job, n.named);
     if (!c && n.title) { c = { id: n.chat, title: n.title, messages: [] }; chats.unshift(c); activeId ||= c.id; }      // he wrote from his phone (core/reach)
     c ||= chats.find((x) => x.id === "timers");
     if (!c) { c = { id: "timers", title: "Timers", messages: [] }; chats.unshift(c); activeId ||= c.id; }
@@ -186,7 +219,7 @@ export async function news() {
     if (!c.messages.some((m) => m.news === n.id)) {
       if (n.said) c.messages.push({ role: "user", content: n.said, time: n.at * 1000 });
       c.messages.push({ role: "assistant", content: n.text, parts: [{ kind: "text", text: n.text }], time: n.at * 1000, done: n.at * 1000, news: n.id, ...(n.run ? { run: n.run } : {}) });
-      if (c.job) c.messages = c.messages.filter((m, k, all) => !m.run || all.slice(k).filter((x) => x.run).length <= 60);      // older ones stay on the page Results
+      if (n.run) c.messages = c.messages.filter((m, k, all) => !m.run || all.slice(k).filter((x) => x.run).length <= 60);      // older ones stay on the page Results
       if (n.go && n.chat === c.id) goes.push([c, n.go]);
     }
     had.push(n.id);
@@ -299,7 +332,7 @@ const named = (c) => names.rename(c, kept, runs.has(c.id));
 const inList = (c) => !c.job || c.id === activeId || Boolean(working.state(c.id)) || jobRun.open(c.job) || c.messages.some((m) => m.role === "user");
 function renderList() {
   const item = (c) => h("div", { class: "chat-item" + (c.id === activeId ? " active" : "") + (runs.has(c.id) || working.state(c.id) ? " works" : "") + ((working.state(c.id) || (runs.has(c.id) ? "works" : "")) === "works" ? " shine-in" : "") },
-    h("button", { class: "title", title: [c.title, runs.get(c.id)?.doing, "Double click: name it yourself"].filter(Boolean).join("\n"), onclick: (e) => { if (e.detail === 2) named(c); else if (e.detail < 2) goTo(c.id); }, onkeydown: (e) => { if (e.key === "F2") named(c); } }, c.title), c.job && jobRun.open(c.job) ? h("span", { class: "job-new", title: "Results you have not ticked off" }, String(jobRun.open(c.job))) : "",
+    h("button", { class: "title", title: [c.title, runs.get(c.id)?.doing, "Double click: name it yourself"].filter(Boolean).join("\n"), onclick: (e) => { if (e.detail === 2) named(c); else if (e.detail < 2) goTo(c.id); }, onkeydown: (e) => { if (e.key === "F2") named(c); } }, c.title), (c.job ? jobRun.open(c.job) : jobRun.openIn(c.id)) ? h("span", { class: "job-new", title: "Results you have not ticked off" }, String(c.job ? jobRun.open(c.job) : jobRun.openIn(c.id))) : "",
     runs.has(c.id) || c.job ? "" : h("button", { class: "del hide", title: "Hide this chat. It goes into the list \"Hidden chats\" below, nothing is lost", "aria-label": `Hide ${c.title}`, onclick: () => hideChat(c.id) }, "\u2013"),
     h("button", { class: "del", title: "Delete chat", onclick: () => deleteChat(c.id) }, "✕"));
   const jobs = chats.filter((c) => c.job && inList(c));

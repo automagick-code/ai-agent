@@ -4,7 +4,7 @@ import unittest
 from types import SimpleNamespace as NS
 from unittest import mock
 
-from core import bridge, browse, options, tab_keeper
+from core import bridge, browse, options, quiet, tab_keeper
 
 
 class Tab:
@@ -75,7 +75,7 @@ class Few(Keeper):
 
     def test_room_for_one_more(self):
         asked, tabs = [], self.many(5)
-        with mock.patch.object(bridge, "call", lambda op, *a, **k: asked.append((op, k))):
+        with mock.patch.object(bridge, "call", lambda op, *a, **k: asked.append((op, k))), mock.patch.object(quiet, "untouched", lambda: 5):
             browse.room(self.access)
         self.assertEqual([t.closed for t in tabs], [1, 1, 0, 0, 0])
         self.assertEqual(asked, [("tidy", {"keep": [3, 4, 5], "most": 3})])
@@ -83,6 +83,14 @@ class Few(Keeper):
         self.set["browser.tabs_most"] = 1
         browse.room(self.access)
         self.assertEqual(tabs[4].closed, 0)
+
+    def test_in_front_counts_only_while_he_is_there(self):
+        """01-01 06:55: three were still there in the morning."""
+        asked = []
+        for still in (5, 3500, 3700):
+            with mock.patch.object(bridge, "call", lambda op, *a, **k: asked.append(k.get("away", False))), mock.patch.object(quiet, "untouched", lambda still=still: still):
+                browse.tidy()
+        self.assertEqual(asked, [False, False, True])
 
     def test_a_tab_nobody_uses(self):
         tabs = self.many(3)

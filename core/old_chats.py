@@ -74,6 +74,10 @@ def heads(base) -> list[dict]:
     return sorted(out, key=lambda x: -x["at"])
 
 
+def there(base, id_: str) -> bool:
+    return bool(id_) and any(c["id"] == id_ for c in heads(base))
+
+
 def drop(base, id_: str) -> None:
     """He deletes it, or it is back in the list."""
     with _lock:

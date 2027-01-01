@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import re
 import threading
 import urllib.parse
 from pathlib import Path
@@ -19,6 +20,43 @@ SHARED = {"github.io", "gitlab.io", "pages.dev", "workers.dev", "netlify.app", "
 APART = {"sites.google.com", "script.google.com", "storage.googleapis.com", "sites.google.cn"}
 SECOND = {"co", "com", "org", "net", "ac", "gov", "edu", "or", "ne", "go"}         # co.uk, com.br: endings, not websites
 _lock = threading.RLock()
+
+
+class Name(str):
+    """A website that still knows on which page of it we are: compared, kept and shown it is its name alone. path: small letters, "sch/i.html"."""
+    path = ""
+
+
+LANGUAGE = re.compile(r"[a-z]{2}(?:[-_][a-z]{2})?")
+
+
+def area(name: str) -> str:
+    """The part of the website a page lies in, "sch" of ebay.com/sch/i.html, "" = none. Not the single page: a long name or a number is one product, no part."""
+    bits = [b for b in getattr(name, "path", "").split("/") if b]
+    n = 2 if len(bits) > 1 and LANGUAGE.fullmatch(bits[0]) else 1
+    return "/".join(bits[:n]) if bits and all(len(b) <= 30 and not re.search(r"\d{4}", b) and b.count("-") < 3 for b in bits[:n]) else ""
+
+
+def place(text: str) -> str:
+    """What a setting is kept under: ebay.com, search.ebay.com or ebay.com/sch."""
+    text = str(text or "").strip()
+    name = typed(text)
+    path = "" if "://" in text else name.path         # a whole address he pasted means the website
+    return entry(name) + (f"/{path}" if path else "")
+
+
+def main(name: str) -> str:
+    """The website a place belongs to: ebay.com for search.ebay.com and for ebay.com/sch."""
+    return whole(entry(str(name).split("/")[0]))
+
+
+def chain(names, host: str) -> list[str]:
+    """Those of these places that count for a page, the widest first: ebay.com, search.ebay.com, search.ebay.com/sch."""
+    path, own = getattr(host, "path", ""), entry(str(host))
+    def counts(n: str) -> bool:
+        name, _, part = n.partition("/")
+        return (name == own or fits(str(host), [name])) and (not part or path == part or path.startswith(part + "/"))
+    return sorted((n for n in names if counts(n)), key=lambda n: (len(n.split("/")[0]), len(n)))
 
 
 def host(url: str) -> str:
@@ -35,7 +73,9 @@ def host(url: str) -> str:
         raise ValueError("Only http and https pages can be opened in this browser.")
     if "@" in parts.netloc:
         raise ValueError("An address with a name before an @ hides where it really goes. It is not opened.")
-    return clean(name)
+    out, path = Name(clean(name)), parts.path.lower().strip("/")
+    out.path = "" if ".." in path or "%" in path else path[:200]
+    return out
 
 
 def clean(name: str) -> str:

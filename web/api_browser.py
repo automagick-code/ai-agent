@@ -1,15 +1,47 @@
 """His side of working in his browser (Computer use, Browser): is the extension there, his list of websites, his details for forms."""
 from __future__ import annotations
 
-from core import appdb, bridge, browser_list, browser_yes, ext_lock, flows, his_browser, link_front, manner, my_details, options, program_rules, sight_switch, site_check, site_groups, site_lists, site_mine, site_own, site_parts, site_rules, site_visits, switcher
+from core import appdb, bridge, browser_list, browser_yes, ext_lock, flows, his_browser, ladder, link_front, manner, my_details, options, program_rules, sight_switch, site_check, site_groups, site_lists, site_mine, site_own, site_parts, site_rules, site_visits, switcher
 
 
 def _sites(base, opt=options.Options({})) -> list[dict]:
-    """His list, and the websites the model was on by itself; the one it was on last comes first."""
-    rules, own, seen = site_rules.rules(base), site_own.load(base), site_visits.load(base)
-    parts = site_parts.load(base)
-    rows = [{"name": k, "parts": [{x: p.get(x, "") for x in ("id", "name", "does", "example", "by")} for p in parts.get(k, [])], "word": site_check.word(base, k, opt), "what": rules.get(k, ""), "own": own.get(k, {}), "group": site_groups.of(base, k), "at": (seen.get(k) or {}).get("at", 0), "times": (seen.get(k) or {}).get("times", 0), "did": (seen.get(k) or {}).get("did", [])[::-1]} for k in {*rules, *own, *seen, *parts}]
-    return sorted(rows, key=lambda r: (-r["at"], r["name"]))
+    """His list, and the websites the model was on by itself; the one it was on last comes first. Each main website is one row, with its parts below it (his word 01-01 06:48): search.ebay.com, ebay.com/sch."""
+    rules, own, seen, learned = site_rules.rules(base), site_own.load(base), site_visits.load(base), ladder.known(base)
+    shown, hands = site_parts.load(base), {n[5:] for n in manner.load(base) if n.startswith("site ")}
+    names = {*rules, *own, *seen, *shown, *hands, *(n for n, r in learned.items() if r["way"] != "tools" or "/" in n or r.get("his")), *(p for d in seen.values() for p in d.get("parts") or {})}
+    below: dict = {}
+    for n in names:
+        main = site_rules.main(n)
+        below.setdefault(main, set()).update({n} - {main})
+
+    def row(k: str, visit: dict) -> dict:
+        return {"name": k, "what": rules.get(k, ""), "own": own.get(k, {}), "at": visit.get("at", 0) if visit.get("at", 0) > 1 else 0, "times": visit.get("times", 0), "way": {x: learned[k].get(x) for x in ("way", "his", "at", "why")} if k in learned else None}
+
+    def whole(k: str) -> dict:
+        d = seen.get(k) or {}
+        return {**row(k, d), "parts": [{x: p.get(x, "") for x in ("id", "name", "does", "example", "by")} for p in shown.get(k, [])], "word": site_check.word(base, k, opt), "group": site_groups.of(base, k), "did": d.get("did", [])[::-1],
+                "below": [{**row(n, (d.get("parts") or {}).get(n) or {}), "parts": [{x: p.get(x, "") for x in ("id", "name", "does", "example", "by")} for p in shown.get(n, [])]} for n in sorted(below[k])]}
+    return sorted(map(whole, below), key=lambda r: (-r["at"], r["name"]))
+
+
+def _part(app, b: dict) -> None:
+    """{of: the website, name: search.ebay.com, ebay.com/sch or only /sch} puts a part below it; drop: true takes it off, with all that was set or found out there."""
+    of, text = str(b.get("of") or ""), str(b.get("name") or "").strip()
+    page = site_rules.typed(text) if "://" in text else ""      # a pasted address: the part that page lies in
+    name = site_rules.place(of + text if text.startswith("/") else f"{page}/{site_rules.area(page)}".rstrip("/") if page else text)
+    if site_rules.main(name) != of or name == of:
+        raise ValueError(f"A part of {of} looks like search.{of} or {of}/search.")
+    if b.get("drop") is True:
+        _off(app, name)
+    site_visits.part(app.base, name, b.get("drop") is not True)
+
+
+def _off(app, name: str) -> None:
+    site_own.drop(app.base, name)
+    manner.change(app.base, f"site {name}", None)
+    ladder.forget(app.base, name)
+    if "/" not in name:
+        site_rules.rule(app.base, name, "")
 
 
 def _eyes(app) -> dict:
@@ -43,6 +75,11 @@ def post(app, req):
         site_mine.say(app.base, str(b["login"].get("name")), str(b["login"].get("is") or ""))
     elif isinstance(b.get("manner"), dict):         # how it uses mouse and keyboard there: {kind: browser or site, name, put}
         manner.change(app.base, manner.place(str(b["manner"].get("kind")), str(b["manner"].get("name") or "")), b["manner"]["put"] if isinstance(b["manner"].get("put"), dict) else {})
+    elif isinstance(b.get("below"), dict):
+        _part(app, b["below"])
+    elif isinstance(b.get("way"), dict):             # what works there, his word; "" = it finds out by itself
+        name = site_rules.place(str(b["way"].get("name")))
+        ladder.put(app.base, name, str(b["way"].get("way") or ""), "", True)
     elif isinstance(b.get("part"), dict):            # learning mode: {site, id, name, does} or {site, id, drop: true}
         site_parts.change(app.base, str(b["part"].get("site")), str(b["part"].get("id")), b["part"].get("drop") is True, **{k: b["part"][k] for k in ("name", "does") if k in b["part"]})
     elif isinstance(b.get("eyes"), str):              # the model that looks, "" = the best in the tests
@@ -56,9 +93,14 @@ def post(app, req):
     elif isinstance(b.get("rule"), dict):
         name, what = site_rules.entry(site_rules.typed(b["rule"].get("name"))), str(b["rule"].get("what") or "")
         site_rules.rule(app.base, name, what)
-        if b["rule"].get("drop") is True:
+        if b["rule"].get("drop") is True:            # its parts go too, but never one he forbade
+            kept = site_rules.rules(app.base)
+            for r in next((r["below"] for r in _sites(app.base) if r["name"] == name), []):
+                if kept.get(r["name"]) != "never":
+                    _off(app, r["name"])
+            ladder.forget(app.base, name)
             site_visits.drop(app.base, name)
-        if not what:
+        if not what and site_rules.main(name) == name:      # at a part this only means: may it work there, as for the website
             site_own.drop(app.base, name)
             manner.change(app.base, manner.place("site", name), None)
         for one, on in ((name, what in ("use", "login")), (f"login {name}", what == "login")):      # taken back: what he wrote in a chat before counts no more

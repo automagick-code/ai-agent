@@ -6,6 +6,7 @@ importScripts("mine.js");                                                  // co
 
 importScripts("behind.js");                                                // the data a page loads
 importScripts("lesson.js");                                                // learning mode: he shows what is what
+importScripts("again.js");                                                 // its own tabs, after the browser was started anew
 importScripts("sight.js");                                                 // a picture with numbers, and frames
 
 const tabs = new Map();                                                    // tab -> { hosts, held, said, declined, yes }
@@ -13,13 +14,26 @@ const tabs = new Map();                                                    // ta
 const ours = { get: async () => (await chrome.storage.local.get("ours")).ours || {}, put: (all) => chrome.storage.local.set({ ours: all }) };
 let queued = Promise.resolve();
 const keepNote = (work) => (queued = queued.then(async () => { const all = await ours.get(); work(all); await ours.put(all); }).catch(() => {}));
-chrome.runtime.onStartup.addListener(() => ours.put({}));                  // the browser was started anew: the numbers of its tabs too
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+let anew = false;
+chrome.runtime.onStartup.addListener(() => { anew = true; });
+/** Is this the first time this script runs since the browser was started (or since an update of the extension)? Then the numbers are looked at: one that still shows the address that was written down is right, the others are looked for (again.js). */
+const started = (async () => {
+  if ((await chrome.storage.session.get("here")).here) return;
+  await chrome.storage.session.set({ here: true });
+  await wait(400);                                                         // so that onStartup has had its say
+  const all = await ours.get(), were = await places.get(), right = [];
+  for (const id of Object.keys(all).map(Number)) { const t = await chrome.tabs.get(id).catch(() => null); if (t && (were[id] ? t.url === were[id].url : !anew)) right.push(id); }
+  await keepNote((now) => { for (const id of Object.keys(now)) if (!right.includes(Number(id))) delete now[id]; });
+  bringBack(right, (ids) => keepNote((now) => { for (const id of ids) now[id] = 0; })).catch(() => {});      // not waited for: the work goes on meanwhile
+})().catch(() => {});
 let running = false;
+const noted = () => started.then(ours.get).then((all) => notePlaces(Object.keys(all).map(Number))).catch(() => {});
 
 async function loop() {
   if (running) return;
   running = true;
+  await started;
   const brand = (navigator.userAgentData?.brands || []).map((b) => b.brand).filter((b) => !/not.?a.?brand|chromium/i.test(b))[0] || "a browser";
   for (let misses = 0; misses < 4;) {
     try {
@@ -30,6 +44,7 @@ async function loop() {
       learn(Boolean(job.learn));
       forgets = job.forget === true;
       sweep().catch(() => {});
+      noted();
       mineOn(job.mine === true).catch(() => {});
       keys(job.logins || []);
       if (job.id) work(job);
@@ -50,6 +65,7 @@ async function work(job) {
     out = { id: job.id, ok: true, value: await DO[job.do](job.args || {}) };
   } catch (e) { out = { id: job.id, ok: false, error: String(e?.message || e).slice(0, 300) }; }
   try { await post("answer", out); } catch { /* the app is gone, it will ask again */ }
+  noted();
 }
 
 // ---------- what he fills into forms himself: only when he switched it on in the app ----------
@@ -115,7 +131,8 @@ chrome.webNavigation.onCommitted.addListener(ask);
 const leave = (tab) => chrome.tabs.update(tab, { url: "about:blank" });
 /** A page opened a tab by itself while the app worked in it: it belongs to that work. A tab he opens with a click of his own does not. */
 let working = 0;
-const child = (tab, from) => { if (from === undefined || !working || Date.now() - working > 5000 || tabs.get(from)?.his) return; keepNote((all) => { if (tabs.has(from)) all[tab] = from; else if (Object.hasOwn(all, from)) all[tab] = all[from] || from; }); };      // also one that such a tab opened in its turn
+const unseen = async (tab) => { const t = await chrome.tabs.get(tab).catch(() => null); return Boolean(t) && !(t.active && (await chrome.windows.get(t.windowId)).focused); };      // he is not at this page, so no click of his opened anything
+const child = async (tab, from) => { if (from === undefined || !working || Date.now() - working > 5000 && !(await unseen(from)) || tabs.get(from)?.his) return; keepNote((all) => { if (tabs.has(from)) all[tab] = from; else if (Object.hasOwn(all, from)) all[tab] = all[from] || from; }); };      // also one that such a tab opened in its turn
 chrome.tabs.onCreated.addListener((t) => child(t.id, t.openerTabId));
 chrome.webNavigation.onCreatedNavigationTarget.addListener((e) => child(e.tabId, e.sourceTabId));      // 12-31: a tab opened by a script often names no opener, so it was never closed
 chrome.tabs.onRemoved.addListener((tab) => { keepNote((all) => { delete all[tab]; }); const k = tabs.get(tab); if (tabs.delete(tab)) gone(k), chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tab] }); });
@@ -294,7 +311,7 @@ const DO = {
   async leave({ tab }) { if (!known(tab).his) await leave(tab); return true; },
   async back({ tab }) { try { await chrome.tabs.goBack(tab); } catch { throw new Error("first"); } await settle(tab); return state(tab); },
   async show({ tab }) { const t = await chrome.tabs.update(tab, { active: true }); await chrome.windows.update(t.windowId, { drawAttention: true }); return true; },
-  async tidy({ keep, most }) {                                             // the app's own tabs that no work needs now; one he is looking at stays. most: never more than so many, the ones websites opened go first, the oldest before the others
+  async tidy({ keep, most, away }) {                                             // the app's own tabs that no work needs now; one he is looking at stays. most: never more than so many, the ones websites opened go first, the oldest before the others
     await queued;
     const all = await ours.get(), gone_ = [], opened = [];                 // opened: by a website, in work that still goes on
     for (const id of Object.keys(all).map(Number)) {
@@ -302,13 +319,13 @@ const DO = {
       if (keep.includes(all[id])) { opened.push(id); continue; }
       const t = await chrome.tabs.get(id).catch(() => null);
       if (!t) { gone_.push(id); continue; }
-      if (t.active && (await chrome.windows.get(t.windowId)).focused) continue;
+      if (!away && t.active && (await chrome.windows.get(t.windowId)).focused) continue;      // away: nobody touched the PC for a while, so nobody looks at it (01-01: three were there in the morning)
       tabs.delete(id); gone_.push(id);
       await chrome.tabs.remove(id).catch(() => {});
     }
     for (let over = most === undefined ? 0 : keep.length + opened.length - most; over > 0 && opened.length; over -= 1) {
       const id = opened.sort((a, b) => a - b).shift(), t = await chrome.tabs.get(id).catch(() => null);
-      if (t && t.active && (await chrome.windows.get(t.windowId)).focused) continue;
+      if (!away && t && t.active && (await chrome.windows.get(t.windowId)).focused) continue;
       tabs.delete(id); gone_.push(id);
       await chrome.tabs.remove(id).catch(() => {});
     }

@@ -9,15 +9,19 @@ const button = (text, onclick, more = "") => h("button", { type: "button", class
 const when = (t) => new Date(t * 1000).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const leaf = (p) => String(p).split(/[\\/]/).pop();
 const size = (n) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : n > 1000 ? `${Math.round(n / 1000)} KB` : `${n} bytes`);
+let homes = {};                                        // job -> the chat its results stand in
 let waits = {};                                        // job -> ids of its results that are not ticked off
 let changed = () => {};
 /** redraw: after something was ticked off, or new results came. */
 export function start(redraw) { changed = redraw; dispatchEvent(new Event("job-results")); }
-export function heard(jobs) { const now = JSON.stringify(jobs || {}); if (now !== JSON.stringify(waits)) { waits = jobs || {}; changed(); } }
+export function heard(jobs, at) { const now = JSON.stringify([jobs || {}, at || homes]); if (now !== JSON.stringify([waits, homes])) { waits = jobs || {}; homes = at || homes; changed(); } }
+export const homeOf = (job) => homes[String(job)] || "";
+/** Results that wait for him in this chat, of all jobs that belong to it. */
+export const openIn = (chat) => Object.keys(homes).filter((j) => homes[j] === chat).reduce((n, j) => n + open(j), 0);
 export const open = (job) => (waits[String(job)] || []).length;
 const fresh = (r) => (waits[String(r.job)] || []).includes(r.id);
 /** Ticks results off: one, or all of a job. */
-export async function tick(ids) { const got = await api("/api/results", { seen: ids }); heard(got.jobs); dispatchEvent(new Event("job-results")); }
+export async function tick(ids) { const got = await api("/api/results", { seen: ids }); heard(got.jobs, got.homes); dispatchEvent(new Event("job-results")); }
 export const tickAll = (job) => tick(waits[String(job)] || []);
 
 export const items = (r) => (r.items?.length ? h("table", { class: "small job-items" }, h("tbody", {}, r.items.map((i) => h("tr", {}, h("td", {}, i.link ? h("a", { href: i.link, target: "_blank", rel: "noreferrer" }, i.what || i.link) : i.what), h("td", {}, h("b", {}, i.price)), h("td", { class: "muted" }, i.why))))) : "");

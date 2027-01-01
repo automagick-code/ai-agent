@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from core import activity, appdb, approvals, ask_model, flows, guard, job_form, job_results, job_runs, may_say, permissions, planner, projects, reach, timers, watches
+from core import activity, appdb, approvals, ask_model, chatstore, flows, guard, job_form, job_results, job_runs, may_say, permissions, planner, projects, reach, timers, watches
 
 
 def _row(e: dict, last: dict) -> dict:
@@ -21,11 +21,12 @@ def _row(e: dict, last: dict) -> dict:
 
 
 def _view(app) -> dict:
+    timers.homes(app.base)
     rows, last = timers.rows(app.base), job_results.last(app.base)
     from . import api_working
     now = {r["job"]: r for r in api_working.rows(app) if r.get("job")}
     where = {p["root_path"]: p["name"] for p in projects.listing() if p["root_path"]}
-    return {"rows": [{**_row(e, last), "project": where.get(e.get("folder") or "", ""), "now": now.get(str(e["id"]))} for e in rows], "twins": job_form.twins(rows), "phones": list(job_form.PHONE.items()), "shows": list(job_form.SHOWS.items()),
+    return {"rows": [{**_row(e, last), "project": where.get(e.get("folder") or "", ""), "now": now.get(str(e["id"]))} for e in rows], "twins": job_form.twins(rows), "phones": list(job_form.PHONE.items()), "shows": list(job_form.SHOWS.items()), "chats": [{"id": c["id"], "title": str(c.get("title") or "")[:80]} for c in chatstore.load(app.base) if isinstance(c, dict) and c.get("id") not in (None, "timers") and not c.get("job")],
             "watch": list(watches.TELLS.items()), "days": list(timers.DAYS), "workflows": planner.every_flow(app.base), "phone": reach.on()}
 
 
@@ -50,6 +51,11 @@ def get(app, req):
     return _view(app)
 
 
+def _homes(app) -> dict[str, str]:
+    """job -> the chat its results stand in."""
+    return {str(e["id"]): job_form.home(e) for e in timers.rows(app.base) if e["do"] == "work"}
+
+
 def of_chat(app, req):
     """The jobs that belong to this chat, for the button over the message box (static/js/job_run.js): its own job, one set up in it, or one of the same project."""
     chat = str((req.get("query") or {}).get("chat") or "")
@@ -59,7 +65,7 @@ def of_chat(app, req):
     appdb.open_db(app.base)
     found = projects.get(projects.OfChat(app.base, chat, None).id)
     root = Path(found["root_path"]) if found and found.get("root_path") else None
-    own = [e for e in jobs if f"job-{e['id']}" == chat]
+    own = [e for e in jobs if job_form.home(e) == chat or f"job-{e['id']}" == chat]
     mine = own or [e for e in jobs if e.get("chat") == chat or root and e.get("folder") and Path(e["folder"]) == root]
     return {"jobs": [{"id": e["id"], "name": job_form.name(e), "says": timers.says(e), "next": e["next"], "on": e.get("on", True)} for e in mine[:6]]}
 
@@ -97,7 +103,7 @@ def results(app, req):
     """What the jobs found (core/job_results.py). job: only of one; found=1: only where something was found; count=1: how many are new."""
     q = req.get("query") or {}
     if q.get("count"):
-        return {"fresh": job_results.fresh(app.base), "jobs": job_results.waiting(app.base)}
+        return {"fresh": job_results.fresh(app.base), "jobs": job_results.waiting(app.base), "homes": _homes(app)}
     job = int(q["job"]) if str(q.get("job") or "").isdigit() else None
     rows = job_results.listing(app.base, job, q.get("found") == "1")
     every = job_results.listing(app.base)
@@ -113,7 +119,7 @@ def results_post(app, req):
         job_results.seen(app.base, {x for x in b["seen"] if isinstance(x, int)})
     elif isinstance(b.get("forget"), list):
         job_results.forget(app.base, [int(x) for x in b["forget"]])
-    return {"fresh": job_results.fresh(app.base), "jobs": job_results.waiting(app.base)}
+    return {"fresh": job_results.fresh(app.base), "jobs": job_results.waiting(app.base), "homes": _homes(app)}
 
 
 def news(app, req):

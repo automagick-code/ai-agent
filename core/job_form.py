@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 PHONE = {"never": "Never", "found": "Only when it found something", "always": "Every time"}
-SHOWS = {"own": "A chat of its own", "made": "The chat it was made in", "none": "No chat, only the page Results"}
+SHOWS = {"made": "In the chat that made it", "own": "A chat of its own", "none": "No chat, only the page Results"}
 CLOCK = re.compile(r"\b([01]?\d|2[0-3]):[0-5]\d\b")
 FIELDS, NEXT = 12, 5                                  # fields of one job; so many jobs one after the other at most
 
@@ -47,7 +47,9 @@ def extras(args: dict) -> dict:
             out["longest"] = max(0, min(1440, int(args["longest"])))
         except (TypeError, ValueError):
             raise ValueError("The longest time of a run is a whole number of minutes.") from None
-    if args.get("shows") in SHOWS:
+    if re.fullmatch(r"[\w-]{1,60}", str(args.get("in_chat") or "")):      # one he chose on the page
+        out.update(shows="made", chat=str(args["in_chat"]))
+    elif args.get("shows") in SHOWS:
         out["shows"] = args["shows"]
     if args.get("next_job") not in (None, ""):
         out["next_job"], out["next_when"] = int(args["next_job"]), "found" if args.get("next_when") == "found" else "always"
@@ -60,15 +62,17 @@ def longest(e: dict) -> int:
 
 
 def shows(e: dict) -> str:
-    """Where its results are seen: own, made or none."""
-    return e["shows"] if e.get("shows") in SHOWS else "own"
+    """Where its results are seen: made (the chat that made it, or one he chose), own or none. Not said: in the chat that made it, when there is one (his word 01-01 07:30)."""
+    there = e.get("chat") not in (None, "", "timers")
+    way = e["shows"] if e.get("shows") in SHOWS else "made"
+    return "own" if way == "made" and not there else way
 
 
 def home(e: dict) -> str:
     """The chat its results go into. "" = none. A chat of its own is made by the page (chat.js)."""
     if e["do"] != "work":                             # a reminder, a watch
         return e.get("chat") or "timers"
-    return {"own": f"job-{e['id']}", "made": e.get("chat") or "timers", "none": ""}[shows(e)]
+    return {"own": f"job-{e['id']}", "made": e.get("chat") or "", "none": ""}[shows(e)]
 
 
 def phone(e: dict) -> str:
