@@ -18,6 +18,7 @@ import { answered, on as talks } from "./talk.js";
 import { leaves } from "./chat_delete.js";
 import * as waiting from "./waiting.js";
 import * as working from "./working.js";
+import * as jobLive from "./job_live.js";
 import * as jobRun from "./job_run.js";
 import * as results from "./results.js";
 import * as hidden from "./hidden_chats.js";
@@ -29,6 +30,7 @@ let chats = [];
 let activeId = null;
 const runs = new Map();       // chat id -> its reply that is being written: { reply, view, steer, abort, doing, since }. The model takes one after the other (core/turns.py)
 const run = () => runs.get(activeId);
+const atWork = () => run() || jobLive.going(activeId);      // an answer, or a timed job of this chat
 const filled = () => Boolean($("input").value.trim() || pictures.waits() || pictures.waiting().length);      // is there something to send?
 let ready = false;
 let nav = null;
@@ -77,14 +79,14 @@ export async function init(showView) {
   hidden.start(async (id) => { await openChat({ chat: id, old: true }); hidden.look(); });
   $("messages").tabIndex = 0;          // so the arrow keys work in it
   // while the model works: text in the box is sent to it; an empty box makes the button Stop
-  $("composer").onsubmit = async (e) => { e.preventDefault(); const wait = dictated.before(); if (wait && !(await wait)) return; if (pictures.waits()) await pictures.done(); const r = run(); if (!r) send(); else if (filled()) r.steer(); else r.abort.abort(); };
+  $("composer").onsubmit = async (e) => { e.preventDefault(); const wait = dictated.before(); if (wait && !(await wait)) return; if (pictures.waits()) await pictures.done(); const r = run(), job = !r && jobLive.going(activeId); if (job) { if (filled()) toJob(job); else jobLive.stop(job); } else if (!r) send(); else if (filled()) r.steer(); else r.abort.abort(); };
   $("input").addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!run() || filled()) $("composer").requestSubmit(); }
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!atWork() || filled()) $("composer").requestSubmit(); }
   });
   pictures.init({ now: active, chat: () => { if (!active()) newChat(); return active(); }, changed: () => { saveChats(); paintControls(currentServerState); } });
   inputShown.observe($("input"));
   $("input").addEventListener("input", () => {
-    if (run()) paintControls(currentServerState);
+    if (atWork()) paintControls(currentServerState);
     fitInput();
   });
   $("portChip").addEventListener("click", async () => {
@@ -99,7 +101,8 @@ export async function init(showView) {
   }
   activeId = chats[0]?.id || null;
   initPicker(showView);
-  working.start({ has: (id) => Boolean(id) && chats.some((c) => c.id === id), paint: renderList, came: (r) => { if (!chats.some((c) => c.id === r.home)) jobChat(r.job, r.name); }, looked: () => { jobRun.live($("messages"), activeId); jobRun.runBar($("runBar"), activeId); } });
+  working.start({ has: (id) => Boolean(id) && chats.some((c) => c.id === id), paint: renderList, came: (r) => { if (!chats.some((c) => c.id === r.home)) jobChat(r.job, r.name); }, looked: () => { jobLive.live($("messages"), activeId); jobRun.runBar($("runBar"), activeId); paintControls(currentServerState); if (!run()) showDoing(); } });
+  jobLive.start({ grew: () => stick.added(), ended: () => setTimeout(news, 400), has: (id) => Boolean(active()?.messages.some((m) => m.run?.run === id)), reads: () => !stick.on });
   jobRun.start(() => { moveRuns(); renderList(); if (active()?.messages.some((m) => m.run)) renderMessages(true); });
   addEventListener("job-chat", async (e) => {
     const at = jobRun.homeOf(e.detail.job);
@@ -229,7 +232,7 @@ export async function news() {
   if (got.some((n) => n.run)) dispatchEvent(new Event("job-results"));
   await saveChats();
   renderList();
-  renderMessages();
+  renderMessages(!stick.on);
   for (const [c, text] of goes) send(c, text);      // what a step waited for is there (core/waits.py)
 }
 
@@ -248,7 +251,7 @@ export function start(text) {
 }
 
 function paintControls(s) {
-  const busy = Boolean(run());
+  const busy = Boolean(atWork());
   if (busy && !filled()) {
     $("sendBtn").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 5h14v14H5z"/></svg>';
   } else {
@@ -415,13 +418,13 @@ function renderMessages(stay = false) {
   if (!c || !c.messages.length) {
     box.replaceChildren(c?.job ? h("div", { class: "muted small" }, "No result yet. Each run of this job leaves one here. A run starts with an empty memory, so what stands here does not fill it.") : h("div", { class: "empty-chat" }, h("div", { class: "big" }, "How can I help?"),
       h("div", { class: "empty-line" }, standing()), project.jobs()));
-    jobRun.live(box, activeId);
+    jobLive.live(box, activeId);
     return;
   }
   // the reply that is being written keeps its element, also when you look at another chat in between
-  const at = box.scrollTop, newest = c.messages.findLast((m) => m.run);
-  box.replaceChildren(...c.messages.map((m) => (m === run()?.reply ? run().view.el : m.run ? jobRun.card(m, m === newest) : message(m, extra).el)));
-  jobRun.live(box, activeId);
+  const at = box.scrollTop;
+  box.replaceChildren(...c.messages.map((m) => (m === run()?.reply ? run().view.el : m.run ? jobRun.card(m) : message(m, extra).el)));
+  jobLive.live(box, activeId);
   if (stay) box.scrollTop = at; else stick.jump();
 }
 
@@ -430,7 +433,7 @@ let ticker = null, ended = "";
 function showDoing() {
   const r = run(), line = $("liveStatus");
   line.classList.toggle("busy", Boolean(r));
-  if (!r) { clearInterval(ticker); ticker = null; line.textContent = ended; ended = ""; return; }
+  if (!r) { const job = jobLive.going(activeId); clearInterval(ticker); ticker = null; line.classList.toggle("busy", Boolean(job)); line.textContent = job ? jobLive.doing(job) : ended; if (!job) ended = ""; return; }
   const s = Math.round((Date.now() - r.since) / 1000);
   line.textContent = r.doing + (s >= 2 ? ` · ${s}s` : "");
   ticker ||= setInterval(showDoing, 1000);
@@ -445,6 +448,21 @@ function say(text) {
   if (run() || !ready || !active()) return;
   send(active(), text);
 }
+
+/** What stands in the box goes to an answer, or a job, that is at work. null = it did not take it. */
+async function note(c, to) {
+  const text = $("input").value.trim(), pics = [...pictures.waiting()], more = { ...dictated.with_(text), ...(pics.length ? { pics } : {}) };
+  let sent = false;
+  try { sent = (await api("/api/chat/note", { chat: to, text: pictures.withMarks(text, pics) + (more.note || "") })).ok; } catch { /* handled below */ }
+  if (!sent) { $("chatHint").textContent = "Could not send that now (it needs a tool switched on). It is still in the box."; return null; }
+  pictures.take(c, pics);
+  dictated.clear();
+  $("input").value = "";
+  fitInput();
+  return { text, more };
+}
+/** To the timed job that runs in this chat: it reads it at its next step. His words come back as a part of the run. */
+async function toJob(job) { if (await note(active(), job.chat)) { stick.jump(); paintControls(currentServerState); } }
 
 /** given: text for that chat instead of what stands in the box. */
 async function send(chat = null, given = "") {
@@ -492,16 +510,9 @@ async function send(chat = null, given = "") {
     saveChats();
   };
   r.steer = async () => {
-    const text = $("input").value.trim();
-    const pics = [...pictures.waiting()], more = { ...dictated.with_(text), ...(pics.length ? { pics } : {}) };
-    let sent = false;
-    try { sent = (await api("/api/chat/note", { chat: c.id, text: pictures.withMarks(text, pics) + (more.note || "") })).ok; } catch { /* handled below */ }
-    if (!sent) { $("chatHint").textContent = "Could not send that now (it needs a tool switched on). It is still in the box."; return; }
-    pictures.take(c, pics);
-    r.said(text, more);
-    dictated.clear();
-    $("input").value = "";
-    fitInput();
+    const got = await note(c, c.id);
+    if (!got) return;
+    r.said(got.text, got.more);
     if (active() === c) stick.jump();
     paintControls(currentServerState);
     saveChats();

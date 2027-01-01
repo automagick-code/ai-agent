@@ -40,6 +40,17 @@ def load(base: Path, chat_id: str, browser: list) -> tuple[str, list] | None:
     return str(data.get("system", "")), history
 
 
+def since(saved: list, browser: list) -> list[dict]:
+    """What came into the chat after his last message without the model of this chat: results of timed jobs. They were missing before 0.61."""
+    out = []
+    for m in reversed(browser[:-1]):
+        if m.get("role") == "user":
+            break
+        if str(m.get("content", "")).startswith("[Result of ") and not any(m["content"] == s.get("content") for s in saved):
+            out.insert(0, {"role": "assistant", "content": m["content"]})
+    return out
+
+
 def _matches(saved: list, earlier: list) -> bool:
     """Same chat: the newest saved message is the browser's newest one before this, and every saved
     message is in the browser's chat in the same order (after a cut some early ones are gone)."""

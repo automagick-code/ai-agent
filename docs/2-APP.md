@@ -392,3 +392,10 @@ Gone as settings, always on: logins.save, logins.fill. The page Permissions stan
 
 ## The answer stands in the chat (0.60.0, his word 01-01 14:18)
 `core/roles.py ANSWER` and the research steps (`stack_kinds.py`) say it to the model: what he asked for stands in the chat, a file only when he wants one or it is too long. When an answer is only "I made a file", the page shows the file itself (`file_links.answerInFile`). Files and addresses are links in answers, tool steps and results (`static/js/file_links.js`, `web/api_files.py`: opens with its program; what can run only shows its folder).
+
+## A running job is a normal chat (0.61.0, his word 01-01 15:22)
+Until now a run was a fold with its own little page, what he wrote became an answer of its own and waited until the job was over. Now `static/js/job_live.js`: the run stands open at the end of its chat (`live`, looks every 0.7 seconds at `/api/jobrun`), its parts are drawn by `reply.js`, the chat follows its end. It still works in a hidden chat of its own with an empty memory (`api_timers._work`).
+- His words: `chat.js toJob` sends them to the chat of the run (`/api/chat/note`), `job_runs.event("said")` keeps them in their place. The send button stops the job when the box is empty.
+- Questions: `/api/jobrun?here=1` says that he is there (window in front, mouse or keys in the last three minutes): `job_runs.there`. Then the question stays open and its time does not count as time of the run; otherwise no at once, as before. The security bot says yes to nothing there.
+- The end: `job_run.js made`: a line, the steps folded, the result and the files always in sight. Was he reading further up, the steps stay open.
+- FAULT found on the way: the model of the chat never saw a result that came after its last answer, because the saved history took its place. `transcript.since` puts it in. What a run did, step by step: `search_chats` with `run`.

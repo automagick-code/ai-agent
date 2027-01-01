@@ -8,14 +8,14 @@ import threading
 import time
 from pathlib import Path
 
-from . import chatstore, home
+from . import chatstore, home, job_runs
 
 _lock = threading.Lock()
 SNIP, HITS = 420, 12
 WORD = re.compile(r"[^\W_]+")
 SMALL = set("the a an and or of to in is it i you my me we that this for on with was be do so just have like at as but not what how can".split())
 SPEC = {"type": "function", "function": {"name": "search_chats", "description": "Finds the exact old words of the user or yourself again, by plain words: in this chat, also what is not in your window any more, or in all his chats. Use it when he speaks of something said earlier that you do not see. day (today, yesterday or 2027-01-31) in place of words: what was done on that day: jobs, chats, files, what went wrong, what waits for him.",
-        "parameters": {"type": "object", "required": [], "properties": {"day": {"type": "string"}, "words": {"type": "string", "description": "a few words that stood there"}, "all_chats": {"type": "boolean", "description": "true = not only this chat"}}}}}
+        "parameters": {"type": "object", "required": [], "properties": {"day": {"type": "string"}, "words": {"type": "string", "description": "a few words that stood there"}, "run": {"type": "string", "description": "the name of a run of a timed job: what it did, step by step"}, "all_chats": {"type": "boolean", "description": "true = not only this chat"}}}}}
 
 
 def _folder(base) -> Path:
@@ -144,6 +144,8 @@ def _day(access, which: str) -> str:
 
 
 def tool(access, args: dict) -> str:
+    if str(args.get("run") or "").strip():
+        return job_runs.in_words(access.base, str(args["run"]).strip())
     if str(args.get("day") or "").strip():
         return _day(access, str(args["day"]).strip())
     if not str(args.get("words") or "").strip():

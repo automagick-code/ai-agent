@@ -331,8 +331,10 @@ dialog.mem-dialog::backdrop, dialog.seen::backdrop { background: #0008; }
 /* the chat of a timed job (job_run.js) */
 .job-chats { flex: none; overflow: visible; } .job-chats:empty { display: none; }
 .got-card { border: 1px solid var(--line-hi); border-radius: 14px; padding: 8px 14px; margin: 8px 0; display: grid; gap: 6px; }
-.run-card { border: 1px solid var(--line-hi); border-radius: 14px; background: var(--panel); padding: 10px 14px; } .run-card > summary { cursor: pointer; } .run-in { display: grid; gap: 10px; padding-top: 8px; } .run-in > p { margin: 0; }
-.run-live { border-color: var(--accent); } .run-steps > div { margin-top: 8px; max-height: 60vh; overflow: auto; } .run-file { gap: 8px; align-items: center; flex-wrap: wrap; } .run-files { display: grid; gap: 6px; } .run-file .grow { min-width: 12em; overflow-wrap: anywhere; }
+.run-mark { border-top: 1px solid var(--line-hi); padding: 10px 0 6px; } .run-now > .run-mark { border-color: var(--accent); }
+.run-in { display: grid; gap: 10px; padding-top: 8px; } .run-in > p { margin: 0; } .run-talk > .msg { margin: 10px 0; }
+.run-steps > summary { cursor: pointer; position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 6px 0; } .run-steps[open] { border-left: 2px solid var(--line-hi); padding-left: 12px; }
+.run-file { gap: 8px; align-items: center; flex-wrap: wrap; } .run-files { display: grid; gap: 6px; } .run-file .grow { min-width: 12em; overflow-wrap: anywhere; }
 .run-table { overflow: auto; max-height: 50vh; border: 1px solid var(--line); border-radius: 10px; margin: 6px 0; } .run-table table { border-collapse: collapse; } .run-table :is(td, th) { border-bottom: 1px solid var(--line); padding: 4px 10px; text-align: left; white-space: nowrap; max-width: 28em; overflow: hidden; text-overflow: ellipsis; }
 
 .brand-v { color: var(--muted); font-weight: 400; font-size: .72em; letter-spacing: 0; }

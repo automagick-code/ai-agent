@@ -34,7 +34,7 @@ def begin(run: str) -> None:
 def event(run: str, ev: dict) -> None:
     """Words that grow are put together for a second, so that it stays a short list."""
     kind = ev.get("type")
-    if kind not in ("content", "reasoning", "tool", "checked", "cut", "error", "changed", "got"):
+    if kind not in ("content", "reasoning", "tool", "checked", "cut", "error", "changed", "got", "said"):
         return
     with _lock:
         r = _live.get(run)
@@ -53,7 +53,7 @@ def event(run: str, ev: dict) -> None:
         if kind == "changed":
             r["changed"] += [str(f) for f in ev.get("files") or []]
             return
-        keep = {k: v for k, v in ev.items() if k in ("type", "name", "detail", "ok", "result", "say", "message", "state", "before", "after", "seconds", "notes", "files")}
+        keep = {k: v for k, v in ev.items() if k in ("type", "name", "detail", "ok", "result", "say", "message", "state", "before", "after", "seconds", "notes", "files", "text")}
         for k in ("result", "notes", "detail"):
             if isinstance(keep.get(k), str) and len(keep[k]) > TEXT:
                 keep[k] = keep[k][:TEXT] + "\n(shortened here)"
@@ -90,17 +90,54 @@ def ended(run: str) -> dict:
     return _last.pop(run, {})
 
 
+def asks(run: str, ev: dict | None) -> None:
+    """A question that waits for him in this run; None: it is over."""
+    with _lock:
+        if run in _live:
+            _live[run]["ask"] = ev
+
+
+def sees(run: str) -> None:
+    """He has this run in front of him, and has touched mouse or keys a moment ago (static/js/job_live.js)."""
+    with _lock:
+        if run in _live:
+            _live[run]["seen"] = time.time()
+
+
+def there(run: str) -> bool:
+    """Is he there, so that a question can be asked? (his word 01-01 15:22: it should be like a normal chat)"""
+    with _lock:
+        return time.time() - (_live.get(run) or {}).get("seen", 0) < 15
+
+
 def look(base, run: str, after: int = 0) -> dict:
-    """{events from after on, n, over}: also while it runs."""
+    """{events from after on, n, over, ask}: also while it runs, then with the words that are being written."""
     with _lock:
         r = _live.get(run)
         if r is not None:
-            return {"events": r["events"][after:], "n": len(r["events"]), "over": False}
+            if r["grows"]:
+                r["events"].append({"type": r["grows"]["type"], "text": r["grows"]["text"]})
+                r["grows"] = None
+            return {"events": r["events"][after:], "n": len(r["events"]), "over": False, "ask": r.get("ask")}
     try:
         rows = json.loads(_file(base, run).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {"events": [], "n": 0, "over": True, "gone": True}
     return {"events": rows[after:], "n": len(rows), "over": True}
+
+
+def in_words(base, run: str, most: int = 12000) -> str:
+    """What happened in a run, for the model of the chat (search_chats with run)."""
+    got, out = look(base, run), []
+    if got.get("gone"):
+        return "The steps of that run are not there any more (they are kept for 30 days)."
+    for e in got["events"]:
+        if e["type"] == "tool":
+            out.append(f"STEP {e.get('name')} {e.get('detail') or ''} -> {'ok' if e.get('ok') else 'FAILED'}: {' '.join(str(e.get('result') or '').split())[:400]}")
+        elif e["type"] in ("content", "reasoning", "said"):
+            out.append({"content": "WROTE: ", "reasoning": "THOUGHT: ", "said": "THE USER SAID: "}[e["type"]] + " ".join(str(e.get("text") or "").split())[:600])
+    text = "\n".join(out)
+    return text if len(text) <= most else text[:most // 3] + "\n(a part in the middle is left out)\n" + text[-most * 2 // 3:]
 
 
 def files(folders, since: float, also=()) -> list[dict]:

@@ -570,6 +570,7 @@ The page.
 - `static/js/hub_detail.js` Model Hub right side:
 - `static/js/hub_list.js` Model Hub left column:
 - `static/js/hub_view.js` Model Hub:
+- `static/js/job_live.js` A RUN OF A TIMED JOB IS A NORMAL CHAT (his word 01-01 15:22):
 - `static/js/job_run.js` THE CHAT OF A TIMED JOB (his word 12-31 21:03):
 - `static/js/jobs_list.js` The list on the page "Timed jobs" (core/timers.py, core/job_form.py):
 - `static/js/keys.js` Page Security, "Connections":

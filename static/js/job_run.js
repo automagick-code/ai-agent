@@ -1,8 +1,8 @@
-// THE CHAT OF A TIMED JOB (his word 12-31 21:03): every run is one card: what it found, the files it left, and all its steps folded, to be ticked off. While it runs, a card at the end of the chat says what it does and lets him look in.
+// THE CHAT OF A TIMED JOB (his word 12-31 21:03): what each run found stays in the chat, its steps folded above it, to be ticked off. While it runs: job_live.js.
 // A run begins with an empty context; what stands here is only for him (core/job_runs.py).
 import { api, h } from "./api.js";
-import { does, rows as at_work, since } from "./working.js";
-import { message, take } from "./reply.js";
+import { rows as at_work } from "./working.js";
+import { lookedAt, mark, steps } from "./job_live.js";
 import { render } from "./md.js";
 
 const button = (text, onclick, more = "") => h("button", { type: "button", class: "btn small " + more, onclick }, text);
@@ -43,50 +43,31 @@ export function files(r) {
 const table = (d) => h("div", { class: "run-table" }, d.rows.length ? h("table", { class: "small" }, h("tbody", {}, d.rows.map((r, n) => h("tr", {}, r.map((c) => h(n ? "td" : "th", {}, c)))))) : h("div", { class: "muted small" }, "The table is empty."),
   d.more ? h("div", { class: "muted small" }, `And ${d.more} more rows. "Open" shows all of them.`) : "");
 
-/** What it did, fetched when it is unfolded; while it runs, more comes along. */
-function steps(run, title, going = () => false) {
-  const box = h("div", {});
-  let m = null, view = null, n = 0, busy = false;
-  const more = async () => {
-    if (busy || !el.open) return;
-    busy = true;
-    try {
-      const d = await api(`/api/jobrun?run=${encodeURIComponent(run)}&after=${n}`);
-      if (!m) { m = { role: "assistant", content: "", parts: [], time: Date.now() }; view = message(m, {}); box.replaceChildren(view.el); }
-      if (d.gone) return box.replaceChildren(h("div", { class: "muted small" }, "The steps are kept for 30 days. These are gone."));
-      for (const ev of d.events) { if (ev.type === "error") m.error = ev.message; const p = take(m, ev); if (p && ev.at) p.time = ev.at * 1000; else if (p) p.time = 0; }
-      n = d.n;
-      if (!going()) m.done = m.done || Date.now();
-      view.update();
-    } catch (e) { box.replaceChildren(h("div", { class: "small warn-text" }, e.message)); } finally { busy = false; }
-  };
-  const el = h("details", { class: "small run-steps", ontoggle: more }, h("summary", {}, title), box);
-  return { el, more };
-}
-
-/** One run that is over, as a message of the chat. Those he has ticked off are one line, a click opens it. */
+/** One run that is over: a line where it began, its steps folded, and below them, always in sight, what it found and its files (his word 01-01 15:22). */
 const drawn = new Map();                               // the cards on the page: drawn again only when something changed, so that what he unfolded stays open
-export function card(m, newest = false) {
-  const now = fresh(m.run), key = `${now} ${newest}`, had = drawn.get(m.run.id);
-  if (had?.key === key) return had.el;
+export function card(m) {
+  const now = fresh(m.run), had = drawn.get(m.run.id);
+  if (had?.now === now) return had.el;
   if (drawn.size > 200) drawn.clear();
-  const el = made(m, newest, now);
-  drawn.set(m.run.id, { key, el });
+  const el = made(m, now);
+  drawn.set(m.run.id, { now, el });
   return el;
 }
 
-function made(m, newest, now) {
+const LONG = 12000;                                    // letters of a result that stand there at once
+function made(m, now) {
   const r = m.run, took = r.began ? Math.max(1, Math.round((r.at - r.began) / 60)) : 0;
-  const says = r.bad ? "did not work" : r.found === false ? "found nothing" : r.found ? "found something" : "done";
-  const inside = [h("p", { class: r.bad ? "warn-text" : "" }, r.short), items(r), files(r),
-    r.text && r.text !== r.short ? h("details", { class: "small" }, h("summary", {}, "All it wrote"), h("div", { class: "text md" }, ...render(r.text, { chat: true }))) : "",
-    r.run ? steps(r.run, "What it did, step by step").el : "",
-    now ? h("div", { class: "row" }, button("OK, seen", () => tick([r.id]), "primary")) : ""];
-  return h("div", { class: "msg assistant" }, h("details", { class: "run-card", open: now || newest }, h("summary", {}, h("b", {}, when(r.began || r.at)), h("span", { class: "muted small" }, ` ${says}${took ? `, ${took} min` : ""}`), now ? h("span", { class: "job-new" }, "new") : ""), h("div", { class: "run-in" }, inside)));
+  const says = r.bad ? "did not work" : r.found === false ? "found nothing" : r.found ? "found something" : "done", text = r.text && r.text !== r.short ? r.text : "";
+  const all = () => h("div", { class: "text md" }, ...render(text, { chat: true }));
+  return h("div", { class: "msg assistant run-done" },
+    mark(r.name || "Timed job", `${when(r.began || r.at)}, ${says}${took ? `, ${took} min` : ""}`, now ? h("span", { class: "job-new" }, "new") : ""),
+    r.run ? steps(r.run, lookedAt(r.run)) : "",
+    h("div", { class: "run-in" }, h("p", { class: r.bad ? "warn-text" : "" }, h("b", {}, r.short)), text.length > LONG ? h("details", {}, h("summary", {}, "The whole result, it is long"), all()) : text ? all() : "", items(r), files(r),
+      now ? h("div", { class: "row" }, button("OK, seen", () => tick([r.id]), "primary")) : ""));
 }
 
 /** What the model of this chat is told of the runs when he writes here: the newest whole, the others in a line. */
-export const forModel = (m, newest) => (newest ? `[Result of the timed job, run of ${when(m.run.at)}]\n${m.content}${m.run.files?.length ? `\nFiles it made or changed: ${m.run.files.map((f) => f.path).join(", ")}` : ""}` : `[Result of the run of ${when(m.run.at)}] ${m.run.short}`);
+export const forModel = (m, newest) => (newest ? `[Result of the timed job, run of ${when(m.run.at)}]\n${m.content}${m.run.run ? `\n(What it did, step by step: search_chats with run "${m.run.run}")` : ""}${m.run.files?.length ? `\nFiles it made or changed: ${m.run.files.map((f) => f.path).join(", ")}` : ""}` : `[Result of the run of ${when(m.run.at)}] ${m.run.short}`);
 
 /** Over the message box: "Run it now" for the jobs that belong to this chat (his word 12-31 22:28). */
 let bar = { chat: null, jobs: [], at: 0, pressed: new Map() };
@@ -107,19 +88,4 @@ function drawBar(box) {
   box.replaceChildren(...bar.jobs.map((j) => { const id = String(j.id), busy = going.has(id), soon = bar.pressed.has(id);
     return h("button", { type: "button", class: "btn small", disabled: busy || soon, title: `${j.says}${j.on ? "" : ", switched off"}. Runs it once now, its times stay as they are.`, onclick: async () => { bar.pressed.set(id, Date.now()); drawBar(box); try { await api("/api/timers", { now: j.id }); } catch { bar.pressed.delete(id); } } },
       busy ? `${j.name} is running` : soon ? `${j.name} starts in a few seconds` : `\u25B6 Run ${j.name}`); }));
-}
-
-let now = null;                                        // the card of the run that is going on: { chat, el, say, more }
-/** At the end of the chat that is shown: what its job does right now. Called again and again. */
-export function live(box, chat) {
-  const r = at_work().find((x) => x.home && x.home === chat);
-  if (!r) { now?.el.remove(); now = null; return; }
-  if (now?.chat !== r.chat) {
-    now?.el.remove();
-    const say = h("span", { class: "grow" }), runs = r.state !== "wait", inner = runs ? steps(r.chat, "Look inside", () => true) : null;
-    now = { chat: r.chat, say, more: inner?.more, el: h("div", { class: "msg assistant" }, h("div", { class: "run-card run-live" }, h("div", { class: "row" }, say, button("Stop", () => api("/api/working", { stop: r.chat }).catch(() => {}))), inner?.el || "")) };
-  }
-  now.say.replaceChildren(h("b", { class: r.state === "works" ? "shine" : "" }, r.state === "works" ? "Running now" : "Waiting"), h("span", { class: "muted small" }, ` ${r.state === "works" ? r.doing || "working" : does(r)}, ${since(r.since)}`));
-  if (box.lastElementChild !== now.el) box.append(now.el);
-  now.more?.();
 }

@@ -139,17 +139,23 @@ def _work(app):
         text, held = "", []
         job_runs.begin(chat)
         e, began = timers.of(app.base, chat), time.monotonic()
-        most, runs = 60 * job_form.longest(e) if e else 0, None
+        most, runs, asked = 60 * job_form.longest(e) if e else 0, None, 0
         guard.away(chat)                              # nobody is there: the security bot says yes to nothing
         try:
             runs = api_agent.run(app, port, [*before, {"role": "user", "content": message + may_say.timed(permissions.Access(app, chat))}], None, chat)
             for ev in runs:
                 job_runs.event(chat, ev)
-                if most and time.monotonic() - began > most:
+                if most and not asked and time.monotonic() - began > most:
                     raise ValueError(f"It was stopped after {most // 60} minutes. That is the longest time of a run; you can change it at the job.")
                 if ev.get("type") == "got":
                     timers.toast(*downloads.in_words(ev))
-                if ev.get("type") == "approve":           # nobody is there: no yes, no deed
+                if asked and ev.get("type") != "ping":    # he has answered, or the time was over: that time does not count
+                    job_runs.asks(chat, None)
+                    began, asked = began + time.monotonic() - asked, 0
+                if ev.get("type") == "approve" and job_runs.there(chat):
+                    job_runs.asks(chat, ev)
+                    asked = time.monotonic()
+                elif ev.get("type") == "approve":         # nobody is there: no yes, no deed
                     held.append(str(ev.get("summary") or ev.get("title") or "something")[:200])
                     approvals.answer(str(ev.get("id")), False, alone=True)
                 elif ev.get("type") == "tool":

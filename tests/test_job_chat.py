@@ -7,8 +7,8 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest import mock
 
-from core import appdb, chatstore, job_form, job_results, job_runs, projects, reqlog, sheet_look, timers, timers_owed, undo
-from web import api, api_jobruns, api_timers  # noqa: F401 (api first)
+from core import appdb, chatstore, job_form, job_results, job_runs, projects, reqlog, sheet_look, steer, timers, timers_owed, transcript, undo
+from web import api, api_control, api_jobruns, api_timers  # noqa: F401 (api first)
 
 SHEET = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="inlineStr"><is><t>Price</t></is></c></row><row r="2"><c r="A2" t="s"><v>1</v></c><c r="C2"><v>120</v></c></row><row r="3"><c r="A3"><f>SUM(C2)</f></c></row></sheetData></worksheet>'
 
@@ -56,6 +56,41 @@ class Runs(unittest.TestCase):
         self.assertEqual(kept["events"][0]["text"], "I look.")
         self.assertLess(len(kept["events"][1]["result"]), 6100)
         self.assertEqual(undo.news(self.base, "c1"), "")
+
+    def test_it_is_like_a_normal_chat_while_it_runs(self):
+        """01-01 15:22: his words reach it at once, and it may ask him when he is there."""
+        got = {}
+
+        def run(app, port, messages, most, chat):
+            yield {"type": "content", "text": "I begin."}
+            got["first"] = job_runs.look(self.base, chat)["events"]
+            box = steer.open_for(chat)
+            self.assertTrue(api_control.note(self.app, {"body": {"chat": chat, "text": "only new ones"}})["ok"])
+            got["note"] = box.take()[0]["content"]
+            steer.close(chat, box)
+            for here in (False, True):
+                if here:
+                    api_jobruns.get(self.app, {"query": {"run": chat, "here": "1"}})
+                with mock.patch.object(api_timers.approvals, "answer") as no:
+                    yield {"type": "approve", "id": "q1", "summary": "install"}
+                got[here] = (no.called, (job_runs.look(self.base, chat)["ask"] or {}).get("id"))
+                yield {"type": "tool", "name": "run_command", "detail": "x", "ok": True, "result": "done"}
+            got["over"] = job_runs.look(self.base, chat)["ask"]
+            got["chat"] = chat
+            yield {"type": "content", "text": "Here it is."}
+        with mock.patch("web.api_agent.run", run):
+            timers.ring(self.base, timers.rows(self.base)[0], api_timers._work(self.app))
+        self.assertEqual(got["first"][0]["text"], "I begin.")      # also what is still being written
+        self.assertIn("only new ones", got["note"])
+        self.assertEqual((got[False], got[True], got["over"]), ((True, None), (False, "q1"), None))
+        self.assertEqual([e["type"] for e in job_runs.look(self.base, got["chat"])["events"]], ["content", "said", "tool", "tool", "content"])
+        self.assertIn("THE USER SAID: only new ones", job_runs.in_words(self.base, got["chat"]))
+
+    def test_the_chat_knows_the_newest_result(self):
+        said = [{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}]
+        new = {"role": "assistant", "content": "[Result of the run of today] three"}
+        self.assertEqual(transcript.since(said, [*said, new, {"role": "user", "content": "which?"}]), [new])
+        self.assertEqual(transcript.since([*said, new], [*said, new, {"role": "user", "content": "which?"}]), [])
 
     def test_a_run_that_hangs_is_stopped(self):
         closed = []

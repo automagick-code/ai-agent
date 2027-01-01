@@ -11,7 +11,10 @@ PROGRAM = (*sheet_look.OPENS, ".ods", ".docx", ".odt", ".pdf", ".md", ".txt", ".
 
 
 def get(app, req):
+    """here=1: he has it in front of him, so the run may ask him something."""
     q = req.get("query") or {}
+    if q.get("here") == "1":
+        job_runs.sees(str(q.get("run") or ""))
     return job_runs.look(app.base, str(q.get("run") or ""), int(q["after"]) if str(q.get("after") or "").isdigit() else 0)
 
 

@@ -120,7 +120,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
     saved = transcript.load(app.base, chat_id, messages) if chat_id and messages and messages[-1].get("role") == "user" else None
     if saved:                                         # the whole history of earlier replies, tool steps too
         undone = undo.news(app.base, chat_id)
-        messages = saved[1] + ([{"role": "user", "content": undone}] if undone else []) + messages[-1:]
+        messages = saved[1] + transcript.since(saved[1], messages) + ([{"role": "user", "content": undone}] if undone else []) + messages[-1:]
         desk.number = sum(m.get("role") == "tool" for m in messages)
         first = transcript.tools(app.base, chat_id)
         shape = lambda rows: {x["function"]["name"]: x["function"]["parameters"] if mcp.looks_mcp(x["function"]["name"]) else None for x in rows}

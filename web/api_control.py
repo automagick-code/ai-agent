@@ -5,7 +5,7 @@ import json
 import logging
 import threading
 
-from core import guard, other_backend, pictures, steer, turns, which_copy
+from core import guard, job_runs, other_backend, pictures, steer, turns, which_copy
 from . import api, api_working
 
 log = logging.getLogger("web")
@@ -17,6 +17,7 @@ def note(app, req):
     chat = str(req["body"].get("chat", ""))[:40]
     if ok := bool(text) and steer.add(chat, text):
         guard.adds(chat, text.split("\n__NOTE__")[0])
+        job_runs.event(chat, {"type": "said", "text": pictures.words(text.split("\n__NOTE__")[0]).strip() or "(a picture)"})      # written into a timed job that runs
     return {"ok": ok}
 
 

@@ -1,7 +1,7 @@
 <!--
 page: The chat
 opens: chat
-files: static/js/chat.js, static/js/askbox.js, static/js/chat_names.js, static/js/live_open.js, static/js/pictures.js, static/js/file_links.js, web/api_files.py, core/chat_name.py, core/steer.py, core/turns.py, core/context_budget.py, core/old_chats.py, core/approvals.py
+files: static/js/chat.js, static/js/askbox.js, static/js/chat_names.js, static/js/live_open.js, static/js/pictures.js, static/js/file_links.js, static/js/job_live.js, static/js/job_run.js, web/api_files.py, core/chat_name.py, core/steer.py, core/turns.py, core/context_budget.py, core/old_chats.py, core/approvals.py
 -->
 # The chat
 
@@ -34,6 +34,16 @@ What you asked for stands in the chat itself. A file comes only when you ask for
 - **Files and websites are links,** also in the steps. Click a file to open it. For one that can run, its folder opens.
 - **Show here** under an answer puts the file into the chat.
 
+## A timed job in the chat
+A timed job runs in the chat that made it, and it is like any other answer: a line marks where it began, and you see its thinking and its steps.
+
+- **What you write goes to the job** while it runs. It reads it at its next step. "Stop" as the first word, or the stop button, ends it.
+- **Questions:** are you in that chat, and have you touched mouse or keys in the last three minutes, it asks you there. Otherwise it goes on without that step.
+- **At the end** its steps fold into one line. What it found and its files stay in the chat, for every run. "OK, seen" only takes the mark "new" away.
+- **Afterwards** you talk with the chat again. It knows the results, and can look up what a run did.
+
+Each run begins with an empty memory: it does not know what stands above it. The steps are kept for 30 days, the results longer.
+
 ## When it asks you
 Some steps need your yes. A box comes up in the chat, with what it wants to do:
 - **Once, In this project, Always:** it runs. The last two count for exactly this thing from now on. Some questions have only **Allow**.
@@ -49,7 +59,7 @@ After a reply that changed files there is a line that says what changed, with a 
 ## The list of chats
 The small line (–) beside a name hides a chat. It goes into "Hidden chats" below the list and comes back with a click; nothing is lost. When the list gets too long, the oldest go there by themselves.
 In the chat of a timed job, and in chats of its project, a button over the message box runs the job at once.
-A chat that is at work has a name that shines. A timed job leaves its results in the chat that made it: every run is one card, with the files it made and its steps folded. The green number beside the chat counts the results on which you have not pressed "OK, seen". At the job you can choose another chat, or one of its own under "Timed jobs". Jobs without a chat, and messages from your phone, stand above the list while they run, with an X that stops them.
+A chat that is at work has a name that shines. A timed job leaves its results in the chat that made it: every run is there with what it found and its files, its steps folded. The green number beside the chat counts the results on which you have not pressed "OK, seen". At the job you can choose another chat, or one of its own under "Timed jobs". Jobs without a chat, and messages from your phone, stand above the list while they run, with an X that stops them.
 - **Names** come by themselves, once it is clear what the chat is for. Double click on a name, or press F2, to give your own. Yours stays.
 - **Search** looks through all chats, also through what was said in them.
 - **Deleting** a chat with the x: if only this chat used a project, you are asked whether the project shall go too.

@@ -448,7 +448,7 @@ def toast(title: str, text: str) -> None:
 def order(e: dict) -> str:
     """The message the model gets when the time has come."""
     flow = f"\n\nFollow the workflow in the file {e['workflow']}, one step after the other, as it stands there. A step fails: mend it, and write what worked into that file." if e.get("workflow") else ""
-    return (f"{e['what']}{flow}{job_form.order(e, e.get('given', '')) if e['do'] == 'work' else ''}\n\n(This was started by a timer the user set, {says(e)}. Nobody is at the PC: ask nothing, do what can be done, and say at the end in a few lines what you did or found."
+    return (f"{e['what']}{flow}{job_form.order(e, e.get('given', '')) if e['do'] == 'work' else ''}\n\n(This was started by a timer the user set, {says(e)}. Nobody is at the PC: ask nothing, do what can be done, and give at the end the whole result itself (the list, the table, the text he wants, also when it goes into a file), then what you could not do. He may write to you while you work: his words count, and then you may ask him."
             + (f" Work in the folder {e['folder']}" if e.get("folder") else "") + ")")
 
 
@@ -517,7 +517,7 @@ def ring(base, e: dict, work) -> None:
         text, bad = _worked(work, e, chat, order(e)), False
     except Exception as exc:
         log.exception("timer %s", e["id"])
-        text, bad = f"It did not work: {str(exc)[:300] or type(exc).__name__}", True
+        text, bad = str(exc) if str(exc) == "You stopped it." else f"It did not work: {str(exc)[:300] or type(exc).__name__}", True
     got, name = job_results.read(text), job_form.name(e)
     if e["do"] != "work":                             # a watch that failed
         return tell(base, e.get("chat") or "", f"{late}**{name}**\n\n{text}", name, phone=e.get("phone"))

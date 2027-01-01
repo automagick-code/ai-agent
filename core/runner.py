@@ -6,7 +6,7 @@ import re
 import time
 from pathlib import Path
 
-from . import act_rules, activity, agent_tools, asked, asking, box, browse, cards, danger, downloads, errors, grants, guard, hands, held_words, his_facts, important, ladder, lessons, mcp, notes, once, policy, recipes, settings_tool, shell, textfile, timers, tool_door, tool_twins, toolbox, undo, watch, ways
+from . import act_rules, activity, agent_tools, asked, asking, box, browse, cards, danger, downloads, errors, grants, guard, hands, held_words, his_facts, important, job_runs, ladder, lessons, mcp, notes, once, policy, recipes, settings_tool, shell, textfile, timers, tool_door, tool_twins, toolbox, undo, watch, ways
 from .policy import NotRun
 from .reach import may as reach_may, tool as phone_tool
 from .video import tool as video
@@ -91,7 +91,7 @@ class Runner:
         question = asking.soften(self.access, name, args, question)
         self.access.allowed = {(a[0], grants.key_of(a[1])) for a in (question or {}).get("about") or ()}      # counts only when he says yes: without it nothing is executed
         self.log.question = question = reach_may.look(self.access, name, args, question)
-        if question and name in held_words.MOMENT and self.access.chat_id.startswith(timers.MARK):
+        if question and name in held_words.MOMENT and self.access.chat_id.startswith(timers.MARK) and not job_runs.there(self.access.chat_id):
             if question.get("about") and question.get("hold"):
                 question["hold"]()                    # not for now: he can allow it for the next time
             raise NotRun(f"{activity.ALONE}: {str(question['summary']).removeprefix('Wants to: ')}. Do not wait and do not try it again. Go on with what needs no yes, and say at the end what is missing.")
