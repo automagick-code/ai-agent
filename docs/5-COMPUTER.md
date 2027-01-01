@@ -202,3 +202,6 @@ Costs: about 1,200 tokens for a picture, 4 of them stay in the chat. With "Anoth
 
 ## Never an endless number of tabs (0.50.0, his word 12-31 21:11)
 FOUND in a real Chromium: a tab that a page opened by a script often names no opener, so `worker.js` did not know it as the agent's and nothing ever closed it. Now also `webNavigation.onCreatedNavigationTarget` (`child`). `browser.tabs_most` (usual 4): `browse.room` before one more is opened, `tidy({most})` in every sweep; those opened by websites go first. `browser.tabs_idle` (usual 30 minutes): a tab nobody uses goes while the job still goes on (`tab_keeper.idle`), because the tab of a job that hangs stayed for ever. Checked by `tasks.browser_sight`, last part. Extension 2.6.
+
+## Keeping what worked on a website (0.51.0, his word 12-31 22:21)
+Before, his model wrote a workflow file when he said "save it", and the website knew nothing of it. Now: browser op keep (`keep_way.now`: the newest work of this chat on that website becomes the job flow AND is chosen for the website), and `browser.keep_way`: ask (usual: a line under the answer, `way_offer.js`), auto (also in timed jobs), no. `keep_way.after`: at least 3 steps that worked, the last one too, and none is kept there yet; a No is remembered (config/keep_ways.json).

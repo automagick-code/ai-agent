@@ -84,6 +84,27 @@ function made(m, newest, now) {
 /** What the model of this chat is told of the runs when he writes here: the newest whole, the others in a line. */
 export const forModel = (m, newest) => (newest ? `[Result of the timed job, run of ${when(m.run.at)}]\n${m.content}${m.run.files?.length ? `\nFiles it made or changed: ${m.run.files.map((f) => f.path).join(", ")}` : ""}` : `[Result of the run of ${when(m.run.at)}] ${m.run.short}`);
 
+/** Over the message box: "Run it now" for the jobs that belong to this chat (his word 12-31 22:28). */
+let bar = { chat: null, jobs: [], at: 0, pressed: new Map() };
+export async function runBar(box, chat) {
+  if (bar.chat !== chat) { bar = { ...bar, chat, jobs: [], at: 0 }; drawBar(box); }
+  if (Date.now() - bar.at > 15000) {
+    bar.at = Date.now();
+    try { const { jobs } = await api(`/api/timers/of?chat=${encodeURIComponent(chat || "")}`); if (bar.chat === chat) bar.jobs = jobs; } catch { /* the next look */ }
+  }
+  drawBar(box);
+}
+function drawBar(box) {
+  const going = new Set(at_work().filter((r) => r.job).map((r) => String(r.job)));
+  for (const [id, at] of bar.pressed) if (going.has(id) || Date.now() - at > 20000) bar.pressed.delete(id);
+  const key = JSON.stringify([bar.jobs, [...going], [...bar.pressed.keys()]]);
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.replaceChildren(...bar.jobs.map((j) => { const id = String(j.id), busy = going.has(id), soon = bar.pressed.has(id);
+    return h("button", { type: "button", class: "btn small", disabled: busy || soon, title: `${j.says}${j.on ? "" : ", switched off"}. Runs it once now, its times stay as they are.`, onclick: async () => { bar.pressed.set(id, Date.now()); drawBar(box); try { await api("/api/timers", { now: j.id }); } catch { bar.pressed.delete(id); } } },
+      busy ? `${j.name} is running` : soon ? `${j.name} starts in a few seconds` : `\u25B6 Run ${j.name}`); }));
+}
+
 let now = null;                                        // the card of the run that is going on: { chat, el, say, more }
 /** At the end of the chat that is shown: what its job does right now. Called again and again. */
 export function live(box, chat) {

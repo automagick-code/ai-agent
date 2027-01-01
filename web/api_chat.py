@@ -96,7 +96,12 @@ def chats_name(app, req):
     return {"name": name}
 
 
+def chats_hidden(app, req):
+    return {"chats": old_chats.heads(app.base)}
+
+
 ROUTES = {
+    ("GET", "/api/chats/old"): chats_hidden,
     ("GET", "/api/prompt"): prompt_get,
     ("POST", "/api/prompt"): prompt_post,
     ("GET", "/api/requests"): requests_get,

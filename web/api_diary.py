@@ -30,6 +30,9 @@ def post(app, req):
     if b.get("stop") is True:
         diary_model.busy["stop"] = True
         return {"said": ""}
+    if b.get("no_way"):                               # the line under an answer: not for this website
+        keep_way.no(app.base, str(b["no_way"])[:200])
+        return {"said": "All right. It is not asked again for this website."}
     if b.get("keep"):                                 # {keep: session, name, site}: what worked becomes a job flow (core/keep_way.py)
         appdb.open_db(app.base)
         name = keep_way.keep(app.base, str(b["keep"]), str(b.get("name") or ""), str(b.get("site") or ""))

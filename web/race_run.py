@@ -143,6 +143,7 @@ def add(app, repo: str) -> None:
     repo = "/".join(repo.split("/")[:2])
     card, ram = room()
     got = race_pick.look(repo, card, ram, True)       # he wants it: slow is his to decide
+    got["later"] = 0
     try:
         got["made_of"] = hf.bases(repo)["base"][0]       # so that another packing of it is not tested again
     except (ValueError, OSError, IndexError):
@@ -159,7 +160,10 @@ def fetch(app, r: dict) -> str:
     try:
         app.downloader.start(app.models_dir(), r["repo"], r["quant"])
     except ValueError as exc:
-        race.put(app.base, r["repo"], state="failed", said=str(exc)[:200])
+        if hf.lost(str(exc)):
+            race.later(app.base, r, str(exc))
+        else:
+            race.put(app.base, r["repo"], state="failed", said=str(exc)[:200])
         return ""
     return f"gets {r['repo']}"
 
@@ -170,7 +174,10 @@ def _arrived(app, r: dict) -> str:
     if st.get("repo") == r["repo"] and st["state"] == "running":
         return "a download is running"
     if st.get("repo") == r["repo"] and st["state"] in ("error", "cancelled"):
-        race.put(app.base, r["repo"], state="failed", said=st.get("error") or "The download was stopped.")
+        if st["state"] == "error" and hf.lost(st.get("error") or ""):      # what is here already stays, the next try goes on from there
+            race.later(app.base, r, st["error"])
+        else:
+            race.put(app.base, r["repo"], state="failed", said=st.get("error") or "The download was stopped.")
         return "it did not come"
     app.invalidate_scan()
     key = next((q["key"] for m in app.get_scan()["models"] for q in m["quants"] if q["key"] not in r.get("before", []) and q["key"].lower().startswith(r["repo"].lower() + "::")), "")
@@ -244,6 +251,7 @@ def tests(app, all_: list[str]) -> list[str]:
 def step(app, missing) -> str:
     """One look; "" = go on with the tests that are missing. missing(app): what is not done yet."""
     from . import idle_tests
+    race.mend(app.base)
     r = race.now(app.base)
     if not r and (said := model_renew.step(app, missing)) is not None:      # a new file of a model he has goes first
         return said
@@ -266,7 +274,7 @@ def step(app, missing) -> str:
             return "unloads it"
         return judge(app, r, why)
     if opt(app, "race.how") != "self":
-        nxt = next((x for x in race.rows(app.base) if x["state"] == "found" and x.get("go") and x.get("quant")), None)
+        nxt = next((x for x in race.rows(app.base) if x["state"] == "found" and x.get("go") and x.get("quant") and x.get("later", 0) <= time.time()), None)
         return fetch(app, nxt) if nxt else ""
     d = race.store(app.base).load()
     if time.time() - d["looked"] > DAY:
@@ -278,7 +286,24 @@ def step(app, missing) -> str:
     return fetch(app, nxt) if nxt else ""
 
 
+def _doing(app) -> dict:
+    """The test that runs right now while he is away, in words: {key, label, what}. {} = none."""
+    from . import api_bench, idle_tests
+    d = idle_tests._now["doing"]
+    if not d:
+        return {}
+    say = str(api_bench._state.get("now") or "")
+    what = "the speed test" if d["kind"] == "speed" else say if d["kind"] == "short" and say else f"the long test \"{d['name']}\""
+    return {"key": d["key"], "label": _label(app, d["key"]), "what": what, "began": d["began"]}
+
+
+def idle_tests_text() -> str:
+    from . import idle_tests
+    return str(idle_tests._now.get("text") or "")
+
+
 def view(app) -> dict:
+    race.mend(app.base)
     d = race.store(app.base).load()
     st = app.downloader.status if getattr(app, "downloader", None) else {}
     order = {"getting": 0, "testing": 0, "kept": 1, "found": 2, "failed": 3, "gone": 4, "skipped": 5}
@@ -287,5 +312,7 @@ def view(app) -> dict:
     if (r := race.now(app.base)) and r["state"] == "testing":
         from . import idle_tests
         left = sum(k == r["key"] for k, _p, _n in idle_tests.missing(app))
-    return {"rows": [{k: v for k, v in x.items() if k not in ("before", "result")} for x in sorted(d["rows"], key=lambda x: (order.get(x["state"], 9), not x.get("his"), x.get("place", 99), -x.get("ended", 0)))],
-            "looked": d["looked"], "said": d["said"], "looking": _busy["looking"], "left": left, "card": card, "ram": ram, "done": st.get("done", 0), "total": st.get("total", 0), "speeds": {_label(app, k): v for k, v in speeds(app).items()}}
+    marks = [{**x, "than": _label(app, x["than"]) if x["than"] else ""} for x in race.table(app.base, r["key"], his(app), "planning" if r.get("slow") else "")] if r and r["state"] == "testing" else []
+    lines = lambda x: [{"role": y["role"], "right": y["right"], "was": y["was"], "than": _label(app, y["than"]), "how": how} for how in ("better", "same", "worse") for y in (x.get("result") or {}).get(how, [])]      # noqa: E731
+    return {"doing": _doing(app), "marks": marks, "idle": idle_tests_text(), "rows": [{**{k: v for k, v in x.items() if k not in ("before", "result")}, "lines": lines(x)} for x in sorted(d["rows"], key=lambda x: (order.get(x["state"], 9), not x.get("his"), x.get("place", 99), -x.get("ended", 0)))],
+            "looked": d["looked"], "said": d["said"], "looking": _busy["looking"], "left": left, "card": card, "ram": ram, "hung": st.get("error", "") if st.get("state") == "running" else "", "done": st.get("done", 0), "total": st.get("total", 0), "speeds": {_label(app, k): v for k, v in speeds(app).items()}}

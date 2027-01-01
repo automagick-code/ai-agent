@@ -8,6 +8,7 @@ import * as aloud from "./aloud.js";
 import * as choices from "./choices.js";
 import * as pictures from "./pictures.js";
 import { offerRow } from "./pytest_offer.js";
+import { wayRow } from "./way_offer.js";
 import { live } from "./live_open.js";
 import { render } from "./md.js";
 
@@ -122,7 +123,7 @@ export function message(m, extra) {
     }
     if (m.done && m.role !== "user") newest?.close?.();      // finished: now with bold, lists and code
     speed.textContent = m.tps ? ` · ${m.tps.toFixed(1)} tok/s` : "";
-    const now = JSON.stringify([m.ask?.id, m.error, m.changed?.id, m.undone, m.undoNote, m.done, !shown.size, m.role === "user" && m.content]);
+    const now = JSON.stringify([m.ask?.id, m.way?.site, m.error, m.changed?.id, m.undone, m.undoNote, m.done, !shown.size, m.role === "user" && m.content]);
     if (now === state) return;                       // what stands under it did not change
     state = now;
     const rows = [];
@@ -133,6 +134,7 @@ export function message(m, extra) {
     if (m.unsure?.length) rows.push(h("div", { class: "small muted" }, `The model was told that these words are not sure: ${m.unsure.join(", ")}`));
     if (m.asis) rows.push(h("details", { class: "small muted" }, h("summary", {}, "As I said it"), h("div", { class: "text" }, m.asis)));      // he dictated it, and it was cleaned up
     if (m.changed) rows.push(extra.changed(m));
+    if (m.way) rows.push(wayRow(m.way));
     if (m.done && m.role !== "user" && m.content && extra.say) rows.push(choices.row(m.content, extra.say));
     if (m.done) rows.push(h("div", { class: "done" }, (m.ended || "finished") + " ", clock(m.done)));
     under.replaceChildren(...rows);

@@ -21,7 +21,7 @@
 <div class="app">
   <div id="hwBar" class="hwbar"><span id="hwNow"></span><button id="portChip" type="button" class="hw-link hidden" title="The model server's address. Click for its log">127.0.0.1:<span id="portNum"></span> · logs</button></div>
   <aside id="sidebar" class="sidebar">
-    <div class="brand" title="__NAME__"><img class="logo" src="/static/img/__KIND__.ico" alt=""> <span class="brand-name">__NAME__</span></div>
+    <div class="brand" title="__NAME__"><img class="logo" src="/static/img/__KIND__.ico" alt=""> <span class="brand-name">__NAME__</span> <span class="brand-v" title="The version that runs now">v__VERSION__</span></div>
 
     <div id="sideChat" class="side-mode">
       <div class="nav-row">
@@ -37,6 +37,7 @@
       <div id="jobChats" class="chat-list job-chats"></div>
       <div class="side-label">Recent</div>
       <div id="chatList" class="chat-list"></div>
+      <details id="hiddenChats" class="hidden-chats hidden"></details>
     </div>
 
     <div id="sideSettings" class="side-mode hidden">
@@ -67,6 +68,7 @@
       <div id="liveStatus" class="live"></div>
       <div id="chatHint" class="hint"></div>
       <div id="talkHint" class="hint" role="status"></div>
+      <div id="runBar" class="run-bar"></div>
       <form id="composer" class="composer">
         <div class="composer-box">
           <div id="pics" class="pics hidden"></div>

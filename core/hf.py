@@ -19,7 +19,8 @@ from .file_labels import labels, repo_name
 from .scanner import parse_name, is_helper
 
 BASE = "https://huggingface.co"
-TRIES, PAUSE = 4, 1
+TRIES, PAUSE = 6, 1
+STALLS, LONGEST = 40, 120                            # a download goes on where it stopped: so often without a new byte in between, and so many seconds of rest at most
 REPO_RE = re.compile(r"^[A-Za-z0-9][\w.-]*/[A-Za-z0-9][\w.-]*$")
 
 
@@ -37,7 +38,15 @@ def _open(url: str, headers: dict | None = None):
         except (OSError, http.client.HTTPException) as exc:      # "forcibly closed by the remote host" (his PC, 12-27): the next try mostly works
             if n == TRIES - 1:
                 raise ValueError(f"Hugging Face did not answer, {TRIES} tries. Try again in a minute. ({exc})") from exc
-            time.sleep(PAUSE * (n + 1))
+            time.sleep(PAUSE * 2 ** n)                # 1, 2, 4, 8, 16: when it hangs up it mostly means "slower"
+
+
+LOST = re.compile(r"did not answer|stopped early|forcibly closed|timed? ?out|reset|refused|unreachable|getaddrinfo|ssl|eof occurred|incomplete|remote end closed|hung up|HTTP (?:429|5\d\d)", re.I)
+
+
+def lost(said: str) -> bool:
+    """Was it only the line to Hugging Face, and not the model?"""
+    return bool(LOST.search(said or ""))
 
 
 def _check(repo: str) -> str:
@@ -185,7 +194,7 @@ class Download:
     def _run(self, repo: str, sha: str, files: list, folder: Path) -> None:
         try:
             for f in files:
-                self._file(f"{BASE}/{repo}/resolve/{sha}/{urllib.parse.quote(f['name'])}", folder / f["name"], f["size"])
+                self._whole(f"{BASE}/{repo}/resolve/{sha}/{urllib.parse.quote(f['name'])}", folder / f["name"], f["size"])
                 if self._cancel.is_set():
                     self.status["state"] = "cancelled"     # the .part file stays, so it can resume
                     return
@@ -196,6 +205,25 @@ class Download:
             self.status["state"] = "done"
         except (ValueError, OSError) as exc:
             self.status.update(state="error", error=str(exc))
+
+    def _whole(self, url: str, final: Path, size: int) -> None:
+        """One file, until it is here. 12-31 22:21: Hugging Face hung up once in the middle of 14 GB, and the model counted as failed for good."""
+        before, rest = self.status["done"], 0
+        part = final.with_name(final.name + ".part")
+        have = lambda: part.stat().st_size if part.is_file() else 0      # noqa: E731
+        while True:
+            at, self.status["done"] = have(), before
+            try:
+                return self._file(url, final, size)
+            except (ValueError, OSError, http.client.HTTPException) as exc:
+                if not lost(str(exc)) and not isinstance(exc, (OSError, http.client.HTTPException)) or getattr(exc, "errno", None) == 28:      # 28: the disk is full
+                    raise
+                rest = 0 if have() > at else rest + 1
+                if rest >= STALLS:
+                    raise ValueError(f"Hugging Face did not answer for a long time. ({exc})") from exc
+                self.status["error"] = "Hugging Face hung up, it goes on by itself"
+                if self._cancel.wait(min(LONGEST, PAUSE * 5 * (rest + 1))):
+                    return
 
     def _file(self, url: str, final: Path, size: int) -> None:
         if final.is_file() and final.stat().st_size == size:
@@ -218,5 +246,6 @@ class Download:
                     out.write(chunk)
                     have += len(chunk)
                     self.status["done"] += len(chunk)
+                    self.status["error"] = ""
         if size and have != size and not self._cancel.is_set():
             raise ValueError("The download stopped early. Press download again to resume.")

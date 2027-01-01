@@ -17,6 +17,10 @@ from urllib.parse import parse_qs, urlparse
 from core import which_copy
 from . import api, api_ext
 
+
+def _version(base) -> bytes:
+    return str(which_copy.version(base).get("version") or "").encode()
+
 STATIC = Path(__file__).resolve().parent.parent / "static"
 mimetypes.add_type("application/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
@@ -84,7 +88,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, path.read_bytes(), ctype + ("; charset=utf-8" if ctype.startswith("text/") or "javascript" in ctype else ""))
 
     def _index(self) -> None:
-        page = (STATIC / "index.html").read_bytes().replace(b"__TOKEN__", self.app.token.encode()).replace(b"__NAME__", which_copy.title(self.app.base).encode()).replace(b"__KIND__", b"workshop" if which_copy.workshop(self.app.base) else b"yours")
+        page = (STATIC / "index.html").read_bytes().replace(b"__TOKEN__", self.app.token.encode()).replace(b"__VERSION__", _version(self.app.base)).replace(b"__NAME__", which_copy.title(self.app.base).encode()).replace(b"__KIND__", b"workshop" if which_copy.workshop(self.app.base) else b"yours")
         self._send(200, page, "text/html; charset=utf-8")
 
     def _stream(self, stream: api.Stream) -> None:

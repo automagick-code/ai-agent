@@ -37,6 +37,8 @@ If you do not answer in time (10 minutes, unless you change it), the job goes on
 After a reply that changed files there is a line that says what changed, with a button to put it back. A file that somebody changed afterwards is left alone. Deleted files are in the trash: General, Updates and start, Storage.
 
 ## The list of chats
+The small line (–) beside a name hides a chat. It goes into "Hidden chats" below the list and comes back with a click; nothing is lost. When the list gets too long, the oldest go there by themselves.
+In the chat of a timed job, and in chats of its project, a button over the message box runs the job at once.
 A chat that is at work has a name that shines. Each timed job has a chat of its own under "Timed jobs": every run leaves its result there, with the files it made and its steps folded. It stands in the list while the job runs and until you have pressed "OK, seen". Jobs without a chat, and messages from your phone, stand above the list while they run, with an X that stops them.
 - **Names** come by themselves, once it is clear what the chat is for. Double click on a name, or press F2, to give your own. Yours stays.
 - **Search** looks through all chats, also through what was said in them.

@@ -324,6 +324,20 @@ def change(base, number, on: bool | None = None, now_: bool = False, phone: bool
         return e
 
 
+def run_now(base, number) -> None:
+    """His click: now, whatever its times are. One that is switched off runs this once and stays off."""
+    e = next((r for r in rows(base) if str(r["id"]) == str(number)), None)
+    off = bool(e) and not e.get("on", True)
+    change(base, number, now_=True)
+    if off:
+        with _lock:
+            d = _load(base)
+            for r in d["rows"]:
+                if str(r["id"]) == str(number):
+                    r["once"] = True
+            _save(base, d)
+
+
 def due(base, now: datetime | None = None) -> list[dict]:
     """What must happen now. The next time is written down before anything starts: a crash never makes it run again and again."""
     now, out = now or datetime.now(), []
@@ -340,6 +354,8 @@ def due(base, now: datetime | None = None) -> list[dict]:
                 d["rows"].remove(e)
             else:
                 e["next"], e["ran"] = upcoming(e, now).timestamp(), e.get("ran", 0) + 1
+                if e.pop("once", False):
+                    e["on"] = False
         if out:
             _save(base, d)
     return out

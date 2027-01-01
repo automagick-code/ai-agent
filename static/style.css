@@ -333,3 +333,9 @@ dialog.mem-dialog::backdrop, dialog.seen::backdrop { background: #0008; }
 .run-card { border: 1px solid var(--line-hi); border-radius: 14px; background: var(--panel); padding: 10px 14px; } .run-card > summary { cursor: pointer; } .run-in { display: grid; gap: 10px; padding-top: 8px; } .run-in > p { margin: 0; }
 .run-live { border-color: var(--accent); } .run-steps > div { margin-top: 8px; max-height: 60vh; overflow: auto; } .run-file { gap: 8px; align-items: center; flex-wrap: wrap; } .run-files { display: grid; gap: 6px; } .run-file .grow { min-width: 12em; overflow-wrap: anywhere; }
 .run-table { overflow: auto; max-height: 50vh; border: 1px solid var(--line); border-radius: 10px; margin: 6px 0; } .run-table table { border-collapse: collapse; } .run-table :is(td, th) { border-bottom: 1px solid var(--line); padding: 4px 10px; text-align: left; white-space: nowrap; max-width: 28em; overflow: hidden; text-overflow: ellipsis; }
+
+.brand-v { color: var(--muted); font-weight: 400; font-size: .72em; letter-spacing: 0; }
+.hidden-chats { flex: none; margin: 4px 0; } .hidden-chats > summary { color: var(--muted); font-size: var(--fs-small); cursor: pointer; padding: 3px 7px; } .hidden-list { max-height: 34vh; overflow: auto; display: flex; flex-direction: column; gap: 1px; } .hidden-chats .chat-find { width: 100%; margin: 3px 0; }
+.chat-item .del.hide { font-size: 12px; }
+.race-marks { padding: 0 0 10px; } .race-marks table { width: 100%; border-collapse: collapse; margin-top: 6px; } .race-marks :is(th, td) { text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); } .race-marks .good { color: var(--accent); font-weight: 600; }
+.run-bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 4px 6px; } .run-bar:empty { display: none; }

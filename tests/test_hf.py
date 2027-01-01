@@ -2,6 +2,7 @@ import json
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -39,6 +40,37 @@ class HfTest(unittest.TestCase):
         hf.BASE = self.old
         self.fake.shutdown()
         self.fake.server_close()
+
+    def test_it_hangs_up_again_and_again_and_goes_on_by_itself(self):
+        """12-31 22:21: one hang-up in the middle, and the model counted as failed for good."""
+        send, n = Fake.do_GET, [0]
+
+        def cut(s):
+            if s.path.startswith("/api/"):
+                return send(s)
+            n[0] += 1
+            if n[0] == 2:
+                return s.connection.close()
+            start = int((s.headers.get("Range") or "bytes=0-")[6:-1])
+            s.send_response(206 if start else 200)
+            s.send_header("Content-Length", str(len(DATA) - start))
+            s.end_headers()
+            s.wfile.write(DATA[start:start + 1500])
+            s.wfile.flush()
+            s.close_connection = True
+        with mock.patch.object(Fake, "do_GET", cut), mock.patch.object(hf, "PAUSE", .01):
+            d = hf.Download()
+            d.start(self.root, "org/M", "Q4_K_M")
+            d.wait()
+        self.assertEqual((d.status["state"], d.status["done"], d.status["error"]), ("done", len(DATA), ""))
+        self.assertEqual((hf.snapshot_dir(self.root, "org/M", "abc") / "M-Q4_K_M.gguf").read_bytes(), DATA)
+        self.assertGreater(n[0], 3)
+
+    def test_what_is_the_line_and_what_is_the_model(self):
+        for s in ("Hugging Face did not answer, 4 tries. Try again in a minute. ([WinError 10054] forcibly closed)", "The download stopped early. Press download again to resume.", "Hugging Face: HTTP 503"):
+            self.assertTrue(hf.lost(s), s)
+        for s in ("Hugging Face: needs a login (gated model)", "Hugging Face: HTTP 404", "Not enough free disk space.", "too big: 40 GB", ""):
+            self.assertFalse(hf.lost(s), s)
 
     def test_download_resumes_into_cache_layout(self):
         folder = hf.snapshot_dir(self.root, "org/M", "abc")

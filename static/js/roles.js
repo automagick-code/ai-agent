@@ -1,7 +1,7 @@
 // Page Chat, "Roles": one list, and a page for each role: what it is told, its model, its job flow, when it counts (core/role_cards.py). The app's own texts: role_text.js, the Helper: role_help.js, notes: notes.js.
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
-import { st, load, onDraw, head, row, toggle, groups } from "./opts.js";
+import { st, load, onDraw, head, row, toggle, groups, settingRow } from "./opts.js";
 import { flowPick, forgetFlowUse } from "./flow_pick.js";
 import { drawLong } from "./long_chats.js";
 import { notesBox, onShow as showNotes } from "./notes.js";
@@ -9,18 +9,19 @@ import { area, button, ownText, preview } from "./role_text.js";
 import { contactPicker, flowPicker, helperPage } from "./role_help.js";
 import { showHelp } from "./outside.js";
 import { results } from "./best.js";
+import { eyesRow } from "./eyes.js";
 
-let page = null, d = null, best = null, out = null, at = "", said = "", bad = false, draft = null;
+let page = null, d = null, best = null, out = null, eyes = null, at = "", said = "", bad = false, draft = null;
 const help = h("div", {}), long = h("div", {});
 const tell = (text, wrong = false) => { said = text; bad = wrong; draw(); };
 const send = async (body) => { try { d = await api("/api/role-cards", body); said = ""; bad = false; draw(); return d; } catch (e) { tell(e.message, true); return false; } };
 const choose = async (role, key) => { try { best = await api("/api/best", { role, key }); said = ""; draw(); } catch (e) { tell(e.message, true); } };
-const ABOUT = { main: "Told at the start of every chat, unless another role stands in its place.", planning: "Makes the plan for a big job and changes it on the way.", talking: "Counts while you talk with it by voice.", helper: "Always there. What is done when something does not work, one line for each case.", plain: "Two short sentences in place of Main, for talk without work.", compressor: "Meant to sum up the oldest part of a long chat. Not used at the moment: that part is dropped, it can still be searched.", architect: "Is asked outside, before a big plan is made, how it would do the job." };
+const ABOUT = { seeing: "Looks at the picture of a website, when the loaded model can not see or another one sees better.", main: "Told at the start of every chat, unless another role stands in its place.", planning: "Makes the plan for a big job and changes it on the way.", talking: "Counts while you talk with it by voice.", helper: "Always there. What is done when something does not work, one line for each case.", plain: "Two short sentences in place of Main, for talk without work.", compressor: "Meant to sum up the oldest part of a long chat. Not used at the moment: that part is dropped, it can still be searched.", architect: "Is asked outside, before a big plan is made, how it would do the job." };
 
 export async function showRoles(where) {
   page = where; at = ""; said = ""; draft = null;
   forgetFlowUse(); onDraw(draw); showNotes();
-  try { [d, best, out] = await Promise.all([api("/api/role-cards"), api("/api/best"), api("/api/outside"), load()]); } catch (e) { said = e.message; bad = true; }
+  try { [d, best, out, eyes] = await Promise.all([api("/api/role-cards"), api("/api/best"), api("/api/outside"), api("/api/browser").catch(() => null), load()]); } catch (e) { said = e.message; bad = true; }
   draw();
 }
 
@@ -33,6 +34,12 @@ function open(id) {
   if (id === "helper" || id === "architect") showHelp(help, id);
 }
 
+/** Which model looks at pictures of websites. The choice stands here and nowhere else. */
+const seen = () => { const way = value("browser.model"), e = eyes?.eyes; return !e ? "" : !e.models.length ? "no model here can see" : way === "off" ? "the loaded model" : (e.models.find((m) => m.key === e.chosen)?.label || e.best || "the best in the tests"); };
+const value = (id) => st.data?.groups.flatMap((g) => g.items).find((x) => x.id === id)?.value;
+const seeing = () => [groupsOf(["browser.model", "browser.model_timed"]), eyes?.eyes ? h("div", { class: "perm-card" }, eyesRow(eyes.eyes, async (b) => { try { eyes = await api("/api/browser", b); draw(); } catch (e) { tell(e.message, true); } })) : "",
+  h("p", { class: "muted small" }, "Pictures you put into the chat are looked at by the model that is loaded. What it does with a page, and whether it gets the picture at all, stands under Computer use, Browser.")];
+const groupsOf = (ids) => h("div", { class: "perm-card" }, (st.data?.groups.flatMap((g) => g.items) || []).filter((x) => ids.includes(x.id)).map(settingRow));
 const kindOf = (id) => best.roles.find((r) => r.id === id);
 const line = (id, name, about, control) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("button", { type: "button", class: "link tool-name", "aria-label": `Open the role ${name}`, onclick: () => open(id) }, name), h("div", { class: "muted small" }, about)), h("span", { class: "answer-wrap" }, control));
 const when = (r) => [r.always ? "always" : "", r.named ? `when you say "as ${r.name}"` : "", r.words ? `when you write: ${r.words}` : "", ...r.kinds.map((k) => `for ${kindOf(k)?.name.toLowerCase() || k}`)].filter(Boolean).join(", ") || "never yet: say when";
@@ -40,8 +47,8 @@ const when = (r) => [r.always ? "always" : "", r.named ? `when you say "as ${r.n
 function list() {
   const told = (id) => line(id, kindOf(id)?.name || id[0].toUpperCase() + id.slice(1), ABOUT[id] || kindOf(id)?.about || "", toggle(!d.off.includes(id), (on) => send({ op: "on", id, on }), id));
   const architect = out?.roles.find((r) => r.id === "architect");
-  return [head("The app's roles", "", "Off, at a kind of work: your words and job flow for it do not count. The work itself is done all the same."), h("div", { class: "perm-card" }, line("main", "Main", ABOUT.main, h("span", { class: "muted small" }, d.instead ? `not in use: ${place()} stands in its place` : "in use")), ["planning", ...d.kinds, "talking"].map(told),
-      line("helper", "Helper", ABOUT.helper, h("span", { class: "muted small" }, "always on")), line("plain", "Plain chat", ABOUT.plain, inPlace("plain", "Plain chat")), line("compressor", "Compressor", ABOUT.compressor, h("span", { class: "muted small" }, "not used")), line("architect", "Architect", ABOUT.architect, architect ? toggle(architect.on, async (on) => { try { out = await api("/api/outside", { op: "role", role: "architect", on }); draw(); } catch (e) { tell(e.message, true); } }, "Architect") : "")),
+  return [head("The app's roles", "", "Off, at a kind of work: your words and job flow for it do not count. The work itself is done all the same."), h("div", { class: "perm-card" }, line("main", "Main", ABOUT.main, h("span", { class: "muted small" }, d.instead ? `not in use: ${place()} stands in its place` : "in use")), ["planning", ...d.kinds].map(told), line("seeing", "Seeing", ABOUT.seeing, h("span", { class: "muted small" }, seen())),
+      line("helper", "Helper", ABOUT.helper, h("span", { class: "muted small" }, "always on")), ...["plain", "compressor"].filter((id) => d.instead === id).map((id) => line(id, id === "plain" ? "Plain chat" : "Compressor", ABOUT[id], inPlace(id, id))), line("architect", "Architect", ABOUT.architect, architect ? toggle(architect.on, async (on) => { try { out = await api("/api/outside", { op: "role", role: "architect", on }); draw(); } catch (e) { tell(e.message, true); } }, "Architect") : "")),
     head(`Your own (${d.own.length})`, button("New role", () => open("new"), "primary"), "A role of your own: a text, and when it counts. In a chat: \"as NAME: \u2026\", or by words you choose."),
     h("div", { class: "perm-card" }, d.own.length ? d.own.map((r) => line(r.id, r.name, r.id === d.instead ? "Stands in place of Main in every chat." : `Counts ${when(r)}.`, toggle(r.on, (on) => send({ op: "own", role: { ...r, on } }), r.name))) : h("div", { class: "muted small pad-y" }, "None yet.")), notesBox,
     ...(st.data ? groups(["models"], ["models.idle"]) : [])];
@@ -81,7 +88,19 @@ function draw() {
   if (!page || !d) { if (page && said) page.replaceChildren(h("p", { class: "warn" }, said)); return; }
   const note = h("p", { class: (bad ? "warn" : "note") + (said ? "" : " hidden"), role: "status" }, said);
   if (!at) return page.replaceChildren(note, ...list().flat());
-  const title = { main: "Main", helper: "Helper", architect: "Architect", plain: "Plain chat", compressor: "Compressor", new: "New role" }[at] || kindOf(at)?.name || draft?.name || at[0].toUpperCase() + at.slice(1);
-  const body = at === "main" ? [d.instead ? h("p", { class: "note" }, `${place()} stands in place of this text now.`) : "", text("main", { open: true, rows: 18, more: preview() }), long] : at === "plain" || at === "compressor" ? [text(at, { open: true }), placeRow(at, title)] : at === "helper" ? helperPage({ d, contacts: out?.contacts || [], send, tell, draw, below: help }) : at === "architect" ? [help] : draft ? own() : kind(at);
+  const title = { main: "Main", helper: "Helper", architect: "Architect", seeing: "Seeing", plain: "Plain chat", compressor: "Compressor", new: "New role" }[at] || kindOf(at)?.name || draft?.name || at[0].toUpperCase() + at.slice(1);
+  const body = at === "main" ? [d.instead ? h("p", { class: "note" }, `${place()} stands in place of this text now.`) : "", text("main", { open: true, rows: 18, more: preview() }), long] : at === "plain" || at === "compressor" ? [text(at, { open: true }), placeRow(at, title)] : at === "helper" ? helperPage({ d, contacts: out?.contacts || [], send, tell, draw, below: help }) : at === "architect" ? [help] : at === "seeing" ? seeing() : draft ? own() : kind(at);
   page.replaceChildren(note, h("div", { class: "row tool-back" }, button("\u2190 All roles", () => { at = ""; said = ""; draw(); })), head(title, "", ABOUT[at] || ""), ...body);
+}
+
+/** Page Voice: what the model is told while he talks with it. It was a role of its own until 12-31; he looked for it at the voice. */
+export function talkingBox(say) {
+  const box = h("div", {});
+  let c = null, mine = null;
+  const post = async (body) => { try { c = await api("/api/role-cards", body); paint(); return c; } catch (e) { say(e.message, true); return false; } };
+  const paint = () => box.replaceChildren(h("div", { class: "perm-card pad" }, h("b", {}, "Your words for talking"), area(mine ?? c.told.talking ?? "", 4, "Your words for talking", (v) => { mine = v; }, "For example: Keep it to two sentences. Call me Ghost."),
+    h("div", { class: "row" }, button("Keep", async () => { if (await post({ op: "told", id: "talking", text: mine ?? c.told.talking ?? "" })) { mine = null; say("Kept."); } }, "primary"))),
+    ownText(c, "talking", { send: post, tell: say, title: "The app's own text", help: "Said below your message while you talk and listen. What stands below a line with only --- is shown, not read aloud." }));
+  api("/api/role-cards").then((got) => { c = got; paint(); }).catch((e) => say(e.message, true));
+  return [head("What the model is told while you talk", "", "Goes along with every message you speak, so that the answer can be read aloud."), box];
 }

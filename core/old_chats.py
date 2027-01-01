@@ -51,6 +51,29 @@ def load(base, id_: str) -> dict:
         raise ValueError("There is no such chat.") from None
 
 
+_heads: dict = {}                                     # file -> (its time, its line): they are only read anew when they changed
+
+
+def heads(base) -> list[dict]:
+    """The hidden chats, the newest first: {id, title, at, n}. Also those that left the list because it was full."""
+    there, out = {str(c.get("id")) for c in chatstore.load(base) if isinstance(c, dict)}, []
+    for file in _folder(base).glob("*.json"):
+        try:
+            when = file.stat().st_mtime_ns
+            if (kept := _heads.get(str(file))) and kept[0] == when:
+                line = kept[1]
+            else:
+                c = json.loads(file.read_text(encoding="utf-8"))
+                said = [m for m in c.get("messages") or [] if isinstance(m, dict)]
+                line = {"id": str(c.get("id")), "title": str(c.get("title") or "A chat")[:120], "at": max([m["time"] for m in said if isinstance(m.get("time"), (int, float))], default=when / 1e6), "n": len(said)}
+                _heads[str(file)] = (when, line)
+        except (OSError, ValueError, AttributeError):
+            continue
+        if line["id"] not in there:
+            out.append(line)
+    return sorted(out, key=lambda x: -x["at"])
+
+
 def drop(base, id_: str) -> None:
     """He deletes it, or it is back in the list."""
     with _lock:

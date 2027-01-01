@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from . import model_roles, race_pick
+from . import hf, model_roles, race_pick
 from .short.bank import TEXT
 from .store import JsonStore
 
@@ -47,6 +47,28 @@ def had(base) -> set[str]:
     return set(d.get("had") or {}) | {n for r in d["rows"] if _over(r) for n in names(r)}
 
 
+def unreached(r: dict) -> bool:
+    """It was never tried: only Hugging Face could not be reached (his word 12-31 22:21: nearly the whole list of the lost ones was that)."""
+    return r["state"] in ("failed", "skipped") and not r.get("no") and not r.get("came") and hf.lost(" ".join(str(r.get(k) or "") for k in ("said", "report", "why")))
+
+
+def later(base, r: dict, why: str) -> None:
+    """Its turn comes again: after an hour, then after longer and longer, a day at most."""
+    n = r.get("misses", 0) + 1
+    put(base, r["repo"], state="found", misses=n, later=time.time() + min(86400, 3600 * 2 ** min(n - 1, 5)), said=f"Hugging Face could not be reached ({n} time{'s' if n > 1 else ''}). It comes again by itself. {why[:120]}")
+
+
+def mend(base) -> int:
+    """Those an older version gave up for that reason alone come back into the line, once."""
+    rows_ = [r for r in rows(base) if unreached(r)]
+    if rows_:
+        gone = {n for r in rows_ for n in names(r)}
+        kept = {r["repo"] for r in rows_}
+        store(base).change(lambda d: {"rows": [{**r, "state": "found" if r.get("quant") else "skipped", "said": "Hugging Face could not be reached before. It comes again.", "report": "", "later": 0} if r["repo"] in kept and r.get("quant") else r for r in d["rows"] if r["repo"] not in kept or r.get("quant")],
+                                      "had": {k: v for k, v in (d.get("had") or {}).items() if k not in gone}, "looked": 0})      # one whose size is not known yet is found again by the next look
+    return len(rows_)
+
+
 def _over(r: dict) -> bool:
     return r["state"] in ("kept", "gone", "failed") or r["state"] == "skipped" and bool(r.get("no"))
 
@@ -66,11 +88,27 @@ def now(base) -> dict | None:
 
 def following(base) -> dict | None:
     """The next one: first those he named, then in the order of the list."""
-    left = [r for r in rows(base) if r["state"] == "found" and r.get("quant")]
+    left = [r for r in rows(base) if r["state"] == "found" and r.get("quant") and r.get("later", 0) <= time.time()]
     return min(left, key=lambda r: (not r.get("his"), r.get("place", 99), r["at"])) if left else None
 
 
 # ---------- who won ----------
+def table(base, new: str, his: list[str], only: str = "") -> list[dict]:
+    """For the page, while it is tested: each kind of work, how far it is, and the best of his beside it, on the same tests."""
+    all_, out = model_roles.results(), []
+    for role in model_roles.roles(base):
+        if only and role["id"] != only or not role["tests"]:
+            continue
+        a = model_roles._of(all_, new, role["tests"])
+        row = {"role": role["name"], "about": role.get("about", ""), "done": len(a), "of": len(role["tests"]), "right": round(100 * _score(a)) if a else None, "was": None, "than": ""}
+        for m in his:
+            d = {t: x for t, x in model_roles._of(all_, m, role["tests"]).items() if not a or t in a}
+            if d and (row["was"] is None or _score(d) * 100 > row["was"]):
+                row.update(was=round(100 * _score(d)), than=m)
+        out.append(row)
+    return out
+
+
 def _score(did: dict) -> float:
     return sum(x["right"] for x in did.values()) / len(did)
 

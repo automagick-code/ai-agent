@@ -349,3 +349,10 @@ A run still works in a hidden chat `timer-ID-TIME` with an empty context. What h
 Results are ticked off one by one (`job_results.waiting`, `seen`); opening the page Results ticks nothing off any more.
 "Stop a run after" (`job_form.longest`, usual 180 minutes) ends a run that hangs.
 Small bar: "N now" while the model writes (`reqlog._live`, pieces of the stream in the last 5 seconds), "idle" otherwise, and "avg t/s" over the last replies.
+
+## Hidden chats, the run button, the version (0.51.0, his words 12-31 22:21 and 22:28)
+`static/js/hidden_chats.js`, `old_chats.heads`: the chats in chats_old/, those he hid (`chat.js hideChat`) and those that left the full list. The chat of a timed job has no hide button, it goes by itself.
+Over the message box: `job_run.js runBar`, GET /api/timers/of (its own job, one set up in this chat, one of the same project); `timers.run_now`: one that is switched off runs once and stays off.
+The version stands beside the name (`__VERSION__`, web/server.py). Messages under Updates are a folded list of the last 7 days, nothing to click away.
+Roles: "Seeing" (the model that looks; the choice stands only there, Computer use, Browser has a button to it). Plain chat and Compressor are only shown while one of them stands in place of Main. Talking moved to the page Voice (`roles.js talkingBox`).
+CAREFUL: `node --check file.js` says nothing about faults in these files (they are modules); copy to .mjs first.

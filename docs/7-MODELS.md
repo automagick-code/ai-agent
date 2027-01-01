@@ -128,3 +128,7 @@ Memory before speed (0.38.1): 0.7 to 2 GB more is kept only when at least 15% fa
 
 ## What fills the main memory (12-29 21:31, his question)
 `{"do": "memory"}` in the bench inbox writes logs/memory.json (`core/ram_use.py`): for the model's program what is its own and what Windows only keeps because it was read from the file (mmap). It only looks.
+
+## The race: not reached is not lost (0.51.0, his word 12-31 22:21)
+One hang-up of Hugging Face in the middle of a download counted as "failed" for good (`race.had`). Now a download goes on where it stopped (`hf._whole`, 40 rests without a new byte, 2 minutes at most each), `hf.lost` tells the line from the model, `race.later` puts it back into the line (1 hour, then longer, a day at most), `race.mend` brings back those given up before. The list is three lists: tested and lost, not for this PC, did not work. What is unfolded stays open (`opened`): the page is drawn anew every few seconds.
+What is tested and compared: `race_run._doing` (the test that runs now, also of his own models), `race.table` and the `lines` of those that are done.

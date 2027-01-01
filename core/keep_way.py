@@ -3,9 +3,11 @@ What failed stays out. Words he searched for are marked as "last time", so the f
 from __future__ import annotations
 
 import re
+import time
 from pathlib import Path
 
-from . import diary, diary_say, flows, site_own
+from . import activity, diary, diary_say, flows, site_own, site_rules
+from .store import JsonStore
 
 MOST = 40
 QUIET = re.compile(r"^(?:read|looked at|went back|closed|waited|scrolled|brought|tried)", re.I)
@@ -62,6 +64,67 @@ def keep(base, key: str, name: str, site: str = "") -> str:
     if site:
         site_own.change(base, site, {"flow": file.stem})
     return file.stem
+
+
+ENOUGH = 3                                            # fewer steps that worked are no way worth keeping
+
+
+def steps_of(said: str) -> int:
+    return len(re.findall(r"(?m)^\d+\. ", said))
+
+
+def _name(base, site: str) -> str:
+    return f"On {site}"[:56]
+
+
+def now(access, run: str, name: str = "", site: str = "") -> str:
+    """He said in the chat that this is the way to do it there (tool browser, op keep): the newest work of this chat on that website. Gives what the model is to say."""
+    base, key = access.base, run
+    found, _more = diary.of(base, _ago(14), _ago(0), access.chat_id)
+    want = site_rules.entry(site_rules.typed(site)) if site else ""
+    for s in found:
+        sites = [r["site"] for r in reversed(s["rows"]) if r.get("site") and not diary_say.bad(r)]
+        if here := next((x for x in sites if not want or x == want or site_rules.fits(x, [want])), ""):
+            kept = keep(base, s["key"] if not key or key not in s["runs"] else key, name or _name(base, here), here)
+            return f"Kept: on {here} it is done this way from now on. It is the job flow \"{kept}\" (Jobs, Job flows) and it is chosen for that website already (Computer use, Browser, {here}, \"How it is done here\"). Nothing else has to be saved. Tell the user this in one sentence."
+    raise ValueError(f"In this chat nothing was done{' on ' + want if want else ' on a website'} that could be kept: it has to be done there once, in his browser, and work.")
+
+
+def _ago(days: float) -> float:
+    return time.time() - days * 86400 + 1
+
+
+def _asked(base) -> JsonStore:
+    return JsonStore(Path(base) / "config" / "keep_ways.json", {"no": []})
+
+
+def no(base, site: str) -> None:
+    _asked(base).change(lambda d: {"no": [*[x for x in d["no"] if x != site], site][-500:]})
+
+
+def after(access, run: str) -> dict | None:
+    """A reply is over and it worked on a website for which no way is kept yet. browser.keep_way: ask = a line under the answer, auto = it is kept at once. -> {site, key, kept: name or ""}"""
+    how = access.opt("browser.keep_way")
+    if how not in ("ask", "auto") or access.trial or not run:
+        return None
+    alone, base = access.chat_id.startswith("timer-"), access.base
+    if how == "ask" and alone:
+        return None
+    try:
+        rows = diary.one(base, run)["rows"]
+    except ValueError:
+        return None
+    done = [r for r in rows if r["run"] == run and r.get("site") and r["tool"] == "browser"]
+    for site in dict.fromkeys(r["site"] for r in reversed(done)):
+        if site_own.of(base, site).get("flow") or how == "ask" and site in _asked(base).load()["no"] or diary_say.bad([r for r in done if r["site"] == site][-1]):      # what it did last there has to have worked
+            continue
+        try:
+            if steps_of(text(base, run, site)) < ENOUGH:
+                continue
+            return {"site": site, "key": run, "kept": keep(base, run, _name(base, site), site) if how == "auto" else ""}
+        except ValueError:
+            continue
+    return None
 
 
 def told(base, host: str) -> str:

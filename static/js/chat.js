@@ -19,6 +19,7 @@ import * as waiting from "./waiting.js";
 import * as working from "./working.js";
 import * as jobRun from "./job_run.js";
 import * as results from "./results.js";
+import * as hidden from "./hidden_chats.js";
 import * as activity from "./activity.js";
 import { chatSearch } from "./chat_search.js";
 
@@ -43,7 +44,7 @@ async function saveChats() {
   const size = (c) => JSON.stringify(c).length, gone = [];
   let all = chats.reduce((n, c) => n + size(c), 0);
   for (let i = chats.length - 1; i > 0 && (i >= 30 || all > 6_000_000); i--) if (chats[i].id !== activeId && !runs.has(chats[i].id) && !chats[i].job) { gone.push(chats[i]); all -= size(chats[i]); }
-  if (gone.length) try { await api("/api/chats/old", { keep: gone }); chats = chats.filter((c) => !gone.includes(c)); renderList(); } catch { /* they stay in the list */ }
+  if (gone.length) try { await api("/api/chats/old", { keep: gone }); chats = chats.filter((c) => !gone.includes(c)); renderList(); hidden.look(); } catch { /* they stay in the list */ }
   try { localStorage.setItem(KEY, JSON.stringify(chats)); } catch { /* */ }
   try { await api("/api/chats", { chats: chats }); } catch { /* server save optional */ }
 }
@@ -71,6 +72,7 @@ export async function init(showView) {
   project.init(chatId, () => { renderMessages(); }, say);
   roadmap.init({ open: goTo, begin: beginIn });
   chatSearch(openChat);
+  hidden.start(async (id) => { await openChat({ chat: id, old: true }); hidden.look(); });
   $("messages").tabIndex = 0;          // so the arrow keys work in it
   // while the model works: text in the box is sent to it; an empty box makes the button Stop
   $("composer").onsubmit = async (e) => { e.preventDefault(); const wait = dictated.before(); if (wait && !(await wait)) return; if (pictures.waits()) await pictures.done(); const r = run(); if (!r) send(); else if (filled()) r.steer(); else r.abort.abort(); };
@@ -95,7 +97,7 @@ export async function init(showView) {
   }
   activeId = chats[0]?.id || null;
   initPicker(showView);
-  working.start({ has: (id) => Boolean(id) && chats.some((c) => c.id === id), paint: renderList, came: (r) => { if (!chats.some((c) => c.id === r.home)) jobChat(r.job, r.name); }, looked: () => jobRun.live($("messages"), activeId) });
+  working.start({ has: (id) => Boolean(id) && chats.some((c) => c.id === id), paint: renderList, came: (r) => { if (!chats.some((c) => c.id === r.home)) jobChat(r.job, r.name); }, looked: () => { jobRun.live($("messages"), activeId); jobRun.runBar($("runBar"), activeId); } });
   jobRun.start(() => { renderList(); if (active()?.job) renderMessages(true); });
   addEventListener("job-chat", async (e) => { await jobChat(e.detail.job, e.detail.name); goTo(`job-${e.detail.job}`); });
   waiting.start({ title: (id) => chats.find((c) => c.id === id)?.title || "", open: goTo, goOn, answered: asked, rules: () => showView("tools", "rules"),
@@ -298,10 +300,24 @@ const inList = (c) => !c.job || c.id === activeId || Boolean(working.state(c.id)
 function renderList() {
   const item = (c) => h("div", { class: "chat-item" + (c.id === activeId ? " active" : "") + (runs.has(c.id) || working.state(c.id) ? " works" : "") + ((working.state(c.id) || (runs.has(c.id) ? "works" : "")) === "works" ? " shine-in" : "") },
     h("button", { class: "title", title: [c.title, runs.get(c.id)?.doing, "Double click: name it yourself"].filter(Boolean).join("\n"), onclick: (e) => { if (e.detail === 2) named(c); else if (e.detail < 2) goTo(c.id); }, onkeydown: (e) => { if (e.key === "F2") named(c); } }, c.title), c.job && jobRun.open(c.job) ? h("span", { class: "job-new", title: "Results you have not ticked off" }, String(jobRun.open(c.job))) : "",
+    runs.has(c.id) || c.job ? "" : h("button", { class: "del hide", title: "Hide this chat. It goes into the list \"Hidden chats\" below, nothing is lost", "aria-label": `Hide ${c.title}`, onclick: () => hideChat(c.id) }, "\u2013"),
     h("button", { class: "del", title: "Delete chat", onclick: () => deleteChat(c.id) }, "✕"));
   const jobs = chats.filter((c) => c.job && inList(c));
   $("jobChats").replaceChildren(...(jobs.length ? [h("div", { class: "side-label" }, "Timed jobs"), ...jobs.map(item)] : []));
   $("chatList").replaceChildren(...chats.filter((c) => !c.job).map(item));
+}
+
+/** Out of the list, kept as it is (core/old_chats.py); "Hidden chats" below the list brings it back. */
+async function hideChat(id) {
+  const c = chats.find((x) => x.id === id);
+  if (!c || runs.has(id)) return;
+  if (c.messages.length) try { await api("/api/chats/old", { keep: [c] }); } catch (e) { $("chatHint").textContent = `It could not be hidden: ${e.message}`; return; }
+  chats = chats.filter((x) => x.id !== id);
+  if (activeId === id) activeId = chats.find((x) => inList(x))?.id || null;
+  await saveChats();
+  renderList();
+  renderMessages();
+  hidden.look();
 }
 
 async function deleteChat(id) {
@@ -355,6 +371,7 @@ const extra = { ask: askCard, changed: changedLine, say };
 const showPlan = () => plan.show(chatId(), Boolean(run()));   // the panel beside the chat
 
 function renderMessages(stay = false) {
+  jobRun.runBar($("runBar"), activeId);
   pictures.draw();                                    // what waits in the box belongs to the chat that is shown
   showPlan();
   project.show(chatId());
@@ -463,6 +480,7 @@ async function send(chat = null, given = "") {
       if (ev.type === "usage") { if (active() === c) showUsage(ev); if (ev.tps) reply.tps = ev.tps; continue; }
       if (ev.type === "approve") reply.ask = ev;
       else if (ev.type === "changed") reply.changed = ev;
+      else if (ev.type === "way") reply.way = { site: ev.site, key: ev.key, kept: ev.kept };
       else if (ev.type === "finish" && ev.reason === "length") reply.error = "Stopped: the context is full. Type continue.";
       else if (ev.type === "error") reply.error = ev.message;
       else take(reply, ev);

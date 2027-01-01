@@ -44,7 +44,7 @@ def left(base) -> list[dict]:
     with timers._lock:
         d = timers._load(base)
         kept = {r["id"]: r for r in d["rows"]}
-        rows = [o for o in d.get("owed") or [] if o.get("kind") == "once" or kept.get(o["id"], {}).get("on")]      # removed or switched off meanwhile: no
+        rows = [o for o in d.get("owed") or [] if o.get("kind") == "once" or o.get("once") or kept.get(o["id"], {}).get("on")]      # removed or switched off meanwhile: no
         over = [o for o in rows if o["tries"] >= TRIES]
         d["owed"] = [o for o in rows if o not in over]
         timers._save(base, d)

@@ -63,5 +63,12 @@ function draw() {
     h("div", { class: "row update-top" }, button("Look for new versions", look), h("span", { class: "muted small grow" }, st.text || tell || when), open_ > 1 && !st.text && !wanted && !all ? button(`Install all ${open_}`, () => { all = true; send({ all: true })(); }, "primary") : "", h("span", { class: "muted small" }, "Auto-update")),
     ...mine, ...st.parts.map((p) => line(p.name, p.now, stands(p), [p.id === "ffmpeg" && !st.text ? button("Remove", movie("remove")) : "", p.back ? button(`Go back to ${p.back}`, send({ back: p.id })) : "", p.open && !st.text ? button("Install", send({ get: p.id }), "primary") : ""], alone(p.alone, (on) => ({ alone: { id: p.id, on } }), p.name))),
     film && !st.parts.some((p) => p.id === "ffmpeg") ? line("ffmpeg (videos)", film.tag || "", film.running ? film.text : film.error || (film.ready ? "It was on this PC already, that one is used" : `Not here. Measures, cuts and joins videos. Free (GPLv3), about ${film.mb} MB, from ${film.from}`), film.running ? button("Stop", movie("stop")) : film.ready ? "" : button("Get ffmpeg", movie("get")), "") : "",
-    ...st.news.filter((n) => !/^Symphony \S+ is out/.test(n.text)).map((n) => h("div", { class: "row small" }, h("span", { class: "grow" }, n.text), button("OK", send({ seen: n.id }))))));
+    earlier()));
+}
+
+/** What was said about updates and models lately. To be read, nothing to click away (his word 12-31 22:21); what is wrong now stands at the part itself. */
+let told = false;
+function earlier() {
+  const rows = st.news.filter((n) => !/^Symphony \S+ is out/.test(n.text));
+  return rows.length ? h("details", { class: "small update-news", open: told, ontoggle: (e) => { told = e.target.open; } }, h("summary", {}, `Messages of the last days (${rows.length})`), h("ul", {}, [...rows].reverse().map((n) => h("li", {}, n.at ? h("span", { class: "muted" }, `${new Date(n.at * 1000).toLocaleDateString([], { month: "short", day: "numeric" })}  `) : "", n.text)))) : "";
 }

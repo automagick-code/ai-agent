@@ -1,5 +1,6 @@
 """The model race (core/race.py, core/race_pick.py, web/race_run.py): what fits, who wins, and that only what the race fetched goes."""
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -119,6 +120,37 @@ class Round(Idle):
         for _ in range(4):
             self.go()
         return race.rows(self.base)[0]
+
+    def test_hugging_face_hangs_up_and_it_comes_again(self):
+        """12-31 22:21: nearly all of the "lost" ones had only never been reached."""
+        self.go(2)
+        self.down.status.update(state="error", error="Hugging Face did not answer for a long time. (timed out)")
+        self.go()
+        r = race.rows(self.base)[0]
+        self.assertEqual((r["state"], r["misses"]), ("found", 1))
+        self.assertGreater(r["later"], time.time() + 3000)
+        self.assertIsNone(race.following(self.base))
+        self.assertNotIn("one", " ".join(race.had(self.base)).lower())
+        race.put(self.base, r["repo"], later=0)
+        self.assertEqual(race.following(self.base)["repo"], r["repo"])
+
+    def test_those_given_up_before_come_back(self):
+        race.put(self.base, "a/Old-GGUF", state="failed", quant="Q4", said="Hugging Face did not answer, 4 tries. Try again in a minute.")
+        race.put(self.base, "a/Gone-GGUF", state="gone", quant="Q4", report="Worse at Coding.")
+        race.put(self.base, "a/Bad-GGUF", state="failed", quant="Q4", report="It did not load on this PC: the connection was reset", came=5)
+        race.put(self.base, "a/No-GGUF", state="skipped", no=True, why="Hugging Face did not answer")
+        self.assertEqual((race.mend(self.base), race.mend(self.base)), (1, 0))
+        self.assertEqual({r["repo"]: r["state"] for r in race.rows(self.base)}, {"a/Old-GGUF": "found", "a/Gone-GGUF": "gone", "a/Bad-GGUF": "failed", "a/No-GGUF": "skipped"})
+        self.assertNotIn(race_pick.family("a/Old-GGUF"), race.had(self.base))
+        self.assertIn(race_pick.family("a/Gone-GGUF"), race.had(self.base))
+
+    def test_what_it_is_compared_in(self):
+        self.round(3)
+        v = race_run.view(self.app)
+        self.assertTrue(any(x["how"] == "worse" and x["right"] < x["was"] for x in v["rows"][0]["lines"]), v["rows"][0]["lines"])
+        row = next(x for x in race.table(self.base, "new/One-GGUF::Q4", ["a::Q4", "b::Q8"]) if x["done"])
+        self.assertLess(row["right"], row["was"])
+        self.assertEqual(v["doing"], {})
 
     def test_a_worse_one_goes_again(self):
         r = self.round(3)

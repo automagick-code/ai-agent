@@ -50,6 +50,20 @@ def get(app, req):
     return _view(app)
 
 
+def of_chat(app, req):
+    """The jobs that belong to this chat, for the button over the message box (static/js/job_run.js): its own job, one set up in it, or one of the same project."""
+    chat = str((req.get("query") or {}).get("chat") or "")
+    jobs = [e for e in timers.rows(app.base) if e["do"] == "work"] if chat else []
+    if not jobs:
+        return {"jobs": []}
+    appdb.open_db(app.base)
+    found = projects.get(projects.OfChat(app.base, chat, None).id)
+    root = Path(found["root_path"]) if found and found.get("root_path") else None
+    own = [e for e in jobs if f"job-{e['id']}" == chat]
+    mine = own or [e for e in jobs if e.get("chat") == chat or root and e.get("folder") and Path(e["folder"]) == root]
+    return {"jobs": [{"id": e["id"], "name": job_form.name(e), "says": timers.says(e), "next": e["next"], "on": e.get("on", True)} for e in mine[:6]]}
+
+
 def post(app, req):
     """{add: {what, do, date, time, in_minutes, every, number, weekdays}}, {remove: id}, {switch: {id, on}}, {edit: {id, ...}}, {join: [ids]}, {again: {id, name}}, {explain: id} or {now: id}."""
     b = req["body"]
@@ -75,7 +89,7 @@ def post(app, req):
     elif "explain" in b:
         _explain(app, b["explain"])
     elif "now" in b:
-        timers.change(app.base, b["now"], now_=True)
+        timers.run_now(app.base, b["now"])
     return _view(app)
 
 
@@ -166,4 +180,4 @@ def start(app) -> None:
     threading.Thread(target=timers.loop, args=(app, _work(app), _ready(app)), daemon=True).start()
 
 
-ROUTES = {("GET", "/api/timers"): get, ("POST", "/api/timers"): post, ("POST", "/api/timers/news"): news, ("GET", "/api/results"): results, ("POST", "/api/results"): results_post}
+ROUTES = {("GET", "/api/timers"): get, ("GET", "/api/timers/of"): of_chat, ("POST", "/api/timers"): post, ("POST", "/api/timers/news"): news, ("GET", "/api/results"): results, ("POST", "/api/results"): results_post}

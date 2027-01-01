@@ -1,13 +1,25 @@
 {
- "version": "0.50.0",
+ "version": "0.51.0",
  "news": [
-  "Each timed job has a chat of its own: every run leaves its result there, the steps are folded, and it stays in the list until you press OK, seen.",
-  "You see which files a run made or changed, and tables can be shown in the chat.",
-  "Tabs that websites opened by themselves are closed now, and the model never has more than 4 tabs open. Both can be changed under Computer use, Browser.",
-  "A run that hangs is stopped after 3 hours. Change it at the job.",
-  "The small bar shows the speed only while the model writes, and the average otherwise."
+  "A Run button over the message box starts a timed job from its chat or from a chat of its project.",
+  "Chats can be hidden and brought back: Hidden chats, below the list.",
+  "Model race: when Hugging Face hangs up, the download goes on by itself. Models that were never reached come back into the line, and the lists stay open.",
+  "Model race: you see which test runs now, and how the new model does beside your best one.",
+  "Websites: say save how you did it on this website, or press Yes, keep it under the answer, and it is done that way there from then on.",
+  "Roles: a role for seeing. Plain chat is gone, talking stands under Voice.",
+  "The version stands beside the name, and update messages need no click."
  ],
  "past": [
+  {
+   "version": "0.50.0",
+   "news": [
+    "Each timed job has a chat of its own: every run leaves its result there, the steps are folded, and it stays in the list until you press OK, seen.",
+    "You see which files a run made or changed, and tables can be shown in the chat.",
+    "Tabs that websites opened by themselves are closed now, and the model never has more than 4 tabs open. Both can be changed under Computer use, Browser.",
+    "A run that hangs is stopped after 3 hours. Change it at the job.",
+    "The small bar shows the speed only while the model writes, and the average otherwise."
+   ]
+  },
   {
    "version": "0.49.0",
    "news": [
@@ -353,12 +365,6 @@
    "news": [
     "Dictating: it now hears when you stop talking, also with a fan or the television on. Before, noise counted as speech and you waited 10 seconds or more. Below the box stands how long each sentence took.",
     "Dictate into one window while you click in another: say \"stay here\" in the text box you mean, or click Pin beside the headphones. \"Unpin\" ends it."
-   ]
-  },
-  {
-   "version": "0.24.3",
-   "news": [
-    "Your model gets confused less on big jobs: a big step is cut into parts only once, the first small step says clearly \"make the change\", and Python it writes in the wrong place of a call runs all the same. A job no longer breaks off when a step of the plan is gone."
    ]
   }
  ]

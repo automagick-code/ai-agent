@@ -84,6 +84,48 @@ class Keep(test_activity.Log):
         self.assertEqual(keep_way.told(self.base, "ebay.com"), "")
 
 
+class ByWord(Keep):
+    def went(self, steps=4):
+        appdb.open_db(self.base)
+        self.enterContext(mock.patch.object(flows, "folder", lambda base: self.base / "flows"))
+        desk = self.desk()
+        browse._tabs[browse._key(desk.access)] = mock.Mock(url=lambda: "https://www.newegg.com/p/1", his=False, private=False)
+        self.addCleanup(browse._tabs.clear)
+        for op, said in (("open", "opened newegg.com/gpu"), ("fill", 'searched for "rtx 5070"'), ("click", 'pressed "Used"'), ("click", 'pressed "Sort"'))[:steps]:
+            with mock.patch("core.browse.run", lambda a, b, said=said: did.note(a, said, url="https://www.newegg.com/p/1") or "ok"):
+                desk.execute("browser", {"op": op, "number": 1, "url": "https://www.newegg.com/gpu" if op == "open" else ""})
+        self.how = "ask"
+        opt = desk.access.opt
+        desk.access.opt = lambda k: self.how if k == "browser.keep_way" else opt(k)
+        desk.access.trial = False
+        return desk
+
+    def test_he_says_it_in_the_chat(self):
+        desk = self.went()
+        said = browse._run(desk.access, {"op": "keep"})
+        self.assertIn("Kept: on newegg.com", said)
+        self.assertEqual(site_own.of(self.base, "newegg.com")["flow"], "On newegg.com")      # chosen for the website already
+        with self.assertRaises(ValueError):
+            browse._run(desk.access, {"op": "keep", "url": "ebay.com"})
+
+    def test_it_is_offered_once_or_kept_by_itself(self):
+        desk = self.went()
+        got = keep_way.after(desk.access, desk.log.run)
+        self.assertEqual((got["site"], got["kept"]), ("newegg.com", ""))
+        self.how = "no"
+        self.assertIsNone(keep_way.after(desk.access, desk.log.run))
+        self.how = "ask"
+        keep_way.no(self.base, "newegg.com")
+        self.assertIsNone(keep_way.after(desk.access, desk.log.run))
+        self.how = "auto"
+        self.assertEqual(keep_way.after(desk.access, desk.log.run)["kept"], "On newegg.com")
+        self.assertIsNone(keep_way.after(desk.access, desk.log.run))      # there is one now: it is not written over
+
+    def test_too_little_to_keep(self):
+        desk = self.went(2)
+        self.assertIsNone(keep_way.after(desk.access, desk.log.run))
+
+
 del test_activity                                     # its own tests run there
 if __name__ == "__main__":
     unittest.main()

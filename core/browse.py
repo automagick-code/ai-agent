@@ -10,7 +10,7 @@ import time
 from . import agent_web, behind, bridge, browser_yes, click_rules, did as did_, his_tab, job_pages, keep_way, logins, manner, my_details, page_sight, save_bubble, site_parts, site_check, site_forget, site_own, site_rules, site_visits, timers, ways
 from .policy import NotRun
 
-OPS = ("open", "here", "read", "look", "scroll", "behind", "parts", "name", "teach", "click", "fill", "details", "password", "new_password", "back", "close")
+OPS = ("open", "here", "read", "look", "scroll", "behind", "parts", "name", "teach", "keep", "click", "fill", "details", "password", "new_password", "back", "close")
 PART = 9000                                           # characters of a page in one answer
 OWN = "a page of this job"                            # stands for the website's name
 OFF = "Working in the browser is switched off. Say what you need it for and that the user can switch it on under Computer use, Browser. Reading (web_fetch, also with the path of a page you made yourself) and searching (web_search) work without it."
@@ -180,6 +180,9 @@ def run(access, args: dict) -> str:
 
 def _run(access, args: dict) -> str:
     op = str(args.get("op") or "").strip().lower()
+    if op == "keep":                                  # the website it was on, or the one named; no tab is needed for it
+        from . import keep_way as ways
+        return ways.now(access, "", str(args.get("text") or "").strip()[:50], str(args.get("url") or "").strip())
     if access.opt("browser.on") is not True:
         raise NotRun(OFF)
     if op in ("open", "here"):

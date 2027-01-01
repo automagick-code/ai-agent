@@ -126,7 +126,7 @@ def status(app, req):
         rows.append({"id": p["id"], "name": p["name"], "now": p["tag"], "newest": new["tag"] if new else "", "date": new["date"] if new else "", "mb": sum(f["size"] for f in new["files"]) // 1_000_000 if new else 0,
                      "newer": bool(new and updates.newer(new, p)), "open": bool(updates.open_(d, p)), "alone": updates.alone(d, p), "ready": (d["ready"].get(p["id"]) or {}).get("tag", ""),
                      "bad": d["bad"].get(p["id"], {}).get(new["tag"], "") if new else "", "error": d["error"].get(p["id"], ""), "back": back["tag"] if back else "", "done": next((n["at"] for n in reversed(d["news"]) if n.get("part") == p["id"] and UPDATED.search(n["text"]) and n["text"].endswith(f" to {p['tag']}.")), 0)})
-    return {"parts": rows, "news": [n for n in d["news"] if not n["seen"] and not UPDATED.search(n["text"])][-6:], "shown": updates.shown(app), "looked": d["looked"], "text": _now["text"] or ("Next one" if _now["all"] else ""), "own": {**self_update.view(app.base), "getting": _now["own"]}}
+    return {"parts": rows, "news": [n for n in d["news"] if not UPDATED.search(n["text"]) and n.get("at", 0) > time.time() - 7 * 86400][-12:], "shown": updates.shown(app), "looked": d["looked"], "text": _now["text"] or ("Next one" if _now["all"] else ""), "own": {**self_update.view(app.base), "getting": _now["own"]}}
 
 
 def post(app, req):

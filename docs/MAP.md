@@ -549,6 +549,7 @@ The page.
 - `static/js/formsites.js` Page "Forms":
 - `static/js/gone.js` The small message "news.com closed:
 - `static/js/help.js` THE MANUAL (his word 12-30 21:10):
+- `static/js/hidden_chats.js` "Hidden chats" under the chat list (his word 12-31 22:21:
 - `static/js/history.js` Convert chat messages to API history, enriching assistant messages with tool results.
 - `static/js/hub_detail.js` Model Hub right side:
 - `static/js/hub_list.js` Model Hub left column:
@@ -650,6 +651,7 @@ The page.
 - `static/js/voices.js` Page Voice:
 - `static/js/waiting.js` "Waiting for you (3)" on top of the chat list:
 - `static/js/wav.js` One channel, 16 kHz, 16 bit, as text:
+- `static/js/way_offer.js` Under an answer:
 - `static/js/ways.js` The page Ways:
 - `static/js/working.js` WHAT IS RUNNING:
 

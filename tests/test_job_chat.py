@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest import mock
 
-from core import job_form, job_results, job_runs, reqlog, sheet_look, timers, undo
+from core import job_form, job_results, job_runs, reqlog, sheet_look, timers, timers_owed, undo
 from web import api, api_jobruns, api_timers  # noqa: F401 (api first)
 
 SHEET = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="inlineStr"><is><t>Price</t></is></c></row><row r="2"><c r="A2" t="s"><v>1</v></c><c r="C2"><v>120</v></c></row><row r="3"><c r="A3"><f>SUM(C2)</f></c></row></sheetData></worksheet>'
@@ -72,6 +72,15 @@ class Runs(unittest.TestCase):
             timers.ring(self.base, timers.rows(self.base)[0], api_timers._work(self.app))
         self.assertIn("stopped after 5 minutes", timers.news(self.base)[0]["text"])
         self.assertEqual(closed, [1])
+
+    def test_run_it_from_the_chat(self):
+        of = lambda chat: [j["id"] for j in api_timers.of_chat(self.app, {"query": {"chat": chat}})["jobs"]]      # noqa: E731
+        self.assertEqual((of("job-1"), of("c1"), of("c2"), of("")), ([1], [1], [], []))      # its own chat, the one it was made in, another one
+        timers.change(self.base, 1, on=False)
+        timers.run_now(self.base, 1)
+        self.assertEqual([e["id"] for e in timers.due(self.base)], [1])
+        self.assertFalse(timers.rows(self.base)[0]["on"])      # it was off, and is off again
+        self.assertEqual(len(timers_owed.left(self.base)), 1)      # and it still runs when the app is restarted meanwhile
 
     def test_his_choice_where(self):
         self.assertEqual(self.ring(shows="made")[0]["chat"], "c1")
