@@ -5,7 +5,7 @@ import { waysButton } from "./ways.js";
 import { siteLists } from "./site_lists.js";
 import { gray, steps } from "./browser_setup.js";
 import { partsOf } from "./site_parts.js";
-import { load as loadAll, head, st as set, settingRow, info } from "./opts.js";
+import { load as loadAll, head, st as set, settingRow, rows, info } from "./opts.js";
 import { week, visited, visits, forgetVisits } from "./diary_sites.js";
 
 let st = null, fresh = { name: "", what: "use" };
@@ -24,7 +24,7 @@ const WHAT = [["use", "may work there"], ["login", "may work there and sign in"]
 
 export function browserTab(redraw, tell) {
   const items = set.data.groups.find((g) => g.id === "browser").items, first = ["browser.on", "browser.whole", "browser.place", "browser.pointer", "browser.tabs", "browser.tabs_most", "browser.tabs_idle", "browser.tabs_wait", "browser.keep_way", "browser.with", "browser.sight", "browser.behind", "browser.frames"], usual = items.filter((x) => !first.includes(x.id) && !x.id.startsWith("browser.model"));
-  const top = [head("Working in your browser", ""), h("div", { class: "perm-card" }, first.map((id) => items.find((x) => x.id === id)).filter(Boolean).map(settingRow), h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Which model looks at pages"), h("div", { class: "muted small" }, "Chosen at the role \"Seeing\".")), h("button", { type: "button", class: "btn small", onclick: () => show("Chat", "Roles") }, "Open Roles")))];
+  const top = [head("Working in your browser", ""), h("div", { class: "perm-card" }, rows(first.map((id) => items.find((x) => x.id === id)).filter(Boolean)), h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Which model looks at pages"), h("div", { class: "muted small" }, "Chosen at the role \"Seeing\".")), h("button", { type: "button", class: "btn small", onclick: () => show("Chat", "Roles") }, "Open Roles")))];
   const load = () => api("/api/browser").then((d) => { st = d; redraw(); if (!d.there) return api("/api/browser", { connect: true }); }).catch((e) => tell(e.message, true));
   if (!st) { load(); return [...top, h("p", { class: "muted small" }, "Loading…")]; }
   const send = async (body) => { try { st = await api("/api/browser", body); if (st.said) tell(st.said); redraw(); return true; } catch (e) { tell(e.message, true); return false; } };

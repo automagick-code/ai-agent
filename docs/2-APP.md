@@ -362,3 +362,6 @@ Page Voice, off as it comes: `stay.on`, `stay.minutes` (15), `stay.level` (4 of 
 
 ## Results stand in the chat that made the job (0.53.0, his word 01-01 07:30)
 Usual now (`job_form.shows`: made); any chat can be chosen at the job (`in_chat`), or a chat of its own, or none. `timers.homes`: is the chat gone or not known, it is the oldest chat of the same project. `chat.js moveRuns`: what stood in the job's own chat moves over, in its place by time, and that chat goes unless he wrote into it. A hidden chat comes back when a result arrives (`bring`). The number of results not ticked off stands at the chat (`job_run.js openIn`).
+
+## Settings that do nothing now are folded away (0.54.0, his word 01-01 07:48 and 08:02)
+`core/options_needs.py` NEEDS: setting, the one it hangs on, the answers that make it count (one is enough; a chain counts too). `opts.js rows(items)` draws a card: what does not count stands behind three dots at the row it hangs on, no line of text (his word: no junk text). Is that row on another page, the setting stays. Only what has NO effect is in the list: what can still count for one website or program of its own (well known, cookies of websites) is not. Switch `app.fold`. The search of the settings always finds all.

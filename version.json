@@ -1,12 +1,22 @@
 {
- "version": "0.53.0",
+ "version": "0.54.0",
  "news": [
-  "Results of a timed job stand in the chat that made it, each run as one card. What was in a second chat moves over by itself. Change it at the job.",
-  "Websites: one row for each main website, with its parts below it, such as search.ebay.com or ebay.com/sch. Each part can have its own settings, and the rest comes from the main one.",
-  "When the usual way fails on one part of a website and another one works, only that part is remembered differently.",
-  "After a restart of your browser, tabs the model left open are recognized and closed. Yours stay."
+  "Settings that do nothing with your choice are folded away behind three small dots beside it, on every page. A click shows them. Example: the hours of the night, while tests may run whenever you are away. Switch: General, Updates and start, \"Fold away what does not count now\".",
+  "The workshop's tests go on again: a test that is broken off three times is set aside for a day, and the next one gets its turn. One long test had stood in the way for two days.",
+  "Your model gets long steps of a plan whole. They were cut off in the middle of a sentence, and it had to guess the rest.",
+  "Deleting a file works again when the log \"Write down what the agent does\" is off. It failed every time.",
+  "Help: new pages for Model management, Timed jobs and Browser."
  ],
  "past": [
+  {
+   "version": "0.53.0",
+   "news": [
+    "Results of a timed job stand in the chat that made it, each run as one card. What was in a second chat moves over by itself. Change it at the job.",
+    "Websites: one row for each main website, with its parts below it, such as search.ebay.com or ebay.com/sch. Each part can have its own settings, and the rest comes from the main one.",
+    "When the usual way fails on one part of a website and another one works, only that part is remembered differently.",
+    "After a restart of your browser, tabs the model left open are recognized and closed. Yours stay."
+   ]
+  },
   {
    "version": "0.52.0",
    "news": [
@@ -357,12 +367,6 @@
     "The mouse: like a person, straight or at once; three speeds; another spot in the button each time. Computer use, Programs.",
     "Better tools for programming, in any project: your model reads C, C++, C#, Java, Go, Rust, Lua and more, builds projects and gets the mistakes one by one, and after each change the app looks through all the code for names that are missing and calls that do not fit.",
     "Check Symphony (General, at the bottom): goes through every part on your PC and says what does not work."
-   ]
-  },
-  {
-   "version": "0.27.0",
-   "news": [
-    "Trusted connections, \"Add Your own\": two job flows of yours, one that reads new messages and one that answers, such as web mail in your browser. With a secret word, pairing, and permissions of its own."
    ]
   }
  ]

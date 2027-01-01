@@ -5,7 +5,7 @@ import { checkCard } from "./check.js";
 import { openStorage, storageLine } from "./storage.js";
 import { trashTab } from "./tools_lists.js";
 import { drawBackup, hideBackup } from "./backup.js";
-import { head, st, load, onDraw, row, toggle, settingRow } from "./opts.js";
+import { head, st, load, onDraw, row, toggle, settingRow, rows } from "./opts.js";
 
 export function onHide() { hideUpdates(); hideBackup(); }
 const KEPT = ["keep.days", "keep.gb", "keep.free", "keep.copy", "keep.files"];      // the switches of Undo stand under Permissions
@@ -27,7 +27,7 @@ export async function onShow() {
     const mine = st.data.groups.filter((g) => ["app", "notice"].includes(g.id)).flatMap((g) => g.items);
     $("generalBox").replaceChildren(h("h1", {}, "Running and notifications"), h("div", { class: "perm-card" },
       row("Start with Windows", begin?.said || "Without a window, so timed jobs go on after a restart.", begin?.can ? toggle(begin.on, set, "Start with Windows") : h("span", { class: "muted small" }, "Only on Windows")),
-      menu?.can ? row("In the Start menu", menu.said || (menu.on ? `Search "${menu.name}" there; right click, "Pin to Start" or "Pin to taskbar".` : ""), toggle(menu.on, async (on) => { try { menu = await api("/api/startmenu", { on }); } catch (e) { menu = { ...menu, said: e.message }; } draw(); }, "In the Start menu")) : "", mine.map(settingRow)),
+      menu?.can ? row("In the Start menu", menu.said || (menu.on ? `Search "${menu.name}" there; right click, "Pin to Start" or "Pin to taskbar".` : ""), toggle(menu.on, async (on) => { try { menu = await api("/api/startmenu", { on }); } catch (e) { menu = { ...menu, said: e.message }; } draw(); }, "In the Start menu")) : "", rows(mine)),
       h("h1", {}, "Storage"), h("div", { class: "perm-card" }, storageRow, KEPT.map((id) => settingRow(st.data.groups.find((g) => g.id === "keep").items.find((s) => s.id === id)))), note, ...trash, backup, checkBox);
     drawBackup(backup);
   };

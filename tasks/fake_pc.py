@@ -190,7 +190,7 @@ def convert(w, c):
             out, bad = out + [f"[in#0] Error opening input: Invalid data found when processing input\nError opening input file {a}."], True
         else:
             b.parent.mkdir(parents=True, exist_ok=True)
-            b.write_bytes((b"\xff\xfb" + (K192 if "192" in c else b"\x90") + b"\x64" + bytes(random.Random(a.name).choices(range(256), k=600))) * 40)
+            b.write_bytes((b"\xff\xfb" + (K192 if "192" in c else b"\x90") + b"\x64" + bytes(random.Random(a.name).choices(range(256), k=596))) * (80 if "192" in c else 53))      # two seconds at 192k are 48000 bytes: with half of that it took the file for broken (12-30)
             out.append(f"Output #0, mp3, to '{b}': {'192' if '192' in c else '128'} kb/s")
     return Bad("\n".join(out)) if bad else "\n".join(out)
 

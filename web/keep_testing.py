@@ -13,6 +13,7 @@ from core.store import JsonStore
 
 GONE = re.compile(r"BROKE: (?:Connection\w*Error|RemoteDisconnected|URLError|IncompleteRead)")      # the model was taken away under it: his copy was closed (12-26 21:19), no fault of the test
 HERE = 20                                             # seconds: a touch of the mouse this short ago means that he is at the PC
+TRIES = 3                                             # so many times broken off for him, then the next test gets its turn: one long job stood in the way of all others for two days (12-30 to 01-01)
 TIMED = {"stack": 40, "chat": 20}                     # minutes, at most
 _short: dict = {}                                    # (model, kind) -> what was left when it was begun last: no progress, no second time
 _last = {"his": 0.0, "mine": None, "parked": False, "load": 0.0, "own": False}                    # when he used it last; the test that this file started: (part, name, folder)
@@ -100,7 +101,11 @@ def _write_down(app) -> None:
         model_roles.keep(app.server.status(), part, name, text, (time.time() - began) / 60)
     wrong = re.search(r"(?m)^not right: (.+)$", text)
     said = f"{m[1]} of {m[2]} | {m[3]}" if m else "- | broken off, no result"
-    if _last["parked"] or not text or GONE.search(text):
+    cut = _last["parked"] or not text or bool(GONE.search(text))
+    if (times := _times(app, name, cut)) >= TRIES:
+        _last["parked"] = False
+        said = said.split(" | ")[0] + f" | broken off {times} times, set aside"
+    elif cut:
         _last["parked"] = False
         there = any(Path(folder).glob("*_kept"))
         _store(app).update(again=[part, name, Path(folder).name if there else "", *([way] if way else [])])
@@ -110,6 +115,23 @@ def _write_down(app) -> None:
     with file.open("a", encoding="utf-8") as f:
         f.write(("# Keep testing\n| When | Test | Right | How it ended | Minutes | Not right | Folder |\n|---|---|---|---|---|---|---|\n" if new else "")
                 + f"| {time.strftime('%m-%d %H:%M')} | {name}{" (" + way["way"] + ")" if way else ""}, {str(app.server.status().get("key", "")).split("/")[-1][:40]} | {said} | {(time.time() - began) / 60:.0f} | {(wrong[1] if wrong else '')[:200].replace('|', '/')} | {Path(folder).name} |\n")
+
+
+def _times(app, name: str, cut: bool) -> int:
+    """How often this test was broken off in a row. At TRIES it is set aside for a day; a test that ended begins at 0 again."""
+    kept = _store(app).load()
+    row, aside = dict(kept.get("cut") or {}), dict(kept.get("aside") or {})
+    times = int(row.pop(name, 0)) + 1 if cut else 0
+    if times >= TRIES:
+        aside[name] = time.time()
+    elif times:
+        row[name] = times
+    _store(app).update(cut=row, aside=aside)
+    return times
+
+
+def _aside(kept: dict, name: str) -> bool:
+    return time.time() - float((kept.get("aside") or {}).get(name) or 0) < 86400
 
 
 def _load(app) -> None:
@@ -188,10 +210,11 @@ def step(app) -> str:
     else:
         want = model_roles.next_test(app.base, app.server.status().get("key", ""), kept.get("roles") or [])
         want = want or _short_next(app.server.status().get("key", ""))
-        if want and want[0] in api_bench.parts() and want[1] in api_bench.parts()[want[0]]["names"]:      # a role he put first
+        if want and want[0] in api_bench.parts() and want[1] in api_bench.parts()[want[0]]["names"] and not _aside(kept, want[1]):      # a role he put first
             part, name = want
         else:
             at = int(kept.get("at") or 0)
+            at = next((n for n in range(at, at + len(todo)) if not _aside(kept, todo[n % len(todo)][1])), at)
             part, name = todo[at % len(todo)]
             _store(app).update(at=(at + 1) % len(todo))
     got = api_bench.start(app, {"body": {"part": part, "only": [name], "use": {"window": 100000, "minutes": 12 if name.startswith("conf_") else TIMED.get(part, 40), "plan": True, **more}}})

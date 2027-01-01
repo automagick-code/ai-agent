@@ -1,0 +1,47 @@
+<!--
+page: Timed jobs
+opens: Timed jobs
+files: static/js/tools_timers.js, static/js/jobs_list.js, static/js/job_run.js, core/timers.py, core/job_form.py, core/timers_owed.py
+-->
+# Timed jobs
+
+Work that Symphony does later, or again and again, without you. The PC has to be on and Symphony has to run.
+
+## Make one
+The easy way is the chat: "every day at 8 look for used RTX cards under 400 dollars and tell me what is good". Your model makes the job and it stands on this page.
+
+Or fill in "New job" yourself. First choose what happens:
+
+| Choice | What it is for |
+|---|---|
+| The model does it | Any work: look something up, write a list, tidy a folder |
+| Watch something for me | One value, such as a price. It remembers the values and tells you when it changes, or is below or above your number |
+| Only a command, without the model | Runs a command and tells you when its answer changes, or when it begins to fail or to work |
+| Only remind me | A message at that time |
+
+Then choose when: once, on certain weekdays, or again and again. Several times in one day are written with a comma: 07:00, 13:00.
+
+## Where you see the results
+In the chat that made the job. Each run is one card: what it found, the files it made, and its steps folded below. Press "OK, seen" when you are done with it. The green number beside the chat counts those you have not ticked.
+
+To change that, open the job and go to **"Where you see its results"**: another chat, a chat of its own, or no chat. All results of all jobs also stand under Jobs, Results.
+
+Every run begins with an empty memory. What an earlier run talked about does not get in its way.
+
+## Change a job
+Click the job to open it.
+- **Do it now** runs it at once. The button over the message box in its chat does the same.
+- **What it works with:** fields such as "Highest price". Change them and they count from the next run. "Explain it" lets the model write a plain sentence about the job and suggest fields.
+- **Use it for something else** makes a copy with other fields. It is switched off until you have filled them in.
+- **To my phone:** never, only when it found something, or every time. A phone has to be connected (Security, Trusted connections).
+- **Stop a run after:** 180 minutes at first. A run that hangs would hold up the other jobs.
+- **Then start another job:** the next one gets what this one found.
+- **The text for the model:** what it is really told. You can change it.
+
+## While nobody is there
+A timed job can not wait for your click. What needs your yes is left out, and it stands red under Jobs, Activity. If a job needs something of that kind each time, allow it on the page Permissions.
+
+## When something is odd
+- **It did not run:** was the PC asleep or Symphony closed? A job that was missed or cut off by a restart is done afterwards.
+- **It runs later than its time:** one job runs at a time, and your own chat goes first.
+- **The same job stands there twice:** press "Join them". It becomes one job with several times.

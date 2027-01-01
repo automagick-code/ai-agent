@@ -1,6 +1,6 @@
 // Page General, block "Backup" (core/backup.py, core/restore.py): one .zip in a folder he picks, and putting it back at the next start.
 import { api, h } from "./api.js";
-import { head, row, st, settingRow } from "./opts.js";
+import { head, row, st, rows } from "./opts.js";
 import { ask } from "./dialog.js";
 import { restart } from "./restart.js";
 
@@ -75,7 +75,7 @@ function draw() {
     h("div", { class: "perm-card" }, pathRow("Where to", "Best on another drive, a stick or a network folder.", d.folder, "folder", folder, "A folder outside of the app"),
       Object.entries(d.names).map(([p, name]) => tick(make, p, name, sizes ? `${sizes[p].files} files, ${size(sizes[p].size)}` : "\u2026", ABOUT[p], busy)),
       busy && d.now.kind !== "restore" ? working() : h("div", { class: "row pad-y" }, button("Back up now", () => send({ make: [...make] }), "primary", busy || !d.folder || !make.size), h("span", { class: "muted small" }, d.last ? `Last one with settings and chats: ${new Date(d.last * 1000).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "None yet.")),
-      auto.filter((s) => on || s.id === "backup.auto").map(settingRow), on && !d.folder ? h("div", { class: "warn small" }, "Choose a folder above, else nothing is backed up.") : ""),
+      rows(auto), on && !d.folder ? h("div", { class: "warn small" }, "Choose a folder above, else nothing is backed up.") : ""),
     h("div", { class: "perm-card" }, busy && d.now.kind === "restore" ? working() : d.waits ? waiting() : found ? inside() : pathRow("Restore", "Point at a file: you see what is inside, and tick what you want. Settings and chats can each go back alone. Only use files you made yourself.", file, "file", (path) => { file = path; if (path) send({ look: path }); }, "The .zip file")));
   const again = typed && box.querySelector(`[aria-label="${typed[0]}"]`);
   if (again) { again.value = typed[1]; again.focus(); }

@@ -24,10 +24,12 @@ export const saveOld = (body) => inTurn(async () => {
 });
 
 /** A small i beside a name: the explanation shows when he rests on it, a click holds it open. */
-export function info(text) {
+export const info = (text) => mark(text);
+/** more: three dots in place of the i; what a click on them does. */
+function mark(text, more = null, open = false) {
   const pop = h("span", { class: "info-pop", role: "tooltip" }, text), wrap = h("span", { class: "info-wrap" }), said = typeof text === "string" ? text : "What is this?";
   let show = null;
-  const button = h("button", { type: "button", class: "info", "aria-label": said, onclick: (e) => { e.preventDefault(); e.stopPropagation(); const on = wrap.classList.contains("held"); letGo(); wrap.classList.toggle("held", !on); if (!on) show.on(); } }, "i");
+  const button = h("button", { type: "button", class: more ? "info more-dots" : "info", "aria-label": said, ...(more ? { "aria-expanded": String(open) } : {}), onclick: (e) => { e.preventDefault(); e.stopPropagation(); if (more) return more(); const on = wrap.classList.contains("held"); letGo(); wrap.classList.toggle("held", !on); if (!on) show.on(); } }, "i");
   wrap.append(button, pop);
   show = tip(wrap, button, pop);
   return wrap;
@@ -51,8 +53,8 @@ export function pills(options, value, pick, label = "") {
   } }, text)));
 }
 
-export const row = (title, help, control) => h("div", { class: "perm-row" },
-  h("div", { class: "perm-text" }, h("b", {}, title), typeof help === "string" && help.length > SHORT ? info(help) : "", help && !(typeof help === "string" && help.length > SHORT) ? h("div", { class: "muted small" }, help) : ""), control);
+export const row = (title, help, control, more = "") => h("div", { class: "perm-row" },
+  h("div", { class: "perm-text" }, h("b", {}, title), typeof help === "string" && help.length > SHORT ? info(help) : "", help && !(typeof help === "string" && help.length > SHORT) ? h("div", { class: "muted small" }, help) : "", more), control);
 
 /** The answers, the strictest first. */
 export const steps_ = () => [...st.data.answers].reverse();
@@ -87,11 +89,32 @@ export function control(s) {
   } }, `＋ ${what === "file" ? "File" : "Folder"}…`);
   return h("span", { class: "answer-wrap" + (s.type === "lines" ? " wide" : "") }, box, ...(s.pick || []).map(pick), s.unit ? h("span", { class: "muted small" }, s.unit) : "");
 }
-export const settingRow = (s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, s.value !== s.default ? reset(s.id) : "", control(s)));
+export const settingRow = (s, more = "") => row(s.label, s.help, h("span", { class: "answer-wrap" }, s.value !== s.default ? reset(s.id) : "", control(s)), typeof more === "number" ? "" : more);      // a number: it was called by map
+
+// ---------- what does not count with the present choice is folded away (core/options_needs.py) ----------
+const shown = new Set();                               // settings whose dots he opened
+/** The setting whose choice keeps this one from counting; null when it counts. */
+function heldBy(s, all) {
+  if (!s?.needs) return null;
+  const on = s.needs.map(([id, answers]) => [all.get(id), answers]), ok = on.find(([x, answers]) => !x || answers.includes(x.value));
+  return ok ? heldBy(ok[0], all) : on[0][0];
+}
+/** A card's settings, one row each. What does not count stands behind the three dots at the row it hangs on; is that row on another page, it stays. */
+export function rows(items) {
+  const all = new Map(st.data.groups.flatMap((g) => g.items).map((x) => [x.id, x])), here = new Set(items.map((s) => s.id)), behind = new Map();
+  if (all.get("app.fold")?.value !== false) for (const s of items) {
+    let at = heldBy(s, all);
+    for (let up = at && heldBy(at, all); up; up = heldBy(at, all)) at = up;      // that one is folded away too: the dots stand where it all hangs
+    if (at && here.has(at.id)) behind.set(at.id, [...(behind.get(at.id) || []), s]);
+  }
+  const away = new Set([...behind.values()].flat()), pale = (s) => { const el = settingRow(s); el.classList.add("no-count"); return el; };
+  return items.filter((s) => !away.has(s)).flatMap((s) => [settingRow(s, dots(s, behind.get(s.id))), ...(shown.has(s.id) ? (behind.get(s.id) || []).map(pale) : [])]);
+}
+const dots = (s, more) => (more ? mark(`${more.length} more that ${more.length > 1 ? "do" : "does"} not matter with this choice: ${more.map((x) => x.label).join(", ")}. Click to see ${more.length > 1 ? "them" : "it"}.`, () => { if (!shown.delete(s.id)) shown.add(s.id); redraw(); }, shown.has(s.id)) : "");
 /** Whole groups of settings by their names, but not the ones in leave. */
 export function groups(ids, leave = [], titles = true, helps = {}) {
   return st.data.groups.filter((g) => ids.includes(g.id)).map((g) => ({ ...g, items: g.items.filter((s) => !leave.includes(s.id)) })).filter((g) => g.items.length)
-    .map((g) => [titles ? head(g.title, h("button", { type: "button", class: "link", onclick: () => save(Object.fromEntries(g.items.map((s) => [s.id, null]))) }, "Defaults"), helps[g.id] || "") : "", h("div", { class: "perm-card" }, g.items.map(settingRow))]).flat();
+    .map((g) => [titles ? head(g.title, h("button", { type: "button", class: "link", onclick: () => save(Object.fromEntries(g.items.map((s) => [s.id, null]))) }, "Defaults"), helps[g.id] || "") : "", h("div", { class: "perm-card" }, rows(g.items))]).flat();
 }
 
 /** Every row that has all his words, in its name or in its explanation. */

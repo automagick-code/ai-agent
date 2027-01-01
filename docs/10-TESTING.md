@@ -134,3 +134,11 @@ In `core/short/<kind>_*.py`: `@case(kind, name, level)`, a function of the seed 
 
 ### Short tests by sight (0.47.0)
 Kind "sight": 14 cases in `core/short/sight_1.py` (reading, comparing, state of a page) and `sight_2.py` (where to press, thousandths of the picture). 72 pictures of made-up pages in `catalog/short_pics`, drawn by `python -m tasks.make_short_pics CHROMIUM`; what stands where comes from the page itself (pages.json). Drawn anew = other fingerprints, old answers do not count any more. Eight pictures of each page: a seed above 8 shows one again with another question. Models without an mmproj file do not get them, and "everything together" leaves them out (`bank.TEXT`). No model has done them yet: look at the first run for faulty questions.
+
+### What the logs of 12-28 to 12-31 said (read 01-01, 0.54.0)
+About 200 runs, from the table and the places marked in confusion.md, not every log in full. Faults of ours, mended:
+- **delete failed 205 of 208 times** from 12-28 evening on ('NoneType' object is not subscriptable): `activity.about` wrote into a step that is not open in test chats, nor when the log is off. All results of those days are a bit too low.
+- **A step was cut at 160 signs** (`plan_parts.parts`): "..., and pho." The model guessed the folder (ev_photos, buy lists).
+- **dry_ghidra blocked the rest** from 12-30 17:17: `keep_testing.TRIES`, three times broken off = set aside for a day. It never passed (10 tries): same_as_old, says_finished.
+- The made-up ffmpeg wrote a file half as big as 192k: the model rightly doubted it, 3,000 tokens long.
+Real weakness: "twelve", 05 year: it says the command works and never ran it. In "forty" it runs it, sees it fail, and does not get to the end of the faults (0 of 8). Not looked into: conf_signs (too many turns), conf_one_song.

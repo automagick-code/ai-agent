@@ -89,8 +89,25 @@ class Keep(unittest.TestCase):
             api_bench._state["running"] = False
             keep_testing.step(self.app)                 # its line is written: parked, goes on later
             self.assertFalse(api_bench._state["running"])
-            self.assertIn("goes on later", keep_testing.view(self.app)["last"][0][3])
+            self.assertRegex(keep_testing.view(self.app)["last"][0][3], "goes on later|set aside")
         shared_model._last["his"] = 0.0
+
+    def test_one_that_is_broken_off_again_and_again_lets_the_next_one_run(self):
+        keep_testing.switch(self.app, True)
+        for n in range(3):
+            self.assertIn("started", keep_testing.step(self.app), n)
+            keep_testing._last["parked"], api_bench._state["running"] = True, False
+        self.assertIn("started", keep_testing.step(self.app))
+        self.assertEqual(self.began[:3], [self.began[0]] * 3)
+        self.assertNotEqual(self.began[3], self.began[0])
+        self.assertIn("set aside", keep_testing.view(self.app)["last"][0][3])
+        kept = keep_testing._store(self.app).load()
+        self.assertTrue(keep_testing._aside(kept, self.began[0]))
+        keep_testing._store(self.app).update(at=0)     # round again on the same day: it is passed over
+        (self.app.base / "r4" / "summary.md").write_text(f"## {self.began[3]}: 1 of 2 right; finished, 20 s")
+        api_bench._state["running"] = False
+        keep_testing.step(self.app)
+        self.assertNotEqual(self.began[4], self.began[0])
 
     def test_a_model_loaded_for_the_tests_goes_when_he_comes(self):
         stopped = []

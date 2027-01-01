@@ -135,7 +135,9 @@ class Log:
                 now["fresh"] = now["fresh"] | {str(top)}
 
     def about(self, path) -> None:
-        """Remembers how old a file is, before it is changed or deleted."""
+        """Remembers how old a file is, before it is changed or deleted. Nothing is open while the log is off or in a test chat: the delete tool failed there every time, 205 of 208 (12-28 to 01-01)."""
+        if self.now is None:
+            return
         with contextlib.suppress(OSError):
             self.now["was"][str(path)] = Path(path).stat().st_mtime
 

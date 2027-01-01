@@ -2,7 +2,7 @@
 Saved in settings.json under "agent", only what differs from the default here. The model cannot change any of it."""
 from __future__ import annotations
 
-from . import stack_kinds, voice
+from . import options_needs, stack_kinds, voice
 
 ANSWERS = ("yes", "think", "ask", "later", "no")
 SAY = {"yes": "Yes", "think": "Think twice", "ask": "Ask me", "later": "Put on my list", "no": "No"}
@@ -260,6 +260,7 @@ GROUPS = [
     ("app", "Running", [
         _b("app.tray", "Icon by the clock", "The app goes on when you close its window: timed jobs, long work, talking to its page from the browser. A click on the icon opens the window again, a right click has Quit. Off: closing the window ends the app and unloads the model.", False),
         _b("app.names", "Name my chats", "The model gives a chat a short name once it is clear what it is for, in place of the first words you said, and looks again when the chat goes on. A project that was made for this chat gets the same name. Double click on a name to give your own; that one stays. Takes the model a second or two.", True),
+        _b("app.fold", "Fold away what does not count now", "Some settings only count with a certain choice at another one, such as the hours of the night when tests may only run at night. They are then folded away behind three dots beside that other setting; a click shows them. What you set there is kept. Off: every setting always stands on the page.", True),
         _b("app.pictures", "Pictures in the chat", "Ctrl+V, dragging a file in, or the small button in the row of the message box. A picture is kept as long as the chat and is deleted with it. The model sees it when it can see pictures. Off: only text goes into the box, and the model has no tool to look at a picture again.", True),
         _n("app.picture_side", "Longest side of a picture", "A bigger picture is made smaller before it is kept. Bigger = small text is easier to read, but each one takes more of the context.", 1600, 600, 4000, "pixels"),
     ]),
@@ -462,4 +463,4 @@ def page(settings: dict) -> dict:
             "places": [{"label": label, "help": help_,
                         "cells": [{"id": f"file.{p}.{w}", "value": opt(f"file.{p}.{w}"), "default": d[i]} for i, w in enumerate(WAYS)]}
                        for p, label, help_, d in PLACES],
-            "groups": [{"id": g, "title": title, "items": [dict(s, value=opt(s["id"])) for s in items if not s.get("old")]} for g, title, items in GROUPS]}
+            "groups": [{"id": g, "title": title, "items": [dict(s, value=opt(s["id"]), **options_needs.of(s["id"])) for s in items if not s.get("old")]} for g, title, items in GROUPS]}

@@ -77,5 +77,5 @@ def parts(kind: str, words: str, his: str = "") -> list[str]:
                 "Write it down in workflows/NAME.md: what it is for, what it needs, the exact commands with blanks, what to do when it fails.",
                 "Follow what is written there on ANOTHER small case, word by word. Mend in the file what did not fit."]
     if kind == "coding" and PROGRAM.search(words) and not LOOKS.search(words):
-        return [MAKE + " " + re.split(r"\s(?:what|where|right[ _]when):", words)[0].strip().rstrip(".")[:160] + ". Look at what is there first, then write it. " + TEST, "Run it like he would, on a small real example, and see that it does what was asked."]
+        return [MAKE + " " + re.split(r"\s(?:what|where|right[ _]when):", words)[0].strip().rstrip(".")[:900] + ". Look at what is there first, then write it. " + TEST, "Run it like he would, on a small real example, and see that it does what was asked."]
     return []

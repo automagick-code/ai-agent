@@ -1,7 +1,7 @@
 // Page Chat, "Roles": one list, and a page for each role: what it is told, its model, its job flow, when it counts (core/role_cards.py). The app's own texts: role_text.js, the Helper: role_help.js, notes: notes.js.
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
-import { st, load, onDraw, head, row, toggle, groups, settingRow } from "./opts.js";
+import { st, load, onDraw, head, row, toggle, groups, rows } from "./opts.js";
 import { flowPick, forgetFlowUse } from "./flow_pick.js";
 import { drawLong } from "./long_chats.js";
 import { notesBox, onShow as showNotes } from "./notes.js";
@@ -39,7 +39,7 @@ const seen = () => { const way = value("browser.model"), e = eyes?.eyes; return 
 const value = (id) => st.data?.groups.flatMap((g) => g.items).find((x) => x.id === id)?.value;
 const seeing = () => [groupsOf(["browser.model", "browser.model_timed"]), eyes?.eyes ? h("div", { class: "perm-card" }, eyesRow(eyes.eyes, async (b) => { try { eyes = await api("/api/browser", b); draw(); } catch (e) { tell(e.message, true); } })) : "",
   h("p", { class: "muted small" }, "Pictures you put into the chat are looked at by the model that is loaded. What it does with a page, and whether it gets the picture at all, stands under Computer use, Browser.")];
-const groupsOf = (ids) => h("div", { class: "perm-card" }, (st.data?.groups.flatMap((g) => g.items) || []).filter((x) => ids.includes(x.id)).map(settingRow));
+const groupsOf = (ids) => h("div", { class: "perm-card" }, !st.data ? "" : rows((st.data.groups.flatMap((g) => g.items) || []).filter((x) => ids.includes(x.id))));
 const kindOf = (id) => best.roles.find((r) => r.id === id);
 const line = (id, name, about, control) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("button", { type: "button", class: "link tool-name", "aria-label": `Open the role ${name}`, onclick: () => open(id) }, name), h("div", { class: "muted small" }, about)), h("span", { class: "answer-wrap" }, control));
 const when = (r) => [r.always ? "always" : "", r.named ? `when you say "as ${r.name}"` : "", r.words ? `when you write: ${r.words}` : "", ...r.kinds.map((k) => `for ${kindOf(k)?.name.toLowerCase() || k}`)].filter(Boolean).join(", ") || "never yet: say when";

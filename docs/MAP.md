@@ -175,6 +175,7 @@ The work itself: nothing here knows about the page.
 - `core/once.py` WHAT STANDS ON NEVER, AND HE ASKS FOR IT HIMSELF (his word 12-29 23:27:
 - `core/one_sign.py` One sign wrong and the whole program is dead:
 - `core/options.py` Every switch and number of the tool system, in one list.
+- `core/options_needs.py` WHICH SETTINGS COUNT ONLY WITH ANOTHER ONE (his wish 01-01:
 - `core/other_backend.py` ANOTHER PROGRAM'S MODEL SERVER (his wish 12-27 09:09:
 - `core/outside.py` OUTSIDE MODELS AS ADVISERS (his wish, 12-26):
 - `core/outside_chain.py` Several outside services in a row, like the web search (search_chain.py):
