@@ -202,3 +202,5 @@
 .tests-q .link.lit { color: var(--accent); font-weight: 600; } .tests-field { display: grid; gap: 4px; margin: 10px 0; } .tests-field :is(input, textarea, select) { width: 100%; } .tests-add { margin: 0; }
 .speed-main select { flex: 1; min-width: 200px; } .speed-tiles { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 10px 0; } .speed-tile b { font-size: 1.7em; font-weight: 600; } .speed-more table { margin: 6px 0 14px; }
 .proj-know form input { flex: 1; } .proj-know { border-top: 1px solid var(--line); margin-top: 8px; }
+.ask-words > summary { cursor: pointer; color: var(--muted); padding: 4px 0; } .ask-words .ask-note { width: 100%; margin: 4px 0; }
+.page input.switch { flex: none; width: 36px; align-self: center; }

@@ -29,6 +29,15 @@ def letter(subject="", text="", sender=f"Ann <{HIS}>", results=GOOD, number="", 
     return m.as_bytes()
 
 
+def setUpModule():
+    """The soft no before a question has tests of its own (test_switches.py); here the question comes at once."""
+    from unittest import mock as _mock
+    from core import asking
+    p = _mock.patch.object(asking, "soften", lambda access, name, args, question: question)
+    p.start()
+    unittest.addModuleCleanup(p.stop)
+
+
 class Trust(unittest.TestCase):
     def check(self, results, server=SERVER):
         return mail_trust.passed(email.message_from_bytes(letter(results=results)), "home.test", server)[0]

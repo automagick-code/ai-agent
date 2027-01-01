@@ -25,14 +25,15 @@ Before it answers, the model thinks. You can read along: the thinking stays open
 - **Thinking and steps** open by themselves while they run, and shut when the next one begins. What you open yourself stays open. Change it under General, Appearance, "Open by itself while it works".
 - **You can go on writing.** What you send now reaches the model at its next step: "leave out the ones from 2019". It needs at least one tool switched on.
 - **"Stop"** as the first word of a message stops the work, and so does the stop button.
-- **Several chats:** there is one model, so one chat works and the others wait in line. While a chat waits for your Allow, the next one has the model.
+- **Several chats:** there is one model, so one chat works and the others wait in line. While a chat waits for your answer, the next one has the model.
 - **A chat goes on working** while you look at another one or at the settings. Closing Symphony's window ends the work, unless the icon by the clock is switched on (General).
 
 ## When it asks you
 Some steps need your yes. A box comes up in the chat, with what it wants to do:
-- **Allow** or **Deny.** Both can carry a line for the model.
-- **Change it first:** the step is not run; the model does it your way.
-- **Why?** It explains itself first. The question stays open.
+- **Once, In this project, Always:** it runs. The last two count for exactly this thing from now on. Some questions have only **Allow**.
+- **No:** it is not done. **Later:** the job goes on without it, and the question waits under "Waiting for you".
+- **Say something with it:** write to the model. "Send only this" does not run the step, the model does it your way.
+- **Ask it why:** it explains itself first. The question stays open.
 
 If you do not answer in time (10 minutes, unless you change it), the job goes on without that step. What was left out stands under "Waiting for you", above the list of chats. What it may do without asking: see Permissions.
 

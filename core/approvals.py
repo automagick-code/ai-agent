@@ -22,14 +22,17 @@ def wait(info: dict):
             asked["said"] = "guard"
             yield {"type": "tool", "name": "security bot", "detail": f"you said: {quote}"[:200], "ok": True, "result": f"Not asked again. {why}"[:600]}
             return True
+        if info.get("soft"):                 # it may ask, but has to want it (core/asking.py)
+            asked["said"] = "soft"
+            return False
         info = dict(info, detail=f"{info.get('detail') or ''}\n\nWhy you are asked: {why}".strip())
     key, began = secrets.token_hex(8), time.time()
-    entry = _pending[key] = [threading.Event(), False, {"summary": str(info.get("summary") or ""), "detail": str(info.get("detail") or ""), "at": time.time(), "chat": "", "reason": str(info.get("reason") or "")}]
+    entry = _pending[key] = [threading.Event(), False, {"summary": str(info.get("summary") or ""), "detail": str(info.get("detail") or ""), "at": time.time(), "chat": "", "reason": str(info.get("reason") or ""), "about": [list(a) for a in info.get("about") or ()]}]
     try:
-        yield dict({k: v for k, v in info.items() if not callable(v) and k != "wait"}, type="approve", id=key)
+        yield dict({k: v for k, v in info.items() if not callable(v) and k not in ("wait", "about", "hint", "soft")}, **({"switch": True} if info.get("about") else {}), type="approve", id=key)
         for _ in range(int(info.get("wait") or WAIT_SECONDS)):
             if entry[0].wait(1):
-                asked["said"] = "you" if entry[1] else "no"
+                asked["said"] = "you" if entry[1] else "no" if entry[1] is False else "later"
                 asked.update(note=entry[2].get("note", ""), change=entry[2].get("change", False), alone=entry[2].get("alone", False))
                 return entry[1]
             yield {"type": "ping"}
@@ -77,14 +80,20 @@ def why(key: str, port: int, more: str = "") -> str:
     return str(got.get("answer") or "").strip()[:1500]
 
 
-def answer(key: str, allowed: bool, note: str = "", change: bool = False, alone: bool = False) -> None:
-    """note: his words with it. change: not run, but wanted in his way. alone: a timed job, nobody was there; that is no "no" of his."""
+def about(key: str) -> tuple[list, str]:
+    """What "always" would count for, and the chat."""
+    entry = _pending.get(key)
+    return (entry[2]["about"], entry[2]["chat"]) if entry else ([], "")
+
+
+def answer(key: str, allowed: bool | None, note: str = "", change: bool = False, alone: bool = False) -> None:
+    """allowed None = later: the job goes on, the question waits on his list. note: his words with it. change: not run, but wanted in his way. alone: a timed job, nobody was there; that is no "no" of his."""
     entry = _pending.get(key)
     if not entry:
         raise ValueError("That question is no longer waiting.")
     entry[2]["alone"] = alone
     if note := str(note or "").strip()[:4000]:
-        allowed = allowed and not change
+        allowed = allowed and not change if allowed is not None else None
         entry[2].update(note=note, change=change)
         said = "his yes to" if allowed else "his answer, change it first, to" if change else "his no to"
         steer.add(entry[2]["chat"], f"{note}\n__NOTE__ [app note] The user wrote this with {said}: {entry[2]['summary'][:300]}")      # his own words stand alone before the mark: the security bot counts only those

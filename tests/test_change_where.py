@@ -321,3 +321,12 @@ class Everywhere(Change):
     def test_two_names_become_one(self):
         self.put("a.py", "client = 1\nmember = 2\n")
         self.assertIn("Mind: in a.py there was member already", self.go(what="client", new="member", everywhere=True))
+
+
+def setUpModule():
+    """The soft no before a question has tests of its own (test_switches.py); here the question comes at once."""
+    from unittest import mock as _mock
+    from core import asking
+    p = _mock.patch.object(asking, "soften", lambda access, name, args, question: question)
+    p.start()
+    unittest.addModuleCleanup(p.stop)

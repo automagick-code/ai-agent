@@ -1,6 +1,7 @@
 """May this tool call run? The answer comes from the switches on the Tools page (core/options.py), never from the model.
 
 yes    it runs.
+On this page there are only switches now (his word 01-01 13:25): on = yes, off = all the others, and off means: the model may ask (core/asking.py), he allows it once or for good (core/grants.py).
 think  it is not run the first time; the model is told what is special and may send it again with why.
 ask    the user is asked; no answer in time = later.
 later  it goes on the user's list and the model carries on with other work.
@@ -11,7 +12,7 @@ import difflib
 import re
 from pathlib import Path
 
-from . import act_rules, danger, guard, his_browser, kinds, options, places, send_rules
+from . import act_rules, danger, grants, guard, his_browser, kinds, options, places, send_rules
 
 PLACE = {p[0]: p[1] for p in options.PLACES}
 ACT = {a[0]: a[1] for a in options.ACTS}
@@ -32,14 +33,26 @@ class Never(NotRun):
 class Verdict:
     """The strictest answer so far, and why."""
 
-    def __init__(self) -> None:
+    def __init__(self, access=None) -> None:
+        self.access, self.about = access, []           # about: [(switch, the exact thing, in words)], for what hangs on a switch of his
+        self.hint = ""                                 # a better way, told with the soft no
         self.answer, self.why, self.lines = "yes", [], []
         self.say = ""                                  # a refusal in words of its own
         self.hard, self.ids = False, []                # hard: the app forbids it, not a setting of his; ids: settings that say no
 
-    def add(self, answer: str, why: str, line: str = "") -> None:
+    def add(self, answer: str, why: str, line: str = "", sw: str = "", key="") -> None:
+        """sw: the switch this hangs on; key: the exact thing a yes for good counts for."""
         if answer == "yes":
             return
+        if sw and self.access is not None:
+            kept = grants.has(self.access.base, sw, key, getattr(self.access, "project_now", None))
+            if kept == "yes":
+                return
+            if kept == "never":
+                answer, why = "no", f"{why}. He said that he does not want to be asked about this"
+            elif answer != "think":
+                answer = "ask"
+                self.about.append((sw, str(key), (line or why)[:200]))
         if options.ORDER[answer] > options.ORDER[self.answer]:
             self.answer, self.why, self.lines = answer, [], []
         if answer == self.answer:
@@ -60,19 +73,17 @@ def place(access, verdict: Verdict, path: Path, way: str, line: str = "") -> str
         return kind
     why = access.why_important(path)
     said = {"important": f"{path} is important: {why}"}.get(kind, f"{path} belongs to: {PLACE[kind]}")
-    if answer == "no":
-        verdict.ids.append(f"file.{kind}.{way}")
-    verdict.add(answer, f"{said}. It would be {'deleted' if way == 'delete' else 'changed' if way == 'change' else 'read'}", line)
+    verdict.add(answer, f"{said}. It would be {'deleted' if way == 'delete' else 'changed' if way == 'change' else 'read'}", line, f"file.{kind}.{way}", path)
     return kind
 
 
 def command(access, text: str, cwd: Path) -> Verdict:
-    verdict = Verdict()
+    verdict = Verdict(access)
     texts = [text, *(t for _n, t in danger.scripts(text, cwd))]
     if (line := next(filter(None, map(his_browser.opened_by, texts)), "")):
         now = act_rules.said(access.base, "browser", "\n".join(texts), access.opt("do.browser"))[0]
-        verdict.add(now, "This would open the user's own browser", line)
-        verdict.say = "" if now != "no" else f"This would open the user's own browser: {line}. " + his_browser.say(access.opt("browser.on") is True)
+        verdict.add(now, "This would open the user's own browser", line, "do.browser", line)
+        verdict.hint = "" if now == "yes" else his_browser.say(access.opt("browser.on") is True)
     if any(his_browser.around(t) for t in texts):
         verdict.hard = True
         verdict.add("no", "This reaches for the line to the user's browser past the app")
@@ -83,13 +94,13 @@ def command(access, text: str, cwd: Path) -> Verdict:
         verdict.say = (f"This would copy {loop[0]} into a folder that lies inside of it, and Windows then copies the copy too, again and again. Leave the new folder out: "
                        f"robocopy \"{whole}\" \"{loop[1]}\" /E /XD \"{loop[1]}\" (robocopy ends with 1 when all went well). For single files there is no need: the app keeps a copy of every file before it is changed.")
     acts, touched = kinds.look(text, cwd)
-    verdict.add(act_rules.said(access.base, "commands", "\n".join(texts), access.opt("do.commands"))[0], ACT["commands"])
+    verdict.add(act_rules.said(access.base, "commands", "\n".join(texts), access.opt("do.commands"))[0], ACT["commands"], "", "do.commands", text)
     for act, line in acts.items():
         if act != "send":
             now, by = act_rules.said(access.base, act, "\n".join([*texts, line]), access.opt(f"do.{act}"))
-            verdict.add(now, ACT[act] + (f" ({by})" if by else ""), line)
+            verdict.add(now, ACT[act] + (f" ({by})" if by else ""), line, f"do.{act}", line)
     for answer, why, line in send_rules.said(access.base, texts, acts.get("send", ""), access.opt("do.send")):
-        verdict.add(answer, why, line)
+        verdict.add(answer, why, line, "do.send", line)
     if "delete" in acts and access.modes["delete"] != "allow":
         verdict.add("no" if access.modes["delete"] == "off" else "ask", "Deleting (the whole group)", acts["delete"])
     for name, way, line in touched:
@@ -99,25 +110,25 @@ def command(access, text: str, cwd: Path) -> Verdict:
         if way == "read" and not places.secret(name):      # programs are started and looked at everywhere
             continue
         if access.own(path) and way != "read":        # what is left of reading here are keys: they follow their own row (12-26: "type config\\mcp.json" went through)
-            verdict.add(act_rules.said(access.base, "self", "\n".join(texts), access.opt("do.self"))[0], "This is the app's own settings folder", line)
+            verdict.add(act_rules.said(access.base, "self", "\n".join(texts), access.opt("do.self"))[0], "This is the app's own settings folder", line, "do.self", text)
             continue
         place(access, verdict, path, way, line)
     if "delete" in acts:
         for path, why in access.important().items():       # named without its folder, or inside a script
             if re.search(r"(?<![\w.])" + re.escape(path.name) + r"(?![\w.])", acts["delete"]):
-                verdict.add(access.opt("file.important.delete"), f"{path} is important: {why}. It would be deleted", acts["delete"])
+                verdict.add(access.opt("file.important.delete"), f"{path} is important: {why}. It would be deleted", acts["delete"], "file.important.delete", path)
     return verdict
 
 
 def files(access, name: str, args: dict, path: Path) -> Verdict:
     """For the file tools."""
-    verdict = Verdict()
+    verdict = Verdict(access)
     way = {"write_file": "change", "edit_file": "change", "delete": "delete"}.get(name, "read")
     place(access, verdict, path, way)
     if name == "delete" and path.is_dir():
         for inside, why in access.important().items():
             if path in inside.parents:
-                verdict.add(access.opt("file.important.delete"), f"{inside} is in it, and that is important: {why}")
+                verdict.add(access.opt("file.important.delete"), f"{inside} is in it, and that is important: {why}", "", "file.important.delete", path)
                 break
         for inside in access.locks():
             if path in inside.parents:
@@ -126,7 +137,7 @@ def files(access, name: str, args: dict, path: Path) -> Verdict:
         gone = _emptied(name, args, path)
         if gone >= access.opt("important.empty") and places.kind(access, path) == "important":
             verdict.add(access.opt("file.important.delete"),
-                        f"{path} is important: {access.why_important(path)}. This takes {gone}% of it away, which is like deleting it")
+                        f"{path} is important: {access.why_important(path)}. This takes {gone}% of it away, which is like deleting it", "", "file.important.delete", path)
     return verdict
 
 
@@ -150,9 +161,7 @@ def settle(access, name: str, args: dict, verdict: Verdict) -> dict | None:
     if verdict.answer == "yes":
         return guard.doubt(access, name, args, verdict)      # None, or a question when it can not be undone and the security bot is on
     why = "; ".join(verdict.why[:4])
-    if verdict.answer == "no" and not verdict.hard and "verdict" in (getattr(access, "over", None) or {}):
-        verdict.answer = "ask"                        # he asked for it himself, and now he is asked (core/once.py)
-    ids = [] if verdict.hard else ["verdict", *verdict.ids]
+    ids = [] if verdict.hard else list(verdict.ids)
     shown = "\n".join(verdict.lines[:6]) or str(args.get("command") or args.get("path") or "")[:800]
     if verdict.answer == "no" and verdict.say:
         raise Never(verdict.say, ids, why)
@@ -172,5 +181,5 @@ def settle(access, name: str, args: dict, verdict: Verdict) -> dict | None:
         number = access.hold(name, args, why, shown)
         raise NotRun(f"{why}. This needs the user, who may be away. It is on their list now (number {number}). Do not wait and do not try it "
                      "another way: go on with everything that does not depend on it, and mention it in your report.")
-    return {"summary": f"Wants to: {why}", "detail": shown, "wait": access.opt("answers.wait"), "hold": lambda: access.hold(name, args, why, shown),
-            **guard.spare(access, name, args, verdict, shown)}
+    return {"summary": f"Wants to: {why}", "detail": shown, "wait": access.opt("answers.wait"), "hold": lambda: access.hold(name, args, why, shown, verdict.about),
+            **({"about": verdict.about} if verdict.about else {}), **({"hint": verdict.hint} if verdict.hint else {}), **({} if any(sw == "do.self" or sw.startswith("file.secrets.") for sw, _k, _l in verdict.about) else guard.spare(access, name, args, verdict, shown))}      # its own permissions and his keys: always his own click

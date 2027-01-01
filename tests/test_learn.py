@@ -4,6 +4,7 @@ import os
 import unittest
 from unittest import mock
 
+from core import held
 from core import agent_loop, appdb, cards, important, learn, projects, runner, sheet, shell, usage
 from core.app import App
 from core.desk_fix import Fix
@@ -11,6 +12,7 @@ from core.options import Options
 from web import api_agent, api_tools
 
 from . import test_tools3
+
 
 class Base(test_tools3.Base):
     def call(self, tool, /, **args):
@@ -247,19 +249,20 @@ class InAReply(unittest.TestCase):
         sent, events = self.reply([
             ("run_command", {"command": "rm data.db"}),                                                 # important: think twice
             ("run_command", {"command": "rm data.db", "why": "It is an empty test file."}),
-            ("run_command", {"command": "git push"}),                                                   # on the list
+            ("run_command", {"command": "git push"}),                                                   # the soft no: it may ask, and does not
             ("run_command", {"command": "ecko hello calc"})],
             job)
         said = [m["content"] for m in sent[-1]["messages"] if m["role"] == "tool"]
         self.assertIn("call 1: NOT RUN]", said[0])
         self.assertIn("call 2: WORKED]", said[1])
         self.assertIn("deleted 1 (data.db)", said[1])
-        self.assertIn("call 3: NOT RUN]\nSend out", said[2])
+        self.assertIn("call 3: NOT RUN]\nThe user has this switched off: Send out", said[2])
         self.assertIn("call 4: FAILED]", said[3])
         self.assertEqual([e for e in events if e["type"] == "approve"], [])
         self.assertNotIn("fix: run_command", json.dumps(sent[-1]["messages"]))                # held back is not a fault
         changed = [e for e in events if e["type"] == "changed"][-1]
         # the next message: what the user allowed is told, and the tool list has not moved
+        held.add(self.base, "c", "run_command", {"command": "git push"}, "Send out")
         req = {"body": {"id": 1, "ok": False}}
         api_tools.held_post(self.app, req)
         before = [{"role": "user", "content": job}, {"role": "assistant", "content": "I am done."}]

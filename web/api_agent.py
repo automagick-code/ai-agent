@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, asker, browse, cards, chat, chat_folder, chat_name, checks, contacts, context_budget, diary_model, flows, guard, hands, his_facts, home, keep_way, lastsent, learn_program, lessons, may_say, mcp, notes, once, outside_help, outside_plan, permissions, picture_send, pictures, plan_text, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, sight_switch, shell, stack, stack_chat, steer, switcher, tab_keeper, tool_words,
+from core import (agent_loop, agent_tools, appdb, approvals, asked, asker, browse, cards, chat, chat_folder, chat_name, checks, contacts, context_budget, diary_model, flows, grants, guard, hands, his_facts, home, keep_way, lastsent, learn_program, lessons, may_say, mcp, notes, once, outside_help, outside_plan, permissions, picture_send, pictures, plan_text, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, sight_switch, shell, stack, stack_chat, steer, switcher, tab_keeper, tool_words,
                   thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun
@@ -216,9 +216,19 @@ def last_sent(app, req):
 
 
 def approve(app, req):
-    """{id, ok, note: his words with it, change: true = not run, but done anew in his way}"""
+    """{id, ok, note: his words with it, change: true = not run, but done anew in his way, keep: "project" or "always" with a yes, later: true}"""
     b = req["body"]
-    approvals.answer(str(b.get("id", "")), b.get("ok") is True, str(b.get("note") or ""), b.get("change") is True)
+    id_, ok, note = str(b.get("id", "")), b.get("ok") is True, str(b.get("note") or "")
+    about, chat = approvals.about(id_)
+    if about and ok and b.get("keep") in ("project", "always"):
+        appdb.open_db(app.base)
+        project = projects._chats(app.base).get(chat) if b["keep"] == "project" else None
+        if b["keep"] == "project" and not project:
+            raise ValueError("This chat belongs to no project.")
+        grants.keep(app.base, about, project)
+    elif about and not ok and grants.NEVER_ASK.search(note):
+        grants.keep(app.base, about, None, "never")
+    approvals.answer(id_, None if b.get("later") is True else ok, note, b.get("change") is True)
     return {"ok": True}
 
 

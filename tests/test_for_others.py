@@ -80,7 +80,7 @@ class NeedsTheExtension(Base):
         with mock.patch.object(bridge, "there", lambda: False):
             self.assertEqual(bridge.state(self.base), "new")
             self.assertIn("not in your browser yet", ways.missing(access, "read", "browser"))
-            self.assertIn("not set up yet", " ".join(may_say.rows(access)["no"]))
+            self.assertIn("not set up yet", " ".join(may_say.rows(access)["gone"]))
             (self.base / "config" / "browser_line.json").write_text(json.dumps({"sealed": ext_lock.seal("s")}))
             self.assertEqual(bridge.state(self.base), "closed")      # only closed now: nothing is gray
             self.assertEqual(ways.missing(access, "read", "browser"), "")

@@ -18,7 +18,7 @@ def _opt(access):
 
 
 def gate(access, args: dict) -> dict | None:
-    from .. import policy
+    from .. import places, policy
     if not on():
         raise policy.NotRun("The phone is not connected (page Security, Trusted connections). Say it in the chat.")
     verdict, op = policy.Verdict(), str(args.get("op") or "").strip().lower()
@@ -27,6 +27,8 @@ def gate(access, args: dict) -> dict | None:
     if access.opt("tool.phone") == "ask":
         verdict.add("ask", "send this to you, outside this PC", str(args)[:800])
     if op == "file":
+        if places.secret(str(args.get("path") or "")):
+            raise policy.NotRun("Key files and passwords are never sent out of this PC.")
         verdict = policy.files(access, "read_file", args, access.resolve_for("read_file", str(args.get("path") or "")))
         if (way := _opt(access)("phone.files_out")) != "yes":
             verdict.add(way, "send this file to you, outside this PC" if way == "ask" else "Sending files out", str(args.get("path"))[:300])

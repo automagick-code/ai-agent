@@ -54,29 +54,19 @@ export function pills(options, value, pick, label = "") {
 export const row = (title, help, control) => h("div", { class: "perm-row" },
   h("div", { class: "perm-text" }, h("b", {}, title), typeof help === "string" && help.length > SHORT ? info(help) : "", help && !(typeof help === "string" && help.length > SHORT) ? h("div", { class: "muted small" }, help) : ""), control);
 
-/** The answers, the strictest first. */
-export const steps_ = () => [...st.data.answers].reverse();
-export function answer(cell, label = "", bare = false) {      // bare: the arrow stands elsewhere, for the whole line
-  const box = h("select", { class: "answer a-" + cell.value, "aria-label": label, title: cell.value === cell.default ? "This is the default" : "Changed. Default: " + name(cell.default) });
-  box.append(...steps_().map(([id, text]) => h("option", { value: id, selected: id === cell.value }, text)));
-  box.onchange = () => save({ [cell.id]: box.value });
-  return h("span", { class: "answer-wrap" }, !bare && cell.value !== cell.default ? reset(cell.id) : "", box);
-}
-const name = (id) => (st.data.answers.find((a) => a[0] === id) || [id, id])[1];
-export const reset = (...ids) => h("button", { type: "button", class: "link undo-dot", title: "Back to the default", "aria-label": "Back to the default", onclick: () => save(Object.fromEntries(ids.map((id) => [id, null]))) }, "↺");
-
-export function setAll(ids) {
-  const box = h("select", { class: "answer set-all", "aria-label": "Set all in this table" }, h("option", { value: "" }, "Set all to…"),
-    steps_().map(([id, text]) => h("option", { value: id }, text)), h("option", { value: "default" }, "Defaults"));
-  box.onchange = () => box.value && save(Object.fromEntries(ids.map((id) => [id, box.value === "default" ? null : box.value])));
-  return box;
-}
+/** Every permission is a switch (his word 01-01 13:25): on = it does it, off = it has to ask him (core/asking.py). What was an answer of several before counts as off, but yes and "think twice". */
+export const isOn = (v) => ["yes", "think", "allow", "read", "limit", "login", "use"].includes(v);
+export const answer = (cell, label = "") => toggle(isOn(cell.value), (on) => save({ [cell.id]: on === isOn(cell.default) ? null : on ? "yes" : cell.choices?.some((c) => c[0] === "ask") ? "ask" : "no" }), label);
+export const reset = (...ids) => h("button", { type: "button", class: "link undo-dot", title: "Back to the default", "aria-label": "Back to the default", onclick: () => save(Object.fromEntries(ids.map((id) => [id, null]))) }, "\u21ba");
+/** A choice that only says whether it may: yes beside never or ask. */
+export const mayBe = (choices) => { const ids = choices.map((c) => c[0]); return ids.includes("yes") && (ids.includes("never") || ids.includes("ask")); };
 
 /** The name of a group; help: the explanation behind its i. */
 export const head = (title, extra = "", help = "") => h("div", { class: "page-head tools-head" }, h("h1", {}, title, help ? info(help) : ""), extra);
 
 export function control(s) {
   if (s.type === "switch") return pills([[true, "On"], [false, "Off"]], s.value, (v) => save({ [s.id]: v }));
+  if (s.type === "choice" && mayBe(s.choices)) return answer(s, s.label);
   if (s.type === "choice") return pills(s.choices, s.value, (v) => save({ [s.id]: v }));
   const box = s.type === "lines" ? h("textarea", { rows: Math.min(Math.max(String(s.value).split("\n").length, 2), 10), "aria-label": s.label })
     : h("input", { type: s.type === "number" ? "number" : s.secret ? "password" : "text", autocomplete: "off", min: s.min, max: s.max, step: "any", "aria-label": s.label });
@@ -87,7 +77,7 @@ export function control(s) {
   } }, `＋ ${what === "file" ? "File" : "Folder"}…`);
   return h("span", { class: "answer-wrap" + (s.type === "lines" ? " wide" : "") }, box, ...(s.pick || []).map(pick), s.unit ? h("span", { class: "muted small" }, s.unit) : "");
 }
-export const settingRow = (s, title = s.label) => row(typeof title === "number" ? s.label : title, s.help, h("span", { class: "answer-wrap" }, s.value !== s.default ? reset(s.id) : "", control(s)));      // a number: it was called by map
+export const settingRow = (s, title = s.label) => row(typeof title === "number" ? s.label : title, s.help, h("span", { class: "answer-wrap" }, s.value !== s.default && s.type !== "switch" && !(s.type === "choice" && mayBe(s.choices)) ? reset(s.id) : "", control(s)));      // a number: it was called by map
 
 // ---------- sub settings (core/options_needs.py; his word 01-01 09:18): in a drop-down below the one they belong to, and not there at all while they have no effect ----------
 const shown = new Set();                               // settings whose drop-down he opened
@@ -118,7 +108,7 @@ export function found(find) {
   add("Permissions: one by one", st.data.acts.filter((a) => has(a.label, a.help, "permissions")).map((a) => row(a.label, a.help, answer(a, a.label))));
   add("Permissions: files, by where they are", st.data.places.filter((p) => has(p.label, p.help, "permissions")).map((p) => row(p.label, p.help, h("span", { class: "answer-wrap" }, p.cells.map((c, i) => [["Read ", "Change ", "Delete "][i], answer(c, p.label)]).flat()))));
   for (const g of st.data.groups.filter((x) => !["phone", "phone_may"].includes(x.id))) add(      // those stand with each connection: Security, Trusted connections
-    g.title, g.items.filter((s) => has(s.label, s.was || "", s.help, g.title)).map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, s.value !== s.default ? reset(s.id) : "", control(s)))));
+    g.title, g.items.filter((s) => has(s.label, s.was || "", s.help, g.title)).map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, s.value !== s.default && s.type !== "switch" && !(s.type === "choice" && mayBe(s.choices)) ? reset(s.id) : "", control(s)))));
   add("Tools", st.data.tools.filter((x) => has(x.name, titleOf(x.name), x.about, ...textsOf(x))).map((x) => row(titleOf(x.name), textsOf(x)[0], pills(x.kind === "built in" ? [["on", "On"], ["ask", "Ask"], ["off", "Off"]] : [["named", "When I name it"], ["on", "On"], ["ask", "Ask"], ["off", "Off"]], x.state, (v) => save({ ["tool." + x.name]: v })))));
   return out.length ? out : h("p", { class: "muted" }, "Nothing here has these words. Colors and fonts are under Appearance, updates under General, what belongs to one model under Models.");
 }

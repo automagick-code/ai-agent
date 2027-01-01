@@ -176,14 +176,13 @@ class Permission(Folder):
     def test_a_command_never_opens_his_browser(self):
         for on, word in ((False, "switched off now"), (True, "tool browser")):
             access = self.access(**{"browser.on": on, "do.commands": "yes"})
-            with self.assertRaisesRegex(NotRun, "user's own browser(?s:.*)" + word):
-                agent_tools.gate(access, "run_command", {"command": "Start-Process timer.html"})
+            got = agent_tools.gate(access, "run_command", {"command": "Start-Process timer.html"})
+            self.assertRegex(got["summary"] + got["hint"], "user's own browser(?s:.*)" + word)
         script = access.roots[0] / "show.py"
         script.parent.mkdir(parents=True, exist_ok=True)
         script.write_text("import webbrowser\nwebbrowser.open('https://x.test')\n")
         self.addCleanup(script.unlink)
-        with self.assertRaisesRegex(NotRun, "webbrowser.open"):
-            agent_tools.gate(access, "run_command", {"command": f'python "{script}"'})
+        self.assertIn("webbrowser.open", agent_tools.gate(access, "run_command", {"command": f'python "{script}"'})["detail"])
 
     def test_no_way_around_the_app(self):
         access = self.access()
@@ -270,7 +269,8 @@ class Permission(Folder):
         card = agent_tools.gate(access, "browser", {"op": "click", "number": 1})
         self.assertIn("cost money", card["summary"])
         self.assertIn("Name: Ann", card["detail"])
-        self.assertFalse({"guard", "hold"} & set(card))                    # paying: as long as he does not set it otherwise, neither the bot nor "My list" answers
+        self.assertNotIn("guard", card)                    # paying: as long as the switch is off, always his own click
+        self.assertEqual(card["about"], [("browser.pay", "good.test", "pay, buy or order something on good.test")])
 
     def test_he_sets_what_is_enough(self):
         """His word, 12-26 18:47: sending, an account, terms: his words in the chat can be enough, or nothing at all."""
@@ -284,7 +284,7 @@ class Permission(Folder):
                 card = go(access)
                 self.assertIn("sends or posts", card["summary"])
                 self.assertIs(card["guard"]()[0], want, text)
-        self.assertNotIn("guard", go(self.access(**{"browser.on": True, "browser.post": "ask"})))
+        self.assertIn("guard", go(self.access(**{"browser.on": True, "browser.post": "ask", "answers.smart": True})))      # off is off: with Smart permissions his words count for every switch
         self.assertIsNone(go(self.access(**{"browser.on": True, "browser.post": "yes"})))
         self.tab(dict(button("Buy now"), key="k", fields=[], seen=True, off=False))
         self.assertIn("cost money", go(self.access(**{"browser.on": True, "browser.post": "yes"}))["summary"])
@@ -311,8 +311,7 @@ class Permission(Folder):
         access = self.access(**{"browser.on": True})
         site_rules.allow(self.base, "c1", "bank.test")
         site_rules.rule(self.base, "bank.test", "never")
-        with self.assertRaisesRegex(NotRun, "never touch"):
-            agent_tools.gate(access, "browser", {"op": "open", "url": "https://bank.test"})
+        self.assertEqual(agent_tools.gate(access, "browser", {"op": "open", "url": "https://bank.test"})["about"][0][:2], ("browser.sites", "bank.test"))      # off for this website: he is asked
         self.tab(button("Next"), url="https://bank.test/x")
         with self.assertRaisesRegex(NotRun, "not on the list"):            # he went there himself in that tab
             agent_tools.gate(access, "browser", {"op": "click", "number": 1})
@@ -429,13 +428,12 @@ class Free(unittest.TestCase):
     def test_it_goes_where_it_needs_to_but_not_where_he_said_never(self):
         site_rules.rule(self.base, "evil.test", "never")
         self.assertIsNone(self.gate("https://shop.example.com/gpu"))
-        with self.assertRaises(NotRun):
-            self.gate("https://www.evil.test/")
+        self.assertIn("work in your browser on evil.test", self.gate("https://www.evil.test/")["summary"])
         self.assertIn("work in your browser on", self.gate("https://xn--ggle-55da.example.com/")["summary"])      # letters that only look like others: he is asked
         self.assertEqual(site_rules.fence(self.access), {"never": ["evil.test"], "but": []})
         self.set["browser.sites"] = "ask"
         card = self.gate("https://shop.example.com/gpu")
-        self.assertNotIn("guard", card)
+        self.assertEqual(card["about"][0][0], "browser.sites")
         self.assertEqual(site_rules.fence(self.access), [])
 
     def test_where_it_was_and_what_it_did(self):

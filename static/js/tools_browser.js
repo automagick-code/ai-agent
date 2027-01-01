@@ -5,7 +5,7 @@ import { waysButton } from "./ways.js";
 import { siteLists } from "./site_lists.js";
 import { gray, steps } from "./browser_setup.js";
 import { partsOf } from "./site_parts.js";
-import { load as loadAll, head, st as set, rows, info } from "./opts.js";
+import { load as loadAll, head, st as set, rows, info, isOn, mayBe, toggle } from "./opts.js";
 import { week, visited, visits, forgetVisits } from "./diary_sites.js";
 
 let st = null, fresh = { name: "", what: "use" };
@@ -20,7 +20,6 @@ const when = (at) => new Date(at * 1000).toLocaleString([], { month: "short", da
 /** gone.js, "See them": the list of what went is open when he gets here. */
 export const showGone = () => { open.add("gone"); st = null; setTimeout(function look(n = 0) { const card = document.getElementById("goneCard"); if (card) card.scrollIntoView({ block: "center" }); else if (n < 20) setTimeout(look, 150, n + 1); }, 150, 0); };
 export const forgetBrowser = () => { st = null; forgetVisits(); };
-const WHAT = [["use", "may work there"], ["login", "may work there and sign in"], ["never", "never"]];
 
 export function browserTab(redraw, tell) {
   const items = set.data.groups.find((g) => g.id === "browser").items, first = ["browser.on", "browser.place", "browser.pointer", "browser.with", "browser.tabs", "browser.tabs_most", "browser.tabs_idle", "browser.keep_way"], usual = items.filter((x) => !first.includes(x.id) && !x.id.startsWith("browser.model"));
@@ -29,7 +28,7 @@ export function browserTab(redraw, tell) {
   if (!st) { load(); return [...top, h("p", { class: "muted small" }, "Loading…")]; }
   const send = async (body) => { try { st = await api("/api/browser", body); if (st.said) tell(st.said); redraw(); return true; } catch (e) { tell(e.message, true); return false; } };
   const button = (label, onclick, first) => h("button", { type: "button", class: "btn small" + (first ? " primary" : ""), onclick }, label);
-  const pick = (value, onchange, more = []) => h("select", { "aria-label": "What the model may do there", onchange: (e) => onchange(e.target.value) }, [...WHAT, ...more].map(([id, text]) => h("option", { value: id, selected: id === value }, text)));
+  const pick = (value, onchange) => toggle(value !== "never", (on) => onchange(on ? "use" : "never"), "May it work there");
   const isnew = st.state === "new", go = { look: load, tell };
   const line = st.there ? h("p", { class: "small" }, `\u25cf Connected to ${st.browser || "your browser"}.`) : isnew ? steps(st.folder, go)
     : h("div", { class: "perm-card" }, h("p", { class: "small" }, "Your browser is closed, or the extension is switched off there. Symphony connects by itself when it is open."), steps(st.folder, { ...go, again: true }));
@@ -69,7 +68,9 @@ function wait(load) {
 const key = (x) => (x.id === "browser.sites" ? "go" : x.id.slice(8)), called = (x, v) => x.choices.find((c) => c[0] === v)?.[1] || "";
 /** What is set apart for a kind of website, in one line. */
 const apart = (g, usual) => usual.filter((x) => g.own[key(x)]).map((x) => `${x.label}: ${called(x, g.own[key(x)])}`).concat(said(st.manner[`kind ${g.id}`]) || []).join(" \u00b7 ") || "As for all websites.";
-const answer = (x, value, usually, choices, where, put) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, x.label), x.help ? info(x.help) : ""), h("select", { "aria-label": `${x.label}, ${where}`, onchange: (e) => put(e.target.value) }, h("option", { value: "" }, usually), choices.map(([v, t]) => h("option", { value: v, selected: v === value }, t))));
+const answer = (x, value, usually, choices, where, put, up = "") => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, x.label), x.help ? info(x.help) : ""), mayBe(choices)
+  ? h("span", { class: "answer-wrap" }, value ? h("button", { type: "button", class: "link small", title: usually, onclick: () => put("") }, "As usual") : "", toggle(isOn(value || up || x.value), (on) => put(on ? "yes" : "ask"), `${x.label}, ${where}`))
+  : h("select", { "aria-label": `${x.label}, ${where}`, onchange: (e) => put(e.target.value) }, h("option", { value: "" }, usually), choices.map(([v, t]) => h("option", { value: v, selected: v === value }, t))));
 
 /** What the model did there, the newest first (core/site_visits.py). */
 function did(r) {
@@ -97,11 +98,13 @@ function below(r, { usual, send, fold, pick, button }) {
 /** One website: the same rows as for all, each with "as for all websites" on top. */
 function site(r, usual, send, kind, above = "") {
   const put = (more) => send({ own: { name: r.name, put: more } }), kinds = usual.filter((x) => x.type === "choice" && x.id !== "browser.sites"), own = r.own;
-  const one = (x) => { const id = x.id.slice(8), up = kind?.own[id], choices = id === "pay" ? [...x.choices.filter((c) => c[0] !== "yes"), ["limit", "Allow up to an amount"], ...x.choices.filter((c) => c[0] === "yes")] : x.choices;
-    return answer(x, own[id], up ? `${above ? `As for ${above}` : "As for its kind"} (${up === "limit" ? "Allow up to an amount" : called(x, up)})` : `As for all websites (${called(x, x.value)})`, choices, r.name, (v) => put({ [id]: v })); };
+  const one = (x) => { const id = x.id.slice(8), up = kind?.own[id], choices = x.choices;
+    return answer(x, own[id], up ? `${above ? `As for ${above}` : "As for its kind"} (${up === "limit" ? "Allow up to an amount" : called(x, up)})` : `As for all websites (${called(x, x.value)})`, choices, r.name, (v) => put({ [id]: v }), up); };
   const field = (id, label, help, more) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, label), help.length > 64 ? info(help) : h("div", { class: "muted small" }, help)), h("input", { value: own[id] ?? "", "aria-label": `${label}, ${r.name}`, autocomplete: "off", onchange: (e) => put({ [id]: e.target.value }), ...more }));
   const note = h("textarea", { rows: 3, "aria-label": `Your own words for ${r.name}`, placeholder: "For example: always choose standard shipping, never the newsletter. Search in the section Tools first.", style: "width:100%", onchange: (e) => put({ note: e.target.value }) }); note.value = own.note || "";
-  return [...partsOf(r, send), ...kinds.flatMap((x) => [one(x), ...(x.id === "browser.pay" && own.pay === "limit" ? [
+  const line = (label, help, control) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, label), info(help)), control);
+  return [...partsOf(r, send), above ? "" : line("Sign in", "With the login your browser keeps for it, or the password kept in this app. Off: it asks you.", toggle(r.what === "login", (on) => send({ rule: { name: r.name, what: on ? "login" : "use" } }), `Sign in, ${r.name}`)),
+  ...kinds.flatMap((x) => [one(x), ...(x.id === "browser.pay" && ["yes", "limit"].includes(own.pay) ? [line("Only up to an amount", "It buys without asking as long as it stays inside your limits. Anything above: you are asked.", toggle(own.pay === "limit", (on) => put({ pay: on ? "limit" : "yes" }), `Limit, ${r.name}`))] : []), ...(x.id === "browser.pay" && own.pay === "limit" ? [
     field("most", "At most", "In the money the page shows. The app reads the price on the page itself, not the model. Can it not read one, or is it more: you are asked.", { type: "number", min: 0, step: "any", placeholder: "25" }),
     field("words", "Only for", "Words of the thing; one of them has to stand on the page. Empty = anything.", { placeholder: "coffee filters, Hario V60" }),
     field("left", "How often", "1 = one time only. Empty = no limit.", { type: "number", min: 0, placeholder: "1" }), field("until", "Until", "The last day it counts. Empty = no end.", { type: "date" })] : []), ...(x.id === "browser.forget" && ["new", "all"].includes(own.forget || kind?.own.forget || x.value) ? [field("wait", "Delay", "Seconds. Empty = as for all websites.", { type: "number", min: 0, placeholder: String(usual.find((y) => y.id === "browser.forget_wait")?.value ?? 30) })] : [])]),

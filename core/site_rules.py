@@ -143,7 +143,9 @@ def free(access) -> bool:
 
 def may_open(access, name: str) -> bool:
     from . import site_check                          # the lists of good and bad websites; his own list comes before them
-    return not never(access.base, name) and (fits(name, listed(access.base, access.chat_id)) or not odd(name) and site_check.goes(access, name))
+    if fits(name, _yes(access.chat_id)):
+        return True
+    return not never(access.base, name) and (fits(name, listed(access.base)) or not odd(name) and site_check.goes(access, name))
 
 
 def fence(access) -> list | dict:
@@ -151,7 +153,8 @@ def fence(access) -> list | dict:
     if not free(access):
         return listed(access.base, access.chat_id)
     own = rules(access.base)
-    return {"never": [k for k, v in own.items() if v == "never"], "but": [k for k, v in own.items() if v != "never"]}
+    yes = list(_yes(access.chat_id))
+    return {"never": [k for k, v in own.items() if v == "never" and k not in yes], "but": [*(k for k, v in own.items() if v != "never"), *yes]}
 
 
 def odd(name: str) -> str:
@@ -165,8 +168,24 @@ def odd(name: str) -> str:
     return f"CAREFUL: this name has unusual letters in it ({shown}). It may only look like a website you know."
 
 
+_chat: dict[str, dict[str, str]] = {}                 # chat -> websites he said yes to in it (once): {website: use or login}
+_work: dict[str, dict[str, str]] = {}                 # chat -> websites he allowed in its project (core/grants.py); browse_gate.py puts them here
+
+
+def once(chat: str, name: str) -> None:
+    """His yes in a chat counts for this chat. For good: core/grants.py."""
+    what, name = ("login", name[6:]) if name.startswith("login ") else ("use", name)
+    mine = _chat.setdefault(chat, {})
+    if mine.get(entry(name)) != "login":
+        mine[entry(name)] = what
+
+
+def _yes(chat: str) -> dict[str, str]:
+    return {**_work.get(chat, {}), **_chat.get(chat, {})} if chat else {}
+
+
 def allow(base, chat: str, name: str) -> None:
-    """His yes in a chat: a website, or "login " and a website."""
+    """For good: a website, or "login " and a website."""
     what, name = ("login", name[6:]) if name.startswith("login ") else ("use", name)
     if what == "login" or rules(base).get(entry(name)) != "login":
         rule(base, name, what)
@@ -174,7 +193,7 @@ def allow(base, chat: str, name: str) -> None:
 
 def listed(base, chat: str = "") -> list[str]:
     """The websites the agent may work on."""
-    return [name for name, what in rules(base).items() if what in ("use", "login")]
+    return [*(name for name, what in rules(base).items() if what in ("use", "login")), *_yes(chat)]
 
 
 # ---------- the list ----------
@@ -214,4 +233,4 @@ def never(base, name: str) -> bool:
 
 
 def may_sign_in(base, chat: str, name: str) -> bool:
-    return fits(name, [one for one, what in rules(base).items() if what == "login"])
+    return fits(name, [one for one, what in [*rules(base).items(), *_yes(chat).items()] if what == "login"])

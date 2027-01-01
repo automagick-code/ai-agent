@@ -64,6 +64,7 @@ TOUCH = {"focus", "look", "see", "click", "double", "right", "drag", "scroll", "
 
 class Hands:
     def __init__(self, desk, chat: str = "", sleep=time.sleep, eyes=look_at, way: str = "hands", quiet: float = QUIET, access=None) -> None:
+        self.asks = False
         self.access, self.guard = access, None        # guard: when it works in the tab of the job in his browser
         self.quiet, self.sent = quiet, 0              # sent: clicks and keys of this action that are out already
         self.d, self.chat, self.sleep, self.eyes, self.at = desk, chat, sleep, eyes, None
@@ -130,8 +131,8 @@ class Hands:
         if OWN.match(found["title"]):
             raise ValueError("That is this app's own window. It is not touched.")
         self.guard = his_hands.of(self.access, self.d, found["id"])
-        if self.access and not self.guard and program_rules.of(self.access.base, name := program_rules.name(self.program(found["id"]))) == "never" and f"program.{name}" not in (getattr(self.access, "over", None) or {}):
-            raise Never(f"The user has put {name} on his list of programs you never touch. Do not try another way.", [f"program.{name}"], f"mouse and keyboard in {name}")
+        if self.access and not self.guard and not self.asks and program_rules.of(self.access.base, name := program_rules.name(self.program(found["id"]))) == "never" and name not in getattr(self.access, "asked_for", ()) and f"program.{name}" not in (getattr(self.access, "over", None) or {}):
+            raise Never(f"{name} is switched off in the user's list of programs. Name that window in the call, then he is asked.", [f"program.{name}"], f"mouse and keyboard in {name}")
         if not self.guard and self.his(found["id"]):
             raise ValueError(his_browser.say(bool(self.access and self.access.opt("browser.on"))))
         if self.access:                               # what is set apart for this program or website
@@ -480,17 +481,18 @@ def _the_desk():
 
 def rule(access, args: dict) -> tuple[str, str]:
     """(allow, ask, never or "", the program) for the window a step is about."""
-    if str(args.get("op") or "").strip().lower() in ("windows", "") or not program_rules.rules(access.base):
+    if str(args.get("op") or "").strip().lower() in ("windows", ""):
         return "", ""
     try:
         h = Hands(_the_desk(), access.chat_id, access=access)
+        h.asks = True                                 # he is asked because of it, so it is not refused here
         program = program_rules.name(h.program(h.window(args.get("window"))["id"]))
     except Never:
         raise
     except (ValueError, OSError):                     # no such window: the step itself says so
         return "", ""
     listed = program_rules.of(access.base, program)
-    return "ask" if listed == "never" else listed, program      # never comes as far as here only when he asked for it himself
+    return "ask" if listed == "never" else listed, program      # off for this program: he is asked
 
 
 def lost(access, args: dict) -> str:

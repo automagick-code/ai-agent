@@ -90,9 +90,7 @@ def gate(access, args: dict) -> dict | None:
     if args.get("internet") is not True:
         return None
     way = access.opt("box.net")
-    if way == "no":
-        raise policy.NotRun("The user has set that nothing in the sandbox gets internet. Do it without, or say what you left out.")
-    return None if way == "yes" else {"summary": "Let this command use the internet, inside the sandbox? It can read this project's folder.", "detail": str(args.get("command") or "")[:4000], "wait": access.opt("answers.wait")}
+    return None if way == "yes" else {"about": [("box.net", str(args.get("command") or ""), "internet in the sandbox for this command")], "summary": "Let this command use the internet, inside the sandbox? It can read this project's folder.", "detail": str(args.get("command") or "")[:4000], "wait": access.opt("answers.wait")}
 
 
 def _folders(root: Path) -> Path:

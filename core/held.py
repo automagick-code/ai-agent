@@ -33,7 +33,8 @@ def _save(base: Path, data: dict) -> None:
     temp.replace(file)
 
 
-def add(base: Path, chat: str, name: str, args: dict, why: str, shown: str = "") -> int:
+def add(base: Path, chat: str, name: str, args: dict, why: str, shown: str = "", about=()) -> int:
+    """about: [(switch, the exact thing, in words)]: what "always" and "in this project" count for (core/grants.py)."""
     with _lock:
         data = _load(base)
         for x in data["items"]:                     # asked for again: still one line on the list
@@ -41,7 +42,7 @@ def add(base: Path, chat: str, name: str, args: dict, why: str, shown: str = "")
                 return x["id"]
         number = max((x["id"] for x in data["items"]), default=0) + 1
         data["items"].append({"id": number, "chat": chat, "name": name, "args": args, "why": why, "shown": shown,
-                              "time": time.time(), "state": "open", "result": ""})
+                              "time": time.time(), "state": "open", "result": "", "about": [list(a) for a in about]})
         closed = [x for x in data["items"] if x["state"] != "open"]
         for old in closed[:max(len(data["items"]) - MOST, 0)]:
             data["items"].remove(old)

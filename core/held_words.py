@@ -86,7 +86,7 @@ def cards(base, items: list[dict], now: float | None = None) -> list[dict]:
             card["steps"].append(step(x["args"]))
             continue
         why = next((said for p, said in WHY if p.search(x["why"])), "")
-        card = {"kind": "held", "id": x["id"], "ids": [x["id"]], "chat": chat, "open": str(timer.get("chat") or "") if timer else chat, "at": x["time"], "more": 0, "moment": moment,
+        card = {"kind": "held", "id": x["id"], "ids": [x["id"]], "chat": chat, "open": str(timer.get("chat") or "") if timer else chat, "at": x["time"], "more": 0, "moment": moment, "switch": bool(x.get("about")),
                 "job": f"Timed job: {str(timer['what'])[:80]}" if timer else "A timed job that is not there any more" if chat.startswith(timers.MARK) else "",
                 "timed": chat.startswith(timers.MARK), "asked": "" if timer else _asked(chats, chat, x["time"]), "summary": said(x),
                 "why": why or f"Why it did not do it alone: {x['why']}.", "steps": [step(x["args"])] if moment else [],

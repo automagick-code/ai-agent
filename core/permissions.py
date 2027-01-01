@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from . import held, home, important, mine, options, places
+from . import grants, held, home, important, mine, options, places
 
 ACTIONS = ("read", "change", "delete", "run", "web", "input")
 MODES = ("allow", "ask", "off")
@@ -46,6 +46,8 @@ class Access:
         self.protected = (app.base / "config").resolve()   # holds these permissions
         self.warned: set = set()             # what the model was told to think twice about in this reply
         self._made = None
+        self.allowed: set = set()            # (switch, exact thing) he said yes to for the step that runs now
+        self.project_now = None              # the number of the project this chat belongs to (core/runner.py)
         self.asked_for: set = set()          # programs on his list as "ask" that he was asked about in this reply
         self.hands = False                   # he has said yes to mouse and keyboard: that counts for this whole reply
         self.by_guard = False                # ... or the security bot said it for him: then special steps ask again (core/guard_steps.py)
@@ -87,8 +89,8 @@ class Access:
         mine.note(self.base, new, gone)
         self._made = None
 
-    def hold(self, name: str, args: dict, why: str, shown: str) -> int:
-        return held.add(self.base, self.chat_id, name, args, why, shown)
+    def hold(self, name: str, args: dict, why: str, shown: str, about=()) -> int:
+        return held.add(self.base, self.chat_id, name, args, why, shown, about)
 
     def log(self, name: str, args: dict, why: str, reason: str) -> None:
         held.log(self.base, self.chat_id, name, args, why, reason)
@@ -101,7 +103,9 @@ class Access:
     def _check(self, path: Path, way: str) -> Path:
         """The second lock: a path whose row says No is refused even if nobody asked policy.py first."""
         kind = places.kind(self, path)
-        if self.opt(f"file.{kind}.{way}") == "no" and not (self.any and kind == "outside"):
+        ways = (way, "delete") if way == "change" else (way,)      # the delete tool comes through here too
+        if self.opt(f"file.{kind}.{way}") in ("no", "ask", "later") and not (self.any and kind == "outside") and not any(
+                (f"file.{k}.{w}", grants.key_of(path)) in self.allowed or grants.has(self.base, f"file.{k}.{w}", path, self.project_now) == "yes" for w in ways for k in {kind, "important"}):
             from .policy import PLACE, NotRun
             raise NotRun(f"{path} belongs to: {PLACE[kind]}. The user has switched off {'reading' if way == 'read' else 'changing'} these on the Tools page. "
                          "Another way to do the same is not allowed either.")

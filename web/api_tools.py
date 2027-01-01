@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import agent_tools, ask_model, bridge, cards, guard, held, learn, mcp, options, permissions, projects, project_tools, recipes, sheet, tool_twins, toolbox, trash, undo
+from core import agent_tools, appdb, ask_model, bridge, cards, chatstore, grants, guard, held, steer, learn, mcp, options, permissions, projects, project_tools, recipes, sheet, tool_twins, toolbox, trash, undo
 from core.runner import Runner
 
 
@@ -137,7 +137,7 @@ def card_add(app, req):
 
 
 def held_post(app, req):
-    """Allow or No on the user's list."""
+    """Allow or No on the user's list. {id, ok, keep: "project" or "always"}: a yes counts also now, hours later: it runs, and the chat goes on (his word 01-01 13:25)."""
     def go(item: dict) -> str:
         access = permissions.Access(app, item["chat"])
         changes = undo.Changes(app.base, item["chat"])
@@ -146,12 +146,40 @@ def held_post(app, req):
         desk = Runner(app.base, access, changes, project=project.number, folder=project.folder)
         if item["name"] in agent_tools.ACTION or mcp.owns(app.base, item["name"]):
             desk.log.question = {"said": "you"}       # he has just pressed Allow
+            access.project_now, access.allowed = project.number, {(a[0], grants.key_of(a[1])) for a in item.get("about") or ()}
             return desk.execute(item["name"], item["args"])
         raise ValueError("This cannot be run from here.")
     if isinstance(req["body"].get("forget"), list):
         return {"gone": held.forget(app.base, [int(x) for x in req["body"]["forget"]]), "held": held.listing(app.base)}
-    item = held.settle(app.base, int(req["body"].get("id") or 0), req["body"].get("ok") is True, go)
+    b = req["body"]
+    id_, ok = int(b.get("id") or 0), b.get("ok") is True
+    row = next((x for x in held.listing(app.base)["items"] if x["id"] == id_ and x["state"] == "open"), None)
+    if row and ok and b.get("keep") in ("project", "always"):
+        appdb.open_db(app.base)
+        project = projects._chats(app.base).get(row["chat"]) if b["keep"] == "project" else None
+        if b["keep"] == "project" and not project:
+            raise ValueError("This chat belongs to no project.")
+        grants.keep(app.base, row.get("about") or [], project)
+        if row["moment"]:                             # that moment is over; from now on it may
+            held.forget(app.base, [id_])
+            return {"item": {**row, "state": "kept"}, "held": held.listing(app.base)}
+    item = held.settle(app.base, id_, ok, go)
+    if ok and not item["chat"].startswith("timer-") and not steer.busy(item["chat"]) and any(c.get("id") == item["chat"] for c in chatstore.load(app.base)):
+        from . import api_waits
+        api_waits.go(app, item["chat"], "the user said yes to what was left out")
     return {"item": item, "held": held.listing(app.base)}
+
+
+def grants_get(app, req):
+    """What he allowed for good from a question, and what he is never to be asked."""
+    appdb.open_db(app.base)
+    names = {p["id"]: p["name"] for p in projects.listing()}
+    return {"rows": [{**r, "of": names.get(r.get("project"), "") if r.get("project") else ""} for r in grants.rows(app.base)]}
+
+
+def grants_post(app, req):
+    grants.drop(app.base, int(req["body"].get("drop") or 0))
+    return grants_get(app, req)
 
 
 def trash_get(app, req):
@@ -214,6 +242,6 @@ def research(app, req):
 
 
 ROUTES = {("GET", "/api/research"): research, ("GET", "/api/tools"): page, ("GET", "/api/tools/important"): important_get, ("POST", "/api/tools"): save, ("GET", "/api/tools/card"): card_get, ("POST", "/api/tools/card"): card_post,
-          ("POST", "/api/tools/add"): card_add, ("POST", "/api/tools/try"): try_it, ("POST", "/api/held"): held_post, ("GET", "/api/trash"): trash_get, ("POST", "/api/trash"): trash_post,
+          ("POST", "/api/tools/add"): card_add, ("POST", "/api/tools/try"): try_it, ("POST", "/api/held"): held_post, ("GET", "/api/grants"): grants_get, ("POST", "/api/grants"): grants_post, ("GET", "/api/trash"): trash_get, ("POST", "/api/trash"): trash_post,
           ("GET", "/api/sheets"): sheets, ("POST", "/api/sheets"): sheet_post}
 __all__ = ["ROUTES", "recipes"]

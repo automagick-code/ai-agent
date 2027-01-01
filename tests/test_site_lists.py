@@ -26,6 +26,7 @@ class Folder(unittest.TestCase):
     ranking = None
 
     def setUp(self):
+        site_rules._chat.clear()
         tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name)
@@ -178,8 +179,7 @@ class Rule(Folder):
         site_rules.rule(self.base, "evil.com", "use")      # his list wins, both ways
         self.assertIsNone(self.gate("https://www.evil.com/"))
         site_rules.rule(self.base, "google.com", "never")
-        with self.assertRaisesRegex(NotRun, "never touch"):
-            self.gate("https://www.google.com/")
+        self.assertEqual(self.gate("https://www.google.com/")["about"][0][:2], ("browser.sites", "google.com"))
 
     def test_a_website_nobody_knows(self):
         self.lists()
@@ -193,8 +193,7 @@ class Rule(Folder):
         self.set["browser.top"] = "10k"
         self.assertIsNotNone(self.gate("https://r50000.test/"))
         self.set["browser.small"] = "no"
-        with self.assertRaisesRegex(NotRun, "hardly known"):
-            self.gate("https://tiny.example.org/")
+        self.assertIn("work in your browser", self.gate("https://tiny.example.org/")["summary"])
         self.set["browser.small"] = "yes"
         self.assertIsNone(self.gate("https://tiny.example.org/"))
 
@@ -212,7 +211,7 @@ class Rule(Folder):
         tab = self.tab("https://tiny.example.org/", name="Show more")
         card = press()
         self.assertIn("press 'Show more' on tiny.example.org", card["summary"])
-        self.assertIn("puts example.org on your list", card["summary"])
+        self.assertEqual(card["about"][0][:2], ("browser.sites", "example.org"))
         self.assertTrue(tab.small)
         self.assertIn("write into", press("fill")["summary"])
         self.assertIsNone(browse_gate._gate(self.access, {"op": "read"}))
@@ -232,7 +231,7 @@ class Rule(Folder):
         tab.fill, tab.what = lambda n, text, rests=None: text, ""
         self.assertIsNotNone(browse_gate._gate(self.access, {"op": "fill", "number": 1}))
         browse._run(self.access, {"op": "fill", "number": 1, "text": "x"})
-        self.assertEqual(site_rules.rules(self.base), {"example.org": "use"})
+        self.assertEqual((site_rules.rules(self.base), site_rules.listed(self.base, self.access.chat_id)), ({}, ["example.org"]))      # once = in this chat; for good is a button of its own
         self.assertIsNone(browse_gate._gate(self.access, {"op": "fill", "number": 1}))
 
     def test_a_page_that_sends_on_to_a_bad_one(self):

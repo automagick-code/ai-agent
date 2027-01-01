@@ -170,8 +170,7 @@ class Box(Base):
         for a in (self.access(**{"box.on": False}), ):
             with self.assertRaises(policy.NotRun):
                 box.gate(a, {"command": "x"})
-        with self.assertRaises(policy.NotRun):
-            box.gate(self.access(**{"box.net": "no"}), {"command": "x", "internet": True})
+        self.assertEqual(box.gate(self.access(**{"box.net": "no"}), {"command": "x", "internet": True})["about"][0][0], "box.net")
 
     def test_only_there_when_on_and_ready(self):
         modes = {k: "on" for k in ("read", "change", "run", "web", "plan", "delete", "input")}

@@ -193,7 +193,7 @@ def _run(access, args: dict) -> str:
         url, front = passed[1:]
         if not job_pages.mine(url) and not (site_rules.may_open(access, name := site_rules.host(url)) if op == "open" else site_rules.fits(name := site_rules.host(url), site_rules.listed(access.base, access.chat_id))):
             browser_yes.given(access.base, site_rules.asked(access, name))
-            site_rules.allow(access.base, access.chat_id, site_rules.asked(access, name))
+            site_rules.once(access.chat_id, site_rules.asked(access, name))
         old = _tabs.get(_key(access))
         if op == "here":
             tab = his_tab.Tab(_hosts(access), front)
@@ -248,12 +248,12 @@ def _run(access, args: dict) -> str:
     host = here(access, tab)
     if tab.small:                                     # his yes to working on a website that is not well known (site_check.py)
         browser_yes.given(access.base, site_rules.asked(access, host))
-        site_rules.allow(access.base, access.chat_id, site_rules.asked(access, host))
+        site_rules.once(access.chat_id, site_rules.asked(access, host))
         tab.small = False
     if op == "click":
         if passed[4]:                                 # his yes to signing in with the login his browser keeps
             browser_yes.given(access.base, "login " + site_rules.asked(access, host))
-            site_rules.allow(access.base, access.chat_id, "login " + site_rules.asked(access, host))
+            site_rules.once(access.chat_id, "login " + site_rules.asked(access, host))
         tab.wants.pop(passed[2], None)
         d = tab.describe(n)
         _noted(access, host, f"pressed {_called(tab, n)}", map(click_rules.kind, click_rules.reasons(d)) if host != OWN else (), "" if d.get("name") or host == OWN else tab.little(n), tab.url())
@@ -364,7 +364,7 @@ def _secret(access, tab, op: str, n: int, args: dict, host: str, passed: tuple) 
         row = logins.find(access.base, host, str(args.get("text") or ""), site=True)
         if passed[4]:
             browser_yes.given(access.base, "login " + site_rules.asked(access, host))
-            site_rules.allow(access.base, access.chat_id, "login " + site_rules.asked(access, host))
+            site_rules.once(access.chat_id, "login " + site_rules.asked(access, host))
     else:
         user = next((v for name, v in d["fields"] if v and re.search(r"mail|user|login", name, re.I) and "not shown" not in v), "") or next((v for _n, v in d["fields"] if "@" in v), "")
         row = logins.fresh(access.base, site_rules.entry(host), user, access.opt, str(args.get("text") or ""), int(d.get("most") or 0))

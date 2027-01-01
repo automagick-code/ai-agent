@@ -20,6 +20,7 @@ The work itself: nothing here knows about the page.
 - `core/ask_model.py` One question to the loaded model beside a chat, with the answer held to a JSON shape by llama-server.
 - `core/asked.py` Did HE ask for it, in his own words in this chat?
 - `core/asker.py` WHO ASKS THE MODEL (his word 12-30 18:02:
+- `core/asking.py` THE FIRST NO IS SOFT (his words 01-01 13:25 and 13:57).
 - `core/autostart.py` STARTS WITH WINDOWS (his wish, 12-26):
 - `core/awake.py` The PC does not fall asleep while a reply is being worked on (his go, 12-26).
 - `core/backup.py` BACKUP (his word, 12-27):
@@ -101,6 +102,7 @@ The work itself: nothing here knows about the page.
 - `core/gguf.py` Minimal GGUF header reader.
 - `core/gguf_far.py` What of a model on Hugging Face stays in main memory:
 - `core/gpu.py` Total video memory in MiB (NVIDIA only; 12 GB is assumed if it cannot be read).
+- `core/grants.py` WHAT HE ALLOWED FOR GOOD FROM A QUESTION (his words 01-01 13:25 and 13:57):
 - `core/guard.py` THE SECURITY BOT (his wish, 12-26):
 - `core/guard_limits.py` THE SECURITY BOT'S LIMITS, in code:
 - `core/guard_log.py` What the security bot decided (core/guard.py), with the reason:

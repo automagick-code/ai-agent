@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from . import act_rules, activity, agent_tools, asked, box, browse, cards, danger, errors, guard, hands, held_words, his_facts, important, ladder, lessons, mcp, notes, once, policy, recipes, settings_tool, shell, textfile, timers, tool_door, tool_twins, toolbox, undo, watch, ways
+from . import act_rules, activity, agent_tools, asked, asking, box, browse, cards, danger, errors, grants, guard, hands, held_words, his_facts, important, ladder, lessons, mcp, notes, once, policy, recipes, settings_tool, shell, textfile, timers, tool_door, tool_twins, toolbox, undo, watch, ways
 from .policy import NotRun
 from .reach import may as reach_may, tool as phone_tool
 from .video import tool as video
@@ -82,12 +82,17 @@ class Runner:
     def gate(self, name: str, args: dict):
         """The usual rules, and what counts on top while he writes from his phone."""
         once.begin(self.access)
+        self.access.project_now, self.access.allowed = self.project(), set()
         try:
             question = self._gate(name, args)
         except NotRun as no:                          # on Never: did he ask for exactly this himself?
             question = once.card(self.access, name, args, no, lambda: self._gate(name, args))
+        question = asking.soften(self.access, name, args, question)
+        self.access.allowed = {(a[0], grants.key_of(a[1])) for a in (question or {}).get("about") or ()}      # counts only when he says yes: without it nothing is executed
         self.log.question = question = reach_may.look(self.access, name, args, question)
         if question and name in held_words.MOMENT and self.access.chat_id.startswith(timers.MARK):
+            if question.get("about") and question.get("hold"):
+                question["hold"]()                    # not for now: he can allow it for the next time
             raise NotRun(f"{activity.ALONE}: {str(question['summary']).removeprefix('Wants to: ')}. Do not wait and do not try it again. Go on with what needs no yes, and say at the end what is missing.")
         return question
 
@@ -167,7 +172,10 @@ class Runner:
             elif listed == "ask":
                 self.access.asked_for.add(program)
             elif not listed and str(args.get("op") or "") != "windows":      # a program he always allows is no yes for the others
-                self.access.hands = True
+                if program:
+                    self.access.asked_for.add(program)
+                else:
+                    self.access.hands = True
             return hands.tool(args, self.access.chat_id, self.access.opt("input.way"), float(self.access.opt("input.quiet")), self.access)
         if name == "browser":
             return browse.run(self.access, args)
@@ -388,7 +396,8 @@ class Runner:
         self.number += 1
         if result.startswith("NOT RUN"):
             word, result = "NOT RUN", result[7:].lstrip(": ")
-            self.log.refused(name, args, result)
+            if not result.startswith(asking.MARK):    # the soft no is no "refused" in Activity
+                self.log.refused(name, args, result)
         elif ok and self.state == "running":
             word = "STILL RUNNING"
         elif ok:

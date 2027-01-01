@@ -73,7 +73,7 @@ class Programs(unittest.TestCase):
             desk.program = lambda i: r"C:\Windows\notepad.exe"
             access = SimpleNamespace(base=base, opt=options.Options({}), chat_id="c")
             h = hands.Hands(desk, "c", sleep=lambda s: None, access=access)
-            with self.assertRaisesRegex(NotRun, "never touch"):
+            with self.assertRaisesRegex(NotRun, "switched off in the user's list"):
                 h.do({"op": "look", "window": "notes"})
             with mock.patch.object(hands, "_desk", desk):
                 program_rules.put(base, "notepad", "ask")
@@ -98,7 +98,7 @@ class Cookies(unittest.TestCase):
         self.assertEqual(click_rules.reasons(button("Reject all", around=both["around"])), [])
         terms = click_rules.reasons(button("I agree to the terms", around="cookies"))
         self.assertIn("this accepts terms", terms)
-        self.assertIn("never done", click_rules.no_to(button("Buy"), ["this may cost money"], opt(pay="never")))
+        self.assertEqual(click_rules.left(["this may cost money"], opt(pay="never")), ["this may cost money"])      # he is asked
         self.assertTrue(browse_gate)
 
 

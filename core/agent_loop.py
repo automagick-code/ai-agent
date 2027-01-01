@@ -83,9 +83,12 @@ def stuck(messages: list, call: dict, error: str) -> str:
 
 def refused(question: dict, answer: bool | None) -> str:
     """What the model is told when the user did not say yes."""
+    if question.get("said") == "soft":
+        return f"NOT RUN: {question['soft']}"
     if question.get("alone"):
-        return f"NOT RUN: {ALONE}. This is not an error. Do not wait and do not try it again. Go on with what needs no yes, and say at the end what is missing."
-    reason = "The user did not answer in time" if answer is None else "The user denied this"
+        listed = f" It is on his list (number {question['hold']()})." if question.get("about") and question.get("hold") else ""
+        return f"NOT RUN: {ALONE}.{listed} This is not an error. Do not wait and do not try it again. Go on with what needs no yes, and say at the end what is missing."
+    reason = "The user says: later" if question.get("said") == "later" else "The user did not answer in time" if answer is None else "The user denied this"
     if question.get("note") and question.get("change"):
         return f"NOT RUN: not yet. The user does not say no, he wants it changed first. His words: \"{question['note']}\". Do it that way now: make the changed call."
     if question.get("note"):

@@ -14,6 +14,15 @@ from . import test_learn, test_tools3
 MAKE = {"op": "make", "name": "say_it", "about": "Says a word.", "command": "echo said {word}", "test": {"word": "x"}}
 
 
+def setUpModule():
+    """The soft no before a question has tests of its own (test_switches.py); here the question comes at once."""
+    from unittest import mock as _mock
+    from core import asking
+    p = _mock.patch.object(asking, "soften", lambda access, name, args, question: question)
+    p.start()
+    unittest.addModuleCleanup(p.stop)
+
+
 class Words(unittest.TestCase):
     def test_he_asks(self):
         for text in ("make a tool for this", "Please make me a small tool that does it", "can you build a tool out of it?", "save this command as a tool", "turn that into a tool of your own", "I need a tool for my csv files",
@@ -74,7 +83,7 @@ class Making(test_tools3.Base):
         self.new(**{"do.commands": "ask"})
         self.assertIn("Run commands", self.desk.gate("tool", MAKE)["summary"])
         self.new(**{"do.commands": "no"})
-        self.refuse("tool", **MAKE)
+        self.assertIn("Run commands", self.desk.gate("tool", MAKE)["summary"])
 
     def test_he_said_no_nothing_is_made(self):
         self.typed = ["run the tests, and do not make any tools"]

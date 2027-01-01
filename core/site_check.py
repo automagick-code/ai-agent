@@ -51,17 +51,14 @@ def _way(access, name: str) -> str:
     """no, ask, words, read or yes: what he set for this kind of website (site_groups.py). His own list always counts as yes."""
     if "browser.go" in (getattr(access, "over", None) or {}):
         return "ask"
-    return "yes" if _his(access.base, name) else site_groups.go(access.base, name, access.opt)
+    return "yes" if _his(access.base, name) or site_rules.fits(name, site_rules._yes(access.chat_id)) else site_groups.go(access.base, name, access.opt)
 
 
 def refused(access, name: str) -> str:
     """It is not opened, and he is not asked. "" = it is not refused."""
     if (no := warned(access.base, name)):
         return no
-    if _way(access, name) == "no":
-        kind = site_groups.GROUPS.get(site_groups.of(access.base, name), "all websites that are not on his list")
-        return f"The user has set that this kind of website ({kind[0].lower() + kind[1:]}) is not opened in his browser, and {name} is one. Use another one. {HIS}"
-    return ""
+    return ""                                         # a switch that is off: he is asked (core/asking.py)
 
 
 def goes(access, name: str) -> bool:
@@ -100,7 +97,7 @@ def step(access, name: str, op: str, d: dict | None) -> str:
     if _way(access, name) != "read" or op == "click" and _link(d) and not loads(d["href"]) and not click_rules.reasons(d):
         return ""
     what = {"click": "press {!r} on", "fill": "write into {!r} on"}.get(op, "fill in the form on").format(str((d or {}).get("name") or "a button without words")[:120])
-    return f"{what} {name}. On this kind of website the model only reads, as you set it. Your yes puts {site_rules.asked(access, name)} on your list of websites"
+    return f"{what} {name}. On this kind of website the model only reads, as you set it"
 
 
 # ---------- reading and searching ----------

@@ -17,6 +17,15 @@ def load_tests(loader, tests, pattern):
     return unittest.TestSuite(c(n) for c in (Helper, InAPlan, Architect) for n in vars(c) if n.startswith("test_"))
 
 
+def setUpModule():
+    """The soft no before a question has tests of its own (test_switches.py); here the question comes at once."""
+    from unittest import mock as _mock
+    from core import asking
+    p = _mock.patch.object(asking, "soften", lambda access, name, args, question: question)
+    p.start()
+    unittest.addModuleCleanup(p.stop)
+
+
 class Clicks:
     def press(self, answer):
         self.shown = []

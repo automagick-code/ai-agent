@@ -27,25 +27,18 @@ class Box(unittest.TestCase):
         self.addCleanup(p.stop)
         return runner.Runner(self.base, access, undo.Changes(self.base, "c1"), said=lambda: ["x"]), access
 
-    def test_a_command_he_orders_himself(self):
-        r, access = self.runner(do__install="no")
-        got = r.gate("run_command", {"command": "winget install VideoLAN.VLC"})
+    def test_a_tool_that_is_off_and_he_orders_it(self):
+        r, access = self.runner(tool__run_command="off")
+        got = r.gate("run_command", {"command": "dir"})
         self.assertTrue(got["summary"].startswith(once.SAY), got["summary"])
         self.assertNotIn("guard", got)                 # his words bring the box, they do not press it
         once.begin(access)
-        self.assertEqual((access.opt("do.install"), type(access.opt)), ("no", options.Options))      # nothing stays
+        self.assertEqual((access.opt("tool.run_command"), type(access.opt)), ("off", options.Options))      # nothing stays
 
     def test_the_model_can_not_bring_it_up(self):
-        r, _a = self.runner(asked=False, do__install="no")
-        with self.assertRaisesRegex(NotRun, "switched this off"):
-            r.gate("run_command", {"command": "winget install VideoLAN.VLC"})
-
-    def test_it_can_be_switched_off(self):
-        for more in ({"answers__never": "no"}, {"answers__smart": False}):
-            r, _a = self.runner(do__install="no", **more)
-            with self.assertRaises(NotRun):
-                r.gate("run_command", {"command": "winget install VideoLAN.VLC"})
-        self.assertEqual(self.said, [])
+        r, _a = self.runner(asked=False, tool__run_command="off")
+        with self.assertRaisesRegex(NotRun, "switched it off"):
+            r.gate("run_command", {"command": "dir"})
 
     def test_what_the_app_forbids_stays(self):
         r, _a = self.runner()

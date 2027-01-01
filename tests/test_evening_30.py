@@ -16,6 +16,15 @@ LOAD = "load_tensors: offloaded 41/42 layers to GPU\nload_tensors:        CUDA0 
 LINE = "srv  update_slots: id  0 | task 48213 | prompt processing progress, n_past = 20480, n_tokens = 2048, progress = 0.812345\n"
 
 
+def setUpModule():
+    """The soft no before a question has tests of its own (test_switches.py); here the question comes at once."""
+    from unittest import mock as _mock
+    from core import asking
+    p = _mock.patch.object(asking, "soften", lambda access, name, args, question: question)
+    p.start()
+    unittest.addModuleCleanup(p.stop)
+
+
 class LongLog(unittest.TestCase):
     def test_a_long_log_costs_nothing(self):
         with tempfile.TemporaryDirectory() as d:
@@ -169,7 +178,7 @@ class PageOfTheJob(Base):
             desk.gate("computer", step)
         self.assertIn(activity.ALONE, str(no.exception))
         self.assertIn("NOT RUN", desk.label("computer", step, False, f"NOT RUN: {no.exception}"))
-        self.assertEqual(held._load(self.base)["items"], [])
+        self.assertEqual([x["about"][0][:2] for x in held._load(self.base)["items"]], [["mode.input", "notepad"]])      # it waits for him: he can allow it for the next time (01-01 13:25)
         row = self.lines()[0]
         self.assertEqual((row["level"], [w["code"] for w in row["why"]]), (2, ["alone"]))
         self.assertEqual(activity_view.fresh(self.base), 1)

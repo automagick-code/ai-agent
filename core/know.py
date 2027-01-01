@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import lessons, notes
+from . import grants, lessons, notes
 
 SMALL = {"the", "a", "an", "of", "for", "and", "my", "new", "project"}
 
@@ -39,6 +39,7 @@ def of(base, project: int) -> dict:
 
 def drop(base, project: int) -> int:
     now = of(base, project)
+    grants.drop_project(base, project)
     for x in now["notes"]:
         notes.remove(base, x["id"])
     for x in now["lessons"]:

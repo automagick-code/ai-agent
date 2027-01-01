@@ -2,7 +2,7 @@
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
 import { st, load, onDraw, tell, save, saveOld, pills, row, head, info, groups, found, control } from "./opts.js";
-import { rulesTab } from "./perms.js";
+import { rulesTab, forgetKept } from "./perms.js";
 import { toolPage, toolSwitch, forgetTool, RESEARCH, DOORS } from "./tool_page.js";
 import { forgetFlowUse, needFlows } from "./flow_pick.js";
 import { forgetSend } from "./send_out.js";
@@ -74,7 +74,7 @@ export async function onShow(_state, sub) {
   const back = sub === "tools" && Boolean(at);         // from the page of a tool, also by the menu
   if (sub === "tools") { at = ""; forgetTool(); }
   if (sub && sub !== tab) { tab = sub; st.said = ""; document.querySelector("#view-tools").scrollTop = 0; }
-  voiceTop = null; mineTop = null; saidTop = null; talkTop = null; awake = null; forgetResults(); forgetPhone(); forgetManage(); forgetTests(); forgetPrograms(); forgetWays(); forgetLessons(); forgetFlowUse(); forgetSend(); forgetActs(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetRoadmaps(); forgetBrowser(); forgetVideos(); forgetActivity();
+  voiceTop = null; mineTop = null; saidTop = null; talkTop = null; awake = null; forgetResults(); forgetPhone(); forgetKept(); forgetManage(); forgetTests(); forgetPrograms(); forgetWays(); forgetLessons(); forgetFlowUse(); forgetSend(); forgetActs(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetRoadmaps(); forgetBrowser(); forgetVideos(); forgetActivity();
   if (!st.data) st.said = "Loading\u2026";
   draw();                                             // what was there last time stands there at once
   if (back) view_().scrollTop = place.top;

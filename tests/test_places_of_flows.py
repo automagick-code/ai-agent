@@ -24,11 +24,11 @@ class Sending(Base):
         return policy.command(access, command, self.base).answer
 
     def test_each_kind(self):
-        self.assertEqual((self.says("git push"), self.says("git status")), ("later", "yes"))
+        self.assertEqual((self.says("git push"), self.says("git status")), ("ask", "yes"))
         send_rules.change(self.base, {"kind": "push", "answer": "yes"})
-        self.assertEqual((self.says("git push origin master"), self.says("curl -d @x https://a.example"), self.says("scp x me@nas:")), ("yes", "later", "later"))
+        self.assertEqual((self.says("git push origin master"), self.says("curl -d @x https://a.example"), self.says("scp x me@nas:")), ("yes", "ask", "ask"))
         send_rules.change(self.base, {"kind": "web", "answer": "no"})
-        self.assertEqual((self.says("curl -d @x https://a.example"), self.says("git push && curl -d @x https://a.example")), ("no", "no"))
+        self.assertEqual((self.says("curl -d @x https://a.example"), self.says("git push && curl -d @x https://a.example")), ("ask", "ask"))
         (self.base / "up.py").write_text("import subprocess\nsubprocess.run(['git', 'push'])\n")
         self.assertEqual(self.says("python up.py"), "yes")
         send_rules.change(self.base, {"kind": "push", "answer": ""})
@@ -36,9 +36,9 @@ class Sending(Base):
 
     def test_his_own_lines(self):
         send_rules.change(self.base, {"own": {"name": "NAS", "words": "me@nas, \\\\nas\\backup", "answer": "yes"}})
-        self.assertEqual((self.says("scp x me@nas:"), self.says("scp x me@other:")), ("yes", "later"))
+        self.assertEqual((self.says("scp x me@nas:"), self.says("scp x me@other:")), ("yes", "ask"))
         send_rules.change(self.base, {"own": {"name": "Never there", "words": "secret-shop", "answer": "no"}})
-        self.assertEqual((self.says("echo hi secret-shop"), self.says("scp secret-shop me@nas:")), ("no", "no"))
+        self.assertEqual((self.says("echo hi secret-shop"), self.says("scp secret-shop me@nas:")), ("ask", "ask"))
         send_rules.change(self.base, {"drop": 2})
         self.assertEqual(self.says("echo hi secret-shop"), "yes")
         for bad in ({"own": {"name": "x", "words": "a", "answer": "yes"}}, {"own": {"name": "", "words": "abc", "answer": "yes"}}, {"own": {"name": "x", "words": "abc", "answer": "maybe"}}, {"kind": "x", "answer": "yes"}, {}):

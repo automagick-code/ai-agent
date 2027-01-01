@@ -87,9 +87,9 @@ def gate(access, name: str, args: dict) -> dict | None:
            "its server changed what the tool says about itself, and the user has not looked at that yet (Tools page, MCP)" if _deck.state(access.base, row) == "changed" else "")
     if why:
         raise policy.NotRun(f"The tool {name} is not available: {why}. Use another tool if one fits, or say what you left out.")
-    verdict = policy.Verdict()
+    verdict = policy.Verdict(access)
     if state == "ask" or access.modes["run"] == "ask":
-        verdict.add("ask", f"use {row['card']['tool']} of the MCP server {server}", str(args)[:800])
+        verdict.add("ask", f"use {row['card']['tool']} of the MCP server {server}", str(args)[:800], f"tool.{name}", name)
     for text in _paths(args):                     # the app cannot see what the server does with a path: read, change or delete
         path = access._full(text)
         if access.own(path):

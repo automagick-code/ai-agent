@@ -2,6 +2,7 @@
 The numbers and reasons: claude/SETTINGS-REVIEW.md. HIDDEN: still there and working, but set somewhere else. WAS: the long names of before, so that the search still finds them."""
 from __future__ import annotations
 
+PLACES_ = ("mine", "project", "important", "outside", "userdata", "programs", "windows", "secrets")
 FIXED = {"browser.whole", "browser.hands", "browser.clip", "browser.sight", "browser.behind", "browser.frames", "browser.mine", "browser.mine_tell", "browser.forget_wait",
          "voice.write", "voice.orders", "voice.join", "voice.doubts", "mine.again", "mine.short", "mine.learn"}
 # gone on 01-01 12:00 (his answers to the list of 29). The usual value in options.py is the fixed one; what was saved is taken out of the settings once, at the start (clean)
@@ -40,6 +41,15 @@ def clean(app) -> list[str]:
         out.append("typist.paste")
         for name in manner.letters(app.base):
             manner.change(app.base, f"program {name}", {"clip": "on"})
+    modes = dict(app.settings.load().get("permissions") or {})
+    rows = {"read": [f"file.{p}.read" for p in PLACES_], "change": [f"file.{p}.change" for p in PLACES_], "delete": [*(f"file.{p}.delete" for p in PLACES_), "do.delete"], "run": ["do.commands"]}
+    for group in [g for g in rows if modes.get(g) in ("ask", "off")]:      # the whole groups are gone from the page (his word 01-01 13:25): each row has its switch
+        new.update({id_: "no" for id_ in rows[group]})
+        modes[group] = "allow"
+        out.append(f"permissions.{group}")
+    for group in [g for g in ("input", "web") if modes.get(g) == "off"]:      # off = the model may ask
+        modes[group] = "ask"
+        out.append(f"permissions.{group}")
     if out:
-        app.settings.change(lambda _old: {"agent": new})
+        app.settings.change(lambda _old: {"agent": new, **({"permissions": modes} if modes else {})})
     return out

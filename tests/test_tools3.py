@@ -12,6 +12,15 @@ from core import agent_tools, errors, held, important, kinds, options, permissio
 from core.policy import NotRun
 
 
+def setUpModule():
+    """The soft no before a question has tests of its own (test_switches.py); here the question comes at once."""
+    from unittest import mock as _mock
+    from core import asking
+    p = _mock.patch.object(asking, "soften", lambda access, name, args, question: question)
+    p.start()
+    unittest.addModuleCleanup(p.stop)
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
@@ -83,13 +92,13 @@ class Rules(Base):
         for path, yes in (("/x/.env", True), ("/x/.env.example", False), ("/u/.ssh/config", True), ("/x/keyboard.py", False), ("/x/server.pem", True)):
             self.assertEqual(places.secret(path), yes, path)
 
-    def test_refusals_say_why(self):
-        self.assertIn("Install or uninstall programs", self.refuse("run_command", command="winget install x"))
-        self.assertIn("Windows' own files", self.refuse("run_command", command=r"del C:\Windows\a.ini"))
+    def test_what_is_off_is_asked(self):
+        ask = lambda name, **args: self.desk.gate(name, args)["summary"]      # noqa: E731
+        self.assertIn("Install or uninstall programs", ask("run_command", command="winget install x"))
+        self.assertIn("Windows' own files", ask("run_command", command=r"del C:\Windows\a.ini"))
         self.put(".env", "KEY=1")
-        self.assertIn("Keys and passwords", self.refuse("read_file", path=".env"))
-        self.assertIn("Keys and passwords", self.refuse("run_command", command="type .env"))
-        self.assertIn("not an error", self.refuse("run_command", command="winget install x"))
+        self.assertIn("Keys and passwords", ask("read_file", path=".env"))
+        self.assertIn("Keys and passwords", ask("run_command", command="type .env"))
 
     def test_think_twice_then_it_runs(self):
         self.put("data.db", "x" * 50)
@@ -117,8 +126,7 @@ class Rules(Base):
         self.assertIn("keep.db", self.refuse("run_command", command="cd d; del keep.db"))
 
     def test_later_goes_on_the_list_and_runs_when_allowed(self):
-        self.assertIn("number 1", self.refuse("run_command", command="git push"))
-        self.assertIn("number 1", self.refuse("run_command", command="git push"))         # once on the list
+        self.assertEqual([self.desk.gate("run_command", {"command": "git push"})["hold"]() for _ in range(2)], [1, 1])         # once on the list
         item = held.settle(self.base, 1, True, lambda item: "pushed " + item["args"]["command"])
         self.assertEqual(item["state"], "done")
         self.assertIn("pushed git push", undo.news(self.base, "c"))
@@ -251,10 +259,8 @@ class Commands(Base):
         self.assertNotIn("x.json", self.sh("echo a"))
         store = self.base / "config" / "undo" / "store"
         self.assertNotIn("x.json", "".join(p.read_text() for p in store.rglob("list.json")))
-        with self.assertRaises(ValueError):
-            self.sh(f"rm {self.base / 'config' / 'x.json'}")
-        with self.assertRaises(ValueError):
-            self.sh("rm x.json", cwd=str(self.base / "config"))
+        for more in ({"command": f"rm {self.base / 'config' / 'x.json'}"}, {"command": "rm x.json", "cwd": str(self.base / "config")}):
+            self.assertEqual(self.desk.gate("run_command", more)["about"][0][0], "do.self")
         self.assertTrue((self.base / "config" / "x.json").exists())
 
 

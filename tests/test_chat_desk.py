@@ -18,6 +18,15 @@ NOISY = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_loud(sel
 WINDOWS = os.name == "nt"
 
 
+def setUpModule():
+    """The soft no before a question has tests of its own (test_switches.py); here the question comes at once."""
+    from unittest import mock as _mock
+    from core import asking
+    p = _mock.patch.object(asking, "soften", lambda access, name, args, question: question)
+    p.start()
+    unittest.addModuleCleanup(p.stop)
+
+
 class Chat(unittest.TestCase):
     def setUp(self):
         clean = mock.patch.dict(os.environ)

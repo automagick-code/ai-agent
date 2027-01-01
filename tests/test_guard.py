@@ -99,11 +99,9 @@ class WhenItIsHeard(Base):
     def test_no_and_the_list_never_come_to_it(self):
         for answer_ in ("no", "later"):
             access = self.access(said=["install pandas"], do__packages=answer_)
-            with mock.patch.object(guard, "decide", side_effect=AssertionError("asked")), self.assertRaises(policy.NotRun):
-                self.gate(access, "pip install pandas")
-        access = self.access(said=["push it to github"])          # out of the box: on his list
-        with self.assertRaises(policy.NotRun):
-            self.gate(access, "git push origin main")
+            self.assertIn("guard", self.gate(access, "pip install pandas"))      # off is off, and off may ask (01-01 13:25)
+        access = self.access(said=["push it to github"])
+        self.assertIn("guard", self.gate(access, "git push origin main"))
         access = self.access(said=["run build.py"], tool__run_command="off")
         with self.assertRaises(policy.NotRun):
             self.gate(access, "python build.py")
@@ -326,7 +324,7 @@ class TheQuestion(unittest.TestCase):
 class ThePage(unittest.TestCase):
     def test_the_switch_and_the_list_stand_on_the_permissions_tab(self):
         js = (Path(__file__).resolve().parents[1] / "static/js/perms.js").read_text(encoding="utf-8")
-        self.assertIn("smartBox(), head(", js)
+        self.assertIn("smartBox(), keptBox()", js)
         self.assertIn("data.guard", js)
 
 

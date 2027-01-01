@@ -138,7 +138,7 @@ def gate(access: Access, name: str, args: dict) -> dict | None:
         if (card := hands.password_card(access, args)):
             return card
     if name == "computer":
-        verdict = policy.Verdict()
+        verdict = policy.Verdict(access)
         from . import hands
         listed, program = hands.rule(access, args)
         if (host := hands.site(access, args)):        # in the tab of the job: a row of its own (browser.hands), not the switch for programs (his word 12-29 23:18)
@@ -151,7 +151,7 @@ def gate(access: Access, name: str, args: dict) -> dict | None:
             if host != browse.OWN and (clip := browse_gate.clip(access, host, args)):
                 verdict.add("ask", clip, held_words.step(args))
         if listed == "ask" and program not in access.asked_for:
-            verdict.add("ask", f"work in {program} with mouse and keyboard until this reply is finished", held_words.step(args))
+            verdict.add("ask", f"work in {program} with mouse and keyboard until this reply is finished", held_words.step(args), "mode.input", program)
             return policy.settle(access, name, args, verdict)
         if listed:
             return policy.settle(access, name, args, verdict)
@@ -159,8 +159,8 @@ def gate(access: Access, name: str, args: dict) -> dict | None:
             return policy.settle(access, name, args, verdict)
         if ask and not access.hands and (why := hands.lost(access, args)):
             raise ValueError(why)
-        if ask and not access.hands:
-            verdict.add("ask", "use the mouse and the keyboard until this reply is finished (moving the mouse or holding Esc stops it)", held_words.step(args))
+        if ask and not access.hands and not (program and program in access.asked_for):
+            verdict.add("ask", f"use the mouse and the keyboard{f' in {program}' if program else ''} until this reply is finished (moving the mouse or holding Esc stops it)", held_words.step(args), "mode.input", program)
         elif ask and getattr(access, "by_guard", False) and (special := guard_steps.window(access, args)):      # his own click counts for the reply, a yes of the bot only for ordinary steps
             verdict.add("ask", f"do this with mouse and keyboard ({special})", held_words.step(args))
         return policy.settle(access, name, args, verdict)
@@ -169,20 +169,20 @@ def gate(access: Access, name: str, args: dict) -> dict | None:
             cwd = access.resolve(args.get("cwd") or ".")
             verdict = policy.command(access, str(args["command"]), cwd)
             if args.get("background") is True:
-                verdict.add(access.opt("do.live"), policy.ACT["live"], str(args["command"])[:200])
+                verdict.add(access.opt("do.live"), policy.ACT["live"], str(args["command"])[:200], "do.live", str(args["command"]))
         elif name == "web_fetch" or name == "web_search":
-            verdict = policy.Verdict()
+            verdict = policy.Verdict(access)
         elif args.get("path") or name in ("write_file", "edit_file", "delete"):
             path = access.resolve_for(name, args["path"])
             if name == "delete" and (path == Path(path.anchor) or path in access.roots or path == Path.home()):
                 raise policy.NotRun("A whole drive, your user folder or an opened folder itself cannot be deleted.")
             verdict = policy.files(access, name, args, path)
         else:
-            verdict = policy.Verdict()
+            verdict = policy.Verdict(access)
     except KeyError as exc:
         raise ValueError(f"Missing argument: {exc.args[0]}") from exc
     if ask:
-        verdict.add("ask", f"use {name}", str(args.get("command") or args.get("path") or args)[:800])
+        verdict.add("ask", f"use {name}", str(args.get("command") or args.get("path") or args)[:800], f"mode.{action}" if state != "ask" else f"tool.{name}", name)
     return policy.settle(access, name, args, verdict)
 
 

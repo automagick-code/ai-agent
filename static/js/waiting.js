@@ -39,7 +39,7 @@ function one(x) {
   const title = hands.title(x.chat), off = busy.has(key(x)), but = (label, act, more = "") => h("button", { type: "button", class: `btn small${more}`, disabled: off, "data-w": key(x) + label, onclick: act }, label);
   const head = h("div", { class: "muted small" }, `${title || (x.chat.startsWith("timer-") ? "A timed job" : "A chat that is not in the list")} \u00b7 ${when(x.at)}${x.kind === "ask" ? " \u00b7 the chat stands still until you answer" : x.kind === "held" ? " \u00b7 it went on without this" : ""}`),
     tail = title ? h("button", { type: "button", class: "link", onclick: () => { box.closest("dialog").close(); hands.open(x.chat, x.at); } }, "Show me the chat") : "";
-  if (x.kind === "ask") return askBox(x, (ok, note, change) => answer(x, ok, note, change), { head, tail, off, key: key(x) });
+  if (x.kind === "ask") return askBox(x, (ok, note, change, keep, later) => answer(x, ok, note, change, keep, later), { head, tail, off, key: key(x) });
   if (x.kind === "held") return card(x, but, head);
   return h("div", { class: "ask-card" }, head, h("b", {}, x.summary), x.detail ? h("pre", {}, x.detail) : "",
     x.kind === "plan" ? but("Go on", () => answer(x, true), " primary") : [but("Allow", () => answer(x, true), " primary"), but(x.kind === "held" ? "No" : "Deny", () => answer(x, false))],
@@ -54,7 +54,7 @@ function card(x, but, head) {
   return h("div", { class: "ask-card" }, x.job ? h("div", { class: "muted small" }, `${x.job} \u00b7 ${when(x.at)}`) : head, h("b", {}, x.summary + (x.more ? `, and ${x.more} more step${x.more > 1 ? "s" : ""} like it` : "")),
     line("You had asked: ", x.asked && `\u201c${x.asked}\u201d`), line("", x.why), line("", x.now), x.detail ? h("pre", {}, x.detail) : "",
     x.steps.length > 1 || x.steps[0] && !x.summary.includes(x.steps[0]) ? h("details", { class: "small" }, h("summary", {}, "The steps"), h("ol", {}, x.steps.map((s) => h("li", {}, s)))) : "",
-    h("div", { class: "row", style: "margin-top:8px" }, ...(x.moment ? [x.timed ? but("Open Permissions", () => { leave(); hands.rules(); }) : there ? but("Let it try again", again, " primary") : "", but("Forget it", forget)] : [but("Allow", () => answer(x, true), " primary"), but("No", () => answer(x, false))]),
+    h("div", { class: "row", style: "margin-top:8px" }, ...(x.moment ? [x.switch ? [but("In this project", () => answer(x, true, "", false, "project")), but("Always", () => answer(x, true, "", false, "always"), x.timed ? " primary" : "")] : x.timed ? but("Open Permissions", () => { leave(); hands.rules(); }) : "", x.timed ? "" : there ? but("Let it try again", again, " primary") : "", but("Forget it", forget)] : [but(x.switch ? "Once" : "Allow", () => answer(x, true), " primary"), ...(x.switch ? [but("In this project", () => answer(x, true, "", false, "project")), but("Always", () => answer(x, true, "", false, "always"))] : []), but("No", () => answer(x, false))]),
       there ? h("button", { type: "button", class: "link", onclick: () => { leave(); hands.open(x.open, x.at); } }, "Show me the chat") : ""));
 }
 async function away(x) {
@@ -64,11 +64,11 @@ async function away(x) {
   return !said;
 }
 
-async function answer(x, ok, note = "", change = false) {
+async function answer(x, ok, note = "", change = false, keep = "", later = false) {
   busy.add(key(x)); said = ""; paint();
   try {
-    if (x.kind === "ask") { await api("/api/agent/approve", { id: x.id, ok, note, change }); hands.answered(x.id); }
-    else if (x.kind === "held") { const { item } = await api("/api/held", { id: x.id, ok }); if (item.state === "failed") said = `Allowed, but it failed: ${item.result}`; }
+    if (x.kind === "ask") { await api("/api/agent/approve", { id: x.id, ok, note, change, keep, later }); hands.answered(x.id); }
+    else if (x.kind === "held") { let item; for (const id of x.moment && keep ? x.ids : [x.id]) ({ item } = await api("/api/held", { id, ok, keep })); if (item.state === "failed") said = `Allowed, but it failed: ${item.result}`; }
     else hands.goOn(x.chat);
     list = list.filter((y) => key(y) !== key(x));
   } catch (e) { said = e.message; }

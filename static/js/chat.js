@@ -386,12 +386,12 @@ function changedLine(m) {
 }
 
 function askCard(m) {
-  const card = askBox(m.ask, async (ok, note, change) => {
+  const card = askBox(m.ask, async (ok, note, change, keep, later) => {
     const id = m.ask.id, r = run();
     delete m.ask;
     card.remove();
     if (note && r?.said) r.said(note);
-    try { await api("/api/agent/approve", { id, ok, note, change }); } catch (e) { m.error = e.message; }
+    try { await api("/api/agent/approve", { id, ok, note, change, keep, later }); } catch (e) { m.error = e.message; }
   });
   return card;
 }

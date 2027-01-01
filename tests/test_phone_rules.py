@@ -12,6 +12,15 @@ from core.reach import arrived, kept, live, may, outbox, way
 from tests.fake_phone import Phone
 
 
+def setUpModule():
+    """The soft no before a question has tests of its own (test_switches.py); here the question comes at once."""
+    from unittest import mock as _mock
+    from core import asking
+    p = _mock.patch.object(asking, "soften", lambda access, name, args, question: question)
+    p.start()
+    unittest.addModuleCleanup(p.stop)
+
+
 class Rules(Phone):
     def setUp(self):
         super().setUp()
@@ -63,7 +72,7 @@ class Rules(Phone):
         self.set(**{"phone.may.install": "ask"})
         self.assertEqual(self.gate("run_command", command="pip install x"), "ask")
         self.set(**{"do.packages": "no"})             # and the usual rules stay what they are
-        self.assertIn("switched this off", self.gate("run_command", command="pip install x"))
+        self.assertEqual(self.gate("run_command", command="pip install x"), "ask")
 
     def test_he_can_unlock_each_of_them(self):
         """12-27 12:02: nothing is locked."""

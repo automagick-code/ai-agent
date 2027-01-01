@@ -73,7 +73,7 @@ class Outside(unittest.TestCase):
         self.assertTrue(places.secret(self.base / "config" / "credentials.json"))
         access = permissions.Access(self.app)
         for command in (f'type "{self.base / "config" / "credentials.json"}"', "type config\\credentials.json", 'python -c "from core import secret_box, x; print(secret_box.open_(x))"'):
-            self.assertEqual(policy.command(access, command, self.base).answer, "no", command)
+            self.assertIn(policy.command(access, command, self.base).answer, ("ask", "no"), command)
         self.assertEqual(policy.command(access, "python main.py", self.base).answer, "yes")
 
     def test_a_new_address(self):

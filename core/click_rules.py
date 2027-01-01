@@ -42,9 +42,7 @@ CHOOSE = re.compile(r"\b(?:reject|decline|refuse|deny|only (?:necessary|essentia
 
 
 def no_to(d: dict, found: list[str], opt) -> str:
-    """What his settings forbid: a kind that is on Never, or all cookies when he only wants the necessary ones and the page offers a choice."""
-    if (never := next((r for r in found if opt("browser." + kind(r)) == "never"), "")):
-        return f"The user has set that this is never done: {KINDS[kind(never)]}. Do not try another way; leave it, or say what he has to do himself."
+    """What his settings forbid: all cookies when he only wants the necessary ones and the page offers a choice."""
     if "this accepts cookies" in found and opt("browser.cookies") == "reject" and CHOOSE.search(str(d.get("around") or "").replace(d["name"], " ", 1)):
         return "The user only wants the necessary cookies. This page offers a choice: press the button that rejects or keeps only the necessary ones; is there none, open its settings, switch off what is optional and save."
     return ""

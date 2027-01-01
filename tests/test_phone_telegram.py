@@ -10,6 +10,15 @@ from tests.fake_phone import ME, OTHER, TOKEN, OnTelegram
 from web import api_timers
 
 
+def setUpModule():
+    """The soft no before a question has tests of its own (test_switches.py); here the question comes at once."""
+    from unittest import mock as _mock
+    from core import asking
+    p = _mock.patch.object(asking, "soften", lambda access, name, args, question: question)
+    p.start()
+    unittest.addModuleCleanup(p.stop)
+
+
 class Talk(OnTelegram):
     def test_nothing_connects_before_the_switch_and_never_in_the_workshop(self):
         self.post(way="telegram", set={"token": TOKEN})
