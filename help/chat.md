@@ -7,6 +7,9 @@ files: static/js/chat.js, static/js/askbox.js, static/js/chat_names.js, static/j
 
 Here you tell the agent what you want. It answers, and it does things: it reads and changes files, runs commands, searches the web. You see every step.
 
+## The thinking
+Before it answers, the model thinks. You can read along: the thinking stays open until you have scrolled past it. Under General, Appearance, "Thinking", you can have it closed, open only while it thinks, or always open. What you open or shut yourself stays that way.
+
 ## Keys
 
 | Key | What it does |
@@ -16,7 +19,7 @@ Here you tell the agent what you want. It answers, and it does things: it reads 
 | Ctrl + V | Puts in text, or a picture |
 | Ctrl + E | Marks something as code |
 
-A picture can also be dragged into the window, or put in with the picture button. The model has to be one that can see; if it can not, Symphony says so at once.
+- **Tool steps** stand as one line each. Click one to see what came back. Under General, Appearance, "Open tool steps" shows the newest one open.
 
 ## While it works
 - **Thinking and steps** open by themselves while they run, and shut when the next one begins. What you open yourself stays open. Change it under General, Appearance, "Open by itself while it works".

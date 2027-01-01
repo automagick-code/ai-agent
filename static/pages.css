@@ -201,3 +201,4 @@
 .tests-block { margin: 8px 0; } .tests-block pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 2px 0 0; padding: 8px 12px; background: var(--bg); border-radius: 10px; border-left: 2px solid var(--line-hi); max-height: 320px; overflow: auto; font-size: var(--fs-small); } .tests-block pre.tests-right { border-left-color: var(--accent); } .tests-block pre.tests-wrong { border-left-color: var(--warn); }
 .tests-q .link.lit { color: var(--accent); font-weight: 600; } .tests-field { display: grid; gap: 4px; margin: 10px 0; } .tests-field :is(input, textarea, select) { width: 100%; } .tests-add { margin: 0; }
 .speed-main select { flex: 1; min-width: 200px; } .speed-tiles { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 10px 0; } .speed-tile b { font-size: 1.7em; font-weight: 600; } .speed-more table { margin: 6px 0 14px; }
+.proj-know form input { flex: 1; } .proj-know { border-top: 1px solid var(--line); margin-top: 8px; }

@@ -336,8 +336,8 @@ Keeping it true: `python -m tools.help_check` says which pages have to be read a
 ## Links to the front, again (0.45.0, his word 12-30 21:16)
 Until then `link_front.after` gave up when any other window was in front for a blink, and nothing asked Windows for the right beforehand. Now `allow()` before the link is opened (Alt with a key that does nothing, AllowSetForegroundWindow), the usual browser is asked from Windows itself, and he is left alone only when he stays in a third program for a second. How it went stands in logs/app.log, "a link he clicked: ...". NOT tried on a real Windows.
 
-## Thinking and steps open while they run (0.45.1, his word 12-30 23:27)
-`static/js/live_open.js`: the running part is open (220 pixels high, at its end) and shuts when the next begins, unless he touched it. The choice (closed, thinking, both = usual) is kept in the browser, page Appearance. `follow.js` holds the page still while the mouse button is down: before, 1 of 14 clicks on a step worked while text came in.
+## Thinking stays open while it is on the screen (0.58.0, his word 01-01 13:47; before 0.45.1)
+`static/js/live_open.js`: page Appearance, "Thinking": closed, while it thinks (220 pixels high, shuts with the next part), until off screen (usual: full height, shuts when it lies a whole screen above), always. "Open tool steps" on its own, off as it comes. Both are kept in the browser. Nothing jumps: `steady()` takes the height of what shuts above off the scroll position; a click on a line that opens lets go of the end (`follow.js`).
 
 ## What is running, and timed jobs that got lost (0.49.0, his words 12-31 20:28 to 20:34)
 His job of 8 PM never ran. Found by reading: `timers.due` wrote the next time down and took the job, and if the app was restarted while it waited or worked, nothing knew of it any more. Also, one fault in `ready()` dropped all jobs that were due with it. Now `core/timers_owed.py`: the job stays under "owed" in timers.json until it has ended, runs again after a restart (twice at most, then he is told), and `state()` says what it waits for (the model, a model test, the job before it). `timers.one` runs one job; a fault in it stops no other.
@@ -385,3 +385,7 @@ Usual now (`job_form.shows`: made); any chat can be chosen at the job (`in_chat`
 - Pauses between searches learn for each place (`search_chain._slower`, config/web_pace.json).
 - The race looks for slow models only when the role Planning is not on "whatever is loaded".
 - Lessons: of one project only there (`project`, `lessons.adopt` for old ones), one that went along four times and did not help in half of them goes by itself. edit_file without old_text but with an empty or wrongly named one is refused: it had added the text at the end.
+
+## What is known about a project stands with it (0.58.0, his word 01-01 13:47)
+`core/know.py`, `static/js/project_know.js`, page Jobs, Projects: notes (told in every chat of it) and lessons (told when a job fits) in one list; they go when the project is deleted (`project_drop`). Old notes that name a project or its files move to it once (`notes.sorted`). Roles shows only notes for every project, Tools only lessons for every project.
+Gone as settings, always on: logins.save, logins.fill. The page Permissions stands in the group Security.

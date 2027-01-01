@@ -132,6 +132,7 @@ The work itself: nothing here knows about the page.
 - `core/jobkill.py` Windows:
 - `core/keep_way.py` KEEP THIS AS THE WAY TO DO IT (plan of 12-28, "D.
 - `core/kinds.py` What does a terminal command do?
+- `core/know.py` WHAT IS KNOWN ABOUT ONE PROJECT stands with the project and goes with it (his word 01-01 13:47):
 - `core/ladder.py` THE WAY IN, ONE AFTER THE OTHER (his wish 12-28 00:24):
 - `core/lastsent.py` Keeps the last request sent to the model, for the "What the model sees" button.
 - `core/launch.py` Plans the FULL llama-server command once.
@@ -571,7 +572,7 @@ The page.
 - `static/js/links.js` Part of the page Security, "Connections" (web/api_backend.py):
 - `static/js/listen.js` Cuts what the microphone hears into pieces, at the pauses.
 - `static/js/listen_worklet.js` Hands the sound of the microphone over in pieces of about a tenth of a second.
-- `static/js/live_open.js` THINKING AND STEPS OPEN WHILE THEY RUN (his word 12-30 23:27:
+- `static/js/live_open.js` THINKING AND TOOL STEPS OPEN BY THEMSELVES (his word 12-30 23:27, anew 01-01 13:47:
 - `static/js/llama_builds.js` Model settings:
 - `static/js/long_chats.js` The box "When a chat gets long" on the Roles page:
 - `static/js/look.js` His own colors, fonts and sizes (Settings > Appearance).
@@ -609,6 +610,7 @@ The page.
 - `static/js/plan_steps.js` The rows of the plan (core/stack_view.py):
 - `static/js/plan_until.js` "Stop here until ...":
 - `static/js/playbtn.js` ONE play/stop button, used everywhere.
+- `static/js/project_know.js` Page Jobs, Projects, in a project:
 - `static/js/project_more.js` The window "Project":
 - `static/js/project_pick.js` Which project a chat belongs to:
 - `static/js/pytest_offer.js` "Install pytest for this project" (core/pytest_offer.py):

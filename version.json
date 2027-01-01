@@ -1,15 +1,25 @@
 {
- "version": "0.57.0",
+ "version": "0.58.0",
  "news": [
-  "New page: Models, Tests. Every question, the right answer, and what each model said.",
-  "You see what runs now and what comes next.",
-  "Your own tests and your own kinds of work. The app checks the answers.",
-  "A switch for each question and each kind of work.",
-  "New tests with pictures of programs: 17 questions, beside those with websites.",
-  "Model management is shorter: the speed test shows two numbers and one button, the rest is under Details.",
-  "Help: a page for Tests."
+  "Thinking stays open until you have scrolled past it. To change it: General, Appearance, \"Thinking\".",
+  "The chat no longer jumps when something opens or closes.",
+  "Notes and lessons about one project stand with that project: Jobs, Projects. They go when you delete it.",
+  "Permissions stand under Security now.",
+  "New accounts are always kept, and the key in the password box is always there. No settings for that any more."
  ],
  "past": [
+  {
+   "version": "0.57.0",
+   "news": [
+    "New page: Models, Tests. Every question, the right answer, and what each model said.",
+    "You see what runs now and what comes next.",
+    "Your own tests and your own kinds of work. The app checks the answers.",
+    "A switch for each question and each kind of work.",
+    "New tests with pictures of programs: 17 questions, beside those with websites.",
+    "Model management is shorter: the speed test shows two numbers and one button, the rest is under Details.",
+    "Help: a page for Tests."
+   ]
+  },
   {
    "version": "0.56.0",
    "news": [
@@ -376,13 +386,6 @@
     "What worked on a website is remembered, and it begins there the next time. The list, to change or forget: Computer use, Browser, \"What works on which website\".",
     "It looks before it says that a page is broken: your model can see a picture of the page in the browser now, and does so by itself when it works like a person.",
     "Its pages stand in a window of their own, so you can watch and see the same as the model. Other choices: Computer use, Browser, \"Where its page stands\"."
-   ]
-  },
-  {
-   "version": "0.30.0",
-   "news": [
-    "Questions of your model: a line to say something with your answer. \"Allow, and tell it this\", \"Change it first\" (it is not run, your model does it your way), \"Deny, and tell it this\". \"Why?\" lets it say why it needs this; write a question into the line and it answers that. The same in \"Waiting for you\".",
-    "The chat stays at its end again: after a question was answered, everything that came next fell off the bottom."
    ]
   }
  ]

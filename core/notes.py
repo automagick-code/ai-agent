@@ -47,7 +47,7 @@ def _clean(data) -> dict:
         rows.append({"id": number, "text": n["text"], "project": project, "on": n.get("on") is not False,
                      "roles": [str(r)[:40] for r in n["roles"]] if isinstance(n.get("roles"), list) else [], "by": str(n.get("by") or "user"), "added": str(n.get("added") or "")})
     last = data.get("last")
-    return {"moved": data.get("moved") is True, "last": max(top, last if type(last) is int else 0), "notes": rows}
+    return {"moved": data.get("moved") is True, "sorted": type(data.get("sorted")) is int and data["sorted"] or 0, "last": max(top, last if type(last) is int else 0), "notes": rows}
 
 
 def _load(base: Path) -> dict:
@@ -183,6 +183,19 @@ def for_role(base: Path, role: str, project_id: int | None = None) -> str:
 
 
 # ---------- the model's tool ----------
+
+def unsorted(base: Path) -> list[dict]:
+    """Notes for all projects that nobody has looked at yet: are they about one project alone? (core/know.py)"""
+    with _lock:
+        data = _load(base)
+        return [n for n in data["notes"] if n["project"] is None and n["id"] > data.get("sorted", 0)]
+
+
+def sorted_(base: Path) -> None:
+    with _lock:
+        data = _load(base)
+        _save(base, {**data, "sorted": data["last"]})
+
 
 def _where(note: dict) -> str:
     return "for all projects" if note["project"] is None else "for this project"

@@ -36,6 +36,7 @@ function where(value, onchange) {
 }
 
 // Who gets it. None ticked = the usual: it stands at the start of every chat.
+let unfolded = false;
 let choosing = null;                           // the note whose boxes are open
 function who(roles, put, id) {
   const name = (r) => data.roles.find((x) => x.id === r)?.name || "a role that is gone";
@@ -98,14 +99,14 @@ function addBox() {
 }
 
 function draw(said = "") {
-  const on = data.notes.filter((n) => n.on).length;
+  const all = data.notes.filter((n) => n.project == null);
   page().replaceChildren(head("Notes", "", "Who gets them: all roles, that is the start of every new chat, so every role that works there has read it (the planner has not). Or tick the roles that get a note: then it goes only with the words of those. A chat that is already open may keep the notes it started with. Nothing is added on its own: only what you type here, or what you ask the model to remember."),
     data.broken.length ? h("p", { class: "warn" }, `The notes file could not be read. It was kept as config\\${data.broken.join(", config\\")}, and a new list was started.`) : "",
     h("p", { class: "warn" + (said ? "" : " hidden"), id: "noteSaid" }, said || ""),
     addBox(),
     h("div", { class: "row wrap" }, h("button", { class: "btn small", type: "button", onclick: check }, "Ask the model which are out of date"), h("span", { class: "muted small" }, "It only marks them.")),
-    h("div", { class: "card-box" }, h("b", {}, "Your notes"), h("span", { class: "muted small" }, ` ${data.notes.length} in all, ${on} on`),
-      ...(data.notes.length ? [...data.notes].reverse().map(row) : [h("div", { class: "muted small" }, "No notes yet.")])));
+    h("details", { class: "perm-card", open: unfolded, ontoggle: (e) => { unfolded = e.target.open; } }, h("summary", {}, `Notes for every project (${all.length})`), all.length ? [...all].reverse().map(row) : h("div", { class: "muted small pad-y" }, "None.")),
+    data.notes.length > all.length ? h("p", { class: "muted small" }, `${data.notes.length - all.length} more belong to one project. They stand there: Jobs, Projects.`) : "");
 }
 
 export function init() {}

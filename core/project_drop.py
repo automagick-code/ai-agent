@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import cards, db, folder_safe, home, notes, plan_view, projects, roadmap, sheet, storage, trash
+from . import cards, db, folder_safe, home, know, plan_view, projects, roadmap, sheet, storage, trash
 
 OFF = " (taken off the list)"
 
@@ -60,7 +60,7 @@ def look(base, id_, access) -> dict:
     chats = [c for c, i in projects._chats(base).items() if i == p["id"]]
     titles = {str(c["id"]): str(c.get("title") or "Chat")[:80] for c, _old in storage._all(base)}
     return {"id": p["id"], "name": p["name"], "folder": str(folder or ""), "stays": why, "files": files, "chats": [{"id": c, "title": titles[c]} for c in chats if c in titles],
-            "ideas": len(roadmap.items(base, p["id"])), "notes": sum(n.get("project") == p["id"] for n in notes.listing(base)), "cards": len(_cards(p["id"]))}
+            "ideas": len(roadmap.items(base, p["id"])), "notes": sum(map(len, know.of(base, p["id"]).values())), "cards": len(_cards(p["id"]))}
 
 
 def hide(base, id_) -> str:
@@ -107,9 +107,7 @@ def delete(base, id_, access, told: dict, busy=()) -> str:
     n = storage.drop_chats(base, [c["id"] for c in now["chats"]], "", busy)
     for card in _cards(now["id"]):
         cards.remove(card["id"])
-    for note in notes.listing(base):
-        if note.get("project") == now["id"]:
-            notes.remove(base, note["id"])
+    know.drop(base, now["id"])
     with plan_view._lock:
         data = roadmap._all(base)
         if data["projects"].pop(str(now["id"]), None) is not None:

@@ -9,7 +9,7 @@ import * as choices from "./choices.js";
 import * as pictures from "./pictures.js";
 import { offerRow } from "./pytest_offer.js";
 import { wayRow } from "./way_offer.js";
-import { live } from "./live_open.js";
+import { atFirst, live } from "./live_open.js";
 import { render } from "./md.js";
 
 export const clock = (t) => h("span", { class: "when" }, t ? new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" }) : "");
@@ -64,7 +64,7 @@ function view(p, running = false) {
   }
   if (p.kind === "think") {
     const text = document.createTextNode(p.text);
-    const el = h("details", { class: "think" }, h("summary", {}, "Thinking", clock(p.time)), h("div", { class: "think-text" }, text)), now = running ? live(el, "think") : null;
+    const el = h("details", { class: "think", open: !running && atFirst("think") }, h("summary", {}, "Thinking", clock(p.time)), h("div", { class: "think-text" }, text)), now = running ? live(el, "think") : null;
     return { el, update: () => { add(text, p.text); now?.grown(); }, close: () => now?.shut() };
   }
   if (p.kind === "cut") {

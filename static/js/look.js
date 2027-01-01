@@ -1,6 +1,6 @@
 // His own colors, fonts and sizes (Settings > Appearance). ONE list: a new entry is one line in LOOK, the name of a CSS variable from the top of style.css. Saved in settings.json under "look", only what differs from the usual.
 import * as live from "./live_open.js";
-import { pills } from "./opts.js";
+import { pills, row, toggle } from "./opts.js";
 import { api, h } from "./api.js";
 import * as arrange from "./arrange.js";
 import * as fonts from "./fonts.js";
@@ -134,7 +134,8 @@ export function panel(box) {
   first();
   const line = (name, el) => h("label", { class: "perm-row look-line" }, h("span", { class: "perm-text" }, h("b", {}, name)), el), part = (title, kinds, ...more) => [h("h1", {}, title), h("div", { class: "perm-card" }, LOOK.filter((x) => kinds.includes(x[2])).map((x) => line(x[1], control(x))), more)];
   const draw = () => { buttons.length = 0; box.replaceChildren(h("h1", {}, "Order"), h("div", { class: "perm-card" }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Arrange"), h("div", { class: "muted small" }, "Move rows, headings, pages and groups, and make headings of your own. A bar at the bottom stays while it is on.")), h("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": "Arrange", checked: arrange.mode.on, onchange: (e) => arrange.turn(e.target.checked) })),
-      h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Open by itself while it works"), h("div", { class: "muted small" }, "In the chat, the part that is running. It shuts when the next one begins; what you open yourself stays open.")), pills(live.CHOICES, live.choice(), live.choose, "Open by itself while it works")),
+      row("Thinking", "In the chat: how long the model's thinking stays open by itself. Closed: a click opens it. While it thinks: it shuts when the answer begins. Until off screen: you can read it in peace, it shuts when you have scrolled a whole screen past it. Always: also in old chats. What you open or shut yourself stays that way.", pills(live.CHOICES, live.choice(), live.choose, "Thinking")),
+      row("Open tool steps", "Tool steps are the lines with a wrench: a search, a file, a command. On: what comes back from one is open while it is the newest. Off: a click opens it.", toggle(live.tools(), live.chooseTools, "Open tool steps")),
       h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Code button beside the message box"), h("div", { class: "muted small" }, "Puts what you marked between code signs. Ctrl+E does the same without the button.")), h("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": "Code button beside the message box", checked: !document.getElementById("codeBtn").classList.contains("hidden"), onchange: (e) => { document.getElementById("codeBtn").classList.toggle("hidden", !e.target.checked); try { localStorage.setItem("codeButton", e.target.checked ? "yes" : "no"); } catch { /* until the page is closed */ } } }))),
     ...part("Colors", ["color"]), ...part("Fonts", ["font"]), ...part("Text size", ["size"], line("Smoother letters", h("input", { type: "checkbox", class: "switch", role: "switch", checked: now.smooth === true, onchange: (e) => set("smooth", e.target.checked) }))),
     h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: () => { apply({}); api("/api/appearance", { look: {} }).catch(() => {}); draw(); } }, "Defaults"),

@@ -97,6 +97,8 @@ def change(base, id_: int, **what) -> None:
             all_ = [r for r in all_ if r is row or r.get("waits") or _topic(r["topic"]) != _topic(row["topic"]) and r["id"] != row.get("instead")]
             row["waits"] = False
             row.pop("instead", None)
+        elif what.get("everywhere"):
+            row["project"], row["free"] = None, True        # his word: it does not go back to a project by itself
         else:
             row["on"] = what.get("on") is True
         _save(base, all_)
@@ -157,7 +159,7 @@ def adopt(base, projects: list[dict]) -> int:
         names: dict = {}
         for r in all_:
             files = {f.lower() for f in _FILE.findall(f"{r['topic']} {r['text']}")}
-            if r.get("project") or not files:
+            if r.get("project") or r.get("free") or not files:
                 continue
             for p in projects:
                 if p["id"] not in names and p.get("folder") and Path(p["folder"]).is_dir():

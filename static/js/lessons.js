@@ -3,7 +3,6 @@ import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
 import { info } from "./opts.js";
 
-const seen = new Set();                                 // projects whose lessons he unfolded
 let d = null, draft = null, box = null;
 export const forgetLessons = () => { d = null; box = null; };
 const button = (label, onclick, more = "") => h("button", { type: "button", class: "btn small " + more, onclick }, label);
@@ -23,9 +22,9 @@ export function lessonsTab(redraw, tell, settings) {
     button("Change", () => { draft = { id: r.id, topic: r.topic, when: r.when, text: r.text }; redraw(); }), button(r.waits ? "No" : "Remove", async () => (r.waits || await ask(`Remove "${r.topic}"?`)) && send({ id: r.id, drop: true }))));
   const waits = d.rows.filter((r) => r.waits), kept = d.rows.filter((r) => !r.waits);
   return [...settings, ...(waits.length ? [h("h1", {}, `Shall it keep this? (${waits.length})`), h("div", { class: "perm-card" }, waits.map(one))] : []),
-    h("div", { class: "page-head tools-head" }, h("h1", {}, `Lessons (${kept.length})`), draft ? "" : button("Write one", () => { draft = { topic: "", when: "", text: "" }; redraw(); })),
-    draft && !draft.id ? editor() : "", ...[...new Set(kept.map((r) => r.of).filter(Boolean))].sort().map((name) => h("details", { class: "perm-card", open: seen.has(name), ontoggle: (e) => (e.target.open ? seen.add(name) : seen.delete(name)) }, h("summary", {}, `Only in the project ${name} (${kept.filter((r) => r.of === name).length})`), kept.filter((r) => r.of === name).map(one))),
-    h("div", { class: "perm-card" }, kept.length ? kept.filter((r) => !r.of).map(one) : h("div", { class: "muted small pad-y" }, "None yet. Say \"learn this\" in a chat, or wait for a job in which something went wrong."))];
+    h("div", { class: "page-head tools-head" }, h("h1", {}, `Lessons (${kept.filter((r) => !r.of).length})`), draft ? "" : button("Write one", () => { draft = { topic: "", when: "", text: "" }; redraw(); })),
+    draft && !draft.id ? editor() : "", kept.some((r) => r.of) ? h("p", { class: "muted small" }, `${kept.filter((r) => r.of).length} more belong to one project. They stand there: Jobs, Projects.`) : "",
+    h("div", { class: "perm-card" }, kept.some((r) => !r.of) ? kept.filter((r) => !r.of).map(one) : h("div", { class: "muted small pad-y" }, "None yet. Say \"learn this\" in a chat, or wait for a job in which something went wrong."))];
 }
 
 /** Under the switches of the sandbox: is there something it can run in? */
