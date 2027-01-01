@@ -132,3 +132,11 @@ Memory before speed (0.38.1): 0.7 to 2 GB more is kept only when at least 15% fa
 ## The race: not reached is not lost (0.51.0, his word 12-31 22:21)
 One hang-up of Hugging Face in the middle of a download counted as "failed" for good (`race.had`). Now a download goes on where it stopped (`hf._whole`, 40 rests without a new byte, 2 minutes at most each), `hf.lost` tells the line from the model, `race.later` puts it back into the line (1 hour, then longer, a day at most), `race.mend` brings back those given up before. The list is three lists: tested and lost, not for this PC, did not work. What is unfolded stays open (`opened`): the page is drawn anew every few seconds.
 What is tested and compared: `race_run._doing` (the test that runs now, also of his own models), `race.table` and the `lines` of those that are done.
+
+## The page Tests (0.57.0, his words of 01-01 08:02 and his go of 09:18)
+`static/js/tests.js`, `tests_own.js`, `web/api_tests.py`; it replaces short.js and the fold in Model management. Now, next, all kinds of work with every question, the right answer and what each model said.
+- His own tests and kinds: `core/short/own.py`, file short_own.json beside the answers (both copies read it). Ids `<kind>.own_...`; own kinds `own_...`. They are put into `bank.CASES` and `bank.KINDS`, so everything that runs, counts and shows works as for the others. Own kinds do not count in "Everything together" and belong to no role.
+- Whole kinds can be off: `kinds_off` in short_cases.json.
+- New kind "screen", Programs by sight: 17 questions (`screen_1.py`, `screen_2.py`), 32 pictures drawn by `tasks/draw_programs.py`. Draw only what changed (`python -m tasks.make_short_pics CHROME files,dialog`): a picture drawn anew is a new question.
+- NOT BUILT: tests that the app designs itself in a loop with his model (keep what tells models apart, drop the rest).
+- The speed test (`speed.js`): two numbers, one sentence, one button; all tables under "Details", the rarer buttons under "More choices".

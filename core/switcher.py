@@ -49,7 +49,7 @@ def best(app, role: str) -> str:
 
 
 def kind(base, port: int, job: str, ask=planner.ask) -> str:
-    roles = [r for r in model_roles.roles(base) if r["id"] != "sight"]      # the eyes have a switch of their own (sight_switch.py)
+    roles = [r for r in model_roles.roles(base) if r["id"] not in ("sight", "screen")]      # the eyes have a switch of their own (sight_switch.py)
     ids = [r["id"] for r in roles]
     shape = {"type": "object", "additionalProperties": False, "required": ["kind"], "properties": {"kind": {"type": "string", "enum": [*ids, "none"]}}}
     got = json.loads(ask(port, ASK + "\n".join(f"- {r['id']}: {r['name']}. {r['about']}" for r in roles), job[:3000], shape, 300)["text"]).get("kind")

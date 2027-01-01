@@ -18,13 +18,13 @@ def file() -> Path:
 
 
 def cases_file() -> JsonStore:
-    """{"back": [cases he wants in, whatever the numbers say], "off": [cases he does not want]}"""
-    return JsonStore(shared_model.folder() / "short_cases.json", {"back": [], "off": []})
+    """{"back": [cases he wants in, whatever the numbers say], "off": [cases he does not want], "kinds_off": [whole kinds of work he does not want tested]}"""
+    return JsonStore(shared_model.folder() / "short_cases.json", {"back": [], "off": [], "kinds_off": []})
 
 
 def stamp() -> tuple:
     out = []
-    for p in (file(), shared_model.folder() / "short_cases.json"):
+    for p in (file(), shared_model.folder() / "short_cases.json", shared_model.folder() / "short_own.json"):
         try:
             st = p.stat()
             out.append((str(p), st.st_mtime_ns, st.st_size))

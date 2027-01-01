@@ -20,6 +20,8 @@ const lines = (text) => String(text).split(/\n+/).map((t, n) => h("p", { class: 
 
 /** Several ways: [[label, value], ...], the first is Cancel. Enter takes none of them. */
 export const choose = (body, ways) => open(body.map((b) => (typeof b === "string" ? h("p", {}, b) : b)), [...ways.map(([label, value]) => [label, () => value])], true);
+/** A form: true when he pressed the button. */
+export const fill = (body, yes) => open(body, [["Cancel", () => false], [yes, () => true]]);
 /** true or false. yes: what the button says; without it the first word of the question ("Delete", "Remove"). */
 export const ask = (text, yes = "") => open(lines(text), [["Cancel", () => false], [yes || (/^(Delete|Remove|Forget|Restart|Stop)\b/.exec(text)?.[1] ?? "Yes"), () => true]]);
 /** The typed text, or null. */

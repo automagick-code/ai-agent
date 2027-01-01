@@ -14,7 +14,7 @@ from core.short import ask, bank, calib, report, score, store, table
 from tests import short_sim
 from tests.fake_short import Fake
 from web import api  # noqa: F401  (loads the web modules in the right order)
-from web import api_bench, api_short, bench_inbox, idle_tests, keep_testing, short_run
+from web import api_bench, bench_inbox, idle_tests, keep_testing, short_run
 
 A, B, C = "maker/Ay-GGUF::Q4", "maker/Bee-GGUF::Q4", "maker/See-GGUF::Q3"
 
@@ -149,12 +149,12 @@ class Running(Place):
             self.wait()
             self.assertEqual(len(store.rows()), 4)
             self.assertIn("started: ", json.loads((box / "done" / "1.json").read_text())["outcome"])
-            got = api_short.post(self.app, {"body": {"run": ["tools"]}})
+            short_run_left = len(short_run.todo(A, ["plan"]))
+            api_bench.start(self.app, {"body": {"part": "short", "only": ["tools"], "use": {"by_hand": True}}})
             self.wait()
             self.assertEqual(len([r for r in store.rows() if r["case"].startswith("tools.")]), 3 * len(bank.of("tools")) )
-            self.assertEqual(api_short.get(self.app, {})["left"]["tools"], 0)
-            self.assertGreater(got["left"].get("plan", 1), 0)
-            self.assertRaises(ValueError, api_short.post, self.app, {"body": {"back": "no such"}})
+            self.assertEqual(short_run.seconds_left(A, ["tools"]), 0)
+            self.assertGreater(short_run_left, 0)
             (box / "2.json").write_text(json.dumps({"do": "short", "kinds": ["nonsense"]}))
             self.assertEqual(bench_inbox.step(self.app), "refused")
         with mock.patch("web.api_speed.busy", lambda app: False):
@@ -302,7 +302,7 @@ class InTheApp(Place):
         store._add([*rows(A, lambda c, s: 1, self.kinds), *rows(B, lambda c, s: s == 1, self.kinds)])
         c = race.compare(self.base, A, [B], {})
         self.assertTrue(c["keep"])
-        self.assertEqual(len(c["better"]), 8)                         # seven kinds of work, and all together
+        self.assertEqual(len(c["better"]), 9)                         # eight kinds of work, and all together
         self.assertIn("Better at Coding: 100 % right instead of 33 %", race.words(c, str))
         self.assertIn("(48 questions, against", race.words(c, str))
         worse = race.compare(self.base, B, [A], {})
@@ -336,7 +336,7 @@ class InTheApp(Place):
 
     def test_keep_testing_takes_them_first_but_not_for_ever(self):
         with mock.patch.dict(keep_testing._short, clear=True):
-            got = [keep_testing._short_next(A) for _ in range(10)]
+            got = [keep_testing._short_next(A) for _ in range(len(bank.KINDS) + 2)]
             self.assertEqual(got, [*(("short", k) for k in bank.KINDS), None, None])      # nothing came of them: the long tests go on
             store._add(rows(A, lambda c, s: 1, ("plan",), seeds=(1,)))
             self.assertEqual(keep_testing._short_next(A), ("short", "plan"))

@@ -8,6 +8,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from core.short.gen import LAST, MONTHS, NAMES, TOWNS
+from tasks import draw_programs
 
 OUT, W, H, SEEDS = Path(__file__).resolve().parents[1] / "catalog" / "short_pics", 1280, 800, 8
 BRANDS = "Norda Velti Kompo Arix Dyno Lumen Tarro Zephy Orbit Pixa".split()
@@ -114,24 +115,24 @@ def chart(r):
     return page(r, top(r) + f"<div class=wrap><h2 style='margin:0'>Orders in hundreds</h2></div><svg width={W} height=680 style='position:absolute;top:90px;left:0'>{grid}{bars}</svg>"), {"values": [[m, v] for m, v in zip(MONTHS[2:10], vals)]}
 
 
-PAGES = {"shop": shop, "forum": forum, "settings": settings, "table": table, "popup": popup, "state": state, "map": map_, "chart": chart}
+PAGES = {"shop": shop, "forum": forum, "settings": settings, "table": table, "popup": popup, "state": state, "map": map_, "chart": chart, **draw_programs.PAGES}
 MARKS = """(rows) => { let n = 1; const out = {}; for (const [k, x, y, w, h] of rows) { const b = document.createElement('div'); b.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border:1.5px solid #e11d8f;z-index:9`; const t = document.createElement('div'); t.textContent = n;
   t.style.cssText = `position:absolute;left:${Math.max(0, x - 2)}px;top:${Math.max(0, y - 9)}px;background:#e11d8f;color:#fff;font:bold 12px sans-serif;padding:0 3px;height:14px;line-height:14px;z-index:10`; document.body.append(b, t); out[k] = n++; } return out; }"""
 
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for old in OUT.glob("*.jpg"):
-        old.unlink()
-    truth = {}
+    only = sys.argv[2].split(",") if len(sys.argv) > 2 else list(PAGES)      # a picture drawn anew is another question: answers to it count no more, so draw only what changed
+    file = OUT / "pages.json"
+    truth = json.loads(file.read_text(encoding="utf-8"))["pages"] if file.is_file() else {}
     with sync_playwright() as p:
         b = p.chromium.launch(**({"executable_path": sys.argv[1]} if len(sys.argv) > 1 else {}))
         tab = b.new_page(viewport={"width": W, "height": H})
-        for name, make in PAGES.items():
+        for name, make in ((n, m) for n, m in PAGES.items() if n in only):
             for seed in range(1, SEEDS + 1):
                 r = random.Random(f"{name}/{seed}")
                 html, facts = make(r)
-                bg = html.split("background:", 1)[1][:7], html.split("color:", 1)[1][:7], html.split(".top b{font-size:20px;color:", 1)[1][:7], html.split("border-bottom:1px solid ", 1)[1][:7]
+                bg = () if name in draw_programs.PAGES else (html.split("background:", 1)[1][:7], html.split("color:", 1)[1][:7], html.split(".top b{font-size:20px;color:", 1)[1][:7], html.split("border-bottom:1px solid ", 1)[1][:7])
                 for word, value in zip(("BG", "INK", "MAIN", "LINE"), bg):
                     html = html.replace(word, value)
                 tab.set_content(html)

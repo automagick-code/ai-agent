@@ -65,7 +65,7 @@ details.perm-card > summary { cursor: pointer; padding: 6px 0; }
 .perm-row > .perm-text { flex: 1 1 260px; min-width: 0; } .perm-row > :last-child:not(.perm-text) { margin-left: auto; } .perm-row > .answer-wrap { justify-content: flex-end; flex-wrap: wrap; }
 .undo-dot { order: -1; } .btn.ghost { visibility: hidden; } .place-name { font-weight: 600; color: var(--text); padding: 0; }
 .update-row { display: grid; grid-template-columns: 1fr auto 44px; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); } .update-by { text-align: right; } .update-buttons { justify-content: flex-end; } .update-top { padding-bottom: 9px; } .update-news { padding-bottom: 8px; }
-.speed-form { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; margin: 10px 0; } .speed-form label { display: grid; gap: 4px; min-width: 0; } .speed-form select, .speed-form input { width: 100%; } @media (max-width: 760px) { .speed-form { grid-template-columns: 1fr; } }
+.speed-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0; } .speed-form label { display: grid; gap: 4px; min-width: 0; } .speed-form select, .speed-form input { width: 100%; } @media (max-width: 760px) { .speed-form { grid-template-columns: 1fr; } }
 .small-dialog { width: min(640px, calc(92vw / var(--zoom, 1.2))); } a.btn { text-decoration: none; }
 #settingsForm input { width: 100%; }
 .answer-wrap > .voice-model { order: 9; display: inline-flex; flex-direction: row-reverse; align-items: center; gap: 6px; }

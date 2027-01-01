@@ -304,6 +304,7 @@ The work itself: nothing here knows about the page.
 - `core/short/facts_1.py` Short tests for finding facts, part 1:
 - `core/short/facts_2.py` Short tests for finding facts, part 2:
 - `core/short/gen.py` Words and small helpers the short tests are made from.
+- `core/short/own.py` HIS OWN short tests and kinds of work (his words 01-01 08:02:
 - `core/short/plan_1.py` Short tests for planning, part 1:
 - `core/short/plan_2.py` Short tests for planning, part 2:
 - `core/short/report.py` The short tests in words:
@@ -311,6 +312,8 @@ The work itself: nothing here knows about the page.
 - `core/short/rules_2.py` Short tests for following rules, part 2:
 - `core/short/sandbox.py` Runs a function a model wrote, for the short tests:
 - `core/short/score.py` IS ONE MODEL REALLY BETTER?
+- `core/short/screen_1.py` Short tests for seeing a PROGRAM (his word 01-01:
+- `core/short/screen_2.py` Short tests for seeing a PROGRAM, part 2:
 - `core/short/sight_1.py` Short tests for seeing a web page:
 - `core/short/sight_2.py` Short tests for seeing a web page, part 2:
 - `core/short/store.py` What was answered in the short tests:
@@ -486,10 +489,10 @@ What the page asks: one file for each part, its addresses stand in ROUTES at the
 - `web/api_roadmap.py` The roadmap of a project on the page:
 - `web/api_roles.py` Page Chat, Roles:
 - `web/api_say.py` Reading aloud:
-- `web/api_short.py` Page Models, Model management, "What each model is good at":
 - `web/api_site_lists.py` The lists of good and bad websites on the page Computer use, Browser (core/site_lists.py):
 - `web/api_speed.py` Settings page, part Speed:
 - `web/api_teach.py` Teach a job (core/teach.py):
+- `web/api_tests.py` Page Models, Tests:
 - `web/api_timers.py` The clock's side of the app (core/timers.py):
 - `web/api_tools.py` The Tools page:
 - `web/api_updates.py` Updates:
@@ -624,7 +627,6 @@ The page.
 - `static/js/send_out.js` Permissions, the row "Send out":
 - `static/js/setting_row.js` Draws ONE setting row from a catalog entry.
 - `static/js/settings.js` Page "General":
-- `static/js/short.js` Models, Model management, "What each model is good at":
 - `static/js/site_lists.js` Computer use, Browser:
 - `static/js/site_parts.js` Learning mode on the page "Your browser":
 - `static/js/speed.js` Page Model management, part "Settings and speed":
@@ -632,6 +634,8 @@ The page.
 - `static/js/talk.js` Talking without the mouse:
 - `static/js/talk_panel.js` Talking without the mouse, the rows on the page Voice.
 - `static/js/teach.js` "Teach a job":
+- `static/js/tests.js` Page Models, Tests (web/api_tests.py):
+- `static/js/tests_own.js` Page Models, Tests:
 - `static/js/tokens.js` Sizes of the model's memory, the way people say them:
 - `static/js/tool_open.js` The lower half of a tool's own page (tool_page.js):
 - `static/js/tool_page.js` ONE PLACE FOR A TOOL (his word 12-27 11:52):
@@ -688,6 +692,7 @@ Tests with the real model.
 - `tasks/browser_sight.py` Pages that come in late, frames, the data behind a page and pressing by sight, tried with a real browser and the real extension.
 - `tasks/chat_try.py` The real chat with the real model:
 - `tasks/confusion.py` WHAT CONFUSED IT (his word, 12-27 10:34:
+- `tasks/draw_programs.py` The pages of tasks/make_short_pics.py that show programs in place of websites (short tests "Programs, by sight", core/short/screen_1.py and screen_2.py):
 - `tasks/dry_ghidra.py` A DRY RUN of a big job:
 - `tasks/dry_pages.py` The pretend web for tasks/dry_ghidra.py:
 - `tasks/dry_rough.py` The rough C of the pretend old program shopcalc.exe, as Ghidra would show it (for tasks/dry_ghidra.py), one text per function.

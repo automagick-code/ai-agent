@@ -17,11 +17,12 @@ KINDS = {"plan": ("Planning", "Puts steps in the right order, keeps to time, mon
          "rules": ("Following rules", "Does exactly what it was told, also when rules get in each other's way."),
          "write": ("Writing", "Short texts with everything in them that has to be, and nothing that must not."),
          "tools": ("Using tools", "Takes the right tool and fills it in right. The agent does this all day."),
-         "sight": ("Websites, by sight", "Looks at a picture of a web page: reads it and finds the place to press. Only models that can see get these.")}
-EYES = ("sight",)                                     # kinds with pictures: they do not count in "everything together", else a model that can not see would never be complete
+         "sight": ("Websites, by sight", "Looks at a picture of a web page: reads it and finds the place to press. Only models that can see get these."),
+         "screen": ("Programs, by sight", "Looks at a picture of a program on the PC: reads it and finds the place to press. Only models that can see get these.")}
+EYES = ("sight", "screen")                                     # kinds with pictures: they do not count in "everything together", else a model that can not see would never be complete
 TEXT = tuple(k for k in KINDS if k not in EYES)
 PICS = 8                                              # so many pictures there are of each page (catalog/short_pics)
-FILES = ("plan_1", "plan_2", "trouble_1", "trouble_2", "code_1", "code_2", "facts_1", "facts_2", "rules_1", "rules_2", "write_1", "write_2", "tools_1", "tools_2", "sight_1", "sight_2")
+FILES = ("plan_1", "plan_2", "trouble_1", "trouble_2", "code_1", "code_2", "facts_1", "facts_2", "rules_1", "rules_2", "write_1", "write_2", "tools_1", "tools_2", "sight_1", "sight_2", "screen_1", "screen_2")
 THINK = {1: 1500, 2: 1500, 3: 2400}                   # tokens it may think, by how hard a case is; the planner of the app sets such a limit too
 ANSWER = 1300                                         # tokens for the answer itself
 # Guessing must not pay: with -0.5 for a made-up cause a guess is only worth it when it is right more than one time in three. "It can not be told" where it can: 0
@@ -63,6 +64,7 @@ def case(kind: str, name: str, level: int, page: str = ""):
 def all_() -> dict[str, Case]:
     for name in FILES:
         importlib.import_module(f"{__package__}.{name}")
+    importlib.import_module(f"{__package__}.own").sync()      # his own
     return CASES
 
 

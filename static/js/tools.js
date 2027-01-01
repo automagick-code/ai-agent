@@ -34,6 +34,7 @@ import { forgetVideos } from "./videos.js";
 import { activityTab, forgetActivity } from "./activity.js";
 import { waysTab, forgetWays } from "./ways.js";
 import { manageTab, forgetManage } from "./manage.js";
+import { testsTab, forgetTests } from "./tests.js";
 import { list as commandList } from "./voice_help.js";
 import { redList } from "./activity_red.js";
 import { resultsTab, forgetResults } from "./results.js";
@@ -45,7 +46,7 @@ const PAGES = {
   flows: () => flowsTab(draw, tell), programs: () => programsTab(draw, tell, groups(["input", "typist"])),
   tools: () => (at === MCP ? mcpPage() : opened() ? toolPage(opened(), { draw, tell, again, open: openIt, back: () => openIt(""), remove: opened().kind === "built in" ? null : removeIt }) : toolsTab()),
   research: () => [...[researchTab(draw, tell)].flat(), head("Settings", ""), ...groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !RESEARCH.includes(id)), false)],
-  phone: () => phoneTab(draw, tell), activity: () => [...activityTab(), ...redList(tell), ...groups(["activity"])], results: () => resultsTab(draw, tell), manage: () => manageTab(tell),
+  phone: () => phoneTab(draw, tell), activity: () => [...activityTab(), ...redList(tell), ...groups(["activity"])], results: () => resultsTab(draw, tell), manage: () => manageTab(tell), tests: () => testsTab(),
   ways: () => waysTab(draw, tell), timers: () => timersTab(draw, tell), projects: () => projectTab(tell),
   plans: () => [...roadmapsTab(draw, tell), ...groups(["plan"])], bench: () => benchTab(draw, tell), find: () => found(find),
 };
@@ -62,7 +63,7 @@ const mcpPage = () => [h("div", { class: "row tool-back" }, h("button", { type: 
 let tab = "rules", find = "", voiceTop = null, mineTop = null, saidTop = null, talkTop = null, awake = null;           // voiceTop: kept while the page is open, else every switch would ask the lists again
 
 export function init() { onDraw(draw); }
-export const onHide = () => forgetManage();
+export const onHide = () => { forgetManage(); forgetTests(); };
 export const setFind = (text) => { find = text; };
 const OLD = { copies: "rules", list: "rules", race: "manage" };          // pages that are parts of another one now
 const again = async () => { await load(); draw(); };
@@ -73,7 +74,7 @@ export async function onShow(_state, sub) {
   const back = sub === "tools" && Boolean(at);         // from the page of a tool, also by the menu
   if (sub === "tools") { at = ""; forgetTool(); }
   if (sub && sub !== tab) { tab = sub; st.said = ""; document.querySelector("#view-tools").scrollTop = 0; }
-  voiceTop = null; mineTop = null; saidTop = null; talkTop = null; awake = null; forgetResults(); forgetPhone(); forgetManage(); forgetPrograms(); forgetWays(); forgetLessons(); forgetFlowUse(); forgetSend(); forgetActs(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetRoadmaps(); forgetBrowser(); forgetVideos(); forgetActivity();
+  voiceTop = null; mineTop = null; saidTop = null; talkTop = null; awake = null; forgetResults(); forgetPhone(); forgetManage(); forgetTests(); forgetPrograms(); forgetWays(); forgetLessons(); forgetFlowUse(); forgetSend(); forgetActs(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetRoadmaps(); forgetBrowser(); forgetVideos(); forgetActivity();
   if (!st.data) st.said = "Loading\u2026";
   draw();                                             // what was there last time stands there at once
   if (back) view_().scrollTop = place.top;

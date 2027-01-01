@@ -192,3 +192,12 @@
 .help-mark { background: none; border: 1px solid var(--line-hi); color: var(--muted); border-radius: 50%; cursor: pointer; } .help-mark:hover, .help-mark:focus-visible { color: var(--accent); border-color: var(--accent); }
 @media (max-width: 760px) { .help-body { flex-direction: column; } .help-list { width: auto; max-height: 120px; border-right: 0; border-bottom: 1px solid var(--line); } }
 .live > .think-text { max-height: 220px; overflow: auto; overscroll-behavior: contain; }
+
+/* the page Tests (tests.js) */
+.tests-head { display: flex; align-items: flex-start; gap: 12px; } .tests-head > details { flex: 1; min-width: 0; } .page .tests-head > input.switch, .page .tests-line > input.switch { margin-top: 10px; }
+.tests-fold > summary, .tests-one > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 0; cursor: pointer; list-style: none; } .tests-fold > summary::before, .tests-one > summary::before { content: "\25b8"; color: var(--muted); } .tests-fold[open] > summary::before, .tests-one[open] > summary::before { content: "\25be"; }
+.tests-top, .tests-marks { margin-left: auto; } .tests-marks { display: flex; flex-wrap: wrap; gap: 4px; } .tests-mark { font-size: var(--fs-small); padding: 0 8px; border-radius: 999px; border: 1px solid var(--line-hi); } .tests-mark.all { color: var(--accent); } .tests-mark.none { color: var(--warn); }
+.tests-kind.off summary, .tests-line.off summary { opacity: .5; } .tests-line { align-items: flex-start; } .tests-one { flex: 1; min-width: 0; } .tests-q img { max-width: min(100%, 760px); border-radius: 10px; border: 1px solid var(--line); display: block; margin: 6px 0; }
+.tests-block { margin: 8px 0; } .tests-block pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 2px 0 0; padding: 8px 12px; background: var(--bg); border-radius: 10px; border-left: 2px solid var(--line-hi); max-height: 320px; overflow: auto; font-size: var(--fs-small); } .tests-block pre.tests-right { border-left-color: var(--accent); } .tests-block pre.tests-wrong { border-left-color: var(--warn); }
+.tests-q .link.lit { color: var(--accent); font-weight: 600; } .tests-field { display: grid; gap: 4px; margin: 10px 0; } .tests-field :is(input, textarea, select) { width: 100%; } .tests-add { margin: 0; }
+.speed-main select { flex: 1; min-width: 200px; } .speed-tiles { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 10px 0; } .speed-tile b { font-size: 1.7em; font-weight: 600; } .speed-more table { margin: 6px 0 14px; }

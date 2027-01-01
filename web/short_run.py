@@ -79,6 +79,9 @@ def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -
             if now["state"] != "ready" or now["key"] != who["key"]:
                 how = "stopped: the model was changed"
                 break
+            if case not in bank.all_():               # a test of his own that he deleted meanwhile
+                seen.add((case, seed, n))
+                continue
             api_bench._state.update(now=f"{bank.KINDS[case.split('.')[0]][0]}: {len(did) + 1} of {len(did) + len(left) - left.index((case, seed, n))}", done=len(did))
             q = bank.make(case, seed)
             try:
@@ -114,10 +117,10 @@ def _write(app, out: Path, who: dict, did: list, failed: list, how: str, seconds
         shutil.copy2(out / "summary.md", logs / "short_tests.md")
 
 
-def seconds_left(key: str, kinds=tuple(bank.KINDS)) -> int:
+def seconds_left(key: str, kinds=None) -> int:
     """An honest guess: what is missing, times what one took this model so far (else the others, else 40 seconds)."""
     now, total = table.now(), 0.0
-    for kind in kinds:
+    for kind in kinds or tuple(bank.KINDS):
         rows = now.by.get((key, kind)) or [r for (m, _k), rs in now.by.items() if m == key for r in rs] or now.rows
         total += len(now.left(key, kind)) * (sum(r["seconds"] for r in rows) / len(rows) if rows else 40)
     return round(total)

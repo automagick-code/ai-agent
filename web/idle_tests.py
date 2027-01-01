@@ -75,6 +75,7 @@ def missing(app) -> list[tuple[str, str, str]]:
     done = {(r["model"], r["test"]) for r in model_roles.results() if not r["test"].startswith("short ")}
     over = lambda key, t: not short_table.now().left(key, t.split()[1]) if t.startswith("short ") else (key, t) in done      # noqa: E731  short ones: is any question left? When it is close, some come again
     tests = list(dict.fromkeys(" ".join(t) for r in model_roles.roles(app.base) for t in r["tests"] if t[0] in parts and t[1] in parts[t[0]]["names"]))
+    tests += [f"short {k}" for k in SHORT if k.startswith("own_")]      # his own kinds of work belong to no role
     blind = {q["key"] for m in app.get_scan()["models"] for q in m["quants"] if not q.get("mmproj")}      # no eyes: the questions with pictures are not for it
     eyes = {f"short {k}" for k in bank.EYES}
     speed = {s["quant"] for s in api_speed.tuner(app).table.sessions() if s["state"] == "done"}
@@ -237,7 +238,7 @@ def view(app) -> dict:
     d, bad = _now["doing"], _store(app).load()["bad"]
     label = {q["key"]: f"{m['name']} \u00b7 {q['quant']}" for m in app.get_scan()["models"] for q in m["quants"]}
     left = len(missing(app))
-    said = f"Now: {'speed test' if d['kind'] == 'speed' else 'short tests, ' + SHORT[d['name']][0] if d['kind'] == 'short' else d['name']} with {label.get(d['key'], d['key'])}. " if d else ""
+    said = f"Now: {'speed test' if d['kind'] == 'speed' else 'short tests, ' + SHORT.get(d['name'], ('one of your own',))[0] if d['kind'] == 'short' else d['name']} with {label.get(d['key'], d['key'])}. " if d else ""
     return {"text": said + (f"{left} test{'s' if left != 1 else ''} missing." if left else "No test is missing.") + (f" Did not load: {', '.join(label.get(k, k) for k in bad)}." if bad else "")}
 
 

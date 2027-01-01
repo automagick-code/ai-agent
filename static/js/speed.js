@@ -59,15 +59,16 @@ function starter() {
   const go = (quick) => act("/api/speed/start", () => ({ ...form, quick }));
   return h("div", {}, h("div", {}, h("b", {}, "Find the fastest settings"), info("Begins with the memory-saving start: the experts of a MoE model stay off the graphics card and come onto it as needed, a dense model fills the card as far as it goes. From there it keeps only settings that are clearly faster and do not take much more main memory. Every llama.cpp program that is here is measured too. The model cannot chat meanwhile. "
       + "Nothing changes until you press Use this. The result counts for this model, context and chat memory type.")),
-    h("div", { class: "speed-form" }, h("label", { class: "small" }, "Model", pick), h("label", { class: "small" }, "Context", ctx), h("label", { class: "small" }, "Chat memory", kv)),
-    h("div", { class: "row" },
-      h("button", { class: "btn primary", type: "button", disabled: !form.quant, onclick: go(true) }, "Quick test (about 12 minutes)"),
-      h("button", { class: "btn", type: "button", disabled: !form.quant, onclick: go(false) }, "Full test (an hour or more)"),
-      h("button", { class: "btn", type: "button", disabled: !form.quant, onclick: (e) => readPage(form.quant, (t) => { tell = t; draw(); }, e.target) }, "Find settings on the model's page"),
-      st?.applied ? h("button", { class: "btn", type: "button", onclick: act("/api/speed/back", () => ({ quant: form.quant }), () => "Your settings from before are back. Load the model again to use them.") },
-        "Back to before") : "",
-      h("button", { class: "btn", type: "button", disabled: !form.quant, onclick: start(form.quant) }, "Back to the memory-saving start"), h("button", { class: "btn", type: "button", onclick: start("") }, "The same for all models")),
-    parentSwitch(),
+    h("div", { class: "row speed-main" }, pick, h("button", { class: "btn primary", type: "button", disabled: !form.quant, onclick: go(true) }, "Quick test (about 12 minutes)")),
+    h("details", {}, h("summary", { class: "muted small" }, "More choices"),
+      h("div", { class: "speed-form" }, h("label", { class: "small" }, "Context", ctx), h("label", { class: "small" }, "Chat memory", kv)),
+      h("div", { class: "row" },
+        h("button", { class: "btn", type: "button", disabled: !form.quant, onclick: go(false) }, "Full test (an hour or more)"),
+        h("button", { class: "btn", type: "button", disabled: !form.quant, onclick: (e) => readPage(form.quant, (t) => { tell = t; draw(); }, e.target) }, "Find settings on the model's page")),
+      h("div", { class: "row" },
+        st?.applied ? h("button", { class: "btn", type: "button", onclick: act("/api/speed/back", () => ({ quant: form.quant }), () => "Your settings from before are back. Load the model again to use them.") }, "Back to before") : "",
+        h("button", { class: "btn", type: "button", disabled: !form.quant, onclick: start(form.quant) }, "Back to the memory-saving start"), h("button", { class: "btn", type: "button", onclick: start("") }, "The same for all models")),
+      parentSwitch()),
     st?.error ? h("p", { class: "warn" }, "The last test stopped: " + st.error) : "");
 }
 
@@ -107,32 +108,30 @@ function guessing(list) {
       list.map((g) => h("tr", {}, h("td", {}, g.label), Object.keys(KINDS).map((k) => cell(g.kinds[k])), h("td", {}, pct(g.turn))))));
 }
 
+/** What counts in one look: the speed before and now, and the button. Everything that was measured stands behind "Details". */
 function result(v) {
-  const rep = v.report, parts = [];
+  const rep = v.report, more = [], idle = !st?.running, best = rep?.best && Object.keys(rep.best).length ? rep.best_result : null;
   if (rep) {
     const row = (name, r) => h("tr", {}, h("td", {}, name), h("td", {}, num(r.write)), h("td", {}, num(r.read)), h("td", {}, r.vram || ""));
-    parts.push(h("b", {}, v.headline), h("table", { class: "small" }, h("tr", {}, ["", "writes tokens/s", "reads tokens/s", "video memory"].map((t) => h("th", {}, t))),
-      row(rep.lean ? "memory-saving start" : "plain auto", rep.base_result), rep.best && Object.keys(rep.best).length ? row("best", rep.best_result) : ""));
-    if (rep.kept.length) parts.push(h("div", { class: "small" }, "Kept, each compared with the best before it:"), h("ul", { class: "small" },
-      rep.kept.map((k) => h("li", {}, k.label + (k.gain == null ? "" : `: +${Math.round(k.gain * 100)}%`)))));
-    if (rep.effects?.length) parts.push(effects(rep.effects));
-    if (rep.guessing?.length) parts.push(guessing(rep.guessing));
-    parts.push(...rep.advice.map((t) => h("p", { class: "small" }, t)), ...rep.notes.map((t) => h("p", { class: "muted small" }, t)));
+    more.push(h("table", { class: "small" }, h("tr", {}, ["", "writes", "reads", "video memory"].map((t) => h("th", {}, t))), row("Before", rep.base_result), best ? row("Best", best) : ""));
+    if (rep.kept.length) more.push(h("p", { class: "small" }, `Kept: ${rep.kept.map((k) => k.label + (k.gain == null ? "" : ` (+${Math.round(k.gain * 100)}%)`)).join(", ")}.`));
+    if (rep.effects?.length) more.push(effects(rep.effects));
+    if (rep.guessing?.length) more.push(guessing(rep.guessing));
+    more.push(...rep.advice.map((t) => h("p", { class: "small" }, t)), ...rep.notes.map((t) => h("p", { class: "muted small" }, t)));
   }
   const bad = v.trials.filter((t) => t.why && t.kind !== "probe");
-  if (bad.length) parts.push(h("details", {}, h("summary", { class: "muted small" }, `Failed (${bad.length})`),
-    bad.map((t) => h("div", { class: "muted small" }, `${t.label}: ${t.why}`))));
-  parts.push(h("details", {}, h("summary", { class: "muted small" }, `All trials (${v.trials.length})`),
-    v.trials.map((t) => h("div", { class: "muted small" }, `${t.label}: ` + (t.write ? `writes ${t.write}, reads ${t.read}`
-      + (t.pass_rate == null ? "" : `, ${Math.round(t.pass_rate * 100)}% of guesses right`) : t.why || (t.state === "running" ? "running" : "fits"))))));
-  if (v.state === "old") parts.unshift(h("p", { class: "warn" }, "An older test, made for speed alone. It no longer counts: start a new one."));
-  const idle = !st?.running;
-  parts.push(h("div", { class: "row" },
-    idle && v.state === "done" && rep?.works ? h("button", { class: "btn primary", type: "button", disabled: v.applied === v.id, onclick: act("/api/speed/use", () => ({ id: v.id }),
-      (r) => ["Saved. Load the model again to use it.", ...r.warnings].join(" ")) }, v.applied === v.id ? "In use" : Object.keys(rep.best).length ? "Use this" : rep.lean ? "Use the start" : "Use plain auto") : "",
-    idle && v.state === "paused" ? h("button", { class: "btn primary", type: "button", onclick: act("/api/speed/resume", () => ({ id: v.id })) }, "Resume") : ""));
-  return h("div", { class: "card-box" }, h("div", { class: "muted small" }, `Test ${v.id} · ${v.quant} · context ${v.ctx || "chosen by auto"} · chat memory ${v.kv} · ${v.mode} · ${v.state} · ${v.created}`),
-    v.mode === "quick" && rep ? h("div", { class: "muted small" }, "A quick test is rough: short prompts, few settings.") : "", parts);
+  if (bad.length) more.push(h("details", {}, h("summary", { class: "muted small" }, `Failed (${bad.length})`), bad.map((t) => h("div", { class: "muted small" }, `${t.label}: ${t.why}`))));
+  more.push(h("details", {}, h("summary", { class: "muted small" }, `All trials (${v.trials.length})`), v.trials.map((t) => h("div", { class: "muted small" }, `${t.label}: ` + (t.write ? `writes ${t.write}, reads ${t.read}` + (t.pass_rate == null ? "" : `, ${Math.round(t.pass_rate * 100)}% of guesses right`) : t.why || (t.state === "running" ? "running" : "fits"))))));
+  const tile = (label, x, unit, was) => h("div", { class: "speed-tile" }, h("div", { class: "muted small" }, label), h("b", {}, num(x)), h("span", { class: "muted small" }, ` ${unit}`), was && was !== x ? h("div", { class: "muted small" }, `before: ${was}`) : "");
+  const top = best || rep?.base_result;
+  return h("div", { class: "card-box" }, h("div", { class: "muted small" }, `${v.mode === "quick" ? "Quick test" : "Full test"} of ${v.created} \u00b7 context ${v.ctx ? tokens.show(v.ctx) : "auto"}${v.state === "done" ? "" : ` \u00b7 ${v.state}`}`),
+    v.state === "old" ? h("p", { class: "warn" }, "An older test, made for speed alone. It no longer counts: start a new one.") : "",
+    top ? h("div", { class: "speed-tiles" }, tile("Writes", top.write, "tokens/s", best && rep.base_result.write), tile("Reads", top.read, "tokens/s", best && rep.base_result.read)) : "",
+    rep ? h("p", {}, v.headline) : "",
+    h("div", { class: "row" },
+      idle && v.state === "done" && rep?.works ? h("button", { class: "btn primary", type: "button", disabled: v.applied === v.id, onclick: act("/api/speed/use", () => ({ id: v.id }), (r) => ["Saved. Load the model again to use it.", ...r.warnings].join(" ")) }, v.applied === v.id ? "In use" : best ? "Use this" : rep.lean ? "Use the start" : "Use plain auto") : "",
+      idle && v.state === "paused" ? h("button", { class: "btn primary", type: "button", onclick: act("/api/speed/resume", () => ({ id: v.id })) }, "Resume") : ""),
+    h("details", { class: "speed-more" }, h("summary", { class: "muted small" }, "Details"), more));
 }
 
 function older() {

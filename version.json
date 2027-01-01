@@ -1,18 +1,30 @@
 {
- "version": "0.56.0",
+ "version": "0.57.0",
  "news": [
-  "About 40 settings fewer: your answers to the list of 29.",
-  "\"Dictated words\" (typed or pasted) is back for all programs, and for all websites: Computer use, Programs and Browser.",
-  "Type my clipboard is one switch: Ctrl+V types. A program or a website can have its own answer.",
-  "Long commands are no longer cut off: your model is told that one still runs, and decides whether to wait.",
-  "Lessons about one project stay in that project. A lesson that does not help goes by itself.",
-  "Mended: a change to a file could land at its end when the text to replace had not arrived.",
-  "Plans start at once. Say \"show me the plan first\" when you want to look.",
-  "A chat that makes something gets its own folder.",
-  "Copies for undo: 50 GB stay free, and model files are never copied.",
-  "Help: new pages for Programs and Planning."
+  "New page: Models, Tests. Every question, the right answer, and what each model said.",
+  "You see what runs now and what comes next.",
+  "Your own tests and your own kinds of work. The app checks the answers.",
+  "A switch for each question and each kind of work.",
+  "New tests with pictures of programs: 17 questions, beside those with websites.",
+  "Model management is shorter: the speed test shows two numbers and one button, the rest is under Details.",
+  "Help: a page for Tests."
  ],
  "past": [
+  {
+   "version": "0.56.0",
+   "news": [
+    "About 40 settings fewer: your answers to the list of 29.",
+    "\"Dictated words\" (typed or pasted) is back for all programs, and for all websites: Computer use, Programs and Browser.",
+    "Type my clipboard is one switch: Ctrl+V types. A program or a website can have its own answer.",
+    "Long commands are no longer cut off: your model is told that one still runs, and decides whether to wait.",
+    "Lessons about one project stay in that project. A lesson that does not help goes by itself.",
+    "Mended: a change to a file could land at its end when the text to replace had not arrived.",
+    "Plans start at once. Say \"show me the plan first\" when you want to look.",
+    "A chat that makes something gets its own folder.",
+    "Copies for undo: 50 GB stay free, and model files are never copied.",
+    "Help: new pages for Programs and Planning."
+   ]
+  },
   {
    "version": "0.55.0",
    "news": [
@@ -371,12 +383,6 @@
    "news": [
     "Questions of your model: a line to say something with your answer. \"Allow, and tell it this\", \"Change it first\" (it is not run, your model does it your way), \"Deny, and tell it this\". \"Why?\" lets it say why it needs this; write a question into the line and it answers that. The same in \"Waiting for you\".",
     "The chat stays at its end again: after a question was answered, everything that came next fell off the bottom."
-   ]
-  },
-  {
-   "version": "0.29.1",
-   "news": [
-    "Model race, after its first real search: also finds the packings that squeeze a model better, so that a good one fits after all; knows models with experts that do not say so in their name; leaves out tiny ones and those that make pictures, films or voices."
    ]
   }
  ]

@@ -1,19 +1,17 @@
-// Page Models, "Model management": one page from top to bottom. His models and what to keep (web/api_manage.py), the race (race.js), settings and speed (speed.js), what each is good at (best.js).
+// Page Models, "Model management": one page from top to bottom. His models and what to keep (web/api_manage.py), the race (race.js), settings and speed (speed.js). What each is good at: page Tests (tests.js).
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
 import { groups, head } from "./opts.js";
 import { raceTab, forgetRace } from "./race.js";
 import { newsTab, forgetNews } from "./model_news.js";
 import { showSpeed, hideSpeed, pick, picked } from "./speed.js";
-import { showGood, paintGood } from "./best.js";
 import { show } from "./nav.js";
 import { select } from "./model_settings.js";
 
 let d = null, said = "", on = false, all = false;
-const tableBox = h("div", {}), newsBox = h("div", {}), raceBox = h("div", {}), speedBox = h("div", {}), goodBox = h("div", {});      // boxes of their own: when one is drawn anew, a list that is open in another stays open
+const tableBox = h("div", {}), newsBox = h("div", {}), raceBox = h("div", {}), speedBox = h("div", {});      // boxes of their own: when one is drawn anew, a list that is open in another stays open
 const how = h("div", {});
-const good = h("details", { class: "perm-card", ontoggle: () => good.open && showGood(goodBox) }, h("summary", {}, "What each model is good at"), goodBox);
-export function forgetManage() { if (on) hideSpeed(); on = false; d = null; said = ""; good.open = false; forgetRace(); forgetNews(); }
+export function forgetManage() { if (on) hideSpeed(); on = false; d = null; said = ""; forgetRace(); forgetNews(); }
 
 const button = (label, onclick, more = "") => h("button", { type: "button", class: "btn small " + more, onclick }, label);
 const day = (at) => (at ? new Date(at * 1000).toLocaleDateString([], { month: "short", day: "numeric" }) : "never");
@@ -58,9 +56,9 @@ export function manageTab(tell) {
   const race = () => raceBox.replaceChildren(...raceTab(race, tell, []));
   const news = () => newsBox.replaceChildren(...newsTab(news, tell, load));
   if (!on) { on = true; load(); showSpeed(speedBox); }
-  how.replaceChildren(...groups(["speed", "idle"]));
-  table(); news(); race(); if (good.open) paintGood();
-  return [head("Your models", "", "What to keep is reckoned from your own tests and the speed test, never from what a maker claims. A model could go only when one other model of yours did the same tests and is as good or better at everything. The app never deletes a model you downloaded; that takes your click here. Only what the race fetched goes by itself, when it is better at nothing."), tableBox, good,
+  how.replaceChildren(...groups(["speed"]));
+  table(); news(); race();
+  return [head("Your models", button("Tests", () => show("Models", "Tests")), "What to keep is reckoned from your own tests and the speed test, never from what a maker claims. A model could go only when one other model of yours did the same tests and is as good or better at everything. The app never deletes a model you downloaded; that takes your click here. Only what the race fetched goes by itself, when it is better at nothing."), tableBox,
     head("Something newer?", "", "Makers put a model up again when they have packed it better. The app compares the fingerprint of your file with the one on its page. A newer version of a family you have is put first in the list of the race below."), newsBox,
     head("Model race", "", "While you are away the app fetches one new model, gives it the same tests as yours, for speed and for each kind of work, and removes it again when it is better at nothing. Come back and it stops; your own model is loaded again."), ...groups(["race"], ["race.newer"], false), raceBox,
     h("div", { id: "mmSpeed" }, head("Settings and speed of one model", button("How it is loaded", () => { select(picked()); show("Models", "Model settings"); }), "First read the settings its maker writes on its page, then let the speed test find the fastest ones for this PC. Everything else about how a model is loaded stands on the page Model settings.")), speedBox,

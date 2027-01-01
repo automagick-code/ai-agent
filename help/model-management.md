@@ -1,7 +1,7 @@
 <!--
 page: Model management
 opens: Model management
-files: static/js/manage.js, static/js/best.js, static/js/race.js, static/js/model_news.js, core/race.py, web/race_run.py, web/idle_tests.py, core/quiet.py, core/options_needs.py
+files: static/js/manage.js, static/js/speed.js, static/js/race.js, static/js/model_news.js, core/race.py, web/race_run.py, web/idle_tests.py, core/quiet.py, core/options_needs.py
 -->
 # Model management
 
@@ -11,9 +11,7 @@ Which of your models to keep, whether a better one is out, and which settings ma
 The table says what each model is good at and whether you still need it. A model "could go" only when one other model of yours did the same tests and is as good or better at everything. **Symphony never deletes a model you downloaded.** That takes your click. Only what the race fetched goes by itself.
 
 ## What each model is good at
-Open this line to see the results, one kind of work after the other: coding, planning, troubleshooting and so on. Every model gets the same short questions, and each has one right answer that the program checks itself. Which model is used for what, you choose under Chat, Roles.
-
-"Test models while I am away" lets your PC do these tests by itself. It is off at first.
+Stands on its own page now: Models, Tests.
 
 ## Something newer?
 Once a day Symphony can look whether the maker put up your file again, better made, or whether a newer version of the same family fits your PC.

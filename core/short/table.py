@@ -7,7 +7,8 @@ from . import bank, calib, score, store
 
 
 class Table:
-    def __init__(self, rows: list[dict], back=(), off=()) -> None:
+    def __init__(self, rows: list[dict], back=(), off=(), kinds_off=()) -> None:
+        self.kinds_off = set(kinds_off)
         self.rows, self.cases = rows, calib.cases(rows)
         self.aside = {c: why for c in bank.all_() if (why := "off" if c in off else "" if c in back else calib.why_aside(self.cases.get(c)))}
         self.points: dict = defaultdict(dict)         # model -> {(case, seed): points}, the first answer to each question
@@ -22,7 +23,7 @@ class Table:
                 self.by[(r["model"], r["case"].split(".")[0])].append(r)
 
     def active(self, kind: str) -> set[str]:
-        return {c for c in bank.of(kind) if c not in self.aside}
+        return set() if kind in self.kinds_off else {c for c in bank.of(kind) if c not in self.aside}
 
     def models(self) -> list[str]:
         return list(self.points)
@@ -61,6 +62,8 @@ class Table:
 
     def left(self, model: str, kind: str, seeds: int = 0, again: int = 1) -> list[tuple[str, int, int]]:
         """(case, seed, try) that this model still has to answer: one seed of all cases first, so that a broken-off run is worth something too. seeds, again: as many as were asked for, else what is needed."""
+        if kind in self.kinds_off:
+            return []
         did, upto, asked = self.tries.get(model, set()), seeds or self.seeds(model, kind), self.active(kind)
         rows = [(c, s, t) for t in range(1, again + 1) for s in range(1, upto + 1) for c in bank.of(kind) if c in asked or self.aside[c] != "off" and (seeds or s == t == 1)]
         return [x for x in rows if x not in did]
@@ -73,5 +76,5 @@ def now() -> Table:
     stamp = store.stamp()
     if _now["stamp"] != stamp:
         his = store.cases_file().load()
-        _now.update(table=Table(store.rows(), his["back"], his["off"]), stamp=stamp)
+        _now.update(table=Table(store.rows(), his["back"], his["off"], his["kinds_off"]), stamp=stamp)
     return _now["table"]
