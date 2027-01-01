@@ -175,7 +175,7 @@ async function ownWindow(priv = false) {
 }
 
 const DO = {
-  async open({ tab, url, hosts, place, priv }) {
+  async open({ tab, url, hosts, place, priv, hear }) {
     const first = place === "front" && (!tab || !tabs.has(tab));                                 // place: tab (behind), window (one of its own, not in front), front
     if (priv) { if (!(await chrome.extension.isAllowedIncognitoAccess())) throw new Error("noprivate"); place = "window"; }      // a private window: its cookies are gone when its last tab closes
     if (!tab || !tabs.has(tab)) {
@@ -193,11 +193,12 @@ const DO = {
     }
     await fence(tab, hosts);
     if (forgets) { await look(known(tab)).catch(() => {}); known(tab).looked = true; }
-    await chrome.tabs.update(tab, { url });
+    const load = async () => { await chrome.tabs.update(tab, { url });
     if (first) { const t = await chrome.tabs.get(tab); await chrome.windows.update(t.windowId, { focused: true, ...((await chrome.windows.get(t.windowId)).state === "minimized" ? { state: "normal" } : {}) }).catch(() => {}); }      // the window too, not only the tab in it (12-31)
-    await settle(tab, 14000, 7000);
+    await settle(tab, 14000, 7000); };
+    const got = hear ? await heard(tab, load) : await load();
     if (tabs.has(tab)) tabs.get(tab).looked = false;
-    return state(tab);
+    return { ...(await state(tab)), ...(got ? { heard: got } : {}) };
   },
   async allow({ tab, hosts }) { if (!known(tab).his) await fence(tab, hosts); return true; },
   async front() {                                                          // the tab he has in front of him: only its address and title
@@ -233,15 +234,16 @@ const DO = {
   async scroll({ tab, amount }) { await run(tab, "scroll", [amount]); await settle(tab, 5000, 2500); return run(tab, "where"); },
   async state({ tab }) { return state(tab); },
   async run({ tab, op, args }) { return run(tab, op, args); },
-  async click({ tab, number, key, asked, hand }) {                          // hand: like a hand does it: the way there, another spot than the middle, how long the button is held (core/manner.py)
+  async click({ tab, number, key, asked, hand, hear }) {                          // hand: like a hand does it: the way there, another spot than the middle, how long the button is held (core/manner.py)
     const off = hand ? [hand.dx, hand.dy] : [0, 0], at = await run(tab, "aim", [number, key, ...off]), k = known(tab);
     if (at.how !== "ok") return { how: at.how };
     k.yes = Boolean(asked);
     working = Date.now();
-    let real = false;
+    let real = false, end = null;
     try {
       await attach(tab);
       await say(tab, "Page.enable");
+      if (hear) end = await listenIn(tab);
       const spot = { x: at.x, y: at.y, button: "left", clickCount: 1 };
       for (const [x, y, ms] of hand?.way || []) { await soon(say(tab, "Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "none" })); await wait(ms); }
       await soon(say(tab, "Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y, button: "none" }));      // tried before the press: does the mouse arrive at all?
@@ -255,9 +257,10 @@ const DO = {
     working = Date.now();
     const how = real ? "ok" : await run(tab, "click", [number, key, asked]);
     if (how === "ok") await settle(tab);
+    const rows = end ? await end().catch(() => []) : null;
     try { await chrome.debugger.detach({ tabId: tab }); } catch { /* gone already */ }
     k.yes = false;
-    return { how, ...(await state(tab)) };
+    return { how, ...(await state(tab)), ...(rows ? { heard: { rows, inside: await run(tab, "data").catch(() => []) || [] } } : {}) };
   },
   async type({ tab, number, text, rests, first, last }) {                   // letter by letter; the app sends it in pieces, so that he can stop it
     if (first) { const how = await run(tab, "begin", [number]); if (how !== "ok") return how; try { await attach(tab); } catch { return "plain"; } }

@@ -112,7 +112,7 @@ class Update(unittest.TestCase):
                 raise ConnectionResetError(10054, "forcibly closed")
             return b"{}"
         with mock.patch.object(self_update, "_once", once), mock.patch.object(self_update, "PAUSE", 0):
-            self.assertEqual(self_update._get("https://raw.githubusercontent.com/x/release/version.json"), b"{}")
+            self.assertEqual(self_update._get("https://raw.githubusercontent.com/x/master/version.json"), b"{}")
             self.assertEqual(asked, ["raw.githubusercontent.com"] * 2 + ["api.github.com"])
         with mock.patch.object(self_update, "_once", side_effect=OSError("no")), mock.patch.object(self_update, "PAUSE", 0), self.assertRaisesRegex(ValueError, "Try again"):
             self_update._get("https://codeload.github.com/x")

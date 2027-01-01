@@ -25,6 +25,9 @@ PAGES = {
     "/late": "<title>Late</title><nav>" + "<p>Menu entry of the shop</p>" * 20 + "</nav><div id=root><div class=spinner style='width:40px;height:40px;background:red'>.</div></div><script>setTimeout(async () => { const d = await (await fetch('/api/items?token=verysecret')).json(); "
              "root.innerHTML = d.items.map((i) => '<p>' + i.title + '</p>').join(''); }, 2500)</script>",
     "/frame": "<title>Outer</title><p>Outer words of this page</p><iframe src=http://widget.test/inner width=500 height=200></iframe><iframe src=http://ads.test/inner width=500 height=200></iframe>",
+    "/boxed": "<title>Boxed</title><p>" + "Words of a page that is there. " * 40 + "</p><form><input name=m><div class=cf-turnstile style='width:300px;height:65px'><canvas></canvas></div></form><script>fetch('/api/items')</script>",
+    "/walled": "<title>Just a moment...</title><p>Verify you are human</p><div class=cf-turnstile style='width:300px;height:65px'><canvas></canvas></div><script>fetch('/api/items')</script>",
+    "/more": "<title>More</title><p>A list that grows with a button</p><button onclick=\"fetch('/api/items?page=2').then((x) => x.json()).then((d) => r.textContent = d.items.length + ' came')\">Show more</button><p id=r></p>",
     "/inner": "<p>The price list inside the frame: 42 dollars</p><input type=password value=hunter22><button>Order</button>",
     "/draw": "<title>Draw</title><body style='margin:0'><canvas id=c width=600 height=400 style='background:#dde'></canvas><p id=r></p><script>c.onclick = (e) => { r.textContent = 'hit ' + e.offsetX + ',' + e.offsetY + ' ' + e.isTrusted; }</script>",
     "/sight": "<title>Sight</title><body style='margin:20px;font:16px sans-serif'><h1>Cards for sale</h1><button onclick=\"r.textContent='pressed A'\">Show A</button> <button onclick=\"r.textContent='pressed B'\">Show B</button> <button>Buy now</button><p id=r></p><div style='height:3000px'></div><button>Far down</button>",
@@ -33,12 +36,16 @@ PAGES = {
 }
 
 
+ASKED: list = []
+
+
 class Site(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
     def do_GET(self):
         path = self.path.split("?")[0]
+        ASKED.append(path)
         data, kind = (json.dumps({"items": ITEMS, "sessionToken": "verysecret"}), "application/json") if path == "/api/items" else (PAGES.get(path, "<p>none</p>"), "text/html; charset=utf-8")
         self.send_response(200)
         self.send_header("Content-Type", kind)
@@ -95,11 +102,24 @@ def main() -> int:
                 return m
             _c, s = do("open", url="http://good.test/late")
             check("a page that comes in late is waited for", "Graphics card number 30" in s, s)
+            check("text, data and picture come with the page", "DATA BEHIND THIS PAGE" in s and "/api/items" in s and bool(keep(s, "late.jpg")), s)
+            check("without a second load", ASKED.count("/late") == 1, ASKED)
             _c, s = do("behind")
+            check("and none for a question about it", ASKED.count("/late") == 1, ASKED)
             check("the data behind it is found", "/api/items" in s and "items, 30" in s, s)
             check("without the key", "verysecret" not in s, s)
             _c, s = do("behind", text="card number 17")
             check("one entry of it", '"price":117' in s and "number 18" not in s, s)
+            _c, s = do("open", url="http://good.test/more")
+            check("no data, no line about it", "DATA BEHIND" not in s and "Picture of the page" in s, s)
+            _c, s = do("click", number=1)
+            check("a press is heard too, and the same page gives no second picture", "30 came" in s and "page=2" in s and "Picture of the page" not in s, s)
+            _c, s = do("open", url="http://good.test/boxed")
+            check("a page with a captcha box in a form is read", "DATA BEHIND" in s, s)
+            _c, s = do("open", url="http://good.test/walled")
+            check("a check in place of the page is not", "DATA BEHIND" not in s, s)
+            _c, s = do("behind")
+            check("also not when asked for", "stands in place" in s, s)
             _c, s = do("open", url="http://good.test/frame")
             check("a frame is read", "42 dollars" in s and "widget.test inside" in s and "hunter22" not in s, s)
             check("advertising is not", "a frame of ads.test inside" not in s, s)

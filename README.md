@@ -26,7 +26,7 @@ You decide what it may do. Every permission can be set to allow, ask or never, f
 
 ## Install
 
-1. **[Download Symphony](https://github.com/automagick-code/ai-agent/archive/refs/heads/release.zip)** and open the zip file.
+1. **[Download Symphony](https://github.com/automagick-code/ai-agent/archive/refs/heads/master.zip)** and open the zip file.
 2. Double-click **Install Symphony** in it. Windows may warn, because the file is not signed: "More info", then "Run anyway". You can read what it does first: it is plain text.
 3. Press Enter to take the usual folder. Everything goes into that one folder, Python too. No administrator rights are needed.
 

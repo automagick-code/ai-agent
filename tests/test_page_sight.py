@@ -77,6 +77,7 @@ class Behind(unittest.TestCase):
 class Tab:
     his = held = False
     said: list = []
+    long, failed = 2000, False
 
     def __init__(self, page=None, human="", bare=True):
         self.calls, self.human, self.bare_, self.at = [], human, bare, [0, 800, 4000]
@@ -92,7 +93,7 @@ class Tab:
 
     def run(self, op, *a):
         self.calls.append((op, *a))
-        return {"bare": self.bare_, "where": self.at, "pick": 7 if a and a[0] == 500 else "frame" if a and a[0] == 900 else 0, "wall": {"human": self.human, "text": "x" * 2000}}.get(op)
+        return {"bare": self.bare_, "where": self.at, "pick": 7 if a and a[0] == 500 else "frame" if a and a[0] == 900 else 0, "wall": {"human": self.human, "text": "x" * self.long}}.get(op)
 
 
 class Sight(unittest.TestCase):
@@ -193,13 +194,44 @@ class Sight(unittest.TestCase):
 
     def test_behind_is_no_way_around_a_check(self):
         tab = Tab(human="a check for humans")
-        with self.assertRaisesRegex(NotRun, "human"):
+        tab.long = 300
+        with self.assertRaisesRegex(NotRun, "in place of this page"):
             browse._behind(self.access, tab, {})
         self.assertNotIn("overhear", tab.calls)
+        tab.long = 2000                                # the page is there, with a box of that kind in a form
+        self.assertIn("Nothing stands behind", browse._behind(self.access, tab, {}))
         self.assertIn("Nothing stands behind", browse._behind(self.access, Tab(), {}))
         self.set["browser.behind"] = False
         with self.assertRaisesRegex(NotRun, "switched off"):
             browse._behind(self.access, Tab(), {})
+
+    def test_what_comes_with_every_page(self):
+        for how, behind_, pic in (("both", True, True), ("behind", True, False), ("sight", False, True), ("text", False, False)):
+            self.set["browser.with"] = how
+            tab = Tab()
+            self.assertEqual((browse._with(self.access, "behind"), pictures.PAGE in browse._picture(self.access, tab)), (behind_, pic), how)
+        self.set["browser.with"] = "both"
+        tab = Tab()
+        self.assertTrue(browse._picture(self.access, tab))
+        self.assertEqual(browse._picture(self.access, tab), "")       # the same page: not once more
+        self.sees = False
+        self.assertIn("No picture of this page", browse._picture(self.access, Tab()))      # the text stays
+
+    def test_what_was_heard(self):
+        from core import his_tab
+        tab, one = his_tab.Tab(lambda: []), {"rows": [{"url": "https://a.test/1", "text": json.dumps({"items": list(range(30))})}], "inside": []}
+        tab._doc = "d1"
+        tab.heard({"heard": one})
+        tab.heard({"heard": {"rows": [{"url": "https://a.test/2", "text": json.dumps({"more": list(range(40))})}, *one["rows"]]}})
+        self.assertEqual([r["where"] for r in tab.behind[1]], ["https://a.test/1", "https://a.test/2"])
+        self.assertIn("1. https://a.test/1: items; longest list: items, 30", behind.short(tab.behind[1]))
+        self.assertLess(len(behind.short(tab.behind[1] * 40)), 1600)
+        tab.overhear = mock.Mock()
+        self.assertIn("Behind this page", behind.show(tab, {}))
+        tab.overhear.assert_not_called()
+        tab._doc = "d2"
+        tab.heard({"heard": {"rows": [], "deaf": "Another debugger"}})
+        self.assertEqual((tab.behind, tab.deaf), (("d2", []), "Another debugger"))
 
     def test_the_next_way_is_named_for_a_frame(self):
         with mock.patch("core.bridge.state", lambda base: "there"):

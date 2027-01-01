@@ -21,6 +21,7 @@ class Tab:
         self.held, self.said, self.passed, self.wall, self.wants = "", [], None, "", {}
         self._url = self._doc = self.declined = self.what = ""      # what: what the box filled last asks for (name, e-mail ...)
         self.small = False                            # his yes to this step lets it work on a website that is not well known (site_check.py)
+        self.hear, self.behind, self.deaf = False, None, ""      # hear: listen to the data of every page (browser.with); behind: (page, what was heard), see behind.py
         self.pointer = False                          # browser.pointer
         self.told: set = set()                         # what was said about a website in this tab already
         self.within = False                           # the payment looked at last is inside his limit (site_own.py)
@@ -35,6 +36,18 @@ class Tab:
         for kind, text, yes in got.get("said") or []:
             self.said.append(f"The page showed a small window: {str(text)[:300]!r}. " + ("" if kind in ("alert", "beforeunload") else "It was answered with yes, as the user had said." if yes else "It was answered with no. To say yes, press the same button again: then the user is asked."))
         return got
+
+    def heard(self, got: dict) -> None:
+        """What was heard while it loaded or after a press. On the same page it comes to what is there already."""
+        if not isinstance(h := got.get("heard"), dict):
+            return
+        from . import behind
+        self.deaf = str(h.get("deaf") or "")
+        rows = behind.rows(h)
+        if self.behind and self.behind[0] == self.document():
+            had = {r["text"] for r in self.behind[1]}
+            rows = [*self.behind[1], *(r for r in rows if r["text"] not in had)][-80:]
+        self.behind = (self.document(), rows)
 
     def state(self) -> None:
         """The real address, from the browser, not from the page."""
@@ -54,7 +67,7 @@ class Tab:
         if self.place == "front" and (self.id is None or self.his):      # its first page of this job; after that it does not take the front away again
             link_front.soon(bridge.status()["browser"])
         try:
-            self._take(bridge.call("open", 60, tab=None if self.his else self.id, url=url, hosts=self.hosts(), place=self.place, **({"priv": True} if self.private else {})))
+            self.heard(self._take(bridge.call("open", 60, tab=None if self.his else self.id, url=url, hosts=self.hosts(), place=self.place, **({"priv": True} if self.private else {}), **({"hear": True} if self.hear else {}))))
         except ValueError as exc:
             if "noprivate" not in str(exc):
                 raise
@@ -160,10 +173,10 @@ class Tab:
             if at.get("how") == "ok" and at.get("w"):
                 hand = manner.press(self.mouse, at)
                 self.mouse = tuple(hand["way"][-1][:2])
-        got = bridge.call("click", 40, tab=self.id, number=number, key=key, asked=asked, **({"hand": hand} if hand else {}))
+        got = bridge.call("click", 40, tab=self.id, number=number, key=key, asked=asked, **({"hand": hand} if hand else {}), **({"hear": True} if self.hear else {}))
         if got["how"] != "ok":
             raise ValueError(BAD.get(got["how"], BAD["gone"]))
-        self._take(got)
+        self.heard(self._take(got))
         if self.declined:                             # the next press of the same button asks him that question
             self.wants[key] = self.declined
 

@@ -9,12 +9,12 @@ if not defined SYMPHONY_DIR pause
 exit /b
 #PSSTART
 # Installs Symphony, or repairs it. Written for the PowerShell that comes with Windows (5.1). No administrator rights, no service.
-# What it does: the program from GitHub (branch "release"), Python from python.org into Symphony's own folder, shortcuts, an entry under "Installed apps".
+# What it does: the program from GitHub, Python from python.org into Symphony's own folder, shortcuts, an entry under "Installed apps".
 # Running it again: only the program's files are renewed. Chats, projects, settings, keys and models are never touched.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $Repo = 'automagick-code/ai-agent'
-$Zip = "https://codeload.github.com/$Repo/zip/refs/heads/release"
+$Zip = "https://codeload.github.com/$Repo/zip/refs/heads/master"
 $PythonUrl = 'https://www.python.org/ftp/python/3.15.2/python-3.15.2-embed-amd64.zip'
 $PythonSum = 'd012f3aa29cf07436dae8aea1fec0fd195c2612a0b059b1f915ae0afb9ad1f62'
 $PipUrl = 'https://files.pythonhosted.org/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-26.3.1-py3-none-any.whl'

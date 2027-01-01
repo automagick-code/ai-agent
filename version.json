@@ -1,14 +1,22 @@
 {
- "version": "0.47.0",
+ "version": "0.48.0",
  "news": [
-  "Another model for looking at websites: Computer use, Browser. Off, ask, or by itself, with a choice which model, and a switch for timed jobs. It is loaded once, when a job first looks at a page, and yours comes back at the end.",
-  "New short tests \"Websites, by sight\": 14 questions about pictures of made-up web pages, for models that can see. They tell which of your models finds its way on a page (Models, Model management).",
-  "The model race no longer leaves out models such as Agent-Venus as too big: the table that stays on the disk does not count as memory.",
-  "Mended: \"How it sees a page\" also stood at each single website, where it could not be set.",
-  "The small i and ? sit in the middle of their circles and on one line with the text.",
-  "Looking behind a page: your model is told that this is the CDP, without a port, and it says in plain words when the extension is too old or the developer tools are in the way."
+  "With every page it opens in your browser your model gets all three now: the text, the data the website loads in the background (CDP), and the picture with numbers. It listens while the page loads, so nothing is loaded twice. To change: Computer use, Browser, \"What comes with every page\".",
+  "A page that only has a captcha box in some form is read now. Only a check that stands in place of the page still stops it, until you have pressed it.",
+  "Updates come from the one main branch on GitHub now; the second one (\"release\") is no longer needed."
  ],
  "past": [
+  {
+   "version": "0.47.0",
+   "news": [
+    "Another model for looking at websites: Computer use, Browser. Off, ask, or by itself, with a choice which model, and a switch for timed jobs. It is loaded once, when a job first looks at a page, and yours comes back at the end.",
+    "New short tests \"Websites, by sight\": 14 questions about pictures of made-up web pages, for models that can see. They tell which of your models finds its way on a page (Models, Model management).",
+    "The model race no longer leaves out models such as Agent-Venus as too big: the table that stays on the disk does not count as memory.",
+    "Mended: \"How it sees a page\" also stood at each single website, where it could not be set.",
+    "The small i and ? sit in the middle of their circles and on one line with the text.",
+    "Looking behind a page: your model is told that this is the CDP, without a port, and it says in plain words when the extension is too old or the developer tools are in the way."
+   ]
+  },
   {
    "version": "0.46.0",
    "news": [
@@ -343,12 +351,6 @@
    "version": "0.24.1",
    "news": [
     "Dictating: \"delete all that\", \"backspace the entire line\", \"delete everything in the box\" and \"undo\" work now, also in the same breath as text. \"Period\", \"comma\", \"quote\" work with a pause around them. Words no longer stick together after a click."
-   ]
-  },
-  {
-   "version": "0.24.0",
-   "news": [
-    "Other voices (Chat, Voice): it stays with the voice that started talking, and leaves out other people and the television. Nothing to teach. Needs a small model: press \"Get it\" there. What was left out can be taken in with a click. \"Cleaning of the sound\" is the setting for hiss and echo."
    ]
   }
  ]

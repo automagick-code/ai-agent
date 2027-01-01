@@ -94,6 +94,15 @@ def listed(found: list[dict]) -> str:
     return "Behind this page:\n" + "\n".join(f"{n}. {r['where']} ({len(r['text']):,} characters): {r['holds']}"[:420] for n, r in enumerate(found[:40], 1)) + "\nop behind with a number shows one (part for more of it), with text only the entries in which these words stand."
 
 
+def short(found: list[dict], most: int = 1300) -> str:
+    """The list under every page: what lies there, not what is in it."""
+    if not found:
+        return ""
+    lines = [f"{n}. {r['where'][:110]}: {r['holds'][:150]}" for n, r in enumerate(found, 1)]
+    text = "\n".join(lines)
+    return "DATA BEHIND THIS PAGE (op behind with a number shows one, with text finds the entries with these words; no new load):\n" + (text[:most].rsplit("\n", 1)[0] + f"\n(and more, {len(found)} in all: op behind)" if len(text) > most else text)
+
+
 def find(found: list[dict], text: str) -> str:
     """The smallest entries in which all the words stand."""
     words = text.lower().split()
@@ -136,7 +145,7 @@ def show(tab, args: dict) -> str:
     """tab.behind is kept for the page it was taken from: asking for one entry does not load the page again."""
     kept = getattr(tab, "behind", None)
     asks = args.get("number") not in (None, "") or bool(str(args.get("text") or "").strip())
-    if not kept or kept[0] != tab.document() or not asks:
+    if not kept or kept[0] != tab.document() or not asks and not kept[1]:      # heard while it loaded: no second load
         kept = tab.overhear()
         kept = tab.behind = (tab.document(), rows(kept))
     if args.get("number") not in (None, ""):

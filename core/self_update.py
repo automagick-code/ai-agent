@@ -1,4 +1,4 @@
-"""NEW VERSIONS OF THE APP ITSELF, for the copy he uses. What is ready stands on the branch "release" on GitHub; version.json in it says the number and what is new.
+"""NEW VERSIONS OF THE APP ITSELF, for the copy he uses. There is one branch on GitHub, master (his word 12-31 20:17; until 0.47 a second one, "release", held what was ready), and what stands there is ready; version.json in it says the number and what is new.
 Fetched on his click (or by itself, when he switched that on) into versions/, looked over, and put in place by start.py at the next start. If it does not start, start.py puts the old one back.
 Only files of the program are changed: never settings, chats, projects, models or logs."""
 from __future__ import annotations
@@ -29,7 +29,7 @@ def store(base) -> JsonStore:
 
 def _get(url: str, most: int = 2_000_000) -> bytes:
     """GitHub hangs up now and then ("forcibly closed by the remote host", his PC 12-26 21:50): again after a moment, then by its other door."""
-    other = {"https://raw.githubusercontent.com/": f"https://api.github.com/repos/{REPO}/contents/version.json?ref=release", "https://codeload.github.com/": f"https://api.github.com/repos/{REPO}/zipball/release"}
+    other = {"https://raw.githubusercontent.com/": f"https://api.github.com/repos/{REPO}/contents/version.json?ref=master", "https://codeload.github.com/": f"https://api.github.com/repos/{REPO}/zipball/master"}
     ways = [url, url, *(o for start, o in other.items() if url.startswith(start)), url]
     for n, way in enumerate(ways):
         try:
@@ -66,7 +66,7 @@ def past(told: dict) -> list[dict]:
 
 def look(base, get=_get) -> dict | None:
     """The newest version there is, when it is newer than this one."""
-    told, found = json.loads(get(f"https://raw.githubusercontent.com/{REPO}/release/version.json")), None
+    told, found = json.loads(get(f"https://raw.githubusercontent.com/{REPO}/master/version.json")), None
     if number(told.get("version")) > number(which_copy.version(base)["version"]):
         found = {"version": str(told["version"]).strip(), "news": [str(n)[:300] for n in told.get("news", [])][:20]}
         if between := [p for p in past(told) if number(p["version"]) > number(which_copy.version(base)["version"])]:
@@ -93,7 +93,7 @@ def fetch(base, version: str, get=_get) -> Path:
     new, temp = top / version, top / f"{version}.part"
     shutil.rmtree(temp, ignore_errors=True)
     temp.mkdir(parents=True)
-    whole = get(f"https://codeload.github.com/{REPO}/zip/refs/heads/release", MOST)
+    whole = get(f"https://codeload.github.com/{REPO}/zip/refs/heads/master", MOST)
     store(base).update(size=len(whole))
     with zipfile.ZipFile(io.BytesIO(whole)) as z:
         for item in z.infolist():
