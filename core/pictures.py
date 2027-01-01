@@ -19,6 +19,8 @@ SEEN = 8                                              # so many are sent to the 
 KINDS = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp", "gif": "image/gif"}
 _NAME = re.compile(r"(\d{1,4})-[0-9a-f]{8}\.(png|jpg|webp|gif)")
 MARK = re.compile(r"\[picture (\d{1,4}): (\d{1,4}-[0-9a-f]{8}\.(?:png|jpg|webp|gif)) (\d{1,5})x(\d{1,5})\]")
+PAGE, PAGES, PAGES_KEPT = "Picture of the page: ", "pages", 12      # pictures of websites the model looked at (page_sight.py): a folder of their own, only the newest stay, his own are never counted with them
+ON_PAGE = re.compile("^" + PAGE + MARK.pattern, re.M)
 _lock = threading.Lock()
 
 
@@ -93,8 +95,23 @@ def keep(base, chat: str, data: bytes) -> dict:
     return {"n": n, "name": name, "w": w, "h": h}
 
 
-def path(base, chat: str, name: str) -> Path:
-    file = folder(base, chat) / str(name)
+def keep_page(base, chat: str, data: bytes) -> str:
+    """One the model took of a website. Gives its line."""
+    kind, w, h = look(data)
+    place = folder(base, chat) / PAGES
+    with _lock:
+        had = _there(place)
+        n = had[-1][0] % 9999 + 1 if had else 1
+        name = f"{n}-{secrets.token_hex(4)}.{kind}"
+        place.mkdir(parents=True, exist_ok=True)
+        (place / name).write_bytes(data)
+        for _n, old in had[:max(0, len(had) + 1 - PAGES_KEPT)]:
+            (place / old).unlink(missing_ok=True)
+    return f"[picture {n}: {name} {w}x{h}]"
+
+
+def path(base, chat: str, name: str, page: bool = False) -> Path:
+    file = folder(base, chat) / (PAGES if page else "") / str(name)
     if not _NAME.fullmatch(str(name)) or file.is_symlink() or not file.is_file():
         raise ValueError("This picture is not there any more.")
     return file

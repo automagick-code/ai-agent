@@ -78,6 +78,7 @@ class Ladder(unittest.TestCase):
 
     def test_look_shows_what_he_sees(self):
         tab = browse._tabs[browse._key(self.access)]
+        self.set["browser.sight"] = "words"           # the picture itself: tests/test_page_sight.py
         with mock.patch.object(browse, "here", lambda a, t: "x"), mock.patch.object(hands, "look_at", lambda p, q, k, w: {"answer": f"A shop with {k}."}):
             self.assertIn("A shop with jpeg.", browse._seen(self.access, tab, "What is there?"))
             tab.run = lambda op, *a: False            # a password stands there to be read

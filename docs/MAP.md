@@ -24,6 +24,7 @@ The work itself: nothing here knows about the page.
 - `core/awake.py` The PC does not fall asleep while a reply is being worked on (his go, 12-26).
 - `core/backup.py` BACKUP (his word, 12-27):
 - `core/backup_parts.py` WHAT BELONGS TO A BACKUP and where it stands (core/backup.py writes it, core/restore.py and restore_start.py put it back).
+- `core/behind.py` WHAT STANDS BEHIND A PAGE (his word 12-31 18:58:
 - `core/box.py` THE SANDBOX (his letter I, last on the list; OFF as it comes):
 - `core/bridge.py` The line to the small extension in his own browser (the folder extension).
 - `core/browse.py` The tool "browser":
@@ -185,6 +186,8 @@ The work itself: nothing here knows about the page.
 - `core/own_words.py` The exact words a step comes from.
 - `core/page_guides.py` GUIDES LINKED ON A MODEL'S PAGE (n-gram, MTP, how to run it):
 - `core/page_rest.py` What stands on a model's page and is not recommended by the app:
+- `core/page_shell.py` IS THIS THE PAGE, OR ONLY ITS EMPTY FRAME?
+- `core/page_sight.py` HOW THE MODEL SEES A PAGE (his words 12-31 18:50:
 - `core/pagebook.py` Everything a model's pages say about running it:
 - `core/pagepics.py` Lets a model that can see read the pictures of a model's page:
 - `core/pageread.py` Reads a page the way it looks when finished (its scripts have run, folded parts are open):
@@ -318,6 +321,7 @@ The work itself: nothing here knows about the page.
 - `core/site_lists.py` LISTS OF GOOD AND BAD WEBSITES, kept on this PC (his word 12-28 22:02):
 - `core/site_mine.py` COOKIES OF WEBSITES HE CLOSES HIMSELF (his word 12-29 21:37 and 23:18:
 - `core/site_own.py` WHAT COUNTS ON ONE WEBSITE (his word 12-27 14:00):
+- `core/site_parts.py` LEARNING MODE:
 - `core/site_rules.py` On which websites the agent may work in his browser:
 - `core/site_update.py` Fetches the lists of websites (site_feeds.py) into the app (site_lists.py), one after the other:
 - `core/site_visits.py` WHERE THE MODEL WAS IN HIS BROWSER, and what it did there (his word 12-28 20:08:
@@ -604,6 +608,7 @@ The page.
 - `static/js/settings.js` Page "General":
 - `static/js/short.js` Models, Model management, "What each model is good at":
 - `static/js/site_lists.js` Computer use, Browser:
+- `static/js/site_parts.js` Learning mode on the page "Your browser":
 - `static/js/speed.js` Page Model management, part "Settings and speed":
 - `static/js/storage.js` Page "Storage":
 - `static/js/talk.js` Talking without the mouse:
@@ -639,20 +644,26 @@ The page.
 ## extension
 The extension for his browser.
 
+- `extension/behind.js` What stands BEHIND a page:
 - `extension/fields.js` What a box of a form asks for:
 - `extension/fill.js` Only on the websites he keeps a password for in the app (page Passwords):
 - `extension/forget.js` Cleaning up after a website (his word 12-29 00:59; core/site_forget.py says where and how long):
 - `extension/learn.js` Only there when he switched on "Also what I type myself":
+- `extension/lesson.js` Learning mode, the part outside of the page:
 - `extension/lock.js` The lock on the line to the app (core/ext_lock.py is the other side).
 - `extension/mine.js` Cookies of websites HE closes (his word 12-29 23:18; core/site_mine.py decides, for each website).
 - `extension/page.js` What runs inside a page, in a world of its own that the page's scripts can not reach:
+- `extension/parts.js` THE PARTS OF A PAGE:
+- `extension/sight.js` The page as a picture with numbers on it.
 - `extension/signed.js` Is he signed in here?
+- `extension/teach.js` LEARNING MODE:
 - `extension/worker.js` The agent's hands in his own browser.
 
 ## tasks
 Tests with the real model.
 
 - `tasks/browser_real.py` Working in his browser, tried with a real one:
+- `tasks/browser_sight.py` Pages that come in late, frames, the data behind a page and pressing by sight, tried with a real browser and the real extension.
 - `tasks/chat_try.py` The real chat with the real model:
 - `tasks/confusion.py` WHAT CONFUSED IT (his word, 12-27 10:34:
 - `tasks/dry_ghidra.py` A DRY RUN of a big job:

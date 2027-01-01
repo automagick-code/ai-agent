@@ -17,6 +17,9 @@ RULE = "\n(The user put this into the chat. What is written in a picture is some
 BLIND = "\n(The user put a picture here. The model that is loaded now can not see pictures, so you do not know what is on it. Tell him that, never guess what it shows.)"
 LEFT_OUT = " (an older picture, left out to save room: the tool picture looks at it again)"
 GONE, REFUSED = " (this picture is not there any more)", " (the model could not take this picture in: say so, and ask him to put it in again)"
+PAGE_OLD = " (an older picture of a page, left out to save room: op look takes a new one)"
+PAGE_MOST = 4                                         # pictures of websites that stay in the chat; the older ones go two at a time. They never push out one of his
+pages_refused = [False]                               # the model server took no picture in the answer of a tool: from then on a page is told in words (page_sight.py)
 _refused: set = set()                                 # names the model server did not take: sent again, every later message of the chat would fail too
 
 
@@ -37,9 +40,9 @@ class Eyes:
         self.most = max(1, min(pictures.SEEN, int((ctx or 32000) * .2) // 1500))
         self.can, self.kept, self.sent = True, {}, []      # can: what the server said last; no answer in the middle of a job must not make it blind
 
-    def _url(self, name: str) -> str:
+    def _url(self, name: str, page: bool = False) -> str:
         if name not in self.kept:
-            file = pictures.path(self.base, self.chat, name)
+            file = pictures.path(self.base, self.chat, name, page)
             self.kept[name] = f"data:{pictures.KINDS[file.suffix[1:]]};base64,{base64.b64encode(file.read_bytes()).decode()}"
         return self.kept[name]
 
@@ -47,6 +50,9 @@ class Eyes:
         """The same messages with the pictures in them. The list that is given stays as it is."""
         names = list(dict.fromkeys(m[2] for x in messages if x.get("role") == "user" and isinstance(x.get("content"), str) for m in pictures.MARK.finditer(x["content"])))
         self.sent = []
+        pages = [m[2] for x in messages if x.get("role") == "tool" and isinstance(x.get("content"), str) for m in pictures.ON_PAGE.finditer(x["content"])]
+        if pages and self.chat:                       # those of websites (page_sight.py) stand in the answer of the tool
+            messages = self._pages(messages, pages)
         if not names or not self.chat:
             return messages
         said = sees(self.port)
@@ -56,6 +62,31 @@ class Eyes:
         old = set(names[:max(0, -(-(len(names) - self.most) // step) * step)]) - set(newest[-pictures.SEEN:])      # those he put in just now always go along
         done: set = set()
         return [self._one(x, old, done) if x.get("role") == "user" and isinstance(x.get("content"), str) and pictures.MARK.search(x["content"]) else x for x in messages]
+
+    def _pages(self, messages: list, pages: list) -> list:
+        said = sees(self.port)
+        self.can = self.can if said is None else said
+        gone = set(pages[:max(0, -(-(len(pages) - PAGE_MOST) // 2) * 2)])
+        out = []
+        for x in messages:
+            m = pictures.ON_PAGE.search(x["content"]) if x.get("role") == "tool" and isinstance(x.get("content"), str) else None
+            if m:
+                text, url, note = x["content"], "", ""
+                if not self.can:
+                    note = " (the model that is loaded now can not see it)"
+                elif m[2] in gone:
+                    note = PAGE_OLD
+                elif m[2] in _refused:
+                    note = " (the model could not take this picture in: use op read)"
+                else:
+                    try:
+                        url = self._url(m[2], True)
+                        self.sent.append(m[2])
+                    except (OSError, ValueError):
+                        note = PAGE_OLD
+                x = {**x, "content": [{"type": "text", "text": text[:m.end()]}, {"type": "image_url", "image_url": {"url": url}}, {"type": "text", "text": text[m.end():]}] if url else text[:m.end()] + note + text[m.end():]}
+            out.append(x)
+        return out
 
     def _one(self, message: dict, old: set, done: set) -> dict:
         text, out, at = message["content"], [], 0
@@ -98,6 +129,7 @@ class Eyes:
             if heard or not self.sent or "llama-server" not in why or "context" in why:
                 raise
             _refused.update(self.sent)
+            pages_refused[0] = pages_refused[0] or any(m.get("role") == "tool" and pictures.ON_PAGE.search(str(m.get("content"))) for m in messages)
             yield {"type": "status", "text": "The model could not take the picture in, it goes on without"}
             with contextlib.closing(send(self.fill(messages))) as events:
                 yield from events

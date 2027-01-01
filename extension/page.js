@@ -1,5 +1,5 @@
 // What runs inside a page, in a world of its own that the page's scripts can not reach: reading, numbering, pressing, filling. Put there by worker.js, only on websites he said yes to.
-// Only the page itself is read, never a frame in it. What stands in a password or card box never leaves this file: read() and describe() say only filled or empty.
+// A frame in it is read by itself, only its words (own.plain, sight.js). What stands in a password or card box never leaves this file: read() and describe() say only filled or empty.
 (() => {
 if (globalThis.__own) return true;
 const els = [], was = new WeakSet(), own = globalThis.__own = { dirty: false };
@@ -77,6 +77,8 @@ own.human = () => {
   for (const f of document.querySelectorAll(".cf-turnstile,[id*=captcha i],[class*=captcha i],[name*=captcha i],[data-sitekey]")) if (big(f) && !(f.localName === "input" && f.value) && f.getAttribute("data-size") !== "invisible" && (f.matches("input,.cf-turnstile,[data-sitekey]") || f.querySelector("input:not([type=hidden]),canvas,img,button,iframe,[role=slider]"))) return "a check for humans";
   return "";
 };
+let plain = false;
+own.plain = () => { if (innerWidth < 200 || innerHeight < 80 || own.human()) return ""; plain = true; try { return own.read().text.slice(0, 8000); } finally { plain = false; } };
 own.read = () => {
   els.length = 0; let out = "";
   const line = () => { if (out && !out.endsWith("\n")) out += "\n"; }, add = (t) => { if (/^\s/.test(t) && !/\s$/.test(out)) out += " "; const f = flat(t); if (f) out += f + (/\s$/.test(t) ? " " : ""); };
@@ -91,7 +93,7 @@ own.read = () => {
       const v = value(n), more = k === "textbox" || k === "password box" || k === "list" || k === "slider" ? (v ? ` = ${k === "password box" || card(n) ? v : JSON.stringify(flat(v).slice(0, 300))}` : " (empty)") + (n.required ? " needed" : "") : ["checkbox", "radio", "switch"].includes(k) ? (n.checked || n.getAttribute("aria-checked") === "true" ? " (ticked)" : " (not ticked)") : "";
       const pick = k === "list" ? ` choices: ${[...n.options].slice(0, 40).map((o) => flat(o.text)).join(" | ")}` : "";
       if (out && !/\s$/.test(out)) out += " ";
-      out += `[${els.length} ${k} ${JSON.stringify(name(n).slice(0, 160))}${/\p{L}/u.test(name(n)) || !BUTTONLIKE.has(k) ? "" : ((c) => c && ` in the code: ${c}`)(code(n))}${more}${pick}${n.disabled ? " (grey)" : ""}] `;
+      out += `[${plain ? "" : els.length + " "}${k} ${JSON.stringify(name(n).slice(0, 160))}${/\p{L}/u.test(name(n)) || !BUTTONLIKE.has(k) ? "" : ((c) => c && ` in the code: ${c}`)(code(n))}${more}${pick}${n.disabled ? " (grey)" : ""}] `;
       return;
     }
     if (n.localName === "img") { if (n.alt) add(` (picture: ${n.alt}) `); return; }
@@ -123,7 +125,7 @@ own.point = (n) => {
 own.click = (n, key, sent) => {
   const el = els[n - 1], d = own.describe(n); if (!d) return "gone"; if (key !== d.key) return "changed"; if (d.off) return "grey"; if (!d.seen) return "hidden";
   if (el.localName === "a") el.target = "_self"; if (el.form) { el.form.setAttribute("target", "_self"); el.removeAttribute("formtarget"); }
-  el.scrollIntoView({ block: "center" }); const r = el.getBoundingClientRect(), at = { bubbles: true, cancelable: true, composed: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0, view: window };
+  el.scrollIntoView({ block: "center" }); const s = spot(el), at = { bubbles: true, cancelable: true, composed: true, clientX: s.x, clientY: s.y, button: 0, view: window };
   if (sent) own.dirty = false;
   for (const [T, t] of [[PointerEvent, "pointerdown"], [MouseEvent, "mousedown"], [PointerEvent, "pointerup"], [MouseEvent, "mouseup"]]) el.dispatchEvent(new T(t, at));
   if (el.isConnected) el.click(); return "ok";
@@ -148,15 +150,40 @@ own.typing = (n) => { const el = els[n - 1], a = active(); return Boolean(el) &&
 own.typed = (n) => { const el = els[n - 1], d = own.describe(n); return d ? ["ok", value(el), globalThis.__field(el, d.name)] : ["gone"]; };
 const ready = (n, key) => { const d = own.describe(n); return !d ? "gone" : key !== d.key ? "changed" : d.off ? "grey" : !d.seen ? "hidden" : "ok"; };
 const alone = (el) => { if (el.localName === "a") el.target = "_self"; if (el.form) { el.form.setAttribute("target", "_self"); el.removeAttribute("formtarget"); } };       // no second window
-const spot = (el, dx = 0, dy = 0) => { const r = el.getClientRects()[0] || el.getBoundingClientRect(), x = r.x + r.width / 2 + dx, y = r.y + r.height / 2 + dy; let top = document.elementFromPoint(x, y); while (top?.shadowRoot) { const in_ = top.shadowRoot.elementFromPoint(x, y); if (!in_ || in_ === top) break; top = in_; } return { x, y, w: r.width, h: r.height, free: Boolean(top) && (top === el || el.contains(top) || top.control === el) }; };
+const spot = (el, dx = 0, dy = 0) => { const p = picked.get(el), r = !p && el.getClientRects()[0] || el.getBoundingClientRect(), x = p ? r.x + r.width * p[0] : r.x + r.width / 2 + dx, y = p ? r.y + r.height * p[1] : r.y + r.height / 2 + dy; let top = document.elementFromPoint(x, y); while (top?.shadowRoot) { const in_ = top.shadowRoot.elementFromPoint(x, y); if (!in_ || in_ === top) break; top = in_; } return { x, y, w: r.width, h: r.height, free: Boolean(top) && (top === el || el.contains(top) || top.control === el) }; };
 own.aim = (n, key, dx, dy) => { const how = ready(n, key); if (how !== "ok") return { how }; const el = els[n - 1]; alone(el); el.scrollIntoView({ block: "center", behavior: "instant" }); return { how, ...spot(el, dx, dy) }; };
 own.still = (n, key, dx, dy) => ready(n, key) === "ok" && spot(els[n - 1], dx, dy).free;
 own.size = () => [document.readyState, document.body ? document.body.textContent.length : 0, location.href];
+/** Is it still coming in? "loading": a sign of it is to be seen; "thin": hardly any words, and the page has scripts. */
+own.late = () => {
+  const inView = (el) => { const r = el.getBoundingClientRect(); return seen(el) && r.width > 8 && r.height > 8 && r.top < innerHeight && r.bottom > 0 && getComputedStyle(el).visibility !== "hidden"; };
+  if ([...document.querySelectorAll("[aria-busy=true],[role=progressbar],[class*=skeleton i],[class*=spinner i],[class*=shimmer i],[class~=loading i],[class~=loader i]")].slice(0, 60).some(inView)) return "loading";
+  return document.scripts.length && (document.body?.innerText || "").trim().length < 200 ? "thin" : "";
+};
+/** The data that stands in the page itself, for its own scripts. */
+own.data = () => { let all = 0; return [...document.querySelectorAll('script[type="application/json"],script[type="application/ld+json"]')].map((s) => [s.id || (s.type.includes("ld") ? "about the page" : "data"), s.textContent.trim()]).filter(([, t]) => t.length > 40 && (all += t.length) < 2e6).slice(0, 20); };
+// ---------- by sight ----------
+const picked = new WeakMap();                                              // something without a name that was pointed at: where on it
+/** What can be pressed, is to be seen now and is not covered. */
+own.marks = () => { own.read(); return els.map((el, i) => [el, i + 1]).filter(([el]) => el.isConnected && seen(el)).map(([el, n]) => { const s = spot(el), r = el.getBoundingClientRect(); return { n, kind: kind(el), name: name(el).slice(0, 60), rect: [r.x, r.y, r.width, r.height], ok: s.free && s.x >= 0 && s.y >= 0 && s.x < innerWidth && s.y < innerHeight && r.width > 3 && r.height > 3 }; }).filter((m) => m.ok).slice(0, 90); };
+/** x and y in thousandths of the picture -> the number of what is there. Something the page gives no name to (a drawing, a map) counts as it is, at just that spot. */
+own.pick = (px, py) => {
+  const x = px / 1000 * innerWidth, y = py / 1000 * innerHeight, d = own.at(x, y); if (d === "frame") return "frame";
+  if (d) return under.n;
+  const el = deep(x, y); if (!el || el === document.body || el === document.documentElement) return 0;
+  const r = el.getBoundingClientRect(); picked.set(el, [(x - r.x) / r.width, (y - r.y) / r.height]);
+  const i = els.indexOf(el); return i < 0 ? els.push(el) : i + 1;
+};
+/** The page, or the part of it that moves. */
+const mover = () => { const page = document.scrollingElement; if (page && page.scrollHeight > innerHeight + 20) return page; return [...document.querySelectorAll("*")].filter((el) => el.scrollHeight > el.clientHeight + 40 && el.clientHeight > innerHeight * .4 && /auto|scroll/.test(getComputedStyle(el).overflowY)).sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth)[0] || page; };
+own.scroll = (screens) => { const m = mover(); m?.scrollBy({ top: screens * Math.min(m.clientHeight, innerHeight) * .85, behavior: "instant" }); return true; };
+own.where = () => { const m = mover(); return m ? [Math.round(m.scrollTop), Math.min(m.clientHeight, innerHeight), m.scrollHeight] : [0, innerHeight, innerHeight]; };
 own.wall = () => ({ human: own.human(), text: document.body ? document.body.innerText.slice(0, 1600) : "" });
 // ---------- for mouse and keyboard (core/his_hands.py): what is under the mouse, what has the keyboard, where things are ----------
-const at = (el) => { let n = els.indexOf(el); if (n < 0) n = els.push(el) - 1; return own.describe(n + 1); };
+const under = { n: 0 }, at = (el) => { let n = els.indexOf(el); if (n < 0) n = els.push(el) - 1; under.n = n + 1; return own.describe(n + 1); };
+const deep = (x, y) => { let el = document.elementFromPoint(x, y); while (el?.shadowRoot) { const in_ = el.shadowRoot.elementFromPoint(x, y); if (!in_ || in_ === el) break; el = in_; } return el; };
 own.at = (x, y) => {
-  let el = document.elementFromPoint(x, y); while (el?.shadowRoot) { const in_ = el.shadowRoot.elementFromPoint(x, y); if (!in_ || in_ === el) break; el = in_; }
+  const el = deep(x, y);
   if (!el) return null; if (el.localName === "iframe" || el.localName === "object" || el.localName === "embed") return "frame";
   const hand = getComputedStyle(el).cursor === "pointer"; let up = el, top = el;
   for (; up; up = up.parentElement || up.getRootNode().host) { if (up.localName === "label" && up.control) { up = up.control; break; } if (kind(up)) break; if (hand && getComputedStyle(up).cursor === "pointer") top = up; }
@@ -197,6 +224,7 @@ own.passes = (n) => { const el = els[n - 1]; if (!el || !el.isConnected) return 
 /** Puts the cursor into a password box; the letters come from the browser, as if typed (worker.js). */
 own.ready = (n) => { const el = els[n - 1]; if (!el || !el.isConnected) return "gone"; if (el.type !== "password" || !seen(el)) return "kind"; el.scrollIntoView({ block: "center", behavior: "instant" }); el.focus(); el.select(); own.dirty = true; return document.activeElement === el || active() === el ? "ok" : "hidden"; };
 own.putSecret = (n, text) => { const el = els[n - 1]; if (own.ready(n) !== "ok") return "hidden"; put(el, text); return el.value === text ? "ok" : "hidden"; };
+own.tools = { els, seen, kind, name, words, code };                       // for parts.js
 own.holds = (n) => els[n - 1]?.value.length || 0;
 return true;
 })();

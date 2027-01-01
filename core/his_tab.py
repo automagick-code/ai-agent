@@ -6,7 +6,7 @@ from __future__ import annotations
 import base64
 import time
 
-from . import bridge, live
+from . import bridge, link_front, live
 
 BAD = {"gone": "That number is not on the page any more. Read the page again (op read).", "changed": "The page changed since you looked at it. Read it again (op read), then press the right number.", "grey": "It is grey: it can not be used now.",
        "hidden": "It is not to be seen on the page now. Read the page again.", "secret": "That is a password box. You never type there. The user's browser fills in its own kept login by itself; is the box empty: op password (number) puts in the one the app keeps for this website, op new_password makes one for a new account. Else ask the user to sign in there himself.",
@@ -51,6 +51,8 @@ class Tab:
 
     def go(self, url: str) -> None:
         self.said = []
+        if self.place == "front" and (self.id is None or self.his):      # its first page of this job; after that it does not take the front away again
+            link_front.soon(bridge.status()["browser"])
         try:
             self._take(bridge.call("open", 60, tab=None if self.his else self.id, url=url, hosts=self.hosts(), place=self.place, **({"priv": True} if self.private else {})))
         except ValueError as exc:
@@ -84,7 +86,46 @@ class Tab:
             raise ValueError("The browser gave no picture of the page. Use op read.")
         return base64.b64decode(got)
 
-    def small(self, number: int) -> str:
+    def sight(self) -> dict:
+        """{data: the picture with numbers, base64, marks: [[number, kind, name]]}"""
+        got = bridge.call("sight", 40, tab=self.id)
+        if not isinstance(got, dict) or len(str(got.get("data") or "")) < 100:
+            raise ValueError("The browser gave no picture of the page. Use op read.")
+        return got
+
+    def frames(self, pick: list | None = None) -> list:
+        """The frames in the page: [id, address] of all, or [address, words] of those picked. An older extension knows no such order."""
+        try:
+            return bridge.call("frames", 20, tab=self.id, **({"pick": pick} if pick is not None else {})) or []
+        except bridge.Gone:
+            raise
+        except ValueError:
+            return []
+
+    def overhear(self) -> dict:
+        """The page is loaded anew while the app listens to the data it fetches (behind.py)."""
+        if self.his:
+            raise ValueError("That is a tab of the user's own: it is not loaded anew behind his back. Open the address with op open, then op behind.")
+        got = bridge.call("behind", 60, tab=self.id)
+        self._take(got)
+        return got
+
+    def parts(self, op: str, arg):
+        """What is known of the page's parts, or repeats on it (site_parts.py). An older extension knows no such order."""
+        try:
+            return bridge.call("parts", 20, tab=self.id, op=op, arg=arg)
+        except bridge.Gone:
+            raise
+        except ValueError:
+            return None
+
+    def teach(self) -> None:
+        bridge.call("lesson", 20, tab=self.id)
+
+    def scroll(self, amount: int) -> list:
+        return bridge.call("scroll", 20, tab=self.id, amount=amount)
+
+    def little(self, number: int) -> str:
         """A small picture of one button, base64, "" = none: for the log, when the button has no name."""
         try:
             got = str(bridge.call("shot", 12, tab=self.id, number=number) or "")

@@ -4,7 +4,7 @@ A yes counts for one press of one button as it stood there. Nothing here goes on
 (click_rules.KINDS): the box, his words in the chat, or nothing. A new website and signing in: his words in the chat, the box, or his list under Computer use, Browser."""
 from __future__ import annotations
 
-from . import bridge, browse, browser_yes, click_rules, contacts, his_tab, job_pages, logins, my_details, site_check, site_own, site_rules
+from . import bridge, browse, browser_yes, click_rules, contacts, his_tab, job_pages, logins, my_details, page_sight, site_check, site_own, site_rules
 from .policy import Never, NotRun
 from .reach import may as reach_may
 
@@ -42,7 +42,7 @@ def _gate(access, args: dict) -> dict | None:
         raise NotRun(browse.OFF)
     if op not in browse.OPS:
         raise ValueError("op is one of: " + ", ".join(browse.OPS))
-    if op in ("read", "look", "back", "close"):
+    if op in ("read", "look", "scroll", "behind", "parts", "name", "teach", "back", "close"):
         return None
     why, detail, key, deed, login, words, front = [], [], "", False, False, None, None      # deed: he is asked about this very button; words: what his words may allow
     if op in ("open", "here"):
@@ -69,7 +69,10 @@ def _gate(access, args: dict) -> dict | None:
         detail.append(job_pages.shown(url)[:500])
         tab = None
     else:
-        tab, n = browse.tab_of(access), browse.number(args)
+        tab = browse.tab_of(access)
+        if op == "click":
+            page_sight.place(tab, args)                # by sight: x and y become a number, then everything as usual
+        n = browse.number(args)
         tab.passed, tab.within, tab.small = None, False, False
         host, d = browse.here(access, tab), tab.describe(n)
         own = host == browse.OWN

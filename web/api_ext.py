@@ -7,7 +7,7 @@ import secrets
 from pathlib import Path
 from types import SimpleNamespace
 
-from core import bridge, ext_lock, logins, my_details, options, site_check, site_forget, site_mine, site_rules, timers
+from core import bridge, ext_lock, logins, my_details, options, site_check, site_forget, site_mine, site_parts, site_rules, timers
 
 
 def ready(app, port: int) -> None:
@@ -80,6 +80,12 @@ def route(app, path: str, body: dict) -> dict:
             if my_details.typed(app.base, str(body.get("what") or ""), body.get("value"), site) and options.Options(app.settings.load())("notice.on") is True:
                 timers.toast("Symphony", f"You filled in a form on {site[:80]}. Shall it remember that? Gear, Computer use, Browser.")
         return {"ok": True}
+    if path == "/ext/taught":                         # learning mode: he pointed at something and said what it is (extension/teach.js)
+        try:
+            site_parts.put(app.base, str(body.get("site") or ""), body)
+            return {"ok": True}
+        except ValueError as exc:
+            return {"ok": False, "why": str(exc)}
     if path == "/ext/answer":
         bridge.answer(str(body.get("id") or ""), body)
         return {"ok": True}

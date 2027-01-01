@@ -7,7 +7,7 @@ import re
 import time
 from pathlib import Path
 
-from . import program_rules, site_rules, ways
+from . import page_shell, program_rules, site_rules, ways
 from .policy import NotRun
 from .store import JsonStore
 
@@ -86,10 +86,10 @@ def which(access, name: str, args: dict) -> tuple | None:
     if name in ("web_fetch", "web_search"):
         host = _host(str(args.get("url") or "")) if name == "web_fetch" else ""
         return None if name == "web_fetch" and not host else ("read" if name == "web_fetch" else "search", "tools", "", host, host or "search")
-    if name == "browser" and op in ("open", "read", "look", *STEPS):
+    if name == "browser" and op in ("open", "read", "look", "behind", "scroll", "parts", *STEPS):
         host = op == "open" and _host(str(args.get("url") or "")) or _open_page(access)
         search = op == "open" and re.search(r"[?&](?:q|query|p)=", str(args.get("url") or "")) and re.search(r"search|duckduckgo|bing|google|brave", host)
-        return ("search" if search else "read" if op in ("open", "read", "look") else "press", "browser", "", host, "search" if search else host) if host else None
+        return ("search" if search else "read" if op in ("open", "read", "look", "behind", "scroll", "parts") else "press", "browser", "", host, "search" if search else host) if host else None
     if name == "computer" and op in HANDS:
         if program := _program(access, args):
             from . import manner
@@ -207,8 +207,8 @@ def _after(access, name: str, args: dict, said: str, failed: bool) -> str:
         return ""
     kind, way, program, host, place = at
     op, url = str(args.get("op") or "").lower(), str(args.get("url") or "")
-    bad = failed or name == "web_fetch" and len(said) < 1500 and EMPTY.search(said) or name == "web_search" and said.startswith("Nothing")
-    if bad and name == "browser" and op in ("read", "look", "open"):      # a page that is no page: the browser itself is fine
+    bad = failed or name == "web_fetch" and (page_shell.MARK in said or len(said) < 1500 and EMPTY.search(said)) or name == "web_search" and said.startswith("Nothing")
+    if bad and name == "browser" and op in ("read", "look", "open", "behind", "scroll"):      # a page that is no page: the browser itself is fine
         kind = "press"
     if bad:
         again = _lately(access, place, {"way": way})

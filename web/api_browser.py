@@ -1,13 +1,14 @@
 """His side of working in his browser (Computer use, Browser): is the extension there, his list of websites, his details for forms."""
 from __future__ import annotations
 
-from core import appdb, bridge, browser_list, browser_yes, ext_lock, flows, his_browser, manner, my_details, options, program_rules, site_check, site_groups, site_lists, site_mine, site_own, site_rules, site_visits
+from core import appdb, bridge, browser_list, browser_yes, ext_lock, flows, his_browser, link_front, manner, my_details, options, program_rules, site_check, site_groups, site_lists, site_mine, site_own, site_parts, site_rules, site_visits
 
 
 def _sites(base, opt=options.Options({})) -> list[dict]:
     """His list, and the websites the model was on by itself; the one it was on last comes first."""
     rules, own, seen = site_rules.rules(base), site_own.load(base), site_visits.load(base)
-    rows = [{"name": k, "word": site_check.word(base, k, opt), "what": rules.get(k, ""), "own": own.get(k, {}), "group": site_groups.of(base, k), "at": (seen.get(k) or {}).get("at", 0), "times": (seen.get(k) or {}).get("times", 0), "did": (seen.get(k) or {}).get("did", [])[::-1]} for k in {*rules, *own, *seen}]
+    parts = site_parts.load(base)
+    rows = [{"name": k, "parts": [{x: p.get(x, "") for x in ("id", "name", "does", "example", "by")} for p in parts.get(k, [])], "word": site_check.word(base, k, opt), "what": rules.get(k, ""), "own": own.get(k, {}), "group": site_groups.of(base, k), "at": (seen.get(k) or {}).get("at", 0), "times": (seen.get(k) or {}).get("times", 0), "did": (seen.get(k) or {}).get("did", [])[::-1]} for k in {*rules, *own, *seen, *parts}]
     return sorted(rows, key=lambda r: (-r["at"], r["name"]))
 
 
@@ -35,6 +36,12 @@ def post(app, req):
         site_mine.say(app.base, str(b["login"].get("name")), str(b["login"].get("is") or ""))
     elif isinstance(b.get("manner"), dict):         # how it uses mouse and keyboard there: {kind: browser or site, name, put}
         manner.change(app.base, manner.place(str(b["manner"].get("kind")), str(b["manner"].get("name") or "")), b["manner"]["put"] if isinstance(b["manner"].get("put"), dict) else {})
+    elif isinstance(b.get("part"), dict):            # learning mode: {site, id, name, does} or {site, id, drop: true}
+        site_parts.change(app.base, str(b["part"].get("site")), str(b["part"].get("id")), b["part"].get("drop") is True, **{k: b["part"][k] for k in ("name", "does") if k in b["part"]})
+    elif b.get("teach"):                              # the website opens in his browser, with the box on it
+        link_front.soon(bridge.status()["browser"])
+        bridge.call("lesson", 20, url="https://" + site_rules.entry(site_rules.typed(b["teach"])))
+        said = "It is open in your browser. Point at things there and say what they are."
     elif isinstance(b.get("rule"), dict):
         name, what = site_rules.entry(site_rules.typed(b["rule"].get("name"))), str(b["rule"].get("what") or "")
         site_rules.rule(app.base, name, what)

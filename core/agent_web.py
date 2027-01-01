@@ -17,6 +17,7 @@ import zlib
 from html.parser import HTMLParser
 from pathlib import Path
 
+from . import page_shell
 from .policy import NotRun
 
 AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Symphony"
@@ -178,7 +179,8 @@ def to_text(html: str) -> str:
 
 
 def fetch(url: str, browser: bool = False) -> str:
-    return load(url, browser)[0] or "(the page has no text)"
+    text, body, kind = load(url, browser)
+    return (text or "(the page has no text)") + (page_shell.note(body, text) if kind == "text/html" else "")
 
 
 WALL = re.compile(r"security checkpoint|just a moment\.\.\.|checking (?:your|if the) (?:browser|site)|verify(?:ing)? (?:that )?you are (?:a )?human|attention required! \| cloudflare|enable javascript and cookies to continue|are you a robot|unusual traffic from your", re.I)
@@ -193,11 +195,12 @@ def load(url: str, browser: bool = False) -> tuple[str, str, str]:
             raise
         body, kind = "", "text/html"
     text = to_text(body) if kind == "text/html" else body
-    if browser and kind == "text/html" and len(text) < 300:
+    if browser and kind == "text/html" and (len(text) < 300 or page_shell.shell(body, text)):
         from . import headless
         try:
             seen = headless.page(url, home)
-            text, body = to_text(seen) or text, seen
+            if page_shell.better(body, text, seen, now := to_text(seen)):
+                text, body = now, seen
         except ValueError:
             if not body:
                 raise

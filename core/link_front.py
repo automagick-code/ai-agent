@@ -1,9 +1,11 @@
 """A link he clicked opens in his browser, and the browser comes to the front (his word 12-29 21:30: it opened behind). Windows lets only the program he works with do that, and what opens the link is Symphony's program without a window.
-Only for his own click (web/api_open.py). The model's pages go another way (core/browse.py) and stay behind."""
+Only for his own click (web/api_open.py). The model's pages go another way (core/browse.py) and stay behind, unless he set them to "In front": then `soon` (his word 12-31 19:11)."""
 from __future__ import annotations
 
+import logging
 import os
 import re
+import threading
 import time
 
 
@@ -76,13 +78,29 @@ def allow(d) -> None:
     ctypes.windll.user32.AllowSetForegroundWindow(-1)
 
 
-def ready():
+def named(browser: str) -> str:
+    """The program of the browser the extension sits in, by the name it gives itself; "" = the usual one."""
+    return next((p for word, p in (("brave", "brave.exe"), ("edge", "msedge.exe"), ("opera", "opera.exe"), ("vivaldi", "vivaldi.exe"), ("chrome", "chrome.exe")) if word in str(browser).lower()), "")
+
+
+def soon(browser: str = "", log=logging.getLogger("web")) -> None:
+    """The model is about to open its first page and he wants to see it in front. Beside the work: nothing waits for it, and nothing breaks when it does not work."""
+    if was := ready(named(browser)):
+        def work():
+            try:
+                after(*was, most=12, say=lambda text: log.info("its page, set to come to the front: %s", text))
+            except (OSError, ValueError, AttributeError) as exc:
+                log.info("its page, set to come to the front: %s", exc)
+        threading.Thread(target=work, daemon=True).start()
+
+
+def ready(program: str = ""):
     """Before the link is opened: what is there now. Gives the second half, or None where it can not be done."""
     if os.name != "nt":
         return None
     try:
         from . import desktop
-        d, program = desktop.Desktop(), usual()
+        d, program = desktop.Desktop(), program or usual()
         if not program:
             return None
         was = d.active()

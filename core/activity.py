@@ -28,7 +28,7 @@ READS = {"read_file", "list_folder", "search_files", "find_files", "query_databa
 WEB = {"web_search", "web_fetch"}
 ACTS = ("send", "install", "packages", "admin", "registry", "power", "self", "stop", "discard", "live")
 TAGS = {"send": "sent", "install": "installed", "packages": "installed", "admin": "system", "registry": "system", "power": "system", "self": "system", "stop": "system", "download": "internet", "live": "programs", "browser": "internet"}
-LOOKS = ("windows", "look", "see", "wait", "focus", "read", "back", "here", "close", "scroll", "")      # steps in a program or on a page that change nothing
+LOOKS = ("windows", "look", "see", "wait", "focus", "read", "back", "here", "close", "scroll", "behind", "parts", "name", "teach", "")      # steps in a program or on a page that change nothing
 
 
 def _db(base) -> sqlite3.Connection:

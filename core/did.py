@@ -3,7 +3,7 @@ browse.py notes what it did while it does it; for the rest the call itself says 
 from __future__ import annotations
 
 PLAIN = {"read": "read the page", "look": "looked at the page", "back": "went back one page", "close": "closed the tab", "details": "filled in your details", "password": "filled in a saved password", "new_password": "made and filled in a new password",
-         "windows": "looked at which windows are open", "see": "looked at the window", "wait": "waited", "focus": "brought the window to the front", "scroll": "scrolled", "here": "read the page you had in front of you"}
+         "windows": "looked at which windows are open", "see": "looked at the window", "wait": "waited", "focus": "brought the window to the front", "scroll": "scrolled", "behind": "looked at the data behind the page", "parts": "looked at what the page is made of", "name": "noted what something on the page is", "teach": "let you show it what is what on the page", "here": "read the page you had in front of you"}
 MOUSE = {"click": "clicked", "double": "double-clicked", "right": "right-clicked", "drag": "dragged"}
 
 

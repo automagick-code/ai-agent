@@ -1,10 +1,21 @@
 {
- "version": "0.45.1",
+ "version": "0.46.0",
  "news": [
-  "Thinking and steps open by themselves again while they run, and shut when they are done. Yours to change: General, Appearance, \"Open by itself while it works\".",
-  "Clicking a step works while the answer is still coming in: the page stands still while the mouse button is down."
+  "Your model really sees web pages now: it gets the screenshot itself, with a number on every button, and can press what it sees, also things without a name. All your permissions count there too.",
+  "Learning mode: point at a thread, a price or a button on a website and say what it is. It finds all that are like it, on other pages there too. Say \"let me show you this website\" in a chat, or: Computer use, Browser, your list of websites, \"Show it what is what\".",
+  "It can look behind a page, at the data a website loads in the background. Keys and passwords are left out.",
+  "Pages that fill in late are waited for, frames inside a page are read, and a page that came back nearly empty is noticed, so that it goes on with the next way.",
+  "\"In front\" brings your browser to the front of the screen when the model opens its first page, not only the tab.",
+  "Mended: pressing a button without a name ended with an error."
  ],
  "past": [
+  {
+   "version": "0.45.1",
+   "news": [
+    "Thinking and steps open by themselves again while they run, and shut when they are done. Yours to change: General, Appearance, \"Open by itself while it works\".",
+    "Clicking a step works while the answer is still coming in: the page stands still while the mouse button is down."
+   ]
+  },
   {
    "version": "0.45.0",
    "news": [
@@ -333,15 +344,6 @@
    "version": "0.23.0",
    "news": [
     "Activity (Jobs): everything the agent did on this PC, job by job, written down by the app itself. What is worth a look is red, there, in the chat and beside it, with \"Put back\", \"This is fine\" and a list of the files it left behind."
-   ]
-  },
-  {
-   "version": "0.22.0",
-   "news": [
-    "\"Find settings on the model's page\" also looks at the model yours is built on, and takes its settings along. What your model's own page says counts first.",
-    "Versions of llama.cpp: the newest two of each kind stay, older ones go. \"Remove old ones\" clears what is there now, after showing you the list.",
-    "Speed test: a saved setting that a llama.cpp does not know is named, with its model, and can be mended right there.",
-    "\"Test models while I am away\" and the tests of the workshop take turns."
    ]
   }
  ]

@@ -4,6 +4,7 @@ import { manner, said } from "./manner.js";
 import { waysButton } from "./ways.js";
 import { siteLists } from "./site_lists.js";
 import { gray, steps } from "./browser_setup.js";
+import { partsOf } from "./site_parts.js";
 import { load as loadAll, head, st as set, settingRow, info } from "./opts.js";
 import { week, visited, visits, forgetVisits } from "./diary_sites.js";
 
@@ -93,7 +94,7 @@ function site(r, usual, send, kind) {
     return answer(x, own[id], up ? `As for its kind (${called(x, up)})` : `As for all websites (${called(x, x.value)})`, choices, r.name, (v) => put({ [id]: v })); };
   const field = (id, label, help, more) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, label), help.length > 64 ? info(help) : h("div", { class: "muted small" }, help)), h("input", { value: own[id] ?? "", "aria-label": `${label}, ${r.name}`, autocomplete: "off", onchange: (e) => put({ [id]: e.target.value }), ...more }));
   const note = h("textarea", { rows: 3, "aria-label": `Your own words for ${r.name}`, placeholder: "For example: always choose standard shipping, never the newsletter. Search in the section Tools first.", style: "width:100%", onchange: (e) => put({ note: e.target.value }) }); note.value = own.note || "";
-  return [...kinds.flatMap((x) => [one(x), ...(x.id === "browser.pay" && own.pay === "limit" ? [
+  return [...partsOf(r, send), ...kinds.flatMap((x) => [one(x), ...(x.id === "browser.pay" && own.pay === "limit" ? [
     field("most", "At most", "In the money the page shows. The app reads the price on the page itself, not the model. Can it not read one, or is it more: you are asked.", { type: "number", min: 0, step: "any", placeholder: "25" }),
     field("words", "Only for", "Words of the thing; one of them has to stand on the page. Empty = anything.", { placeholder: "coffee filters, Hario V60" }),
     field("left", "How often", "1 = one time only. Empty = no limit.", { type: "number", min: 0, placeholder: "1" }), field("until", "Until", "The last day it counts. Empty = no end.", { type: "date" })] : []), ...(x.id === "browser.forget" && ["new", "all"].includes(own.forget || kind?.own.forget || x.value) ? [field("wait", "How long after that", "Seconds. Empty = as for all websites.", { type: "number", min: 0, placeholder: String(usual.find((y) => y.id === "browser.forget_wait")?.value ?? 30) })] : [])]),

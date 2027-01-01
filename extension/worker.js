@@ -4,6 +4,10 @@ importScripts("lock.js");                                                  // po
 importScripts("forget.js");                                                // cleaning up after a website
 importScripts("mine.js");                                                  // cookies of websites he closes himself
 
+importScripts("behind.js");                                                // the data a page loads
+importScripts("lesson.js");                                                // learning mode: he shows what is what
+importScripts("sight.js");                                                 // a picture with numbers, and frames
+
 const tabs = new Map();                                                    // tab -> { hosts, held, said, declined, yes }
 // Which tabs are the app's own is kept where it outlives this script: the browser puts it to sleep, and an update loads it anew. Then nobody knew them any more and they stayed open (12-29).
 const ours = { get: async () => (await chrome.storage.local.get("ours")).ours || {}, put: (all) => chrome.storage.local.set({ ours: all }) };
@@ -130,13 +134,17 @@ async function state(tab) {
   return out;
 }
 
-async function settle(tab, most = 12000) {
-  const end = Date.now() + most; let before = null;
+/** patient: so long it goes on waiting while the page still shows that it is loading, or shows hardly anything (12-31: pages that come in late were read too early). */
+async function settle(tab, most = 12000, patient = 1500) {
+  const begun = Date.now(), end = begun + most; let before = null;
   await wait(300);
   while (Date.now() < end) {
     let now = null;
     if ((await chrome.tabs.get(tab)).status === "complete") { try { now = JSON.stringify(await run(tab, "size")); } catch { if (known(tab).held) return; } }
-    if (now && now === before) return;
+    if (now && now === before) {
+      const late = Date.now() - begun < patient ? await run(tab, "late").catch(() => "") : "";
+      if (!late || late === "thin" && Date.now() - begun > 3000) return;
+    }
     before = now;
     await wait(400);
   }
@@ -167,7 +175,8 @@ async function ownWindow(priv = false) {
 }
 
 const DO = {
-  async open({ tab, url, hosts, place, priv }) {                                 // place: tab (behind), window (one of its own, not in front), front
+  async open({ tab, url, hosts, place, priv }) {
+    const first = place === "front" && (!tab || !tabs.has(tab));                                 // place: tab (behind), window (one of its own, not in front), front
     if (priv) { if (!(await chrome.extension.isAllowedIncognitoAccess())) throw new Error("noprivate"); place = "window"; }      // a private window: its cookies are gone when its last tab closes
     if (!tab || !tabs.has(tab)) {
       const windows = await chrome.windows.getAll({ windowTypes: ["normal"] });
@@ -185,7 +194,8 @@ const DO = {
     await fence(tab, hosts);
     if (forgets) { await look(known(tab)).catch(() => {}); known(tab).looked = true; }
     await chrome.tabs.update(tab, { url });
-    await settle(tab);
+    if (first) { const t = await chrome.tabs.get(tab); await chrome.windows.update(t.windowId, { focused: true, ...((await chrome.windows.get(t.windowId)).state === "minimized" ? { state: "normal" } : {}) }).catch(() => {}); }      // the window too, not only the tab in it (12-31)
+    await settle(tab, 14000, 7000);
     if (tabs.has(tab)) tabs.get(tab).looked = false;
     return state(tab);
   },
@@ -212,6 +222,15 @@ const DO = {
     const t = await chrome.tabs.get(tab);
     return t.active ? (await chrome.tabs.captureVisibleTab(t.windowId, { format: "jpeg", quality: 80 })).split(",")[1] : "";
   },
+  async sight({ tab }) {                                                    // the same with numbers on it (sight.js)
+    const jpeg = await DO.shot({ tab });
+    return jpeg ? numbered(tab, jpeg) : null;
+  },
+  async parts({ tab, op, arg }) { known(tab); await chrome.scripting.executeScript({ target: { tabId: tab }, files: ["fields.js", "page.js", "parts.js"] }); return run(tab, op, [arg]); },
+  async lesson(args) { return lesson(args); },
+  async frames({ tab, pick }) { return frames(tab, pick); },
+  async behind({ tab }) { return overhear(tab); },
+  async scroll({ tab, amount }) { await run(tab, "scroll", [amount]); await settle(tab, 5000, 2500); return run(tab, "where"); },
   async state({ tab }) { return state(tab); },
   async run({ tab, op, args }) { return run(tab, op, args); },
   async click({ tab, number, key, asked, hand }) {                          // hand: like a hand does it: the way there, another spot than the middle, how long the button is held (core/manner.py)

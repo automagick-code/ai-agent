@@ -165,7 +165,7 @@ def say(base, kind: str, r: dict, program: str = "", url: str = "") -> str:
             return f"the user's own job flow \"{r['flow']}\": read the file {path} and follow it." if path else ""
         return f"in the user's own words: {r['text']}"
     at = f" of {program}" if program else ""
-    return {("read", "tools"): f"tool web_fetch{' with ' + url if url else ''}.", ("read", "browser"): f"tool browser, op open with {url or 'the address'}; that is his real browser. Does the text there not help: op look shows it as he sees it.",
+    return {("read", "tools"): f"tool web_fetch{' with ' + url if url else ''}.", ("read", "browser"): f"tool browser, op open with {url or 'the address'}; that is his real browser. Does the text there not help: op look shows it as he sees it, op behind the data the page loads.",
             ("search", "tools"): "tool web_search.", ("search", "browser"): "tool browser, op open with https://search.brave.com/search?q=YOUR+WORDS", ("press", "browser"): "tool browser, op click and fill.",
             ("program", "command"): f"tool run_command: a command or a small script{', when ' + program + ' has one (its help or its documentation says so)' if program else ''}.",
             ("program", "window"): f"tool computer in the window{at}: op look, then click and type on its buttons and boxes by their number.", 

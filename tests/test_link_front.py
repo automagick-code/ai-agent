@@ -1,5 +1,6 @@
 """His click on a link brings the browser to the front (core/link_front.py), and what fills the memory (core/ram_use.py)."""
 import unittest
+from unittest import mock
 
 from core import link_front, ram_use
 
@@ -26,6 +27,17 @@ class Front(unittest.TestCase):
             if n[0] == 3:
                 change(d)
         return link_front.after(d, program, before, 1, sleep=sleep), d
+
+    def test_its_page_in_front_when_he_wants_it(self):
+        from core import bridge, his_tab
+        for place, want in (("front", 1), ("tab", 0), ("window", 0)):
+            tab, asked = his_tab.Tab(lambda: []), []
+            tab.place = place
+            with mock.patch.object(link_front, "soon", asked.append), mock.patch.object(bridge, "call", lambda *a, **k: {"tab": 5, "url": "https://a.test/"}), mock.patch.object(bridge, "status", lambda: {"browser": "Brave"}):
+                tab.go("https://a.test/")
+                tab.go("https://a.test/2")                # only its first page takes the front
+            self.assertEqual(asked, ["Brave"] * want)
+        self.assertEqual([link_front.named(x) for x in ("Brave", "Google Chrome", "Microsoft Edge", "")], ["brave.exe", "chrome.exe", "msedge.exe", ""])
 
     def test_the_window_with_the_new_page_comes(self):
         ok, d = self.go(lambda d: d.w.update({3: ("Ebay", "brave.exe")}))
