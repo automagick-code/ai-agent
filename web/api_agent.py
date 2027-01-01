@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, asker, browse, cards, chat, chat_folder, chat_name, checks, contacts, context_budget, diary_model, flows, grants, guard, hands, his_facts, home, keep_way, lastsent, learn_program, lessons, may_say, mcp, notes, once, outside_help, outside_plan, permissions, picture_send, pictures, plan_text, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, sight_switch, shell, stack, stack_chat, steer, switcher, tab_keeper, tool_words,
+from core import (agent_loop, agent_tools, appdb, approvals, asked, asker, browse, cards, chat, chat_folder, chat_name, checks, contacts, context_budget, diary_model, downloads, flows, grants, guard, hands, his_facts, home, keep_way, lastsent, learn_program, lessons, may_say, mcp, notes, once, outside_help, outside_plan, permissions, picture_send, pictures, plan_text, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, sight_switch, shell, stack, stack_chat, steer, switcher, tab_keeper, tool_words,
                   thinking, timers, today, toolkit, transcript, turns, undo, usage)
 from core.code import tool as code_tool
 from core.policy import NotRun
@@ -155,6 +155,8 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
                 thought.feed(ev)
                 said = "" if ev.get("type") == "tool" else said + ev.get("text", "") if ev.get("type") == "content" else said
                 yield ev
+                if ev.get("type") == "tool" and (got := downloads.told(chat_id)):
+                    yield got
                 if ev.get("type") == "tool" and ev.get("name") in agent_loop.CHANGES | {"run_command", "tool", "undo"} and changes.event():
                     yield changes.event()
             if fit.planner and (more := fit.planner.offer(fit.s)):

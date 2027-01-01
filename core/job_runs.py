@@ -34,7 +34,7 @@ def begin(run: str) -> None:
 def event(run: str, ev: dict) -> None:
     """Words that grow are put together for a second, so that it stays a short list."""
     kind = ev.get("type")
-    if kind not in ("content", "reasoning", "tool", "checked", "cut", "error", "changed"):
+    if kind not in ("content", "reasoning", "tool", "checked", "cut", "error", "changed", "got"):
         return
     with _lock:
         r = _live.get(run)
@@ -53,7 +53,7 @@ def event(run: str, ev: dict) -> None:
         if kind == "changed":
             r["changed"] += [str(f) for f in ev.get("files") or []]
             return
-        keep = {k: v for k, v in ev.items() if k in ("type", "name", "detail", "ok", "result", "say", "message", "state", "before", "after", "seconds", "notes")}
+        keep = {k: v for k, v in ev.items() if k in ("type", "name", "detail", "ok", "result", "say", "message", "state", "before", "after", "seconds", "notes", "files")}
         for k in ("result", "notes", "detail"):
             if isinstance(keep.get(k), str) and len(keep[k]) > TEXT:
                 keep[k] = keep[k][:TEXT] + "\n(shortened here)"

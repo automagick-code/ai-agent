@@ -28,14 +28,14 @@ Symphony notices by itself when the extension is there. The browser warns that i
 ## What it may do on a website
 First counts what you set for that website, then its kind, then "All websites".
 - **All websites:** what it may do by itself: buy, send or post, create an account, delete or cancel, and so on. A yes for ebay.com also counts for signin.ebay.com.
-- **Sign in:** on at first. It counts only where a login is there already: one your browser filled in, or a password kept in Symphony. Each website can have its own answer.
+- **Sign in:** off at first, so you are asked. It is about websites where a login is there already: one your browser filled in, or a password kept in Symphony. "Always" in the question, or the website's own row, lets it in without asking there.
 - **Kinds of websites:** where you have a login, the biggest ones, less known ones. They count once the lists of websites are fetched, further down on the page.
 - **Your list of websites:** each one you set or the model went to. "Never" keeps it away from there.
 
 **Parts of a website** stand below it, such as search.ebay.com below ebay.com. A part follows its website in everything until you set something for it. One comes by itself only when the usual way failed there and another way worked.
 
 ## Downloads
-When the model presses a link and a file comes, the file is held first. Nothing lies on your PC yet. **Download files** is off at first, so you are asked, and you see what it is, how big, where it comes from, on which page, and what the model wants with it.
+When the model presses a link and a file comes, it has to say why it needs it. Then it gets the file, and a card in the chat tells you what it is, how big, where it is from and why. Are you elsewhere, a Windows message says the same. With **Download files** switched off it asks you before it gets one.
 
 - It goes into the folder "Downloads" of the project. Symphony looks at it: who signed it, and what Windows Defender says.
 - The model may read a list or a text from there. To run a program from there it asks you, and the question shows the whole story of the file. That switch is under Permissions, "Run downloaded files".

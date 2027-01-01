@@ -1,15 +1,22 @@
 {
- "version": "0.60.0",
+ "version": "0.60.1",
  "news": [
-  "What you asked for stands in the chat itself. A file comes only when you want one or it is very long; if the answer is only \"I made a file\", the file is shown in the chat.",
-  "Files and websites in the chat are links, also in the tool steps.",
-  "Downloads: a file is held until your yes, and the question says what it is, where it is from and why.",
-  "New list of downloads under Computer use, Browser, with the whole story of each file.",
-  "Programs from the internet only run after your yes. New switch: Permissions, \"Run downloaded files\".",
-  "Signing in where a login is there already no longer asks. Each website can have its own answer.",
-  "The browser extension needs one more right: if downloads are not held, press its round arrow in your browser once."
+  "Signing in asks you again, unless you switch it on or press Always for a website.",
+  "Downloads come without a question now. A card in the chat and a Windows message tell you what it got, from where and why. Running such a file still needs your yes."
  ],
  "past": [
+  {
+   "version": "0.60.0",
+   "news": [
+    "What you asked for stands in the chat itself. A file comes only when you want one or it is very long; if the answer is only \"I made a file\", the file is shown in the chat.",
+    "Files and websites in the chat are links, also in the tool steps.",
+    "Downloads: a file is held until your yes, and the question says what it is, where it is from and why.",
+    "New list of downloads under Computer use, Browser, with the whole story of each file.",
+    "Programs from the internet only run after your yes. New switch: Permissions, \"Run downloaded files\".",
+    "Signing in where a login is there already no longer asks. Each website can have its own answer.",
+    "The browser extension needs one more right: if downloads are not held, press its round arrow in your browser once."
+   ]
+  },
   {
    "version": "0.59.0",
    "news": [
@@ -389,12 +396,6 @@
    "version": "0.31.3",
    "news": [
     "Mended: a command that your model wrote into the wrong place was run as a program that does not exist; and a small clash between the two copies of Symphony. \"Test models while I am away\" leaves out models that can not talk (bge-small)."
-   ]
-  },
-  {
-   "version": "0.31.2",
-   "news": [
-    "\"You decide\" counts for the whole job: your model no longer asks again at every step where you could choose."
    ]
   }
  ]

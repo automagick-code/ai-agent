@@ -48,7 +48,7 @@ def main() -> int:
         base = Path(tmp) / "ai-base"
         shutil.copytree(Path(__file__).resolve().parents[1] / "extension", base / "extension")
         app = App(base, launcher=lambda: (FAKE_PREFIX, None))
-        app.settings.update(agent={"browser.on": True})
+        app.settings.update(agent={"browser.on": True, "browser.download": "ask"})
         browse_gate.PLAIN = True
         srv = make_server(app)
         threading.Thread(target=srv.serve_forever, daemon=True).start()

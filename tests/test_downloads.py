@@ -114,7 +114,10 @@ class Browser(Folder):
         return tab
 
     def test_the_question_says_what_it_is(self):
+        """Only when he switched it off: as it comes it gets the file and tells him."""
         self.tab()
+        self.assertIsNone(browse_gate._gate(self.access, {"op": "download", "text": "It is the maker's own tool for the card."}))
+        self.set(browser__download="ask")
         with self.assertRaisesRegex(ValueError, "why you need"):
             browse_gate._gate(self.access, {"op": "download"})
         q = browse_gate._gate(self.access, {"op": "download", "text": "It is the maker's own tool for the card."})
@@ -132,7 +135,6 @@ class Browser(Folder):
 
     def test_it_goes_into_the_project_with_its_story(self):
         tab, brought = self.tab(), self.put("../own/Symphony/tool.zip", "zip")
-        self.set(browser__download="yes")
         self.assertIsNone(browse_gate._gate(self.access, {"op": "download", "text": "It is the maker's own tool."}))
         with mock.patch.object(browse.bridge, "call", lambda *a, **k: {"state": "complete", "path": str(brought), "size": 3}), mock.patch.object(browse, "_noted"):
             said = browse._download(self.access, tab, {"op": "download", "text": "It is the maker's own tool."})
@@ -141,11 +143,18 @@ class Browser(Folder):
         self.assertIn(str(here), said)
         self.assertIn("needs the user's yes", said)
         self.assertEqual(downloads.rows(self.base)[0]["why"], "It is the maker's own tool.")
+        got = downloads.told("c1")
+        self.assertEqual((got["files"][0]["name"], got["files"][0]["safe"], got["files"][0]["why"]), ("tool.zip", False, "It is the maker's own tool."))
+        self.assertIn("can not run it", downloads.in_words(got)[1])
+        self.assertIsNone(downloads.told("c1"))
+        self.assertEqual(policy.command(self.access, f'tar -xf "{here}"', self.work).answer, "ask")
         self.assertEqual(downloads.into(self.work, "tool.zip").name, "tool (2).zip")
         self.assertEqual(downloads.into(self.work, "..\\..\\evil.exe").parent, self.work / "Downloads")
 
     def test_signing_in(self):
-        self.assertTrue(site_own.signs(self.access, "mail.org"))      # a login is there already: that is enough
+        self.assertFalse(site_own.signs(self.access, "mail.org"))     # as it comes he is asked (his word 01-01 15:39)
+        self.set(browser__login="yes")
+        self.assertTrue(site_own.signs(self.access, "mail.org"))
         site_own.change(self.base, "mail.org", {"login": "ask"})
         self.assertEqual((site_own.signs(self.access, "www.mail.org"), site_own.signs(self.access, "other.org")), (False, True))
         grants.keep(self.base, [("login", "mail.org", "")])

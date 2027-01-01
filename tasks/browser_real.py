@@ -129,7 +129,7 @@ def main() -> int:
             _c, f = do("fill", number=int(re.search(r"\[(\d+) password box", s)[1]), text="x")
             check("nothing is typed into a password box", "password box" in f, f)
             card, s = press(s, "Log in")
-            check("signing in where a login is there", not card and "You are in" in s, card + s)
+            check("signing in asks", "sign in on good.test" in card and "You are in" in s, card + s)
             card, s = press(do("open", url="http://good.test/login")[1], "Log in")
             check("the second time it does not", not card and "You are in" in s, card + s)
             _c, s = do("open", url="http://127.0.0.1:8765/")

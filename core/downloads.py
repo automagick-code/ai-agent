@@ -21,6 +21,7 @@ SAFE = {".csv", ".tsv", ".txt", ".md", ".json", ".jsonl", ".xml", ".yaml", ".yml
 SIGNED = {".exe", ".msi", ".dll", ".ps1", ".msix", ".sys", ".cab"}
 MOST, WHOLE = 1000, 3_000_000_000
 _lock = threading.RLock()
+_new: dict[str, list] = {}                            # chat -> what was not told yet
 
 
 def _store(base) -> JsonStore:
@@ -151,7 +152,23 @@ def note(base, path, *, url: str = "", page: str = "", why: str = "", how: str =
             row["id"] = max((int(r.get("id") or 0) for r in d.get("rows") or []), default=0) + 1
             return {"rows": [*old, row][-MOST:]}
         _store(base).change(put)
+        if chat:
+            _new.setdefault(chat, []).append(row)
     return row
+
+
+def told(chat: str) -> dict | None:
+    """What came since the last look, for the card in the chat and the message on the screen (his word 01-01 15:39: get it, then tell me what it is and why)."""
+    with _lock:
+        rows = _new.pop(chat, [])
+    return {"type": "got", "files": [{"name": r["name"], "path": r["path"], "size": "a whole folder" if r["folder"] else size(r["size"]), "site": r.get("site") or "", "url": r.get("url") or "", "why": r.get("why") or "", "safe": not r["folder"] and safe(r["path"]),
+                                       "signed": r.get("signed") or "", "defender": r.get("defender") or ""} for r in rows]} if rows else None
+
+
+def in_words(got: dict) -> tuple[str, str]:
+    """(title, text) of the message on the screen."""
+    f, n = got["files"][0], len(got["files"])
+    return f"Downloaded: {f['name'][:50]}" + (f" and {n - 1} more" if n > 1 else ""), (f"Why: {f['why']} " if f["why"] else "") + (f"From: {f['site'] or f['url'][:80]}. " if f["site"] or f["url"] else "") + ("" if all(x["safe"] for x in got["files"]) else "It can not run it without your yes.")
 
 
 def ran(base, ids: list[int], command: str) -> None:

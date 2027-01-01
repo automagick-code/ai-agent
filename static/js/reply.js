@@ -9,7 +9,7 @@ import * as choices from "./choices.js";
 import * as pictures from "./pictures.js";
 import { offerRow } from "./pytest_offer.js";
 import { wayRow } from "./way_offer.js";
-import { linked } from "./file_links.js";
+import { file, linked } from "./file_links.js";
 import { atFirst, live } from "./live_open.js";
 import { render } from "./md.js";
 
@@ -39,6 +39,7 @@ export function take(m, ev) {
     m.parts.push(p);
     return p;
   }
+  if (ev.type === "got") { const p = { kind: "got", files: ev.files, time: Date.now() }; m.parts.push(p); return p; }      // a download: what, from where, why
   if (ev.type === "cut") {
     let p = [...m.parts].reverse().find((x) => x.kind === "cut" && !x.done);
     if (!p) m.parts.push(p = { kind: "cut", time: Date.now() });
@@ -68,6 +69,7 @@ function view(p, running = false) {
     const el = h("details", { class: "think", open: !running && atFirst("think") }, h("summary", {}, "Thinking", clock(p.time)), h("div", { class: "think-text" }, text)), now = running ? live(el, "think") : null;
     return { el, update: () => { add(text, p.text); now?.grown(); }, close: () => now?.shut() };
   }
+  if (p.kind === "got") return { el: gotCard(p), update: () => {} };
   if (p.kind === "cut") {
     const line = h("summary", {}, cutText(p), clock(p.time)), notes = h("div", { class: "think-text" });
     const el = h("details", { class: "cut-note" + (p.done ? "" : " busy") }, line, notes);
@@ -83,6 +85,13 @@ function view(p, running = false) {
     h("summary", {}, `${p.ok ? "🔧" : "⚠"} `, ...linked(p.say ? p.say.replace(/^./, (c) => c.toUpperCase()) : `${called(p.name)}${p.detail ? `: ${p.detail}` : ""}`), p.ok ? "" : " (did not work)", page(p), clock(p.time), p.look ? h("button", { type: "button", class: "look-mark", title: "What it did, put back, or: this is fine", onclick: (e) => { e.preventDefault(); dispatchEvent(new CustomEvent("agent-open", { detail: p.look })); } }, p.why) : ""), ...answer(p));
   const now = running ? live(el, "tool") : null;
   return { el: p.offer ? h("div", {}, el, offerRow(p.offer)) : el, update: () => {}, close: () => now?.shut() };
+}
+
+/** What it downloaded, as a card that stays in the chat (his word 01-01 15:39). */
+function gotCard(p) {
+  return h("div", { class: "got-card" }, h("b", {}, "Downloaded"), p.files.slice(0, 6).map((f) => h("div", { class: "small" }, file(f.path, f.name), h("span", { class: "muted" }, ` ${f.size}${f.site || f.url ? `, from ${f.site || f.url}` : ""}`),
+    f.why ? h("div", {}, `Why: ${f.why}`) : "", f.signed || f.defender ? h("div", { class: "muted" }, [f.signed, f.defender].filter(Boolean).join(". ")) : "", f.safe ? "" : h("div", { class: "muted" }, "It can not run this without your yes."))),
+    p.files.length > 6 ? h("div", { class: "muted small" }, `and ${p.files.length - 6} more: Computer use, Browser, "Downloads"`) : "");
 }
 
 /** The web page a step was on, when its line does not say it already: a click opens it. */

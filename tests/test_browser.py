@@ -308,8 +308,8 @@ class Permission(Folder):
         self.assertIn("sign in", go()["summary"])
 
     def test_signing_in_where_a_login_is_there(self):
-        """As it comes: no question. One website can have another answer."""
-        access = self.access(**{"browser.on": True})
+        """Switched on: no question. One website can have another answer."""
+        access = self.access(**{"browser.on": True, "browser.login": "yes"})
         self.tab(dict(button("Log in", secrets=1, submits=True, method="post"), key="k", fields=[], login=True))
         go = lambda: agent_tools.gate(access, "browser", {"op": "click", "number": 1})      # noqa: E731
         self.assertIsNone(go())

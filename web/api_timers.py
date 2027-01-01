@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from core import activity, appdb, approvals, ask_model, chatstore, flows, guard, job_form, job_results, job_runs, may_say, permissions, planner, projects, reach, timers, watches
+from core import activity, appdb, approvals, ask_model, chatstore, downloads, flows, guard, job_form, job_results, job_runs, may_say, permissions, planner, projects, reach, timers, watches
 
 
 def _row(e: dict, last: dict) -> dict:
@@ -147,6 +147,8 @@ def _work(app):
                 job_runs.event(chat, ev)
                 if most and time.monotonic() - began > most:
                     raise ValueError(f"It was stopped after {most // 60} minutes. That is the longest time of a run; you can change it at the job.")
+                if ev.get("type") == "got":
+                    timers.toast(*downloads.in_words(ev))
                 if ev.get("type") == "approve":           # nobody is there: no yes, no deed
                     held.append(str(ev.get("summary") or ev.get("title") or "something")[:200])
                     approvals.answer(str(ev.get("id")), False, alone=True)

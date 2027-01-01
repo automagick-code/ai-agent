@@ -513,6 +513,7 @@ async function send(chat = null, given = "") {
       if (ev.type === "ping") continue;
       if (ev.type === "status") { does(r, ev.text); continue; }
       if (ev.type === "usage") { if (active() === c) showUsage(ev); if (ev.tps) reply.tps = ev.tps; continue; }
+      if (ev.type === "got") notice(`Downloaded: ${ev.files[0].name}`, `${ev.files[0].why ? `Why: ${ev.files[0].why} ` : ""}${ev.files[0].site ? `From: ${ev.files[0].site}` : ""}`);
       if (ev.type === "approve") reply.ask = ev;
       else if (ev.type === "changed") reply.changed = ev;
       else if (ev.type === "way") reply.way = { site: ev.site, key: ev.key, kept: ev.kept };

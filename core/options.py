@@ -93,8 +93,8 @@ GROUPS = [
         *(_c("browser." + id_, label, help_, usual, ("ask", "Ask"), ("words", "Smart"), ("yes", "Allow"), ("never", "Never")) for id_, label, help_, usual in (
             ("pay", "Buy", "Paying, buying, ordering. Ask: a box each time. Smart: no box when you clearly said so in the chat (needs Smart permissions on the page Permissions). Allow: it just does it.", "ask"),
             ("post", "Send or post", "Something of yours leaves for other people: a message, a comment, a form, a file. Searching, filtering and sorting do not count. The app goes by the words on the button, and by what was typed before.", "words"),
-            ("login", "Sign in", "On websites where a login is there already: one your browser filled in, or a password kept in this app. Where there is none, nothing happens. Off: it asks you first. Each website can have its own answer.", "yes"),
-            ("download", "Download files", "A file a website wants to give it. Off: it asks you, and says what it is, where it comes from and why it wants it. It goes into the folder Downloads of the project, and running it is another switch: Security, Permissions, \"Run downloaded files\".", "ask"),
+            ("login", "Sign in", "On websites where a login is there already: one your browser filled in, or a password kept in this app. Off: it asks you first, each time on a website you did not allow for good. Each website can have its own answer.", "ask"),
+            ("download", "Download files", "On: it gets the file, puts it into the folder Downloads of the project, and tells you what it is, where it is from and why it got it. It can not run it: that is another switch, Security, Permissions, \"Run downloaded files\". Off: it asks you before it gets one.", "yes"),
             ("account", "Create account", "Sign up, Register, Join. The app makes up the password and keeps it (page Passwords).", "words"),
             ("close", "Close account", "Deleting, closing or deactivating an account.", "ask"),
             ("terms", "Accept terms", "\"I agree\", also when it stands beside the button. Cookie banners have a row of their own.", "words"),
