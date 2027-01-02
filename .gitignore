@@ -56,3 +56,6 @@ versions/
 
 # output of the tests
 .suite/
+
+# notes of Claude and of him about the work: only on this PC, never public
+/claude-notes/
