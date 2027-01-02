@@ -18,4 +18,4 @@ Do you want to look first? Say it in the message: "show me the plan first", "wai
 - When you delete a chat that began a project, you are asked: keep the project, or delete it too.
 
 ## Roadmap
-Say "put that on the roadmap" in a chat. Big things for later stand here, for each project.
+Say "put that on the roadmap" in a chat. Big things for later stand in their project: Jobs, Projects, open it, "Roadmap".

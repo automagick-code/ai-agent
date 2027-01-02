@@ -8,7 +8,7 @@ files: static/js/tools_timers.js, static/js/jobs_list.js, static/js/job_run.js, 
 Work that Symphony does later, or again and again, without you. The PC has to be on and Symphony has to run.
 
 ## Make one
-The easy way is the chat: "every day at 8 look for used RTX cards under 400 dollars and tell me what is good". Your model makes the job and it stands on this page.
+The easy way is the chat: "every day at 8 look for used RTX cards under 400 dollars and tell me what is good". Your model makes the job. Does it belong to a project, it stands in that project (Jobs, Projects, open it, "Timed jobs"), else on this page.
 
 Or fill in "New job" yourself. First choose what happens:
 
@@ -26,7 +26,7 @@ In the chat that made the job. Each run is one card: what it found, the files it
 
 A job that comes back by its timer, or follows a job flow, stays with the pages it knows. It only looks for more pages when its text says "do research".
 
-To change that, open the job and go to **"Where you see its results"**: another chat, a chat of its own, or no chat. All results of all jobs also stand under Jobs, Results.
+To change that, open the job and go to **"Results go to"**: another chat, a chat of its own, or no chat. All results of all jobs also stand under Jobs, Results.
 
 Every run begins with an empty memory. What an earlier run talked about does not get in its way.
 
@@ -58,6 +58,6 @@ For a job that looks at shops, auctions or deal boards, the app remembers what i
 - **A run that breaks off** still shows what the app saw until then. The next run gets those offers once more, so nothing is lost.
 - **Every other page** is compared with the last run too. Nothing changed: the model is told so and does not read it again. Something changed: it gets only the new and the missing lines. The app still loads the page each time, or it could not know.
 - **A page that does not load:** the model gets the saved copy with its date, and is told that prices in it do not count.
-- **A page that asks whether a human is there** is left out and named in the result.
+- **A page that has a robot check** is left out and named in the result.
 
-Open the job on the page Timed jobs: **Page memory** switches it on or off. Below it stand the pages it knows; the x takes one away. When you change what the job looks for, it learns its pages anew.
+Open the job: **Page memory** switches it on or off. Below it stand the pages it knows; the x takes one away. When you change what the job looks for, it learns its pages anew.

@@ -10,7 +10,7 @@ def post(app, req):
     chat, do, item = str(b.get("chat", ""))[:40], str(b.get("do", "")), b.get("item")
     text = str(b.get("text") or "").strip()[:20000]
     appdb.open_db(app.base)
-    now = b["project"] if type(b.get("project")) is int else projects._chats(app.base).get(chat)      # from the page Planning: the project itself
+    now = b["project"] if type(b.get("project")) is int else projects._chats(app.base).get(chat)      # from the page Projects: the project itself
     now = now if projects.get(now) else None
     if do == "end":
         roadmap.chat_set(app.base, chat, on=False)
@@ -35,9 +35,10 @@ def post(app, req):
 
 
 def every(app, req):
-    """The page Planning: every project with its list."""
+    """?project=ID: the list of one project, for the page Projects. Without: of all."""
     appdb.open_db(app.base)
-    return {"projects": [{"id": p["id"], "name": p["name"], "items": roadmap.view(app.base, p["id"], "")["items"]} for p in projects.listing()]}
+    one = str((req.get("query") or {}).get("project") or "")
+    return {"projects": [{"id": p["id"], "name": p["name"], "items": roadmap.view(app.base, p["id"], "")["items"]} for p in projects.listing() if one in ("", str(p["id"]))]}
 
 
 ROUTES = {("POST", "/api/roadmap"): post, ("GET", "/api/roadmaps"): every}

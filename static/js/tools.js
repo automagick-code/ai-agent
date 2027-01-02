@@ -14,7 +14,6 @@ import { projectTab } from "./tools_lists.js";
 import { benchTab } from "./tools_bench.js";
 import { researchTab } from "./tools_research.js";
 import { timersTab, forgetTimers } from "./tools_timers.js";
-import { roadmapsTab, forgetRoadmaps } from "./roadmaps.js";
 import * as chat from "./chat.js";
 import { mcpTab, forgetMcp } from "./tools_mcp.js";
 import { browserTab, forgetBrowser } from "./tools_browser.js";
@@ -48,7 +47,7 @@ const PAGES = {
   research: () => [...[researchTab(draw, tell)].flat(), head("Settings", ""), ...groups(["web"], st.data.groups.find((g) => g.id === "web").items.map((s) => s.id).filter((id) => !RESEARCH.includes(id)), false)],
   phone: () => phoneTab(draw, tell), activity: () => [...activityTab(), ...redList(tell), ...groups(["activity"])], results: () => resultsTab(draw, tell), manage: () => manageTab(tell), tests: () => testsTab(),
   timers: () => timersTab(draw, tell), projects: () => projectTab(tell),
-  plans: () => [...roadmapsTab(draw, tell), ...groups(["plan"])], bench: () => benchTab(draw, tell), find: () => found(find),
+  plans: () => groups(["plan"]), bench: () => benchTab(draw, tell), find: () => found(find),
 };
 const MCP = "mcp servers";
 let at = "";                                             // the tool that is open on the page Tools, "" = the list
@@ -76,7 +75,7 @@ export async function onShow(_state, sub) {
   const back = sub === "tools" && Boolean(at);         // from the page of a tool, also by the menu
   if (sub === "tools") { at = ""; forgetTool(); }
   if (sub && sub !== tab) { tab = sub; st.said = ""; document.querySelector("#view-tools").scrollTop = 0; }
-  voiceTop = null; mineTop = null; saidTop = null; talkTop = null; awake = null; forgetResults(); forgetPhone(); forgetKept(); forgetManage(); forgetTests(); forgetPrograms(); forgetBox(); forgetFlowUse(); forgetSend(); forgetActs(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetRoadmaps(); forgetBrowser(); forgetVideos(); forgetActivity();
+  voiceTop = null; mineTop = null; saidTop = null; talkTop = null; awake = null; forgetResults(); forgetPhone(); forgetKept(); forgetManage(); forgetTests(); forgetPrograms(); forgetBox(); forgetFlowUse(); forgetSend(); forgetActs(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetBrowser(); forgetVideos(); forgetActivity();
   if (!st.data) st.said = "Loading\u2026";
   draw();                                             // what was there last time stands there at once
   if (back) view_().scrollTop = place.top;

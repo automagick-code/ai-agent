@@ -19,10 +19,10 @@ class Gone(unittest.TestCase):
     def test_cleaned_once(self):
         store = JsonStore(self.base / "config" / "settings.json", {"agent": {}})
         store.change(lambda _n: {"agent": {"run.seconds": 30, "models.switch": "ask", "typist.paste": "listed", "keep.free": 60, "input.type": "range", "input.pace": "slow", "input.least": 5, "input.speed": 12}})
-        manner.change(self.base, "program putty", {"type": "person"})
+        manner.change(self.base, "program putty", {"type": "natural"})
         app = NS(base=self.base, settings=store)
         self.assertEqual(options_fixed.clean(app), ["input.least", "input.pace", "run.seconds", "models.switch", "input.type", "typist.paste"])
-        self.assertEqual(store.load()["agent"], {"models.switch": "auto", "typist.paste": "off", "keep.free": 60, "input.type": "person", "input.speed": 12})
+        self.assertEqual(store.load()["agent"], {"models.switch": "auto", "typist.paste": "off", "keep.free": 60, "input.type": "natural", "input.speed": 12})
         self.assertEqual(manner.of(self.base, "putty.exe")["clip"], "on")
         self.assertEqual(options_fixed.clean(app), [])
 

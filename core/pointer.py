@@ -6,7 +6,7 @@ import math
 import random
 
 PACE = {"slow": 620, "normal": 1500, "quick": 3600}   # pixels a second in the middle of the way
-STEP = {"even": .008, "person": .011}
+STEP = {"even": .008, "natural": .011}
 SAME = {"Slider", "ScrollBar", "Thumb", "Spinner", "SplitButton", "TitleBar", "TabItem", "TreeItem", "Image", "Custom", "Pane", "Table", "DataItem", "Header", "HeaderItem"}      # another spot in these means something else: the middle
 TEXT = {"Edit", "Document"}
 
@@ -39,8 +39,8 @@ def _spot(c: dict, how: str, rnd) -> tuple[int, int]:
     return round(around(x, wide, .62)), round(around(y, high, .56))
 
 
-def path(a: tuple[int, int], b: tuple[int, int], how: str = "person", pace: str = "normal", rnd=random) -> list[tuple[int, int, float]]:
-    """[(x, y, seconds to wait after it)] from a to b; the last one is b itself. how: jump, even (straight), person (a slight bend, slower at both ends, a little trembling on a long way)."""
+def path(a: tuple[int, int], b: tuple[int, int], how: str = "natural", pace: str = "normal", rnd=random) -> list[tuple[int, int, float]]:
+    """[(x, y, seconds to wait after it)] from a to b; the last one is b itself. how: jump, even (straight), natural (a slight bend, slower at both ends, a little trembling on a long way)."""
     (ax, ay), (bx, by) = a, b
     far = math.hypot(bx - ax, by - ay)
     if how == "jump" or far < 2:

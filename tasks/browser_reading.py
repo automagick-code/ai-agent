@@ -1,4 +1,4 @@
-"""web_fetch in a real Chromium with the real extension: his browser first, in a tab of its own that stays behind; the quick reader when that fails; a check for humans ends it (01-01 17:30). For a machine without him:
+"""web_fetch in a real Chromium with the real extension: his browser first, in a tab of its own that stays behind; the quick reader when that fails; a robot check ends it (01-01 17:30). For a machine without him:
     python -m tasks.browser_reading CHROMIUM"""
 from __future__ import annotations
 
@@ -79,7 +79,7 @@ def main(exe: str) -> int:
             ok("his own page stands where it was", his.url == "http://his.test/mine" and his.evaluate("document.visibilityState") == "visible")
             ok("a second page", "Graphics cards" in call("http://good.test/other") and sum("good.test" in x.url for x in c.pages) == 1)
             said = call("http://good.test/wall")
-            ok(f"a check for humans ends it ({said[:60]})", "human is there" in said and not quick.called)
+            ok(f"a robot check ends it ({said[:60]})", "robot check" in said and not quick.called)
             threading.Thread(target=lambda: reading.done(access)).start()
             his.wait_for_timeout(1500)
             ok("its tab is closed at the end", not any("good.test" in x.url for x in c.pages))

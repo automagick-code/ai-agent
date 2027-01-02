@@ -133,7 +133,7 @@ class Run(unittest.TestCase):
         self.assertIn("has not judged them", got["text"])
         self.assertIn("10 new", self.start("r2"))      # and they come once more
 
-    def test_a_check_for_humans_is_named_and_left(self):
+    def test_a_robot_check_is_named_and_left(self):
         self.start("r1")
         self.fetch()
         self.end("r1", "RESULT: nothing")

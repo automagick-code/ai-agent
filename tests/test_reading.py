@@ -92,9 +92,9 @@ class Reading(unittest.TestCase):
         self.yes = {"summary": "may I"}
         self.assertIn("quick text", self.read())
 
-    def test_a_check_for_humans_ends_it(self):
+    def test_a_robot_check_ends_it(self):
         self.tab = Tab("", human=True)
-        with self.assertRaisesRegex(ValueError, "human is there"):
+        with self.assertRaisesRegex(ValueError, "robot check"):
             self.read()
         self.assertEqual(len(self.asked), 1)           # no other way is tried
         ladder.put(self.base, "shop.test", "tools", "", True)
@@ -103,14 +103,14 @@ class Reading(unittest.TestCase):
             raise ValueError("this page only shows a check for robots, not its text.")
         self.quick = robots
         self.asked.clear()
-        with self.assertRaisesRegex(ValueError, "human is there"):
+        with self.assertRaisesRegex(ValueError, "robot check"):
             self.read()
         self.assertEqual(self.asked, [("tools",)])
 
     def test_a_check_that_only_stands_in_the_title(self):
         self.tab = Tab("<p>one moment</p>")
         self.tab.read = lambda: {"text": "one moment", "title": "Just a moment..."}
-        with self.assertRaisesRegex(ValueError, "human is there"):
+        with self.assertRaisesRegex(ValueError, "robot check"):
             self.read()
         self.assertEqual(len(self.asked), 1)
 

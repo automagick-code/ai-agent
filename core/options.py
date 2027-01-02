@@ -146,9 +146,9 @@ GROUPS = [
     ("input", "Using programs with a window", [
         _c("input.way", "Input method", "What counts when you say nothing about it. Instant: buttons are pressed and boxes filled through Windows itself, the mouse only where that does not work. Mouse and keyboard: always these two, straight and quick. "
            "Natural: the mouse goes in a slight bend at a speed you can follow, and it types letter by letter; also for old programs that can not keep up. In a message you can say \"without the mouse\", \"with the mouse and keyboard\" or \"in natural mode\"; that counts for the chat.", "any",
-           ("any", "Instant"), ("hands", "Mouse and keyboard"), ("human", "Natural")),
+           ("any", "Instant"), ("hands", "Mouse and keyboard"), ("natural", "Natural")),
         _c("input.spot", "Where in a button it clicks", "Another spot each time: inside the button, more often near its middle, never at the edge. In a text box behind the text that stands there. Tabs, sliders and the like are always clicked in the middle.", "random", ("middle", "The middle"), ("random", "Another spot each time")),
-        _c("input.type", "Typing style", "Instant: a box is filled in one go. Natural: letter by letter with uneven, random pauses, longer after a sentence. Is the setting above Natural, it types that way in any case.", "quick", ("quick", "Instant"), ("person", "Natural")),
+        _c("input.type", "Typing style", "Instant: a box is filled in one go. Natural: letter by letter with uneven, random pauses, longer after a sentence. Is the setting above Natural, it types that way in any case.", "quick", ("quick", "Instant"), ("natural", "Natural")),
         _n("input.speed", "Typing speed", "For Natural, and for \"Clipboard typing\". This is the average; the pause after each letter is random around it. A quick typist reaches about 8. Lower it when a program loses letters.", 8, 1, 200, "letters a second"),
         _c("input.enter", "New line in what it types", "Many chat boxes send the message at Enter; there Shift+Enter makes the new line.", "shift", ("space", "A blank"), ("shift", "Shift+Enter"), ("enter", "Enter")),
         _n("input.quiet", "Input pause", "When you touch the mouse or the keyboard, the model stops using them and goes on this long after your last input. Holding Esc stops it for good.", 15, 2, 600, "seconds"),

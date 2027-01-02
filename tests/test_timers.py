@@ -131,5 +131,15 @@ class Timers(unittest.TestCase):
         json.dumps(got)
 
 
+class OfAProject(unittest.TestCase):
+    """His word 01-02 01:07: a timed job of a project stands only there."""
+    def test_which_project(self):
+        there = [{"id": 1, "name": "Deals", "root_path": "C:\\P\\deals"}, {"id": 2, "name": "Inner", "root_path": "C:\\P\\deals\\inner"}, {"id": 3, "name": "No folder", "root_path": None}]
+        chats = {"c7": 3, "c8": 1}
+        for e, want in (({"folder": "c:/p/deals"}, "Deals"), ({"folder": "C:\\P\\deals\\uses\\b"}, "Deals"), ({"folder": "C:\\P\\deals\\inner\\"}, "Inner"), ({"folder": "C:\\P\\deals2"}, None),
+                        ({"chat": "c7"}, "No folder"), ({"chat": "c8", "folder": "D:\\else"}, None), ({"chat": "c9"}, None), ({}, None)):
+            self.assertEqual((timers.project_of(e, there, chats) or {}).get("name"), want, e)
+
+
 if __name__ == "__main__":
     unittest.main()

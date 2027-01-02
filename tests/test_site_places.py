@@ -54,10 +54,10 @@ class Settings(Base):
         self.assertEqual((got["pay"], got.get("most")), ("never", None))      # an answer of its own: not the limit of the website
 
     def test_mouse_and_ways_too(self):
-        manner.change(self.base, manner.place("site", "ebay.com"), {"way": "human"})
-        manner.change(self.base, manner.place("site", "ebay.com/sch"), {"type": "person"})
+        manner.change(self.base, manner.place("site", "ebay.com"), {"way": "natural"})
+        manner.change(self.base, manner.place("site", "ebay.com/sch"), {"type": "natural"})
         got = manner.of(self.base, host=on("https://ebay.com/sch/a"))
-        self.assertEqual((got["way"], got["type"]), ("human", "person"))
+        self.assertEqual((got["way"], got["type"]), ("natural", "natural"))
         ladder.put(self.base, "ebay.com/sch", "tools", "", True)
         self.assertEqual(ladder.way_of(self.base, on("https://ebay.com/sch/a"))["way"], "tools")
         self.assertEqual(ladder.way_of(self.base, on("https://ebay.com/itm/a")), {})
@@ -130,7 +130,7 @@ class Page(Base):
             with self.assertRaises(ValueError):
                 self.post(below={"of": "ebay.com", "name": bad})
         self.assertIn("ebay.com/b", [p["name"] for p in self.post(below={"of": "ebay.com", "name": "https://www.ebay.com/b/Graphics/27386"})[0]["below"]])
-        self.assertEqual(self.post(way={"name": "ebay.com/deals", "way": "human"})[0]["below"][1]["way"]["his"], True)
+        self.assertEqual(self.post(way={"name": "ebay.com/deals", "way": "natural"})[0]["below"][1]["way"]["his"], True)
         self.assertNotIn("ebay.com/deals", [p["name"] for p in self.post(below={"of": "ebay.com", "name": "ebay.com/deals", "drop": True})[0]["below"]])
         site_rules.rule(self.base, "pay.ebay.com", "never")
         left = self.post(rule={"name": "ebay.com", "what": "", "drop": True})

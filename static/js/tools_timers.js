@@ -1,6 +1,6 @@
-// Tools page, tab "Timers": what the app does later, or again and again (core/timers.py reckons the times and starts it).
+// Page Jobs, "Timed jobs": what the app does later, or again and again, and belongs to no project (core/timers.py reckons the times and starts it). Those of a project stand in the project: projectTimers.
 import { api, h } from "./api.js";
-import { toggle } from "./opts.js";
+import { info, toggle } from "./opts.js";
 import { jobsList } from "./jobs_list.js";
 import { only } from "./results.js";
 import { show } from "./nav.js";
@@ -18,10 +18,29 @@ export function timersTab(redraw, tell) {
   const send = async (body) => {
     try { list = await api("/api/timers", body); tell(""); return true; } catch (e) { tell(e.message, true); return false; }
   };
-  return [h("h1", {}, "Your jobs"),
-  ...jobsList(list, send, course, (page, job) => { only(job); show("Jobs", "Results"); }, tell),
-  h("h1", {}, "New job"), addBox(redraw, send),
+  const inside = list.rows.filter((r) => r.project_id != null).length;
+  return [h("h1", {}, "Your jobs"), ...jobsList(list, send, course, results, tell, (r) => r.project_id == null),
+  inside ? h("p", { class: "muted small" }, `${inside} more ${inside === 1 ? "belongs" : "belong"} to a project. ${inside === 1 ? "It stands" : "They stand"} there: Jobs, Projects.`) : "",
+  h("h1", {}, "New job"), addBox(redraw, send, list),
   list.rows.some((r) => r.do === "day" || /Daily summary/.test(r.what)) ? "" : h("div", { class: "perm-card" }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Daily summary"), h("div", { class: "muted small" }, "Every evening at 21:00: what was done, what went wrong, what waits for you. A job flow you can change.")), h("button", { type: "button", class: "btn small", onclick: () => send({ daily: true }) }, "Add it")))];
+}
+
+const results = (page, job) => { only(job); show("Jobs", "Results"); };
+
+/** In a project: its own timed jobs, and a new one that works in its folder. */
+const unfolded = new Set();
+export function projectTimers(p, tell) {
+  const box = h("div", {});
+  let d = null, adds = false;
+  const send = async (body) => { try { d = await api("/api/timers", body); if (body.add) adds = false; draw(); return true; } catch (e) { tell(e.message, true); return false; } };
+  const draw = () => {
+    const mine = d.rows.filter((r) => r.project_id === p.id);
+    box.replaceChildren(h("details", { class: "perm-card", open: unfolded.has(p.id), ontoggle: (e) => { if (e.target !== e.currentTarget) return; if (e.target.open) unfolded.add(p.id); else unfolded.delete(p.id); } },
+      h("summary", {}, `Timed jobs (${mine.length})`, info("What is done later, or again and again, for this project.")), ...jobsList(d, send, course, results, tell, (r) => r.project_id === p.id),
+      adds ? addBox(draw, (body) => send({ add: { ...body.add, project: p.id } }), d, p) : h("div", { class: "row pad-y" }, h("button", { type: "button", class: "btn small", onclick: () => { adds = true; draw(); } }, "New job"))));
+  };
+  api("/api/timers").then((got) => { d = got; draw(); }).catch((e) => tell(e.message, true));
+  return box;
 }
 
 /** What a watch has seen: the last value, how a number went, and the row of all values behind a click. */
@@ -39,7 +58,10 @@ function course(r) {
     [...seen].reverse().map((x) => h("div", {}, h("span", { class: "muted" }, `${day(x.at)}  `), x.value, " ", /^https?:/.test(x.url) ? h("a", { href: x.url, target: "_blank", rel: "noreferrer" }, "Open the page") : "")));
 }
 
-function addBox(redraw, send) {
+/** p: the project it is for, none = for no project. Only the flows that count there can be chosen. */
+function addBox(redraw, send, list, p = null) {
+  const ways = (list.workflows || []).filter((w) => !w.folder || w.folder === p?.folder);
+  if (!ways.some((w) => w.path === form.workflow)) form.workflow = "";
   const input = (key, type, more = {}) => h("input", { type, value: form[key], oninput: (e) => { form[key] = e.target.value; }, ...more });
   const choose = (key, options, label) => h("select", { "aria-label": label, onchange: (e) => { form[key] = e.target.value; if (form.do === "watch" && form.how === "once") { form.how = "every"; form.every = "days"; } redraw(); } }, options.map(([v, t]) => h("option", { value: v, selected: v === form[key] }, t)));
   const what = h("textarea", { rows: 2, class: "note-box", "aria-label": "What is to be done", placeholder: form.do === "remind" ? "For example: call the dentist" : form.do === "watch" ? "The thing, exactly. For example: the lowest price of a used RTX 5070 on eBay" : form.do === "check" ? "A name for it (may stay empty)" : form.workflow ? "On what? For example: all new files in C:\\Music\\in" : "For example: look for news about llama.cpp and tell me what matters",
@@ -58,8 +80,8 @@ function addBox(redraw, send) {
     form.what = "";
     if (!await send({ add: body })) { form.what = kept; redraw(); }
   };
-  const flows = form.do === "work" && list.workflows?.length
-    ? h("div", { class: "row" }, choose("workflow", [["", "No workflow"], ...list.workflows.map((w) => [w.path, `Workflow: ${w.name} (${w.project})`])], "Which workflow")) : "";
+  const flows = form.do === "work" && ways.length
+    ? h("div", { class: "row" }, choose("workflow", [["", "No job flow"], ...ways.map((w) => [w.path, `Job flow: ${w.name}`])], "Which job flow")) : "";
   const check = form.do === "check" ? [h("div", { class: "row" }, input("command", "text", { "aria-label": "Command", placeholder: "Command, for example: Get-ChildItem C:\\out", style: "flex:1" })),
     h("div", { class: "row" }, "Tell me", choose("tell", [["change", "when its answer changes"], ["works", "when it starts to work"], ["fails", "when it starts to fail"], ["always", "each time"]], "When it tells you")),
     h("div", { class: "row" }, input("then", "text", { "aria-label": "What the model does then", placeholder: "Then the model should… (may stay empty)", style: "flex:1" }))] : "";

@@ -1,6 +1,6 @@
 """WHAT STANDS BEHIND A PAGE (his word 12-31 18:58: "allow us to see what's going on behind the site"): the data a page fetches while it loads, and what lies in it for its own scripts. Tool browser, op behind.
 The extension listens (extension/behind.js); headers, cookies and what was sent never come along. Here keys and passwords are taken out, and it is cut into pieces a model can read.
-Not a way around a check: where a page asks whether a human is there, nothing is listened to."""
+Not a way around a check: where a page has a robot check, nothing is listened to."""
 from __future__ import annotations
 
 import json

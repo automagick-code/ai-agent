@@ -24,16 +24,16 @@ class Pointer(unittest.TestCase):
 
     def test_the_way(self):
         rnd = random.Random(3)
-        for how in ("jump", "even", "person"):
+        for how in ("jump", "even", "natural"):
             for a, b in (((0, 0), (1900, 900)), ((5, 5), (6, 5)), ((800, 20), (30, 700))):
                 rows = pointer.path(a, b, how, "normal", rnd)
                 self.assertEqual(rows[-1][:2], b)
                 self.assertLess(sum(r[2] for r in rows), 3.5)
-        long_ = pointer.path((0, 0), (1900, 0), "person", "normal", rnd)
+        long_ = pointer.path((0, 0), (1900, 0), "natural", "normal", rnd)
         gaps = [q[0] - p[0] for p, q in zip(long_, long_[1:])]
         self.assertGreater(max(gaps), 4 * max(1, gaps[2]))      # slow, quick, slow
         self.assertLess(max(abs(r[1]) for r in long_), 80)
-        self.assertGreater(sum(r[2] for r in pointer.path((0, 0), (1900, 0), "person", "slow", rnd)), sum(r[2] for r in pointer.path((0, 0), (1900, 0), "person", "quick", rnd)) * 2)
+        self.assertGreater(sum(r[2] for r in pointer.path((0, 0), (1900, 0), "natural", "slow", rnd)), sum(r[2] for r in pointer.path((0, 0), (1900, 0), "natural", "quick", rnd)) * 2)
 
 
 if __name__ == "__main__":

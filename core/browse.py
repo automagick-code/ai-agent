@@ -15,7 +15,7 @@ AWAY = 3600                                           # seconds without mouse an
 PART = 9000                                           # characters of a page in one answer
 OWN = "a page of this job"                            # stands for the website's name
 OFF = "Working in the browser is switched off. Say what you need it for and that the user can switch it on under Computer use, Browser. Reading (web_fetch, also with the path of a page you made yourself) and searching (web_search) work without it."
-WALL = "This page also asks whether a human is there. Go on with everything else. Only when it keeps you from going on: ask the user to press it in that tab (it is marked for him), then read the page again."
+WALL = "This page also has a robot check. Go on with everything else. Only when it keeps you from going on: ask the user to press it in that tab (it is marked for him), then read the page again."
 _tabs: dict[tuple, his_tab.Tab] = {}
 _opens: dict[tuple, tuple] = {}                       # chat -> the step that was looked at last
 
@@ -219,7 +219,7 @@ def _run(access, args: dict) -> str:
         said = _page(access, tab)
         if (pic := _picture(access, tab)):
             return said + pic
-        if manner.here(access, host="" if job_pages.mine(url) else site_rules.host(url), browser=True).way == "human" and tab.url().startswith("http") and not tab.held:      # Natural: it looks at what came up
+        if manner.here(access, host="" if job_pages.mine(url) else site_rules.host(url), browser=True).way == "natural" and tab.url().startswith("http") and not tab.held:      # Natural: it looks at what came up
             try:
                 said += "\n" + _seen(access, tab)
             except (ValueError, NotRun) as exc:
@@ -302,7 +302,7 @@ def _with(access, what: str) -> bool:
 
 
 def _walled(got: dict) -> bool:
-    """A check for humans stands IN PLACE of the page. A captcha box in some form of a page that is there is none (12-31 20:05)."""
+    """A robot check stands IN PLACE of the page. A captcha box in some form of a page that is there is none (12-31 20:05)."""
     text = str(got.get("text") or "").strip()
     return bool(got.get("human")) and len(text) < 600 or len(text) < 1500 and bool(agent_web.WALL.search(text))
 
@@ -345,13 +345,13 @@ def _learn(access, tab, op: str, args: dict) -> str:
 
 
 def _behind(access, tab, args: dict) -> str:
-    """The data the page loads (behind.py). While a check for humans stands in place of the page it stays closed: this is no way around that."""
+    """The data the page loads (behind.py). While a robot check stands in place of the page it stays closed: this is no way around that."""
     if access.opt("browser.behind") is not True:
         raise NotRun("Looking behind a page is switched off (Computer use, Browser). Use op read or op look.")
     here(access, tab)
     got = tab.run("wall") or {}
     if _walled(got):
-        raise NotRun("A check for humans stands in place of this page, so there is nothing behind it yet. " + WALL)
+        raise NotRun("A robot check stands in place of this page, so there is nothing behind it yet. " + WALL)
     said = behind.show(tab, args)
     host = here(access, tab)                          # it was loaded anew: is it still where it may be?
     mark = secrets.token_hex(3)

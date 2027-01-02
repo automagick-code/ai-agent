@@ -1,11 +1,18 @@
 {
- "version": "0.75.0",
+ "version": "0.76.0",
  "news": [
-  "What belongs to one project stands only there: Jobs, Projects, open the project. Its notes, job flows, jobs, learned commands, tools, and what you allowed \"In this project\". A job flow that something else uses too stands on the general page as well.",
-  "A job flow of a project can be changed right there.",
-  "New names everywhere, in the help and the messages too. The search knows only the new ones."
+  "Timed jobs and roadmaps of a project stand only in the project: Jobs, Projects, open it. A new timed job can be made right there.",
+  "The way with mouse and keyboard is called natural everywhere, in the code and in the saved files too."
  ],
  "past": [
+  {
+   "version": "0.75.0",
+   "news": [
+    "What belongs to one project stands only there: Jobs, Projects, open the project. Its notes, job flows, jobs, learned commands, tools, and what you allowed \"In this project\". A job flow that something else uses too stands on the general page as well.",
+    "A job flow of a project can be changed right there.",
+    "New names everywhere, in the help and the messages too. The search knows only the new ones."
+   ]
+  },
   {
    "version": "0.74.0",
    "news": [
@@ -350,16 +357,6 @@
     "Activity: a deleted folder counts as your agent's own when it made every file in it.",
     "\"What is red\" has a line for important files changed inside a project (usually Never), and what stands on Never is not red anywhere.",
     "\"Did not work\" is orange now: only red means that you may want to look."
-   ]
-  },
-  {
-   "version": "0.43.0",
-   "news": [
-    "Dictating and the settings no longer stand still after a day: Symphony read its whole model log every second.",
-    "Timed jobs: on the page of their own browser tab they use mouse and keyboard without asking. What needs your yes while nobody is there is left out at once, without a card, and stands red in Activity.",
-    "Activity: changing an important file in a project, or one your agent made itself lately, is no longer worth a look. Deleting one still is. Clearer words in \"What is red\".",
-    "\"Waiting for you\" and all other windows fit when Symphony is only half as wide as the screen.",
-    "The API window says who asked: a chat, a timed job, a test, the security bot. Tests can be hidden."
    ]
   }
  ]

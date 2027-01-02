@@ -163,7 +163,7 @@ class Letters(unittest.TestCase):
                 h.do({"op": "type", "window": "notes", "on": "name", "text": "ab"})
                 self.assertEqual(filled, ["ab"])                             # through Windows, at once
                 self.assertIn("letter by letter", h.do({"op": "type", "window": "notes", "on": "name", "text": "ab", "letters": True}))
-                manner.change(base, manner.place("program", r"C:\x\PuTTY.exe"), {"type": "person"})
+                manner.change(base, manner.place("program", r"C:\x\PuTTY.exe"), {"type": "natural"})
                 with mock.patch.object(clipboard, "paste", lambda: "from clip"):
                     said = h.do({"op": "type", "window": "notes", "on": "name", "clipboard": True})
                 self.assertIn("letter by letter from the clipboard", said)

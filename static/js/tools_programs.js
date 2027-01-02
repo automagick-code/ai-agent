@@ -7,7 +7,7 @@ let d = null, name = "", what = "allow";
 const open = new Set();
 export const forgetPrograms = () => { d = null; };
 
-const WAYS = [["", "It finds out by itself"], ["command", "Commands"], ["window", "Its window"], ["human", "Natural"]];
+const WAYS = [["", "It finds out by itself"], ["command", "Commands"], ["window", "Its window"], ["natural", "Natural"]];
 /** What it found out about working in this program (core/ways.py); he can say it himself. */
 const works = (r, send) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "What works here"), info("Usually a command first, then the buttons of its window, then Natural: it looks at the window and uses mouse and keyboard. What worked after another way had failed comes first the next time."),
   h("div", { class: "muted small" }, !r.way ? "Nothing special found out." : r.way.his ? "You said so. It stays." : `${r.way.why} Found out ${new Date(r.way.at * 1000).toLocaleDateString([], { month: "short", day: "numeric" })}; after a month it is tried anew.`)),

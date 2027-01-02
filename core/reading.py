@@ -1,5 +1,5 @@
 """READ A PAGE: one tool, and the APP goes through the ways by itself (his words 01-01 13:25 and 14:08): his regular browser first, in a tab of its own that stays behind; when that is not there or does not help, the app's own reader (agent_web.py, with the hidden browser). The model hears what was tried.
-His order counts when he set one (ways.py), and what worked on this website last time (ladder.py). A page that asks whether a human is there ends it: no other way is tried to get past that."""
+His order counts when he set one (ways.py), and what worked on this website last time (ladder.py). A page that has a robot check ends it: no other way is tried to get past that."""
 from __future__ import annotations
 
 import copy
@@ -8,11 +8,11 @@ from . import agent_web, behind, bridge, ladder, page_shell, site_rules, wake, w
 from .policy import NotRun
 
 LEAST = 300                                           # letters: with fewer a page does not count as read
-WALL = "this page asks whether a human is there. Leave it, go on with the rest, and name it in your answer"
+WALL = "this page has a robot check. Leave it, go on with the rest, and name it in your answer"
 
 
 class Wall(ValueError):
-    """A check for humans: here it ends."""
+    """A robot check: here it ends."""
 
 
 class Closed(ValueError):
@@ -34,7 +34,7 @@ def order(access, url: str) -> list[str]:
         return ["tools"]
     names = [r["way"] for r in ways.order(access, "read", host=host) if r["way"] in ("browser", "tools")]
     known = ladder.way_of(access.base, host)
-    first = {"human": "browser"}.get(known.get("way"), known.get("way"))
+    first = {"natural": "browser"}.get(known.get("way"), known.get("way"))
     if first in names and (known.get("his") or not ways.rows(access, "read", host=host)[1]):
         names.sort(key=lambda w: w != first)
     return names

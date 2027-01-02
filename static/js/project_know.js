@@ -1,11 +1,13 @@
-// Page Jobs, Projects, in a project: what belongs to it alone, and only here (his word 01-02 00:33): its notes (notes.js), job flows (project_flows.js), jobs, learned commands, tools, and what he allowed in it (core/know.py). They go with the project when it is deleted.
+// Page Jobs, Projects, in a project: what belongs to it alone, and only here (his word 01-02 00:33): its notes (notes.js), job flows (project_flows.js), timed jobs (tools_timers.js), roadmap (roadmaps.js), jobs, learned commands, tools, and what he allowed in it (core/know.py). They go with the project when it is deleted.
 import { api, h } from "./api.js";
 import { openChat } from "./chat.js";
 import { ask } from "./dialog.js";
 import { notesList } from "./notes.js";
 import { info } from "./opts.js";
 import { projectFlows } from "./project_flows.js";
+import { projectRoadmap } from "./roadmaps.js";
 import { openTool } from "./tools.js";
+import { projectTimers } from "./tools_timers.js";
 import { learnedRows, testRows } from "./tools_learned.js";
 
 export function knows(p, tell) {
@@ -29,5 +31,5 @@ export function knows(p, tell) {
     } catch (e) { rest.replaceChildren(h("p", { class: "warn" }, e.message)); }
   };
   look();
-  return h("div", { class: "proj-know" }, notesList(p.id), projectFlows(p, tell), rest);
+  return h("div", { class: "proj-know" }, notesList(p.id), projectFlows(p, tell), projectTimers(p, tell), projectRoadmap(p, tell), rest);
 }

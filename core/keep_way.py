@@ -45,7 +45,7 @@ def _programs(base, rows: list[dict]) -> str:
     used = {program_rules.name(str(r.get("subject") or "")) for r in rows if r["tool"] == "computer" and r.get("subject")}
     known = {n[8:]: r["way"] for n, r in ways.learned(base).items() if n.startswith("program ")}
     found = {known.get(n, "") for n in used}
-    return {"command": "command, window, natural", "window": "window, natural, command", "human": "natural, window, command"}.get(next(iter(found)), "") if len(found) == 1 else ""
+    return {"command": "command, window, natural", "window": "window, natural, command", "natural": "natural, window, command"}.get(next(iter(found)), "") if len(found) == 1 else ""
 
 
 def text(base, key: str, site: str = "") -> str:

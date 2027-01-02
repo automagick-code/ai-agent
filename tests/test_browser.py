@@ -130,7 +130,7 @@ class Rules(unittest.TestCase):
         link = lambda name, href="https://a.test/x": click_rules.reasons(button(name, kind="link", href=href))      # noqa: E731
         self.assertEqual((link("Latest posts"), link("Sign up"), link("How to delete a file on Windows 11")), ([], [], []))
         self.assertTrue(link("Delete") and link("here", "https://a.test/item?delete=5"))
-        self.assertIn("human", click_rules.forbidden(button("I'm not a robot")))
+        self.assertIn("robot check", click_rules.forbidden(button("I'm not a robot")))
         self.assertTrue(click_rules.forbidden(button("Show password")))
         self.assertTrue(click_rules.forbidden(button("mail", kind="link", href="mailto:a@b.c")))
 
@@ -290,10 +290,10 @@ class Permission(Folder):
         self.assertIn("cost money", go(self.access(**{"browser.on": True, "browser.post": "yes"}))["summary"])
         self.assertIsNone(go(self.access(**{"browser.on": True, "browser.pay": "yes"})))
 
-    def test_a_check_for_humans_does_not_stop_the_page(self):
+    def test_a_robot_check_does_not_stop_the_page(self):
         access = self.access(**{"browser.on": True})
         tab = self.tab(dict(button("Next"), key="k", fields=[]))
-        tab.run = lambda op, *a: {"human": "a check for humans", "text": "verify you are human"}
+        tab.run = lambda op, *a: {"human": "a check", "text": "verify you are human"}
         self.assertIsNone(agent_tools.gate(access, "browser", {"op": "click", "number": 1}))
 
     def test_signing_in_when_it_is_off_needs_a_yes_once(self):
@@ -342,7 +342,7 @@ class Permission(Folder):
             h.do(click)
             self.assertTrue(desk.log)
             desk.log.clear()
-            for name, word in (("Buy now", "cost money"), ("I'm not a robot", "human")):
+            for name, word in (("Buy now", "cost money"), ("I'm not a robot", "robot check")):
                 state["at"] = button(name)
                 with self.assertRaisesRegex(NotRun, word):
                     h.do(click)
@@ -476,7 +476,7 @@ class Free(unittest.TestCase):
         self.assertFalse(browse._in("hello there", ""))
         ways.learn(self.base, "text shop.example.com", "letters", "x")
         from core import manner
-        self.assertEqual(manner.of(self.base, host="www.shop.example.com", browser=True)["type"], "person")
+        self.assertEqual(manner.of(self.base, host="www.shop.example.com", browser=True)["type"], "natural")
 
     def test_a_button_without_words(self):
         """12-28 21:49: "cross-check the button ... looking at the HTML source"; unknown ones are pressed."""

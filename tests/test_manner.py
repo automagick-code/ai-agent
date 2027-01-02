@@ -11,7 +11,7 @@ from tests.test_hands import Fake
 from web import api_browser
 
 
-NATURAL = {"way": "human"}
+NATURAL = {"way": "natural"}
 
 
 class Each(unittest.TestCase):
@@ -27,11 +27,11 @@ class Each(unittest.TestCase):
         manner.change(self.base, "browser", {"way": "hands", "speed": 5})
         manner.change(self.base, manner.place("site", "https://shop.example.com/x"), NATURAL)
         shop, other = manner.here(self.access, host="www.shop.example.com", browser=True), manner.here(self.access, host="example.org", browser=True)
-        self.assertEqual((shop.way, shop("type"), shop("speed")), ("human", "person", 5))
+        self.assertEqual((shop.way, shop("type"), shop("speed")), ("natural", "natural", 5))
         self.assertEqual((other.way, other("type"), other("speed")), ("hands", "quick", 5))
         self.assertEqual(manner.here(self.access, program="notepad.exe").way, "any")
-        hands._way["m"] = "human"                     # said in the chat: counts before all
-        self.assertEqual(manner.here(self.access, host="example.org", browser=True)("type"), "person")
+        hands._way["m"] = "natural"                     # said in the chat: counts before all
+        self.assertEqual(manner.here(self.access, host="example.org", browser=True)("type"), "natural")
         with self.assertRaises(ValueError):
             manner.change(self.base, "browser", {"way": "funny"})
         with self.assertRaises(ValueError):
@@ -56,7 +56,7 @@ class Each(unittest.TestCase):
     def test_his_key_follows_the_program(self):
         opt = self.access.opt
         self.assertEqual(typist.usual(opt, {}), (1 / opt("input.speed"), "shift"))
-        self.assertEqual(typist.usual(opt, {"type": "person", "speed": 4, "enter": "shift"}), (.25, "shift"))
+        self.assertEqual(typist.usual(opt, {"type": "natural", "speed": 4, "enter": "shift"}), (.25, "shift"))
 
     def test_the_pauses_are_random_around_the_speed(self):
         text = "The quick brown fox jumps over the lazy dog, and then it sleeps. " * 40
@@ -67,10 +67,10 @@ class Each(unittest.TestCase):
 
     def test_old_answers_are_natural_now(self):
         store = manner._store(self.base)
-        store.change(lambda _n: {"program a": {"type": "range", "least": 5, "most": 9}, "program b": {"way": "human", "path": "person", "spot": "random", "type": "even", "pace": "slow"}})
-        self.assertEqual(manner.load(self.base), {"program a": {"type": "person"}, "program b": {"way": "human", "type": "person"}})
+        store.change(lambda _n: {"program a": {"type": "range", "least": 5, "most": 9}, "program b": {"way": "natural", "path": "natural", "spot": "random", "type": "even", "pace": "slow"}})
+        self.assertEqual(manner.load(self.base), {"program a": {"type": "natural"}, "program b": {"way": "natural", "type": "natural"}})
         m = manner.here(self.access, program="b.exe")
-        self.assertEqual((m("path"), m("pace"), m("spot")), ("person", "normal", "random"))
+        self.assertEqual((m("path"), m("pace"), m("spot")), ("natural", "normal", "random"))
         for way in ("any", "hands"):
             m = manner.Manner({"way": way}, self.access.opt)
             self.assertEqual((m("path"), m("pace"), m.typing()), ("even", "quick", None))
@@ -79,7 +79,7 @@ class Each(unittest.TestCase):
         (self.base / "config" / "program_letters.json").write_text(json.dumps(["putty"]))
         self.assertEqual(manner.letters(self.base), ["putty"])
         self.assertFalse((self.base / "config" / "program_letters.json").exists())
-        self.assertEqual(manner.of(self.base, "PuTTY.exe"), {"type": "person"})
+        self.assertEqual(manner.of(self.base, "PuTTY.exe"), {"type": "natural"})
 
     def test_the_page_can_set_it(self):
         app = NS(base=self.base, settings=NS(load=lambda: {}), get_scan=lambda: {"models": []})
@@ -91,7 +91,7 @@ class Each(unittest.TestCase):
         self.assertEqual(keep_way._programs(self.base, [{"tool": "computer", "subject": "notepad"}]), "window, natural, command")
         self.assertEqual(keep_way._programs(self.base, [{"tool": "computer", "subject": "notepad"}, {"tool": "computer", "subject": "paint"}]), "")
         self.assertEqual(api_browser.programs_post(app, {"body": {"name": "notepad", "drop": True}})["rules"], [])
-        self.assertEqual(api_browser.post(app, {"body": {"manner": {"kind": "site", "name": "example.com", "put": {"way": "human"}}}})["manner"], {"site example.com": {"way": "human"}})
+        self.assertEqual(api_browser.post(app, {"body": {"manner": {"kind": "site", "name": "example.com", "put": {"way": "natural"}}}})["manner"], {"site example.com": {"way": "natural"}})
 
     def test_in_the_tab(self):
         manner.change(self.base, "browser", NATURAL)
@@ -118,6 +118,36 @@ class Each(unittest.TestCase):
             tab.click(1, "k", False, manner.Manner({}, self.access.opt))      # Instant: nothing of that
             self.assertNotIn("hand", sent[-1][1])
         self.assertLessEqual(sum(m.rests("x" * 20000)), manner.LONGEST * 1100)
+
+
+
+class TheName(unittest.TestCase):
+    """His word 01-02 01:09: it is called natural, in the saved files too."""
+    def test_what_was_saved_comes_along(self):
+        from core import natural_names as nn
+        from core.store import JsonStore
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base, (a, b) = Path(tmp.name), nn.OLD
+        put = lambda name, d: JsonStore(base / "config" / f"{name}.json").save(d)      # noqa: E731
+        put("manner", {"program putty": {"way": a, "type": b, "speed": 5}, f"site {a}.com": {"way": "hands"}})
+        put("site_ways", {"shop.test": {"way": a, "why": f"a {a} there", "his": True}})
+        put("ways", {"program x": {"program": [{"way": a, "on": True}]}})
+        settings = JsonStore(base / "config" / "settings.json")
+        settings.save({"agent": {"input.way": a, "input.type": b, "keep.free": 60}})
+        self.assertEqual(nn.convert(base, settings), 4)
+        self.assertEqual(nn.convert(base, settings), 0)
+        self.assertEqual(manner.load(base), {"program putty": {"way": "natural", "type": "natural", "speed": 5}, f"site {a}.com": {"way": "hands"}})
+        self.assertEqual(JsonStore(base / "config" / "site_ways.json").load()["shop.test"], {"way": "natural", "why": f"a {a} there", "his": True})
+        self.assertEqual(settings.load()["agent"], {"input.way": "natural", "input.type": "natural", "keep.free": 60})
+
+    def test_no_other_name_in_the_code(self):
+        from core import natural_names as nn
+        root, found = Path(__file__).resolve().parents[1], []
+        for f in [*root.glob("core/**/*.py"), *root.glob("web/*.py"), *root.glob("static/js/*.js")]:
+            text = f.read_text(encoding="utf-8")
+            found += [f"{f.name}: {word}" for word in nn.OLD for q in (f'"{word}"', f"'{word}'") if text.replace('got.get("' + nn.OLD[0] + '")', "").replace('("user", "' + nn.OLD[1] + '")', "").count(q)]      # what the extension calls its robot check, and a word in a test of the models
+        self.assertEqual(found, [])
 
 
 if __name__ == "__main__":

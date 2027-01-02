@@ -1,6 +1,6 @@
 """THE WAY IN, ONE AFTER THE OTHER (his wish 12-28 00:24): its tools, if they fail the browser, if that does not work either: Natural, with mouse and keyboard. core/ways.py holds the order for each kind of work; this file goes by it.
 Plain code notices that a way failed and names the next one; the model does not have to come up with it. And before it looks for a fault in a page that he sees standing there, it has to look at the page as he does: tool browser, op look (a picture).
-WHAT WORKED IS REMEMBERED for each website (his word 00:31): config/site_ways.json {website: {way: tools | browser | human, why, at, his}}. The next time it begins with that way. After a month a learned one is tried anew, because websites change; what HE set stays."""
+WHAT WORKED IS REMEMBERED for each website (his word 00:31): config/site_ways.json {website: {way: tools | browser | natural, why, at, his}}. The next time it begins with that way. After a month a learned one is tried anew, because websites change; what HE set stays."""
 from __future__ import annotations
 
 import re
@@ -16,7 +16,7 @@ LOCAL = re.compile(r"(?:https?://)?(?:localhost|127\.0\.0\.1)(?::\d+)?[^\s\"'`)|
 EMPTY = re.compile(r"^(?:ERROR|error:|NOT RUN)|\b(?:403|429|503)\b.{0,40}\b(?:forbidden|too many|unavailable|error)|enable javascript|no text\)|captcha|are you (?:a )?human|access denied", re.I)
 STEPS = ("click", "fill", "read", "details", "back")
 AGAIN = 30 * 86400                                    # seconds after which a learned way is looked at anew
-WAYS = ("tools", "browser", "human")
+WAYS = ("tools", "browser", "natural")
 MANY = 4                                              # so many parts that need the same way, and it is the whole website
 HANDS = ("click", "double", "right", "drag", "type", "key")
 ORDER_AGAIN = 600                                     # seconds in which the same order is not held against the model twice
@@ -136,9 +136,9 @@ def which(access, name: str, args: dict) -> tuple | None:
     if name == "computer" and op in HANDS:
         if program := _program(access, args):
             from . import manner
-            return "program", "human" if manner.here(access, program=program).way == "human" else "window", program, "", program
+            return "program", "natural" if manner.here(access, program=program).way == "natural" else "window", program, "", program
         host = _open_page(access)
-        return ("press", "human", "", host, _spot(host)) if host else None
+        return ("press", "natural", "", host, _spot(host)) if host else None
     if name == "run_command" and (program := _named(access, str(args.get("command") or ""))):
         return "program", "command", program, "", program
     return None
@@ -166,7 +166,7 @@ def _before(access, name: str, args: dict) -> str:
         return f"Not tried: the user switched this way off in this chat or job flow. His first way: {ways.say(access.base, kind, left[0], program, url)}"
     if program and not his and known.get("his") and way != known["way"] and any(r["way"] == known["way"] for r in left) and _once(access, "his " + program):
         return f"Not tried yet: for {program} the user set what works: {ways.say(access.base, kind, {'way': known['way']}, program)} Does that not fit this step: go on with this one."
-    if name == "run_command" and not his and known.get("way") in ("window", "human") and any(r["way"] == known["way"] for r in left) and _once(access, "known " + program):
+    if name == "run_command" and not his and known.get("way") in ("window", "natural") and any(r["way"] == known["way"] for r in left) and _once(access, "known " + program):
         return f"Not run yet: commands for {program} failed here before, this worked: {ways.say(access.base, kind, {'way': known['way']}, program)} Is this command about something else, send it once more."
     if his:                                           # his own order: the ways before this one that are there and have not failed here lately
         names = [r["way"] for r in left]
@@ -176,7 +176,7 @@ def _before(access, name: str, args: dict) -> str:
     return ""
 
 
-HUMAN = " There it works only in natural mode: look with op look, then tool computer in that window, op see, click and type."
+NATURAL = " There it works only in natural mode: look with op look, then tool computer in that window, op see, click and type."
 
 
 def _lately(access, place: str, r: dict) -> bool:
@@ -185,7 +185,7 @@ def _lately(access, place: str, r: dict) -> bool:
 
 def _went(access, kind: str, place: str, way: str, why: str, host: str = "") -> None:
     """This way worked. Did another one fail here not long ago, it is remembered."""
-    others = [w for w in ("command", "window", "tools", "browser", "human") if w != way]
+    others = [w for w in ("command", "window", "tools", "browser", "natural") if w != way]
     if way in WAYS and kind != "program":
         others = [WAYS[WAYS.index(way) - 1]] if way != "tools" else []
     bad = [w for w in others if place and time.monotonic() - _trouble.pop((access.chat_id, place, w), -1e9) < 3600]
@@ -193,7 +193,7 @@ def _went(access, kind: str, place: str, way: str, why: str, host: str = "") -> 
         ways.learn(access.base, f"program {place}", way, why)
     elif bad and host:
         found(access.base, host, way, bad[0], why)
-    if host and way != "human":
+    if host and way != "natural":
         _fine(access.base, host, way)
 
 
@@ -271,7 +271,7 @@ def _after(access, name: str, args: dict, said: str, failed: bool) -> str:
     bad = failed or name == "web_fetch" and (page_shell.MARK in said or len(said) < 1500 and EMPTY.search(said))
     if bad and name == "browser" and op in ("read", "look", "open", "behind", "scroll"):      # a page that is no page: the browser itself is fine
         kind = "press"
-    if bad and name == "web_fetch" and "human is there" in said:      # a check for humans: no other way is named
+    if bad and name == "web_fetch" and "robot check" in said:      # a robot check: no other way is named
         return ""
     if bad:
         again = _lately(access, place, {"way": way})
@@ -281,7 +281,7 @@ def _after(access, name: str, args: dict, said: str, failed: bool) -> str:
         return _next(access, kind, way, program, host, place, url)
     if name == "browser" and op in ("open", "read") and len(said) > 700 and "NOT OPENED" not in said:
         _went(access, "read", place, "browser", "Its page could not be read by the tools, in your browser it could.", host)
-        return HUMAN.strip() if way_of(access.base, host).get("way") == "human" and _once(access, "human " + host) else ""
+        return NATURAL.strip() if way_of(access.base, host).get("way") == "natural" and _once(access, "natural " + host) else ""
     if name == "computer":
         _went(access, kind, place, way, "Commands for it failed, in its window it worked." if kind == "program" else "Pressing its buttons through the browser did not work, with mouse and keyboard it did.", host)
     if name == "web_fetch" and len(said) > 700 or name == "browser" and op in ("click", "fill"):      # the usual way works here

@@ -177,6 +177,7 @@ The work itself: nothing here knows about the page.
 - `core/moved_paths.py` PATHS AFTER A MOVE:
 - `core/my_details.py` What goes into forms:
 - `core/my_voice.py` ONLY MY VOICE (his wish, 12-27:
+- `core/natural_names.py` THE NAME "NATURAL" (his word 01-02 01:09):
 - `core/new_here.py` THE FIRST START OF A NEW INSTALLATION (12-30 21:02, a version for others):
 - `core/new_tests.py` A new test that shows a change has to fail on the program as it was before (agreed 12-25).
 - `core/note_list.py` ONE LIST "NOTES" (his word 01-01 13:59):
@@ -585,7 +586,7 @@ The page.
 - `static/js/hub_view.js` Model Hub:
 - `static/js/job_live.js` A RUN OF A TIMED JOB IS A NORMAL CHAT (his word 01-01 15:22):
 - `static/js/job_run.js` THE CHAT OF A TIMED JOB (his word 12-31 21:03):
-- `static/js/jobs_list.js` The list on the page "Timed jobs" (core/timers.py, core/job_form.py):
+- `static/js/jobs_list.js` A list of timed jobs (core/timers.py, core/job_form.py), one card for each:
 - `static/js/keys.js` Page Security, "Connections":
 - `static/js/left_out.js` Under the message box:
 - `static/js/links.js` Part of the page Security, "Connections" (web/api_backend.py):
@@ -642,7 +643,7 @@ The page.
 - `static/js/results.js` Page Jobs, "Results":
 - `static/js/roadmap.js` The roadmap of the project, over the plan:
 - `static/js/roadmap_card.js` The window of one item of the roadmap:
-- `static/js/roadmaps.js` Page Jobs, "Planning":
+- `static/js/roadmaps.js` The roadmap of a project, on the page Projects:
 - `static/js/role_help.js` The Helper on the page Roles:
 - `static/js/role_text.js` The app's own text of a role:
 - `static/js/roles.js` Page Chat, "Roles":
@@ -673,7 +674,7 @@ The page.
 - `static/js/tools_mcp.js` Tools page, tab "MCP":
 - `static/js/tools_programs.js` Page "Other programs":
 - `static/js/tools_research.js` Tools page, tab "Research":
-- `static/js/tools_timers.js` Tools page, tab "Timers":
+- `static/js/tools_timers.js` Page Jobs, "Timed jobs":
 - `static/js/updates.js` Page General, part "Updates" (web/api_updates.py).
 - `static/js/vad.js` Does somebody speak in these 32 milliseconds?
 - `static/js/videos.js` The page of the tool "video" (core/video):

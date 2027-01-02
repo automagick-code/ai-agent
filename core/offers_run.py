@@ -1,5 +1,5 @@
 """THE APP LOOKS FIRST (his word 01-01 16:15: "the model teach the app how to do the thing"): before a timed job begins, the app itself opens the pages with offers the job used before, the way that worked then, and compares (offers.py). The model begins with what is new.
-How it learns them: a page with offers the model opens in a timed job is kept for this job. Not on the way: pages that fail or show a check for humans; they are named, nothing is tried to get past it. Off for one job: "remember" (page Timed jobs)."""
+How it learns them: a page with offers the model opens in a timed job is kept for this job. Not on the way: pages that fail or show a robot check; they are named, nothing is tried to get past it. Off for one job: "remember" (page Timed jobs)."""
 from __future__ import annotations
 
 import re
@@ -55,7 +55,7 @@ def _in_tab(access) -> tuple[str, list[dict], str]:
         if not tab or browse.here(access, tab) == browse.OWN:
             return "", [], ""
         if browse._walled(tab.run("wall") or {}):
-            raise ValueError("it asks whether a human is there")
+            raise ValueError("it has a robot check")
         body = str(tab.run("html") or "")
         return tab.url(), offers_page.read(body, tab.url()), agent_web.to_text(body)
     except bridge.Gone:
@@ -106,7 +106,7 @@ def begin(access, e: dict, event=lambda ev: None) -> str:
     if said and not fresh:
         out.append("Nothing is new on them. Is that all the job is about: write the result now and stop.")
     if bad:
-        out.append("The app could not read these. Try each of them once, in the usual way; one that asks whether a human is there is left out and named in the result:\n" + "\n".join(bad))
+        out.append("The app could not read these. Try each of them once, in the usual way; one that has a robot check is left out and named in the result:\n" + "\n".join(bad))
     return "\n\n".join(out)
 
 

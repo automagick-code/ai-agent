@@ -30,8 +30,9 @@ def _view(app) -> dict:
     rows, last = timers.rows(app.base), job_results.last(app.base)
     from . import api_working
     now = {r["job"]: r for r in api_working.rows(app) if r.get("job")}
-    where = {p["root_path"]: p["name"] for p in projects.listing() if p["root_path"]}
-    return {"rows": [{**_row(e, last), **({"offers": offers.view(app.base, e["id"])} if e["do"] == "work" else {}), "project": where.get(e.get("folder") or "", ""), "now": now.get(str(e["id"]))} for e in rows], "twins": job_form.twins(rows), "phones": list(job_form.PHONE.items()), "shows": list(job_form.SHOWS.items()), "chats": [{"id": c["id"], "title": str(c.get("title") or "")[:80]} for c in chatstore.load(app.base) if isinstance(c, dict) and c.get("id") not in (None, "timers") and not c.get("job")],
+    there, chats = projects.listing(), projects._chats(app.base)
+    of = {e["id"]: timers.project_of(e, there, chats) or {} for e in rows}
+    return {"rows": [{**_row(e, last), **({"offers": offers.view(app.base, e["id"])} if e["do"] == "work" else {}), "project": of[e["id"]].get("name", ""), "project_id": of[e["id"]].get("id"), "now": now.get(str(e["id"]))} for e in rows], "twins": job_form.twins(rows), "phones": list(job_form.PHONE.items()), "shows": list(job_form.SHOWS.items()), "chats": [{"id": c["id"], "title": str(c.get("title") or "")[:80]} for c in chatstore.load(app.base) if isinstance(c, dict) and c.get("id") not in (None, "timers") and not c.get("job")],
             "watch": list(watches.TELLS.items()), "days": list(timers.DAYS), "workflows": planner.every_flow(app.base), "phone": reach.on(), "models": models_here(app)}
 
 
@@ -85,7 +86,8 @@ def post(app, req):
         flow = next((f for f in planner.every_flow(app.base) if f["path"] == b["add"].get("workflow")), None)
         if b["add"].get("workflow") and not flow:
             raise ValueError("That workflow is not there any more.")
-        timers.add(app.base, b["add"], folder=flow["folder"] if flow else "")
+        mine = projects.get(b["add"]["project"]) if type(b["add"].get("project")) is int else None      # made in a project: it works in its folder and stands there
+        timers.add(app.base, {k: v for k, v in b["add"].items() if k != "project"}, folder=(mine or {}).get("root_path") or (flow["folder"] if flow else ""))
     elif "remove" in b:
         timers.remove(app.base, b["remove"])
     elif isinstance(b.get("switch"), dict):

@@ -49,7 +49,7 @@ def left(base) -> list[dict]:
         d["owed"] = [o for o in rows if o not in over]
         timers._save(base, d)
     for o in over:
-        timers.tell(base, job_form.home(o), f"**{job_form.name(o)}**\n\nIt was cut off twice because the app closed while it worked, so it is not tried again. \"Do it now\" under Jobs, Timed jobs starts it.", job_form.name(o), phone=o.get("phone"), named=job_form.name(o), job=o["id"])
+        timers.tell(base, job_form.home(o), f"**{job_form.name(o)}**\n\nIt was cut off twice because the app closed while it worked, so it is not tried again. \"Do it now\" {timers.stands(base, o)} starts it.", job_form.name(o), phone=o.get("phone"), named=job_form.name(o), job=o["id"])
     return [{**{k: v for k, v in o.items() if k not in ("at", "tries")}, "late": max(1, int((time.time() - o["at"]) / 60)), "cut": o["tries"] > 0} for o in d["owed"]]
 
 

@@ -1,7 +1,7 @@
 """Every place a web search can come from. Each takes (query, key) and returns [{"url", "title", "text"}].
 
 Free services first (clean answers), then plain result pages of search engines, read in a generic way: every link on the page,
-minus the engine's own links and ads. Errors are ValueError; Blocked means "too many requests / prove you are human"."""
+minus the engine's own links and ads. Errors are ValueError; Blocked means "too many requests / robot check"."""
 from __future__ import annotations
 
 import base64
@@ -19,7 +19,7 @@ APP = "local-agent"
 
 
 class Blocked(ValueError):
-    """The site said: too many requests, or wants proof of a human."""
+    """The site said: too many requests, or has a robot check."""
 
 
 _BLOCK_WORDS = re.compile(r"rate.?limit|too many requests|quota|\b429\b|captcha|unusual traffic|are you a robot|not a robot|verify you are (?:a )?human|anomaly|"
@@ -235,7 +235,7 @@ def read_page(html: str, own: tuple) -> list[dict]:
         seen[key] = {"url": item["url"], "title": title, "text": " ".join(item["text"].split())[:350]}
         out.append(seen[key])
     if not out and _BLOCK_WORDS.search(agent_web.to_text(html)[:3000]):
-        raise Blocked("the page asks to prove you are human")
+        raise Blocked("the page has a robot check")
     return out[:8]
 
 
@@ -257,7 +257,7 @@ def hidden_browser(base, visible: bool = False):
 
 
 def his_browser(access):
-    """Brave Search in the browser he uses every day, in a tab of the app's own that stays behind (core/reading.py). A check for humans there ends it: it rests like a place with too many requests."""
+    """Brave Search in the browser he uses every day, in a tab of the app's own that stays behind (core/reading.py). A robot check there ends it: it rests like a place with too many requests."""
     address, own = ENGINES["Brave Search"]
 
     def search(query: str, key: str = "") -> list[dict]:
@@ -265,7 +265,7 @@ def his_browser(access):
         try:
             return read_page(reading.source(access, address + urllib.parse.quote_plus(query)), own)
         except reading.Wall as exc:
-            raise Blocked("it asks whether a human is there") from exc
+            raise Blocked("it has a robot check") from exc
     return search
 
 

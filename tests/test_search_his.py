@@ -1,4 +1,4 @@
-"""Searching in the browser he uses (core/search_chain.py, place "Your browser"): after the free services, before the hidden one; a check for humans ends it there."""
+"""Searching in the browser he uses (core/search_chain.py, place "Your browser"): after the free services, before the hidden one; a robot check ends it there."""
 import json
 import tempfile
 import time
@@ -48,7 +48,7 @@ class His(unittest.TestCase):
         self.assertIn("https://good.test/cards", said)
         self.assertEqual(self.opened, ["https://search.brave.com/search?source=web&q=cheap+cards"])
 
-    def test_a_check_for_humans_ends_it_there(self):
+    def test_a_robot_check_ends_it_there(self):
         self.answer = reading.Wall("x")
         self.assertIn("Browser search", search_chain.search("cheap cards", self.access.opt, self.access))
         self.assertGreater(search_chain._load()["rest"]["Your browser"]["until"], time.time() + 300)

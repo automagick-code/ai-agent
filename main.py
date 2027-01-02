@@ -18,7 +18,7 @@ if str(BASE) not in sys.path:
 
 from core.app import SETTINGS_DEFAULTS, App  # noqa: E402
 from core.store import JsonStore  # noqa: E402
-from core import autostart, home, know, lessons, llama_same, mcp, new_here, notes, options_fixed, projects, reach, restore_start, say, self_update, shared_model, site_update, stay_awake, tab_keeper, timers, tray, typist, ways, which_copy  # noqa: E402
+from core import autostart, home, know, lessons, llama_same, mcp, natural_names, new_here, notes, options_fixed, projects, reach, restore_start, say, self_update, shared_model, site_update, stay_awake, tab_keeper, timers, tray, typist, ways, which_copy  # noqa: E402
 from web.server import make_server  # noqa: E402
 from web import api_backup, api_updates  # noqa: E402
 
@@ -106,6 +106,8 @@ def main() -> None:
     self_update.sweep(BASE)
     llama_same.begin()                    # the workshop: the llama.cpp and the model settings of his own copy
     app = App(BASE)
+    if old := natural_names.convert(app.base, app.settings):
+        logging.info("%s files: the third way is called natural now, in there too", old)
     if left := ways.move(app.base):
         logging.info("the page Ways is gone; this found no new place: %s", " | ".join(left))
     if gone := options_fixed.clean(app):

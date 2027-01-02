@@ -57,7 +57,7 @@ TERMS = re.compile(r"\bterms\b|\bconditions\b|privacy (?:policy|notice)|\bi(?:'v
                    r"|términos|política de privacidad|acepto|termini|informativa|accetto|termos|aceito|voorwaarden|privacybeleid|akkoord", re.I)
 WRAP = re.compile(r"(?:\bby\s+(?:\w+\s+){0,3}(?:clicking|continuing|signing|creating|joining|registering|using|proceeding|submitting|placing|selecting|tapping|pressing|logging)|mit (?:dem |der |deiner |ihrer )?(?:klick|anmeldung|registrierung)|indem (?:du|sie)|en (?:cliquant|continuant|créant|vous)"
                   r"|al (?:hacer clic|continuar|registrar|crear|iniciar)|(?:cliccando|continuando|proseguendo|registrando)|ao (?:clicar|continuar|criar)|door (?:te klikken|verder|op))", re.I)
-HUMAN = re.compile(r"not a robot|(?:i'?m|i am|you are|you're) (?:a )?human|verify (?:that )?(?:you|i)|kein roboter|captcha|pas un robot|no soy un robot|non sono un robot|geen robot|não sou um robô|press (?:and|&) hold", re.I)
+ROBOT_CHECK = re.compile(r"not a robot|(?:i'?m|i am|you are|you're) (?:a )?human|verify (?:that )?(?:you|i)|kein roboter|captcha|pas un robot|no soy un robot|non sono un robot|geen robot|não sou um robô|press (?:and|&) hold", re.I)
 REVEAL = re.compile(r"(?:show|reveal|view|display|unmask|see|toggle|copy)\b.{0,12}\bpass(?:word|code)|passwort\w* (?:an)?zeigen|passwort .{0,12}sichtbar|(?:afficher|voir) .{0,8}mot de passe|(?:mostrar|ver) .{0,8}(?:contraseña|senha)|mostra .{0,4}password|(?:toon|bekijk) .{0,6}wachtwoord", re.I)
 ACTS = re.compile(r"(?:^|[/?&=])(?:delete|remove|unsubscribe|confirm|deactivate|approve|authorize|accept|purchase|buy|close-account|delete-account)(?=$|[/?&=.#])", re.I)
 
@@ -73,8 +73,8 @@ def address(url: str) -> list[str]:
 
 def forbidden(d: dict) -> str:
     """Not pressed at all."""
-    if HUMAN.search(d["name"]):
-        return "This box asks whether a human is there. The user presses it himself in that tab: ask him, and go on with whatever else can be done."
+    if ROBOT_CHECK.search(d["name"]):
+        return "This box is a robot check. The user presses it himself in that tab: ask him, and go on with whatever else can be done."
     if REVEAL.search(d["name"]):
         return "Passwords are not made visible, and you do not need to see them."
     if d["kind"] == "link" and not re.match(r"https?:", d.get("href") or "", re.I) and re.match(r"(?!javascript:|#|$)[a-z][a-z0-9+.-]*:", d.get("href") or "", re.I):

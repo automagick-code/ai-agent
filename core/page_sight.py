@@ -78,7 +78,7 @@ def scrolled(tab, args: dict) -> str:
 
 
 def frames(access, tab, text: str) -> str:
-    """The words of the frames inside the page, under its own text. None of a website he never wants, of advertising, or of a check for humans."""
+    """The words of the frames inside the page, under its own text. None of a website he never wants, of advertising, or of a robot check."""
     if "(a frame of " not in text or access.opt("browser.frames") is not True:
         return ""
     pick = []

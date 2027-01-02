@@ -18,7 +18,7 @@ Symphony notices by itself when the extension is there. The browser warns that i
 - It works in tabs of its own, in a green group called "Agent". Your own tabs are never closed.
 - It uses your logins where you are signed in. It never sees a password.
 - It can get three things of a page: the text, the data the website loads in the background (lists, prices), and a picture with a number on each button. **Page loading** decides which come with every page. A model that can not see gets a description in words in place of the picture.
-- A check whether you are human is yours to press. Symphony does not get around it.
+- A robot check is yours to press. Symphony does not get around it.
 
 ## Its tabs
 **Auto close** is on at first. It closes the model's own tabs, those a website opened by itself, and those left over from before your browser was started again. Click its name for two more:
@@ -54,5 +54,5 @@ When a job went well on a website, a line under the answer asks whether to keep 
 - **It says the browser is not connected:** is your browser open, and is the extension switched on there?
 - **A tab stayed open:** it goes within half an hour. A tab you are looking at always stays.
 - **Which browser it reads in:** yours first, in a tab of its own that stays behind, with your logins. Is your browser closed, the app opens it, minimized, with your tabs as always ("Auto open" switches that off). When you close it again, it stays closed for at least 15 minutes. Does the page not come, the app's own quick reader takes over by itself. What worked is remembered for each website. To change it for one website: click its name, "What works here".
-- **A page that asks whether a human is there:** the model leaves it and tells you. You can press it yourself in that tab.
+- **A page that has a robot check:** the model leaves it and tells you. You can press it yourself in that tab.
 - **It can not read a page:** open Jobs, Activity. The line of that website says why.

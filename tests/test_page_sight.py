@@ -193,7 +193,7 @@ class Sight(unittest.TestCase):
         self.assertEqual(page_sight.frames(self.access, Tab(), "no frame"), "")
 
     def test_behind_is_no_way_around_a_check(self):
-        tab = Tab(human="a check for humans")
+        tab = Tab(human="a robot check")
         tab.long = 300
         with self.assertRaisesRegex(NotRun, "in place of this page"):
             browse._behind(self.access, tab, {})

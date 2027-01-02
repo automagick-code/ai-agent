@@ -18,7 +18,7 @@ OWN = re.compile(r"^(?:Symphony|Local Agent)\b")
 DULL = {"Pane", "Group", "Custom", "Thumb", "Separator", "ScrollBar", "TitleBar", "Window", "Image"}
 MOST, WAIT = 120, .35
 _view: dict = {}                                      # chat -> {"id", "rect", "controls"}: what the numbers of the last look mean
-WAYS = ("any", "hands", "human")                      # Instant / Mouse and keyboard / Natural, as the settings call them
+WAYS = ("any", "hands", "natural")                      # Instant / Mouse and keyboard / Natural, as the settings call them
 _way: dict = {}                                       # chat -> what he said there last
 _NATURAL = re.compile(r"\bnatural[- ](?:mode|speed|typing|mouse|movements?|setting|way)\b|\b(?:use|in|on|to|with|it|this|that|mouse|keyboard),? natural(?=\s*(?:[.,;:!?]|$|and\b|in\b|on\b|with\b|for\b|please\b))"
                       r"|\b(?:typ(?:e|ing)|click(?:ing)?|mov(?:e|ing)|do|use|work)\b[^.!?\n]{0,60}\bnaturally\b", re.I)
@@ -30,7 +30,7 @@ port_of = [None]                                      # the port of the loaded m
 def heard(chat: str, text: str) -> str:
     """His own words choose the way, for this chat until he says something else. The app reads them, the model is not asked."""
     text = str(text or "")
-    way = "any" if _NOT.search(text) else "human" if _NATURAL.search(text) and (_HANDS.search(text) or re.search(r"\b(?:computer|pc|screen|window|program|click|type|typing|mouse|keyboard|open|mode)\b", text, re.I)) else "hands" if _HANDS.search(text) else ""
+    way = "any" if _NOT.search(text) else "natural" if _NATURAL.search(text) and (_HANDS.search(text) or re.search(r"\b(?:computer|pc|screen|window|program|click|type|typing|mouse|keyboard|open|mode)\b", text, re.I)) else "hands" if _HANDS.search(text) else ""
     if way:
         _way[chat] = way
     return way
@@ -289,7 +289,7 @@ class Hands:
         for _ in range(times):
             self.sent += 1
             self.d.button(button, True)
-            self.sleep(random.uniform(.05, .13) if self.how("path") == "person" else .04)
+            self.sleep(random.uniform(.05, .13) if self.how("path") == "natural" else .04)
             self.d.button(button, False)
             self.sleep(.06)
         return self.after(f"{'Double click' if times > 1 else 'Click' if button == 'left' else 'Right click'} on {name}.")

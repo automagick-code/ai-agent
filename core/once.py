@@ -67,4 +67,4 @@ def card(access, name: str, args: dict, no: NotRun, again) -> dict:
 
 def words(access, way: str) -> bool:
     """He wrote "with mouse and keyboard" and has them off: then the model is shown the tool, or it could not even try."""
-    return way in ("hands", "human") and on(access)
+    return way in ("hands", "natural") and on(access)

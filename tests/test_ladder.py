@@ -34,7 +34,7 @@ class Ladder(unittest.TestCase):
 
     def test_the_next_way_is_named(self):
         self.assertIn("op open with https://shop.example.com/a", self.after("web_fetch", "HTTP 403", True, url=self.page))
-        self.assertEqual(self.after("web_fetch", "this page asks whether a human is there. Leave it", True, url="https://c.example.net/"), "")      # no way around that
+        self.assertEqual(self.after("web_fetch", "this page has a robot check. Leave it", True, url="https://c.example.net/"), "")      # no way around that
         self.assertEqual(self.after("web_fetch", "HTTP 403", True, url=self.page), "")      # said once, not at every try
         self.assertIn("computer", self.after("browser", "It is grey.", True, op="click"))
         self.assertIn("op look", self.after("run_command", "failed", True, command="curl http://localhost:3000/"))
@@ -59,9 +59,9 @@ class Ladder(unittest.TestCase):
         self.assertEqual(ladder.before(self.access, "web_fetch", {"url": "https://other.example.org"}), "")
         self.after("browser", "It is grey.", True, op="click")
         self.after("computer", "Click on Button.", False, op="click")
-        self.assertEqual(ladder.way_of(self.base, site_rules.host(self.page))["way"], "human")      # for this part; the rest of the website goes on as before (tests/test_site_places.py)
+        self.assertEqual(ladder.way_of(self.base, site_rules.host(self.page))["way"], "natural")      # for this part; the rest of the website goes on as before (tests/test_site_places.py)
         self.assertEqual(ladder.way_of(self.base, "shop.example.com")["way"], "browser")
-        self.assertEqual(manner.here(self.access, host=site_rules.host(self.page), browser=True).way, "human")
+        self.assertEqual(manner.here(self.access, host=site_rules.host(self.page), browser=True).way, "natural")
         with mock.patch.object(time, "time", return_value=time.time() + 40 * 86400):      # a month later: looked at anew
             self.assertEqual(ladder.way_of(self.base, "shop.example.com"), {})
 
@@ -102,7 +102,7 @@ class Ladder(unittest.TestCase):
             self.after("computer", "Clicked.", False, op="click")
             self.assertEqual(ways.learned(self.base)["program photoshop"]["way"], "window")
             self.access.ways_said = None
-            self.assertEqual([r["way"] for r in ways.rows(self.access, "program", "photoshop")[0]], ["window", "command", "human"])
+            self.assertEqual([r["way"] for r in ways.rows(self.access, "program", "photoshop")[0]], ["window", "command", "natural"])
             self.assertIn("this worked: tool computer", ladder.before(self.access, "run_command", {"command": "photoshop.exe --resize y.png"}))
 
     def after_command(self):
@@ -132,7 +132,7 @@ class Ladder(unittest.TestCase):
         self.assertEqual([r["way"] for r in ways.order(self.access, "program", "notepad")], ["command"])
 
     def test_his_words_or_the_job_flow_say_it_for_one_job(self):
-        self.assertEqual(ways.said(self.base, "Do the invoices.\nWays for programs: window, then command\n- Ways: browser, natural"), {"program": ["window", "command"], "read": ["browser", "human"], "press": ["browser", "human"]})
+        self.assertEqual(ways.said(self.base, "Do the invoices.\nWays for programs: window, then command\n- Ways: browser, natural"), {"program": ["window", "command"], "read": ["browser", "natural"], "press": ["browser", "natural"]})
         self.assertEqual(ways.said(self.base, "there are many ways: some are good"), {})
         self.access.ways_said = {"read": ["browser"]}
         self.assertEqual([r["way"] for r in ways.order(self.access, "read", host="shop.example.com")], ["browser"])

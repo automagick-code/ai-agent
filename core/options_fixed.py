@@ -55,7 +55,7 @@ def clean(app) -> list[str]:
         new["models.switch"] = "auto"
         out.append("models.switch")
     if new.get("input.type") in manner.BEFORE:         # evenly, between two limits
-        new["input.type"] = "person"
+        new["input.type"] = "natural"
         out.append("input.type")
     if new.get("typist.paste") == "listed":           # "where I set it": those programs say it themselves now
         new["typist.paste"] = "off"

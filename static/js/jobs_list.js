@@ -1,4 +1,4 @@
-// The list on the page "Timed jobs" (core/timers.py, core/job_form.py): one card for each job, one group for each project. In sight: name, a plain sentence, when, what it found last. The long text for the model is folded.
+// A list of timed jobs (core/timers.py, core/job_form.py), one card for each: on the page Timed jobs those of no project, in a project its own (project_jobs.js). In sight: name, a plain sentence, when, what it found last. The long text for the model is folded.
 import { api, h } from "./api.js";
 import { ask, choose, askText } from "./dialog.js";
 import { does, since } from "./working.js";
@@ -12,12 +12,10 @@ const button = (text, onclick, more = "") => h("button", { type: "button", class
 const leaf = (path) => String(path).split(/[\\/]/).filter(Boolean).pop() || "";
 
 /** d: what /api/timers gave; send(body) -> true; course(row): the values of a watch; go(page, job): another page. */
-export function jobsList(d, send, course, go, tell) {
-  const groups = new Map();
-  for (const r of d.rows) { const key = r.project || (r.folder ? leaf(r.folder) : ""); groups.set(key, [...(groups.get(key) || []), r]); }
-  const several = groups.size > 1 || ![...groups.keys()].every((k) => !k);
-  return [...d.twins.map((ids) => twins(d, ids, send)),
-    ...(d.rows.length ? [...groups].map(([name, rows]) => h("div", {}, several ? h("h2", { class: "job-group" }, name ? `Project: ${name}` : "Without a project") : "", h("div", { class: "perm-card" }, rows.map((r) => card(d, r, send, course, go, tell))))) : [h("div", { class: "perm-card" }, h("div", { class: "muted small pad-y" }, "None yet."))])];
+export function jobsList(d, send, course, go, tell, shown = () => true) {
+  const rows = d.rows.filter(shown), ids_ = new Set(rows.map((r) => r.id));
+  return [...d.twins.filter((ids) => ids.every((x) => ids_.has(x))).map((ids) => twins(d, ids, send)),
+    h("div", { class: "perm-card" }, rows.length ? rows.map((r) => card(d, r, send, course, go, tell)) : h("div", { class: "muted small pad-y" }, "None yet."))];
 }
 
 function twins(d, ids, send) {

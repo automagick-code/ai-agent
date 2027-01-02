@@ -2,7 +2,7 @@
 import { h } from "./api.js";
 import { info, st } from "./opts.js";
 
-const PICK = { "": { way: "", type: "" }, any: { way: "any", type: "quick" }, hands: { way: "hands", type: "" }, human: { way: "human", type: "" } };      // Instant fills boxes at once too; Natural always types
+const PICK = { "": { way: "", type: "" }, any: { way: "any", type: "quick" }, hands: { way: "hands", type: "" }, natural: { way: "natural", type: "" } };      // Instant fills boxes at once too; Natural always types
 const general = (id) => st.data.groups.flatMap((g) => g.items).find((x) => x.id === `input.${id}` || x.id === `voice.${id}` || x.id === id);
 const called = (x, v) => x.choices.find((c) => c[0] === v)?.[1] || "", word = (id, v) => called(general(id), v);
 /** For the line under a name. */
@@ -10,7 +10,7 @@ export const said = (own) => (own?.way ? `mouse and typing: ${word("way", own.wa
 
 /** own: what is set there; wider: what counts for it otherwise (the browser, for a website), else the general settings; put({name: value}): "" = as everywhere. */
 export function manner(own, wider, put, where) {
-  const up = (k) => wider?.[k] ?? general(k).value, now = (k) => own[k] || up(k), natural = now("way") === "human";
+  const up = (k) => wider?.[k] ?? general(k).value, now = (k) => own[k] || up(k), natural = now("way") === "natural";
   const clip = general("typist.paste")?.value === "all" ? "on" : "off", clips = (own.clip || wider?.clip || clip) === "on", typed = natural || now("type") !== "quick";
   const as = wider ? "As for all websites" : "As everywhere";
   const line = (label, help, control) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, label), help ? info(help) : ""), control);

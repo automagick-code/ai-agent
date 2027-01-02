@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -375,7 +376,7 @@ def tool(base, args: dict, chat: str = "", folder: str = "") -> str:
             raise ValueError(f"This job is there already: number {twin['id']}, {says(twin)}. One job can have several times: op change, id {twin['id']}, times with all of them.")
         e = add(base, args, chat, folder)
         also = f"\nThis project has other jobs too ({', '.join(job_form.name(r) for r in there)}): say plainly what this new one is for and why it is not part of them." if there else ""
-        return f"Set: {line(e)}{also}\nTell the user in one line what will happen and when. He can see, stop or remove it under Jobs, Timed jobs."
+        return f"Set: {line(e)}{also}\nTell the user in one line what will happen and when. He can see, stop or remove it {stands(base, e)}."
     if op == "change":
         return f"Changed: {line(edit(base, args.get('id'), args))}"
     if op == "list":
@@ -446,6 +447,27 @@ def toast(title: str, text: str) -> None:
 
 
 # ---------- running ----------
+def project_of(e: dict, listing: list[dict], chats: dict) -> dict | None:
+    """The project a job belongs to: its folder is the one of the project or lies in it, else the chat that made it is one of the project's. It stands only there (his word 01-02 01:07)."""
+    parts = lambda p: tuple(x.lower() for x in re.split(r"[\\/]+", str(p or "").strip("\\/")) if x)      # noqa: E731
+    mine = parts(e.get("folder"))
+    hits = [p for p in listing if (root := parts(p.get("root_path"))) and mine[:len(root)] == root]
+    if hits:
+        return max(hits, key=lambda p: len(parts(p["root_path"])))
+    return next((p for p in listing if p["id"] == chats.get(str(e.get("chat") or ""))), None) if not mine else None
+
+
+def stands(base, e: dict) -> str:
+    """Where he finds it, in words."""
+    from . import appdb, projects
+    try:
+        appdb.open_db(base)
+        found = project_of(e, projects.listing(), projects._chats(base))
+    except (OSError, ValueError):
+        found = None
+    return f"under Jobs, Projects, {found['name']}" if found else "under Jobs, Timed jobs"
+
+
 def order(e: dict) -> str:
     """The message the model gets when the time has come."""
     flow = f"\n\nFollow the workflow in the file {e['workflow']}, one step after the other, as it stands there. A step fails: mend it, and write what worked into that file." if e.get("workflow") else ""

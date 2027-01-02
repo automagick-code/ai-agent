@@ -60,8 +60,8 @@ class Box(unittest.TestCase):
         with mock.patch.object(site_lists, "look", lambda b, h: mock.Mock(ranked=True, good=[], rank=0)):
             self.assertEqual(site_groups.of(self.base, "tiny.org"), "unknown")
             manner.change(self.base, manner.place("browser"), {"type": "quick", "way": "any"})
-            manner.change(self.base, manner.place("kind", "unknown"), {"type": "person", "put": "paste"})
-            self.assertEqual(manner.of(self.base, "", "tiny.org", True), {"type": "person", "way": "any", "put": "paste"})
+            manner.change(self.base, manner.place("kind", "unknown"), {"type": "natural", "put": "paste"})
+            self.assertEqual(manner.of(self.base, "", "tiny.org", True), {"type": "natural", "way": "any", "put": "paste"})
             manner.change(self.base, manner.place("site", "tiny.org"), {"type": "quick"})
             self.assertEqual(manner.of(self.base, "", "tiny.org", True)["type"], "quick")
         with self.assertRaises(ValueError):

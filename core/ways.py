@@ -12,12 +12,12 @@ from pathlib import Path
 from . import bridge, site_rules
 from .store import JsonStore
 
-KINDS = {"read": ("Read a web page", ("browser", "tools", "human")), "press": ("Press and fill in on a website", ("browser", "human")),
-         "program": ("Do something with a program", ("command", "window", "human"))}
+KINDS = {"read": ("Read a web page", ("browser", "tools", "natural")), "press": ("Press and fill in on a website", ("browser", "natural")),
+         "program": ("Do something with a program", ("command", "window", "natural"))}
 SEARCH = ("tools", "browser")                         # where it searches is set at the tool web_search (search_chain.py); a job flow can say here that his browser comes first
 TEXT = ("once", "letters")                            # how text gets into a box is set with mouse and typing (core/manner.py); a job flow can say it here, and what was found out is kept here
-LABEL = {"tools": "Its own tools", "browser": "Your browser", "human": "Natural: a look at the picture, then mouse and keyboard", "command": "A command or a small script", "window": "Its window: buttons and boxes", "once": "Instant", "letters": "Letter by letter"}
-WORDS = {"tools": r"(?:its |own )*tools?", "browser": r"(?:my |the |your )?browser", "human": r"natural(?:ly)?(?: mode)?|mouse(?: and keyboard)?", "command": r"commands?(?: (?:line|prompt))?|scripts?", "window": r"(?:its )?windows?|gui|buttons", "once": r"instant|(?:all )?at once|pasted?|paste", "letters": r"letters?|letter by letter|typ(?:e|ed|ing)"}
+LABEL = {"tools": "Its own tools", "browser": "Your browser", "natural": "Natural: a look at the picture, then mouse and keyboard", "command": "A command or a small script", "window": "Its window: buttons and boxes", "once": "Instant", "letters": "Letter by letter"}
+WORDS = {"tools": r"(?:its |own )*tools?", "browser": r"(?:my |the |your )?browser", "natural": r"natural(?:ly)?(?: mode)?|mouse(?: and keyboard)?", "command": r"commands?(?: (?:line|prompt))?|scripts?", "window": r"(?:its )?windows?|gui|buttons", "once": r"instant|(?:all )?at once|pasted?|paste", "letters": r"letters?|letter by letter|typ(?:e|ed|ing)"}
 FOR = {"read": r"read\w*|pages?", "search": r"search\w*", "press": r"press\w*|click\w*|fill\w*|websites?|forms?", "program": r"programs?|apps?", "text": r"texts?|typing|boxes|box"}
 LINE = re.compile(r"^[\s>*#-]*ways?(?: for ([a-z ]{3,40}))?\s*:\s*(.{3,200})$", re.I | re.M)
 AGAIN = 30 * 86400                                    # after that a learned way is looked at anew
@@ -110,7 +110,7 @@ def _old(access) -> set:
         far = str((access.settings.load().get("agent") or {}).get("web.ladder") or "")
     except AttributeError:
         far = ""
-    return {"stop": {"browser", "human"}, "browser": {"human"}}.get(far, set())
+    return {"stop": {"browser", "natural"}, "browser": {"natural"}}.get(far, set())
 
 
 def rows(access, kind: str, program: str = "", host: str = "") -> tuple[list[dict], str]:
@@ -131,7 +131,7 @@ def missing(access, kind: str, way: str) -> str:
         return "working in your browser is switched off"
     if way == "browser" and bridge.state(access.base) == "new":
         return "Symphony's extension is not in your browser yet (Computer use, Browser)"
-    if way in ("window", "human") and (modes.get("input") == "off" or opt("tool.computer") == "off" or kind in ("read", "press") and opt("browser.on") is not True):
+    if way in ("window", "natural") and (modes.get("input") == "off" or opt("tool.computer") == "off" or kind in ("read", "press") and opt("browser.on") is not True):
         return "mouse and keyboard are switched off"
     if way == "command" and (modes.get("run") == "off" or opt("tool.run_command") == "off"):
         return "commands are switched off"
@@ -152,4 +152,4 @@ def say(base, kind: str, r: dict, program: str = "", url: str = "") -> str:
             ("press", "browser"): "tool browser, op click and fill.",
             ("program", "command"): f"tool run_command: a command or a small script{', when ' + program + ' has one (its help or its documentation says so)' if program else ''}.",
             ("program", "window"): f"tool computer in the window{at}: op look, then click and type on its buttons and boxes by their number.", 
-            ("program", "human"): f"tool computer in the window{at} in natural mode: op see with a question, then click and type by what is to be seen."}.get((kind, r["way"]), (f"tool browser, op open with {url}; " if url else "") + "op look shows the page as the user sees it; then tool computer in the window of the browser, op see with a question, then click and type with mouse and keyboard, in natural mode.")
+            ("program", "natural"): f"tool computer in the window{at} in natural mode: op see with a question, then click and type by what is to be seen."}.get((kind, r["way"]), (f"tool browser, op open with {url}; " if url else "") + "op look shows the page as the user sees it; then tool computer in the window of the browser, op see with a question, then click and type with mouse and keyboard, in natural mode.")
