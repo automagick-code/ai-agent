@@ -23,7 +23,7 @@ class Base(unittest.TestCase):
             p.mkdir(parents=True)
         self.agent = {"file.outside.delete": "yes", "file.outside.change": "yes"}
         self.app = SimpleNamespace(base=self.base, settings=SimpleNamespace(load=lambda: {"folders": [str(self.work)], "agent": self.agent}))
-        self.now = time.mktime((*time.localtime()[:3], 12, 0, 0, 0, 0, -1))      # noon: near midnight the replies would fall on two days - 3600
+        self.now = time.mktime((*time.localtime()[:3], 12, 0, 0, 0, 0, -1))      # noon: near midnight the replies would fall on two days
         clock = mock.patch.object(activity, "time", SimpleNamespace(time=lambda: self.now))
         clock.start()
         self.addCleanup(clock.stop)
@@ -196,6 +196,10 @@ class Diary(Base):
 
 
 class Sites(Base):
+    def setUp(self):
+        super().setUp()
+        self.now -= 86400                            # noon of yesterday: before one o'clock today's noon has not been yet
+
     def test_this_week_and_each_visit(self):
         for n in range(2):
             d = self.desk(f"c{n}", f"Find me the thing number {n} please")

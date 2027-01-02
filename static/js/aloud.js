@@ -1,8 +1,6 @@
 // Reads answers aloud on this PC: with the app's own voices (core/say.py, "own:kokoro:1") or those of Windows. Voices that send the text away (marked as not local) are not offered.
 import { api, h } from "./api.js";
 import { info } from "./opts.js";
-import { info } from "./opts.js";
-import { info } from "./opts.js";
 
 const KEY = "voiceOut", USUAL = { on: false, voice: "", rate: 1, pitch: 1, volume: 1 };
 let set = USUAL, queue = [], now = null, told = () => {}, just = [];

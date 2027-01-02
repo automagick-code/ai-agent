@@ -14,8 +14,6 @@ export const LOOK = [
   ["--fs-page", "Page titles", "size", 10, 48], ["--fs-head", "Headings", "size", 9, 36], ["--fs-side", "Menu size", "size", 8, 20],
 ];
 const WHAT = { color: (n) => `The color of: ${n}. Click it to choose another one.`, font: (n) => `The letters of: ${n}. The list shows each font as it looks.`, size: (n) => `How big it is: ${n}. Choose from the list or type a number.` };
-const WHAT = { color: (n) => `The color of: ${n}. Click it to choose another one.`, font: (n) => `The letters of: ${n}. The list shows each font as it looks.`, size: (n) => `How big it is: ${n}. Choose from the list or type a number.` };
-const WHAT = { color: (n) => `The color of: ${n}. Click it to choose another one.`, font: (n) => `The letters of: ${n}. The list shows each font as it looks.`, size: (n) => `How big it is: ${n}. Choose from the list or type a number.` };
 const root = document.documentElement, KEY = "look";
 let now = {}, usual = null;
 

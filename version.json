@@ -1,11 +1,17 @@
 {
- "version": "0.73.0",
+ "version": "0.73.1",
  "news": [
-  "Every setting has a short name of one or two words, on all pages, Voice and Permissions too.",
-  "Every setting has an i: rest on it or click it to read what it does.",
-  "The search still finds the old names, and rows you moved yourself stay where you put them."
+  "Mended: in 0.73.0 the window stayed empty."
  ],
  "past": [
+  {
+   "version": "0.73.0",
+   "news": [
+    "Every setting has a short name of one or two words, on all pages, Voice and Permissions too.",
+    "Every setting has an i: rest on it or click it to read what it does.",
+    "The search still finds the old names, and rows you moved yourself stay where you put them."
+   ]
+  },
   {
    "version": "0.72.0",
    "news": [
@@ -356,15 +362,6 @@
     "A small message when cookies of a closed website were deleted, with \"Keep them next time\".",
     "Explanations behind the small i stay inside the window.",
     "Job flows: \"Make my own copy to change\"."
-   ]
-  },
-  {
-   "version": "0.40.0",
-   "news": [
-    "Kinds of websites: where you have a login, the biggest, well known, less known, hardly known. Each opens and has its own answers, also for mouse, typing and clipboard.",
-    "Cookies of websites you close go by themselves, but stay where you have a login. Off as it comes: Computer use, Browser, \"All websites\".",
-    "Mouse and keyboard in the browser: a row of its own, on Allow. It no longer asks each time.",
-    "Something is on Never and you ask for it yourself: a box asks for this one time."
    ]
   }
  ]
