@@ -1,10 +1,16 @@
 {
- "version": "0.71.0",
+ "version": "0.72.0",
  "news": [
-  "Tools of MCP servers that take long are not cut off after two minutes any more: your model decides whether it waits on, does something else meanwhile, or stops it.",
-  "Four settings less at the MCP servers. A time limit you set for one server or one tool still counts."
+  "Large pictures stay whole: your model gets a small one, which takes less of its memory, and looks at a part in full size when something is too small to read. A click on a picture in the chat shows it in full size."
  ],
  "past": [
+  {
+   "version": "0.71.0",
+   "news": [
+    "Tools of MCP servers that take long are not cut off after two minutes any more: your model decides whether it waits on, does something else meanwhile, or stops it.",
+    "Four settings less at the MCP servers. A time limit you set for one server or one tool still counts."
+   ]
+  },
   {
    "version": "0.70.1",
    "news": [
@@ -358,21 +364,6 @@
    "news": [
     "The message box shut itself to a sliver when words came in while another page was open. It stays open now.",
     "Smaller buttons below the message box."
-   ]
-  },
-  {
-   "version": "0.39.0",
-   "news": [
-    "Timed jobs: a name, a plain sentence, several times in one job, and \"Join them\".",
-    "Results (Jobs): what all your jobs found, in one place. New ones show above the chat list.",
-    "Jobs have fields you fill in yourself, can be used for something else, and can start another job.",
-    "To my phone: never, only when it found something, or every time. It says what is sent.",
-    "Voice commands: say \"voice commands help\", or \"voice commands help delete\". Also on the page Voice.",
-    "Activity: you choose what is red, line by line.",
-    "The agent's browser tabs are closed when a job is done.",
-    "A chat gets a folder only when there is a file to put in it.",
-    "A link you click opens your browser in front.",
-    "\"What it did\" beside the chat: five short lines at most, not a long text."
    ]
   }
  ]

@@ -215,6 +215,7 @@ The work itself: nothing here knows about the page.
 - `core/paths.py` Where things live:
 - `core/permissions.py` Whole groups of tools (allow / ask / off), the folders, and everything policy.py needs to know about a path.
 - `core/picture_send.py` THE MODEL SEES THE PICTURES of the chat (core/pictures.py).
+- `core/picture_whole.py` LARGE PICTURES STAY WHOLE (his word 01-01 13:25; his screen is 4K).
 - `core/pictures.py` PICTURES HE PUTS INTO THE CHAT (his word 12-30:
 - `core/places.py` What kind of place is a file in?
 - `core/plan_cards.py` The kinds of work a plan is made of (docs/8-WORKING-PLANS.md).

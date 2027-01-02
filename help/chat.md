@@ -75,4 +75,5 @@ A chat that is at work has a name that shines. A timed job leaves its results in
 ## Known limits
 - The model can be wrong, and it can sound sure while it is. Check what matters.
 - If you delete a chat with the x, the notes the program keeps about it (every tool step, and its thinking) stay on the disk until you delete them under Storage.
+- A large picture, such as one of your whole screen, is made smaller for the model. It can look at each part in full size when something is too small to read. If it reads small text wrongly, say: "look at it in full size".
 - A picture in the chat can be looked at by the model, but not yet used as a file.

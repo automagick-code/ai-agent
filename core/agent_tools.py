@@ -84,7 +84,7 @@ SPECS = [
           "op", op="string", name="string", text="string", about="string", command="string", code="string", inputs="object", test="object",
           what="string", value="object", where="string", why="string"),
     ("read", old_chats.SPEC),
-    _spec("read", "picture", "Look once more at a picture the user put into this chat, also one that is not in front of you any more. number: the one in [picture 2: ...]. question: what you want to know.", "number question", number="integer", question="string"),
+    _spec("read", "picture", "Look once more at a picture the user put into this chat, also one that is not in front of you any more. number: the one in [picture 2: ...]. question: what you want to know. piece: a part of a large picture in full size, for small text; the line of the picture says how many there are.", "number question", number="integer", question="string", piece="integer"),
     ("plan", roadmap_words.SPEC),                     # core/roadmap_chat.py
     ("plan", settings_tool.SPEC),
     ("run", box.SPEC),

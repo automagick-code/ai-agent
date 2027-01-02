@@ -114,6 +114,43 @@ class Files(Base):
             pictures.drop(self.base, "")              # never the folder of all chats
 
 
+class Whole(Base):
+    """A large picture: the model sees a small one and looks at pieces in full size (core/picture_whole.py)."""
+
+    def test_the_pieces(self):
+        from core import picture_whole as pw
+        got = pictures.keep(self.base, "c1", png())
+        name = got["name"]
+        self.assertEqual(pw.grid(self.base, "c1", name), {})
+        for part in ("whole", "1", "2"):
+            pw.keep(self.base, "c1", name, part, png(shade=10))
+        self.assertEqual(pw.grid(self.base, "c1", name), {})      # not all of it has come yet
+        self.assertRaises(ValueError, pw.ready, self.base, "c1", name, 3840, 2160, 3, 1)
+        pw.ready(self.base, "c1", name, 3840, 1080, 2, 1)
+        for bad in ("0", "25", "../x", "whole.png"):
+            self.assertRaises(ValueError, pw.keep, self.base, "c1", name, bad, png())
+        self.assertEqual(pictures.keep(self.base, "c1", png())["n"], 2)      # they count as no pictures of their own
+        from core import hands
+        seen = []
+        access = SimpleNamespace(base=self.base, chat_id="c1")
+        with mock.patch.object(hands, "look_at", lambda data, q, kind, what: seen.append((data, what)) or {"answer": "a menu"}), mock.patch.object(hands, "port_of", [0]):
+            said = picture_send.again(access, {"number": 1, "question": "x"})
+            self.assertIn("3840x1080", said)
+            said = picture_send.again(access, {"number": 1, "question": "x", "piece": 2})
+            self.assertTrue(said.startswith("Picture 1, piece 2: a menu"))
+            self.assertEqual((seen[1][0], "piece 2" in seen[1][1]), (png(shade=10), True))
+            self.assertRaisesRegex(ValueError, "1 to 2", picture_send.again, access, {"number": 1, "question": "x", "piece": 3})
+            self.assertRaisesRegex(ValueError, "no pieces", picture_send.again, access, {"number": 2, "question": "x", "piece": 1})
+        eyes = picture_send.Eyes(self.base, "c1", 1)
+        line = f"look\n\n[picture 1: {name} 40x30]"
+        with mock.patch.object(picture_send, "sees", lambda port: True):
+            first, again = (json.dumps(eyes.fill([{"role": "user", "content": line}])) for _ in range(2))
+        self.assertIn("piece 1 to 2", first)
+        self.assertEqual(first, again)
+        pictures.drop(self.base, "c1", name)
+        self.assertFalse((pictures.folder(self.base, "c1") / "full" / name).exists())
+
+
 class Words(Base):
     def test_the_line_is_no_word_of_his(self):
         p = self.keep()

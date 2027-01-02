@@ -1,4 +1,4 @@
-// Pictures in the message box (core/pictures.py): Ctrl+V, a file dragged in, or the button. Each is made smaller here, kept by the app as a file of this chat, and stands above the text until it is sent.
+// Pictures in the message box (core/pictures.py): Ctrl+V, a file dragged in, or the button. Each is made smaller here for the model, kept by the app as a file of this chat (a large one whole too, in pieces), and stands above the text until it is sent.
 import { api, h, $, link } from "./api.js";
 
 let page = null, set = { on: true, side: 1600, sees: null, others: [] }, work = 0, last = Promise.resolve(), asked = "";
@@ -44,19 +44,42 @@ export async function look() {
 export function model(key) { if (key !== asked) { asked = key; look(); } }
 
 // ---------- one picture ----------
-/** Its longest side at most set.side. A very long one (a whole page) stays bigger, else nobody can read it. PNG keeps letters sharp; a photo as PNG is heavy, so that one becomes a JPEG. */
-async function smaller(file) {
+const PIECE = 1400, EDGE = 60, PIECES = 24, WHOLE = 11_000_000;      // pixels of a piece, what it shares with the next one, how many at most; bytes of the whole one
+/** A cut of the picture, drawn in this size. PNG keeps letters sharp; a photo as PNG is heavy, so that one becomes a JPEG. */
+async function drawn(shot, [x, y, w, h_], by, photo) {
+  const canvas = h("canvas", { width: Math.max(1, Math.round(w * by)), height: Math.max(1, Math.round(h_ * by)) }), pen = canvas.getContext("2d");
+  pen.fillStyle = "#fff"; pen.fillRect(0, 0, canvas.width, canvas.height);      // see-through parts would be black for the model
+  pen.imageSmoothingQuality = "high"; pen.drawImage(shot, x, y, w, h_, 0, 0, canvas.width, canvas.height);
+  const as = (kind) => new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error("The picture could not be read."))), kind, 0.92));
+  const out = await as(photo ? "image/jpeg" : "image/png");
+  return out.size > HEAVY && !photo ? as("image/jpeg") : out;
+}
+
+/** The one the model sees, and the large one in pieces. Its longest side at most set.side; a very long one (a whole page) stays bigger, else nobody can read it. */
+async function keep(file, chat) {
   let shot;
   try { shot = await createImageBitmap(file); } catch { throw new Error("That is no picture the app can use. It takes PNG, JPEG, WebP and GIF."); }
-  const by = Math.min(1, Math.max(set.side / Math.max(shot.width, shot.height), Math.sqrt(set.side * set.side * 0.56 / (shot.width * shot.height))), 8000 / Math.max(shot.width, shot.height));
-  const canvas = h("canvas", { width: Math.max(1, Math.round(shot.width * by)), height: Math.max(1, Math.round(shot.height * by)) }), pen = canvas.getContext("2d");
-  pen.fillStyle = "#fff"; pen.fillRect(0, 0, canvas.width, canvas.height);      // see-through parts would be black for the model
-  pen.imageSmoothingQuality = "high"; pen.drawImage(shot, 0, 0, canvas.width, canvas.height);
-  shot.close();
-  const as = (kind) => new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error("The picture could not be read."))), kind, 0.92));
-  let out = await as(file.type === "image/jpeg" ? "image/jpeg" : "image/png");
-  if (out.size > HEAVY && out.type === "image/png") out = await as("image/jpeg");
-  return out;
+  try {
+    const { width: w, height: t } = shot, photo = file.type === "image/jpeg", post = async (body) => api("/api/pictures", { chat, ...body });
+    const by = Math.min(1, Math.max(set.side / Math.max(w, t), Math.sqrt(set.side * set.side * 0.56 / (w * t))), 8000 / Math.max(w, t));
+    const got = await post({ data: await text64(await drawn(shot, [0, 0, w, t], by, photo)) });
+    if (by < 0.9) try { await pieces(shot, got.name, file, photo, post); } catch { /* the small one is kept, that has to do */ }
+    return got;
+  } finally { shot.close(); }
+}
+
+async function pieces(shot, of, file, photo, post) {
+  const { width: w, height: t } = shot;
+  let side = PIECE, cols, rows;
+  do { cols = Math.ceil(w / side); rows = Math.ceil(t / side); side += 100; } while (cols * rows > PIECES);
+  const whole = file.size < WHOLE && file.type !== "image/webp" ? file : await drawn(shot, [0, 0, w, t], 1, true);
+  await post({ of, part: "whole", data: await text64(whole) });
+  for (let n = 0; n < cols * rows; n++) {
+    const x = Math.max(0, Math.round((n % cols) * w / cols) - EDGE), y = Math.max(0, Math.round(Math.floor(n / cols) * t / rows) - EDGE);
+    const right = Math.min(w, Math.round((n % cols + 1) * w / cols) + EDGE), low = Math.min(t, Math.round((Math.floor(n / cols) + 1) * t / rows) + EDGE);
+    await post({ of, part: String(n + 1), data: await text64(await drawn(shot, [x, y, right - x, low - y], 1, photo)) });
+  }
+  await post({ of, grid: { w, h: t, cols, rows } });
 }
 const text64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(",") + 1)); r.onerror = () => no(new Error("The picture could not be read.")); r.readAsDataURL(blob); });
 
@@ -67,7 +90,7 @@ function add(files) {
   work += good.length; draw();
   last = last.then(async () => {                       // one after the other, so they keep their order
     for (const f of good) {
-      try { const got = await api("/api/pictures", { chat: chat.id, data: await text64(await smaller(f)) }); (chat.draft ||= []).push({ chat: chat.id, ...got }); } catch (e) { said(e.message); }
+      try { const got = await keep(f, chat.id); (chat.draft ||= []).push({ chat: chat.id, ...got }); } catch (e) { said(e.message); }
       work--; draw(); page.changed();
     }
   });
@@ -103,7 +126,7 @@ const thumb = (p) => h("button", { type: "button", class: "pic-open", title: `Pi
 export const row = (pics) => h("div", { class: "msg-pics" }, pics.map(thumb));
 
 function large(p) {
-  const box = h("dialog", { class: "pic-large", "aria-label": `Picture ${p.n}` }, h("img", { src: src(p), alt: `Picture ${p.n}` }), h("button", { type: "button", class: "btn small", onclick: () => box.close() }, "Close"));
+  const box = h("dialog", { class: "pic-large", "aria-label": `Picture ${p.n}` }, h("img", { src: src(p) + "&whole=1", alt: `Picture ${p.n}` }), h("button", { type: "button", class: "btn small", onclick: () => box.close() }, "Close"));
   box.addEventListener("close", () => box.remove());
   box.addEventListener("click", (e) => { if (e.target.tagName !== "BUTTON") box.close(); });
   document.body.append(box);

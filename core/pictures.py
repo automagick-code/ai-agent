@@ -127,6 +127,8 @@ def by_number(base, chat: str, number: int) -> Path:
 def drop(base, chat: str, name: str = "") -> None:
     """One he took out again before sending. Without a name: all of them, the chat is deleted."""
     if name:
+        from . import picture_whole
+        picture_whole.drop(base, chat, name)
         path(base, chat, name).unlink()
     else:
         shutil.rmtree(folder(base, chat), ignore_errors=True)
