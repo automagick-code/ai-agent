@@ -6,7 +6,7 @@ import re
 import time
 from pathlib import Path
 
-from . import agent_web, home, offers, offers_page
+from . import agent_web, home, offers, offers_page, pages_seen
 from .policy import NotRun
 
 LONGEST, ROOM = 420, 60                                # seconds for all pages together; new offers the model gets at once
@@ -47,17 +47,19 @@ def _look(access, url: str, way: str) -> list[dict]:
     return _in_tab(access)[1]
 
 
-def _in_tab(access) -> tuple[str, list[dict]]:
+def _in_tab(access) -> tuple[str, list[dict], str]:
+    """(address, the offers on it, its text)"""
     from . import bridge, browse
     tab = browse._tabs.get(browse._key(access))
     try:
         if not tab or browse.here(access, tab) == browse.OWN:
-            return "", []
+            return "", [], ""
         if browse._walled(tab.run("wall") or {}):
             raise ValueError("it asks whether a human is there")
-        return tab.url(), offers_page.read(str(tab.run("html") or ""), tab.url())
+        body = str(tab.run("html") or "")
+        return tab.url(), offers_page.read(body, tab.url()), agent_web.to_text(body)
     except bridge.Gone:
-        return "", []
+        return "", [], ""
 
 
 def begin(access, e: dict, event=lambda ev: None) -> str:
@@ -127,13 +129,14 @@ def after(access, name: str, args: dict, said: str) -> str:
         return said
     base, e = access.base, run["job"]
     try:
-        url, found = _in_tab(access) if name == "browser" else (_same(args.get("url")), offers_page.read(agent_web.pages.get(str(args.get("url")), ""), _same(args.get("url"))))
+        body = "" if name == "browser" else agent_web.pages.get(str(args.get("url")), "")
+        url, found, text = _in_tab(access) if name == "browser" else (_same(args.get("url")), offers_page.read(body, _same(args.get("url"))), agent_web.to_text(body))
     except (ValueError, OSError, NotRun):
         return said
     url = _same(url)
     d = offers.load(base, e["id"]) if found else {}
     if not found or offers_page.key(url) in d["offers"]:      # one offer with others below it is no list
-        return said
+        return _page(run, base, e, name, op, url, text, said)
     known = url in d["places"]
     got = offers.note(base, e["id"], url, found, "browser" if name == "browser" else "tools")
     _sheet(base, e)
@@ -144,6 +147,25 @@ def after(access, name: str, args: dict, said: str) -> str:
     text, keys = offers.words(url, got)
     offers.shown(base, e["id"], keys)
     return f"The app compared this page with the last time. The whole page: {'op read' if name == 'browser' else 'call the same once more'}.\n{text}"
+
+
+def _page(run: dict, base, e: dict, name: str, op, url: str, text: str, said: str) -> str:
+    """A page without offers: was it read in an earlier run, only what changed."""
+    if not url.startswith("http") or len(text) < pages_seen.LEAST or url in run["had"] or name == "browser" and op != "open":      # after a press the same address may show something else
+        return said
+    run["had"].add(url)
+    old = pages_seen.last(base, e["id"], url)
+    pages_seen.keep(base, e["id"], url, text)
+    return old and pages_seen.words(url, old, text, "op read" if name == "browser" else "call the same once more") or said
+
+
+def failed(access, name: str, args: dict, why: str) -> str:
+    """A page does not come, or not in time: what is known of it from an earlier run, "" = nothing."""
+    run = _runs.get(access.chat_id)
+    if not run or not (name == "web_fetch" or name == "browser" and args.get("op") == "open"):
+        return ""
+    old = pages_seen.last(access.base, run["job"]["id"], _same(args.get("url")))
+    return pages_seen.missing(old, why) if old else ""
 
 
 def end(base, e: dict, chat: str, got: dict, bad: bool) -> dict:

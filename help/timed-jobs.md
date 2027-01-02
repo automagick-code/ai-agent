@@ -1,7 +1,7 @@
 <!--
 page: Timed jobs
 opens: Timed jobs
-files: static/js/tools_timers.js, static/js/jobs_list.js, static/js/job_run.js, core/timers.py, core/job_form.py, core/timers_owed.py, core/offers.py, core/offers_run.py
+files: static/js/tools_timers.js, static/js/jobs_list.js, static/js/job_run.js, core/timers.py, core/job_form.py, core/timers_owed.py, core/offers.py, core/offers_run.py, core/pages_seen.py
 -->
 # Timed jobs
 
@@ -48,13 +48,15 @@ A timed job can not wait for your click. What needs your yes is left out, and it
 - **It runs later than its time:** one job runs at a time, and your own chat goes first.
 - **The same job stands there twice:** press "Join them". It becomes one job with several times.
 
-## Jobs that look for offers
+## What a job remembers
 For a job that looks at shops, auctions or deal boards, the app remembers what it saw.
 
 - **The first run** works as always. The app keeps each page with offers that your model opens: title, price, condition, link.
 - **From the second run on** the app opens these pages itself, before the model begins. The model gets only what is new, or has another price.
 - **The table:** all offers stand in a file "(name of the job) - offers.csv" in the job's folder. It opens in Excel.
 - **A run that breaks off** still shows what the app saw until then. The next run gets those offers once more, so nothing is lost.
+- **Every other page** is compared with the last run too. Nothing changed: the model is told so and does not read it again. Something changed: it gets only the new and the missing lines. The app still loads the page each time, or it could not know.
+- **A page that does not load:** the model gets the saved copy with its date, and is told that prices in it do not count.
 - **A page that asks whether a human is there** is left out and named in the result.
 
-Open the job on the page Timed jobs: **Remember offers** switches it on or off. Below it stand the pages it knows; the x takes one away. When you change what the job looks for, it learns its pages anew.
+Open the job on the page Timed jobs: **Remember pages** switches it on or off. Below it stand the pages it knows; the x takes one away. When you change what the job looks for, it learns its pages anew.

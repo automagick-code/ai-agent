@@ -205,6 +205,7 @@ The work itself: nothing here knows about the page.
 - `core/pagepics.py` Lets a model that can see read the pictures of a model's page:
 - `core/pageread.py` Reads a page the way it looks when finished (its scripts have run, folded parts are open):
 - `core/pageread_js.py` The script that turns a finished page into text (written like a README, so modelpage.find() can read it), pictures and links.
+- `core/pages_seen.py` ANY PAGE A TIMED JOB COMES BACK TO (his words 01-01 17:06:
 - `core/pagetables.py` Settings that stand in tables, and what a page says about speculative decoding (MTP, draft models).
 - `core/paths.py` Where things live:
 - `core/permissions.py` Whole groups of tools (allow / ask / off), the folders, and everything policy.py needs to know about a path.

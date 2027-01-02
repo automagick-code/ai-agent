@@ -151,6 +151,8 @@ class Runner:
             except (ValueError, OSError) as exc:      # this way failed: is there a next one? (core/ladder.py)
                 if not known and (hint := ladder.after(self.access, name, args, str(exc), True)):
                     exc.args = (f"{exc}\n[{hint}]",)
+                if not known and (was := offers_run.failed(self.access, name, args, str(exc))):
+                    exc.args = (was,)
                 raise
             hint = ladder.after(self.access, name, args, said, False) if name in ("web_fetch", "web_search", "browser", "computer", "run_command") else ""
             return f"{said}\n[{hint}]" if hint else said

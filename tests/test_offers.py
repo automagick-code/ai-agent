@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest import mock
 
-from core import agent_tools, agent_web, appdb, browse, job_results, offers, offers_page, offers_run, timers
+from core import agent_tools, agent_web, appdb, browse, job_results, offers, offers_page, offers_run, pages_seen, timers
 from core.policy import NotRun
 
 SHOP, DEALS = "https://shop.test/search?q=rtx", "https://deals.test/new"
@@ -157,6 +157,49 @@ class Run(unittest.TestCase):
         self.web[one := "https://shop.test/itm/900001?hash=1"] = page(ROWS)
         self.assertEqual(self.fetch(one), "THE WHOLE PAGE")
         self.assertEqual(len(offers.load(self.base, 1)["places"]), 1)
+
+
+ARTICLE = "<h1>Prices of memory</h1>" + "".join(f"<p>Line {i} tells something about memory modules and what they cost now.</p>" for i in range(40)) + "<p>3 hours ago, 1,204 views</p><p>Best kit: $80</p>"
+
+
+class AnyPage(Run):
+    URL = "https://news.test/memory"
+
+    def second(self, text):
+        self.web[self.URL] = ARTICLE
+        self.start("r1")
+        self.assertEqual(self.fetch(self.URL), "THE WHOLE PAGE")
+        self.end("r1", "RESULT: nothing")
+        self.web[self.URL] = text
+        self.start("r2")
+        return self.fetch(self.URL)
+
+    def test_the_same(self):
+        said = self.second(ARTICLE.replace("3 hours ago, 1,204 views", "5 hours ago, 1,377 views"))
+        self.assertIn("NOTHING HAS CHANGED", said)
+        self.assertLess(len(said), 2200)
+        self.assertEqual(self.fetch(self.URL), "THE WHOLE PAGE")      # asked once more
+
+    def test_only_the_lines_that_changed(self):
+        said = self.second(ARTICLE.replace("$80", "$65"))
+        self.assertIn("1 lines are new, 1 are gone", said)
+        self.assertIn("Best kit: $65", said)
+
+    def test_another_page_by_now(self):
+        self.assertEqual(self.second("".join(f"<p>Entirely other words number {i} about gardens and the trees in them</p>" for i in range(90))), "THE WHOLE PAGE")
+
+    def test_it_does_not_come(self):
+        self.second(ARTICLE)
+        said = offers_run.failed(self.access, "web_fetch", {"url": self.URL}, "timed out")
+        self.assertIn("timed out", said)
+        self.assertIn("may be out of date", said)
+        self.assertEqual(offers_run.failed(self.access, "web_fetch", {"url": "https://x.test"}, "timed out"), "")
+
+    def test_forgotten_with_the_job(self):
+        self.second(ARTICLE)
+        self.assertEqual(offers.view(self.base, 1)["pages"], 1)
+        offers.forget(self.base, 1)
+        self.assertEqual(offers.view(self.base, 1)["pages"], 0)
 
 
 if __name__ == "__main__":

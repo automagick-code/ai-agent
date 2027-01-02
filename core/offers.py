@@ -13,7 +13,7 @@ import time
 import urllib.parse
 from pathlib import Path
 
-from . import home, offers_page
+from . import home, offers_page, pages_seen
 from .watches import number
 
 PLACES, OFFERS, DAYS, SHOWN = 30, 6000, 60, 60        # pages of one job; offers kept; days an offer is kept after it was seen last; offers in one answer
@@ -48,6 +48,7 @@ def forget(base, job, place: str = "") -> None:
     """One page, or all that this job remembers."""
     with _lock:
         if not place:
+            pages_seen.forget(base, job)
             return _file(base, job).unlink(missing_ok=True)
         d = load(base, job)
         d["places"].pop(place, None)
@@ -173,4 +174,4 @@ def table(base, job) -> str:
 def view(base, job) -> dict:
     """For the page Timed jobs."""
     d = load(base, job)
-    return {"offers": len(d["offers"]), "places": [{"url": u, "at": p["at"], "n": p["n"], "bad": p.get("bad", "")} for u, p in d["places"].items()]}
+    return {"offers": len(d["offers"]), "pages": pages_seen.count(base, job), "places": [{"url": u, "at": p["at"], "n": p["n"], "bad": p.get("bad", "")} for u, p in d["places"].items()]}

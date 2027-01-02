@@ -56,9 +56,9 @@ function fields(r, edit) {
 
 /** The pages with offers the app looks at by itself before the model begins (core/offers.py). */
 function pages(r, edit, send) {
-  const o = r.offers, pick = h("select", { "aria-label": "Remember offers", onchange: (e) => edit({ remember: e.target.value === "yes" }) }, [["yes", "Yes"], ["no", "No"]].map(([v, t]) => h("option", { value: v, selected: (v === "yes") === r.remember }, t)));
-  return h("div", {}, line("Remember offers", "The app looks at the pages it knows before the model begins, and tells it only what is new or has another price. It learns the pages from the first run.", pick),
-    r.remember && (o.places.length || o.offers) ? h("details", { class: "small job-pages" }, h("summary", {}, `${o.places.length} ${o.places.length === 1 ? "page" : "pages"}, ${o.offers} offers remembered`),
+  const o = r.offers, pick = h("select", { "aria-label": "Remember pages", onchange: (e) => edit({ remember: e.target.value === "yes" }) }, [["yes", "Yes"], ["no", "No"]].map(([v, t]) => h("option", { value: v, selected: (v === "yes") === r.remember }, t)));
+  return h("div", {}, line("Remember pages", "The app compares each page with the last run, and the model gets only what changed. Pages with offers are looked at before the model begins. It learns them from the first run.", pick),
+    r.remember && (o.places.length || o.offers || o.pages) ? h("details", { class: "small job-pages" }, h("summary", {}, `${o.places.length} ${o.places.length === 1 ? "page" : "pages"}, with offers, ${o.offers} offers, ${o.pages} other pages remembered`),
       o.places.map((p) => h("div", { class: "row" }, h("a", { class: "grow", href: p.url, target: "_blank", rel: "noreferrer" }, p.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 90)), h("span", { class: p.bad ? "warn-text" : "muted" }, p.bad ? `not read: ${p.bad}` : `${p.n} offers, ${day(p.at)}`),
         h("button", { type: "button", class: "link", "aria-label": "Take this page away", onclick: () => send({ forget: { id: r.id, place: p.url } }) }, "\u00d7"))),
       button("Forget all of it", async () => await ask("Forget the pages and offers of this job? The next run begins anew.", "Forget") && send({ forget: { id: r.id } }))) : "");
