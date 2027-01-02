@@ -274,7 +274,7 @@ GROUPS = [
         _n("phone.wait", "Waits for your yes", "When it asks you something on the phone. After that it goes on without it, and the question goes into the queue on the page Permissions, Unanswered questions.", 30, 1, 1440, "minutes"),
         _n("phone.progress", "Sign of life every", "During long work you began from the phone: one line, what it is doing. 0 = never. For one job alone, write it into its job flow.", 0, 0, 240, "minutes"),
         _n("phone.late", "Counts as old after", "Telegram and your mailbox keep what you write while the PC is off or asleep. What is older than this when the PC wakes is an old message.", 60, 5, 1440, "minutes"),
-        _c("phone.old", "Old messages", "It always says so when a message is old. Only tell me: nothing is done, you write it again if it still counts.", "ask", ("say", "Only tell me"), ("ask", "Ask me first"), ("do", "Do them")),
+        _c("phone.old", "Old messages", "You wrote it more than an hour ago, while the PC was off or asleep. It always says so. Only tell me: nothing is done, you write it again if it still counts.", "ask", ("say", "Only tell me"), ("ask", "Ask me first"), ("do", "Do them")),
         _t("phone.quiet_from", "Quiet hours", "From and until, like 22:00 and 07:30. In the quiet time nothing comes by itself: results of timed jobs and signs of life wait until it is over. Your own messages are answered at any time. Empty = no quiet time.", ""),
         _t("phone.quiet_to", "Quiet until", "Like 07:30.", ""),
         _n("phone.most", "Most messages by itself", "What a job may send you of its own accord. So a job that runs in circles does not ring all night.", 20, 1, 200, "an hour"),

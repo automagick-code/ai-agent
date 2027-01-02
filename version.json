@@ -1,11 +1,17 @@
 {
- "version": "0.69.0",
+ "version": "0.69.1",
  "news": [
-  "One list \"Notes\" (Chat, Roles): notes and lessons are one thing now. Each goes along always, only when your message is about something, or only for some roles.",
-  "A project shows its own notes, its jobs and the commands it learned: Jobs, Projects.",
-  "\"Learn this\" in a chat writes such a note. A note you wrote yourself never goes away by itself."
+  "Two settings less for the phone: a question waits 30 minutes for your yes, and a message counts as old after an hour."
  ],
  "past": [
+  {
+   "version": "0.69.0",
+   "news": [
+    "One list \"Notes\" (Chat, Roles): notes and lessons are one thing now. Each goes along always, only when your message is about something, or only for some roles.",
+    "A project shows its own notes, its jobs and the commands it learned: Jobs, Projects.",
+    "\"Learn this\" in a chat writes such a note. A note you wrote yourself never goes away by itself."
+   ]
+  },
   {
    "version": "0.68.0",
    "news": [
@@ -373,19 +379,6 @@
     "The speed test begins from there, keeps your settings for the hard drive, and never keeps what takes over 2 GB more main memory. Older results no longer count: test again",
     "New button: Back to the memory-saving start, for one model or for all",
     "Models that spill over from the graphics card: a limit of your own for what is fast enough (20 tokens per second)"
-   ]
-  },
-  {
-   "version": "0.37.0",
-   "news": [
-    "Pressing buttons on websites works when the page is behind other windows. A small green pointer shows what it presses (can be switched off)",
-    "Diary: every part opens on a click, with links, whole paths and a button for the folder. What did not work says why, and whether it was your permissions",
-    "Addresses in answers can be clicked, and the model names them without being asked",
-    "When you delete a chat, the app asks what to do with the project only that chat uses: keep it or delete both. Can be switched off under Planning",
-    "New: clean up when it leaves a website. Its cookies there go after 30 seconds, for all websites or only some. Off until you switch it on (Computer use, Browser)",
-    "The list of websites opens in a window of its own",
-    "Dictation: words appear while you talk with a pinned window too, and the pause can go down to 0.2 seconds",
-    "Updates: Symphony comes first, a real progress bar, and no more lines to click away after ffmpeg"
    ]
   }
  ]

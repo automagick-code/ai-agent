@@ -398,3 +398,6 @@ Until now a run was a fold with its own little page, what he wrote became an ans
 - Questions: `/api/jobrun?here=1` says that he is there (window in front, mouse or keys in the last three minutes): `job_runs.there`. Then the question stays open and its time does not count as time of the run; otherwise no at once, as before. The security bot says yes to nothing there.
 - The end: `job_run.js made`: a line, the steps folded, the result and the files always in sight. Was he reading further up, the steps stay open.
 - FAULT found on the way: the model of the chat never saw a result that came after its last answer, because the saved history took its place. `transcript.since` puts it in. What a run did, step by step: `search_chats` with `run`.
+
+## Phone times are fixed (0.69.1, his word 01-01 13:25)
+`phone.wait` (30 minutes for his yes) and `phone.late` (60 minutes, then a message is old) are no settings any more: `options_fixed.GONE`.

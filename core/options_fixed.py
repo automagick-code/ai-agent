@@ -6,7 +6,7 @@ PLACES_ = ("mine", "project", "important", "outside", "userdata", "programs", "w
 FIXED = {"browser.whole", "browser.hands", "browser.clip", "browser.sight", "browser.behind", "browser.frames", "browser.mine", "browser.mine_tell", "browser.forget_wait",
          "voice.write", "voice.orders", "voice.join", "voice.doubts", "mine.again", "mine.short", "mine.learn"}
 # gone on 01-01 12:00 (his answers to the list of 29). The usual value in options.py is the fixed one; what was saved is taken out of the settings once, at the start (clean)
-GONE = {"app.names", "app.fold", "app.pictures", "app.picture_side", "keep.copy", "keep.files", "keep.watch", "keep.quiet", "phone.most", "phone.file_mb", "logins.length", "logins.signs", "logins.save", "logins.fill", "answers.never",
+GONE = {"app.names", "app.fold", "app.pictures", "app.picture_side", "keep.copy", "keep.files", "keep.watch", "keep.quiet", "phone.most", "phone.file_mb", "phone.wait", "phone.late", "logins.length", "logins.signs", "logins.save", "logins.fill", "answers.never",
         "important.db", "important.git", "important.sheet", "important.code", "important.empty", "race.slow", "race.worth", "race.remove", "models.floor_plan", "models.inside", "models.steps", "idle.rest", "idle.busy", "activity.away", "activity.mark", "activity.old",
         "voice.line", "input.enter", "input.spot", "typist.on", "typist.keys", "typist.where", "typist.wait", "typist.speed", "typist.enter",
         "plan.where", "plan.begin", "plan.added", "plan.parts", "plan.ask_project", "plan.chat_folder", "run.shell", "run.seconds", "run.most", "run.window", "web.gap", "web.browser", "web.data", "learn.lessons"}
