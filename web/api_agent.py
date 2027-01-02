@@ -43,7 +43,8 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         given = model_for.Given(app, access, chat_id, messages, load)      # in his turn, so that no other chat works
         try:
             yield from given.before()
-            port = app.server.status().get("port") or port
+            if given.works:                           # only then: who calls may have a server of its own (tasks/chat_try.py)
+                port = app.server.status().get("port") or port
             yield from work(given)
         finally:
             given.back()

@@ -1,11 +1,17 @@
 {
- "version": "0.70.0",
+ "version": "0.70.1",
  "news": [
-  "A timed job and a job flow can have a model of their own: \"Model\" at the job (Jobs, Timed jobs) and at the flow (Jobs, Job flows). It is loaded before the work, afterwards the one from before comes back.",
-  "Switch models by role: only when the work takes longer than the change. A small question stays with the loaded model.",
-  "Mended: after a change of the model in the middle of an answer, the answer could break off."
+  "Mended: the tests of the models in the workshop could not reach their model (new in 0.70.0)."
  ],
  "past": [
+  {
+   "version": "0.70.0",
+   "news": [
+    "A timed job and a job flow can have a model of their own: \"Model\" at the job (Jobs, Timed jobs) and at the flow (Jobs, Job flows). It is loaded before the work, afterwards the one from before comes back.",
+    "Switch models by role: only when the work takes longer than the change. A small question stays with the loaded model.",
+    "Mended: after a change of the model in the middle of an answer, the answer could break off."
+   ]
+  },
   {
    "version": "0.69.1",
    "news": [
@@ -366,17 +372,6 @@
    "version": "0.38.2",
    "news": [
     "The menu of the voice button takes your clicks again while it listens: \"Click to let it go\", \"Where my cursor is\" and the others"
-   ]
-  },
-  {
-   "version": "0.38.1",
-   "news": [
-    "Tests by themselves may run by day too, but never while you, one of your jobs or another program works on the PC",
-    "\"Waiting for you\" no longer locks the page behind it: the voice button works meanwhile. Pin gone? \"Again to ...\" brings the same window back",
-    "Memory before speed: what takes more main memory has to be at least 15% faster",
-    "Slow dense models are tried for planning alone, and kept only when clearly better there and at least 2 tokens per second. Both can be set",
-    "\"Waiting for you\" speaks plainly: what it wanted, for which of your requests, why it did not do it alone, and what your click does now. Mouse steps from hours ago can only be tried again or forgotten, and go by themselves after a day",
-    "\"Show me the chat\" (was: Go to it) jumps to the place in the chat"
    ]
   }
  ]
