@@ -1,22 +1,23 @@
 """His side of working in his browser (Computer use, Browser): is the extension there, his list of websites, his details for forms."""
 from __future__ import annotations
 
-from core import appdb, bridge, browser_list, browser_yes, ext_lock, flows, his_browser, ladder, link_front, manner, my_details, options, program_rules, sight_switch, site_check, site_groups, site_lists, site_mine, site_own, site_parts, site_rules, site_visits, switcher
+from core import appdb, bridge, browser_list, browser_yes, ext_lock, flows, his_browser, ladder, link_front, manner, my_details, options, program_rules, sight_switch, site_check, site_groups, site_lists, site_mine, site_own, site_parts, site_rules, site_visits, switcher, ways
 from core import typist
 
 
 def _sites(base, opt=options.Options({})) -> list[dict]:
     """His list, and the websites the model was on by itself; the one it was on last comes first. Each main website is one row, with its parts below it (his word 01-01 06:48): search.ebay.com, ebay.com/sch."""
     rules, own, seen, learned = site_rules.rules(base), site_own.load(base), site_visits.load(base), ladder.known(base)
+    typed = {n[5:]: r["at"] for n, r in ways.learned(base).items() if n.startswith("text ") and r["way"] == "letters"}
     shown, hands = site_parts.load(base), {n[5:] for n in manner.load(base) if n.startswith("site ")}
-    names = {*rules, *own, *seen, *shown, *hands, *(n for n, r in learned.items() if r["way"] != "tools" or "/" in n or r.get("his")), *(p for d in seen.values() for p in d.get("parts") or {})}
+    names = {*rules, *own, *seen, *shown, *hands, *(n for n, r in learned.items() if r["way"] != "tools" or "/" in n or r.get("his")), *typed, *(p for d in seen.values() for p in d.get("parts") or {})}
     below: dict = {}
     for n in names:
         main = site_rules.main(n)
         below.setdefault(main, set()).update({n} - {main})
 
     def row(k: str, visit: dict) -> dict:
-        return {"name": k, "what": rules.get(k, ""), "own": own.get(k, {}), "at": visit.get("at", 0) if visit.get("at", 0) > 1 else 0, "times": visit.get("times", 0), "way": {x: learned[k].get(x) for x in ("way", "his", "at", "why")} if k in learned else None}
+        return {"name": k, "what": rules.get(k, ""), "own": own.get(k, {}), "at": visit.get("at", 0) if visit.get("at", 0) > 1 else 0, "times": visit.get("times", 0), "way": {x: learned[k].get(x) for x in ("way", "his", "at", "why")} if k in learned else None, "typed": typed.get(k, 0)}
 
     def whole(k: str) -> dict:
         d = seen.get(k) or {}
@@ -41,6 +42,7 @@ def _off(app, name: str) -> None:
     site_own.drop(app.base, name)
     manner.change(app.base, f"site {name}", None)
     ladder.forget(app.base, name)
+    ways.learn(app.base, f"text {name}", "")
     if "/" not in name:
         site_rules.rule(app.base, name, "")
 
@@ -82,6 +84,8 @@ def post(app, req):
     elif isinstance(b.get("way"), dict):             # what works there, his word; "" = it finds out by itself
         name = site_rules.place(str(b["way"].get("name")))
         ladder.put(app.base, name, str(b["way"].get("way") or ""), "", True)
+    elif b.get("typed"):                              # found out that text only stays when it is typed: forget that
+        ways.learn(app.base, f"text {site_rules.place(str(b['typed']))}", "")
     elif isinstance(b.get("part"), dict):            # learning mode: {site, id, name, does} or {site, id, drop: true}
         site_parts.change(app.base, str(b["part"].get("site")), str(b["part"].get("id")), b["part"].get("drop") is True, **{k: b["part"][k] for k in ("name", "does") if k in b["part"]})
     elif isinstance(b.get("eyes"), str):              # the model that looks, "" = the best in the tests
@@ -132,13 +136,18 @@ def programs_get(app, req):
         open_ = sorted({program_rules.name(desk.program(w["id"])) for w in desk.windows()} - {""})
     except (OSError, ValueError, RuntimeError, AttributeError):
         open_ = []
-    what, ways = program_rules.rules(app.base), {k[8:]: v for k, v in manner.load(app.base).items() if k.startswith("program ")}
-    return {"rules": [{"name": k, "what": what.get(k, ""), "own": ways.get(k, {})} for k in sorted({*what, *ways})], "open": [p for p in open_ if not his_browser.is_browser(p)], "names": program_rules.KNOWN}
+    what, hands = program_rules.rules(app.base), {k[8:]: v for k, v in manner.load(app.base).items() if k.startswith("program ")}
+    works = {k[8:]: v for k, v in ways.learned(app.base).items() if k.startswith("program ")}
+    return {"rules": [{"name": k, "what": what.get(k, ""), "own": hands.get(k, {}), "way": works.get(k)} for k in sorted({*what, *hands, *works})], "open": [p for p in open_ if not his_browser.is_browser(p)], "names": program_rules.KNOWN}
 
 
 def programs_post(app, req):
-    """{name, what}: allow, ask, never, or "" = as for all programs. {name, put: {...}}: how it uses mouse and keyboard there (core/manner.py). {name, drop: true}: off the list."""
+    """{name, what}: allow, ask, never, or "" = as for all programs. {name, put: {...}}: how it uses mouse and keyboard there (core/manner.py). {name, way}: what works there, "" = it finds out by itself (core/ways.py). {name, drop: true}: off the list."""
     b = req["body"]
+    if isinstance(b.get("way"), str) or b.get("drop") is True:
+        ways.learn(app.base, manner.place("program", b.get("name")), str(b.get("way") or ""), "", True)
+        if not b.get("drop"):
+            return programs_get(app, req)
     if isinstance(b.get("put"), dict) or b.get("drop") is True:
         manner.change(app.base, manner.place("program", b.get("name")), None if b.get("drop") else b["put"])
         typist.follow(app)

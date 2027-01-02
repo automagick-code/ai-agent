@@ -106,7 +106,8 @@ def main() -> None:
     self_update.sweep(BASE)
     llama_same.begin()                    # the workshop: the llama.cpp and the model settings of his own copy
     app = App(BASE)
-    ways.move_search(app.base)
+    if left := ways.move(app.base):
+        logging.info("the page Ways is gone; this found no new place: %s", " | ".join(left))
     if gone := options_fixed.clean(app):
         logging.info("settings that are gone or changed: %s", ", ".join(gone))
     threading.Thread(target=lambda: (lessons.adopt(BASE, projects.listing()), know.adopt(BASE, projects.listing())), daemon=True).start()      # old lessons about the files of one project go to it

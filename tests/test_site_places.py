@@ -58,9 +58,9 @@ class Settings(Base):
         manner.change(self.base, manner.place("site", "ebay.com/sch"), {"type": "person"})
         got = manner.of(self.base, host=on("https://ebay.com/sch/a"))
         self.assertEqual((got["way"], got["type"]), ("human", "person"))
-        ways.change(self.base, ways.place("site", "ebay.com/sch"), "read", [{"way": "browser"}])
-        self.assertEqual(ways.rows(self.access, "read", "", on("https://ebay.com/sch/a"))[1], "site ebay.com/sch")
-        self.assertEqual(ways.rows(self.access, "read", "", on("https://ebay.com/itm/a"))[1], "")
+        ladder.put(self.base, "ebay.com/sch", "tools", "", True)
+        self.assertEqual(ladder.way_of(self.base, on("https://ebay.com/sch/a"))["way"], "tools")
+        self.assertEqual(ladder.way_of(self.base, on("https://ebay.com/itm/a")), {})
 
 
 class Learned(Base):

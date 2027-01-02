@@ -32,6 +32,8 @@ It can be on everywhere, or only in one program: leave it off here, click the pr
 ## One program its own way
 Click its name. "Mouse and typing" has Instant, Mouse and keyboard, and Natural. Below it stand how it types, how fast, and **New line**: Shift+Enter nearly everywhere, because it sends nothing. In Word and Excel the app takes Enter by itself.
 
+**What works here:** usually the model tries a command first, then the buttons of the window, then Natural. What worked after another way had failed is remembered for the program and comes first the next time. You can choose it yourself; then it stays.
+
 ## When something is odd
 - **Letters are missing in an old program:** set it to Natural. Are some still missing, lower "How fast it types".
 - **Nothing happens:** programs that run as administrator take nothing from Symphony.

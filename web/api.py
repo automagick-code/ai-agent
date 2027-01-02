@@ -505,8 +505,6 @@ ROUTES.update(api_jobruns.ROUTES)
 ROUTES.update(api_awake.ROUTES)
 ROUTES.update(api_race.ROUTES)
 
-from . import api_ways  # noqa: E402
-ROUTES.update(api_ways.ROUTES)
 from . import api_site_lists  # noqa: E402
 ROUTES.update(api_site_lists.ROUTES)
 from . import api_open  # noqa: E402

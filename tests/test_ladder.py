@@ -1,4 +1,5 @@
 """core/ladder.py: tools, then the browser, then Natural; and what worked on a website is remembered."""
+import json
 import tempfile
 import time
 import unittest
@@ -6,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest import mock
 
-from core import bridge, browse, hands, ladder, manner, options, site_rules, ways
+from core import bridge, browse, hands, ladder, manner, options, site_own, site_rules, ways
 from core.policy import NotRun
 
 
@@ -44,8 +45,7 @@ class Ladder(unittest.TestCase):
         self.access.settings = NS(load=lambda: {"agent": {"web.ladder": "stop"}})      # what he had set before 0.34 stays
         self.assertEqual(self.after("web_fetch", "HTTP 403", True, url=self.page), "")
         self.access.settings = None
-        for kind in ("read", "press"):
-            ways.change(self.base, "all", kind, [{"way": "tools"}, {"way": "browser"}, {"way": "human", "on": False}])
+        self.access.ways_said = {"read": ["tools", "browser"], "press": ["browser"]}
         self.assertTrue(self.after("web_fetch", "HTTP 403", True, url=self.page))
         self.assertEqual(self.after("browser", "It is grey.", True, op="click"), "")
         self.set["browser.on"] = False
@@ -87,33 +87,43 @@ class Ladder(unittest.TestCase):
             with self.assertRaises(NotRun):
                 browse._seen(self.access, tab)
 
-    # ---------- his own order (12-28 21:49) ----------
+    # ---------- what is set or known for one program, and his words for one job ----------
     def test_a_program_first_by_command_then_by_its_window(self):
         with mock.patch.object(ladder, "_program", lambda a, args: "photoshop"):
-            ways.change(self.base, "program photoshop", "program", None)
-            ways.learn(self.base, "program photoshop", "window")
-            ways.learn(self.base, "program photoshop", "")
-            ways.change(self.base, "program photoshop", "program", [{"way": "command"}, {"way": "window"}, {"way": "own", "flow": "", "text": "ask me"}, {"way": "human", "on": False}])
-            first = ladder.before(self.access, "computer", {"op": "click", "on": "3"})
-            self.assertIn("something else comes first: tool run_command", first)
+            self.assertEqual(ladder.before(self.access, "computer", {"op": "click", "on": "3"}), "")
+            ways.learn(self.base, "program photoshop", "command", "", True)
+            self.assertIn("the user set what works: tool run_command", ladder.before(self.access, "computer", {"op": "click", "on": "3"}))
             self.assertEqual(ladder.before(self.access, "computer", {"op": "click", "on": "3"}), "")      # the model may have its reason
-            self.assertIn("tool computer in the window of photoshop", self.after("run_command", "no such option", True, command="photoshop.exe --resize x.png"))
+            ways.learn(self.base, "program photoshop", "window", "found out")
+            self.assertEqual(ways.learned(self.base)["program photoshop"]["way"], "command")      # what he said stays
+            ways.learn(self.base, "program photoshop", "")
+            self.access.ways_said = {"program": ["command", "window"]}
+            self.assertIn("tool computer in the window of photoshop", self.after_command())
             self.after("computer", "Clicked.", False, op="click")
             self.assertEqual(ways.learned(self.base)["program photoshop"]["way"], "window")
-            self.after("computer", "gone", True, op="click")
-            self.assertIn("ask me", ladder._next(self.access, "program", "command", "photoshop", "", "photoshop") or "ask me")
+            self.access.ways_said = None
+            self.assertEqual([r["way"] for r in ways.rows(self.access, "program", "photoshop")[0]], ["window", "command", "human"])
+            self.assertIn("this worked: tool computer", ladder.before(self.access, "run_command", {"command": "photoshop.exe --resize y.png"}))
 
-    def test_a_way_he_switched_off_is_held_back_and_the_narrowest_place_counts(self):
-        ways.change(self.base, "all", "read", [{"way": "browser"}, {"way": "tools"}])
-        ways.change(self.base, "site shop.example.com", "read", [{"way": "tools"}, {"way": "browser", "on": False}])
-        self.assertIn("switched this way off for shop.example.com", ladder.before(self.access, "browser", {"op": "open", "url": self.page}))
+    def after_command(self):
+        with mock.patch.object(ladder, "_named", lambda a, c: "photoshop"):
+            return self.after("run_command", "no such option", True, command="photoshop.exe --resize x.png")
+
+    def test_a_way_his_words_leave_out_is_held_back(self):
+        self.access.ways_said = {"read": ["tools"]}
+        self.assertIn("switched this way off in this chat or job flow", ladder.before(self.access, "browser", {"op": "open", "url": self.page}))
         self.assertEqual(ladder.before(self.access, "web_fetch", {"url": self.page}), "")
-        self.assertEqual(ladder.before(self.access, "web_fetch", {"url": "https://other.example.org/x"}), "")
-        self.access.project_now = 3
-        ways.change(self.base, "project 3", "read", [{"way": "tools"}, {"way": "browser", "on": False}])
-        self.assertEqual(ladder.before(self.access, "web_fetch", {"url": "https://more.example.net/x"}), "")
         with self.assertRaises(ValueError):
-            ways.change(self.base, "all", "text", [{"way": "once", "on": False}, {"way": "letters", "on": False}])
+            ways.learn(self.base, "program photoshop", "tools", "", True)
+
+    def test_what_stood_on_the_page_ways_moves_over(self):
+        row = lambda *w: [{"way": x, "on": True} for x in w]      # noqa: E731
+        (self.base / "config" / "ways.json").write_text(json.dumps({"program photoshop": {"program": row("window", "command")}, "program paint": {"program": row("command", "window")},
+                                                                    "site a.example.com": {"read": [*row("tools", "browser"), {"way": "own", "on": True, "text": "use the list"}]}}))
+        self.assertEqual(ways.move(self.base), [])
+        self.assertEqual({k: (v["way"], v["his"]) for k, v in ways.learned(self.base).items()}, {"program photoshop": ("window", True)})
+        self.assertEqual(ladder.way_of(self.base, "a.example.com")["way"], "tools")
+        self.assertEqual(site_own.load(self.base)["a.example.com"]["note"], "use the list")
 
     def test_a_way_that_is_not_there_is_not_offered(self):
         self.set["browser.on"] = False

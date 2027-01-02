@@ -84,7 +84,12 @@ class Each(unittest.TestCase):
     def test_the_page_can_set_it(self):
         app = NS(base=self.base, settings=NS(load=lambda: {}), get_scan=lambda: {"models": []})
         got = api_browser.programs_post(app, {"body": {"name": "notepad", "put": NATURAL}})
-        self.assertEqual(got["rules"], [{"name": "notepad", "what": "", "own": NATURAL}])
+        self.assertEqual(got["rules"], [{"name": "notepad", "what": "", "own": NATURAL, "way": None}])
+        got = api_browser.programs_post(app, {"body": {"name": "notepad", "way": "window"}})["rules"][0]["way"]
+        self.assertEqual((got["way"], got["his"]), ("window", True))
+        from core import keep_way
+        self.assertEqual(keep_way._programs(self.base, [{"tool": "computer", "subject": "notepad"}]), "window, natural, command")
+        self.assertEqual(keep_way._programs(self.base, [{"tool": "computer", "subject": "notepad"}, {"tool": "computer", "subject": "paint"}]), "")
         self.assertEqual(api_browser.programs_post(app, {"body": {"name": "notepad", "drop": True}})["rules"], [])
         self.assertEqual(api_browser.post(app, {"body": {"manner": {"kind": "site", "name": "example.com", "put": {"way": "human"}}}})["manner"], {"site example.com": {"way": "human"}})
 

@@ -53,6 +53,6 @@ When a job went well on a website, a line under the answer asks whether to keep 
 - **Downloads are not held:** the extension needs one more right since version 2.8. Press the round arrow at the extension in your browser once, and allow it.
 - **It says the browser is not connected:** is your browser open, and is the extension switched on there?
 - **A tab stayed open:** it goes within half an hour. A tab you are looking at always stays.
-- **Which browser it reads in:** yours first, in a tab of its own that stays behind, with your logins. Is your browser closed, the app opens it, minimized, with your tabs as always ("Open when closed" switches that off). When you close it again, it stays closed for at least 15 minutes. Does the page not come, the app's own quick reader takes over by itself. What worked is remembered for each website. To change it: Computer use, Ways, "Read a web page".
+- **Which browser it reads in:** yours first, in a tab of its own that stays behind, with your logins. Is your browser closed, the app opens it, minimized, with your tabs as always ("Open when closed" switches that off). When you close it again, it stays closed for at least 15 minutes. Does the page not come, the app's own quick reader takes over by itself. What worked is remembered for each website. To change it for one website: click its name, "What works here".
 - **A page that asks whether a human is there:** the model leaves it and tells you. You can press it yourself in that tab.
 - **It can not read a page:** open Jobs, Activity. The line of that website says why.

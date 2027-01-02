@@ -449,7 +449,7 @@ The work itself: nothing here knows about the page.
 - `core/watch.py` What did a command do to the files?
 - `core/watchdog.py` Decides when the app window is gone, so the app can stop the model and exit.
 - `core/watches.py` WATCH THIS FOR ME (his wish; 12-28:
-- `core/ways.py` WHAT IT TRIES FIRST, AND WHAT THEN (his word 12-28 21:49:
+- `core/ways.py` WHAT IT TRIES FIRST, AND WHAT THEN.
 - `core/ways_desk.py` HOW IT RUNS RIGHT, at the command desk (his word 12-28 21:49).
 - `core/webguard.py` The only way out for the hidden browser:
 - `core/which_copy.py` TWO COPIES of the app (his go, 12-26 20:06):
@@ -515,7 +515,6 @@ What the page asks: one file for each part, its addresses stand in ROUTES at the
 - `web/api_voice.py` The microphone in the chat (core/voice.py, static/js/voice.js):
 - `web/api_voice_race.py` Page Voice, "Which one is best for my voice?" (core/voice_race.py, static/js/voice_race.js).
 - `web/api_waits.py` Stop here until ...
-- `web/api_ways.py` The page Ways (core/ways.py):
 - `web/api_working.py` What is being worked at right now (static/js/working.js):
 - `web/bench_inbox.py` Bench inbox:
 - `web/idle_tests.py` TESTS WHILE HE IS AWAY (his word 12-27 08:41):
@@ -680,7 +679,6 @@ The page.
 - `static/js/waiting.js` "Waiting for you (3)" on top of the chat list:
 - `static/js/wav.js` One channel, 16 kHz, 16 bit, as text:
 - `static/js/way_offer.js` Under an answer:
-- `static/js/ways.js` The page Ways:
 - `static/js/working.js` WHAT IS RUNNING:
 
 ## extension

@@ -6,7 +6,7 @@ import re
 import time
 from pathlib import Path
 
-from . import activity, diary, diary_say, flows, site_own, site_rules
+from . import activity, diary, diary_say, flows, program_rules, site_own, site_rules, ways
 from .store import JsonStore
 
 MOST = 40
@@ -40,6 +40,14 @@ def _step(r: dict) -> str:
     return f"Write {', '.join(names[:4])}." if names else ""
 
 
+def _programs(base, rows: list[dict]) -> str:
+    """What worked in the programs of this job after another way had failed (core/ways.py), when it is the same for all of them: it goes into the flow as its line "Ways for programs"."""
+    used = {program_rules.name(str(r.get("subject") or "")) for r in rows if r["tool"] == "computer" and r.get("subject")}
+    known = {n[8:]: r["way"] for n, r in ways.learned(base).items() if n.startswith("program ")}
+    found = {known.get(n, "") for n in used}
+    return {"command": "command, window, natural", "window": "window, natural, command", "human": "natural, window, command"}.get(next(iter(found)), "") if len(found) == 1 else ""
+
+
 def text(base, key: str, site: str = "") -> str:
     s = diary.one(base, key)
     steps: list[str] = []
@@ -51,9 +59,9 @@ def text(base, key: str, site: str = "") -> str:
             steps.append(one)
     if not steps:
         raise ValueError("There is no step in it that worked and could be done again.")
-    more = len(steps) - MOST
+    more, ways_ = len(steps) - MOST, _programs(base, s["rows"])
     asked = "; ".join(f"\"{t}\"" for t in s["fors"][:3])
-    return "\n".join([f"How it was done{' on ' + site if site else ''}. It was for: {asked}", "", *(f"{n}. {t}" for n, t in enumerate(steps[:MOST], 1)), *([f"(and {more} more steps, left out)"] if more > 0 else []), "",
+    return "\n".join([f"How it was done{' on ' + site if site else ''}. It was for: {asked}", "", *(f"{n}. {t}" for n, t in enumerate(steps[:MOST], 1)), *([f"(and {more} more steps, left out)"] if more > 0 else []), "", *([f"Ways for programs: {ways_}", ""] if ways_ else []),
                       "This is what worked last time, written down by the app. Take what is wanted THIS time in place of the old words. Something looks different: look for the same thing under another name. A step is not needed: leave it out. Paying, sending and deleting need the user's yes as always."])
 
 

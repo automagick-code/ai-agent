@@ -1,4 +1,4 @@
-"""THE WAY IN, ONE AFTER THE OTHER (his wish 12-28 00:24): its tools, if they fail the browser, if that does not work either: Natural, with mouse and keyboard. core/ways.py keeps his order for each kind of work and place; this file goes by it.
+"""THE WAY IN, ONE AFTER THE OTHER (his wish 12-28 00:24): its tools, if they fail the browser, if that does not work either: Natural, with mouse and keyboard. core/ways.py holds the order for each kind of work; this file goes by it.
 Plain code notices that a way failed and names the next one; the model does not have to come up with it. And before it looks for a fault in a page that he sees standing there, it has to look at the page as he does: tool browser, op look (a picture).
 WHAT WORKED IS REMEMBERED for each website (his word 00:31): config/site_ways.json {website: {way: tools | browser | human, why, at, his}}. The next time it begins with that way. After a month a learned one is tried anew, because websites change; what HE set stays."""
 from __future__ import annotations
@@ -120,7 +120,7 @@ def _program(access, args: dict) -> str:
 
 def _named(access, command: str) -> str:
     """A program with an order or a learned way of its own that this command is about."""
-    names = {n[8:] for n in (*ways.load(access.base), *ways.learned(access.base)) if n.startswith("program ")} | set(program_rules.rules(access.base))
+    names = {n[8:] for n in ways.learned(access.base) if n.startswith("program ")} | set(program_rules.rules(access.base))
     return next((n for n in sorted(names, key=len, reverse=True) if re.search(rf"(?<![\w-]){re.escape(n)}(?:\.exe)?(?![\w-])", command, re.I)), "")
 
 
@@ -145,7 +145,7 @@ def which(access, name: str, args: dict) -> tuple | None:
 
 
 def before(access, name: str, args: dict) -> str:
-    """Why this call is not the way to go now, "" = go on. What he switched off is always held back; the order only once in ten minutes, then the model may have its reason."""
+    """Why this call is not the way to go now, "" = go on. What his words for this job leave out is always held back; what he set or what worked at a program only once in ten minutes, then the model may have its reason."""
     try:
         return _before(access, name, args)
     except (AttributeError, KeyError, TypeError):
@@ -163,16 +163,15 @@ def _before(access, name: str, args: dict) -> str:
     url = str(args.get("url") or "")
     known = way_of(access.base, host) if host and kind in ("read", "press") else ways.learned(access.base).get(f"program {program}", {}) if program else {}
     if his and any(r["way"] == way and not r["on"] for r in rows) and left:
-        where = "in this chat or job flow" if his == "chat" else "for " + his.split(" ", 1)[-1].replace("all", "everything")
-        return f"Not tried: the user switched this way off {where}. His first way: {ways.say(access.base, kind, left[0], program, url)}"
+        return f"Not tried: the user switched this way off in this chat or job flow. His first way: {ways.say(access.base, kind, left[0], program, url)}"
+    if program and not his and known.get("his") and way != known["way"] and any(r["way"] == known["way"] for r in left) and _once(access, "his " + program):
+        return f"Not tried yet: for {program} the user set what works: {ways.say(access.base, kind, {'way': known['way']}, program)} Does that not fit this step: go on with this one."
     if name == "run_command" and not his and known.get("way") in ("window", "human") and any(r["way"] == known["way"] for r in left) and _once(access, "known " + program):
         return f"Not run yet: commands for {program} failed here before, this worked: {ways.say(access.base, kind, {'way': known['way']}, program)} Is this command about something else, send it once more."
     if his:                                           # his own order: the ways before this one that are there and have not failed here lately
         names = [r["way"] for r in left]
         first = next((r for r in left[:names.index(way)] if not _lately(access, place, r)), None) if way in names else None
         if first and (text := ways.say(access.base, kind, first, program, url)) and _once(access, f"order {kind} {place}"):
-            if first["way"] == "own":
-                _failed(access, place, _key(first))
             return f"Not tried yet: in the user's order something else comes first: {text} Does that not work, or does it not fit this step: go on with this one."
     return ""
 
@@ -180,12 +179,8 @@ def _before(access, name: str, args: dict) -> str:
 HUMAN = " There it works only in natural mode: look with op look, then tool computer in that window, op see, click and type."
 
 
-def _key(r: dict) -> str:
-    return r["way"] if r["way"] != "own" else "own " + (r.get("flow") or r.get("text") or "")[:60]
-
-
 def _lately(access, place: str, r: dict) -> bool:
-    return time.monotonic() - _trouble.get((access.chat_id, place, _key(r)), -1e9) < 3600
+    return time.monotonic() - _trouble.get((access.chat_id, place, r["way"]), -1e9) < 3600
 
 
 def _went(access, kind: str, place: str, way: str, why: str, host: str = "") -> None:
@@ -224,17 +219,15 @@ def _once(access, what: str) -> bool:
 
 
 def _next(access, kind: str, way: str, program: str, host: str, place: str, url: str = "") -> str:
-    """The next way in his order that has not failed here lately; "" = there is none."""
+    """The next way in the order that has not failed here lately; "" = there is none."""
     left = ways.order(access, kind, program, host)
     names = [r["way"] for r in left]
     later = left[names.index(way) + 1:] + left[:names.index(way)] if way in names else left
     for r in later:
         if r["way"] != way and not _lately(access, place, r) and (text := ways.say(access.base, kind, r, program, url)):
-            if not _once(access, f"{kind} {place} {_key(r)} {url}"):
+            if not _once(access, f"{kind} {place} {r["way"]} {url}"):
                 return ""
-            if r["way"] == "own":                     # it is told once; whether it worked is not known, so the next failure goes on
-                _failed(access, place, _key(r))
-            return f"This way did not work. The next one, as the user set it: {text}"
+            return f"This way did not work. The next one: {text}"
     return ""
 
 

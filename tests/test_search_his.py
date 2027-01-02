@@ -69,10 +69,10 @@ class His(unittest.TestCase):
     def test_what_stood_on_the_page_ways_moves_over_once(self):
         file = self.base / "config" / "ways.json"
         file.write_text(json.dumps({"all": {"search": [{"way": "browser", "on": True}, {"way": "tools", "on": True}], "read": [{"way": "tools", "on": True}]}, "project 3": {"search": [{"way": "tools", "on": True}]}}))
-        self.assertTrue(ways.move_search(self.base))
+        self.assertEqual(ways.move(self.base), ["all, read: tools", "project 3, search: tools"])
         self.assertEqual(self.names()[0], "Your browser")
-        self.assertEqual({k: list(v) for k, v in ways.load(self.base).items()}, {"all": ["read"]})
-        self.assertFalse(ways.move_search(self.base))
+        self.assertFalse(file.exists())
+        self.assertEqual(ways.move(self.base), [])
 
 
 if __name__ == "__main__":

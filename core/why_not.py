@@ -25,7 +25,7 @@ KNOWN = (  # what stands in the answer -> what he reads
     (r"HTTP (?:error )?5\d\d", "the website had a fault of its own"),
     (r"timed out|timeout|took too long", "it took too long"),
     (r"no file or folder|no such file", "that file is not there"),
-    (r"first way|switched this way off|something else comes first", "your order on the page Ways puts another way first"),
+    (r"first way|switched this way off|something else comes first", "what you set for this job, program or website puts another way first"),
 )
 HELD = re.compile(r"not allowed|did not allow|said no|never (?:touch|done)|the user has (?:set|put)|switched off|not on the list|denied|waits? for (?:his|the user)|for later", re.I)
 
