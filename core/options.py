@@ -79,6 +79,7 @@ GROUPS = [
         _b("browser.on", "Allow browser", "The model may work in the browser you use every day, in tabs of its own, with your logins and through a small extension of this app. It never sees a password. Searching and reading the web work without this.", False),
         _c("browser.place", "Visibility", "Background: a tab in the green group \"Agent\". Own window: you can watch, and it does not take the front away from you. Front: its tab and your browser come to the front when a job opens its first page.", "window",
            ("tab", "Background"), ("window", "Own window"), ("front", "Front")),
+        _b("browser.wake", "Open when closed", "When a job needs your browser and it is closed, the app opens it, minimized and behind your windows, with your tabs as always. When you close it again, it stays closed for at least 15 minutes. Off: the model reads with the quick reader then.", True),
         _b("browser.pointer", "Visible clicks", "A small green pointer shows for a second what it presses. Only for your eyes: your mouse stays yours.", True),
         _c("browser.tabs", "Close tabs when done", "Only the model's own tabs, those a website opened by itself meanwhile, and what was left over from a job that was cut off. Yours are never closed, and one you are looking at stays.", "close", ("close", "On"), ("keep", "Off")),
         _n("browser.tabs_most", "Max tabs", "The most tabs the model has open, all chats and jobs together. One too many: the one that was not used for the longest time goes.", 4, 1, 30, "tabs"),

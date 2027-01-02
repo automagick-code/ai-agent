@@ -67,8 +67,16 @@ class Reading(unittest.TestCase):
 
     def test_it_is_closed(self):
         with mock.patch.object(bridge, "there", lambda: False):
-            self.assertIn("quick text", self.read())
+            said = self.read()
+        self.assertIn("quick text", said)
+        self.assertNotIn("Tried first", said)
         self.assertEqual(self.asked, [("tools",)])
+        self.assertEqual(ladder.way_of(self.base, "shop.test"), {})      # that says nothing about the website
+
+    def test_it_was_closed_and_is_opened(self):
+        with mock.patch.object(bridge, "there", lambda: False), mock.patch.object(reading.wake, "up", lambda access: ""):
+            self.assertIn("worth reading", self.read())
+        self.assertEqual(self.asked, [("browser", "c1-reads", True)])
 
     def test_the_next_way_by_itself_and_remembered(self):
         self.tab = bridge.Gone("the browser did not answer in time")

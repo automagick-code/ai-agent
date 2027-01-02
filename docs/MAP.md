@@ -445,6 +445,7 @@ The work itself: nothing here knows about the page.
 - `core/vram.py` Watches the video memory of every NVIDIA card while something runs, and remembers the highest value per card.
 - `core/waiting.py` WAITING FOR YOU:
 - `core/waits.py` STOP HERE UNTIL ...
+- `core/wake.py` HIS BROWSER IS CLOSED, and a job needs it:
 - `core/watch.py` What did a command do to the files?
 - `core/watchdog.py` Decides when the app window is gone, so the app can stop the model and exit.
 - `core/watches.py` WATCH THIS FOR ME (his wish; 12-28:

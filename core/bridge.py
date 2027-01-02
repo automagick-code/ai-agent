@@ -49,6 +49,9 @@ def status() -> dict:
 
 def poll(base, browser: str, version: str, hold: float = HOLD) -> dict:
     """The extension asks: is there something to do?"""
+    if browser and browser != _seen["browser"]:
+        from . import wake
+        wake.remember(base, browser)
     with _door:
         _seen.update(at=time.monotonic(), browser=str(browser)[:40], version=str(version)[:20])
         _door.notify_all()

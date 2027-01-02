@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import copy
 
-from . import agent_web, behind, bridge, ladder, page_shell, site_rules, ways
+from . import agent_web, behind, bridge, ladder, page_shell, site_rules, wake, ways
 from .policy import NotRun
 
 LEAST = 300                                           # letters: with fewer a page does not count as read
@@ -13,6 +13,10 @@ WALL = "this page asks whether a human is there. Leave it, go on with the rest, 
 
 class Wall(ValueError):
     """A check for humans: here it ends."""
+
+
+class Closed(ValueError):
+    """His browser is not there. That says nothing about the website."""
 
 
 def _own(access):
@@ -29,8 +33,6 @@ def order(access, url: str) -> list[str]:
     except (ValueError, NotRun):
         return ["tools"]
     names = [r["way"] for r in ways.order(access, "read", host=host) if r["way"] in ("browser", "tools")]
-    if "browser" in names and not bridge.there():
-        names.remove("browser")
     known = ladder.way_of(access.base, host)
     first = {"human": "browser"}.get(known.get("way"), known.get("way"))
     if first in names and (known.get("his") or not ways.rows(access, "read", host=host)[1]):
@@ -43,6 +45,8 @@ def _browser(access, url: str) -> str:
     own, args = _own(access), {"op": "open", "url": url}
     if browse_gate.gate(own, args):
         raise ValueError("it needs the user's yes for this website")
+    if not bridge.there() and (why := wake.up(access)):
+        raise Closed(why)
     browse.run(own, args)
     tab = browse._tabs.get(browse._key(own))
     if not tab or tab.held or tab.failed:
@@ -68,7 +72,7 @@ def _browser(access, url: str) -> str:
 
 def fetch(access, url: str, hidden: bool, data: str) -> str:
     """The text of the page, with a line on what was tried before."""
-    url, tried, last = url.strip(), [], None
+    url, tried, last, failed = url.strip(), [], None, False
     url = url if "://" in url else "https://" + url
     way = order(access, url)
     if not way:
@@ -88,10 +92,12 @@ def fetch(access, url: str, hidden: bool, data: str) -> str:
                 raise Wall(WALL) from None
             last = exc
             tried.append(f"{'the user' + chr(39) + 's browser' if w == 'browser' else 'the quick reader'}: {' '.join(str(exc).split())[:160]}")
-            ladder.missed(access, url, w)
+            if not isinstance(exc, Closed):
+                failed = True
+                ladder.missed(access, url, w)
             continue
-        ladder.worked(access, url, w, bool(tried))
-        return said + (f"\n[Tried first, without success: {tried[0]}.]" if tried else "")
+        ladder.worked(access, url, w, failed)
+        return said + (f"\n[Tried first, without success: {tried[0]}.]" if failed else "")
     if len(tried) == 1:
         raise last
     raise ValueError("The page could not be read. Tried: " + "; ".join(tried))

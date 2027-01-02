@@ -18,12 +18,13 @@ def find() -> str:
     """The first browser found, or ""."""
     if os.name != "nt":
         return os.environ.get("LOCAL_AGENT_BROWSER", "")          # the app is for Windows; this is for trying it elsewhere
+    return next(iter(places()), "")
+
+
+def places() -> list[str]:
+    """Every one of the three that is on this PC."""
     roots = [os.environ.get(k, "") for k in ("LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)")]
-    for place in _PLACES:
-        for root in roots:
-            if root and (Path(root) / place).is_file():
-                return str(Path(root) / place)
-    return ""
+    return [str(Path(root) / place) for place in _PLACES for root in roots if root and (Path(root) / place).is_file()]
 
 
 def name() -> str:

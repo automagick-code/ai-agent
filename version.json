@@ -1,11 +1,18 @@
 {
- "version": "0.65.0",
+ "version": "0.66.0",
  "news": [
-  "Mouse, keyboard and typing have plain names now: Instant, Mouse and keyboard, and Natural (Computer use, Programs; the same for each program and website).",
-  "Natural types with random pauses around \"How fast it types\". The settings for evenly, between two limits, shortest and longest pause and how fast the mouse moves are gone; each choice has its own fitting speed.",
-  "In a chat say \"in natural mode\"."
+  "Is your browser closed when a job needs it, the app opens it by itself: minimized, behind your windows, with your tabs as always.",
+  "When you close it again, it stays closed for at least 15 minutes. To switch it off: Computer use, Browser, \"Open when closed\"."
  ],
  "past": [
+  {
+   "version": "0.65.0",
+   "news": [
+    "Mouse, keyboard and typing have plain names now: Instant, Mouse and keyboard, and Natural (Computer use, Programs; the same for each program and website).",
+    "Natural types with random pauses around \"How fast it types\". The settings for evenly, between two limits, shortest and longest pause and how fast the mouse moves are gone; each choice has its own fitting speed.",
+    "In a chat say \"in natural mode\"."
+   ]
+  },
   {
    "version": "0.64.0",
    "news": [
@@ -380,23 +387,6 @@
     "Phone page, mended: the link to Tailscale had a full stop too many at its end, so Tailscale said \"node not found\".",
     "Setting up the phone page: a list looks at each thing for real (Tailscale on this PC, connected, your phone, MagicDNS, HTTPS), says what is missing, and opens the right page. \"Look again now\" instead of waiting.",
     "Links in Symphony open in your usual browser and no longer in Edge."
-   ]
-  },
-  {
-   "version": "0.35.0",
-   "news": [
-    "Activity is a diary now: when, how long, for which job, and what was done on each website, in plain sentences. The app writes it from its own log, the model can not change a word. What counts (paying, sending, deleting) is red. \"All steps\" is one click away. If you like, the model adds a short summary; the app checks it (off as it comes).",
-    "The page Browser shows how many websites it went to this week, and each visit: when, how long, what it did there.",
-    "Lists of good and bad websites (Computer use, Browser): one click fetches them (about 21 MB), then they stay fresh by themselves. Websites with malware or fraud and pure ad addresses are not opened. On websites hardly anybody knows it only reads and asks once before it presses something. Your own list always wins.",
-    "Model management: one page for what each model is good at, the race, the settings finder and the speed test. It says which models could go and why, with Delete. The app never deletes a model you downloaded yourself.",
-    "The race tries the most promising model first: newer ones, and those with better benchmarks than yours where both have the same benchmark. It says why. Your own tests decide.",
-    "It tells you when a maker improved the file of a model you have, or a newer version is out. Or it fetches and tests it by itself: a switch. Guides linked on a model's page are read too, with the model they count for.",
-    "Dictating: you can stop to think. When you go on, the whole sentence is listened to once more and put together.",
-    "Stutters, restarts and ums are cleaned up. \"As I said it\" brings your own words back. If you like, the model makes the text readable before it is sent; the app checks that no number, name or \"not\" was lost.",
-    "Words it was not sure of are underlined; click one to correct it. The model is told to ask before it deletes, buys or sends because of such a word.",
-    "Voice page: \"Which one is best for my voice?\" compares the listening models you have. A bigger one can do the second listening.",
-    "The app remembers which form of a command works, and whether that belongs to one project or counts everywhere (Tools, What it learned). Tools that do the same can be joined with one click.",
-    "Your browser's extension is new (1.9): press reload at it once."
    ]
   }
  ]

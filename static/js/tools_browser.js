@@ -23,7 +23,7 @@ export const showGone = () => { open.add("gone"); st = null; setTimeout(function
 export const forgetBrowser = () => { st = null; forgetVisits(); };
 
 export function browserTab(redraw, tell) {
-  const items = set.data.groups.find((g) => g.id === "browser").items, first = ["browser.on", "browser.place", "browser.pointer", "browser.with", "browser.tabs", "browser.tabs_most", "browser.tabs_idle", "browser.keep_way"], usual = items.filter((x) => !first.includes(x.id) && !x.id.startsWith("browser.model"));
+  const items = set.data.groups.find((g) => g.id === "browser").items, first = ["browser.on", "browser.wake", "browser.place", "browser.pointer", "browser.with", "browser.tabs", "browser.tabs_most", "browser.tabs_idle", "browser.keep_way"], usual = items.filter((x) => !first.includes(x.id) && !x.id.startsWith("browser.model"));
   const top = [head("Browser settings", ""), h("div", { class: "perm-card" }, rows(first.map((id) => items.find((x) => x.id === id)).filter(Boolean)), h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Vision model"), h("div", { class: "muted small" }, "Chosen at the role \"Seeing\".")), h("button", { type: "button", class: "btn small", onclick: () => show("Chat", "Roles") }, "Open Roles")))];
   const load = () => api("/api/browser").then((d) => { st = d; redraw(); if (!d.there) return api("/api/browser", { connect: true }); }).catch((e) => tell(e.message, true));
   if (!st) { load(); return [...top, h("p", { class: "muted small" }, "Loading…")]; }

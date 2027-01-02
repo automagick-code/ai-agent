@@ -7,7 +7,7 @@ import re
 import secrets
 import time
 
-from . import downloads, agent_web, behind, bridge, browser_yes, click_rules, did as did_, his_tab, job_pages, keep_way, logins, manner, my_details, page_sight, save_bubble, site_parts, site_check, site_forget, site_own, site_rules, site_visits, timers, ways, quiet
+from . import downloads, agent_web, behind, bridge, browser_yes, click_rules, did as did_, his_tab, job_pages, keep_way, logins, manner, my_details, page_sight, save_bubble, site_parts, site_check, site_forget, site_own, site_rules, site_visits, timers, ways, quiet, wake
 from .policy import NotRun
 
 OPS = ("open", "here", "read", "look", "scroll", "behind", "parts", "name", "teach", "keep", "click", "fill", "details", "password", "new_password", "download", "back", "close")
@@ -195,6 +195,8 @@ def _run(access, args: dict) -> str:
             browser_yes.given(access.base, site_rules.asked(access, name))
             site_rules.once(access.chat_id, site_rules.asked(access, name))
         old = _tabs.get(_key(access))
+        if op != "here" and not bridge.there():      # closed: the app opens it, minimized (core/wake.py)
+            wake.up(access)
         if op == "here":
             tab = his_tab.Tab(_hosts(access), front)
             tab.pointer = access.opt("browser.pointer") is True
