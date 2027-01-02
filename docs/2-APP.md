@@ -32,9 +32,7 @@ A Windows app in Python (standard library only) with its own web page. It starts
 | `runtime` | The llama.cpp versions, side by side |
 | `python3152` | The app's own Python |
 | `Models` | The models |
-| `research` | Reports the model wrote. Not in git |
 | `docs` | This spec |
-| `archive` | The one place for old things, see ARCHIVE.md. Not in git |
 
 ## The main files
 | Part | Files in `core` |

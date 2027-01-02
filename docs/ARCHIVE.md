@@ -1,6 +1,5 @@
-# Archive: old ideas and old files, and the way back
-The ONE place for everything that is no longer used. Part 1: ideas and systems that were taken out. Part 2: where the old files are.
-Looking for something? Search this file for the word first. Nothing in the archive is read by the app.
+# Archive: old ideas, and the way back
+Ideas and systems that were taken out. Looking for something? Search this file for the word first. The old files on the PC were deleted on 01-01-2027, git has the code.
 
 ## How to get old code back
 Everything that was ever in the app stands in git. The mark `before-cleanup` (commit c9c33b6, 2026-12-24) is the last state with all the old systems.
@@ -9,7 +8,7 @@ Everything that was ever in the app stands in git. The mark `before-cleanup` (co
 - A whole folder next to the app: `git archive before-cleanup ai-base/core/lang -o lang.zip`
 About 66,500 lines went that day. Do not put an old system back in whole; take the one part that is needed.
 
-## Part 1. Ideas and systems
+## Ideas and systems
 | Name | Dates | What it was | Why it went | Worth keeping | Where (before-cleanup, in ai-base) |
 |---|---|---|---|---|---|
 | Memory system | 12-13 to 12-24 | The model saved facts, lessons and wishes with a reach (task, project, always); checks before each save; clean up, ageing | Hardly used; needed more and more checks; one old tip steered it wrong | Never save without a source, never "tool X does not work" without the failed call; old things carry a date | core/recall, memo, items, keeping, grounded, closing, ageing |
@@ -55,32 +54,3 @@ What was measured then about planning with this model
 - The model counts badly: the app counts.
 
 How other agents do it (read in their source 12-16 and 12-17: Hermes, Codex, claude-mem, Letta, Qwen Code, Mem0, Engram, Graphiti, Goose, OpenHands, smolagents). They agree: the start of the prompt stays fixed; only a little is always sent, the rest is looked up; saving happens after the work; "nothing to save" is normal; raw chats are kept. Plain code is a better judge of "done" than a model.
-
-## Part 2. Old files on the PC: `archive/` (not in git)
-`archive/INDEX.md` lists every pack: what it is, where it stood, when it can be thrown away. In short:
-| Folder | What |
-|---|---|
-| old-docs | The first design papers, the long memory specification, search by meaning |
-| old-code | Trial copies and packs of 12-12 to 12-24 |
-| old-data | Earlier settings (`settings/`, the way back), the old memory store, what the old systems had saved, old prompts |
-| replaced | The files of the app before each change, by time |
-| test-runs | Old test runs with the real model, packed |
-
-## Part 3. The old papers of the Claude project
-Up to 12-25 the project held 43 papers. What was right in them stands in this spec; the ideas stand in part 1.
-| Old paper | Now in |
-|---|---|
-| GOALS, WORKFLOW-RULES, DESIGN, memorymanagement.txt | 1-GOALS, 10-TESTING |
-| DESIGN-STACK, DESIGN-TRAIL | 3-STEPS, 7-MODELS (how the server behaves) |
-| TOOLS, DESIGN-EXTEND | 4-TOOLS, 8 |
-| DESIGN-COMPUTER | 5-COMPUTER |
-| RESEARCH, RESEARCH-MEMORY, MEMORY | this file, 9-PROJECTS |
-| SPEC-SPEED, CONFIGURATOR | 7-MODELS |
-| DESIGN-JOBS, -PIECES, -SETS, -MADLIB, -LOOPS, -LANGUAGE, -DRIVER, -WORKPLAN, BUILD-LANGUAGE, STATUS-WORKFLOW | 8-WORKING-PLANS, this file |
-| DESIGN-PROJECTS | 9-PROJECTS |
-| PLAN-C1 | 4-TOOLS (code help) |
-| ROADMAP, PLAN-intake, WHERE-WE-ARE | 1-GOALS, HANDOFF |
-| TEST-ROUNDS, RUN4, NIGHT-PLAN, NIGHT-LOG, HANDOFF-NOW, HANDOFF-FREE-RUN | diaries; their lessons stand in LESSONS and 10-TESTING |
-| docs/START, HELP, ROADMAP, ARCHITECT | instructions for the first app; copies in `archive/old-docs` |
-| llama-help.txt, llama_flags_sorted.csv | the flags of an old llama.cpp; the app asks each version for its own list |
-| GHIDRA-REFERENCE | stays as it is: the reference for taking programs apart |

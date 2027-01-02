@@ -34,7 +34,7 @@ Nothing is changed by itself: button "Use the fastest settings from the speed te
 | 12-21 quick, 32,000 | 34% faster than plain automatic |
 | 12-25 full, 100,000, q8_0 | 31% faster: reading in blocks of 2048, two tokens guessed ahead by the model's own helper layers. His settings before (guess repeated text) were 7% slower than plain automatic |
 | 12-25 full, 100,000, again with both versions | 43% faster with the same settings and the model copied into main memory (`--load-mode none`). That one copy gave 3% the first time and 13% the second: not sure, and it takes 20 GB of the 32 GB. Not switched on |
-Switched on 12-25: the settings of the first full test. Old settings: archive, `settings/`.
+Switched on 12-25: the settings of the first full test.
 Guessing ahead pays only when enough guesses are right; how many differs by kind of text and is measured, there is no fixed number.
 
 ## Outside models as advisers (built 12-26, tried only with pretend services, never with a real key)

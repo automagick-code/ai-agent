@@ -753,14 +753,12 @@ Tests with the real model.
 - `tasks/stack_try.py` Real model on the stack (core/stack.py).
 - `tasks/step_cases.py` NEXT MOVE (his ideas, 12-25 14:44):
 - `tasks/unittest_here.py` Runs unittest with the current folder on the import path (12-21:
-- `tasks/web_trial.py` Asks every web search source once and prints which ones work from this PC.
 - `tasks/worker.py` The model at work in a test:
 
 ## tools
 Small helpers for building.
 
 - `tools/help_check.py` Is the help still true?
-- `tools/help_for.py` Prints only one flag's entry from catalog/llama-help.txt.
 - `tools/make_map.py` Writes docs/MAP.md:
 - `tools/make_symphony.py` ONCE, 12-26:
 - `tools/news.py` A new version:

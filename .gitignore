@@ -1,61 +1,21 @@
-# --- Python / interpreter ---
+# --- Python ---
 python3152/
 __pycache__/
 *.pyc
-_inspect*.py
 
-# --- Caches, logs, downloads ---
-hub_cache/
-logs/
-*.log
-
-# --- Scratch / working / old ---
-/work/
-/archive/
+# --- Folders on this PC only ---
+/claude-notes/
+/config/
+/logs/
+/runtime/
 /trials/
+/cache/
 
-# --- Nested repo + downloaded content ---
-research/
-
-# --- Models (weights — large, personal, not source) ---
-Models/
-
-# --- Old git metadata (renamed) ---
-.git-old/
-
-# --- llama.cpp runtime ---
-runtime/
-
-
-# retired material kept on this PC
-_old/
-config/
-_ready/
-
-
-# hidden browser profile (private browsing data) and page caches
-cache/
-
-# backups made before each deploy (this PC only)
-_night_backup/
-
-# the key of the extension in the user's browser
+# --- Guards: these must never be public, wherever they turn up ---
+*.db
+*.sqlite
 **/extension/key.js
 **/extension/pair.json
 
-# his copy of the program: his things and older versions
-Chats/
-Projects/
-versions/
-*.bad
-*.tmp
-
-# databases are never part of the program
-*.db
-*.sqlite
-
-# output of the tests
+# --- Output of the tests ---
 .suite/
-
-# notes of Claude and of him about the work: only on this PC, never public
-/claude-notes/

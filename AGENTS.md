@@ -5,5 +5,5 @@ Before building anything read `docs/LESSONS.md`.
 
 - This is WINDOWS. Use PowerShell or short Python, not Linux commands.
 - Never read a big file whole. Search first.
-- Old systems, ideas and files: search `docs/ARCHIVE.md`, then `archive/INDEX.md`. The app does not use them.
+- Old systems and ideas: search `docs/ARCHIVE.md`. Their code stands in git only.
 - Files of about 175 lines or less, one job each. Python with the standard library only.

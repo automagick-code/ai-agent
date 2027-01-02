@@ -16,7 +16,7 @@ Started 2026-12-25. One file for each part of the app. What stands here is how i
 | CHANGING.md | How to change something, step by step |
 | 10-TESTING.md | How things are tested, and what the tests showed |
 | LESSONS.md | What went wrong and the rule from it. Read before building |
-| ARCHIVE.md | Every old idea and old file: what it was, why it went, how to get it back |
+| ARCHIVE.md | Every old idea: what it was, why it went, how to get its code back from git |
 
 Rules for these files
 - The same files stand in two places: `docs/` in the app's folder and `spec/` in the Claude project. A change goes to both.
