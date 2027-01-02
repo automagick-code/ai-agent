@@ -1,6 +1,7 @@
-"""HOW IT USES MOUSE AND KEYBOARD, FOR EACH PLACE (his wish 12-27 23:46: "a per program setting for use like a human, or per web page, or for the browser, and typing like a human ... we have it for paste, but need it for everything").
+"""HOW IT USES MOUSE AND KEYBOARD, FOR EACH PLACE (his wish 12-27 23:46: a setting for each program, each web page or the whole browser).
 The settings of the group input count everywhere. A program, his browser as a whole and a single website can each have their own; what is not set there follows the wider one: website, then the browser, then everywhere. config/manner.json: {"program notepad": {"way": "human"}, "browser": {...}, "site example.com": {...}}.
-What he says in a chat ("like a human") counts before all of it. It is there for programs and pages that lose letters or wait for a real mouse, and because he likes to watch along; a check that asks whether a person sits there stays his (page.js, own.human)."""
+Three ways (his word 01-01 20:52): any = Instant, hands = Mouse and keyboard, human = Natural. Typing: quick = Instant, person = Natural. The path, the pace and the spot follow from the way.
+What he says in a chat ("in natural mode") counts before all of it. It is there for programs and pages that lose letters or wait for a real mouse, and because he likes to watch along; a check that asks whether a person sits there stays his (page.js, own.human)."""
 from __future__ import annotations
 
 import random
@@ -10,11 +11,12 @@ from pathlib import Path
 from . import his_browser, pointer, program_rules, site_rules, typist
 from .store import JsonStore
 
-CHOICES = {"way": ("any", "hands", "human"), "path": ("jump", "even", "person"), "pace": ("slow", "normal", "quick"), "spot": ("middle", "random"), "type": ("quick", "even", "range", "person"), "enter": ("enter", "shift", "space"),
+CHOICES = {"way": ("any", "hands", "human"), "type": ("quick", "person"), "enter": ("enter", "shift", "space"),
            "put": ("letters", "paste"), "clip": ("on", "off")}               # put: how his dictated words get there (voice.put)
-NUMBERS = {"speed": (1, 200), "least": (0, 60000), "most": (0, 60000)}
-USUAL = {"way": "hands", "path": "even", "pace": "normal", "spot": "middle", "type": "quick", "speed": 30, "least": 40, "most": 200, "enter": "shift"}      # without any settings (tests)
-PERSON = {"way": "human", "path": "person", "spot": "random", "type": "person"}
+NUMBERS = {"speed": (1, 200)}
+BEFORE = ("even", "range")                            # kinds of typing until 0.64: they are Natural now
+USUAL = {"way": "hands", "path": "even", "pace": "quick", "spot": "middle", "type": "quick", "speed": 30, "enter": "shift"}      # without any settings (tests)
+PERSON = {"way": "human", "path": "person", "pace": "normal", "spot": "random", "type": "person"}
 OFFICE = {"winword", "excel", "powerpnt", "soffice", "wordpad"}      # there Shift+Enter is something else: a line inside the paragraph, or one cell up
 LONGEST = 240                                         # seconds for one box of a website; a longer text goes faster
 
@@ -24,11 +26,11 @@ def _store(base) -> JsonStore:
 
 
 def _old(base) -> None:
-    """The list "letter by letter" of before 0.29: each of its programs becomes one that types evenly."""
+    """The list "letter by letter" of before 0.29: each of its programs becomes one that types letter by letter."""
     file = Path(base) / "config" / "program_letters.json"
     if file.exists():
         names = program_rules.old_letters(base)
-        _store(base).change(lambda now: {f"program {n}": {"type": "even", **(now.get(f"program {n}") or {})} for n in names})
+        _store(base).change(lambda now: {f"program {n}": {"type": "person", **(now.get(f"program {n}") or {})} for n in names})
         file.unlink(missing_ok=True)
 
 
@@ -36,9 +38,13 @@ def load(base) -> dict:
     _old(base)
     out = {}
     for place, d in _store(base).load().items():
-        if isinstance(d, dict) and (row := {k: v for k, v in d.items() if _fits(k, v)}):
+        if isinstance(d, dict) and (row := {k: v for k, v in _today(d).items() if _fits(k, v)}):
             out[str(place)] = row
     return out
+
+
+def _today(d: dict) -> dict:
+    return {**d, "type": "person"} if d.get("type") in BEFORE else d
 
 
 def _fits(k: str, v) -> bool:
@@ -92,7 +98,7 @@ def of(base, program: str = "", host: str = "", browser: bool = False) -> dict:
     if host or browser:
         from . import ladder, site_groups, ways
         group = rows.get(f"kind {site_groups.of(base, host)}", {}) if host and any(n.startswith("kind ") for n in rows) else {}
-        learned = {"type": "even"} if host and ways.letters_on(base, host) else {}      # it was found out that text only gets in there when it is typed
+        learned = {"type": "person"} if host and ways.letters_on(base, host) else {}      # it was found out that text only gets in there when it is typed
         learned |= {"way": "human"} if host and ladder.way_of(base, host).get("way") == "human" else {}      # it was found out that only this works there
         own: dict = {}
         for name in site_rules.chain([n[5:] for n in rows if n.startswith("site ")], host) if host else ():      # the website, then its part
@@ -136,7 +142,7 @@ class Manner:
     """What counts now at one place. said: what he said in this chat ("" = nothing), usual: the settings (id -> value) or None."""
 
     def __init__(self, own: dict, usual=None, said: str = "", way: str = "", text: str = "") -> None:
-        self.own, self.usual = {**own, **({"letters": {"type": "even"}, "once": {"type": "quick"}}.get(text, {}))}, usual      # text: a line "Ways for typing: letters" in his message or job flow
+        self.own, self.usual = {**own, **({"letters": {"type": "person"}, "once": {"type": "quick"}}.get(text, {}))}, usual      # text: a line "Ways for typing: letters" in his message or job flow
         self.way = said or own.get("way") or way or self._usual("way")
         self.said = said
 
@@ -147,22 +153,21 @@ class Manner:
     def __call__(self, k: str):
         if self.said == "human" and k in PERSON:
             return PERSON[k]
-        if k in ("path", "spot") and k not in self.own:      # they follow the way (his word 01-01): no settings of their own any more
+        if k in ("path", "pace", "spot"):              # they follow the way: no settings of their own
             return PERSON[k] if self.way == "human" else USUAL[k]
         got = self.own.get(k)
         got = self._usual(k) if got is None else got
         return "person" if k == "type" and got == "quick" and self.way == "human" else got
 
     def typing(self, style: str = "", speed=None, enter: str = "", letters: bool = False) -> tuple | None:
-        """(seconds for a letter, style as typist.rest wants it, new line), None = all at once. What the model was told to give comes first."""
-        kind = style.lower().replace(" ", "") or str(self("type"))
-        if kind == "quick" and not (letters or speed or enter):
+        """(seconds for a letter, new line), None = at once. style: natural or instant. What the model was told to give comes first."""
+        kind = {"natural": "person", "instant": "quick", "": str(self("type")), **dict.fromkeys(("human", *BEFORE), "person")}.get(style.lower().strip(), style.lower().strip())
+        new, enter = enter, enter.lower() or str(self("enter"))
+        if kind not in CHOICES["type"] or enter not in CHOICES["enter"]:
+            raise ValueError("style is natural or instant; speed is in letters a second; new_line is enter, shift (Shift+Enter) or space.")
+        if kind == "quick" and not (letters or speed or new):
             return None
-        kind = {"quick": "even", "person": "human", "range": f"{int(self('least'))}-{int(self('most'))}"}.get(kind, kind)
-        enter = enter.lower() or str(self("enter"))
-        if kind not in ("even", "human") and not re.fullmatch(r"\d{1,5}-\d{1,5}", kind) or enter not in CHOICES["enter"]:
-            raise ValueError("style is even, human, or the shortest and longest pause in milliseconds, like 40-200; new_line is enter, shift (Shift+Enter) or space.")
-        return 1 / max(.5, min(float(speed or self("speed")), 500)), kind, enter
+        return 1 / max(.5, min(float(speed or self("speed")), 500)), enter
 
     # ---------- for the tool browser: the same, sent to the extension ----------
     def press(self, start: tuple, box: dict) -> dict:
@@ -173,11 +178,11 @@ class Manner:
         return {"way": [[a, b, round(s * 1000)] for a, b, s in way], "dx": x - box["x"], "dy": y - box["y"], "hold": round(random.uniform(50, 130)) if self("path") == "person" else 40}
 
     def rests(self, text: str) -> list[int]:
-        """Milliseconds after each letter; [] = all at once."""
+        """Milliseconds after each letter; [] = at once."""
         how = self.typing()
         if how is None:
             return []
-        out = [typist.rest(c, *how[:2]) * 1000 for c in text]
+        out = [typist.rest(c, how[0]) * 1000 for c in text]
         less = min(1.0, LONGEST * 1000 / max(1.0, sum(out)))
         return [round(x * less) for x in out]
 

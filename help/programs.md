@@ -11,9 +11,13 @@ How your model uses programs with a window: with mouse and keyboard, as you do. 
 "Programs that are not in the list" counts for all of them. Under "Programs with their own settings" you add one by its name, such as notepad, and choose what counts for it.
 
 ## How it works there
-- **The fastest that works:** buttons are pressed and boxes filled through Windows itself. The mouse is only used where that does not work.
-- **Mouse and keyboard only:** always with the mouse.
-- **Like a human:** slow enough to watch. The mouse goes in a bend, and it types letter by letter. Good for old programs that lose letters.
+- **Instant:** buttons are pressed and boxes filled through Windows itself. The mouse is only used where that does not work.
+- **Mouse and keyboard:** always these two, straight and quick.
+- **Natural:** the mouse goes in a slight bend, at a speed you can follow, and it types letter by letter. Good for old programs that lose letters.
+
+"How it types" is Instant (a box is filled in one go) or Natural (letter by letter). "How fast it types" is the average for Natural and for Type my clipboard. The pause after each letter is random around it, and longer after a sentence.
+
+For one chat, say it in your message: "in natural mode", "with the mouse and keyboard" or "without the mouse".
 
 "Pause while you use the PC" keeps it from taking the mouse out of your hand.
 
@@ -21,13 +25,13 @@ How your model uses programs with a window: with mouse and keyboard, as you do. 
 Typed: your words are sent as letters, and your clipboard is not touched. Pasted: for windows that take no letters, such as another PC through Moonlight.
 
 ## Type my clipboard
-For windows in which pasting does not work. Switch it on, and Ctrl+V types the text letter by letter, like a person. Esc stops it. Pictures and files are pasted as always.
+For windows in which pasting does not work. Switch it on, and Ctrl+V types the text letter by letter, in the Natural way. Esc stops it. Pictures and files are pasted as always.
 
 It can be on everywhere, or only in one program: leave it off here, click the program's name and switch it on there. Websites have the same under Computer use, Browser.
 
 ## One program its own way
-Click its name. "Mouse and typing" has Like a person, The fastest, and "Choose each thing". There you also find **New line**: Shift+Enter nearly everywhere, because it sends nothing. In Word and Excel the app takes Enter by itself.
+Click its name. "Mouse and typing" has Instant, Mouse and keyboard, and Natural. Below it stand how it types, how fast, and **New line**: Shift+Enter nearly everywhere, because it sends nothing. In Word and Excel the app takes Enter by itself.
 
 ## When something is odd
-- **Letters are missing in an old program:** set it to "Like a person", or its speed lower.
+- **Letters are missing in an old program:** set it to Natural. Are some still missing, lower "How fast it types".
 - **Nothing happens:** programs that run as administrator take nothing from Symphony.

@@ -78,7 +78,7 @@ function did(r) {
   return r.did.length ? [h("div", { class: "perm-row" }, h("div", { class: "perm-text", style: "flex:1" }, h("b", {}, "What it did there"), h("ul", { class: "small site-did" }, r.did.map(([at, text]) => h("li", {}, h("span", { class: "muted" }, `${when(at)}  `), text)))))] : [];
 }
 
-const WAY = [["tools", "The quick reader"], ["browser", "Only your browser"], ["human", "Only like a person, with mouse and keyboard"]];
+const WAY = [["tools", "The quick reader"], ["browser", "Only your browser"], ["human", "Only natural, with mouse and keyboard"]];
 const works = (r) => (r.way ? `works: ${WAY.find((w) => w[0] === r.way.way)?.[1].toLowerCase()}${r.way.his ? " (you said so)" : ""}` : "");
 /** What it found out about getting in there; he can say it himself. up: what counts for the website above a part. */
 const wayRow = (r, send, up) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "What works here"), h("div", { class: "muted small" }, !r.way ? (up ? "Nothing of its own: the same as for the whole website." : "Nothing special found out: it takes the usual ways one after the other.") : r.way.his ? "You said so. It stays." : `Found out ${when(r.way.at)}. After a month it is tried anew.`)),

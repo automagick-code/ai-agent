@@ -1,4 +1,4 @@
-"""core/ladder.py: tools, then the browser, then like a person; and what worked on a website is remembered."""
+"""core/ladder.py: tools, then the browser, then Natural; and what worked on a website is remembered."""
 import tempfile
 import time
 import unittest
@@ -122,7 +122,7 @@ class Ladder(unittest.TestCase):
         self.assertEqual([r["way"] for r in ways.order(self.access, "program", "notepad")], ["command"])
 
     def test_his_words_or_the_job_flow_say_it_for_one_job(self):
-        self.assertEqual(ways.said(self.base, "Do the invoices.\nWays for programs: window, then command\n- Ways: browser, person"), {"program": ["window", "command"], "read": ["browser", "human"], "press": ["browser", "human"]})
+        self.assertEqual(ways.said(self.base, "Do the invoices.\nWays for programs: window, then command\n- Ways: browser, natural"), {"program": ["window", "command"], "read": ["browser", "human"], "press": ["browser", "human"]})
         self.assertEqual(ways.said(self.base, "there are many ways: some are good"), {})
         self.access.ways_said = {"read": ["browser"]}
         self.assertEqual([r["way"] for r in ways.order(self.access, "read", host="shop.example.com")], ["browser"])

@@ -55,9 +55,9 @@ class Settings(Base):
 
     def test_mouse_and_ways_too(self):
         manner.change(self.base, manner.place("site", "ebay.com"), {"way": "human"})
-        manner.change(self.base, manner.place("site", "ebay.com/sch"), {"type": "even"})
+        manner.change(self.base, manner.place("site", "ebay.com/sch"), {"type": "person"})
         got = manner.of(self.base, host=on("https://ebay.com/sch/a"))
-        self.assertEqual((got["way"], got["type"]), ("human", "even"))
+        self.assertEqual((got["way"], got["type"]), ("human", "person"))
         ways.change(self.base, ways.place("site", "ebay.com/sch"), "read", [{"way": "browser"}])
         self.assertEqual(ways.rows(self.access, "read", "", on("https://ebay.com/sch/a"))[1], "site ebay.com/sch")
         self.assertEqual(ways.rows(self.access, "read", "", on("https://ebay.com/itm/a"))[1], "")

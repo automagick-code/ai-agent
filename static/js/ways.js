@@ -31,7 +31,7 @@ export function waysTab(redraw, tell) {
     at !== "all" && at !== "browser" && d.places[at] ? h("div", { class: "row pad-y" }, button(`Take off all that is set for ${called(at)}`, async () => { const old = at; more.delete(old); if (await send({ drop: old })) { at = "all"; redraw(); } })) : "",
     head("Found out by itself", "", "When one way failed and another one worked, the app remembers it for that website or program and begins there the next time. After a month it tries anew, because websites and programs change."),
     h("div", { class: "perm-card" }, d.found.length ? d.found.map((r) => found(r, send)) : h("div", { class: "muted small pad-y" }, "Nothing yet.")),
-    h("p", { class: "muted small" }, "In a job flow, or in your message, a line like \"Ways for programs: window, command\" or \"Ways: browser, person\" counts for that one job. \"Ways for typing: letters\" makes it type letter by letter.")];
+    h("p", { class: "muted small" }, "In a job flow, or in your message, a line like \"Ways for programs: window, command\" or \"Ways: browser, natural\" counts for that one job. \"Ways for typing: letters\" makes it type letter by letter.")];
 }
 
 /** One kind of work: its ways as a list with a number, a tick, arrows; and "as everywhere". */
@@ -49,9 +49,9 @@ function work(k, send, redraw) {
       own ? button(at === "all" ? "The usual order again" : "As in the wider place", () => put(null)) : "")));
 }
 
-const WAY = [["tools", "Its tools"], ["browser", "Your browser"], ["human", "Like a person"]];
+const WAY = [["tools", "Its tools"], ["browser", "Your browser"], ["human", "Natural"]];
 function found(r, send) {
-  const what = { window: "its window", human: "like a person", command: "a command", letters: "text typed letter by letter", browser: "your browser", tools: "its tools" }[r.way];
+  const what = { window: "its window", human: "natural, with mouse and keyboard", command: "a command", letters: "text typed letter by letter", browser: "your browser", tools: "its tools" }[r.way];
   return h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, r.name), h("div", { class: "muted small" }, r.his ? "Set by you" : `${r.site ? "" : `Works: ${what}. `}${r.why} ${new Date(r.at * 1000).toLocaleDateString([], { month: "short", day: "numeric" })}`)),
     r.site ? h("select", { "aria-label": `What works on ${r.name}`, onchange: (e) => send({ site: r.name, way: e.target.value }) }, [...WAY, ["", "Forget it"]].map(([v, t]) => h("option", { value: v, selected: v === r.way }, t))) : button("Forget it", () => send({ forget: r.id })));
 }

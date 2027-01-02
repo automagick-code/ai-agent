@@ -217,7 +217,7 @@ def _run(access, args: dict) -> str:
         said = _page(access, tab)
         if (pic := _picture(access, tab)):
             return said + pic
-        if manner.here(access, host="" if job_pages.mine(url) else site_rules.host(url), browser=True).way == "human" and tab.url().startswith("http") and not tab.held:      # like a person: it looks at what came up
+        if manner.here(access, host="" if job_pages.mine(url) else site_rules.host(url), browser=True).way == "human" and tab.url().startswith("http") and not tab.held:      # Natural: it looks at what came up
             try:
                 said += "\n" + _seen(access, tab)
             except (ValueError, NotRun) as exc:

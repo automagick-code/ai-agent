@@ -8,7 +8,7 @@ import time
 
 TELLS = {"change": "when it changes", "below": "when it is at or below", "above": "when it is at or above", "always": "each time"}
 NAME, KEEP, MISSES = "Watch this for me", 200, 3
-FLOW = """1. Is an address given: read that page. Its own tools first; do they fail, the browser: open it, and look at it as a person does.
+FLOW = """1. Is an address given: read that page. Its own tools first; do they fail, the browser: open it, and look at the page itself (op look).
 2. Is no address given: search, and open the pages that fit best, up to five.
 3. Take the value from what stands there NOW. Never from memory, never estimated, never from the last time. Several offers: the lowest one that is really the thing asked for (the right model, the right condition, still to be had). An auction that is still running is no price.
 4. Do nothing else on the page: buy nothing, send nothing, sign in nowhere.

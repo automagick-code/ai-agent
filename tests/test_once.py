@@ -62,8 +62,8 @@ class Box(unittest.TestCase):
             manner.change(self.base, manner.place("browser"), {"type": "quick", "way": "any"})
             manner.change(self.base, manner.place("kind", "unknown"), {"type": "person", "put": "paste"})
             self.assertEqual(manner.of(self.base, "", "tiny.org", True), {"type": "person", "way": "any", "put": "paste"})
-            manner.change(self.base, manner.place("site", "tiny.org"), {"type": "even"})
-            self.assertEqual(manner.of(self.base, "", "tiny.org", True)["type"], "even")
+            manner.change(self.base, manner.place("site", "tiny.org"), {"type": "quick"})
+            self.assertEqual(manner.of(self.base, "", "tiny.org", True)["type"], "quick")
         with self.assertRaises(ValueError):
             manner.place("kind", "nonsense")
 

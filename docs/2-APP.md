@@ -249,7 +249,7 @@ Kept window (`core/dictate_pin.py`, his wish 19:12): "stay here" / Pin; `there()
 
 0.28.0 (night of 12-27):
 - MODEL RACE: `core/race_pick.py` (what fits: MoE up to card - 2 GB + 40 % of main memory, dense only inside the card, real bits by size / number of parameters; list from unsloth, ggml-org, bartowski, lmstudio-community and the most talked about), `core/race.py` (list `config/model_race.json`, who won: better in one kind of work, or as good and a tenth faster; far behind after 6 tests = lost), `web/race_run.py` (one round; hangs in `web/idle_tests.py`, which does the testing), `static/js/race.js`. Only what the race fetched is ever removed. Not tried yet with a real download.
-- `core/pointer.py`: way, speed and spot of the mouse (input.path, input.pace, input.spot).
+- `core/pointer.py`: path, speed and spot of the mouse; they follow from `input.way`.
 - `core/selfcheck.py`: "Check Symphony"; also `{"do":"selfcheck"}` in the inbox -> `logs/selfcheck.json`. On his PC on 12-27: all right.
 - Results of comparisons name the model now. The check of "school" no longer counts the backup folder.
 

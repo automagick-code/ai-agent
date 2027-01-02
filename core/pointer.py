@@ -1,4 +1,4 @@
-"""How the mouse goes to a button, and where in it it clicks (his wish 12-27 10:49 and 23:14): it finds the button, knows its size, goes there for real and clicks at another spot inside each time. All of it can be set (options, group input): the way, the speed, the spot.
+"""How the mouse goes to a button, and where in it it clicks (his wish 12-27 10:49 and 23:14): it finds the button, knows its size, goes there for real and clicks at another spot inside each time. How it goes there follows from the way he chose (core/manner.py): Natural in a bend, else straight and quick.
 It is there so that he can follow it with his eyes and so that programs that watch the pointer (games, drawing) see a movement. Not for getting past checks that ask whether a person sits there: those stay his."""
 from __future__ import annotations
 

@@ -2,28 +2,25 @@
 import { h } from "./api.js";
 import { info, st } from "./opts.js";
 
-const PERSON = { way: "human", path: "person", spot: "random", type: "person" }, FAST = { way: "any", path: "jump", spot: "middle", type: "quick" }, NONE = { pace: "", speed: "", least: "", most: "", enter: "" };
-const is = (own, set) => Object.entries(set).every(([k, v]) => own[k] === v) && Object.keys(own).length === 4;
-const kind = ({ put, clip, ...own }) => !Object.keys(own).length ? "" : is(own, PERSON) ? "person" : is(own, FAST) ? "fast" : "own";
-const KINDS = { person: "Like a person", fast: "The fastest", own: "Your own choice" };
+const PICK = { "": { way: "", type: "" }, any: { way: "any", type: "quick" }, hands: { way: "hands", type: "" }, human: { way: "human", type: "" } };      // Instant fills boxes at once too; Natural always types
+const general = (id) => st.data.groups.flatMap((g) => g.items).find((x) => x.id === `input.${id}` || x.id === `voice.${id}` || x.id === id);
+const called = (x, v) => x.choices.find((c) => c[0] === v)?.[1] || "", word = (id, v) => called(general(id), v);
 /** For the line under a name. */
-export const said = (own) => { const k = kind(own || {}); return k ? `mouse and typing: ${KINDS[k].toLowerCase()}` : ""; };
-const shown = new Set(), general = (id) => st.data.groups.flatMap((g) => g.items).find((x) => x.id === id);
+export const said = (own) => (own?.way ? `mouse and typing: ${word("way", own.way).toLowerCase()}` : own?.type ? `typing: ${word("type", own.type).toLowerCase()}` : "");
 
 /** own: what is set there; wider: what counts for it otherwise (the browser, for a website), else the general settings; put({name: value}): "" = as everywhere. */
 export function manner(own, wider, put, where) {
-  const items = st.data.groups.find((g) => g.id === "input").items.filter((x) => x.id !== "input.quiet"), now = kind(own), more = shown.has(where) || now === "own";
-  const usual = (x) => { const k = x.id.slice(6), v = wider?.[k] ?? x.value; return x.type === "choice" ? x.choices.find((c) => c[0] === v)?.[1] : `${v}${x.unit ? ` ${x.unit}` : ""}`; };
-  const type = own.type || wider?.type || items.find((x) => x.id === "input.type").value, human = (own.way || wider?.way) === "human";
-  const counts = (k) => k === "speed" ? type !== "quick" && type !== "range" || human : k === "least" || k === "most" ? type === "range" : true;
+  const up = (k) => wider?.[k] ?? general(k).value, now = (k) => own[k] || up(k), natural = now("way") === "human";
+  const clip = general("typist.paste")?.value === "all" ? "on" : "off", clips = (own.clip || wider?.clip || clip) === "on", typed = natural || now("type") !== "quick";
   const as = wider ? "As for all websites" : "As everywhere";
   const line = (label, help, control) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, label), help ? info(help) : ""), control);
-  const list = (k, label, usual_, choices) => h("select", { "aria-label": `${label}, ${where}`, onchange: (e) => put({ [k]: e.target.value }) }, h("option", { value: "" }, `${as} (${usual_})`), choices.map(([v, t]) => h("option", { value: v, selected: v === own[k] }, t)));
-  const one = (x) => { const k = x.id.slice(6); return line(x.label, x.help, x.type === "choice" ? list(k, x.label, usual(x), x.choices) : h("input", { type: "number", min: x.min, max: x.max, step: "any", value: own[k] ?? "", placeholder: usual(x), "aria-label": `${x.label}, ${where}`, onchange: (e) => put({ [k]: e.target.value }) })); };
-  items.push({ id: "input.enter", label: "New line", help: "Shift+Enter makes a new line nearly everywhere and sends nothing. In Word and Excel the app takes Enter by itself.", type: "choice", value: "shift", choices: [["shift", "Shift+Enter"], ["enter", "Enter"], ["space", "A blank"]] });
-  const on = general("typist.paste")?.value === "all" ? "On" : "Off", clip = line("Type my clipboard", "Ctrl+V types the clipboard letter by letter here, in place of pasting it.", list("clip", "Type my clipboard", wider?.clip ? { on: "On", off: "Off" }[wider.clip] : on, [["on", "On"], ["off", "Off"]]));
-  return [line("Mouse and typing", "Like a person: the mouse goes there in a bend, clicks another spot each time, and it types letter by letter with uneven pauses. The fastest: buttons are pressed and boxes filled in one go. What you say in a chat (\"like a human\") counts before this.",
-    h("select", { "aria-label": `Mouse and typing, ${where}`, onchange: (e) => { const v = e.target.value; if (v === "own") { shown.add(where); return put({}); } shown.delete(where); const none = Object.fromEntries(Object.keys({ ...PERSON, ...NONE }).map((k) => [k, ""])); put({ ...none, ...(v === "person" ? PERSON : v === "fast" ? FAST : {}) }); } },
-      h("option", { value: "" }, as), ["fast", "person", "own"].map((k) => h("option", { value: k, selected: k === (more ? "own" : now) }, k === "own" ? "Choose each thing\u2026" : KINDS[k])))),
-  ...(more ? [...items.filter((x) => counts(x.id.slice(6))).map(one)] : []), clip];
+  const list = (label, help, value, usual, choices, set) => line(label, help, h("select", { "aria-label": `${label}, ${where}`, onchange: (e) => set(e.target.value) }, h("option", { value: "" }, usual ? `${as} (${usual})` : as), choices.map(([v, t]) => h("option", { value: v, selected: v === value }, t))));
+  const way = general("way"), type = general("type"), speed = general("speed"), put_ = general("put");
+  return [list("Mouse and typing", "Instant: buttons are pressed and boxes filled in one go. Mouse and keyboard: straight and quick. Natural: the mouse goes there in a slight bend, clicks another spot each time, and it types letter by letter with random pauses. What you say in a chat (\"in natural mode\") counts before this.",
+    own.way, word("way", up("way")), way.choices, (v) => put(PICK[v])),
+  natural ? "" : list(type.label, "Instant: a box is filled in one go. Natural: letter by letter with random pauses, for programs and pages that lose letters.", own.type, word("type", up("type")), type.choices, (v) => put({ type: v })),
+  typed || clips ? line(speed.label, speed.help, h("input", { type: "number", min: speed.min, max: speed.max, step: "any", value: own.speed ?? "", placeholder: `${up("speed")} ${speed.unit}`, "aria-label": `${speed.label}, ${where}`, onchange: (e) => put({ speed: e.target.value }) })) : "",
+  list("New line", "Shift+Enter makes a new line nearly everywhere and sends nothing. In Word and Excel the app takes Enter by itself.", own.enter, { shift: "Shift+Enter", enter: "Enter", space: "A blank" }[wider?.enter || "shift"], [["shift", "Shift+Enter"], ["enter", "Enter"], ["space", "A blank"]], (v) => put({ enter: v })),
+  list(put_.label, put_.help, own.put, called(put_, up("put")), put_.choices, (v) => put({ put: v })),
+  list("Type my clipboard", "Ctrl+V types the clipboard letter by letter here, in place of pasting it.", own.clip, { on: "On", off: "Off" }[wider?.clip || clip], [["on", "On"], ["off", "Off"]], (v) => put({ clip: v }))];
 }

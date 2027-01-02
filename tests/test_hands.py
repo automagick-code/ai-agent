@@ -74,8 +74,8 @@ class HandsTest(unittest.TestCase):
             h.do({"op": "click", "on": "Save"})
 
     def test_his_words_choose_the_way(self):
-        for text, way in (("rename the file on my computer", ""), ("open notepad using the mouse and keyboard", "hands"), ("do this on my computer using the mouse and keyboard like a human", "human"),
-                          ("type it like a person in the window", "human"), ("explain it like a human", ""), ("do it without the mouse", "any"), ("my mouse is broken, which one shall i buy", "")):
+        for text, way in (("rename the file on my computer", ""), ("open notepad using the mouse and keyboard", "hands"), ("do this on my computer using the mouse and keyboard in natural mode", "human"), ("type it naturally in the window", "human"), ("open notepad and type this, use natural", "human"),
+                          ("explain it naturally", ""), ("write a natural sounding mail and open it on my computer", ""), ("type a natural language query in the program", ""), ("type it in the window, not natural typing", "any"), ("do it without the mouse", "any"), ("my mouse is broken, which one shall i buy", "")):
             self.assertEqual(hands.heard("w", text), way, text)
         self.assertEqual(hands.Hands(self.d, "w", way="human").way, "any")      # what he said last in this chat
         self.assertEqual(hands.Hands(self.d, "new", way="human").way, "human")  # else the setting

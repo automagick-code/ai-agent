@@ -476,7 +476,7 @@ class Free(unittest.TestCase):
         self.assertFalse(browse._in("hello there", ""))
         ways.learn(self.base, "text shop.example.com", "letters", "x")
         from core import manner
-        self.assertEqual(manner.of(self.base, host="www.shop.example.com", browser=True)["type"], "even")
+        self.assertEqual(manner.of(self.base, host="www.shop.example.com", browser=True)["type"], "person")
 
     def test_a_button_without_words(self):
         """12-28 21:49: "cross-check the button ... looking at the HTML source"; unknown ones are pressed."""

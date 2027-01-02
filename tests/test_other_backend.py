@@ -163,21 +163,21 @@ class Letters(unittest.TestCase):
                 h.do({"op": "type", "window": "notes", "on": "name", "text": "ab"})
                 self.assertEqual(filled, ["ab"])                             # through Windows, at once
                 self.assertIn("letter by letter", h.do({"op": "type", "window": "notes", "on": "name", "text": "ab", "letters": True}))
-                manner.change(base, manner.place("program", r"C:\x\PuTTY.exe"), {"type": "even"})
+                manner.change(base, manner.place("program", r"C:\x\PuTTY.exe"), {"type": "person"})
                 with mock.patch.object(clipboard, "paste", lambda: "from clip"):
                     said = h.do({"op": "type", "window": "notes", "on": "name", "clipboard": True})
                 self.assertIn("letter by letter from the clipboard", said)
                 self.assertEqual("".join(x for x in d.log if isinstance(x, str)), "abfrom clip")
                 self.assertNotIn("from clip", said)
                 d.log.clear()
-                h.do({"op": "type", "window": "notes", "text": "a\nb", "speed": 9, "style": "human"})
+                h.do({"op": "type", "window": "notes", "text": "a\nb", "speed": 9, "style": "natural"})
                 self.assertEqual(d.log, ["a", (16, True), (13, True), (13, False), (16, False), "b"])
                 h.do({"op": "type", "window": "notes", "text": "\n", "new_line": "space"})
                 self.assertEqual(d.log[-1], " ")
                 rests = []
                 h.sleep = rests.append
-                h.do({"op": "type", "window": "notes", "text": "abcdefgh", "style": "100 - 300"})
-                self.assertTrue(all(.1 <= r <= .3 for r in rests[-9:-1]), rests)
+                h.do({"op": "type", "window": "notes", "text": "abcdefgh", "style": "natural", "speed": 5})
+                self.assertEqual(len(set(rests[-9:-1])), 8)
                 h.sleep = lambda s: None
                 with self.assertRaises(ValueError):
                     h.do({"op": "type", "window": "notes", "text": "x", "style": "funny"})

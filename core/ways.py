@@ -1,6 +1,6 @@
 """WHAT IT TRIES FIRST, AND WHAT THEN (his word 12-28 21:49: "try it this way, if that doesn't work, a different way ... for all the programs, configurable per program, per website, for the browser as a whole, per project, and in a workflow; it needs to save the ways that work").
 For each KIND of work there is a list of ways, in his order, each on or off, with his own ways among them (words of his, or a job flow). config/ways.json {place: {kind: [{way, on, text, flow}]}}; place = all, project 3, browser, program notepad, site example.com: the narrowest place that has a list for the kind counts.
-A job flow, or his message, can say it for that one job: a line "Ways: window, command" or "Ways for reading: browser, person". core/ladder.py goes by this list; what worked where is kept there and in config/ways_learned.json."""
+A job flow, or his message, can say it for that one job: a line "Ways: window, command" or "Ways for reading: browser, natural". core/ladder.py goes by this list; what worked where is kept there and in config/ways_learned.json."""
 from __future__ import annotations
 
 import re
@@ -14,8 +14,8 @@ from .store import JsonStore
 KINDS = {"read": ("Read a web page", ("browser", "tools", "human")), "search": ("Search the web", ("tools", "browser")), "press": ("Press and fill in on a website", ("browser", "human")),
          "program": ("Do something with a program", ("command", "window", "human"))}
 TEXT = ("once", "letters")                            # how text gets into a box is set with mouse and typing (core/manner.py); a job flow can say it here, and what was found out is kept here
-LABEL = {"tools": "Its own tools", "browser": "Your browser", "human": "Like a person: a look at the picture, then mouse and keyboard", "command": "A command or a small script", "window": "Its window: buttons and boxes", "once": "All at once", "letters": "Letter by letter", "own": "Your own way"}
-WORDS = {"tools": r"(?:its |own )*tools?", "browser": r"(?:my |the |your )?browser", "human": r"(?:like )?(?:a )?(?:person|human)|mouse(?: and keyboard)?", "command": r"commands?(?: (?:line|prompt))?|scripts?", "window": r"(?:its )?windows?|gui|buttons", "once": r"(?:all )?at once|pasted?|paste", "letters": r"letters?|letter by letter|typ(?:e|ed|ing)"}
+LABEL = {"tools": "Its own tools", "browser": "Your browser", "human": "Natural: a look at the picture, then mouse and keyboard", "command": "A command or a small script", "window": "Its window: buttons and boxes", "once": "Instant", "letters": "Letter by letter", "own": "Your own way"}
+WORDS = {"tools": r"(?:its |own )*tools?", "browser": r"(?:my |the |your )?browser", "human": r"natural(?:ly)?(?: mode)?|mouse(?: and keyboard)?", "command": r"commands?(?: (?:line|prompt))?|scripts?", "window": r"(?:its )?windows?|gui|buttons", "once": r"instant|(?:all )?at once|pasted?|paste", "letters": r"letters?|letter by letter|typ(?:e|ed|ing)"}
 FOR = {"read": r"read\w*|pages?", "search": r"search\w*", "press": r"press\w*|click\w*|fill\w*|websites?|forms?", "program": r"programs?|apps?", "text": r"texts?|typing|boxes|box"}
 LINE = re.compile(r"^[\s>*#-]*ways?(?: for ([a-z ]{3,40}))?\s*:\s*(.{3,200})$", re.I | re.M)
 AGAIN = 30 * 86400                                    # after that a learned way is looked at anew
@@ -169,4 +169,4 @@ def say(base, kind: str, r: dict, program: str = "", url: str = "") -> str:
             ("search", "tools"): "tool web_search.", ("search", "browser"): "tool browser, op open with https://search.brave.com/search?q=YOUR+WORDS", ("press", "browser"): "tool browser, op click and fill.",
             ("program", "command"): f"tool run_command: a command or a small script{', when ' + program + ' has one (its help or its documentation says so)' if program else ''}.",
             ("program", "window"): f"tool computer in the window{at}: op look, then click and type on its buttons and boxes by their number.", 
-            ("program", "human"): f"tool computer in the window{at} like a person: op see with a question, then click and type by what is to be seen."}.get((kind, r["way"]), (f"tool browser, op open with {url}; " if url else "") + "op look shows the page as the user sees it; then tool computer in the window of the browser, op see with a question, then click and type with mouse and keyboard, like a person.")
+            ("program", "human"): f"tool computer in the window{at} in natural mode: op see with a question, then click and type by what is to be seen."}.get((kind, r["way"]), (f"tool browser, op open with {url}; " if url else "") + "op look shows the page as the user sees it; then tool computer in the window of the browser, op see with a question, then click and type with mouse and keyboard, in natural mode.")

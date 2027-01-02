@@ -18,18 +18,19 @@ OWN = re.compile(r"^(?:Symphony|Local Agent)\b")
 DULL = {"Pane", "Group", "Custom", "Thumb", "Separator", "ScrollBar", "TitleBar", "Window", "Image"}
 MOST, WAIT = 120, .35
 _view: dict = {}                                      # chat -> {"id", "rect", "controls"}: what the numbers of the last look mean
-WAYS = ("any", "hands", "human")                      # the fastest that works / only mouse and keyboard / the same at a person's speed
+WAYS = ("any", "hands", "human")                      # Instant / Mouse and keyboard / Natural, as the settings call them
 _way: dict = {}                                       # chat -> what he said there last
-_HUMAN = re.compile(r"\blike (?:a|an?other|any) (?:real |normal )?(?:human|person|man|woman)\b|\bhuman (?:mode|speed|like)\b|\bhuman-like\b", re.I)
+_NATURAL = re.compile(r"\bnatural[- ](?:mode|speed|typing|mouse|movements?|setting|way)\b|\b(?:use|in|on|to|with|it|this|that|mouse|keyboard),? natural(?=\s*(?:[.,;:!?]|$|and\b|in\b|on\b|with\b|for\b|please\b))"
+                      r"|\b(?:typ(?:e|ing)|click(?:ing)?|mov(?:e|ing)|do|use|work)\b[^.!?\n]{0,60}\bnaturally\b", re.I)
 _HANDS = re.compile(r"\b(?:with|using|use|through|via|by) (?:only |just )?(?:the |my |your )?(?:mouse|keyboard|m/kb|kb/m)\b|\bmouse (?:and|&|\+|/) ?(?:the )?keyboard\b", re.I)
-_NOT = re.compile(r"\b(?:without|not|no|don'?t use|do not use|never use)\s+(?:\w+\s+){0,3}(?:mouse|keyboard|m/kb)\b|\bnot like (?:a|any) (?:human|person)\b", re.I)
+_NOT = re.compile(r"\b(?:without|not|no|don'?t use|do not use|never use)\s+(?:\w+\s+){0,3}(?:mouse|keyboard|m/kb)\b|\b(?:not|no) (?:in |the |use )*natural[- ](?:mode|speed|typing|mouse|way)\b", re.I)
 port_of = [None]                                      # the port of the loaded model, set by web/api_agent.py
 
 
 def heard(chat: str, text: str) -> str:
     """His own words choose the way, for this chat until he says something else. The app reads them, the model is not asked."""
     text = str(text or "")
-    way = "any" if _NOT.search(text) else "human" if _HUMAN.search(text) and (_HANDS.search(text) or re.search(r"\b(?:computer|pc|screen|window|program|click|type|open|mode)\b", text, re.I)) else "hands" if _HANDS.search(text) else ""
+    way = "any" if _NOT.search(text) else "human" if _NATURAL.search(text) and (_HANDS.search(text) or re.search(r"\b(?:computer|pc|screen|window|program|click|type|typing|mouse|keyboard|open|mode)\b", text, re.I)) else "hands" if _HANDS.search(text) else ""
     if way:
         _way[chat] = way
     return way
@@ -346,7 +347,7 @@ class Hands:
             raise ValueError("The clipboard has no text." if args.get("clipboard") is True else "text is empty.")
         self.window(args.get("window"))               # how it types there
         slow = args.get("slow") is True
-        how = self.how.typing(str(args.get("style") or ("human" if slow else "")), args.get("speed") or (6 if slow else None), str(args.get("new_line") or ""), args.get("letters") is True)
+        how = self.how.typing(str(args.get("style") or ("natural" if slow else "")), args.get("speed") or (6 if slow else None), str(args.get("new_line") or ""), args.get("letters") is True)
         if args.get("on") not in (None, ""):
             c = self.control(self.window(args.get("window")), args["on"])
             if c.get("secret"):
@@ -390,7 +391,7 @@ class Hands:
         return self.after(f"The kept password for {row['name']} is in the box. You do not see it.")
 
     def write(self, text: str, id_: int, how: tuple | None = None) -> int:
-        """how: (seconds for a letter, even or human, what a new line is), core/typist.py; None: all at once. Some programs drop letters that come all at once."""
+        """how: (seconds for a letter, what a new line is), core/typist.py; None: at once. Some programs drop letters that come at once."""
         self.at = self.d.cursor()
         for n, c in enumerate(text.replace("\r\n", "\n")):
             if n % 5 == 0:
@@ -399,14 +400,14 @@ class Hands:
                     raise Stopped(f"STOPPED after {n} characters: another window came to the front ({self.d.title(self.d.active())[:80]!r}).")
             self.sent += 1
             if c == "\n" and how:
-                typist.line(self.d, how[2])
+                typist.line(self.d, how[1])
             elif c in "\n\t":
                 code = 13 if c == "\n" else 9
                 self.d.key(code, True)
                 self.d.key(code, False)
             else:
                 self.d.char(c)
-            self.sleep(typist.rest(c, *how[:2]) if how else .004)
+            self.sleep(typist.rest(c, how[0]) if how else .004)
         return len(text)
 
     def op_key(self, args: dict) -> str:

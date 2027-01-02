@@ -1,4 +1,4 @@
-"""THE WAY IN, ONE AFTER THE OTHER (his wish 12-28 00:24): "use your tools, if they fail, use your browser, if it still doesn't work load it and use it like a human". core/ways.py keeps his order for each kind of work and place; this file goes by it.
+"""THE WAY IN, ONE AFTER THE OTHER (his wish 12-28 00:24): its tools, if they fail the browser, if that does not work either: Natural, with mouse and keyboard. core/ways.py keeps his order for each kind of work and place; this file goes by it.
 Plain code notices that a way failed and names the next one; the model does not have to come up with it. And before it looks for a fault in a page that he sees standing there, it has to look at the page as he does: tool browser, op look (a picture).
 WHAT WORKED IS REMEMBERED for each website (his word 00:31): config/site_ways.json {website: {way: tools | browser | human, why, at, his}}. The next time it begins with that way. After a month a learned one is tried anew, because websites change; what HE set stays."""
 from __future__ import annotations
@@ -178,7 +178,7 @@ def _before(access, name: str, args: dict) -> str:
     return ""
 
 
-HUMAN = " There it works only like a person: look with op look, then tool computer in that window, op see, click and type."
+HUMAN = " There it works only in natural mode: look with op look, then tool computer in that window, op see, click and type."
 
 
 def _key(r: dict) -> str:

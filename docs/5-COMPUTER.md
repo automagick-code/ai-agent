@@ -8,7 +8,7 @@ Built 12-25: the tool `computer`. Files: `core/hands.py` (what is allowed and ho
 2. The model names one ("click 7", "type into Name"). The app finds it, moves the mouse there and does it.
 3. Only when a program names nothing (games, drawings): one question about a picture of the window, beside the chat, so no picture fills the chat.
 4. After each action the model sees what changed.
-Typing can be slow and a little uneven, like a person (`slow`).
+Typing can be slow and uneven, Natural (`slow`).
 
 ## Safety
 - Group "Mouse and keyboard" on the Permissions tab: ask (default, one yes for a whole reply), allow, off.
@@ -22,8 +22,8 @@ Typing can be slow and a little uneven, like a person (`slow`).
 | He says | Name | It does |
 |---|---|---|
 | nothing, or "without the mouse" | any | presses buttons, ticks boxes and fills empty fields through Windows itself, also in a window that lies behind; the mouse only where a program can not do that |
-| "with the mouse and keyboard" | hands | only mouse and keyboard, at computer speed |
-| "like a human", with the computer, a window or typing in the same message | human | the mouse moves slowly enough to watch, typing at a person's speed |
+| "with the mouse and keyboard" | hands | only mouse and keyboard, straight and quick |
+| "in natural mode", "type it naturally", with the computer, a window or typing in the same message | human | Natural: the mouse goes in a bend at a speed he can follow, letter by letter with random pauses |
 The app reads his words itself (`hands.heard`); they count for that chat until he says something else. Without words the setting `input.way` counts (Settings, "Using programs with a window").
 Files, commands and web pages have their own faster tools; the model takes those unless he asks for the mouse.
 A filled field is read back; when the text is not there, it is typed instead. Password boxes stay refused in every way. Signing in goes through the tool `browser` (below).
@@ -85,18 +85,18 @@ Page Computer use, Browser, Forms, "What it gets": from where (filled in by the 
 
 ## Letter by letter (0.13.0, his word 12-27 09:09)
 `computer` op type: `letters: true` (one letter after the other, speed input.speed), `clipboard: true` (the user's clipboard instead of text; the model does not see it). `manner.letters`: programs whose own "How it types" is letter by letter (before 0.29 a list of its own). His own key: `typist.where` = listed: only in those programs. So a job flow can say "type my clipboard into X, letter by letter".
-How it types can be set (0.13.1): speed, even or like a person, what a new line is (Enter, Shift+Enter, a blank), a wait before; for his key under Programs, for one job in words (op type: speed, style, new_line). `typist.rest`, `typist.line`.
+How it types (0.65.0): Instant or Natural, `input.speed` is the average and each pause is random around it; what a new line is (Enter, Shift+Enter, a blank), for one job in words (op type: speed, style natural or instant, new_line). `typist.rest`, `typist.line`.
 
-## Like a person, for each place (0.29.0, his word 12-27 23:46)
-`core/manner.py`, `config/manner.json`: way, path, pace, spot, type, speed, least, most, enter (and put: how dictated words get into a program). The group `input` counts everywhere; a program has its own; for pages: the website, then the browser ("All websites"), then everywhere. What he says in the chat ("like a human") counts before all. `Manner(k)` answers one thing, `typing()` how letters are typed (None = at once).
-`hands.Hands.window` takes the manner of the window anew. In the tool browser (`his_tab`) nothing changes with "the fastest"; else the way there, the spot and the time the button is held go along with `click`, and letters go with the order `type` in pieces of at most 60, so he can stop it. The extension (1.4) types with real keys and looks before EACH letter whether the box still has the cursor; password and card boxes are refused as with fill. At most 4 minutes for one box, a longer text goes faster. His clipboard key follows the program in front too (`typist.usual`).
+## Instant, Mouse and keyboard, Natural, for each place (0.29.0, new names and fewer settings 0.65.0)
+`core/manner.py`, `config/manner.json`: way (any = Instant, hands = Mouse and keyboard, human = Natural), type (quick = Instant, person = Natural), speed, enter (and put: how dictated words get into a program). The group `input` counts everywhere; a program has its own; for pages: the website, then the browser ("All websites"), then everywhere. Path, pace and spot follow from the way: Natural = bend, normal, another spot; else straight, quick, the middle. Old answers (`manner.BEFORE`: even, range) are read as Natural; saved paces and pauses go at the start (`options_fixed.REMOVED`). What he says in the chat ("in natural mode") counts before all. `Manner(k)` answers one thing, `typing()` how letters are typed (None = at once).
+`hands.Hands.window` takes the manner of the window anew. In the tool browser (`his_tab`) nothing changes with Instant; else the way there, the spot and the time the button is held go along with `click`, and letters go with the order `type` in pieces of at most 60, so he can stop it. The extension (1.4) types with real keys and looks before EACH letter whether the box still has the cursor; password and card boxes are refused as with fill. At most 4 minutes for one box, a longer text goes faster. His clipboard key follows the program in front too (`typist.usual`).
 It is for programs and pages that lose letters or need a real mouse, and to watch along. A check that asks for a human stays his (`own.human`).
 Tried in a real Chrome 12-27 (letters, new lines, a rich box, spots, stolen cursor). Not tried on his PC yet.
 
 ## One way after the other, and what worked is remembered (0.31.0, his words 12-28 00:24 and 00:31)
 `core/ladder.py`, called in `runner.execute`: web_fetch or web_search failed: the answer names the next way (tool browser); steps in the browser failed: op look, then `computer` with mouse and keyboard. `web.ladder` = stop, browser or human. A command that asks a page on this PC (curl localhost) and fails: first look at the page as the user does. Each hint once in ten minutes.
 `config/site_ways.json`: a way that worked after the one before it had failed (within an hour) is kept for the website, with the reason; `before()` then does not try web_fetch there. After 30 days a learned one is tried anew; what he set stays. "human" also sets the manner (`manner.of`). For programs nothing is learned: there the mouse takes over by itself each time a button can not be pressed directly.
-`browser` op look (`browse._seen`): the extension (1.5) takes a picture of the tab (`shot`), the loaded model looks at it beside the chat. Not when a password can be read on the page. With "like a person" each opened page is looked at.
+`browser` op look (`browse._seen`): the extension (1.5) takes a picture of the tab (`shot`), the loaded model looks at it beside the chat. Not when a password can be read on the page. With Natural each opened page is looked at.
 `browser.place`: tab (behind, group Agent), window (one window of the app's own, never taking the front), front. Tried in a real Chrome. Not tried on his PC.
 
 ## Everywhere without asking, and what it did there (0.32.0, his word 12-28 20:08)

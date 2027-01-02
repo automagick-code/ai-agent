@@ -18,11 +18,11 @@ class Gone(unittest.TestCase):
 
     def test_cleaned_once(self):
         store = JsonStore(self.base / "config" / "settings.json", {"agent": {}})
-        store.change(lambda _n: {"agent": {"run.seconds": 30, "models.switch": "ask", "typist.paste": "listed", "keep.free": 60}})
-        manner.change(self.base, "program putty", {"type": "even"})
+        store.change(lambda _n: {"agent": {"run.seconds": 30, "models.switch": "ask", "typist.paste": "listed", "keep.free": 60, "input.type": "range", "input.pace": "slow", "input.least": 5, "input.speed": 12}})
+        manner.change(self.base, "program putty", {"type": "person"})
         app = NS(base=self.base, settings=store)
-        self.assertEqual(options_fixed.clean(app), ["run.seconds", "models.switch", "typist.paste"])
-        self.assertEqual(store.load()["agent"], {"models.switch": "auto", "typist.paste": "off", "keep.free": 60})
+        self.assertEqual(options_fixed.clean(app), ["input.least", "input.pace", "run.seconds", "models.switch", "input.type", "typist.paste"])
+        self.assertEqual(store.load()["agent"], {"models.switch": "auto", "typist.paste": "off", "keep.free": 60, "input.type": "person", "input.speed": 12})
         self.assertEqual(manner.of(self.base, "putty.exe")["clip"], "on")
         self.assertEqual(options_fixed.clean(app), [])
 
@@ -31,6 +31,8 @@ class Gone(unittest.TestCase):
         for id_ in options_fixed.GONE | options_fixed.FIXED | options_fixed.HIDDEN:
             self.assertIn(id_, options.SETTINGS)
             self.assertNotIn(id_, there)
+        for id_ in options_fixed.REMOVED:
+            self.assertNotIn(id_, options.SETTINGS)
         opt = options.Options({})
         self.assertEqual([opt(i) for i in ("plan.begin", "plan.added", "plan.where", "plan.chat_folder", "run.shell", "idle.rest", "keep.free", "keep.copy")], ["go", "go", "always", True, "auto", 10, 50, 500])
 
@@ -56,7 +58,7 @@ class Gone(unittest.TestCase):
         self.assertFalse(manner.clips(self.base))
         manner.change(self.base, "program notepad", {"clip": "on"})
         self.assertTrue(manner.clips(self.base))
-        self.assertEqual(typist.usual(options.Options({}), {})[1:], ("human", "shift"))
+        self.assertEqual(typist.usual(options.Options({}), {})[1], "shift")
 
     def test_the_pause_learns(self):
         state = {}

@@ -73,7 +73,7 @@ def run(app, out: Path, only=(), stop=lambda: False, use=None, times: int = 1) -
         step("type into a field", {"op": "type", "on": "Guest name", "text": "Änne O'Hara, 3 + 4"}, lambda g: "Typed" in g or "Filled" in g)
         step("choose from a list", {"op": "click", "on": "Tower"}, lambda g: "Click" in g or "Pressed" in g)
         step("tick a box", {"op": "click", "on": "Brings a dog"}, lambda g: "Click" in g or "Pressed" in g)
-        step("two lines, like a person", {"op": "type", "on": "Remarks", "text": "late\nabout 9", "slow": True}, lambda g: "Typed" in g or "Filled" in g)
+        step("two lines, natural", {"op": "type", "on": "Remarks", "text": "late\nabout 9", "slow": True}, lambda g: "Typed" in g or "Filled" in g)
         step("tab and shift+tab", {"op": "key", "keys": "tab shift+tab"}, lambda g: "Pressed" in g)
         step("see the red square and click it", red, lambda g: "Click" in g or "Pressed" in g)
         step("save", {"op": "click", "on": "Save"}, lambda g: "saved" in g)

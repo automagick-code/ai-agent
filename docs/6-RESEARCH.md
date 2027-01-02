@@ -1,6 +1,6 @@
 # 6. Research and the web
 ## Searching (`core/search_chain.py`)
-Own keys first (Tavily, Brave), then free services in turn, then the result pages of search engines, last a hidden browser. A source that fails rests for a while. The same search within a day comes from the app's own store. The app waits between searches, as a person would.
+Own keys first (Tavily, Brave), then free services in turn, then the result pages of search engines, last a hidden browser. A source that fails rests for a while. The same search within a day comes from the app's own store. The app waits between searches.
 Only public addresses can be reached (`webguard.py`). The hidden browser is empty: it has none of his logins. The list of websites of the agent's own browser (5-COMPUTER) does not count here: reading and searching stay free. Forms and logins go there.
 
 ## Research

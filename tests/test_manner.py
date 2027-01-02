@@ -1,4 +1,4 @@
-"""core/manner.py: like a person, for one program, his browser or one website; what is not set follows the wider one."""
+"""core/manner.py: Instant, Mouse and keyboard, Natural, for one program, his browser or one website; what is not set follows the wider one."""
 import json
 import tempfile
 import unittest
@@ -9,6 +9,9 @@ from unittest import mock
 from core import bridge, hands, his_tab, manner, options, typist
 from tests.test_hands import Fake
 from web import api_browser
+
+
+NATURAL = {"way": "human"}
 
 
 class Each(unittest.TestCase):
@@ -22,7 +25,7 @@ class Each(unittest.TestCase):
 
     def test_website_before_browser_before_everywhere(self):
         manner.change(self.base, "browser", {"way": "hands", "speed": 5})
-        manner.change(self.base, manner.place("site", "https://shop.example.com/x"), manner.PERSON)
+        manner.change(self.base, manner.place("site", "https://shop.example.com/x"), NATURAL)
         shop, other = manner.here(self.access, host="www.shop.example.com", browser=True), manner.here(self.access, host="example.org", browser=True)
         self.assertEqual((shop.way, shop("type"), shop("speed")), ("human", "person", 5))
         self.assertEqual((other.way, other("type"), other("speed")), ("hands", "quick", 5))
@@ -36,8 +39,8 @@ class Each(unittest.TestCase):
         manner.change(self.base, "browser", None)
         self.assertNotIn("browser", manner.load(self.base))
 
-    def test_one_program_gets_a_person_the_other_does_not(self):
-        manner.change(self.base, manner.place("program", r"C:\x\Notepad.exe"), {**manner.PERSON, "speed": 10})
+    def test_one_program_is_natural_the_other_is_not(self):
+        manner.change(self.base, manner.place("program", r"C:\x\Notepad.exe"), {**NATURAL, "speed": 10})
         d, filled, rests = Fake(), [], []
         d.program = lambda i: self.name
         d.act = lambda w, c, text=None: filled.append(text) or True
@@ -52,25 +55,41 @@ class Each(unittest.TestCase):
 
     def test_his_key_follows_the_program(self):
         opt = self.access.opt
-        self.assertEqual(typist.usual(opt, {}), (1 / opt("input.speed"), "human", "shift"))
-        self.assertEqual(typist.usual(opt, {"type": "person", "speed": 4, "enter": "shift"}), (.25, "human", "shift"))
-        self.assertEqual(typist.usual(opt, {"type": "range", "least": 50, "most": 90})[1], "50-90")
+        self.assertEqual(typist.usual(opt, {}), (1 / opt("input.speed"), "shift"))
+        self.assertEqual(typist.usual(opt, {"type": "person", "speed": 4, "enter": "shift"}), (.25, "shift"))
+
+    def test_the_pauses_are_random_around_the_speed(self):
+        text = "The quick brown fox jumps over the lazy dog, and then it sleeps. " * 40
+        for speed in (4, 8, 40):
+            rests = [typist.rest(c, 1 / speed) for c in text]
+            self.assertAlmostEqual(sum(rests) / len(rests) * speed, 1, delta=.25)
+            self.assertGreater(len(set(rests)), len(rests) * .8)
+
+    def test_old_answers_are_natural_now(self):
+        store = manner._store(self.base)
+        store.change(lambda _n: {"program a": {"type": "range", "least": 5, "most": 9}, "program b": {"way": "human", "path": "person", "spot": "random", "type": "even", "pace": "slow"}})
+        self.assertEqual(manner.load(self.base), {"program a": {"type": "person"}, "program b": {"way": "human", "type": "person"}})
+        m = manner.here(self.access, program="b.exe")
+        self.assertEqual((m("path"), m("pace"), m("spot")), ("person", "normal", "random"))
+        for way in ("any", "hands"):
+            m = manner.Manner({"way": way}, self.access.opt)
+            self.assertEqual((m("path"), m("pace"), m.typing()), ("even", "quick", None))
 
     def test_the_old_list_comes_along(self):
         (self.base / "config" / "program_letters.json").write_text(json.dumps(["putty"]))
         self.assertEqual(manner.letters(self.base), ["putty"])
         self.assertFalse((self.base / "config" / "program_letters.json").exists())
-        self.assertEqual(manner.of(self.base, "PuTTY.exe"), {"type": "even"})
+        self.assertEqual(manner.of(self.base, "PuTTY.exe"), {"type": "person"})
 
     def test_the_page_can_set_it(self):
         app = NS(base=self.base, settings=NS(load=lambda: {}), get_scan=lambda: {"models": []})
-        got = api_browser.programs_post(app, {"body": {"name": "notepad", "put": manner.PERSON}})
-        self.assertEqual(got["rules"], [{"name": "notepad", "what": "", "own": manner.PERSON}])
+        got = api_browser.programs_post(app, {"body": {"name": "notepad", "put": NATURAL}})
+        self.assertEqual(got["rules"], [{"name": "notepad", "what": "", "own": NATURAL}])
         self.assertEqual(api_browser.programs_post(app, {"body": {"name": "notepad", "drop": True}})["rules"], [])
         self.assertEqual(api_browser.post(app, {"body": {"manner": {"kind": "site", "name": "example.com", "put": {"way": "human"}}}})["manner"], {"site example.com": {"way": "human"}})
 
     def test_in_the_tab(self):
-        manner.change(self.base, "browser", manner.PERSON)
+        manner.change(self.base, "browser", NATURAL)
         m, sent = manner.here(self.access, host="example.org", browser=True), []
         text = "A longer text, " * 20
 
@@ -91,7 +110,7 @@ class Each(unittest.TestCase):
             self.assertEqual([a["first"] for a in typed].count(True), 1)
             self.assertEqual([a["last"] for a in typed].index(True), len(typed) - 1)
             sent.clear()
-            tab.click(1, "k", False, manner.Manner({}, self.access.opt))      # the fastest: nothing of that
+            tab.click(1, "k", False, manner.Manner({}, self.access.opt))      # Instant: nothing of that
             self.assertNotIn("hand", sent[-1][1])
         self.assertLessEqual(sum(m.rests("x" * 20000)), manner.LONGEST * 1100)
 

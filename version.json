@@ -1,10 +1,18 @@
 {
- "version": "0.64.0",
+ "version": "0.65.0",
  "news": [
-  "llama.cpp: each version shows the folder it lies in, and you can choose the folder (Models, Model settings, \"Versions of llama.cpp on this PC\").",
-  "One llama.cpp for both copies: the workshop uses Symphony's version and model settings, so its tests count for Symphony too."
+  "Mouse, keyboard and typing have plain names now: Instant, Mouse and keyboard, and Natural (Computer use, Programs; the same for each program and website).",
+  "Natural types with random pauses around \"How fast it types\". The settings for evenly, between two limits, shortest and longest pause and how fast the mouse moves are gone; each choice has its own fitting speed.",
+  "In a chat say \"in natural mode\"."
  ],
  "past": [
+  {
+   "version": "0.64.0",
+   "news": [
+    "llama.cpp: each version shows the folder it lies in, and you can choose the folder (Models, Model settings, \"Versions of llama.cpp on this PC\").",
+    "One llama.cpp for both copies: the workshop uses Symphony's version and model settings, so its tests count for Symphony too."
+   ]
+  },
   {
    "version": "0.63.0",
    "news": [
@@ -389,19 +397,6 @@
     "Voice page: \"Which one is best for my voice?\" compares the listening models you have. A bigger one can do the second listening.",
     "The app remembers which form of a command works, and whether that belongs to one project or counts everywhere (Tools, What it learned). Tools that do the same can be joined with one click.",
     "Your browser's extension is new (1.9): press reload at it once."
-   ]
-  },
-  {
-   "version": "0.34.0",
-   "news": [
-    "New page Computer use, Ways: what the model tries first and what then. For reading pages, searching, pressing on websites, and for programs (first a command, then its window, then like a person). Move, switch off, add a way of your own in your words or a job flow. Everywhere, or only for one project, program or website.",
-    "What worked is remembered for programs too, and a way that is switched off or not there on your PC is never offered. In a job flow or a message the line \"Ways for programs: window, command\" counts for that job.",
-    "Private window: say \"in a private window\" in the chat, or set it for one website or all. No logins, and the cookies are gone when the job is done. Allow it once in your browser: extensions, Symphony, Details, Allow in Private.",
-    "Ctrl+V can type letter by letter instead of pasting: everywhere, or only in the programs and on the websites you set (Computer use, Programs, Type my clipboard). Off as it comes.",
-    "When a website does not keep text that was put in all at once, the app types it letter by letter by itself and remembers that.",
-    "Your browser's extension is new (1.8): press reload at it once.",
-    "The log showed tests of the app as \"started by you\" (clients.py, results.txt, 4 to 7 in the morning): they are gone and are no longer written down.",
-    "The help request names your project and what you asked for, no longer this app."
    ]
   }
  ]

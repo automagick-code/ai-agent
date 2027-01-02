@@ -15,7 +15,7 @@ NEEDS = {
 }
 
 # belongs to another one and always has an effect: in its drop-down too
-BELOW = {"browser.tabs_most": "browser.tabs", "forms.sites": "forms.remember", "forms.list": "forms.remember", "race.newer": "race.how", "activity.days": "activity.on", "input.pace": "input.way", "input.speed": "input.type", "input.least": "input.type", "input.most": "input.type"}
+BELOW = {"browser.tabs_most": "browser.tabs", "forms.sites": "forms.remember", "forms.list": "forms.remember", "race.newer": "race.how", "activity.days": "activity.on", "input.speed": "input.type"}
 
 
 def of(id_: str) -> dict:

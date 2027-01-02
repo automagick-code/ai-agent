@@ -35,21 +35,15 @@ def parse(keys: str) -> tuple[int, int]:
     return sum(MODS[m] for m in set(mods)), code
 
 
-def rest(c: str, each: float, style: str) -> float:
-    """Seconds after the letter c. human: uneven, a little longer between words, longer after a sentence; the average stays about the same."""
-    if m := re.fullmatch(r"(\d+)-(\d+)", style):      # "40-200": milliseconds, the shortest and the longest
-        return random.uniform(*sorted((int(m[1]), int(m[2])))) / 1000
-    if style != "human":
-        return each * random.uniform(.6, 1.4)
+def rest(c: str, each: float) -> float:
+    """Seconds after the letter c, by chance around the speed: a little longer between words, longer after a sentence; the average stays about the same."""
     long = 9 if c in ".!?\n" else 5 if c in ",;:" else 1.6 if c == " " else .55
     return max(each * .2, random.gauss(each * long, each * long * .35))
 
 
-def usual(opt, own: dict) -> tuple[float, str, str]:
-    """(seconds for a letter, style, new line) for his Ctrl+V: like a person, unless the program in front has its own."""
-    kind = own.get("type", "quick")
-    style = {"quick": "human", "person": "human", "range": f"{int(own.get('least', opt('input.least')))}-{int(own.get('most', opt('input.most')))}"}.get(kind, kind)
-    return 1 / max(1, float(own.get("speed") or opt("input.speed"))), style, str(own.get("enter") or "shift")
+def usual(opt, own: dict) -> tuple[float, str]:
+    """(seconds for a letter, new line) for his Ctrl+V: always Natural; a program can have a speed of its own."""
+    return 1 / max(1, float(own.get("speed") or opt("input.speed"))), str(own.get("enter") or "shift")
 
 
 def line(desk, way: str) -> None:
@@ -64,7 +58,7 @@ def line(desk, way: str) -> None:
         desk.key(16, False)
 
 
-def write(desk, text: str, pause: float, down=lambda: False, sleep=time.sleep, style: str = "even", enter: str = "enter") -> int:
+def write(desk, text: str, pause: float, down=lambda: False, sleep=time.sleep, enter: str = "enter") -> int:
     """Types it. down(): are the keys he pressed still held? Then nothing is typed yet, else Ctrl would go along. Gives the number of letters typed."""
     end = time.monotonic() + 5
     while down():
@@ -83,7 +77,7 @@ def write(desk, text: str, pause: float, down=lambda: False, sleep=time.sleep, s
         elif c >= " ":
             desk.char(c)
         n += 1
-        sleep(rest(c, pause, style))
+        sleep(rest(c, pause))
     return n
 
 
@@ -156,8 +150,8 @@ def _pressed(app, sure: bool = False) -> None:
         program = str(desk.program(desk.active()) or "")
         web = his_browser.is_browser(program)
         own = manner.of(app.base, program, front_site() if web else "", web)
-        each, style, enter = usual(opt, own)
-        write(desk, clipboard.paste(), each, lambda: any(desk.u.GetAsyncKeyState(k) & 0x8000 for k in (16, 17, 18, 91, 92)), style=style, enter=enter)
+        each, enter = usual(opt, own)
+        write(desk, clipboard.paste(), each, lambda: any(desk.u.GetAsyncKeyState(k) & 0x8000 for k in (16, 17, 18, 91, 92)), enter=enter)
     except (ValueError, OSError) as exc:
         log.warning("typing the clipboard: %s", exc)
     finally:
