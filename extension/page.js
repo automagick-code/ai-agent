@@ -178,6 +178,8 @@ own.pick = (px, py) => {
 const mover = () => { const page = document.scrollingElement; if (page && page.scrollHeight > innerHeight + 20) return page; return [...document.querySelectorAll("*")].filter((el) => el.scrollHeight > el.clientHeight + 40 && el.clientHeight > innerHeight * .4 && /auto|scroll/.test(getComputedStyle(el).overflowY)).sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth)[0] || page; };
 own.scroll = (screens) => { const m = mover(); m?.scrollBy({ top: screens * Math.min(m.clientHeight, innerHeight) * .85, behavior: "instant" }); return true; };
 own.where = () => { const m = mover(); return m ? [Math.round(m.scrollTop), Math.min(m.clientHeight, innerHeight), m.scrollHeight] : [0, innerHeight, innerHeight]; };
+/** The page as it stands there now, for the app to find the offers in it (core/offers_page.py). What was typed in is not in it. */
+own.html = () => { const add = (r) => [...r.querySelectorAll("*")].filter((e) => e.shadowRoot).map((e) => `<div>${e.shadowRoot.innerHTML}${add(e.shadowRoot)}</div>`).join(""); return ((document.body ? document.body.outerHTML : "") + add(document)).slice(0, 3000000); };
 own.wall = () => ({ human: own.human(), text: document.body ? document.body.innerText.slice(0, 1600) : "" });
 // ---------- for mouse and keyboard (core/his_hands.py): what is under the mouse, what has the keyboard, where things are ----------
 const under = { n: 0 }, at = (el) => { let n = els.indexOf(el); if (n < 0) n = els.push(el) - 1; under.n = n + 1; return own.describe(n + 1); };

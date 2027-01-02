@@ -189,3 +189,4 @@ On = it does it. Off = it may ask. The stored answers stay (yes, think, ask, lat
 
 ## The words of a note are no command (0.61.1, his picture 01-01 16:40)
 `Add-Content ignore_urls.txt '... | https://...'` was held up as "opens your browser". `core/only_text.py bare()` takes the written words away before the rules look (policy.command), only when the command is PowerShell, does nothing but write .txt .md .csv .tsv .log, and nothing in the words is worked out. The ask box shows the part it is about and then the whole command.
+- `shell.mended` (0.62.0): a text that begins behind @' with a written `n is put on its own line; PowerShell refuses it otherwise every time.

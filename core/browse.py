@@ -307,7 +307,7 @@ def _walled(got: dict) -> bool:
 
 def _picture(access, tab) -> str:
     """The picture that comes along with a page that is new, once for each. Nothing that goes wrong here takes the text away."""
-    if not _with(access, "sight") or access.opt("browser.sight") != "picture" or tab.held or tab.failed or not tab.url().startswith("http") or getattr(tab, "seen", "") == tab.document():
+    if getattr(access, "quick", False) or not _with(access, "sight") or access.opt("browser.sight") != "picture" or tab.held or tab.failed or not tab.url().startswith("http") or getattr(tab, "seen", "") == tab.document():
         return ""
     tab.seen = tab.document()
     try:

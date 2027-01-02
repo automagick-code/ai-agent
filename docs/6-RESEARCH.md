@@ -23,3 +23,12 @@ A working plan "research deeply" (see 8): a list of questions that grows, severa
 
 ## Jobs that come back are no research (0.61.1, his words 01-01 16:15)
 His deal tracker was sent for "about 10 pages" at every step: `stack_kinds.is_research` fired on the word in a file path (`research/deals.md`) and on the planner's "Research: ". Now names of files do not count, and `known_way` (a timed job whose text does not say "do research", or a job that follows a flow) gets neither the research instructions nor the count of pages nor its time limit. Where the time of a run went: `job_runs.spent` (each tool step carries `took`), shown at the card of the run.
+
+## What a timed job saw before (0.62.0, his words 01-01 16:15, his go 16:40)
+He wanted the app to know at a glance which listings are new, and the model to teach the app the way. Not a diff of the whole page: ads and clocks change each time.
+- `core/offers_page.py`: finds the offers in the HTML without a rule for any website: like parts under like parents, each with a link, at least 30% with a price. The link without tracking = the offer.
+- `core/offers.py`: `offers/JOB.json` beside his chats: places (address, way, keys, bad) and offers. New and changed ones carry `wait` until a run that had them in front of it (`shown`) ended with a RESULT. 30 places, 6,000 offers, 60 days. Another text or other fields of the job: the places are learned anew (`meant`).
+- `core/offers_run.py`: `begin` (from `api_timers._work`) opens the places by the same gate and tools as the model, in order, 7 minutes at most, and adds what is new to the order, 60 offers at most. `before` / `after` (from `runner.execute`): a page just looked at comes from memory, the second ask gives the page; a new page with offers is learned. `end` (from `timers.ring`): a run that broke off gets the waiting offers as its result. Table: "NAME - offers.csv" in the job's folder, written after each page.
+- His browser: `own.html` in `extension/page.js` (extension 2.9), no picture for these looks (`access.quick`).
+- A check for humans: left out and named.
+NOT built: a recorded way of clicks (a search that has no address of its own). NOT tried: real shops, his real job.

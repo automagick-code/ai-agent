@@ -6,7 +6,7 @@ import re
 import time
 from pathlib import Path
 
-from . import act_rules, activity, agent_tools, asked, asking, box, browse, cards, danger, downloads, errors, grants, guard, hands, held_words, his_facts, important, job_runs, ladder, lessons, mcp, notes, once, policy, recipes, settings_tool, shell, textfile, timers, tool_door, tool_twins, toolbox, undo, watch, ways
+from . import act_rules, activity, agent_tools, asked, asking, box, browse, cards, danger, downloads, errors, grants, guard, hands, held_words, his_facts, important, job_runs, ladder, lessons, mcp, notes, offers_run, once, policy, recipes, settings_tool, shell, textfile, timers, tool_door, tool_twins, toolbox, undo, watch, ways
 from .policy import NotRun
 from .reach import may as reach_may, tool as phone_tool
 from .video import tool as video
@@ -141,9 +141,11 @@ class Runner:
                 if (words := str((self.said() or [""])[-1])) != getattr(self, "_ways_of", None):
                     self._ways_of, self.access.ways_said = words, ways.said(self.base, words)
             try:
+                if (seen := offers_run.before(self.access, name, args)):      # the app has looked at this page a moment ago
+                    return seen
                 if known := ladder.before(self.access, name, args):
                     raise ValueError(known)
-                said = self._execute(name, args)
+                said = offers_run.after(self.access, name, args, self._execute(name, args))
             except NotRun:
                 raise
             except (ValueError, OSError) as exc:      # this way failed: is there a next one? (core/ladder.py)

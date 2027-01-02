@@ -176,6 +176,9 @@ The work itself: nothing here knows about the page.
 - `core/new_here.py` THE FIRST START OF A NEW INSTALLATION (12-30 21:02, a version for others):
 - `core/new_tests.py` A new test that shows a change has to fail on the program as it was before (agreed 12-25).
 - `core/notes.py` The user's notes:
+- `core/offers.py` WHAT A TIMED JOB HAS SEEN BEFORE (his word 01-01 16:15:
+- `core/offers_page.py` THE OFFERS ON A PAGE, without the model (his word 01-01 16:15:
+- `core/offers_run.py` THE APP LOOKS FIRST (his word 01-01 16:15:
 - `core/old_chats.py` Nothing he or the model said gets lost (his go, 12-26):
 - `core/once.py` WHAT STANDS ON NEVER, AND HE ASKS FOR IT HIMSELF (his word 12-29 23:27:
 - `core/one_sign.py` One sign wrong and the whole program is dead:

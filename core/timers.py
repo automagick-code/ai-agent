@@ -15,7 +15,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import home as own_home, job_form, job_results, job_runs, timers_owed
+from . import home as own_home, job_form, job_results, job_runs, offers, offers_run, timers_owed
 
 log = logging.getLogger(__name__)
 _lock = threading.RLock()
@@ -296,6 +296,7 @@ def remove(base, number) -> dict:
             raise ValueError(f"There is no timer {number}.")
         d["rows"].remove(found)
         _save(base, d)
+        offers.forget(base, found["id"])              # the next job may get its number
         return found
 
 
@@ -519,6 +520,7 @@ def ring(base, e: dict, work) -> None:
         log.exception("timer %s", e["id"])
         text, bad = str(exc) if str(exc) == "You stopped it." else f"It did not work: {str(exc)[:300] or type(exc).__name__}", True
     got, name = job_results.read(text), job_form.name(e)
+    got = offers_run.end(base, e, chat, got, bad) if e["do"] == "work" else got
     if e["do"] != "work":                             # a watch that failed
         return tell(base, e.get("chat") or "", f"{late}**{name}**\n\n{text}", name, phone=e.get("phone"))
     when = job_form.phone(e)

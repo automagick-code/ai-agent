@@ -1,12 +1,22 @@
 {
- "version": "0.61.1",
+ "version": "0.62.0",
  "news": [
-  "Repeat jobs stay with the pages they know. They are no longer sent to open ten pages for every step.",
-  "Writing a note with a web address in it no longer asks whether it may open your browser.",
-  "The box that asks for your yes shows which part it is about, then the whole command.",
-  "Each run of a timed job shows where its time went: the model, and each website."
+  "Timed jobs remember the offers they saw. The app looks at the pages it knows first, and your model only gets what is new or has another price.",
+  "All offers stand in a table in the job's folder, which opens in Excel.",
+  "A run that breaks off still shows what was found until then.",
+  "Each job has the switch Remember offers, with the pages it knows.",
+  "A common typing mistake of your model in PowerShell (longer texts) is corrected by the app before the command runs."
  ],
  "past": [
+  {
+   "version": "0.61.1",
+   "news": [
+    "Repeat jobs stay with the pages they know. They are no longer sent to open ten pages for every step.",
+    "Writing a note with a web address in it no longer asks whether it may open your browser.",
+    "The box that asks for your yes shows which part it is about, then the whole command.",
+    "Each run of a timed job shows where its time went: the model, and each website."
+   ]
+  },
   {
    "version": "0.61.0",
    "news": [
@@ -396,12 +406,6 @@
    "version": "0.31.6",
    "news": [
     "Model race: a packing that could not be looked at no longer counts as \"does not fit\"."
-   ]
-  },
-  {
-   "version": "0.31.5",
-   "news": [
-    "Model race: when Hugging Face hangs up in the middle, the model is tried again and no longer falls off the list."
    ]
   }
  ]

@@ -21,6 +21,7 @@ def bare(command: str, wanted: str = "auto") -> str:
     text = str(command)
     if "\x01" in text or not re.search(r"\b" + _VERB, text, re.I) or shell.choose(text, wanted) != "powershell":
         return text
+    text, whole = shell.mended(text), text
     kept: list[str] = []
 
     def put(m: re.Match) -> str:
@@ -35,6 +36,6 @@ def bare(command: str, wanted: str = "auto") -> str:
         if name.startswith("\x01"):
             name = kept[int(name.strip("\x01"))]
         if not name.strip("'\"").lower().endswith(_KINDS) or "\n" in name:
-            return text
+            return whole
         said.append(f"Set-Content {name} 'text'")
-    return "\n".join(said) or text
+    return "\n".join(said) or whole

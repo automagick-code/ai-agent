@@ -116,6 +116,14 @@ def _and(command: str) -> str:
     return out
 
 
+_HERE = re.compile(r"@(['\"])(?:`r)?`n(.*?)(?:(?:`r)?`n|\r?\n)?\1@", re.S)
+
+
+def mended(command: str) -> str:
+    """A longer text that begins right behind @' with a written `n in place of a new line: PowerShell refuses that every time (his picture 01-01 16:58). Nothing else is touched."""
+    return _HERE.sub(lambda m: f"@{m[1]}\n" + (re.sub(r"(?:`r)?`n", "\n", m[2]) if m[1] == "'" else m[2]) + f"\n{m[1]}@", command)
+
+
 def _build(command: str, shell: str, folder: Path):
     """What to start, for Windows."""
     if shell == "cmd":
@@ -124,7 +132,7 @@ def _build(command: str, shell: str, folder: Path):
             script.write_text("@echo off\n" + command + "\n", encoding="utf-8")
             return f'"{script}"', True
         return command, True
-    new = shutil.which("pwsh")
+    new, command = shutil.which("pwsh"), mended(command)
     if not new:
         command = _and(command)
     script = folder / "command.ps1"

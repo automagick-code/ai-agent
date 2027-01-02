@@ -42,6 +42,8 @@ def extras(args: dict) -> dict:
     if args.get("phone_when") in PHONE:
         out["phone_when"] = args["phone_when"]
         out["phone"] = args["phone_when"] != "never"
+    if isinstance(args.get("remember"), bool):        # what it saw on the pages (offers.py)
+        out["remember"] = args["remember"]
     if args.get("longest") is not None:
         try:
             out["longest"] = max(0, min(1440, int(args["longest"])))

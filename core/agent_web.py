@@ -178,6 +178,7 @@ def to_text(html: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
+pages: dict[str, str] = {}                             # address -> the page as it came, of the last ones read (offers_run.py)
 _heard: dict[str, list] = {}                          # address -> the data behind it, of the last pages read (behind.py)
 
 
@@ -245,6 +246,9 @@ def load(url: str, browser: bool = False, data: str = "no") -> tuple[str, str, s
     if len(text) < 1500 and WALL.search(text):         # 12-23: "Vercel Security Checkpoint" became a source of an answer
         _heard.pop(url, None)
         raise ValueError("this page only shows a check for robots, not its text. Take another page.")
+    while len(pages) >= 6:
+        pages.pop(next(iter(pages)))
+    pages[url] = body if kind == "text/html" else ""
     return text, body, kind
 
 
