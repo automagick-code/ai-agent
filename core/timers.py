@@ -527,7 +527,7 @@ def ring(base, e: dict, work) -> None:
     row, short, at = job_results.add(base, {**e, **done}, name, got, bad, send), job_results.words(got, name), job_form.home(e)
     whole = late + short + (f"\n\n{got['text']}" if got["text"] and got["text"] != got["short"] else "")
     if at:                                            # the page draws the run: the result, its files, and the steps folded (job_run.js)
-        tell(base, at, whole, name, phone=False, named=name, job=e["id"], run={k: row[k] for k in ("id", "job", "name", "at", "bad", "found", "short", "items", "text", "run", "began", "files") if k in row})
+        tell(base, at, whole, name, phone=False, named=name, job=e["id"], run={k: row[k] for k in ("id", "job", "name", "at", "bad", "found", "short", "items", "text", "run", "began", "files", "spent") if k in row})
     else:
         toast(name, short)
     if send:

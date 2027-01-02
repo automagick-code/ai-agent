@@ -202,7 +202,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
             for c in asked]})
         kick = ""
         for c in asked:
-            args: dict = {}
+            args, began = {}, 0.0
             try:
                 args = json.loads(c["arguments"] or "{}")
                 if not isinstance(args, dict):
@@ -223,6 +223,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 what = str(args.get("command") or args.get("path") or args.get("query") or args.get("url") or "")[:80]
                 usual = lambda: fit.hand(c, args) if hand else live.call(f"Running {c['name']} {what}".strip(), execute, c["name"], args)
                 asks = c["name"] == "ask_for_help" and helper and helper.can(why=" ".join(map(str, args.values())) if isinstance(args, dict) else "")
+                began = time.monotonic()
                 result = yield from (helper.contact(args) if asked else helper.hand(c, args, usual) if asks else usual())
                 ok = True
                 if checks:
@@ -235,7 +236,7 @@ def run(port: int, messages: list, specs: list, execute: Callable[[str, dict], s
                 result += f"\n{move}" if move else ""
             args = args if isinstance(args, dict) else {}
             detail = " ".join(str(args[k]) for k in ("op", "name", "path") if args.get(k)) if c["name"] == "code" else str(args.get("plan") or args.get("command") or args.get("path") or args.get("query") or args.get("url") or args.get("text") or args.get("sql") or args.get("name") or args.get("answer") or args.get("why") or "")
-            yield {"type": "tool", "name": c["name"], "detail": detail[:200], "ok": ok, "result": result[:600], **({**desk.log.mark(), **({"say": desk.log.words[:300]} if desk.log.words else {})} if hasattr(desk, "log") else {})}
+            yield {"type": "tool", "name": c["name"], "detail": detail[:200], "ok": ok, "result": result[:600], "took": round(time.monotonic() - began, 1) if began else 0, **({**desk.log.mark(), **({"say": desk.log.words[:300]} if desk.log.words else {})} if hasattr(desk, "log") else {})}
             fault = not ok and not errors.harmless(c["name"], args, result)
             shown = result
             if desk:

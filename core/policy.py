@@ -12,7 +12,7 @@ import difflib
 import re
 from pathlib import Path
 
-from . import act_rules, danger, downloads, grants, guard, his_browser, kinds, options, places, send_rules
+from . import act_rules, danger, downloads, grants, guard, his_browser, kinds, only_text, options, places, send_rules
 
 PLACE = {p[0]: p[1] for p in options.PLACES}
 ACT = {a[0]: a[1] for a in options.ACTS}
@@ -78,11 +78,12 @@ def place(access, verdict: Verdict, path: Path, way: str, line: str = "") -> str
 
 
 def command(access, text: str, cwd: Path) -> Verdict:
-    verdict = Verdict(access)
+    verdict, whole_text = Verdict(access), text
+    text = only_text.bare(text, access.opt("run.shell"))      # the words of a note are no command
     texts = [text, *(t for _n, t in danger.scripts(text, cwd))]
     if (line := next(filter(None, map(his_browser.opened_by, texts)), "")):
         now = act_rules.said(access.base, "browser", "\n".join(texts), access.opt("do.browser"))[0]
-        verdict.add(now, "This would open the user's own browser", line, "do.browser", line)
+        verdict.add(now, "Open something in your own browser", line, "do.browser", line)
         verdict.hint = "" if now == "yes" else his_browser.say(access.opt("browser.on") is True)
     if any(his_browser.around(t) for t in texts):
         verdict.hard = True
@@ -94,7 +95,7 @@ def command(access, text: str, cwd: Path) -> Verdict:
         verdict.say = (f"This would copy {loop[0]} into a folder that lies inside of it, and Windows then copies the copy too, again and again. Leave the new folder out: "
                        f"robocopy \"{whole}\" \"{loop[1]}\" /E /XD \"{loop[1]}\" (robocopy ends with 1 when all went well). For single files there is no need: the app keeps a copy of every file before it is changed.")
     acts, touched = kinds.look(text, cwd)
-    verdict.add(act_rules.said(access.base, "commands", "\n".join(texts), access.opt("do.commands"))[0], ACT["commands"], "", "do.commands", text)
+    verdict.add(act_rules.said(access.base, "commands", "\n".join(texts), access.opt("do.commands"))[0], ACT["commands"], "", "do.commands", whole_text)
     for act, line in acts.items():
         if act != "send":
             now, by = act_rules.said(access.base, act, "\n".join([*texts, line]), access.opt(f"do.{act}"))
@@ -164,7 +165,8 @@ def settle(access, name: str, args: dict, verdict: Verdict) -> dict | None:
         return guard.doubt(access, name, args, verdict)      # None, or a question when it can not be undone and the security bot is on
     why = "; ".join(verdict.why[:4])
     ids = [] if verdict.hard else list(verdict.ids)
-    shown = "\n".join(verdict.lines[:6]) or str(args.get("command") or args.get("path") or "")[:800]
+    whole, lines = str(args.get("command") or args.get("path") or "")[:800], "\n".join(verdict.lines[:6])
+    shown = f"The part this is about:\n{lines}\n\nThe whole command:\n{whole}" if lines and args.get("command") and lines.strip() != whole.strip() else lines or whole      # he could not tell what it was about (01-01 16:40)
     if verdict.answer == "no" and verdict.say:
         raise Never(verdict.say, ids, why)
     if verdict.answer == "no":

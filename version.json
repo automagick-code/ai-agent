@@ -1,14 +1,23 @@
 {
- "version": "0.61.0",
+ "version": "0.61.1",
  "news": [
-  "A timed job that runs is a normal chat now: it stands open, scrolls by itself, and what you write goes to the job at once. The stop button ends it.",
-  "When it is over its steps fold into one line. What it found and its files stay in the chat, for every run.",
-  "Are you in that chat, the job can ask you for a yes there.",
-  "The line that closes the steps stays in sight while you scroll.",
-  "The chat now knows the newest results of its jobs, and can look up what a run did.",
-  "The result of a job is the answer itself, no longer only a file."
+  "Repeat jobs stay with the pages they know. They are no longer sent to open ten pages for every step.",
+  "Writing a note with a web address in it no longer asks whether it may open your browser.",
+  "The box that asks for your yes shows which part it is about, then the whole command.",
+  "Each run of a timed job shows where its time went: the model, and each website."
  ],
  "past": [
+  {
+   "version": "0.61.0",
+   "news": [
+    "A timed job that runs is a normal chat now: it stands open, scrolls by itself, and what you write goes to the job at once. The stop button ends it.",
+    "When it is over its steps fold into one line. What it found and its files stay in the chat, for every run.",
+    "Are you in that chat, the job can ask you for a yes there.",
+    "The line that closes the steps stays in sight while you scroll.",
+    "The chat now knows the newest results of its jobs, and can look up what a run did.",
+    "The result of a job is the answer itself, no longer only a file."
+   ]
+  },
   {
    "version": "0.60.1",
    "news": [
@@ -393,14 +402,6 @@
    "version": "0.31.5",
    "news": [
     "Model race: when Hugging Face hangs up in the middle, the model is tried again and no longer falls off the list."
-   ]
-  },
-  {
-   "version": "0.31.4",
-   "news": [
-    "Model race: what was tested, failed or not wanted is remembered for good and never fetched again by itself, also when somebody else packed the same model. \"Forget it\" brings one back.",
-    "Model race: it knows now what of a model really goes on the card. Muse Glimmer 1.5 had been left out by mistake.",
-    "\"What is new\" shows only what is new in this version; the ones before stand folded below."
    ]
   }
  ]

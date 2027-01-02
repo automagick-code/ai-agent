@@ -12,6 +12,27 @@ class Kinds(unittest.TestCase):
         for x in ("mend the research paper folder", "look at main.py", "search for the word price"):
             self.assertFalse(k.is_research(x), x)
 
+    def test_a_folder_called_research_is_no_wish(self):
+        self.assertFalse(k.is_research("Hardware Deal Tracker: read research/deals.md and look at the shops"))
+        self.assertTrue(k.is_research("do research, notes in research/deals.md"))
+
+    def test_a_known_way_needs_no_more_pages(self):
+        self.assertTrue(k.known_way("Look for deals. Follow the workflow in the file C:/x/deals.md, one step after the other", False))
+        self.assertTrue(k.known_way("Hardware Deal Tracker: research/deals.md", True))
+        self.assertFalse(k.known_way("do some research on graphics cards every Monday", True))
+        self.assertFalse(k.known_way("research graphics cards", False))
+
+    def test_a_timed_job_is_not_sent_for_more(self):
+        import tempfile
+        from core import stack_chat, timers
+        with tempfile.TemporaryDirectory() as d:
+            for chat, wanted in ((f"{timers.MARK}3-1", ""), ("c1", "Only 0 pages")):
+                fit = stack_chat.Fit(d, chat, 32000)
+                fit.s.say("Look for deals. Research: ebay")
+                no = fit.s.number(fit.s.here)
+                self.assertIn(wanted, fit.few_pages({"step": no, "result": "done"}))
+                self.assertEqual(bool(fit.usual(fit.s.here)), bool(wanted))
+
     def test_one_report_for_all_steps(self):
         s = stack.Stack(how=k.how)
         s.say("do research on headless ghidra")

@@ -67,7 +67,7 @@ def words(r: dict, name: str = "") -> str:
 def add(base, e: dict, name: str, r: dict, bad: bool = False, sent: bool = False) -> dict:
     with _lock:
         rows = _load(base)
-        row = {"id": max((x["id"] for x in rows), default=0) + 1, "job": e.get("id"), "name": name, "at": time.time(), "chat": e.get("chat") or "", "folder": e.get("folder") or "", "bad": bad, "sent": sent, "seen": False, **r, **{k: e[k] for k in ("run", "began", "files") if k in e}}
+        row = {"id": max((x["id"] for x in rows), default=0) + 1, "job": e.get("id"), "name": name, "at": time.time(), "chat": e.get("chat") or "", "folder": e.get("folder") or "", "bad": bad, "sent": sent, "seen": False, **r, **{k: e[k] for k in ("run", "began", "files", "spent") if k in e}}
         _save(base, [*rows, row])
         return row
 

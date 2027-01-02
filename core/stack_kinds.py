@@ -19,8 +19,18 @@ HOW = """This is research. How it is done here:
 7. In the chat: the answer itself, whole: the ranking, the table, the recommendation with its reasons, each thing with its link, up to about 60 lines. The report is only for reading on, so name it in one line at the end."""
 
 
+NAMES = re.compile(r"\S*[\\/]\S*|\S+\.(?:md|txt|csv|tsv|json|py|xlsx|html?)\b", re.I)      # a file or folder called research is no wish (his deal tracker, 01-01 16:15: research/deals.md)
+ASKS = re.compile(r"\b(?:do|doing) (?:some |a |deep |proper |real |extensive |in[- ]depth |thorough ){0,3}research\b|\bin[- ]depth (?:answer|look)\b", re.I)
+FLOW = re.compile(r"\bfollow (?:the|its|this|that) (?:work ?)?flow\b|\bHe means the job flow\b", re.I)
+
+
 def is_research(what: str) -> bool:
-    return bool(RESEARCH.search(str(what)))
+    return bool(RESEARCH.search(NAMES.sub(" ", str(what))))
+
+
+def known_way(top: str, timed: bool) -> bool:
+    """A job that follows a flow, or comes back by its timer without asking for research: it knows its pages, so nobody tells it how many to open."""
+    return bool(FLOW.search(str(top)) or timed and not ASKS.search(NAMES.sub(" ", str(top))))
 
 
 LITTLE = re.compile(r"\b(?:a (?:little|bit)(?: of)?|some quick|quick(?:ly)?|short|brief(?:ly)?|small|light)\b.{0,20}\bresearch|\bresearch\b.{0,60}\b(?:quickly|briefly|just a little)\b", re.I)

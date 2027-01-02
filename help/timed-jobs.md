@@ -22,7 +22,9 @@ Or fill in "New job" yourself. First choose what happens:
 Then choose when: once, on certain weekdays, or again and again. Several times in one day are written with a comma: 07:00, 13:00.
 
 ## Where you see the results
-In the chat that made the job. Each run is one card: what it found, the files it made, and its steps folded below. Press "OK, seen" when you are done with it. The green number beside the chat counts those you have not ticked.
+In the chat that made the job. Each run is one card: what it found, the files it made, and its steps folded below. Press "OK, seen" when you are done with it. The green number beside the chat counts those you have not ticked. "Time" at the bottom of the card shows how long the model worked and how long each website took.
+
+A job that comes back by its timer, or follows a job flow, stays with the pages it knows. It only looks for more pages when its text says "do research".
 
 To change that, open the job and go to **"Where you see its results"**: another chat, a chat of its own, or no chat. All results of all jobs also stand under Jobs, Results.
 

@@ -179,6 +179,7 @@ The work itself: nothing here knows about the page.
 - `core/old_chats.py` Nothing he or the model said gets lost (his go, 12-26):
 - `core/once.py` WHAT STANDS ON NEVER, AND HE ASKS FOR IT HIMSELF (his word 12-29 23:27:
 - `core/one_sign.py` One sign wrong and the whole program is dead:
+- `core/only_text.py` A COMMAND THAT ONLY WRITES A NOTE (his picture 01-01 16:40):
 - `core/options.py` Every switch and number of the tool system, in one list.
 - `core/options_fixed.py` SETTINGS THAT ARE NO SETTINGS ANY MORE (his word 01-01 08:28 and 09:18:
 - `core/options_needs.py` WHICH SETTINGS COUNT ONLY WITH ANOTHER ONE (his wish 01-01:

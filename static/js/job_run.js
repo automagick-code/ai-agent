@@ -54,6 +54,11 @@ export function card(m) {
   return el;
 }
 
+/** Where the time went: the model, and each website. */
+const mins = (s) => (s >= 90 ? `${Math.round(s / 60)} min` : `${Math.round(s)} s`);
+const spent = (t) => (t?.whole ? h("details", { class: "small run-spent" }, h("summary", { class: "muted" }, `Time: model ${mins(t.model)}, websites ${mins(t.sites.reduce((n, s) => n + s[1], 0))}${t.other >= 5 ? `, other ${mins(t.other)}` : ""}`),
+  t.sites.length ? h("table", { class: "small" }, h("tbody", {}, t.sites.map(([name, s, n]) => h("tr", {}, h("td", {}, name), h("td", {}, mins(s)), h("td", { class: "muted" }, n === 1 ? "once" : `${n} times`))))) : h("div", { class: "muted" }, "No website was opened.")) : "");
+
 const LONG = 12000;                                    // letters of a result that stand there at once
 function made(m, now) {
   const r = m.run, took = r.began ? Math.max(1, Math.round((r.at - r.began) / 60)) : 0;
@@ -62,7 +67,7 @@ function made(m, now) {
   return h("div", { class: "msg assistant run-done" },
     mark(r.name || "Timed job", `${when(r.began || r.at)}, ${says}${took ? `, ${took} min` : ""}`, now ? h("span", { class: "job-new" }, "new") : ""),
     r.run ? steps(r.run, lookedAt(r.run)) : "",
-    h("div", { class: "run-in" }, h("p", { class: r.bad ? "warn-text" : "" }, h("b", {}, r.short)), text.length > LONG ? h("details", {}, h("summary", {}, "The whole result, it is long"), all()) : text ? all() : "", items(r), files(r),
+    h("div", { class: "run-in" }, h("p", { class: r.bad ? "warn-text" : "" }, h("b", {}, r.short)), text.length > LONG ? h("details", {}, h("summary", {}, "The whole result, it is long"), all()) : text ? all() : "", items(r), files(r), spent(r.spent),
       now ? h("div", { class: "row" }, button("OK, seen", () => tick([r.id]), "primary")) : ""));
 }
 

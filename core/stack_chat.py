@@ -156,6 +156,8 @@ class Fit(ChatDesk):
         node, step = self.s.here, re.search(r"\d+(?:\.\d+)*", stack.word(args, "step"))
         if self.s.over or self.road.only or not node or not step or step[0] != self.s.number(node) or not stack.word(args, "result") or stack.word(args, "found").lower().replace("_", " ") in ("no", "false", "not found", stack.NEEDLESS):
             return ""
+        if self.known_way(node):
+            return ""
         logs, todo = [], [node]
         while todo:
             one = todo.pop()
@@ -170,6 +172,10 @@ class Fit(ChatDesk):
         said = role_texts.step(self.base, str(node.get("card") or ""), said)
         return f"{said}\nThe user's own additions for this kind of step:\n{more}".strip() if more and not node.get("short") else said
 
+    def known_way(self, node: dict) -> bool:
+        from . import timers
+        return stack_kinds.known_way((self.s.path(node) or [node])[0]["what"], str(self.id).startswith(timers.MARK))
+
     def much(self, node: dict) -> tuple[int, int]:
         """Pages and minutes of a research. He said how much in his wish ("a little research"), not in this step of it: it counts here too."""
         pages, minutes, top = int(self.opt("web.deep_pages")), int(self.opt("web.deep_minutes")), self.s.path(node)[0]
@@ -177,7 +183,7 @@ class Fit(ChatDesk):
         return (pages, minutes) if own else stack_kinds.wanted(top["what"], pages, minutes)
 
     def usual(self, node: dict) -> str:
-        if self.road.only:                            # he lists things, nobody researches them now
+        if self.road.only or self.known_way(node):    # he lists things, nobody researches them now
             return ""
         pages, minutes = self.much(node)
         return stack_kinds.how(node, pages, minutes, str(self.opt("web.research")))
@@ -185,7 +191,7 @@ class Fit(ChatDesk):
     def late(self, name: str) -> str:
         """Behind the answer of a web tool, once: the time he gives research is over."""
         node = next((n for n in reversed(self.s.path()) if stack_kinds.is_research(n["what"])), None) if name in stack_kinds.WEB and not self.s.over else None
-        return stack_kinds.late(node, self.much(node)[1]) if node else ""
+        return stack_kinds.late(node, self.much(node)[1]) if node and not self.known_way(node) else ""
 
     # ---------- the tools ----------
     def specs(self, specs: list) -> list:

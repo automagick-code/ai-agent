@@ -186,3 +186,6 @@ On = it does it. Off = it may ask. The stored answers stay (yes, think, ask, lat
 - Once for a website = in this chat (`site_rules.once`). Until now each yes put it on his list for good.
 - Later, or no answer: `held.py` with `about`. A late yes runs it and the chat goes on by itself (`api_tools.held_post`, `api_waits.go`). Mouse and browser steps can only be allowed for the next time.
 - The whole groups (read, change, delete, run) are gone from the page; an old "ask" or "off" there was written into the rows once (`options_fixed.clean`).
+
+## The words of a note are no command (0.61.1, his picture 01-01 16:40)
+`Add-Content ignore_urls.txt '... | https://...'` was held up as "opens your browser". `core/only_text.py bare()` takes the written words away before the rules look (policy.command), only when the command is PowerShell, does nothing but write .txt .md .csv .tsv .log, and nothing in the words is worked out. The ask box shows the part it is about and then the whole command.

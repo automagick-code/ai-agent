@@ -53,7 +53,7 @@ def event(run: str, ev: dict) -> None:
         if kind == "changed":
             r["changed"] += [str(f) for f in ev.get("files") or []]
             return
-        keep = {k: v for k, v in ev.items() if k in ("type", "name", "detail", "ok", "result", "say", "message", "state", "before", "after", "seconds", "notes", "files", "text")}
+        keep = {k: v for k, v in ev.items() if k in ("type", "name", "detail", "ok", "result", "say", "message", "state", "before", "after", "seconds", "took", "notes", "files", "text")}
         for k in ("result", "notes", "detail"):
             if isinstance(keep.get(k), str) and len(keep[k]) > TEXT:
                 keep[k] = keep[k][:TEXT] + "\n(shortened here)"
@@ -67,7 +67,7 @@ def end(base, run: str, folders=()) -> None:
         return
     if r["grows"]:
         r["events"].append({"type": r["grows"]["type"], "text": r["grows"]["text"]})
-    _last[run] = {"run": run, "began": r["began"], "files": files(folders, r["began"], r["changed"])}
+    _last[run] = {"run": run, "began": r["began"], "files": files(folders, r["began"], r["changed"]), "spent": spent(r["events"], time.time() - r["began"])}
     together: list = []
     for e in r["events"]:
         if together and e["type"] in ("content", "reasoning") and together[-1]["type"] == e["type"]:
@@ -83,6 +83,24 @@ def end(base, run: str, folders=()) -> None:
                 old.unlink()
     except OSError:
         pass                                          # the result counts, not how it came about
+
+
+def spent(events: list[dict], whole: float) -> dict:
+    """Where the time of a run went: {whole, model, other, sites: [[website, seconds, times], ...]}. The model = all that was no tool: reading, thinking, writing."""
+    sites, other = {}, 0.0
+    for e in events:
+        took = float(e.get("took") or 0) if e.get("type") == "tool" else 0
+        m = re.search(r"https?://(?:www\.)?([\w.-]+)", str(e.get("detail") or "")) if took and e.get("name") in ("web_fetch", "browser") else None
+        name = m[1].lower() if m else "searching" if e.get("name") == "web_search" else ""
+        if not name and e.get("name") == "browser" and sites:      # a press or a look on the page that is open
+            name = next((s for s in reversed(sites) if s != "searching"), "")
+        if name:
+            one = sites.pop(name, [0.0, 0])
+            sites[name] = [one[0] + took, one[1] + 1]
+        else:
+            other += took
+    rows = sorted(([n, round(s), k] for n, (s, k) in sites.items()), key=lambda x: -x[1])
+    return {"whole": round(whole), "model": max(0, round(whole - other - sum(s for s, _k in sites.values()))), "other": round(other), "sites": rows[:20]}
 
 
 def ended(run: str) -> dict:
