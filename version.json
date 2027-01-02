@@ -1,11 +1,19 @@
 {
- "version": "0.62.1",
+ "version": "0.63.0",
  "news": [
-  "Timed jobs compare every page they come back to with the last run. Your model gets only what changed, without a picture, or hears that nothing changed.",
-  "A page that does not load: your model gets the saved copy with its date, and may not count prices in it.",
-  "The switch at the job is called Remember pages now."
+  "Your model reads web pages in your regular browser first, in a tab of its own that stays behind. Is it closed or does a page not come, the quick reader takes over by itself.",
+  "The app goes from one way to the next by itself and remembers what worked on each website.",
+  "A page that asks whether a human is there is left alone, and your model names it."
  ],
  "past": [
+  {
+   "version": "0.62.1",
+   "news": [
+    "Timed jobs compare every page they come back to with the last run. Your model gets only what changed, without a picture, or hears that nothing changed.",
+    "A page that does not load: your model gets the saved copy with its date, and may not count prices in it.",
+    "The switch at the job is called Remember pages now."
+   ]
+  },
   {
    "version": "0.62.0",
    "news": [
@@ -399,15 +407,6 @@
     "Long file names no longer stand in one narrow column when the window is small.",
     "The extension in your browser is new (1.7): press reload at it once on the page with your extensions.",
     "Each step on a website has a link \"Open the page\", so you can look at it yourself. The picture of a button without words shows a bit of the page around it, the button framed in red."
-   ]
-  },
-  {
-   "version": "0.32.0",
-   "news": [
-    "Your browser: the model goes wherever the job needs without asking for each website. Each one is put on the list, with the day, and what it did there: what it opened, searched for and pressed. \"Never\" stays never. Switch: Computer use, Browser, \"Websites that are not on your list\".",
-    "A search, a filter (price up to 1,000) or sorting no longer counts as sending something. The rows of permissions say in their \"i\" what they mean and how the app knows; making and closing an account are two rows now.",
-    "Dictating: \"(clears throat)\", coughs and the like are left out.",
-    "\"What is new\" shows everything since the version you had before, and the older versions open as text again."
    ]
   }
  ]

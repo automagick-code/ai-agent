@@ -83,7 +83,7 @@ class Learned(Base):
         self.assertEqual({k: v["way"] for k, v in ladder.known(self.base).items()}, {"ebay.com/sch": "browser"})
         self.assertEqual(ladder.way_of(self.base, on("https://www.ebay.com/sch/other")).get("way"), "browser")
         self.assertEqual(ladder.way_of(self.base, on("https://ebay.com/itm/2")), {})
-        self.assertIn("Not tried", ladder.before(self.access, "web_fetch", {"url": "https://ebay.com/sch/z"}))
+        self.assertEqual(ladder.way_of(self.base, on("https://ebay.com/sch/z")).get("way"), "browser")      # core/reading.py begins there
         self.assertEqual(ladder.before(self.access, "web_fetch", {"url": "https://ebay.com/itm/3"}), "")
 
     def test_the_first_page_speaks_for_the_website(self):

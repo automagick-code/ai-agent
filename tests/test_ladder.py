@@ -33,6 +33,7 @@ class Ladder(unittest.TestCase):
 
     def test_the_next_way_is_named(self):
         self.assertIn("op open with https://shop.example.com/a", self.after("web_fetch", "HTTP 403", True, url=self.page))
+        self.assertEqual(self.after("web_fetch", "this page asks whether a human is there. Leave it", True, url="https://c.example.net/"), "")      # no way around that
         self.assertEqual(self.after("web_fetch", "HTTP 403", True, url=self.page), "")      # said once, not at every try
         self.assertIn("computer", self.after("browser", "It is grey.", True, op="click"))
         self.assertIn("op look", self.after("run_command", "failed", True, command="curl http://localhost:3000/"))
@@ -54,7 +55,7 @@ class Ladder(unittest.TestCase):
         self.after("web_fetch", "HTTP 403", True, url=self.page)
         self.after("browser", "text " * 300, False, op="open")
         self.assertEqual(ladder.way_of(self.base, "shop.example.com")["way"], "browser")
-        self.assertIn("Not tried", ladder.before(self.access, "web_fetch", {"url": self.page}))
+        self.assertEqual(ladder.before(self.access, "web_fetch", {"url": self.page}), "")      # the tool goes there by itself now (tests/test_reading.py)
         self.assertEqual(ladder.before(self.access, "web_fetch", {"url": "https://other.example.org"}), "")
         self.after("browser", "It is grey.", True, op="click")
         self.after("computer", "Click on Button.", False, op="click")
@@ -107,7 +108,7 @@ class Ladder(unittest.TestCase):
         ways.change(self.base, "site shop.example.com", "read", [{"way": "tools"}, {"way": "browser", "on": False}])
         self.assertIn("switched this way off for shop.example.com", ladder.before(self.access, "browser", {"op": "open", "url": self.page}))
         self.assertEqual(ladder.before(self.access, "web_fetch", {"url": self.page}), "")
-        self.assertIn("something else comes first: tool browser", ladder.before(self.access, "web_fetch", {"url": "https://other.example.org/x"}))
+        self.assertEqual(ladder.before(self.access, "web_fetch", {"url": "https://other.example.org/x"}), "")
         self.access.project_now = 3
         ways.change(self.base, "project 3", "read", [{"way": "tools"}, {"way": "browser", "on": False}])
         self.assertEqual(ladder.before(self.access, "web_fetch", {"url": "https://more.example.net/x"}), "")
@@ -124,7 +125,7 @@ class Ladder(unittest.TestCase):
         self.assertEqual(ways.said(self.base, "Do the invoices.\nWays for programs: window, then command\n- Ways: browser, person"), {"program": ["window", "command"], "read": ["browser", "human"], "press": ["browser", "human"]})
         self.assertEqual(ways.said(self.base, "there are many ways: some are good"), {})
         self.access.ways_said = {"read": ["browser"]}
-        self.assertIn("in this chat or job flow", ladder.before(self.access, "web_fetch", {"url": self.page}))
+        self.assertEqual([r["way"] for r in ways.order(self.access, "read", host="shop.example.com")], ["browser"])
 
 
 if __name__ == "__main__":

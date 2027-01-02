@@ -11,7 +11,7 @@ from pathlib import Path
 from . import bridge, program_rules, site_rules
 from .store import JsonStore
 
-KINDS = {"read": ("Read a web page", ("tools", "browser", "human")), "search": ("Search the web", ("tools", "browser")), "press": ("Press and fill in on a website", ("browser", "human")),
+KINDS = {"read": ("Read a web page", ("browser", "tools", "human")), "search": ("Search the web", ("tools", "browser")), "press": ("Press and fill in on a website", ("browser", "human")),
          "program": ("Do something with a program", ("command", "window", "human"))}
 TEXT = ("once", "letters")                            # how text gets into a box is set with mouse and typing (core/manner.py); a job flow can say it here, and what was found out is kept here
 LABEL = {"tools": "Its own tools", "browser": "Your browser", "human": "Like a person: a look at the picture, then mouse and keyboard", "command": "A command or a small script", "window": "Its window: buttons and boxes", "once": "All at once", "letters": "Letter by letter", "own": "Your own way"}
@@ -169,4 +169,4 @@ def say(base, kind: str, r: dict, program: str = "", url: str = "") -> str:
             ("search", "tools"): "tool web_search.", ("search", "browser"): "tool browser, op open with https://search.brave.com/search?q=YOUR+WORDS", ("press", "browser"): "tool browser, op click and fill.",
             ("program", "command"): f"tool run_command: a command or a small script{', when ' + program + ' has one (its help or its documentation says so)' if program else ''}.",
             ("program", "window"): f"tool computer in the window{at}: op look, then click and type on its buttons and boxes by their number.", 
-            ("program", "human"): f"tool computer in the window{at} like a person: op see with a question, then click and type by what is to be seen."}.get((kind, r["way"]), "op look shows the page as the user sees it; then tool computer in the window of the browser, op see with a question, then click and type with mouse and keyboard, like a person.")
+            ("program", "human"): f"tool computer in the window{at} like a person: op see with a question, then click and type by what is to be seen."}.get((kind, r["way"]), (f"tool browser, op open with {url}; " if url else "") + "op look shows the page as the user sees it; then tool computer in the window of the browser, op see with a question, then click and type with mouse and keyboard, like a person.")

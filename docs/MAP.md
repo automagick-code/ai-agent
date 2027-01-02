@@ -264,6 +264,7 @@ The work itself: nothing here knows about the page.
 - `core/reach/way_mail.py` E-MAIL:
 - `core/reach/way_page.py` THE PHONE PAGE (his wish, 12-27:
 - `core/reach/way_telegram.py` TELEGRAM:
+- `core/reading.py` READ A PAGE:
 - `core/recipes.py` Tools the agent made itself.
 - `core/record.py` THE RECORD:
 - `core/recycle.py` Delete = send to the Windows Recycle Bin, so a mistake can be undone.
@@ -704,6 +705,7 @@ Tests with the real model.
 
 - `tasks/browser_again.py` The browser is started anew and brings its tabs back:
 - `tasks/browser_download.py` Downloads, tried with a real browser and the real extension (extension/downloads.js).
+- `tasks/browser_reading.py` web_fetch in a real Chromium with the real extension:
 - `tasks/browser_real.py` Working in his browser, tried with a real one:
 - `tasks/browser_sight.py` Pages that come in late, frames, the data behind a page and pressing by sight, tried with a real browser and the real extension.
 - `tasks/chat_try.py` The real chat with the real model:

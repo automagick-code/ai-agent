@@ -6,7 +6,7 @@ import shutil
 
 from pathlib import Path
 
-from . import held_words, agent_web, box, browse, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, lessons, logins, old_chats, one_sign, picture_send, policy, recycle, roadmap_words, settings_tool, shell, site_check, site_own, textfile, trash
+from . import held_words, agent_web, box, browse, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, lessons, logins, old_chats, one_sign, picture_send, policy, reading, recycle, roadmap_words, settings_tool, shell, site_check, site_own, textfile, trash
 from .permissions import Access
 from .reach import on as phone_on, tool as phone_tool
 from .video import tool as video
@@ -249,7 +249,7 @@ def run(access: Access, name: str, args: dict) -> str:
             hidden, data = access.opt("web.browser") is not False, str(access.opt("web.data") or "no") if access.opt("web.browser") is not False else "no"
             if args.get("number") not in (None, "") or str(args.get("text") or "").strip():
                 return agent_web.look_behind(str(args["url"]), args, hidden, data)[:LIMIT]
-            return agent_web.fetch(str(args["url"]), hidden, data)[:LIMIT]
+            return reading.fetch(access, str(args["url"]), hidden, data)[:LIMIT]
         if name == "run_command":
             return shell.run(str(args["command"]), access.resolve(args.get("cwd") or "."), args.get("seconds"), access.opt, args.get("env"), args.get("path"))
         if name == "search_files":

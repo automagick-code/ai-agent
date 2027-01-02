@@ -157,6 +157,8 @@ def _before(access, name: str, args: dict) -> str:
     if not (at := which(access, name, args)):
         return ""
     kind, way, program, host, place = at
+    if name == "web_fetch":                           # the app itself goes through the ways there (reading.py)
+        return ""
     rows, his = ways.rows(access, kind, program, host)
     left = ways.order(access, kind, program, host)
     url = str(args.get("url") or "")
@@ -164,8 +166,6 @@ def _before(access, name: str, args: dict) -> str:
     if his and any(r["way"] == way and not r["on"] for r in rows) and left:
         where = "in this chat or job flow" if his == "chat" else "for " + his.split(" ", 1)[-1].replace("all", "everything")
         return f"Not tried: the user switched this way off {where}. His first way: {ways.say(access.base, kind, left[0], program, url)}"
-    if name == "web_fetch" and known.get("way") in ("browser", "human") and (known.get("his") or not his) and _may(access, "browser"):
-        return f"Not tried: this website is known to work only in the user's browser{' (he said so)' if known.get('his') else ''}. Tool browser, op open with {url}." + (HUMAN if known["way"] == "human" else "")
     if name == "run_command" and not his and known.get("way") in ("window", "human") and any(r["way"] == known["way"] for r in left) and _once(access, "known " + program):
         return f"Not run yet: commands for {program} failed here before, this worked: {ways.say(access.base, kind, {'way': known['way']}, program)} Is this command about something else, send it once more."
     if his:                                           # his own order: the ways before this one that are there and have not failed here lately
@@ -239,6 +239,26 @@ def _next(access, kind: str, way: str, program: str, host: str, place: str, url:
     return ""
 
 
+def missed(access, url: str, way: str) -> None:
+    """core/reading.py tried this way and it failed."""
+    try:
+        _failed(access, _spot(_host(url)), way)
+    except (AttributeError, ValueError):
+        pass
+
+
+def worked(access, url: str, way: str, second: bool) -> None:
+    """This way read the page. second: another one had failed just before; then it is kept for this website, or this part of it."""
+    try:
+        host, other = _host(url), "tools" if way == "browser" else "browser"
+        if host and second:
+            found(access.base, host, way, other, "Its page could not be read by the tools, in your browser it could." if way == "browser" else "In your browser its page did not come, the quick reader got it.")
+        elif host:
+            _fine(access.base, host, way)
+    except (AttributeError, ValueError, OSError):
+        pass
+
+
 def after(access, name: str, args: dict, said: str, failed: bool) -> str:
     """What stands under the answer of a tool: the next way, "" = none is needed."""
     try:
@@ -259,6 +279,8 @@ def _after(access, name: str, args: dict, said: str, failed: bool) -> str:
     bad = failed or name == "web_fetch" and (page_shell.MARK in said or len(said) < 1500 and EMPTY.search(said)) or name == "web_search" and said.startswith("Nothing")
     if bad and name == "browser" and op in ("read", "look", "open", "behind", "scroll"):      # a page that is no page: the browser itself is fine
         kind = "press"
+    if bad and name == "web_fetch" and "human is there" in said:      # a check for humans: no other way is named
+        return ""
     if bad:
         again = _lately(access, place, {"way": way})
         _failed(access, place, way)
