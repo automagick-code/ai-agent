@@ -1,4 +1,4 @@
-"""Names of settings are short, the old ones are still found, and his own order of a page knows the new ones (core/options_fixed.py)."""
+"""Names of settings are short, and his own order of a page knows the new ones (core/options_fixed.py)."""
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,7 +18,7 @@ class Names(unittest.TestCase):
         self.assertEqual(set(activity_rules.NAME), set(activity_rules.SAY))
         labels = [s["label"] for s in here]
         self.assertEqual({x for x in labels if labels.count(x) > 1}, set())
-        self.assertIn("Folders without undo", options.SETTINGS["keep.skip"]["was"])
+        self.assertFalse([s for s in options.SETTINGS.values() if "was" in s])      # old names are gone for good
 
     def test_his_order_comes_along(self):
         tmp = tempfile.TemporaryDirectory()

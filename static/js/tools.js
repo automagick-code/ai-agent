@@ -9,7 +9,7 @@ import { forgetSend } from "./send_out.js";
 import { forgetActs } from "./act_row.js";
 import { titleOf, textsOf } from "./tool_texts.js";
 import { addForm } from "./tools_card.js";
-import { learnedRows, programList, testRows, twinRows } from "./tools_learned.js";
+import { learnedRows, programList, twinRows } from "./tools_learned.js";
 import { projectTab } from "./tools_lists.js";
 import { benchTab } from "./tools_bench.js";
 import { researchTab } from "./tools_research.js";
@@ -20,6 +20,7 @@ import { mcpTab, forgetMcp } from "./tools_mcp.js";
 import { browserTab, forgetBrowser } from "./tools_browser.js";
 import { gray, isNew } from "./browser_setup.js";
 import { forgetBox } from "./box_state.js";
+import * as nav from "./nav.js";
 import { flowsTab, forgetFlows } from "./flows.js";
 import { forgetPlaces } from "./places.js";
 import { formsTab, forgetForms } from "./formsites.js";
@@ -65,6 +66,8 @@ export function init() { onDraw(draw); }
 export const onHide = () => { forgetManage(); forgetTests(); };
 export const setFind = (text) => { find = text; };
 const OLD = { copies: "rules", list: "rules", race: "manage" };          // pages that are parts of another one now
+/** From another page: the page of one tool. */
+export function openTool(name) { nav.show("Tools", "Tools"); if (!st.data) return void load().then(() => openIt(name)); openIt(name); }
 const again = async () => { await load(); draw(); };
 
 export async function onShow(_state, sub) {
@@ -93,7 +96,7 @@ function toolsTab() {
   };
   const drop = async (body) => { try { const { said } = await api("/api/tools/card", body); await load(); tell(said); } catch (e) { tell(e.message, true); } };
   const clear = (label, text, body) => h("button", { type: "button", class: "link", onclick: async () => await ask(text) && drop(body) }, label);
-  const own = st.data.tools.filter((t) => t.kind !== "built in");
+  const own = st.data.tools.filter((t) => t.kind !== "built in" && !t.project);      // those of one project stand there (project_know.js)
   const add = fold("add", { class: "perm-card" }, "Add a tool", row("New tool", "Say what it is to do; the agent writes it and tries it.", h("button", { type: "button", class: "btn small", onclick: () => chat.fill("Make a tool that ") }, "Describe it")),
     row("Own script", "The agent looks at it and makes a tool out of it.", h("button", { type: "button", class: "btn small", onclick: () => chat.fill("Make a tool out of this script or command: ") }, "Name it")),
     row("MCP server", "A pack of tools made by other people.", h("button", { type: "button", class: "btn small", onclick: () => openIt(MCP) }, "Set it up")));
@@ -104,9 +107,9 @@ function toolsTab() {
     head("Extra help", ""), h("div", { class: "perm-card" },
       row("Coding help", "Instructions for code work, plus the tool called code (below). Auto: the tool is there, the instructions only come along when the work is code. Off: both are off.", pills([["auto", "Auto"], ["on", "Always"], ["off", "Off"]], st.old.coding_help, (v) => saveOld({ coding_help: v }))),
       row("Auto tests", "Only where a project already has Python tests: runs them before and after the model changes code, and what it broke it has to fix. It makes no tests itself.", pills([[true, "On"], [false, "Off"]], st.old.check_edits, (v) => saveOld({ check_edits: v })))),
-    fold("learned", { class: "perm-card" }, `What it learned (${st.data.learned.length})`, h("p", { class: "muted small" }, "How a file or program is started so that it works, and the forms that failed. The app puts the right form in by itself. After 30 days, or when the file or program has changed, a form that failed gets a new try."), st.data.learned.length ? clear("Forget all", "Forget everything it learned from wrong commands?", { op: "forget_learned" }) : "", testRows(st.data.tests, drop), st.data.tests.length && !st.data.learned.length ? "" : learnedRows(st.data.learned, draw, again, tell), st.data.programs.length ? programList(st.data.programs, again, fold) : ""),
+    fold("learned", { class: "perm-card" }, `What it learned (${st.data.learned.length})`, h("p", { class: "muted small" }, "How a file or program is started so that it works, and the forms that failed. The app puts the right form in by itself. After 30 days, or when the file or program has changed, a form that failed gets a new try."), st.data.learned.length ? clear("Forget all", "Forget everything it learned from wrong commands?", { op: "forget_learned" }) : "", learnedRows(st.data.learned, draw, again, tell), st.data.programs.length ? programList(st.data.programs, again, fold) : ""),
     fold("doors", { quiet: "muted small" }, [`The app's own functions (${doors.length})`, info("Your model uses these to reach parts of the app when you ask for them: a note, a timer, the roadmap, help. They are set up where the thing itself stands. Off = it can not do that any more.")], h("div", { class: "perm-card" }, doors.map(one))),
-    head("Add to a card yourself", ""), h("div", { class: "perm-card" }, addForm(st.data.tools, async (body) => {
+    head("Add to a card yourself", ""), h("div", { class: "perm-card" }, addForm(st.data.tools.filter((t) => !t.project), async (body) => {
       try { const out = await api("/api/tools/add", body); st.data = await api("/api/tools"); tell(out.said); } catch (e) { tell(e.message, true); }
     }))];
 }

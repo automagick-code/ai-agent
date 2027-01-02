@@ -19,14 +19,14 @@ Before it answers, the model thinks. You can read along: the thinking stays open
 | Ctrl + V | Puts in text, or a picture |
 | Ctrl + E | Marks something as code |
 
-- **Tool steps** stand as one line each. Click one to see what came back. Under General, Appearance, "Open tool steps" shows the newest one open.
+- **Tool steps** stand as one line each. Click one to see what came back. Under General, Appearance, "Tool steps" shows the newest one open.
 
 ## While it works
 - **Thinking and steps** open by themselves while they run, and shut when the next one begins. What you open yourself stays open. Change it under General, Appearance, "Open by itself while it works".
 - **You can go on writing.** What you send now reaches the model at its next step: "leave out the ones from 2019". It needs at least one tool switched on.
 - **"Stop"** as the first word of a message stops the work, and so does the stop button.
 - **Several chats:** there is one model, so one chat works and the others wait in line. While a chat waits for your answer, the next one has the model.
-- **A chat goes on working** while you look at another one or at the settings. Closing Symphony's window ends the work, unless the icon by the clock is switched on (General).
+- **A chat goes on working** while you look at another one or at the settings. Closing Symphony's window ends the work, unless "Tray icon" is switched on (General).
 
 ## The answer
 What you asked for stands in the chat itself. A file comes only when you ask for one, or when it is too long to read here. If the model answers only with "I made a file", Symphony shows the file in the chat.

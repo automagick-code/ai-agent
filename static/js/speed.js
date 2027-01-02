@@ -57,7 +57,7 @@ function starter() {
   const kv = h("select", { onchange: (e) => { form.kv = e.target.value; } },
     [["", "as set now"], ...(st?.kv || []).map((k) => [k, k])].map(([v, t]) => h("option", { value: v, selected: v === form.kv }, t)));
   const go = (quick) => act("/api/speed/start", () => ({ ...form, quick }));
-  return h("div", {}, h("div", {}, h("b", {}, "Find the fastest settings"), info("Begins with the memory-saving start: the experts of a MoE model stay off the graphics card and come onto it as needed, a dense model fills the card as far as it goes. From there it keeps only settings that are clearly faster and do not take much more main memory. Every llama.cpp program that is here is measured too. The model cannot chat meanwhile. "
+  return h("div", {}, h("div", {}, h("b", {}, "Find the fastest settings"), info("Begins with \"Save memory\": the experts of a MoE model stay off the graphics card and come onto it as needed, a dense model fills the card as far as it goes. From there it keeps only settings that are clearly faster and do not take much more main memory. Every llama.cpp program that is here is measured too. The model cannot chat meanwhile. "
       + "Nothing changes until you press Use this. The result counts for this model, context and chat memory type.")),
     h("div", { class: "row speed-main" }, pick, h("button", { class: "btn primary", type: "button", disabled: !form.quant, onclick: go(true) }, "Quick test (about 12 minutes)")),
     h("details", {}, h("summary", { class: "muted small" }, "More choices"),
@@ -67,14 +67,14 @@ function starter() {
         h("button", { class: "btn", type: "button", disabled: !form.quant, onclick: (e) => readPage(form.quant, (t) => { tell = t; draw(); }, e.target) }, "Find settings on the model's page")),
       h("div", { class: "row" },
         st?.applied ? h("button", { class: "btn", type: "button", onclick: act("/api/speed/back", () => ({ quant: form.quant }), () => "Your settings from before are back. Load the model again to use them.") }, "Back to before") : "",
-        h("button", { class: "btn", type: "button", disabled: !form.quant, onclick: start(form.quant) }, "Back to the memory-saving start"), h("button", { class: "btn", type: "button", onclick: start("") }, "The same for all models")),
+        h("button", { class: "btn", type: "button", disabled: !form.quant, onclick: start(form.quant) }, "Back to Save memory"), h("button", { class: "btn", type: "button", onclick: start("") }, "The same for all models")),
       parentSwitch()),
     st?.error ? h("p", { class: "warn" }, "The last test stopped: " + st.error) : "");
 }
 
 /** quant "" = all models. Asked first, because it takes away what he placed by hand. */
 const start = (quant) => async () => {
-  const text = `What you set for memory, graphics card and experts is taken away from ${quant ? "this model" : "all models"}, so the app's memory-saving start counts. Context, chat memory, guessing ahead and answers stay as they are. "Back to before" undoes it.`;
+  const text = `What you set for memory, graphics card and experts is taken away from ${quant ? "this model" : "all models"}, so \"Save memory\" counts. Context, chat memory, guessing ahead and answers stay as they are. "Back to before" undoes it.`;
   if (await choose([h("p", {}, text)], [["Cancel", ""], ["Yes", "yes"]]) === "yes") await act("/api/speed/fresh", () => ({ quant }), (r) => ["Done. Load the model again to use it.", ...r.warnings].join(" "))();
 };
 

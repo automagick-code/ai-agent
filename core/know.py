@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import cards, grants, learn, lessons, note_list, notes, project_jobs
+from . import cards, grants, learn, lessons, note_list, notes, project_jobs, project_tools
 
 SMALL = {"the", "a", "an", "of", "for", "and", "my", "new", "project"}
 
@@ -33,8 +33,10 @@ def adopt(base, projects: list[dict]) -> int:
 
 
 def of(base, project: int, name: str = "") -> dict:
-    """{jobs, learned} of this project alone; its notes: note_list.view(base, project)."""
-    return {"jobs": project_jobs.jobs(base, project)[:30], "learned": learn.listing([c for c in cards.every(project) if c["project_id"] == project], {project: name})}
+    """{jobs, learned, tests, tools, allowed} of this project alone; its notes: note_list.view(base, project)."""
+    own = [c for c in cards.every(project) if c["project_id"] == project]
+    return {"jobs": project_jobs.jobs(base, project)[:30], "learned": learn.listing(own, {project: name}), "tests": [{"project": project, "name": name, "command": t["command"]}] if (t := project_tools.tests_of(base, project)) else [],
+            "tools": [{"name": c["name"], "about": c["card"].get("about", "")} for c in own if c["kind"] in ("recipe", "script")], "allowed": [r for r in grants.rows(base) if r.get("project") == project]}
 
 
 def drop(base, project: int) -> int:

@@ -41,6 +41,58 @@ def listing(base) -> list[dict]:
     return out
 
 
+def elsewhere(base) -> set[str]:
+    """Names of flows that something outside of their project uses: a tool, a role, a contact, a website, a connection (they know them by name), or a timed job of another folder."""
+    from .store import JsonStore
+    found: set = set()
+
+    def walk(x) -> None:
+        for v in x.values() if isinstance(x, dict) else x if isinstance(x, list) else ():
+            if isinstance(v, str):
+                found.add(v)
+            else:
+                walk(v)
+    for name in ("flow_use", "outside", "role_cards", "site_own", "reach"):
+        walk(JsonStore(Path(base) / "config" / f"{name}.json").load())
+    from . import timers
+    for e in timers.rows(base):
+        f = Path(str(e.get("workflow") or ""))
+        if f.name and not (e.get("folder") and str(f).lower().startswith(str(e["folder"]).lower())):
+            found.add(f.stem)
+    return found
+
+
+def general(base) -> list[dict]:
+    """For the page Job flows: those for every project, and those of one project that are used outside of it."""
+    used = elsewhere(base)
+    return [f for f in listing(base) if f["own"] or f["name"] in used]
+
+
+def of_project(base, folder) -> list[dict]:
+    return [f for f in listing(base) if folder and f["folder"] and Path(f["folder"]) == Path(folder)]
+
+
+def write(base, path: str, text: str) -> None:
+    """He changes a flow of a project, in the project."""
+    f, text = next((f for f in listing(base) if f["path"] == str(path) and not f["own"]), None), str(text or "").replace("\r\n", "\n").strip()
+    if not f:
+        raise ValueError("That flow is not there any more.")
+    if not text:
+        raise ValueError("Write down what is to be done.")
+    if len(text) > LONGEST:
+        raise ValueError(f"At most {LONGEST:,} characters.")
+    temp = Path(f["path"]).with_suffix(".tmp")
+    temp.write_text(text + "\n", encoding="utf-8")
+    temp.replace(f["path"])
+
+
+def away(base, path: str) -> None:
+    """A flow of a project goes into the trash."""
+    f = next((f for f in listing(base) if f["path"] == str(path) and not f["own"]), None)
+    if f:
+        trash.put(base, Path(f["path"]))
+
+
 def save(base, name: str, text: str, was: str = "") -> None:
     text = str(text or "").replace("\r\n", "\n").strip()
     if not text:

@@ -27,7 +27,7 @@ Symphony notices by itself when the extension is there. The browser warns that i
 
 ## What it may do on a website
 First counts what you set for that website, then its kind, then "All websites".
-- **All websites:** what it may do by itself: buy, send or post, create an account, delete or cancel, and so on. A yes for ebay.com also counts for signin.ebay.com.
+- **All websites:** what it may do by itself: buy, post, create an account, delete, and so on. A yes for ebay.com also counts for signin.ebay.com.
 - **Sign in:** off at first, so you are asked. It is about websites where a login is there already: one your browser filled in, or a password kept in Symphony. "Always" in the question, or the website's own row, lets it in without asking there.
 - **Kinds of websites:** where you have a login, the biggest ones, less known ones. They count once the lists of websites are fetched, further down on the page.
 - **Your list of websites:** each one you set or the model went to. "Never" keeps it away from there.

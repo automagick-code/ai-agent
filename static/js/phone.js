@@ -22,7 +22,7 @@ export function phoneTab(redraw, tell) {
     h("div", { class: "perm-card" }, d.ways.length ? d.ways.map((w) => line(w, send, redraw, on)) : h("div", { class: "muted small pad-y" }, "None yet: nobody can reach your agent from outside."),
       h("div", { class: "row pad-y" }, d.kinds.map((k) => button(`Add ${k.title}`, async () => { if (await send({ add: k.id })) { open = d.added; redraw(); } })), d.waiting ? h("span", { class: "muted small" }, `Waiting to be sent: ${d.waiting}`) : ""),
       said[""] ? h("p", { class: "warn", role: "status" }, said[""]) : ""),
-    h("details", { class: "perm-card" }, h("summary", {}, "Not listened to"), row("Strangers", "Everybody who is not you gets no answer, on or off. On: who it was and how often is noted, not what they wrote. It also helps when your own messages are not heard: the reason stands here.", toggle(d.note, (v) => send({ note: v }), "Note who else writes")),
+    h("details", { class: "perm-card" }, h("summary", {}, "Not listened to"), row("Strangers", "Everybody who is not you gets no answer, on or off. On: who it was and how often is noted, not what they wrote. It also helps when your own messages are not heard: the reason stands here.", toggle(d.note, (v) => send({ note: v }), "Strangers")),
       d.strangers.map((s) => row(s.who, "", h("span", { class: "muted small" }, `${s.why} \u00b7 ${s.n}\u00d7 \u00b7 ${clock(s.at)}`))), d.strangers.length ? h("div", { class: "row pad-y" }, button("Clear", () => send({ strangers: "forget" }))) : ""),
   ].filter(Boolean);
 }

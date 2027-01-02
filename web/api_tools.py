@@ -23,14 +23,14 @@ def page(app, req):
 
     def one(name: str, kind: str, group: str, about: str, mine: list) -> dict:
         count, share = rates.get(name, (0, 0.0))
-        return {"name": name, "kind": kind, "group": group, "about": about, "state": opt(f"tool.{name}"), "calls": count, "works": round(100 * (1 - share)), "cards": [_brief(r, own) for r in mine]}
+        return {"project": mine[0]["project_id"] is not None if kind != "built in" and mine else False, "name": name, "kind": kind, "group": group, "about": about, "state": opt(f"tool.{name}"), "calls": count, "works": round(100 * (1 - share)), "cards": [_brief(r, own) for r in mine]}
     tools = []
     for action, spec in agent_tools.SPECS:
         name = spec["function"]["name"]
         tools.append(one(name, "built in", action, spec["function"]["description"], of.get(name, [])))
     tools += [one(r["name"], r["kind"], r["kind"], r["card"].get("about", ""), [r]) for r in rows if r["kind"] in ("recipe", "script")]
     programs = [dict(_brief(r, own), name=r["name"], about=r["card"]["known"].get("about") or "", release=r["card"]["known"].get("version") or "") for r in rows if r["kind"] == "program" and isinstance(r["card"].get("known"), dict)]
-    return dict(options.page(settings), extension=bridge.state(app.base), tools=tools, programs=programs, learned=learn.listing(rows, own), twins=tool_twins.groups(app.base, opt, rows, rates, own), joined=tool_twins.joined(rows), tests=project_tools.all_tests(app.base, own), groups_on=access.modes, held=held.listing(app.base), guard=guard.listing(app.base)[:60])
+    return dict(options.page(settings), extension=bridge.state(app.base), tools=tools, programs=programs, learned=learn.listing([r for r in rows if r["project_id"] is None], own), twins=tool_twins.groups(app.base, opt, rows, rates, own), joined=tool_twins.joined(rows), groups_on=access.modes, held=held.listing(app.base), guard=guard.listing(app.base)[:60])
 
 
 def _brief(row: dict, own: dict) -> dict:
@@ -98,7 +98,7 @@ def card_post(app, req):
         app.settings.change(lambda now: {"agent": options.change(now, {f"tool.{r['name']}": None for r in gone})})
         return {"said": f"{len(gone)} removed."}
     if body.get("op") == "forget_learned":
-        for x in sorted(learn.listing(cards.every(), {}), key=lambda x: -x["at"]):      # from the back, so the places stay right
+        for x in sorted(learn.listing([c for c in cards.every() if c["project_id"] is None], {}), key=lambda x: -x["at"]):      # from the back, so the places stay right
             learn.change(x["card"], x["part"], x["at"], x["put"], None)
         return {"said": "Forgotten."}
     if body.get("op") == "remove":
@@ -174,7 +174,7 @@ def grants_get(app, req):
     """What he allowed for good from a question, and what he is never to be asked."""
     appdb.open_db(app.base)
     names = {p["id"]: p["name"] for p in projects.listing()}
-    return {"rows": [{**r, "of": names.get(r.get("project"), "") if r.get("project") else ""} for r in grants.rows(app.base)]}
+    return {"rows": [{**r, "of": names.get(r.get("project"), "") if r.get("project") else ""} for r in grants.rows(app.base) if r.get("project") is None or r["project"] not in names]}
 
 
 def grants_post(app, req):

@@ -11,7 +11,7 @@ def _row(name: str, r: dict) -> str:
 
 
 def start(rep: dict) -> str:
-    return "the memory-saving start" if rep.get("lean") else "plain default auto"
+    return "\"Save memory\"" if rep.get("lean") else "plain default auto"
 
 
 def headline(rep: dict) -> str:

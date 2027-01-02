@@ -263,7 +263,7 @@ class Whole(unittest.TestCase):
         self.assertIn("--moe-cache-fit", self.started()[0])
         self.assertTrue(all("--load-mode mmap" in x and "--load-mode none" not in x for x in self.started()))
         self.assertEqual(v["report"]["best"]["--moe-cache-cpu-share"], "0.8")
-        self.assertIn("memory-saving start", report.text(v))
+        self.assertIn("Save memory", report.text(v))
         self.tuner.use(sid)
         left = mc._data()["quants"][self.key]
         self.assertEqual((left["load_mode"], left["moe_cache_fit"]), ("mmap", True))

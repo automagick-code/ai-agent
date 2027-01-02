@@ -630,6 +630,7 @@ The page.
 - `static/js/plan_steps.js` The rows of the plan (core/stack_view.py):
 - `static/js/plan_until.js` "Stop here until ...":
 - `static/js/playbtn.js` ONE play/stop button, used everywhere.
+- `static/js/project_flows.js` Page Jobs, Projects, in a project:
 - `static/js/project_know.js` Page Jobs, Projects, in a project:
 - `static/js/project_more.js` The window "Project":
 - `static/js/project_pick.js` Which project a chat belongs to:

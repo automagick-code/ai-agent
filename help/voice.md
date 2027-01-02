@@ -12,7 +12,7 @@ Talk to your model, hear its answers, or dictate into any program. All of it run
 - **Headphones button:** it listens all the time. Say "send it" to send. "Go to sleep" ends it, and the wake words ("hey agent") bring it back.
 
 ## Dictate into another program
-Say "dictate anywhere", or choose "Where my cursor is" at "Your words go". Then click into a text box of any program and talk.
+Say "dictate anywhere", or choose "Where my cursor is" at "Voice target". Then click into a text box of any program and talk.
 
 - **In the middle of a text:** it looks at what stands beside the cursor and adds the blanks. It writes a capital only where a sentence begins.
 - **Mark some words and talk:** your words take their place.

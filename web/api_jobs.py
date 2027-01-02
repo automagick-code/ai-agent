@@ -17,7 +17,9 @@ ASK = ("These are short notes a user keeps for his local AI helper; each goes al
 
 def flows_get(app, req):
     appdb.open_db(app.base)
-    return {"flows": flows.listing(app.base), "kinds": flows.kinds(app.base), "folder": str(flows.folder(app.base)), "here": api_timers.models_here(app), "models": {k[5:]: v for k, v in switcher.choices(app.base).items() if k.startswith("flow:")}}
+    project = projects.get(int(req["query"]["project"])) if (req.get("query") or {}).get("project") else None
+    mine = flows.of_project(app.base, project["root_path"]) if project else flows.general(app.base)
+    return {"flows": mine, "elsewhere": 0 if project else len(flows.listing(app.base)) - len(mine), "kinds": flows.kinds(app.base), "folder": str(flows.folder(app.base)), "here": api_timers.models_here(app), "models": {k[5:]: v for k, v in switcher.choices(app.base).items() if k.startswith("flow:")}}
 
 
 def flows_post(app, req):
@@ -25,8 +27,13 @@ def flows_post(app, req):
     b = req["body"]
     appdb.open_db(app.base)
     if b.get("copy"):
-        return {"made": flows.copy(app.base, str(b["copy"])), **flows_get(app, req)}
-    if isinstance(b.get("save"), dict):
+        made = flows.copy(app.base, str(b["copy"]))
+        return {"made": made, **flows_get(app, {"query": {"project": b.get("list")}})}
+    if isinstance(b.get("write"), dict):              # {path, text}: a flow of a project
+        flows.write(app.base, str(b["write"].get("path")), b["write"].get("text"))
+    elif b.get("away"):
+        flows.away(app.base, str(b["away"]))
+    elif isinstance(b.get("save"), dict):
         flows.save(app.base, b["save"].get("name"), b["save"].get("text"), str(b["save"].get("was") or ""))
     elif isinstance(b.get("model"), dict):            # {name, key}: the model for this flow, "" = the loaded one
         name, key = str(b["model"].get("name") or ""), str(b["model"].get("key") or "")
@@ -39,7 +46,7 @@ def flows_post(app, req):
         flows.add(app.base, str(b["kind"]), str(b.get("text") or ""))
     else:
         raise ValueError("Nothing to do.")
-    return flows_get(app, req)
+    return flows_get(app, {"query": {"project": b.get("list")}})
 
 
 def places_get(app, req):

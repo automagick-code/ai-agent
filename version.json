@@ -1,10 +1,18 @@
 {
- "version": "0.74.0",
+ "version": "0.75.0",
  "news": [
-  "The chat of a timed job stays where you read: also when the job ends, when you press \"OK, seen\", and when you come back from another chat.",
-  "Downloaded texts, lists, web pages and other files that can not run are opened without a question. Programs, scripts and archives still ask."
+  "What belongs to one project stands only there: Jobs, Projects, open the project. Its notes, job flows, jobs, learned commands, tools, and what you allowed \"In this project\". A job flow that something else uses too stands on the general page as well.",
+  "A job flow of a project can be changed right there.",
+  "New names everywhere, in the help and the messages too. The search knows only the new ones."
  ],
  "past": [
+  {
+   "version": "0.74.0",
+   "news": [
+    "The chat of a timed job stays where you read: also when the job ends, when you press \"OK, seen\", and when you come back from another chat.",
+    "Downloaded texts, lists, web pages and other files that can not run are opened without a question. Programs, scripts and archives still ask."
+   ]
+  },
   {
    "version": "0.73.1",
    "news": [
@@ -352,12 +360,6 @@
     "Activity: changing an important file in a project, or one your agent made itself lately, is no longer worth a look. Deleting one still is. Clearer words in \"What is red\".",
     "\"Waiting for you\" and all other windows fit when Symphony is only half as wide as the screen.",
     "The API window says who asked: a chat, a timed job, a test, the security bot. Tests can be hidden."
-   ]
-  },
-  {
-   "version": "0.42.0",
-   "news": [
-    "Short, fair model tests: about 100 small questions in seven kinds, troubleshooting is new. Two models count as different only when that is really shown."
    ]
   }
  ]

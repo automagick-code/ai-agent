@@ -132,7 +132,7 @@ class Plan:
 
     # --- the steps ---
     def go(self) -> dict:
-        name, start = "the memory-saving start" if self.f.get("lean") else "plain default auto", self.f.get("start") or {}
+        name, start = "\"Save memory\"" if self.f.get("lean") else "plain default auto", self.f.get("start") or {}
         self.say(f"{name} (the one everything is compared with)")
         self.base = self.best_result = self._run(start, name)
         if start and not self.base.get("ok"):

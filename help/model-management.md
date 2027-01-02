@@ -27,12 +27,12 @@ New models against yours. One at a time is fetched, gets the same tests as yours
 - **Off:** nothing is looked for.
 - **Only suggest:** it makes a list, and you press "Try it".
 - **By itself:** it downloads too, 5 to 25 GB for each model.
-- **One you name:** type a name from Hugging Face, maker/model, and it is put on the list.
+- **Your pick:** type a name from Hugging Face, maker/model, and it is put on the list.
 - A download that breaks off goes on later where it stopped.
 
 The table under "What it is compared in" shows the test that runs now and the results so far, beside your own models.
 
-## When tests may run by themselves
+## Idle tests
 This counts for the tests and for the race. They only run while nobody uses the PC. Touch the mouse, dictate or give the model a job, and they stop within seconds. They go on, or begin anew, when the PC is free again.
 
 "Only at night" brings two more settings: when the night begins and when it ends. With "Whenever I am away" these two do nothing, so they are not there. With "Only at night" click the small arrow beside "When".
@@ -42,7 +42,7 @@ This counts for the tests and for the race. They only run while nobody uses the 
 2. Press "Find settings on the model's page". You see what the maker advises and choose what to take.
 3. Press "Quick test" (about 12 minutes). It tries settings and keeps the fastest ones that do not take much more memory. You can not chat meanwhile.
 
-"Back to the memory-saving start" undoes what the test chose.
+"Back to Save memory" undoes what the test chose.
 
 ## When something is odd
 - **No test ever runs:** they begin when nobody has touched the PC for 10 minutes, and wait while another program works hard. Is "Idle tests" on?

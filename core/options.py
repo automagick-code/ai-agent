@@ -188,7 +188,7 @@ GROUPS = [
         _n("keep.free", "Keep free", "When the disk has less free space than this, the oldest copies go early. Those of the last day always stay.", 50, 0, 2000, "GB"),
         _n("keep.copy", "Largest file to copy", "A bigger file can still be put back after it was deleted, but not after a command wrote over it.", 500, 1, 10000, "MB"),
         _n("keep.files", "Largest folder to watch", "A folder with more files than this is not looked at before and after a command, because that would take too long. Then what a command did there cannot be undone.", 60000, 100, 1000000, "files"),
-        _n("keep.mine", "Own files", "What the model made itself it may change freely (Permissions, Files it made itself). After this long such a file counts as one of yours.", 7, 0, 3650, "days"),
+        _n("keep.mine", "Own files", "What the model made itself it may change freely (Permissions, Its files). After this long such a file counts as one of yours.", 7, 0, 3650, "days"),
         _t("keep.skip", "No undo", "One name per line. Folders that programs fill by themselves and can make again; what a command does in them cannot be undone.",
            ".git\nnode_modules\n__pycache__\n.venv\nvenv\n.trash\npython3152\nruntime\n.mypy_cache\n.pytest_cache", True),
         _t("keep.quiet", "Changes it is not told about", "One per line. Files that other programs write to all the time (downloads, logs). The model is not told when they change, only when one is deleted.",
@@ -254,7 +254,7 @@ GROUPS = [
         _b("app.pictures", "Pictures in the chat", "Ctrl+V, dragging a file in, or the small button in the row of the message box. A picture is kept as long as the chat and is deleted with it. The model sees it when it can see pictures. Off: only text goes into the box, and the model has no tool to look at a picture again.", True),
         _n("app.picture_side", "Longest side of a picture", "A bigger picture is made smaller before it is kept. Bigger = small text is easier to read, but each one takes more of the context.", 1600, 600, 4000, "pixels"),
     ]),
-    ("typist", "Type my clipboard", [
+    ("typist", "Clipboard typing", [
         _b("typist.on", "Type my clipboard with a key", "For windows where pasting does not work: press the keys, and what is on this PC's clipboard is typed letter by letter into the window in front. Esc, the same keys again, or changing the window stops it. It also types into password boxes, for it is you who presses.", False),
         _c("typist.where", "Works in", "Only listed programs: those above that have their own \"Typing style\". Everywhere else the keys do nothing.", "all", ("listed", "Only listed programs"), ("all", "Every program")),
         _c("typist.paste", "Clipboard typing", "Ctrl+V types the text of the clipboard letter by letter in the Natural way, in place of pasting it: for windows where pasting does not work. Esc stops it. Pictures and files are pasted as always. A program or a website can have its own answer: click its name above, or under Computer use, Browser.", "off", ("off", "Off"), ("all", "On")),

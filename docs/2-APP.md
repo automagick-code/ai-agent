@@ -386,7 +386,7 @@ Usual now (`job_form.shows`: made); any chat can be chosen at the job (`in_chat`
 - Lessons: of one project only there (`project`, `lessons.adopt` for old ones), one that went along four times and did not help in half of them goes by itself. edit_file without old_text but with an empty or wrongly named one is refused: it had added the text at the end.
 
 ## What is known about a project stands with it (0.58.0, his word 01-01 13:47)
-`core/know.py`, `static/js/project_know.js`, page Jobs, Projects: its notes (4-TOOLS, Notes), its jobs (`project_jobs.jobs`) and the commands it learned (`learn.listing`, only its own cards); they go when the project is deleted (`project_drop`). Old notes that name a project or its files move to it once (`notes.sorted`). Roles shows only notes for every project.
+`core/know.py`, `static/js/project_know.js`, page Jobs, Projects. WHAT BELONGS TO ONE PROJECT STANDS ONLY THERE, as long as nothing else uses it (0.75.0, his word 01-02 00:33): notes (4-TOOLS), job flows (`flows.of_project`, `project_flows.js`), jobs, learned commands, test command, tools the agent made for it, what he allowed "In this project". The general pages (Roles, Job flows, Tools, Permissions) show only what counts everywhere, and say how many more stand in projects. A flow of a project that a tool, a role, a contact, a website, a connection or a timed job of another folder uses stands on Job flows too (`flows.elsewhere`). They go when the project is deleted (`project_drop`). Old notes that name a project or its files move to it once (`notes.sorted`). Timed jobs and roadmaps have pages of their own, sorted by project.
 Gone as settings, always on: logins.save, logins.fill. The page Permissions stands in the group Security.
 
 ## The answer stands in the chat (0.60.0, his word 01-01 14:18)
@@ -403,7 +403,7 @@ Until now a run was a fold with its own little page, what he wrote became an ans
 `phone.wait` (30 minutes for his yes) and `phone.late` (60 minutes, then a message is old) are no settings any more: `options_fixed.GONE`.
 
 ## Short names, and an i at each setting (0.73.0, his word 01-01 23:42 and 23:43)
-One or two words that sound like a setting, no description. What it does stands behind the i: `opts.row` puts it there at each row that can be set; only a row without a switch or box may show a short line, as it says how things stand. `tests/test_short_names.py` refuses longer names and settings without an explanation. Old names: `options_fixed.WAS` (the search finds them) and `RENAMED` by page (his own order of a page knows rows by name; `options_fixed.layout` takes it along at the start). Who renames a row adds it to both. `ui_names.py` (kit) lists each page.
+One or two words that sound like a setting, no description. What it does stands behind the i: `opts.row` puts it there at each row that can be set; only a row without a switch or box may show a short line, as it says how things stand. `tests/test_short_names.py` refuses longer names and settings without an explanation. Old names are kept nowhere (his word 01-02 00:33): who renames a row changes every text that names it, the help too. Only `options_fixed.RENAMED` knows them, by page, because his own order of a page knows rows by name (`options_fixed.layout` takes it along at the start). `ui_names.py` (kit) lists each page.
 Inside sentences for the log the long words stay (`activity_rules.SAY`), only its page has short ones (`NAME`).
 
 ## Scrolling in the chat of a job (0.74.0, his word 01-01 23:47)

@@ -24,13 +24,13 @@ For one chat, say it in your message: "in natural mode", "with the mouse and key
 ## Dictation method
 Typed: your words are sent as letters, and your clipboard is not touched. Pasted: for windows that take no letters, such as another PC through Moonlight.
 
-## Type my clipboard
+## Clipboard typing
 For windows in which pasting does not work. Switch it on, and Ctrl+V types the text letter by letter, in the Natural way. Esc stops it. Pictures and files are pasted as always.
 
 It can be on everywhere, or only in one program: leave it off here, click the program's name and switch it on there. Websites have the same under Computer use, Browser.
 
 ## One program its own way
-Click its name. "Mouse and typing" has Instant, Mouse and keyboard, and Natural. Below it stand how it types, how fast, and **New line**: Shift+Enter nearly everywhere, because it sends nothing. In Word and Excel the app takes Enter by itself.
+Click its name. "Mouse and typing" has Instant, Mouse and keyboard, and Natural. Below it stand **Typing style**, **Typing speed** and **New line**: Shift+Enter nearly everywhere, because it sends nothing. In Word and Excel the app takes Enter by itself.
 
 **What works here:** usually the model tries a command first, then the buttons of the window, then Natural. What worked after another way had failed is remembered for the program and comes first the next time. You can choose it yourself; then it stays.
 

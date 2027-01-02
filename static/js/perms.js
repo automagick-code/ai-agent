@@ -40,8 +40,8 @@ const nameOf = (sw) => st.data.acts.find((a) => a.id === sw)?.label || st.data.p
 function keptBox() {
   if (!kept && !asked) { asked = true; api("/api/grants").then((d) => { kept = d.rows; redraw(); }).catch((e) => tell(e.message, true)); }
   const drop = async (id) => { try { kept = (await api("/api/grants", { drop: id })).rows; redraw(); } catch (e) { tell(e.message, true); } };
-  const one = (r) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, r.answer === "never" ? "Never ask: " : "", r.label), h("div", { class: "muted small" }, [nameOf(r.sw), r.of ? `only in the project ${r.of}` : "everywhere"].join(" \u00b7 "))), h("button", { type: "button", class: "btn small", onclick: () => drop(r.id) }, "Remove"));
-  return h("details", { class: "perm-card", open: open.has("kept"), ontoggle: (e) => { if (e.target.open) open.add("kept"); else open.delete("kept"); } }, h("summary", {}, `What you allowed for good (${kept?.length || 0})`), kept?.length ? kept.map(one) : h("div", { class: "muted small pad-y" }, "Nothing yet. When it asks you, \"Always\" and \"In this project\" put exactly that here. It counts whatever the switch below says."),
+  const one = (r) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, r.answer === "never" ? "Never ask: " : "", r.label), h("div", { class: "muted small" }, [nameOf(r.sw), "everywhere"].join(" \u00b7 "))), h("button", { type: "button", class: "btn small", onclick: () => drop(r.id) }, "Remove"));
+  return h("details", { class: "perm-card", open: open.has("kept"), ontoggle: (e) => { if (e.target.open) open.add("kept"); else open.delete("kept"); } }, h("summary", {}, `What you allowed for good (${kept?.length || 0})`), kept?.length ? kept.map(one) : h("div", { class: "muted small pad-y" }, "Nothing yet. When it asks you, \"Always\" puts exactly that here. What you allowed in one project stands there: Jobs, Projects. It counts whatever the switch below says."),
     h("div", { class: "muted small pad-y" }, "Websites and programs you allowed stand in their lists: Computer use, Browser and Programs."));
 }
 export function rulesTab() {

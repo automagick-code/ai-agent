@@ -47,7 +47,7 @@ Off at first. When it is on, a second, short question goes to your model before 
 ## Important files
 Databases, the history of a git project, the program files of a project, and what the project's sheet names. One switch turns all of this off: "Protect files". "Show the important files the app found" lists them. Files under "Locked files" can be read and never changed, whatever else you allow.
 
-## Files it made itself
+## Its files
 The model may change and delete these freely. After 7 days such a file counts as one of yours. You can change the number: click the name of the row.
 
 ## Undo and trash

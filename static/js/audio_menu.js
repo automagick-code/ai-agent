@@ -56,7 +56,7 @@ function draw() {
   menu.replaceChildren(
     line("talk", "Headphones", way === "talk" ? state : "Talk without the mouse", way === "talk", () => choose("talk")),
     line("mic", "Microphone", "Click, speak, click", way === "mic", () => choose("mic")),
-    ...(way === "talk" ? [h("div", { class: "au-head" }, "Your words go"),
+    ...(way === "talk" ? [h("div", { class: "au-head" }, "Voice target"),
       line("agent", "To the agent", "", now.place === "agent", () => does.place("agent")),
       line("cursor", "Where my cursor is", "", now.place === "cursor" && !now.pinned, () => { if (now.pinned) does.pin(false); does.place("cursor"); }),
       line("pin", now.pinned ? `Always to ${now.pinned}` : "Always to the last window", now.pinned ? "Click to let it go" : "While you click elsewhere", Boolean(now.pinned), () => does.pin(!now.pinned)),

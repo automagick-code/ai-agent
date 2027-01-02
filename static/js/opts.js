@@ -110,7 +110,7 @@ export function found(find) {
   add("Permissions: one by one", st.data.acts.filter((a) => has(a.label, a.help, "permissions")).map((a) => row(a.label, a.help, answer(a, a.label))));
   add("Permissions: files, by where they are", st.data.places.filter((p) => has(p.label, p.help, "permissions")).map((p) => row(p.label, p.help, h("span", { class: "answer-wrap" }, p.cells.map((c, i) => [["Read ", "Change ", "Delete "][i], answer(c, p.label)]).flat()))));
   for (const g of st.data.groups.filter((x) => !["phone", "phone_may"].includes(x.id))) add(      // those stand with each connection: Security, Trusted connections
-    g.title, g.items.filter((s) => has(s.label, s.was || "", s.help, g.title)).map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, s.value !== s.default && s.type !== "switch" && !(s.type === "choice" && mayBe(s.choices)) ? reset(s.id) : "", control(s)))));
+    g.title, g.items.filter((s) => has(s.label, s.help, g.title)).map((s) => row(s.label, s.help, h("span", { class: "answer-wrap" }, s.value !== s.default && s.type !== "switch" && !(s.type === "choice" && mayBe(s.choices)) ? reset(s.id) : "", control(s)))));
   add("Tools", st.data.tools.filter((x) => has(x.name, titleOf(x.name), x.about, ...textsOf(x))).map((x) => row(titleOf(x.name), textsOf(x)[0], pills(x.kind === "built in" ? [["on", "On"], ["ask", "Ask"], ["off", "Off"]] : [["named", "When I name it"], ["on", "On"], ["ask", "Ask"], ["off", "Off"]], x.state, (v) => save({ ["tool." + x.name]: v })))));
   return out.length ? out : h("p", { class: "muted" }, "Nothing here has these words. Colors and fonts are under Appearance, updates under General, what belongs to one model under Models.");
 }

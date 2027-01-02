@@ -9,7 +9,7 @@ HEADER = "X-Symphony-Asks"
 TEST = "Test"
 _who: ContextVar[str] = ContextVar("asks", default="")      # goes along into the threads of core/live.py
 # file -> what it is called in the window; the first one on the way that led to the request counts
-PARTS = {"core.chat_name": "name for the chat", "core.guard": "security bot", "core.leave_check": "check before sending", "core.lessons": "lessons", "core.day_say": "daily summary", "core.diary_model": "diary",
+PARTS = {"core.chat_name": "name for the chat", "core.guard": "security bot", "core.leave_check": "check before sending", "core.lessons": "notes from a job", "core.day_say": "daily summary", "core.diary_model": "diary",
          "core.switcher": "which model", "core.tidy_model": "clean-up of dictating", "core.outside_plan": "planner", "core.planner": "planner", "core.approvals": "why it asks", "core.job_form": "timed job in plain words", "core.pagepics": "picture on a model's page",
          "core.video.sorting": "videos", "core.video.about": "videos", "core.research": "settings of a model", "core.summarize": "summing up", "core.hands": "looks at the screen", "core.speed.measure": "speed test", "core.short.ask": "short test", "web.api_teach": "teach a job"}
 
