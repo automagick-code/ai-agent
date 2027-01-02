@@ -11,8 +11,9 @@ from pathlib import Path
 from . import bridge, program_rules, site_rules
 from .store import JsonStore
 
-KINDS = {"read": ("Read a web page", ("browser", "tools", "human")), "search": ("Search the web", ("tools", "browser")), "press": ("Press and fill in on a website", ("browser", "human")),
+KINDS = {"read": ("Read a web page", ("browser", "tools", "human")), "press": ("Press and fill in on a website", ("browser", "human")),
          "program": ("Do something with a program", ("command", "window", "human"))}
+SEARCH = ("tools", "browser")                         # where it searches is set at the tool web_search (search_chain.py); a job flow can say here that his browser comes first
 TEXT = ("once", "letters")                            # how text gets into a box is set with mouse and typing (core/manner.py); a job flow can say it here, and what was found out is kept here
 LABEL = {"tools": "Its own tools", "browser": "Your browser", "human": "Natural: a look at the picture, then mouse and keyboard", "command": "A command or a small script", "window": "Its window: buttons and boxes", "once": "Instant", "letters": "Letter by letter", "own": "Your own way"}
 WORDS = {"tools": r"(?:its |own )*tools?", "browser": r"(?:my |the |your )?browser", "human": r"natural(?:ly)?(?: mode)?|mouse(?: and keyboard)?", "command": r"commands?(?: (?:line|prompt))?|scripts?", "window": r"(?:its )?windows?|gui|buttons", "once": r"instant|(?:all )?at once|pasted?|paste", "letters": r"letters?|letter by letter|typ(?:e|ed|ing)"}
@@ -84,7 +85,7 @@ def said(base, text: str) -> dict:
             text += "\n" + Path(f).read_text(encoding="utf-8", errors="replace")[:20000]
         except OSError:
             continue
-    out, every = {}, {**{k: own for k, (_l, own) in KINDS.items()}, "text": TEXT}
+    out, every = {}, {**{k: own for k, (_l, own) in KINDS.items()}, "search": SEARCH, "text": TEXT}
     for m in LINE.finditer(text):
         ways = [w for part in re.split(r",|;|\bthen\b|>|->", m[2]) if (w := next((k for k, pattern in WORDS.items() if re.fullmatch(rf"(?:{pattern})", part.strip(" .").lower())), ""))]
         kinds = [k for k, pattern in FOR.items() if m[1] and re.search(rf"\b(?:{pattern})\b", m[1], re.I)] or [k for k, own in every.items() if ways and all(w in own for w in ways)]
@@ -92,6 +93,22 @@ def said(base, text: str) -> dict:
             if fit := [w for w in ways if w in every[k]]:
                 out[k] = fit
     return out
+
+
+def move_search(base) -> bool:
+    """Until 0.66 the page Ways had an order for searching too. What he had set there for everything goes to the list at the tool web_search, once."""
+    from . import agent_web, search_chain
+    had = {k: v["search"] for k, v in _store(base).load().items() if isinstance(v, dict) and "search" in v}
+    if not had:
+        return False
+    rows = [r for r in had.get("all") or [] if isinstance(r, dict)]
+    agent_web.setup(base)
+    if rows and rows[0].get("way") == "browser" and rows[0].get("on") is not False:
+        search_chain.change({"order": [search_chain.HIS, *(p["name"] for p in search_chain.places() if p["name"] != search_chain.HIS)]})
+    if any(r.get("way") == "browser" and r.get("on") is False for r in rows):
+        search_chain.change({"name": search_chain.HIS, "on": False})
+    _store(base).change(lambda d: {k: {a: b for a, b in d[k].items() if a != "search"} or None for k in had})
+    return True
 
 
 def learned(base) -> dict:
@@ -129,14 +146,14 @@ def rows(access, kind: str, program: str = "", host: str = "") -> tuple[list[dic
     for where in (*places, f"project {project}", "all"):
         if got := (have.get(where) or {}).get(kind):
             return got, where
-    off = _old(access) if kind in ("read", "search", "press") else set()
+    off = _old(access) if kind in ("read", "press") else set()
     return [{"way": w, "on": w not in off} for w in KINDS[kind][1]], ""
 
 
 def missing(access, kind: str, way: str) -> str:
     """Why this way is not there now on this PC, "" = it is. Such a way is never offered."""
     opt, modes = access.opt, access.modes
-    if kind in ("read", "search", "press") and modes.get("web") == "off":
+    if kind in ("read", "press") and modes.get("web") == "off":
         return "the web is switched off"
     if way == "browser" and (opt("browser.on") is not True or opt("tool.browser") == "off"):
         return "working in your browser is switched off"
@@ -146,7 +163,7 @@ def missing(access, kind: str, way: str) -> str:
         return "mouse and keyboard are switched off"
     if way == "command" and (modes.get("run") == "off" or opt("tool.run_command") == "off"):
         return "commands are switched off"
-    if way == "tools" and opt("tool.web_search" if kind == "search" else "tool.web_fetch") == "off":
+    if way == "tools" and opt("tool.web_fetch") == "off":
         return "that tool is switched off"
     return ""
 
@@ -166,7 +183,7 @@ def say(base, kind: str, r: dict, program: str = "", url: str = "") -> str:
         return f"in the user's own words: {r['text']}"
     at = f" of {program}" if program else ""
     return {("read", "tools"): f"tool web_fetch{' with ' + url if url else ''}.", ("read", "browser"): f"tool browser, op open with {url or 'the address'}; that is his real browser. Does the text there not help: op look shows it as he sees it, op behind the data the page loads.",
-            ("search", "tools"): "tool web_search.", ("search", "browser"): "tool browser, op open with https://search.brave.com/search?q=YOUR+WORDS", ("press", "browser"): "tool browser, op click and fill.",
+            ("press", "browser"): "tool browser, op click and fill.",
             ("program", "command"): f"tool run_command: a command or a small script{', when ' + program + ' has one (its help or its documentation says so)' if program else ''}.",
             ("program", "window"): f"tool computer in the window{at}: op look, then click and type on its buttons and boxes by their number.", 
             ("program", "human"): f"tool computer in the window{at} in natural mode: op see with a question, then click and type by what is to be seen."}.get((kind, r["way"]), (f"tool browser, op open with {url}; " if url else "") + "op look shows the page as the user sees it; then tool computer in the window of the browser, op see with a question, then click and type with mouse and keyboard, in natural mode.")

@@ -252,7 +252,7 @@ def load(url: str, browser: bool = False, data: str = "no") -> tuple[str, str, s
     return text, body, kind
 
 
-def search(query: str, opt=None) -> str:
+def search(query: str, opt=None, access=None) -> str:
     """See search_chain.py."""
     from . import search_chain
-    return search_chain.search(query, opt)
+    return search_chain.search(query, opt, access)

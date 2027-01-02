@@ -1,10 +1,17 @@
 {
- "version": "0.66.0",
+ "version": "0.67.0",
  "news": [
-  "Is your browser closed when a job needs it, the app opens it by itself: minimized, behind your windows, with your tabs as always.",
-  "When you close it again, it stays closed for at least 15 minutes. To switch it off: Computer use, Browser, \"Open when closed\"."
+  "Searching the web: your own browser is one of the places now, in a tab that stays behind. It comes after the free search services and before the hidden browser (Tools, web_search).",
+  "The order of places is set only there now; searching is gone from the page Ways."
  ],
  "past": [
+  {
+   "version": "0.66.0",
+   "news": [
+    "Is your browser closed when a job needs it, the app opens it by itself: minimized, behind your windows, with your tabs as always.",
+    "When you close it again, it stays closed for at least 15 minutes. To switch it off: Computer use, Browser, \"Open when closed\"."
+   ]
+  },
   {
    "version": "0.65.0",
    "news": [
@@ -379,14 +386,6 @@
     "A value the model names but never read on a page does not count.",
     "\"You decide\" leaves your model the way, not the facts: a missing price, date or file is no longer made up. It does the rest and says what is missing.",
     "Keep this as the way to do it here: at each visit to a website (Computer use, Browser). What worked becomes a job flow, and the model goes by it the next time. In Activity each job has \"Keep as a job flow\"."
-   ]
-  },
-  {
-   "version": "0.35.1",
-   "news": [
-    "Phone page, mended: the link to Tailscale had a full stop too many at its end, so Tailscale said \"node not found\".",
-    "Setting up the phone page: a list looks at each thing for real (Tailscale on this PC, connected, your phone, MagicDNS, HTTPS), says what is missing, and opens the right page. \"Look again now\" instead of waiting.",
-    "Links in Symphony open in your usual browser and no longer in Edge."
    ]
   }
  ]

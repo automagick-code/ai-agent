@@ -256,6 +256,19 @@ def hidden_browser(base, visible: bool = False):
     return search
 
 
+def his_browser(access):
+    """Brave Search in the browser he uses every day, in a tab of the app's own that stays behind (core/reading.py). A check for humans there ends it: it rests like a place with too many requests."""
+    address, own = ENGINES["Brave Search"]
+
+    def search(query: str, key: str = "") -> list[dict]:
+        from . import reading
+        try:
+            return read_page(reading.source(access, address + urllib.parse.quote_plus(query)), own)
+        except reading.Wall as exc:
+            raise Blocked("it asks whether a human is there") from exc
+    return search
+
+
 def own(url: str):
     """A place he added: a SearXNG of his own (its plain address), or any search page (an address with {q} where the words go)."""
     parts = urllib.parse.urlsplit(url)

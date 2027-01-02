@@ -70,6 +70,12 @@ def _browser(access, url: str) -> str:
     return (lies + "\n\nTHE TEXT OF THE PAGE:\n" if lies else "") + text
 
 
+def source(access, url: str) -> str:
+    """The page itself, as it stands in his browser: for searching there (search_sources.py)."""
+    _browser(access, url)
+    return agent_web.pages.pop(url, "")
+
+
 def fetch(access, url: str, hidden: bool, data: str) -> str:
     """The text of the page, with a line on what was tried before."""
     url, tried, last, failed = url.strip(), [], None, False

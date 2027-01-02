@@ -236,7 +236,7 @@ def run(access: Access, name: str, args: dict) -> str:
             return "(a password the user copied; it is not shown)" if logins.is_copied(text) else text[:LIMIT] or "(clipboard is empty)"
         if name == "web_search":
             agent_web.setup(access.base)
-            return agent_web.search(str(args["query"]), access.opt)[:LIMIT]
+            return agent_web.search(str(args["query"]), access.opt, access)[:LIMIT]
         if name == "web_fetch" and job_pages.wanted(str(args.get("url") or "")) and access.opt("web.browser") is not False:
             return job_pages.read(access, str(args["url"]))[:LIMIT]
         if name == "web_fetch":

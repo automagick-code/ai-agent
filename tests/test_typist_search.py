@@ -66,7 +66,7 @@ class Places(unittest.TestCase):
 
     def test_a_place_with_a_flow(self):
         rows = [{"url": "https://a.example/x", "title": "A", "text": "t"}]
-        with mock.patch.object(search_chain, "_sources", lambda opt: search_chain._his([("Exa", lambda q, k: rows, "", 0)])):
+        with mock.patch.object(search_chain, "_sources", lambda opt, access=None: search_chain._his([("Exa", lambda q, k: rows, "", 0)])):
             search_chain.change({"set": {"name": "Exa", "flow": "deep look", "gap": 5}})
             self.assertIn("first three pages", search_chain.search("red shoes"))
             self.assertIn("first three pages", search_chain.search("red shoes"))      # also when it comes from what was kept

@@ -127,13 +127,12 @@ def _named(access, command: str) -> str:
 def which(access, name: str, args: dict) -> tuple | None:
     """(kind of work, way, program, website, name of the place) of a call, None = it is none of these."""
     op = str(args.get("op") or "").strip().lower()
-    if name in ("web_fetch", "web_search"):
-        host = _host(str(args.get("url") or "")) if name == "web_fetch" else ""
-        return None if name == "web_fetch" and not host else ("read" if name == "web_fetch" else "search", "tools", "", host, _spot(host) or "search")
+    if name == "web_fetch":                           # web_search goes through its own places (search_chain.py)
+        host = _host(str(args.get("url") or ""))
+        return ("read", "tools", "", host, _spot(host)) if host else None
     if name == "browser" and op in ("open", "read", "look", "behind", "scroll", "parts", *STEPS):
         host = op == "open" and _host(str(args.get("url") or "")) or _open_page(access)
-        search = op == "open" and re.search(r"[?&](?:q|query|p)=", str(args.get("url") or "")) and re.search(r"search|duckduckgo|bing|google|brave", host)
-        return ("search" if search else "read" if op in ("open", "read", "look", "behind", "scroll", "parts") else "press", "browser", "", host, "search" if search else _spot(host)) if host else None
+        return ("read" if op in ("open", "read", "look", "behind", "scroll", "parts") else "press", "browser", "", host, _spot(host)) if host else None
     if name == "computer" and op in HANDS:
         if program := _program(access, args):
             from . import manner
@@ -272,11 +271,11 @@ def _after(access, name: str, args: dict, said: str, failed: bool) -> str:
         command = str(args.get("command") or "")
         if failed and ASKS_HERE.search(command) and (m := LOCAL.search(command)) and _may(access, "browser") and _once(access, m[0]):
             return f"Before you look for a fault: look at the page the way the user does. Tool browser, op open with {m[0]}, then op look. A command that gets no answer does not mean that the page is down in his browser."
-    if name not in ("web_fetch", "web_search", "browser", "computer", "run_command") or said.startswith("NOT RUN") or not (at := which(access, name, args)):
+    if name not in ("web_fetch", "browser", "computer", "run_command") or said.startswith("NOT RUN") or not (at := which(access, name, args)):
         return ""
     kind, way, program, host, place = at
     op, url = str(args.get("op") or "").lower(), str(args.get("url") or "")
-    bad = failed or name == "web_fetch" and (page_shell.MARK in said or len(said) < 1500 and EMPTY.search(said)) or name == "web_search" and said.startswith("Nothing")
+    bad = failed or name == "web_fetch" and (page_shell.MARK in said or len(said) < 1500 and EMPTY.search(said))
     if bad and name == "browser" and op in ("read", "look", "open", "behind", "scroll"):      # a page that is no page: the browser itself is fine
         kind = "press"
     if bad and name == "web_fetch" and "human is there" in said:      # a check for humans: no other way is named
