@@ -45,12 +45,18 @@ function talk(run, going) {
   return { box, more };
 }
 
-const open = new Set();                                // runs that ended while he was reading further up: they stay unfolded
+const open = new Set();                                // runs whose steps are unfolded: he opened them, or he was reading in them when the run ended
+const talks = new Map();                               // run -> its talk. The same elements go from the running job into the card of its result and into each new drawing of the chat: what he reads stays under his eyes (his word 01-01 23:47)
+function talkOf(run, going) {
+  if (!talks.has(run)) { if (talks.size > 12) talks.delete(talks.keys().next().value); talks.set(run, talk(run, going)); }
+  return talks.get(run);
+}
 export const lookedAt = (run) => open.has(run);
 /** The steps of a run that is over. Opened, they read like a normal chat; the line that shuts them stays at the top of the window. */
 export function steps(run, at_once = false) {
-  const { box, more } = talk(run, false), el = h("details", { class: "run-steps", ontoggle: () => { el.firstChild.textContent = el.open ? "Close the steps" : "What it did, step by step"; if (el.open && !box.childElementCount) more(); if (!el.open && el.getBoundingClientRect().top < (el.closest("#messages")?.getBoundingClientRect().top || 0) + 60) el.previousElementSibling?.scrollIntoView({ block: "start" }); } }, h("summary", { class: "small" }, "What it did, step by step"), box);
+  const kept = talks.has(run), { box, more } = talkOf(run, false), el = h("details", { class: "run-steps", ontoggle: () => { el.firstChild.textContent = el.open ? "Close the steps" : "What it did, step by step"; if (el.open) open.add(run); else open.delete(run); if (el.open && !box.childElementCount) more(); if (!el.open && el.getBoundingClientRect().top < (el.closest("#messages")?.getBoundingClientRect().top || 0) + 60) el.previousElementSibling?.scrollIntoView({ block: "start" }); } }, h("summary", { class: "small" }, "What it did, step by step"), box);
   el.open = at_once;
+  if (kept) { el.firstChild.textContent = at_once ? "Close the steps" : "What it did, step by step"; if (at_once) more(); }      // what came in the last moment
   return el;
 }
 
@@ -60,7 +66,7 @@ export const stop = (r) => api("/api/working", { stop: r.chat }).catch(() => {})
 export const doing = (r) => `${r.name}: ${r.state === "works" ? r.doing || "working" : does(r)}, ${since(r.since)}`;
 
 let now = null, hooks = { grew() {}, ended() {}, has: () => false, reads: () => false };      // the run that is shown: { chat, el, say, more }
-export function start(given) { hooks = given; setInterval(tick, 700); }
+export function start(given) { hooks = given; setInterval(tick, 300); }
 async function tick() { if (now?.more && now.el.isConnected && !document.hidden && await now.more()) hooks.grew(); }
 
 /** At the end of the chat that is shown: the run that goes on, or that waits for its turn. Called again and again. */
@@ -74,7 +80,7 @@ export function live(box, chat) {
     return;
   }
   if (!now) {
-    const say = h("span", { class: "muted small" }), run = r.state === "wait" ? null : talk(r.chat, true);
+    const say = h("span", { class: "muted small" }), run = r.state === "wait" ? null : talkOf(r.chat, true);
     now = { chat: r.chat, home: chat, say, more: run?.more, el: h("div", { class: "msg assistant run-now" }, h("div", { class: "run-mark" }, h("b", {}, r.name), say, run ? "" : h("button", { type: "button", class: "btn small", onclick: () => stop(r) }, "Leave it out")), run?.box || "") };
   }
   now.say.textContent = now.more ? ` began ${new Date(r.since * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. What you write now goes to this job. ` : ` ${does(r)} `;

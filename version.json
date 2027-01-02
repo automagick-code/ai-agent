@@ -1,9 +1,16 @@
 {
- "version": "0.73.1",
+ "version": "0.74.0",
  "news": [
-  "Mended: in 0.73.0 the window stayed empty."
+  "The chat of a timed job stays where you read: also when the job ends, when you press \"OK, seen\", and when you come back from another chat.",
+  "Downloaded texts, lists, web pages and other files that can not run are opened without a question. Programs, scripts and archives still ask."
  ],
  "past": [
+  {
+   "version": "0.73.1",
+   "news": [
+    "Mended: in 0.73.0 the window stayed empty."
+   ]
+  },
   {
    "version": "0.73.0",
    "news": [
@@ -351,17 +358,6 @@
    "version": "0.42.0",
    "news": [
     "Short, fair model tests: about 100 small questions in seven kinds, troubleshooting is new. Two models count as different only when that is really shown."
-   ]
-  },
-  {
-   "version": "0.41.0",
-   "news": [
-    "Pictures in the chat box: Ctrl+V, drag them in, or the small button. They stay as long as the chat.",
-    "Chats get a useful name by themselves, and so does the project made for them. Double click on a name to give your own.",
-    "The app runs a project's tests without pytest where it can, and tells the model when some could not run.",
-    "A small message when cookies of a closed website were deleted, with \"Keep them next time\".",
-    "Explanations behind the small i stay inside the window.",
-    "Job flows: \"Make my own copy to change\"."
    ]
   }
  ]

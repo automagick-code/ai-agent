@@ -8,6 +8,7 @@ export function follow(box) {
   // While the mouse button is down the page stands still: 12-30 only 1 of 14 clicks on a step worked while text came in, the page moved away under it.
   box.addEventListener("pointerdown", () => { held = true; });
   for (const up of ["pointerup", "pointercancel", "blur"]) window.addEventListener(up, () => { if (held) { held = false; setTimeout(added, 60); } });
+  window.addEventListener("pointermove", (e) => { if (held && !e.buttons) { held = false; added(); } }, { passive: true });      // the scroll bar was let go: the browser does not always tell
   // He opens or shuts something: the line he pressed stays where it is, and the page does not run to its end with the next word (his word 01-01 13:47)
   box.addEventListener("click", (e) => { if (e.target.closest?.("summary")) setTimeout(() => { on = end() - box.scrollTop < 8; note(); }); });
   let high = 0, room = 0;                                    // how much there was, and how much of it could be seen, the last time

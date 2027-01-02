@@ -1,5 +1,5 @@
 """WHAT WAS DOWNLOADED, AND WHAT IS KNOWN ABOUT IT (his words 01-01 14:21 and 14:50: "record as much information as it can: why it got it, where it came from, what it was trying to do with it. Not just: can I run this?").
-Files the model gets lie in the folder Downloads of the project. They never count as made by the model. Data (tables, texts, pictures, pdf) may be read; everything that can run, or that has something inside (programs, scripts, installers, archives), only with his yes:
+Files the model gets lie in the folder Downloads of the project. They never count as made by the model. Data (tables, texts, web pages, pictures, pdf, and every other text that is no script) may be read and worked with (his word 01-01 23:48); everything that can run, or that has something inside (programs, scripts, installers, archives), only with his yes:
 row "Run downloads" under Permissions (do.opened), off as it comes. His yes for good counts for the very bytes: another file under the same name is asked about anew.
 Two ways in: the browser (extension/downloads.js, op download) and commands (curl, wget ...; what such a command leaves behind is written down here too). config/downloads.json"""
 from __future__ import annotations
@@ -17,7 +17,8 @@ from . import procs
 from .store import JsonStore
 
 FOLDER = "Downloads"
-SAFE = {".csv", ".tsv", ".txt", ".md", ".json", ".jsonl", ".xml", ".yaml", ".yml", ".log", ".srt", ".vtt", ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".mp3", ".wav", ".flac", ".ogg", ".m4a", ".mp4", ".mkv", ".webm", ".mov", ".docx", ".xlsx", ".pptx", ".epub", ".gguf", ".safetensors"}
+SAFE = {".csv", ".tsv", ".txt", ".md", ".json", ".jsonl", ".xml", ".yaml", ".yml", ".log", ".srt", ".vtt", ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".mp3", ".wav", ".flac", ".ogg", ".m4a", ".mp4", ".mkv", ".webm", ".mov", ".docx", ".xlsx", ".pptx", ".epub", ".gguf", ".safetensors",
+        ".html", ".htm", ".xhtml", ".mhtml", ".css", ".rss", ".atom", ".geojson", ".ndjson", ".ini", ".cfg", ".conf", ".toml", ".tex", ".rst", ".sql", ".ics", ".vcf", ".eml", ".rtf", ".odt", ".ods", ".svg", ".ico", ".tif", ".tiff", ".avif", ".heic", ".aac", ".opus", ".avi", ".m4v", ".ass", ".parquet", ".db", ".sqlite", ".sqlite3", ".ttf", ".otf", ".woff", ".woff2"}
 SIGNED = {".exe", ".msi", ".dll", ".ps1", ".msix", ".sys", ".cab"}
 MOST, WHOLE = 1000, 3_000_000_000
 _lock = threading.RLock()
@@ -38,7 +39,27 @@ def listing(base) -> list[dict]:
 
 
 def safe(path) -> bool:
-    return Path(str(path)).suffix.lower() in SAFE
+    """Data: nothing in it runs when it is read. A name that says nothing (no ending, or one nobody knows) is looked into: plain text without a first line that starts a program is data."""
+    path = Path(str(path))
+    kind = path.suffix.lower()
+    if kind in SAFE:
+        return True
+    return kind not in RISKY and kind not in SCRIPTS and _text(path)
+
+
+def _text(path: Path) -> bool:
+    try:
+        with path.open("rb") as f:
+            start = f.read(4096)
+    except OSError:
+        return False
+    if start.startswith(b"#!") or b"\0" in start:
+        return False
+    try:
+        start.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        return exc.start > len(start) - 4 and len(start) == 4096      # only the last letter was cut in two
+    return True
 
 
 def of(base, path) -> dict | None:
@@ -48,7 +69,17 @@ def of(base, path) -> dict | None:
 
 CLONE = re.compile(r"\bgit(?:\.exe)?\s+clone\s+(?:--?[\w-]+(?:[= ]\d+)?\s+)*[\"']?([^\s\"']+)[\"']?(?:\s+[\"']?([^\s\"'&|;]+))?", re.I)
 GETS = re.compile(r"\b(?:curl|wget|iwr|Invoke-WebRequest|Start-BitsTransfer|bitsadmin|aria2c)(?:\.exe)?\s", re.I)
-RISKY = {".exe", ".msi", ".msix", ".dll", ".zip", ".7z", ".rar", ".tar", ".gz", ".tgz", ".xz", ".iso", ".jar", ".ps1", ".bat", ".cmd", ".vbs", ".js", ".whl", ".cab", ".scr", ".apk", ".docm", ".xlsm"}
+RISKY = {".exe", ".msi", ".msix", ".dll", ".zip", ".7z", ".rar", ".tar", ".gz", ".tgz", ".xz", ".iso", ".jar", ".ps1", ".bat", ".cmd", ".vbs", ".js", ".whl", ".cab", ".scr", ".apk", ".docm", ".xlsm", ".pptm", ".xlsb", ".com", ".pif", ".msc", ".hta", ".lnk", ".url", ".reg", ".inf", ".cpl", ".ocx", ".sys", ".chm", ".vbe", ".jse", ".wsf", ".appx", ".bz2", ".zst", ".deb", ".rpm", ".dmg", ".crx", ".xpi", ".pkl", ".pickle", ".pt", ".pth", ".ckpt", ".joblib"}
+SCRIPTS = {".py", ".pyw", ".pyc", ".pyd", ".sh", ".psm1", ".psd1", ".mjs", ".cjs", ".ts", ".pl", ".rb", ".php", ".lua", ".ahk", ".au3", ".so", ".gradle"}
+# data, and yet this runs it: a program for scripts gets the file itself as its first thing, a web page is opened, or a copy gets the ending of a program
+_RUNS_IT = r"(?:(?<![\w.-])(?:python[\d.]*|py|pythonw|node|deno|bun|ruby|perl|php|bash|sh|wscript|cscript|mshta|rundll32|regsvr32|start|explorer|Start-Process|Invoke-Item|ii|iex|Invoke-Expression)(?:\.exe)?(?:\s+-{1,2}(?!c\b|m\b|e\b)[\w-]+)*|\b(?:powershell|pwsh)(?:\.exe)?\b[^|;&]*?-File|\bcmd(?:\.exe)?\s+/c|(?:^|[;&|])\s*[.&])\s+(?:\"\"\s+)?[\"']?(?:[^\s\"';|&]*[\\/])?"
+_TO_PROGRAM = re.compile(r"\b(?:copy|move|ren|rename|cp|mv|xcopy|Copy-Item|Move-Item|Rename-Item|cpi|mi|rni)\b[^|;&]*\.(?:exe|com|bat|cmd|ps1|psm1|vbs|js|hta|py|pyw|sh|msi|dll|scr|lnk|reg)\b[\"']?\s*(?:$|[|;&])", re.I | re.M)
+
+
+def runs_it(text: str, name: str) -> bool:
+    """The command does not read this data, it starts it."""
+    word = re.escape(name)
+    return bool(re.search(_RUNS_IT + word + r"(?![\w.-])", text, re.I | re.M) or _TO_PROGRAM.search(text) and re.search(rf"(?<![\w.-]){word}(?![\w-])", text, re.I))
 READS = re.compile(r"^\s*(?:dir|ls|type|cat|gc|Get-Content|Get-ChildItem|Get-Item|Get-FileHash|Get-AuthenticodeSignature|Select-String|findstr|Test-Path|Measure-Object|git\s+(?:log|status|diff|show))\b[^|;&>]*$", re.I)
 RUNS = re.compile(r"\b(?:python\w*|py|node|npm|npx|pnpm|yarn|pip\w*|cargo|go|dotnet|make|cmake|msbuild|java|gradlew?|mvn|powershell|pwsh|cmd|start|Start-Process|bash|sh)\b|\.(?:exe|bat|cmd|ps1|msi|sh|py|js)\b|^\s*[.&]", re.I)
 
@@ -64,7 +95,7 @@ def named(base, text: str, cwd=None) -> list[dict]:
             inside = here is not None and (here == path or path in here.parents)
             if RUNS.search(text) and not CLONE.search(text) and (inside or re.search(r"(?<![\w.-])" + re.escape(path.name.lower()) + r"\\", low)):
                 out.append(r)
-        elif not safe(path) and re.search(r"(?<![\w.-])" + re.escape(path.name.lower()) + r"(?![\w-])", low):
+        elif runs_it(text, path.name) if safe(path) else re.search(r"(?<![\w.-])" + re.escape(path.name.lower()) + r"(?![\w-])", low):
             out.append(r)
     return out
 

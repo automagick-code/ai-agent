@@ -31,6 +31,8 @@ Click **Say something with it** to write to the model: "take another program", "
 ## Downloaded files
 Symphony writes down what came from outside: the website, the page, when, what for, and who signed it. **Run downloads** is off at first. The question shows all of this, so that you can judge it. "Always" counts for exactly this file; when it changes, you are asked again.
 
+**Texts, lists, web pages, tables, pictures and PDFs are no programs:** your model opens and uses them without a question. Only when a command would start such a file, or turn it into a program, you are asked.
+
 ## How it decides
 **What the command does.** Symphony reads the command and the script it starts, and looks whether something in it deletes, sends, installs and so on. Each of these has a row. Click its name for its parts, and for lines of your own.
 

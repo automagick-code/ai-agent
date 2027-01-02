@@ -14,12 +14,13 @@ export const atFirst = (kind) => kind === "think" && choice() === "always";
 const room = () => document.getElementById("messages");
 /** Changes something in the chat while what he looks at stays where it is. */
 export function steady(change) {
-  const box = room(), top = box?.getBoundingClientRect().top ?? 0;
-  let mark = null;
-  for (const el of box?.querySelectorAll(".parts > *, .msg") || []) { const r = el.getBoundingClientRect(); if (r.height && r.top >= top && r.top < top + box.clientHeight) { mark = el; break; } }      // the first thing that begins on the screen
-  const was = mark?.getBoundingClientRect().top;
+  const box = room(), top = box?.getBoundingClientRect().top ?? 0, marks = [];
+  for (const el of box?.querySelectorAll(".parts > *, .msg") || []) { const r = el.getBoundingClientRect(); if (r.height && r.top < top + box.clientHeight && r.bottom > top) { marks.push([el, r.top]); if (marks.length > 30) break; } else if (r.top >= top + box.clientHeight) break; }      // what is on the screen
+  const first = marks.filter(([, was]) => was >= top), order = [...first, ...marks.filter(([, was]) => was < top).reverse()];      // best the first thing that begins there, else what reaches into it
   change();
-  if (mark?.isConnected) box.scrollTop += mark.getBoundingClientRect().top - was;
+  const left = order.find(([el]) => el.isConnected && el.getBoundingClientRect().height);
+  if (left) box.scrollTop += left[0].getBoundingClientRect().top - left[1];
+  return Boolean(left);                                // false: nothing of it is there any more
 }
 
 /** Shuts it once it lies a whole screen above what he sees. */

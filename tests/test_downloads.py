@@ -65,6 +65,20 @@ class Commands(Folder):
         downloads.note(self.base, self.put("Downloads/prices.csv"), url="https://x.org/prices.csv")
         self.assertEqual(self.ask("python read.py Downloads/prices.csv")[0], "yes")
 
+    def test_everything_that_does_not_run_just_opens(self):
+        """His word 01-01 23:48: a job got a list as a text or a web page, and could do nothing with it."""
+        for name, text in (("list.html", "<html><script>x()</script></html>"), ("sites", "a.com\nb.com\n"), ("hosts.list", "0.0.0.0 bad.com"), ("feed.rss", "<rss/>"), ("umlaut.dat", "Gr\u00f6\u00dfe")):
+            downloads.note(self.base, self.put("Downloads/" + name, text), url="https://x.org/" + name)
+            for command in (f"python read.py Downloads/{name}", f"python -c \"print(open('Downloads/{name}').read())\"", f"type Downloads\\{name} | findstr com", f"Get-Content Downloads/{name} | Select-Object -First 5", f"copy Downloads\\{name} data\\{name}"):
+                self.assertEqual(self.ask(command)[0], "yes", command)
+            for command in (f"python Downloads/{name}", f"start Downloads\\{name}", f"mshta Downloads\\{name}", f"powershell -ExecutionPolicy Bypass -File Downloads\\{name}", f"copy Downloads\\{name} run.bat", f"cmd /c Downloads\\{name}"):
+                self.assertEqual(self.ask(command)[0], "ask", command)
+        for name, text in (("tool", "MZ\0\0"), ("go", "#!/bin/sh\nrm x"), ("a.py", "print(1)"), ("x.hta", "<html>"), ("m.pkl", "x"), ("c.reg", "x")):
+            path = self.put("Downloads/" + name, text)
+            self.assertFalse(downloads.safe(path), name)
+            downloads.note(self.base, path, url="https://x.org/" + name)
+            self.assertEqual(self.ask(f"python use.py Downloads/{name}")[0], "ask", name)
+
     def test_what_a_command_brings(self):
         r = runner.Runner(self.base, self.set(), undo.Changes(self.base, "c1"), said=lambda: ["get me the tool"])
 

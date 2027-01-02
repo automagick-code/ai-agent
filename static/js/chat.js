@@ -4,6 +4,7 @@ import { initPicker, pickerState } from "./model_picker.js";
 import * as names from "./chat_names.js";
 import { toHistory } from "./history.js";
 import { message, take } from "./reply.js";
+import { steady } from "./live_open.js";
 import { askBox } from "./askbox.js";
 import { follow } from "./follow.js";
 import * as fileLinks from "./file_links.js";
@@ -73,7 +74,7 @@ export async function init(showView) {
     box.focus();
     box.selectionStart = box.selectionEnd = a + nl.length + 4 + (b - a);
   };
-  project.init(chatId, () => { renderMessages(); }, say);
+  project.init(chatId, () => { renderMessages(!stick.on); }, say);
   roadmap.init({ open: goTo, begin: beginIn });
   chatSearch(openChat);
   hidden.start(async (id) => { await openChat({ chat: id, old: true }); hidden.look(); });
@@ -103,7 +104,7 @@ export async function init(showView) {
   initPicker(showView);
   working.start({ has: (id) => Boolean(id) && chats.some((c) => c.id === id), paint: renderList, came: (r) => { if (!chats.some((c) => c.id === r.home)) jobChat(r.job, r.name); }, looked: () => { jobLive.live($("messages"), activeId); jobRun.runBar($("runBar"), activeId); paintControls(currentServerState); if (!run()) showDoing(); } });
   jobLive.start({ grew: () => stick.added(), ended: () => setTimeout(news, 400), has: (id) => Boolean(active()?.messages.some((m) => m.run?.run === id)), reads: () => !stick.on });
-  jobRun.start(() => { moveRuns(); renderList(); if (active()?.messages.some((m) => m.run)) renderMessages(true); });
+  jobRun.start(() => { moveRuns(); renderList(); if (active()?.messages.some((m) => m.run)) renderMessages(!stick.on); });
   addEventListener("job-chat", async (e) => {
     const at = jobRun.homeOf(e.detail.job);
     if (at && !at.startsWith("job-") && await bring(at)) return goTo(at);
@@ -423,9 +424,8 @@ function renderMessages(stay = false) {
   }
   // the reply that is being written keeps its element, also when you look at another chat in between
   const at = box.scrollTop;
-  box.replaceChildren(...c.messages.map((m) => (m === run()?.reply ? run().view.el : m.run ? jobRun.card(m) : message(m, extra).el)));
-  jobLive.live(box, activeId);
-  if (stay) box.scrollTop = at; else stick.jump();
+  const put = () => { box.replaceChildren(...c.messages.map((m) => (m === run()?.reply ? run().view.el : m.run ? jobRun.card(m) : message(m, extra).el))); jobLive.live(box, activeId); if (stay) box.scrollTop = at; };
+  if (!stay) { put(); stick.jump(); } else steady(put);
 }
 
 // What is happening right now, under the chat. Counts up so a silent wait is visible.
