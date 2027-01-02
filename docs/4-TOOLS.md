@@ -60,6 +60,7 @@ The tool "lesson" and its page under Tools are gone; "learn this" is `note` op a
 
 ## MCP: tools made by others (`core/mcp`)
 Servers are added on the tab MCP. Their tools ask by default. Descriptions that are too long are cut. NOT yet tried with a real server.
+A call that takes long (0.71.0, his word 01-01 13:25; `core/mcp/waiting.py`): two minutes without a sign of life, or half an hour with progress reports, and the model is told "still busy, nothing was stopped". It decides with the tool `program` (numbers from 901): op wait, look, stop. A limit he set at a server or a tool still ends the call. The four general limits are no settings any more (`options_fixed.GONE`).
 
 ## Coding rules (agreed and built 12-25)
 1. A new test must fail on the old program. The app keeps the program as it was before the first change. When a step closes and there are new tests, it runs them on that old program in a copy (`core/new_tests.py`). When ALL of them pass there too, it says so, once, with their names. It never refuses: a test may also guard what must stay.

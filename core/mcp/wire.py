@@ -27,6 +27,14 @@ class TimedOut(McpError):
         self.seconds, self.progress, self.most = seconds, progress, most
 
 
+class Quiet(TimedOut):
+    """It took long, and nothing was stopped: whoever asked with hold keeps the question (waiting.py)."""
+
+    def __init__(self, seconds: float, slot, line, began: float) -> None:
+        super().__init__(seconds, slot.progress)
+        self.slot, self.wire, self.began = slot, line, began
+
+
 class Gone(McpError):
     """The program stopped, or the connection broke, before the answer came."""
 
@@ -100,8 +108,14 @@ class Wire:
     def tell(self, method: str, params: dict | None = None) -> None:
         self.send({"jsonrpc": "2.0", "method": method, **({"params": params} if params else {})})
 
-    def wait(self, slot: Slot, seconds: float, most: float | None = None):
-        """The answer. seconds counts from the last sign of life: a server that reports progress is not cut off, until most is reached."""
+    def forget(self, slot: Slot, why: str) -> None:
+        """Nobody waits for it any more, and the server hears that."""
+        with self.lock:
+            self.slots.pop(slot.id, None)
+        self.drop(slot.id, why)
+
+    def wait(self, slot: Slot, seconds: float, most: float | None = None, hold: bool = False):
+        """hold: when the time is over the question stays open (Quiet). The answer. seconds counts from the last sign of life: a server that reports progress is not cut off, until most is reached."""
         start = time.monotonic()
         most = max(most or seconds, seconds)
         slot.heard = max(slot.heard, start)
@@ -114,9 +128,9 @@ class Wire:
                 return slot.result
             now = time.monotonic()
             if now >= start + most or now >= slot.heard + seconds:
-                with self.lock:
-                    self.slots.pop(slot.id, None)
-                self.drop(slot.id, f"no answer within {seconds:g} seconds")
+                if hold:
+                    raise Quiet(now - start, slot, self, start)
+                self.forget(slot, f"no answer within {seconds:g} seconds")
                 raise TimedOut(most if now >= start + most else seconds, slot.progress, most > seconds and now >= start + most)
 
     def end(self, id_, result=None, error: Exception | None = None) -> None:

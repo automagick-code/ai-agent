@@ -1,9 +1,16 @@
 {
- "version": "0.70.1",
+ "version": "0.71.0",
  "news": [
-  "Mended: the tests of the models in the workshop could not reach their model (new in 0.70.0)."
+  "Tools of MCP servers that take long are not cut off after two minutes any more: your model decides whether it waits on, does something else meanwhile, or stops it.",
+  "Four settings less at the MCP servers. A time limit you set for one server or one tool still counts."
  ],
  "past": [
+  {
+   "version": "0.70.1",
+   "news": [
+    "Mended: the tests of the models in the workshop could not reach their model (new in 0.70.0)."
+   ]
+  },
   {
    "version": "0.70.0",
    "news": [
@@ -366,12 +373,6 @@
     "A chat gets a folder only when there is a file to put in it.",
     "A link you click opens your browser in front.",
     "\"What it did\" beside the chat: five short lines at most, not a long text."
-   ]
-  },
-  {
-   "version": "0.38.2",
-   "news": [
-    "The menu of the voice button takes your clicks again while it listens: \"Click to let it go\", \"Where my cursor is\" and the others"
    ]
   }
  ]

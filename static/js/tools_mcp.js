@@ -95,7 +95,7 @@ function serverCard(s, tools) {
 }
 
 function toolRow(t, { send, tell, pills, refresh }) {
-  const seconds = h("input", { type: "number", min: 1, max: 86400, class: "small", style: "width:6em", placeholder: String(t.limit), "aria-label": "Time limit of " + t.tool });
+  const seconds = h("input", { type: "number", min: 1, max: 86400, class: "small", style: "width:6em", placeholder: t.whose === "app" ? "" : String(t.limit), "aria-label": "Time limit of " + t.tool });
   seconds.value = t.seconds;
   seconds.onchange = () => send("/api/mcp/tool", { op: "seconds", name: t.name, value: seconds.value });
   const set = async (v) => { try { await api("/api/tools", { set: { ["tool." + t.name]: v } }); await refresh(); } catch (e) { tell(e.message, true); } };
@@ -108,7 +108,7 @@ function toolRow(t, { send, tell, pills, refresh }) {
     more(t.name, "Inputs, examples, time limit", () => h("div", { class: "small" },
       inputs.length ? inputs.map(([k, v]) => h("div", {}, h("b", {}, k), ": " + v)) : h("div", { class: "muted" }, "No inputs."),
       t.worked.length ? h("div", {}, h("div", { class: "muted" }, "Worked lately with:"), t.worked.map((w) => h("code", { style: "display:block" }, w))) : "",
-      h("div", { class: "row" }, "Time limit ", seconds, ` seconds (empty = as the ${t.whose === "app" ? "app" : "server"})`))),
+      h("div", { class: "row" }, "Time limit ", seconds, ` seconds (empty = ${t.whose === "app" ? "the model decides" : "as the server"})`))),
     t.cards.length ? h("div", { class: "row card-links" }, t.cards.map((c) => h("button", { type: "button", class: "btn small", onclick: () => openCard(c.id, refresh) },
       `Card v${c.version}` + (c.project ? " · one project" : "") + (c.status === "trial" ? " · on trial" : "")))) : ""),
   pills([["on", "On"], ["ask", "Ask"], ["off", "Off"]], t.state, set));
@@ -130,7 +130,7 @@ function settings(s, { send }) {
     return h("label", { class: "small mcp-field" }, label, box);
   };
   const save = () => send("/api/mcp/server", { name: s.name, op: "set", set: Object.fromEntries(Object.entries(boxes).filter(([id, b]) => b.value !== String(s[id])).map(([id, b]) => [id, b.value])) });
-  return h("div", {}, time("seconds", `Time limit of a call, seconds (empty = ${st.seconds}). Raise this when a slow tool runs into a time-out; a single tool can have its own limit.`, st.seconds),
+  return h("div", {}, time("seconds", "Stop a call after, seconds (empty = never by the clock: after two quiet minutes the model decides whether it waits on). A single tool can have its own limit.", ""),
     time("start_seconds", `Time limit for starting, seconds (empty = ${st.start})`, st.start), ...(s.web ? WEB : LOCAL).map(field),
     h("div", { class: "row" }, h("button", { type: "button", class: "btn primary small", onclick: save }, "Save")));
 }

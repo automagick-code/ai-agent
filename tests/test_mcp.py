@@ -126,6 +126,30 @@ class Stdio(Base):
         self.assertEqual(packs.limit_of("t__slow", server.conf(), self.opt), (7.0, "tool"))
         self.assertIn("done at last", self.do("t__slow", seconds=1.5))
 
+    def test_a_long_call_the_model_decides(self):
+        self.stdio("new").start(self.opt)
+        self.on()
+        with mock.patch.object(packs, "limit_of", lambda *a: (0.5, "app")):
+            said = self.do("t__slow", seconds=2)
+            self.assertTrue(self.ok)
+            self.assertIn("nothing was stopped", said)
+            number = int(re.search(r"number (\d+)", said)[1])
+            self.assertEqual(self.desk.state, "running")
+            self.assertIn("hello", self.do("t__echo", text="hello"))          # the server works on beside it
+            self.assertIn(f"{number}. busy", self.do("program", op="list"))
+            self.assertIn("still busy", self.do("program", op="look", number=number))
+            self.assertIn("done at last", self.do("program", op="wait", number=number, seconds=10))
+            self.assertNotIn("busy", self.do("program", op="look", number=number))
+            said = self.do("t__slow", seconds=60)
+            number = int(re.search(r"number (\d+)", said)[1])
+            self.assertIn("told to stop", self.do("program", op="stop", number=number))
+            self.assertIn("hello", self.do("t__echo", text="hello"))
+            with mock.patch.dict(self.desk.opt.saved, {"tool.program": "off"}):     # without the tool "program" it could not wait on
+                self.assertIn("TIME-OUT", self.do("t__slow", seconds=60))
+            said = self.do("t__slow", seconds=60)
+            mcp.stop_all(self.base)
+            self.assertIn("stopped before it answered", self.do("program", op="wait", number=int(re.search(r"number (\d+)", said)[1]), seconds=5))
+
     def test_cancel_reaches_the_server(self):
         from core.mcp import wire
         server = self.stdio("new")

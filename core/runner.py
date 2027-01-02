@@ -165,7 +165,7 @@ class Runner:
         if name == "tool":
             return self._tool(args)
         if name == "program":
-            said = shell.program(args.get("op"), args.get("number"), args.get("seconds"))
+            said = self._program(args)
             self.state = said.state
             return said
         if name == "undo":
@@ -197,7 +197,9 @@ class Runner:
         if name == "note":
             return note_list.tool(self.base, args, self.project())
         if mcp.owns(self.base, name):
-            return mcp.call(self.base, name, args, self.opt, self.project())
+            said = mcp.call(self.base, name, args, self.opt, self.project(), decides=self.opt("tool.program") != "off")
+            self.state = getattr(said, "state", "")
+            return said
         if name == "delete":
             path = self.access.writable(args["path"])
             self.log.about(path)
@@ -401,6 +403,17 @@ class Runner:
             notes = [f"(Could not note this call: {str(exc)[:160]})"]
         self.notes = []
         return "\n".join(notes)
+
+    @staticmethod
+    def _program(args: dict):
+        """Programs that go on running, and calls of MCP tools that do (numbers from 901)."""
+        op, number, calls = str(args.get("op") or "list").lower(), args.get("number"), mcp.waiting
+        if calls.has(number) or number is None and op != "list" and calls.newest() and not shell._jobs:
+            return calls.program(op, calls.newest() if number is None else number, args.get("seconds"))
+        said = shell.program(op, number, args.get("seconds"))
+        if op == "list" and (more := calls.rows()):
+            return shell.Said(more if not shell._jobs else f"{said}\n{more}")
+        return said
 
     def label(self, name: str, args: dict, ok: bool, result: str) -> str:
         """The first line of every answer: which tool, which call, and did it work?"""

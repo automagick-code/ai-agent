@@ -126,10 +126,14 @@ class Session:
         self.schemas = {t["name"]: t["inputSchema"] for t in out}
         return out[:TOOLS]
 
-    def call(self, name: str, args: dict, seconds: float, most: float) -> dict:
+    def call(self, name: str, args: dict, seconds: float, most: float, hold: bool = False) -> dict:
         params = {"name": name, "arguments": args, "_meta": self._meta({"progressToken": 0})}
         more = httpwire.headers_for(self.schemas.get(name), args) if self.modern and self.wire.kind == "http" else None
-        found = self.wire.wait(self.wire.ask("tools/call", params, more), seconds, most)
+        found = self.wire.wait(self.wire.ask("tools/call", params, more), seconds, most, hold)
+        return self.read(found)
+
+    @staticmethod
+    def read(found: dict) -> dict:
         if found.get("resultType") == "input_required":
             asks = [str((r.get("params") or {}).get("message") or r.get("method")) for r in (found.get("inputRequests") or {}).values() if isinstance(r, dict)]
             raise wire.McpError("The tool wants something from the user before it goes on, and this app cannot pass that on: " + "; ".join(asks)[:500])

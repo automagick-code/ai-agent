@@ -58,7 +58,7 @@ function openIt(name) { if (!at) place.top = view_().scrollTop; at = name; forge
 const fold = (key, props, title, ...inside) => h("details", { ...props, open: place.open.has(key), ontoggle: (e) => { if (e.target.open) place.open.add(key); else place.open.delete(key); } }, h("summary", { class: props.quiet || "" }, ...[title].flat()), ...inside);
 const removeIt = async () => { const name = at; if (await ask(`Remove the tool ${name}?`)) { at = ""; try { const { said } = await api("/api/tools/card", { op: "remove_made", name }); await load(); tell(said); } catch (e) { tell(e.message, true); } } };
 const mcpPage = () => [h("div", { class: "row tool-back" }, h("button", { type: "button", class: "btn small", onclick: () => openIt("") }, "\u2190 All tools")), head("MCP servers", "", "An MCP server is a pack of tools made by other people. Three steps: paste what its web page gives, press Add, press Start. Its tools then stand under it. New tools begin with Ask."),
-  ...groups(["mcp"], ["mcp.seconds", "mcp.most", "mcp.start", "mcp.words"], false), ...[mcpTab(draw, tell, pills)].flat(), head("Limits for all servers", ""), ...groups(["mcp"], ["mcp.on"], false)];
+  ...groups(["mcp"], ["mcp.seconds", "mcp.most", "mcp.start", "mcp.words"], false), ...[mcpTab(draw, tell, pills)].flat()];
 let tab = "rules", find = "", voiceTop = null, mineTop = null, saidTop = null, talkTop = null, awake = null;           // voiceTop: kept while the page is open, else every switch would ask the lists again
 
 export function init() { onDraw(draw); }

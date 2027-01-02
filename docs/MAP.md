@@ -162,6 +162,7 @@ The work itself: nothing here knows about the page.
 - `core/mcp/schema.py` A tool's inputs:
 - `core/mcp/servers.py` The servers that run:
 - `core/mcp/stdio.py` An MCP server that is a program on this PC:
+- `core/mcp/waiting.py` CALLS OF MCP TOOLS THAT TAKE LONG (his word 01-01 13:25:
 - `core/mcp/wire.py` What both ways of talking to an MCP server share:
 - `core/mine.py` Which files did the agent make itself?
 - `core/model_compare.py` WHICH OF HIS MODELS ARE WORTH KEEPING:

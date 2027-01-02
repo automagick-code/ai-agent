@@ -166,13 +166,13 @@ class Server:
             elif self.stale or time.monotonic() - self.listed > OLD:
                 self.refresh(30)
 
-    def call(self, tool: str, args: dict, seconds: float, opt) -> dict:
+    def call(self, tool: str, args: dict, seconds: float, opt, hold: bool = False) -> dict:
         most = max(float(opt("mcp.most")), seconds)
         session = self.session
         if not session:
             raise wire.Gone(self.error or "The server is not running.")
         try:
-            return session.call(tool, args, seconds, most)
+            return session.call(tool, args, seconds, most, hold)
         except wire.McpError as exc:
             again = (getattr(exc, "status", 0) == 404 and getattr(session.wire, "session", "")) or getattr(exc, "code", None) == -32020
             if again:                             # it forgot us, or wants other headers: neither ran the tool
@@ -183,7 +183,7 @@ class Server:
                         self.session = None
                         session.close()
                         self.start(opt)
-                return self.session.call(tool, args, seconds, most)
+                return self.session.call(tool, args, seconds, most, hold)
             if isinstance(exc, wire.Gone) and session.wire.kind != "stdio" and self.session is session and "Nothing answers" in str(exc):
                 self.session, self.state, self.error = None, "crashed", str(exc)
             raise
