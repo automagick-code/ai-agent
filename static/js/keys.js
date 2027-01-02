@@ -35,7 +35,7 @@ function service(s) {
       s.key ? button("Remove key", async () => await ask(`Remove the key for ${s.name}?`) && send({ op: "key", service: s.id, key: "" })) : "",
       button("Remove", async () => await ask(`Remove ${s.name} and its key?`) && send({ op: "drop", service: s.id }))));
   };
-  return h("div", { "data-service": s.id }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("button", { type: "button", class: "link tool-name", "aria-expanded": String(open === s.id), title: "Name, address, remove", onclick: () => { open = open === s.id ? "" : s.id; draw(); } }, open === s.id ? "\u25be " : "\u25b8 ", h("b", {}, s.name))),
+  return h("div", { "data-service": s.id }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("button", { type: "button", class: "link tool-name", "aria-expanded": String(open === s.id), title: "Name, address, remove", onclick: () => { open = open === s.id ? "" : s.id; draw(); } }, open === s.id ? "\u25be " : "\u25b8 ", h("b", {}, s.name)), info("A service with models on the internet. Click the name for its address and to remove it. The key is kept on this PC, locked by Windows, and nothing is sent before a contact or a role uses it.")),
     h("span", { class: "answer-wrap" }, keyBox(s), toggle(s.on, (on) => send({ op: "service", service: s.id, on }), `${s.name} on`))), open === s.id ? more() : "");
 }
 
@@ -54,7 +54,7 @@ export async function showKeys(where) {
   draw();
 }
 
-/** Key file and certificate of llama-server, folded inside "Server for other programs". */
+/** Key file and certificate of llama-server, folded inside "Shared server". */
 function serverFiles() {
   const box = h("div", {});
   return h("details", { ontoggle: (e) => { if (e.target.open) serverKeys().then((rows) => box.replaceChildren(...rows)).catch((x) => { box.textContent = x.message; }); } }, h("summary", {}, "Key file and SSL"),

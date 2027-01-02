@@ -2,6 +2,7 @@
 import { api, h } from "./api.js";
 import { ask, choose, askText } from "./dialog.js";
 import { does, since } from "./working.js";
+import { info } from "./opts.js";
 import { modelPick } from "./model_pick.js";
 
 const open = new Set();                                                    // cards he has unfolded
@@ -38,15 +39,15 @@ function card(d, r, send, course, go, tell) {
         r.do === "work" ? button("Use it for something else", async () => { const name = await askText("A name for the second one, for example: Used monitors"); if (name && await send({ again: { id: r.id, name } })) tell("Made, and switched off. Fill in its fields, then switch it on."); }) : "",
         button("Delete", async () => await ask(`Delete the job "${r.name}"?`, "Delete") && send({ remove: r.id }))),
       r.do === "work" ? fields(r, edit) : "", r.daily ? times(r, edit) : "", r.do === "work" ? phone(d, r, edit) : "",
-      r.do === "work" ? line("Stop a run after (minutes)", "A run that hangs holds up the other jobs and keeps its tab open. 0: never.", h("input", { type: "number", min: 0, max: 1440, value: r.longest, "aria-label": "Stop a run after, in minutes", onchange: (e) => edit({ longest: e.target.value || 0 }) })) : "",
+      r.do === "work" ? line("Max minutes", "A run is stopped after this. One that hangs holds up the other jobs and keeps its tab open. 0: never.", h("input", { type: "number", min: 0, max: 1440, value: r.longest, "aria-label": "Max minutes", onchange: (e) => edit({ longest: e.target.value || 0 }) })) : "",
       r.do === "work" ? line("Model", "Loaded before the job begins. Afterwards the one from before comes back.", modelPick(d.models, r.model, (v) => edit({ model: v }))) : "",
-      r.do === "work" ? line("Where you see its results", { own: "A chat with the job's name opens in the list by itself, and stays until you have pressed \"OK, seen\".", made: "They come into this chat, each run as one card.", none: "No chat opens. You find them under Jobs, Results." }[r.shows], h("select", { "aria-label": "Where you see its results", onchange: (e) => edit(e.target.value.startsWith("chat:") ? { in_chat: e.target.value.slice(5) } : { shows: e.target.value }) }, d.shows.filter(([v]) => v !== "made" || r.shows === "made" && !d.chats.some((c) => c.id === r.chat)).map(([v, t]) => h("option", { value: v, selected: v === r.shows }, t)), h("optgroup", { label: "In this chat" }, d.chats.map((c) => h("option", { value: `chat:${c.id}`, selected: r.shows === "made" && c.id === r.chat }, c.title || "A chat"))))) : "",
-      r.do === "work" ? line("Then start another job", "It gets what this one found.", h("select", { "aria-label": "The job after it", onchange: (e) => edit({ next_job: e.target.value ? Number(e.target.value) : "", next_when: r.next_when }) }, [["", "None"], ...d.rows.filter((x) => x.id !== r.id && x.do === "work").map((x) => [x.id, x.name])].map(([v, t]) => h("option", { value: v, selected: v === (r.next_job || "") }, t))),
+      r.do === "work" ? line("Results go to", { own: "A chat with the job's name opens in the list by itself, and stays until you have pressed \"OK, seen\".", made: "They come into this chat, each run as one card.", none: "No chat opens. You find them under Jobs, Results." }[r.shows], h("select", { "aria-label": "Results go to", onchange: (e) => edit(e.target.value.startsWith("chat:") ? { in_chat: e.target.value.slice(5) } : { shows: e.target.value }) }, d.shows.filter(([v]) => v !== "made" || r.shows === "made" && !d.chats.some((c) => c.id === r.chat)).map(([v, t]) => h("option", { value: v, selected: v === r.shows }, t)), h("optgroup", { label: "In this chat" }, d.chats.map((c) => h("option", { value: `chat:${c.id}`, selected: r.shows === "made" && c.id === r.chat }, c.title || "A chat"))))) : "",
+      r.do === "work" ? line("Next job", "It gets what this one found.", h("select", { "aria-label": "Next job", onchange: (e) => edit({ next_job: e.target.value ? Number(e.target.value) : "", next_when: r.next_when }) }, [["", "None"], ...d.rows.filter((x) => x.id !== r.id && x.do === "work").map((x) => [x.id, x.name])].map(([v, t]) => h("option", { value: v, selected: v === (r.next_job || "") }, t))),
         next ? h("select", { "aria-label": "When", onchange: (e) => edit({ next_job: r.next_job, next_when: e.target.value }) }, [["always", "every time"], ["found", "only when it found something"]].map(([v, t]) => h("option", { value: v, selected: v === r.next_when }, t))) : "") : "",
       r.offers ? pages(r, edit, send) : "", name(r, edit), text(r, edit)));
 }
 
-const line = (title, help, ...control) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, title, help ? h("div", { class: "muted small" }, help) : ""), h("span", { class: "answer-wrap" }, control));
+const line = (title, help, ...control) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, title, help ? info(help) : ""), h("span", { class: "answer-wrap" }, control));
 
 /** What he can change without the model, to use the job for something else. */
 function fields(r, edit) {
@@ -58,15 +59,15 @@ function fields(r, edit) {
 
 /** The pages with offers the app looks at by itself before the model begins (core/offers.py). */
 function pages(r, edit, send) {
-  const o = r.offers, pick = h("select", { "aria-label": "Remember pages", onchange: (e) => edit({ remember: e.target.value === "yes" }) }, [["yes", "Yes"], ["no", "No"]].map(([v, t]) => h("option", { value: v, selected: (v === "yes") === r.remember }, t)));
-  return h("div", {}, line("Remember pages", "The app compares each page with the last run, and the model gets only what changed. Pages with offers are looked at before the model begins. It learns them from the first run.", pick),
+  const o = r.offers, pick = h("select", { "aria-label": "Page memory", onchange: (e) => edit({ remember: e.target.value === "yes" }) }, [["yes", "Yes"], ["no", "No"]].map(([v, t]) => h("option", { value: v, selected: (v === "yes") === r.remember }, t)));
+  return h("div", {}, line("Page memory", "The app compares each page with the last run, and the model gets only what changed. Pages with offers are looked at before the model begins. It learns them from the first run.", pick),
     r.remember && (o.places.length || o.offers || o.pages) ? h("details", { class: "small job-pages" }, h("summary", {}, `${o.places.length} ${o.places.length === 1 ? "page" : "pages"}, with offers, ${o.offers} offers, ${o.pages} other pages remembered`),
       o.places.map((p) => h("div", { class: "row" }, h("a", { class: "grow", href: p.url, target: "_blank", rel: "noreferrer" }, p.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 90)), h("span", { class: p.bad ? "warn-text" : "muted" }, p.bad ? `not read: ${p.bad}` : `${p.n} offers, ${day(p.at)}`),
         h("button", { type: "button", class: "link", "aria-label": "Take this page away", onclick: () => send({ forget: { id: r.id, place: p.url } }) }, "\u00d7"))),
       button("Forget all of it", async () => await ask("Forget the pages and offers of this job? The next run begins anew.", "Forget") && send({ forget: { id: r.id } }))) : "");
 }
 
-const times = (r, edit) => { const box = h("input", { value: r.times.join(", "), "aria-label": "Times", placeholder: "07:00, 13:00, 20:00", onchange: () => edit({ times: box.value }) }); return line("Times of the day", "Several with a comma between them.", box); };
+const times = (r, edit) => { const box = h("input", { value: r.times.join(", "), "aria-label": "Times", placeholder: "07:00, 13:00, 20:00", onchange: () => edit({ times: box.value }) }); return line("Run times", "The times of the day it runs at, several with a comma between them.", box); };
 
 function phone(d, r, edit) {
   const pick = h("select", { "aria-label": "To my phone", onchange: (e) => edit({ phone_when: e.target.value }) }, d.phones.map(([v, t]) => h("option", { value: v, selected: v === r.phone }, t)));
@@ -75,7 +76,7 @@ function phone(d, r, edit) {
     r.asks_phone ? h("div", { class: "note job-twins" }, h("span", { class: "grow" }, "The job's own text also tells the model to write to your phone, and the model decides when. Shall the app do it instead, only when something was found?"), button("Yes, let the app do it", () => edit({ phone_when: "found" }), "primary")) : "");
 }
 
-const name = (r, edit) => line("Name", "", h("input", { value: r.named ? r.name : "", placeholder: r.name, "aria-label": "Name", onchange: (e) => edit({ name: e.target.value }) }));
+const name = (r, edit) => line("Name", "What the job is called in the lists and in its chat.", h("input", { value: r.named ? r.name : "", placeholder: r.name, "aria-label": "Name", onchange: (e) => edit({ name: e.target.value }) }));
 
 function text(r, edit) {
   const box = h("textarea", { rows: 8, class: "note-box", "aria-label": "The text for the model" }, r.what);

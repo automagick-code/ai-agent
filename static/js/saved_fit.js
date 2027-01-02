@@ -44,6 +44,6 @@ function draw() {
   if (!box) return;
   if (!st) return box.replaceChildren();
   box.replaceChildren(h("div", { class: "card-box" }, h("div", { class: st.saved.length ? "warn" : "small" }, (st.new ? "llama.cpp was changed. " : "") + st.text), said ? h("p", { class: "small" }, said) : "", st.rows.map(line),
-    row("Choose a fitting llama.cpp by itself", "When a model has a setting that the usual llama.cpp does not take, and another version on this PC takes it, the model is loaded with that one. Off: the usual one is always taken, and the model may refuse to load. A version you chose for a model always counts.", toggle(st.fit, (v) => run(() => api("/api/llama/tidy", { fit: v }))(), "Choose a fitting llama.cpp by itself")),
+    row("Auto version", "When a model has a setting that the usual llama.cpp does not take, and another version on this PC takes it, the model is loaded with that one. Off: the usual one is always taken, and the model may refuse to load. A version you chose for a model always counts.", toggle(st.fit, (v) => run(() => api("/api/llama/tidy", { fit: v }))(), "Choose a fitting llama.cpp by itself")),
     st.catalog.length ? h("details", {}, h("summary", { class: "muted small" }, `Settings of this app that it does not take (${st.catalog.length}); you do not use them`), st.catalog.map((x) => h("div", { class: "muted small" }, x))) : ""));
 }

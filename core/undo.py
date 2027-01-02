@@ -47,7 +47,7 @@ class Changes:
     def __init__(self, base: Path, chat_id: str) -> None:
         self.base, self.chat_id, self.parts = base, chat_id, []
         self.missed: list[str] = []       # changed, but could not be copied
-        self.opt = lambda _id: True       # his switches "Undo for changed files" and "Undo for deleted files"; the Runner puts the real ones here
+        self.opt = lambda _id: True       # his switches "Undo changes" and "Undo deletions"; the Runner puts the real ones here
         self._start()
 
     def _start(self, name: str = "") -> None:

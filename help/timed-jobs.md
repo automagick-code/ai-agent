@@ -36,9 +36,9 @@ Click the job to open it.
 - **What it works with:** fields such as "Highest price". Change them and they count from the next run. "Explain it" lets the model write a plain sentence about the job and suggest fields.
 - **Use it for something else** makes a copy with other fields. It is switched off until you have filled them in.
 - **To my phone:** never, only when it found something, or every time. A phone has to be connected (Security, Trusted connections).
-- **Stop a run after:** 180 minutes at first. A run that hangs would hold up the other jobs.
+- **Max minutes:** a run is stopped after this, 180 minutes at first. A run that hangs would hold up the other jobs.
 - **Model:** a model for this job alone. It is loaded before the job begins, and afterwards the one from before comes back. Each change takes a minute or two. Does another chat work at that moment, the job takes the loaded model and says so.
-- **Then start another job:** the next one gets what this one found.
+- **Next job:** it starts by itself and gets what this one found.
 - **The text for the model:** what it is really told. You can change it.
 
 ## While nobody is there
@@ -60,4 +60,4 @@ For a job that looks at shops, auctions or deal boards, the app remembers what i
 - **A page that does not load:** the model gets the saved copy with its date, and is told that prices in it do not count.
 - **A page that asks whether a human is there** is left out and named in the result.
 
-Open the job on the page Timed jobs: **Remember pages** switches it on or off. Below it stand the pages it knows; the x takes one away. When you change what the job looks for, it learns its pages anew.
+Open the job on the page Timed jobs: **Page memory** switches it on or off. Below it stand the pages it knows; the x takes one away. When you change what the job looks for, it learns its pages anew.

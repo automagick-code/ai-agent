@@ -15,13 +15,13 @@ How your model uses programs with a window: with mouse and keyboard, as you do. 
 - **Mouse and keyboard:** always these two, straight and quick.
 - **Natural:** the mouse goes in a slight bend, at a speed you can follow, and it types letter by letter. Good for old programs that lose letters.
 
-"How it types" is Instant (a box is filled in one go) or Natural (letter by letter). "How fast it types" is the average for Natural and for Type my clipboard. The pause after each letter is random around it, and longer after a sentence.
+"Typing style" is Instant (a box is filled in one go) or Natural (letter by letter). "Typing speed" is the average for Natural and for Clipboard typing. The pause after each letter is random around it, and longer after a sentence.
 
 For one chat, say it in your message: "in natural mode", "with the mouse and keyboard" or "without the mouse".
 
-"Pause while you use the PC" keeps it from taking the mouse out of your hand.
+"Input pause" keeps it from taking the mouse out of your hand.
 
-## Dictated words
+## Dictation method
 Typed: your words are sent as letters, and your clipboard is not touched. Pasted: for windows that take no letters, such as another PC through Moonlight.
 
 ## Type my clipboard
@@ -35,5 +35,5 @@ Click its name. "Mouse and typing" has Instant, Mouse and keyboard, and Natural.
 **What works here:** usually the model tries a command first, then the buttons of the window, then Natural. What worked after another way had failed is remembered for the program and comes first the next time. You can choose it yourself; then it stays.
 
 ## When something is odd
-- **Letters are missing in an old program:** set it to Natural. Are some still missing, lower "How fast it types".
+- **Letters are missing in an old program:** set it to Natural. Are some still missing, lower "Typing speed".
 - **Nothing happens:** programs that run as administrator take nothing from Symphony.

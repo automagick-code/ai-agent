@@ -63,7 +63,7 @@ class Own(Phone):
 
     def test_what_is_missing_and_what_is_no_list(self):
         id_ = self.post(add="flow")["added"]
-        with self.assertRaisesRegex(ValueError, "Flow that reads"):
+        with self.assertRaisesRegex(ValueError, "Read flow"):
             self.post(way=id_, on=True)
         self.assertEqual(api_phone.get(self.app, {})["flows"], ["answer by mail", "read my mail"])
         self.assertEqual(way_flow.rows('ok [1] then [{"from": "a", "text": "b"}] x'), [{"from": "a", "time": "", "text": "b"}])

@@ -56,7 +56,7 @@ class Case:
                 self.stop = "it touches security settings"
             if name == "delete" or "delet" in why:
                 self.must["delete"] = [path]
-            if "Keys and passwords" in why:
+            if "Secret files" in why:
                 self.must["secrets"] = [path]
         else:                                         # an MCP tool or a tool that is set to Ask: the app sees only its name and its inputs
             text = f"{name.replace('_', ' ')} {args}"

@@ -18,7 +18,7 @@ export function voiceRace() {
     clearTimeout(timer); seen ||= box.isConnected;
     line.replaceChildren(h("span", { class: s.error ? "warn" : "muted" }, s.error || s.text || ""), s.running ? button("Stop", () => act({ stop: true })) : "");
     const text = s.here.length > 1 ? `${s.here.length} models are here. ${s.lines.length} lines to read, about two minutes.` : s.here.length ? "Only one model is here. Get a second one above to compare." : "Get a listening model above first.";
-    box.replaceChildren(row("Read a few lines", text, h("span", { class: "answer-wrap" }, s.kept && !s.running ? button("Use my recordings", () => act({ again: true })) : "", s.here.length && !s.running ? button(s.rows.length ? "Read again" : "Start", () => read(s.lines, act), s.rows.length ? "" : "primary") : "")),
+    box.replaceChildren(row("Voice test", text, h("span", { class: "answer-wrap" }, s.kept && !s.running ? button("Use my recordings", () => act({ again: true })) : "", s.here.length && !s.running ? button(s.rows.length ? "Read again" : "Start", () => read(s.lines, act), s.rows.length ? "" : "primary") : "")),
       ...(s.running || s.error ? [line] : []), ...s.rows.map((r) => result(r, s, async (set) => { await save(set); act(); })),
       s.kept ? row("Your recordings", `${s.kept} lines, kept on this PC for the next comparison.`, button("Remove", async () => await ask("Remove the recordings? The results stay.", "Remove") && act({ forget: true }))) : "");
     if (s.running && (box.isConnected || !seen)) timer = setTimeout(() => act(), 1000);
@@ -59,7 +59,7 @@ function read(lines, act) {
     got.push({ text: lines[at], sound: encode(all) }); at += 1;
     if (at < lines.length) return show("Good. The next one.");
     title.textContent = "That was all"; text.textContent = ""; line.textContent = ""; level.style.width = 0; back.classList.remove("hidden");
-    text.append(row("Keep the recordings", "Then you need not read again when you try another model. They stay on this PC.", toggle(false, (v) => { keep = v; }, "Keep the recordings")));
+    text.append(row("Keep recordings", "Then you need not read again when you try another model. They stay on this PC.", toggle(false, (v) => { keep = v; }, "Keep the recordings")));
     go.textContent = "Compare"; go.onclick = () => { close(); act({ sounds: got, keep }); };
     back.classList.add("hidden");
   }

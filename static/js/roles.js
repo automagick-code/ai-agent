@@ -1,7 +1,7 @@
 // Page Chat, "Roles": one list, and a page for each role: what it is told, its model, its job flow, when it counts (core/role_cards.py). The app's own texts: role_text.js, the Helper: role_help.js, notes: notes.js.
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
-import { st, load, onDraw, head, row, toggle, groups, rows } from "./opts.js";
+import { st, load, onDraw, head, info, row, toggle, groups, rows } from "./opts.js";
 import { flowPick, forgetFlowUse } from "./flow_pick.js";
 import { drawLong } from "./long_chats.js";
 import { notesList } from "./notes.js";
@@ -41,7 +41,7 @@ const seeing = () => [groupsOf(["browser.model", "browser.model_timed"]), eyes?.
   h("p", { class: "muted small" }, "Pictures you put into the chat are looked at by the model that is loaded. What it does with a page, and whether it gets the picture at all, stands under Computer use, Browser.")];
 const groupsOf = (ids) => h("div", { class: "perm-card" }, !st.data ? "" : rows((st.data.groups.flatMap((g) => g.items) || []).filter((x) => ids.includes(x.id))));
 const kindOf = (id) => best.roles.find((r) => r.id === id);
-const line = (id, name, about, control) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("button", { type: "button", class: "link tool-name", "aria-label": `Open the role ${name}`, onclick: () => open(id) }, name), h("div", { class: "muted small" }, about)), h("span", { class: "answer-wrap" }, control));
+const line = (id, name, about, control) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("button", { type: "button", class: "link tool-name", "aria-label": `Open the role ${name}`, onclick: () => open(id) }, name), about.startsWith("Counts ") || about.startsWith("Stands ") ? h("div", { class: "muted small" }, about) : info(about)), h("span", { class: "answer-wrap" }, control));
 const when = (r) => [r.always ? "always" : "", r.named ? `when you say "as ${r.name}"` : "", r.words ? `when you write: ${r.words}` : "", ...r.kinds.map((k) => `for ${kindOf(k)?.name.toLowerCase() || k}`)].filter(Boolean).join(", ") || "never yet: say when";
 
 function list() {
@@ -57,7 +57,7 @@ function list() {
 const place = () => ({ plain: "Plain chat", compressor: "Compressor" })[d.instead] || d.own.find((r) => r.id === d.instead)?.name || "";
 /** One role alone can stand at the start of the chats; off = Main again. */
 const inPlace = (id, name) => toggle(d.instead === id, (on) => send({ op: "instead", id: on ? id : "" }), `${name} in place of Main`);
-const placeRow = (id, name) => h("div", { class: "perm-card" }, row("In place of Main", "In every chat this text stands at the start and Main's text is left out. Your notes stay.", inPlace(id, name)));
+const placeRow = (id, name) => h("div", { class: "perm-card" }, row("Replace Main", "In every chat this text stands at the start and Main's text is left out. Your notes stay.", inPlace(id, name)));
 const text = (id, more) => ownText(d, id, { send, tell, title: "The app's own text", ...more });
 
 /** One of the app's own kinds of work. */
@@ -66,7 +66,7 @@ function kind(id) {
   const k = kindOf(id), few = k && k.models.filter((m) => !m.out && m.done * 2 >= k.tests.length).length < 2, mine = words[id] ?? d.told[id] ?? "";
   return [head("What it is told", "", "Your words go along whenever this kind of work is done, on top of what the app says anyway."), h("div", { class: "perm-card pad" }, area(mine, 6, "What it is told", (v) => { words[id] = v; }, "For example: Always keep my comments. Ask before a new file is made."), h("div", { class: "row" }, button("Keep", async () => { if (await send({ op: "told", id, text: words[id] ?? mine })) { delete words[id]; tell("Kept."); } }, "primary"))),
     text(id, { help: d.kinds.includes(id) ? "Put into every step of this kind while a job goes by a plan." : id === "talking" ? "Said below your message while you talk and listen. What stands below a line with only --- is shown, not read aloud." : "What the planner is told. Its words in capitals and the numbered form are read back by the app." }),
-    k && (d.kinds.includes(id) || id === "planning") ? h("div", { class: "perm-card" }, row("Model", `Counts only while "Switch models by role" below is on.${id === "planning" ? " The model race looks for slow, clever models for planning as long as this does not stand on \"whatever is loaded\"; the switch below does not matter for that. Taken when your message is above all about a plan, at its start; the same model then goes on with the work." : ""}${few ? " Fewer than two models have done enough of its tests yet, so \"the best of the tests\" changes nothing for now." : ""}`, h("span", { class: "answer-wrap" }, few ? h("span", { class: "muted small" }, k.models.length ? "too few tests yet to tell the best" : "no tests done yet") : "", h("select", { "aria-label": `Model for ${k.name}`, onchange: (e) => choose(id, e.target.value) }, [["", "the best of the tests"], ["stay", "whatever is loaded"], ...best.here.map((m) => [m.key, m.label])].map(([v, t]) => h("option", { value: v, selected: v === (best.chosen[id] || "") }, t))))), d.kinds.includes(id) ? row("Job flow", "Followed in every step of this kind.", flowPick(`role:${id}`, draw, tell)) : "") : "",
+    k && (d.kinds.includes(id) || id === "planning") ? h("div", { class: "perm-card" }, row("Model", `Counts only while "Auto switch" below is on.${id === "planning" ? " The model race looks for slow, clever models for planning as long as this does not stand on \"whatever is loaded\"; the switch below does not matter for that. Taken when your message is above all about a plan, at its start; the same model then goes on with the work." : ""}${few ? " Fewer than two models have done enough of its tests yet, so \"the best of the tests\" changes nothing for now." : ""}`, h("span", { class: "answer-wrap" }, few ? h("span", { class: "muted small" }, k.models.length ? "too few tests yet to tell the best" : "no tests done yet") : "", h("select", { "aria-label": `Model for ${k.name}`, onchange: (e) => choose(id, e.target.value) }, [["", "the best of the tests"], ["stay", "whatever is loaded"], ...best.here.map((m) => [m.key, m.label])].map(([v, t]) => h("option", { value: v, selected: v === (best.chosen[id] || "") }, t))))), d.kinds.includes(id) ? row("Job flow", "Followed in every step of this kind.", flowPick(`role:${id}`, draw, tell)) : "") : "",
     k ? h("details", { class: "perm-card" }, h("summary", {}, "How well each model did its tests"), results(k)) : ""];
 }
 
@@ -74,12 +74,12 @@ function kind(id) {
 function own() {
   const r = draft, fresh = at === "new", put = (key) => (v) => { r[key] = v; }, tick = (label, on, put_) => h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: on, onchange: (e) => put_(e.target.checked) }), h("span", {}, label));
   const keep = async () => { if (await send({ op: "own", role: r })) { at = ""; tell(`${r.name} is kept. New messages count.`); } };
-  return [h("div", { class: "perm-card" }, row("Name", "", h("input", { value: r.name, "aria-label": "Name", placeholder: "Such as: Proofreader", oninput: (e) => { r.name = e.target.value; } }))),
+  return [h("div", { class: "perm-card" }, row("Name", "What you call it: \"as NAME: ...\".", h("input", { value: r.name, "aria-label": "Name", placeholder: "Such as: Proofreader", oninput: (e) => { r.name = e.target.value; } }))),
     head("What it is told", ""), h("div", { class: "perm-card pad" }, area(r.prompt, 8, "What it is told", put("prompt"), "For example: You read my texts for mistakes. Change nothing else, and list what you changed.")),
     r.id ? placeRow(r.id, r.name) : "", head("When it counts", "", "As many as you like. Several roles can count for one message; the model then gets all of them."), h("div", { class: "perm-card" },
-      row("Always", "In every message.", toggle(r.always, put("always"), "Always")), row("When you say its name", "\"as NAME\", \"ask NAME\", \"NAME: \u2026\"", toggle(r.named, put("named"), "When you say its name")),
-      row("When you write one of these words", "With a comma between them.", h("input", { value: r.words || "", "aria-label": "Words", placeholder: "proofread, typos", oninput: (e) => { r.words = e.target.value; } })),
-      row("For a kind of work", "", h("span", { class: "answer-wrap" }, d.kinds.map((k) => tick(kindOf(k)?.name || k, r.kinds.includes(k), (on) => { r.kinds = on ? [...r.kinds, k] : r.kinds.filter((x) => x !== k); }))))),
+      row("Always", "It counts in every message.", toggle(r.always, put("always"), "Always")), row("By name", "\"as NAME\", \"ask NAME\", \"NAME: \u2026\"", toggle(r.named, put("named"), "When you say its name")),
+      row("By words", "It counts when one of these words stands in your message. Put a comma between them.", h("input", { value: r.words || "", "aria-label": "Words", placeholder: "proofread, typos", oninput: (e) => { r.words = e.target.value; } })),
+      row("By work", "It counts whenever this kind of work is done.", h("span", { class: "answer-wrap" }, d.kinds.map((k) => tick(kindOf(k)?.name || k, r.kinds.includes(k), (on) => { r.kinds = on ? [...r.kinds, k] : r.kinds.filter((x) => x !== k); }))))),
     head("What it uses", ""), h("div", { class: "perm-card" }, row("Job flow", "", flowPicker(r.flow, put("flow"), draw)), row("Asks", "Your own model does the work. Here it can be told to ask one of your contacts about it first.", contactPicker(out?.contacts || [], r.contact, put("contact"), "nobody"))),
     h("div", { class: "row" }, button("Keep", keep, "primary"), fresh ? "" : button("Remove", async () => { if (await ask(`Remove the role ${r.name}?`) && await send({ op: "own_drop", id: r.id })) { at = ""; draw(); } }))];
 }

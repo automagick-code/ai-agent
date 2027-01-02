@@ -39,7 +39,7 @@ def post(app, req):
         return {"said": f"Kept as the job flow \"{name}\". Read and change it under Jobs, Job flows."}
     if b.get("sum"):
         if _say(app) == "off":
-            raise ValueError("Switch it on first: Activity, \"The model sums it up too\".")
+            raise ValueError("Switch it on first: Activity, \"Model summary\".")
         st = app.server.status()
         if st.get("state") != "ready":
             raise ValueError("Load a model first.")

@@ -24,7 +24,7 @@ def opt(app, id_: str):
 
 
 def on(app) -> bool:
-    """Is there a model to be tested, whatever the switch "Test models while I am away" says?"""
+    """Is there a model to be tested, whatever the switch "Idle tests" says?"""
     return bool(race.now(app.base)) or opt(app, "race.how") == "self" or model_renew.wants(app) or any(r["state"] == "found" and r.get("go") and r.get("quant") for r in race.rows(app.base))      # "Try it" counts also while the race itself only suggests
 
 

@@ -23,7 +23,7 @@ class Base(unittest.TestCase):
             p.mkdir(parents=True)
         self.agent = {"file.outside.delete": "yes", "file.outside.change": "yes"}
         self.app = SimpleNamespace(base=self.base, settings=SimpleNamespace(load=lambda: {"folders": [str(self.work)], "agent": self.agent}))
-        self.now = time.time() - 3600
+        self.now = time.mktime((*time.localtime()[:3], 12, 0, 0, 0, 0, -1))      # noon: near midnight the replies would fall on two days - 3600
         clock = mock.patch.object(activity, "time", SimpleNamespace(time=lambda: self.now))
         clock.start()
         self.addCleanup(clock.stop)

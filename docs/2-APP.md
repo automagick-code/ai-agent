@@ -401,3 +401,7 @@ Until now a run was a fold with its own little page, what he wrote became an ans
 
 ## Phone times are fixed (0.69.1, his word 01-01 13:25)
 `phone.wait` (30 minutes for his yes) and `phone.late` (60 minutes, then a message is old) are no settings any more: `options_fixed.GONE`.
+
+## Short names, and an i at each setting (0.73.0, his word 01-01 23:42 and 23:43)
+One or two words that sound like a setting, no description. What it does stands behind the i: `opts.row` puts it there at each row that can be set; only a row without a switch or box may show a short line, as it says how things stand. `tests/test_short_names.py` refuses longer names and settings without an explanation. Old names: `options_fixed.WAS` (the search finds them) and `RENAMED` by page (his own order of a page knows rows by name; `options_fixed.layout` takes it along at the start). Who renames a row adds it to both. `ui_names.py` (kit) lists each page.
+Inside sentences for the log the long words stay (`activity_rules.SAY`), only its page has short ones (`NAME`).

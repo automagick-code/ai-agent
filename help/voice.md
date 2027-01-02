@@ -35,19 +35,19 @@ Say it alone, with a short pause before and after. In the middle of a sentence t
 "Voice commands help" shows all of them.
 
 ## How the text gets into a program
-It is typed: Symphony sends each line as letters, all in one go, and your clipboard is not touched. Some windows take no letters, such as another PC through Moonlight. For those go to Computer use, Programs and set **Dictated words** to Pasted. A program or a website can have its own answer: click its name.
+It is typed: Symphony sends each line as letters, all in one go, and your clipboard is not touched. Some windows take no letters, such as another PC through Moonlight. For those go to Computer use, Programs and set **Dictation method** to Pasted. A program or a website can have its own answer: click its name.
 
 ## Models
-- **Listening:** the models that turn your voice into text. Does it hear you wrong: take a larger one. Too slow: a smaller one. "Second pass" lets a bigger one listen to the whole sentence once more after a pause. "Own model file" takes a file of your own.
+- **Listening:** the models that turn your voice into text. Does it hear you wrong: take a larger one. Too slow: a smaller one. "Second pass" lets a bigger one listen to the whole sentence once more after a pause. "Custom model" takes a file of your own.
 - **Voices for reading aloud:** get more voices, and listen to them.
 
 ## Clean-up
 Light takes out "um", words said twice and broken-off starts. By the model makes the text readable before it is sent, and the program checks that no number, name or "not" was lost. "As I said it" brings your own words back.
 
 ## Other voices
-It stays with the voice that started, so the television and other people are left out. You can also teach it your voice and choose "Only my voice". "How strict" helps when it leaves you out, or lets others in.
+It stays with the voice that started, so the television and other people are left out. You can also teach it your voice and choose "Only my voice". "Strictness" helps when it leaves you out, or lets others in.
 
 ## When something is odd
 - **No blank beside the new words:** that program does not tell what stands beside the cursor. Say "press space".
-- **It writes a name wrong:** say "learn the word ...", or write it into "Names it should know".
+- **It writes a name wrong:** say "learn the word ...", or write it into "Custom words".
 - **Words it was not sure of** have a thin line below them. Click one for other choices.

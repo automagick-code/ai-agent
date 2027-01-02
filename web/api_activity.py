@@ -23,7 +23,7 @@ def view(app, req):
         return activity_short.chat(app.base, str(q["short"])[:40])
     if q.get("red"):
         now = activity_rules.chosen(app.base)
-        return {"red": [{"code": c, "say": say, "how": now[c], "usual": activity_rules.usual(c)} for c, say in activity_rules.SAY.items()]}
+        return {"red": [{"code": c, "name": activity_rules.NAME[c], "say": say, "how": now[c], "usual": activity_rules.usual(c)} for c, say in activity_rules.SAY.items()]}
     if q.get("left"):
         return {"left": activity_view.leftovers(app.base)}
     return {**activity_view.jobs(app.base, q.get("day", ""), _n(q.get("days"), 1), _n(q.get("level"), 0), q.get("tag", ""), q.get("find", ""), q.get("chat", "")), "fresh": activity_view.fresh(app.base)}

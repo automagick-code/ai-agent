@@ -31,8 +31,8 @@ class Help(unittest.TestCase):
         rows = help_pages.settings({"agent": {"keep.mine": 30, "web.tavily": "tvly-secret", "browser.tabs": "keep"}})
         of = {r["label"]: r for r in rows}
         self.assertGreater(len(rows), 130)
-        self.assertEqual((of["Files it made count as its own for"]["now"], of["Files it made count as its own for"]["changed"]), ("30 days", True))
-        self.assertEqual((of["Close tabs when done"]["usual"], of["Close tabs when done"]["now"]), ("On", "Off"))
+        self.assertEqual((of["Own files"]["now"], of["Own files"]["changed"]), ("30 days", True))
+        self.assertEqual((of["Auto close"]["usual"], of["Auto close"]["now"]), ("On", "Off"))
         self.assertNotIn("tvly-secret", str(rows))
         self.assertTrue(all(r["now"] == r["usual"] for r in help_pages.settings({}) if not r["changed"]))
 

@@ -81,7 +81,7 @@ export async function onShow(_state, sub) {
 }
 
 // ---------- Tools ----------
-const row_ = (name, help, control) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, name, h("div", { class: "muted small" }, help)), h("span", { class: "answer-wrap" }, control));
+const row_ = (name, help, control) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, name, info(help)), h("span", { class: "answer-wrap" }, control));
 const settingControl = (id) => control(st.data.groups.flatMap((g) => g.items).find((x) => x.id === id));
 function toolsTab() {
   const used = needFlows(draw)?.uses || {};
@@ -94,16 +94,16 @@ function toolsTab() {
   const drop = async (body) => { try { const { said } = await api("/api/tools/card", body); await load(); tell(said); } catch (e) { tell(e.message, true); } };
   const clear = (label, text, body) => h("button", { type: "button", class: "link", onclick: async () => await ask(text) && drop(body) }, label);
   const own = st.data.tools.filter((t) => t.kind !== "built in");
-  const add = fold("add", { class: "perm-card" }, "Add a tool", row("The agent makes one", "Say what it is to do; the agent writes it and tries it.", h("button", { type: "button", class: "btn small", onclick: () => chat.fill("Make a tool that ") }, "Describe it")),
-    row("A script or command I have", "The agent looks at it and makes a tool out of it.", h("button", { type: "button", class: "btn small", onclick: () => chat.fill("Make a tool out of this script or command: ") }, "Name it")),
-    row("From an MCP server", "A pack of tools made by other people.", h("button", { type: "button", class: "btn small", onclick: () => openIt(MCP) }, "Set it up")));
+  const add = fold("add", { class: "perm-card" }, "Add a tool", row("New tool", "Say what it is to do; the agent writes it and tries it.", h("button", { type: "button", class: "btn small", onclick: () => chat.fill("Make a tool that ") }, "Describe it")),
+    row("Own script", "The agent looks at it and makes a tool out of it.", h("button", { type: "button", class: "btn small", onclick: () => chat.fill("Make a tool out of this script or command: ") }, "Name it")),
+    row("MCP server", "A pack of tools made by other people.", h("button", { type: "button", class: "btn small", onclick: () => openIt(MCP) }, "Set it up")));
   const doors = st.data.tools.filter((t) => DOORS.includes(t.name));
   return [add, head("Built in", ""), h("div", { class: "perm-card" }, st.data.tools.filter((t) => t.kind === "built in" && !DOORS.includes(t.name)).map(one)),
     head("Made by others", ""), h("div", { class: "perm-card" }, row_(h("button", { type: "button", class: "link tool-name", onclick: () => openIt(MCP) }, "MCP servers"), "Packs of tools made by other people.", settingControl("mcp.on"))),
     head(`Made by the agent (${own.length})`, own.length ? clear("Remove all", `Remove all ${own.length} tools the agent made?`, { op: "remove_made" }) : "", "It makes one when you ask for a tool in the chat, else it has to ask you there first. When named = off, except in a chat where you write its name, and in the chat it was made for."), h("div", { class: "perm-card" }, twinRows(st.data.twins, st.data.joined, drop), own.length ? own.map(one) : h("div", { class: "muted small pad-y" }, "None yet.")),
     head("Extra help", ""), h("div", { class: "perm-card" },
       row("Coding help", "Instructions for code work, plus the tool called code (below). Auto: the tool is there, the instructions only come along when the work is code. Off: both are off.", pills([["auto", "Auto"], ["on", "Always"], ["off", "Off"]], st.old.coding_help, (v) => saveOld({ coding_help: v }))),
-      row("Run the tests after changes", "Only where a project already has Python tests: runs them before and after the model changes code, and what it broke it has to fix. It makes no tests itself.", pills([[true, "On"], [false, "Off"]], st.old.check_edits, (v) => saveOld({ check_edits: v })))),
+      row("Auto tests", "Only where a project already has Python tests: runs them before and after the model changes code, and what it broke it has to fix. It makes no tests itself.", pills([[true, "On"], [false, "Off"]], st.old.check_edits, (v) => saveOld({ check_edits: v })))),
     fold("learned", { class: "perm-card" }, `What it learned (${st.data.learned.length})`, h("p", { class: "muted small" }, "How a file or program is started so that it works, and the forms that failed. The app puts the right form in by itself. After 30 days, or when the file or program has changed, a form that failed gets a new try."), st.data.learned.length ? clear("Forget all", "Forget everything it learned from wrong commands?", { op: "forget_learned" }) : "", testRows(st.data.tests, drop), st.data.tests.length && !st.data.learned.length ? "" : learnedRows(st.data.learned, draw, again, tell), st.data.programs.length ? programList(st.data.programs, again, fold) : ""),
     fold("doors", { quiet: "muted small" }, [`The app's own functions (${doors.length})`, info("Your model uses these to reach parts of the app when you ask for them: a note, a timer, the roadmap, help. They are set up where the thing itself stands. Off = it can not do that any more.")], h("div", { class: "perm-card" }, doors.map(one))),
     head("Add to a card yourself", ""), h("div", { class: "perm-card" }, addForm(st.data.tools, async (body) => {

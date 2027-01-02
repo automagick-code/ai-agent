@@ -1,5 +1,8 @@
 // Reads answers aloud on this PC: with the app's own voices (core/say.py, "own:kokoro:1") or those of Windows. Voices that send the text away (marked as not local) are not offered.
 import { api, h } from "./api.js";
+import { info } from "./opts.js";
+import { info } from "./opts.js";
+import { info } from "./opts.js";
 
 const KEY = "voiceOut", USUAL = { on: false, voice: "", rate: 1, pitch: 1, volume: 1 };
 let set = USUAL, queue = [], now = null, told = () => {}, just = [];
@@ -90,8 +93,8 @@ export function panel() {
   fill();
   speechSynthesis.addEventListener?.("voiceschanged", fill);
   api("/api/say").then((s) => { own = s.voices; fill(); }).catch(() => {});
-  const slide = (key, label, min, max) => { const shown = h("b", {}, String(set[key])); return h("label", { class: "perm-row" }, h("b", { class: "perm-text" }, label), h("span", { class: "answer-wrap" }, h("input", { type: "range", min, max, step: .05, value: set[key], oninput: (e) => { change({ [key]: Number(e.target.value) }); shown.textContent = String(set[key]); } }), h("span", { class: "num" }, shown))); };
-  return h("div", {}, h("label", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Read every answer aloud"), h("div", { class: "muted small" }, "While you talk without the mouse it always does.")), h("input", { type: "checkbox", checked: set.on, onchange: (e) => change({ on: e.target.checked }) })),
-    h("label", { class: "perm-row" }, h("b", { class: "perm-text" }, "Voice"), pick), slide("rate", "Speed", .5, 2.5), slide("pitch", "Pitch (Windows voices)", .3, 2), slide("volume", "Volume", 0, 1),
+  const slide = (key, label, min, max, help) => { const shown = h("b", {}, String(set[key])); return h("label", { class: "perm-row" }, h("span", { class: "perm-text" }, h("b", {}, label), info(help)), h("span", { class: "answer-wrap" }, h("input", { type: "range", min, max, step: .05, value: set[key], oninput: (e) => { change({ [key]: Number(e.target.value) }); shown.textContent = String(set[key]); } }), h("span", { class: "num" }, shown))); };
+  return h("div", {}, h("label", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Read aloud"), info("Every answer is read aloud. While you talk without the mouse it always is.")), h("input", { type: "checkbox", checked: set.on, onchange: (e) => change({ on: e.target.checked }) })),
+    h("label", { class: "perm-row" }, h("span", { class: "perm-text" }, h("b", {}, "Voice"), info("The voice that reads to you. More of them: Models, above.")), pick), slide("rate", "Speed", .5, 2.5, "How fast it reads. 1 is the usual speed."), slide("pitch", "Pitch", .3, 2, "Higher or lower. Only the voices of Windows can do that."), slide("volume", "Volume", 0, 1, "How loud it reads, beside the volume of Windows."),
     h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: () => read("Hello. This is how I sound. You can change the speed, the pitch and the volume.") }, "Try it"), h("button", { type: "button", class: "btn small", onclick: stop }, "Stop")));
 }

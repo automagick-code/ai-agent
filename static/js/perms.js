@@ -52,13 +52,13 @@ export function rulesTab() {
   const now = st.old.permissions, group = (id, title, help) => row(title, help, toggle(now[id] === "allow", (on) => saveOld({ permissions: { [id]: on ? "allow" : "ask" } }), title));
   return [head("Asking you", "", "On: it just does it. Off: it has to ask you. It is told first that you would rather not have it done, so it only asks when it matters. Then you choose: Once, In this project, Always, No, or Later. \"Always\" counts for exactly what it asked about, never for the whole row."), smartBox(), keptBox(),
     head("Left open", "", "No answer in time, or \"Later\": the job goes on without that step, and the question waits here and under \"Waiting for you\". Say yes there, also hours later, and it is done and the chat goes on. In a timed job nobody is there, so its questions come here at once."), queue(),
-    head("What it may do", "", "Click a name for its parts and lines of your own."), h("div", { class: "perm-card" }, group("input", "Mouse and keyboard", "In programs with a window. Each program can have its own switch: Computer use, Programs."), group("web", "Search and read the web", "Websites it works on in your browser have their own switches: Computer use, Browser."), st.data.acts.map((a) => a.id === "do.send" ? sendRow(a, redraw, tell) : actRow(a, redraw, tell))),
+    head("What it may do", "", "Click a name for its parts and lines of your own."), h("div", { class: "perm-card" }, group("input", "Computer control", "Mouse and keyboard in programs with a window. Each program can have its own switch: Computer use, Programs."), group("web", "Web access", "Searching and reading the web. Websites it works on in your browser have their own switches: Computer use, Browser."), st.data.acts.map((a) => a.id === "do.send" ? sendRow(a, redraw, tell) : actRow(a, redraw, tell))),
     head("Files, by where they are", "", "The strictest row that fits counts."), h("div", { class: "perm-card" }, table),
     head("Undo", ""), h("div", { class: "perm-card" }, undoRow(...UNDO.change), undoRow(...UNDO.delete)),
-    head("Your opened folders", ""), folders(), ...(document.body.dataset.copy === "workshop" ? [head("Test run", ""), h("div", { class: "perm-card" }, rows("keep.trial"))] : [])];
+    head("Open folders", ""), folders(), ...(document.body.dataset.copy === "workshop" ? [head("Test run", ""), h("div", { class: "perm-card" }, rows("keep.trial"))] : [])];
 }
 /** What belongs to a row of the table of files, opened by a click on its name. */
-const INSIDE = { "Files it made itself": () => rows("keep.mine"), "Important files": () => [...st.data.groups.find((g) => g.id === "important").items.map(settingRow), importantList()] };
+const INSIDE = { "Its files": () => rows("keep.mine"), "Important files": () => [...st.data.groups.find((g) => g.id === "important").items.map(settingRow), importantList()] };
 /** How long a question waits, and those nobody has answered. */
 function queue() {
   const held = st.data.held, n = held.items.filter((x) => x.state === "open").length;

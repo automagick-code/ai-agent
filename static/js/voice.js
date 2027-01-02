@@ -105,7 +105,7 @@ export function voicePage(say) {
 function mics() {
   const pick = h("select", { "aria-label": "Microphone", onchange: (e) => keep.set(MIC, e.target.value) }, h("option", { value: "" }, "The one Windows uses"));
   navigator.mediaDevices?.enumerateDevices().then((all) => all.filter((d) => d.kind === "audioinput" && d.label && !["default", "communications"].includes(d.deviceId)).forEach((d) => pick.append(h("option", { value: d.deviceId, selected: d.deviceId === keep.get(MIC, "") }, d.label)))).catch(() => {});
-  return row("Which one", "", pick);
+  return row("Device", "The microphone that is listened to. It is remembered for this window.", pick);
 }
 
 /** The first time: what would be downloaded, and from where. Nothing starts before his click. */

@@ -51,8 +51,10 @@ export function pills(options, value, pick, label = "") {
   } }, text)));
 }
 
-export const row = (title, help, control) => h("div", { class: "perm-row" },
-  h("div", { class: "perm-text" }, h("b", {}, title), typeof help === "string" && help.length > SHORT ? info(help) : "", help && !(typeof help === "string" && help.length > SHORT) ? h("div", { class: "muted small" }, help) : ""), control);
+/** A name and, behind its i, what it does (his word 01-01 23:43: every setting has one). Only at a row without anything to set does a short line stay in sight: it says how things stand. An element as help always stays in sight. */
+const sets = (control) => [control].flat().some((c) => c?.matches?.("input, select, textarea, .steps") || c?.querySelector?.("input, select, textarea, .steps"));
+export const row = (title, help, control) => { const hide = typeof help === "string" && help && (help.length > SHORT || sets(control)); return h("div", { class: "perm-row" },
+  h("div", { class: "perm-text" }, h("b", {}, title), hide ? info(help) : "", help && !hide ? h("div", { class: "muted small" }, help) : ""), control); };
 
 /** Every permission is a switch (his word 01-01 13:25): on = it does it, off = it has to ask him (core/asking.py). What was an answer of several before counts as off, but yes and "think twice". */
 export const isOn = (v) => ["yes", "think", "allow", "read", "limit", "login", "use"].includes(v);

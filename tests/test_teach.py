@@ -208,7 +208,7 @@ class Whole(unittest.TestCase):
         self.assertIn("I always take the newest", draft["text"])
         self.post(name="weekly report", keep=draft["text"])
         self.assertIsNone(teach.get(self.base))
-        self.assertIn("How it works in programs", flows.listing(self.base)[0]["text"])
+        self.assertIn("Input method", flows.listing(self.base)[0]["text"])
 
     def test_the_model_asks_and_writes(self):
         self.lesson()

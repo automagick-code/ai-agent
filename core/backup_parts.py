@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import home
 
-PARTS = {"settings": "Settings", "chats": "Chats", "undo": "Undo copies and the app's trash", "projects": "Projects"}
+PARTS = {"settings": "Settings", "chats": "Chats", "undo": "Undo copies", "projects": "Projects"}
 REST = "_restore"                                     # where a restore lies ready until the next start
 CHATS = (*home.NAMES, "chats_old", "chat_also.json", "chat_folders.json", "guard.json", "outside_sent.json", "project_tools.json", "project_uses.json", "roadmap.json", "saved_projects.json", "waits.json", "days.json", "activity.db")
 UNDO = ("undo", "trash")

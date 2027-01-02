@@ -10,7 +10,7 @@ Which of your models is good at what. Every model gets the same short questions.
 ## Now, and next
 "Now" shows what is being tested. **Run now** begins with the model that is loaded. **Stop** keeps what is answered.
 
-"Next, by itself" shows which model gets which tests. They run while nobody uses the PC, when "Test models while I am away" is on. At the bottom of the page you set when that may be.
+"Next, by itself" shows which model gets which tests. They run while nobody uses the PC, when "Idle tests" is on. At the bottom of the page you set when that may be.
 
 ## Kinds of work
 Click a kind, such as Planning or Coding: you see each model's result and all questions. Click a question: what was asked, the right answer, and what each model said.
@@ -28,5 +28,5 @@ Two kinds have pictures: "Websites, by sight" and "Programs, by sight". Only mod
 **New kind of work** makes a group of your own, such as "My garden". Your own can be changed and deleted. If you change a question, the old answers to it no longer count.
 
 ## When something is odd
-- **Nothing runs:** is a model loaded, or is "Test models while I am away" on?
+- **Nothing runs:** is a model loaded, or is "Idle tests" on?
 - **Two models are close:** the page says "no real difference" then, and gives both more rounds.

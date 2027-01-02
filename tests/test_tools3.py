@@ -94,11 +94,11 @@ class Rules(Base):
 
     def test_what_is_off_is_asked(self):
         ask = lambda name, **args: self.desk.gate(name, args)["summary"]      # noqa: E731
-        self.assertIn("Install or uninstall programs", ask("run_command", command="winget install x"))
-        self.assertIn("Windows' own files", ask("run_command", command=r"del C:\Windows\a.ini"))
+        self.assertIn("Install programs", ask("run_command", command="winget install x"))
+        self.assertIn("Windows files", ask("run_command", command=r"del C:\Windows\a.ini"))
         self.put(".env", "KEY=1")
-        self.assertIn("Keys and passwords", ask("read_file", path=".env"))
-        self.assertIn("Keys and passwords", ask("run_command", command="type .env"))
+        self.assertIn("Secret files", ask("read_file", path=".env"))
+        self.assertIn("Secret files", ask("run_command", command="type .env"))
 
     def test_think_twice_then_it_runs(self):
         self.put("data.db", "x" * 50)

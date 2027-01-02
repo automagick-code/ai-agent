@@ -30,12 +30,12 @@ class Way(way.Way):
              "Fill in the boxes below and switch E-mail on. Then press \"Make the code\" and send the code from your own address, as the subject of a mail to the agent's mailbox.")
     open = "Mails go through your provider and the agent's, and both can read them. Send nothing there that they must not see."
     pairing = "Send a mail from your own address to the agent's mailbox, with this code as the subject:"
-    fields = ({"id": "mine", "label": "Your own address", "help": "Only mails from here are looked at. But an address can be forged, so that alone is never enough: your provider has to confirm the sender (DMARC or DKIM), and the mail needs your secret word or has to be an answer to a mail of the agent.", "hint": "you@example.com"},
-              {"id": "address", "label": "The agent's mailbox", "help": "", "hint": "my.agent@example.com"},
-              {"id": "password", "label": "App password of that mailbox", "help": "Not the usual password. An app password can be taken back at the provider at any time.", "secret": True, "hint": ""},
+    fields = ({"id": "mine", "label": "Your address", "help": "Only mails from here are looked at. But an address can be forged, so that alone is never enough: your provider has to confirm the sender (DMARC or DKIM), and the mail needs your secret word or has to be an answer to a mail of the agent.", "hint": "you@example.com"},
+              {"id": "address", "label": "Agent mailbox", "help": "A mailbox of its own for the agent. You write to it, and it answers from there.", "hint": "my.agent@example.com"},
+              {"id": "password", "label": "App password", "help": "Not the usual password. An app password can be taken back at the provider at any time.", "secret": True, "hint": ""},
               {"id": "word", "label": "Secret word", "help": "At least 8 letters or numbers, no blanks. Write it anywhere in the subject or the text of a new mail; the app takes it out before the model sees the mail. Whoever can read your mails can read it too, so change it now and then.", "secret": True, "hint": ""},
-              {"id": "imap", "label": "Server for reading (IMAP)", "help": "Name and port. Empty = the usual one of the big providers.", "free": True, "hint": "imap.example.com:993"},
-              {"id": "smtp", "label": "Server for sending (SMTP)", "help": "Name and port. Empty = the usual one of the big providers.", "free": True, "hint": "smtp.example.com:465"})
+              {"id": "imap", "label": "Incoming server", "help": "IMAP, for reading. Name and port. Empty = the usual one of the big providers.", "free": True, "hint": "imap.example.com:993"},
+              {"id": "smtp", "label": "Outgoing server", "help": "SMTP, for sending. Name and port. Empty = the usual one of the big providers.", "free": True, "hint": "smtp.example.com:465"})
     LONGEST = 200_000
 
     def missing(self) -> str:

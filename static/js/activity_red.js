@@ -1,6 +1,6 @@
 // Page Activity, "What is red": one line for each reason, and when it is red (core/activity_rules.py, chosen).
 import { api, h } from "./api.js";
-import { head } from "./opts.js";
+import { head, info } from "./opts.js";
 
 const CHOICES = [["always", "Always"], ["unasked", "Only when I did not ask for it"], ["never", "Never"]];
 let rows = null, box = null;
@@ -14,6 +14,6 @@ export function redList(tell) {
 
 function draw(tell, load) {
   const pick = async (code, how) => { try { await api("/api/activity", { red: { code, how } }); await load(); } catch (e) { tell(e.message, true); } };
-  box.replaceChildren(...rows.map((r) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, r.say), h("span", { class: "answer-wrap" }, r.how !== r.usual ? h("button", { type: "button", class: "link undo-dot", title: "Back to the default", "aria-label": "Back to the default", onclick: () => pick(r.code, "") }, "\u21ba") : "",
+  box.replaceChildren(...rows.map((r) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, r.name), info(`${r.say}. Here you choose when this stands in red.`)), h("span", { class: "answer-wrap" }, r.how !== r.usual ? h("button", { type: "button", class: "link undo-dot", title: "Back to the default", "aria-label": "Back to the default", onclick: () => pick(r.code, "") }, "\u21ba") : "",
     h("select", { "aria-label": `Red: ${r.say}`, onchange: (e) => pick(r.code, e.target.value) }, CHOICES.map(([v, t]) => h("option", { value: v, selected: v === r.how }, t)))))));
 }

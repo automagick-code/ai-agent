@@ -20,8 +20,8 @@ async function problem(tell) {
 
 export function checkCard() {
   const rows = h("div"), said = h("span", { class: "muted small", role: "status" }), go = h("button", { type: "button", class: "btn small" }, "Check now"), copy = h("button", { type: "button", class: "btn small hidden" }, "Copy the report");
-  const box = h("div", {}, h("h1", {}, "Check Symphony"), h("div", { class: "perm-card" }, row("Does everything work here?", "Goes through every part: windows, listening, reading aloud, passwords, programs, all pages. Nothing is opened, clicked, played or sent. The report holds no titles or texts of yours, so you can give it to a helper.", h("span", { class: "answer-wrap" }, said, copy, go)), rows,
-    row("Something is wrong", "Makes a text for a report on GitHub: versions, your card, this check and the last faults of the program. No chats, file names or websites. You read it first; nothing is sent.", h("button", { type: "button", class: "btn small", onclick: () => problem((t) => { said.textContent = t; }) }, "Report a problem"))));
+  const box = h("div", {}, h("h1", {}, "Check Symphony"), h("div", { class: "perm-card" }, row("Self check", "Goes through every part: windows, listening, reading aloud, passwords, programs, all pages. Nothing is opened, clicked, played or sent. The report holds no titles or texts of yours, so you can give it to a helper.", h("span", { class: "answer-wrap" }, said, copy, go)), rows,
+    row("Fault report", "Makes a text for a report on GitHub: versions, your card, this check and the last faults of the program. No chats, file names or websites. You read it first; nothing is sent.", h("button", { type: "button", class: "btn small", onclick: () => problem((t) => { said.textContent = t; }) }, "Report a problem"))));
   const draw = (d) => {
     const bad = d.rows.filter((r) => r.how === "WRONG").length;
     said.textContent = d.running ? `Looking: ${d.what}` : d.rows.length ? `${d.at}: ${bad ? `${bad} not right` : "all right"}` : "";

@@ -21,9 +21,9 @@ Symphony notices by itself when the extension is there. The browser warns that i
 - A check whether you are human is yours to press. Symphony does not get around it.
 
 ## Its tabs
-**Close tabs when done** is on at first. It closes the model's own tabs, those a website opened by itself, and those left over from before your browser was started again. Click its name for two more:
+**Auto close** is on at first. It closes the model's own tabs, those a website opened by itself, and those left over from before your browser was started again. Click its name for two more:
 - **Max tabs:** at most 4 at once.
-- **Close unused tabs:** a tab nobody used for 30 minutes goes. This also counts while the model waits for your answer.
+- **Idle tabs:** a tab nobody used for 30 minutes goes. This also counts while the model waits for your answer.
 
 ## What it may do on a website
 First counts what you set for that website, then its kind, then "All websites".
@@ -38,21 +38,21 @@ First counts what you set for that website, then its kind, then "All websites".
 When the model presses a link and a file comes, it has to say why it needs it. Then it gets the file, and a card in the chat tells you what it is, how big, where it is from and why. Are you elsewhere, a Windows message says the same. With **Download files** switched off it asks you before it gets one.
 
 - It goes into the folder "Downloads" of the project. Symphony looks at it: who signed it, and what Windows Defender says.
-- The model may read a list or a text from there. To run a program from there it asks you, and the question shows the whole story of the file. That switch is under Permissions, "Run downloaded files".
+- The model may read a list or a text from there. To run a program from there it asks you, and the question shows the whole story of the file. That switch is under Permissions, "Run downloads".
 - **Downloads** on this page lists every file: from where, when, why, and what was done with it. What commands fetch is listed too.
 - Your own downloads are left alone.
 
 ## What stays in your browser
 - **Cookie banners:** Necessary rejects what is optional. All accepts everything.
-- **Clear site data:** what a website stored while the model was there goes again, 30 seconds after it left. New takes only what came in that visit, so your own logins stay. All takes everything of that website. It is off at first. Cookies of websites you visit yourself are up to your browser.
+- **Clear data:** what a website stored while the model was there goes again, 30 seconds after it left. New takes only what came in that visit, so your own logins stay. All takes everything of that website. It is off at first. Cookies of websites you visit yourself are up to your browser.
 
-## Remember what works
+## Site memory
 When a job went well on a website, a line under the answer asks whether to keep the way. The model then goes by it the next time. It stands at the website as "How it is done here", where you can change or remove it.
 
 ## When something is odd
 - **Downloads are not held:** the extension needs one more right since version 2.8. Press the round arrow at the extension in your browser once, and allow it.
 - **It says the browser is not connected:** is your browser open, and is the extension switched on there?
 - **A tab stayed open:** it goes within half an hour. A tab you are looking at always stays.
-- **Which browser it reads in:** yours first, in a tab of its own that stays behind, with your logins. Is your browser closed, the app opens it, minimized, with your tabs as always ("Open when closed" switches that off). When you close it again, it stays closed for at least 15 minutes. Does the page not come, the app's own quick reader takes over by itself. What worked is remembered for each website. To change it for one website: click its name, "What works here".
+- **Which browser it reads in:** yours first, in a tab of its own that stays behind, with your logins. Is your browser closed, the app opens it, minimized, with your tabs as always ("Auto open" switches that off). When you close it again, it stays closed for at least 15 minutes. Does the page not come, the app's own quick reader takes over by itself. What worked is remembered for each website. To change it for one website: click its name, "What works here".
 - **A page that asks whether a human is there:** the model leaves it and tells you. You can press it yourself in that tab.
 - **It can not read a page:** open Jobs, Activity. The line of that website says why.

@@ -54,8 +54,8 @@ class Way(way.Way):
              "Choose both flows below, think of a secret word, and switch the connection on. Then press \"Make the code\" and send the code from where you will write later.")
     open = "Whoever runs that service can read along. The model reads the sender off the screen, and a sender can be forged: that is what the secret word is for. Questions with yes and no do not go out this way, they wait at the PC."
     pairing = "Send a message from where you will write later, with this code in it:"
-    fields = ({"id": "read", "label": "Flow that reads new messages", "help": "", "hint": "", "kind": "flow"},
-              {"id": "write", "label": "Flow that sends an answer", "help": "", "hint": "", "kind": "flow"},
+    fields = ({"id": "read", "label": "Read flow", "help": "The job flow that fetches new messages.", "hint": "", "kind": "flow"},
+              {"id": "write", "label": "Answer flow", "help": "The job flow that sends an answer.", "hint": "", "kind": "flow"},
               {"id": "word", "label": "Secret word", "help": "Every order must have it somewhere in its text; the app takes it out before the order counts. Empty = the name of the sender is enough, and that can be forged.", "secret": True, "free": True, "hint": ""})
     LONGEST = 20_000
     work = None                                       # (chat, message) -> text; Later when no model is free. Put here by desk.py

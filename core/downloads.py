@@ -1,6 +1,6 @@
 """WHAT WAS DOWNLOADED, AND WHAT IS KNOWN ABOUT IT (his words 01-01 14:21 and 14:50: "record as much information as it can: why it got it, where it came from, what it was trying to do with it. Not just: can I run this?").
 Files the model gets lie in the folder Downloads of the project. They never count as made by the model. Data (tables, texts, pictures, pdf) may be read; everything that can run, or that has something inside (programs, scripts, installers, archives), only with his yes:
-row "Run downloaded files" under Permissions (do.opened), off as it comes. His yes for good counts for the very bytes: another file under the same name is asked about anew.
+row "Run downloads" under Permissions (do.opened), off as it comes. His yes for good counts for the very bytes: another file under the same name is asked about anew.
 Two ways in: the browser (extension/downloads.js, op download) and commands (curl, wget ...; what such a command leaves behind is written down here too). config/downloads.json"""
 from __future__ import annotations
 

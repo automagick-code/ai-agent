@@ -26,8 +26,8 @@ export async function onShow() {
     const set = async (on) => { try { begin = await api("/api/autostart", { on }); } catch (e) { begin = { ...begin, said: e.message }; } draw(); };
     const mine = st.data.groups.filter((g) => ["app", "notice"].includes(g.id)).flatMap((g) => g.items);
     $("generalBox").replaceChildren(h("h1", {}, "Running and notifications"), h("div", { class: "perm-card" },
-      row("Start with Windows", begin?.said || "Without a window, so timed jobs go on after a restart.", begin?.can ? toggle(begin.on, set, "Start with Windows") : h("span", { class: "muted small" }, "Only on Windows")),
-      menu?.can ? row("In the Start menu", menu.said || (menu.on ? `Search "${menu.name}" there; right click, "Pin to Start" or "Pin to taskbar".` : ""), toggle(menu.on, async (on) => { try { menu = await api("/api/startmenu", { on }); } catch (e) { menu = { ...menu, said: e.message }; } draw(); }, "In the Start menu")) : "", rows(mine)),
+      row("Auto start", begin?.said || "Without a window, so timed jobs go on after a restart.", begin?.can ? toggle(begin.on, set, "Auto start") : h("span", { class: "muted small" }, "Only on Windows")),
+      menu?.can ? row("Start menu", menu.said || (menu.on ? `Search "${menu.name}" there; right click, "Pin to Start" or "Pin to taskbar".` : ""), toggle(menu.on, async (on) => { try { menu = await api("/api/startmenu", { on }); } catch (e) { menu = { ...menu, said: e.message }; } draw(); }, "Start menu")) : "", rows(mine)),
       h("h1", {}, "Storage"), h("div", { class: "perm-card" }, storageRow, KEPT.map((id) => settingRow(st.data.groups.find((g) => g.id === "keep").items.find((s) => s.id === id)))), note, ...trash, backup, checkBox);
     drawBackup(backup);
   };

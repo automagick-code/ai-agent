@@ -43,7 +43,7 @@ export function toolPage(t, { draw, tell, again, back, open, remove }) {
   if (kept.name !== t.name) { kept = { name: t.name, el: toolCards(t, again, openCard) }; }
   const to = ELSEWHERE[t.name], button = (label, onclick) => h("button", { type: "button", class: "btn small", onclick }, label);
   return [h("div", { class: "row tool-back" }, button("\u2190 All tools", back)), head(titleOf(t.name), remove ? button("Remove this tool", remove) : "", textsOf(t).join(" ")),
-    h("div", { class: "perm-card" }, row("Use it", "", toolSwitch(t)), to ? row("Its settings", "", button(to[2] ? `Open ${to[2]}` : `Open ${to[0]}, ${to[1]}`, () => (to[2] ? open(to[2]) : show(to[0], to[1])))) : "",
-      t.kind === "built in" ? row("What the model is told", t.about, "") : ""),
+    h("div", { class: "perm-card" }, row("Status", "On: the model may use this tool. Ask: it asks you each time. Off: the model does not know the tool.", toolSwitch(t)), to ? row("Settings", "", button(to[2] ? `Open ${to[2]}` : `Open ${to[0]}, ${to[1]}`, () => (to[2] ? open(to[2]) : show(to[0], to[1])))) : "",
+      t.kind === "built in" ? row("Description", t.about, "") : ""),
     ...(SETTINGS[t.name] ? SETTINGS[t.name](draw, tell) : []), kept.el];
 }

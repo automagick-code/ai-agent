@@ -29,12 +29,12 @@ Click **Say something with it** to write to the model: "take another program", "
 **No answer in time?** The job goes on without that step. Your yes still counts hours later: it is done then, and the chat goes on.
 
 ## Downloaded files
-Symphony writes down what came from outside: the website, the page, when, what for, and who signed it. **Run downloaded files** is off at first. The question shows all of this, so that you can judge it. "Always" counts for exactly this file; when it changes, you are asked again.
+Symphony writes down what came from outside: the website, the page, when, what for, and who signed it. **Run downloads** is off at first. The question shows all of this, so that you can judge it. "Always" counts for exactly this file; when it changes, you are asked again.
 
 ## How it decides
 **What the command does.** Symphony reads the command and the script it starts, and looks whether something in it deletes, sends, installs and so on. Each of these has a row. Click its name for its parts, and for lines of your own.
 
-**Where the file is.** Files it made itself, your opened folders, important files, the rest of the PC, installed programs, Windows, keys and passwords. The strictest switch counts.
+**Where the file is.** Its files (made by the agent itself), your open folders, important files, the rest of the PC, installed programs, Windows, keys and passwords. The strictest switch counts.
 
 ## Smart permissions
 Off at first. When it is on, a second, short question goes to your model before you are asked: did you clearly order exactly this? "Delete temp.txt" runs without a question, also when the switch is off. A wish, a question or anything unclear is no order.
@@ -43,7 +43,7 @@ Off at first. When it is on, a second, short question goes to your model before 
 - What it decided, with the reason, stands below the switch.
 
 ## Important files
-Databases, the history of a git project, the program files of a project, and what the project's sheet names. One switch turns all of this off: "Protect important files". "Show the important files the app found" lists them. Files under "Locked files and folders" can be read and never changed, whatever else you allow.
+Databases, the history of a git project, the program files of a project, and what the project's sheet names. One switch turns all of this off: "Protect files". "Show the important files the app found" lists them. Files under "Locked files" can be read and never changed, whatever else you allow.
 
 ## Files it made itself
 The model may change and delete these freely. After 7 days such a file counts as one of yours. You can change the number: click the name of the row.
@@ -51,7 +51,7 @@ The model may change and delete these freely. After 7 days such a file counts as
 ## Undo and trash
 - Before a file is changed, a copy is kept. Before and after a command, Symphony looks at the folder, so that also what a command did can be undone.
 - Deleted files go to the app's trash, or to the Recycle Bin, as you choose. Both kinds of copies stay 30 days, or until they take 20 GB.
-- **Not covered:** folders with more than 60,000 files, folders in the list "Folders without undo", model files, and files over 500 MB that a command wrote over. You can change the list of folders.
+- **Not covered:** folders with more than 60,000 files, folders in the list "No undo", model files, and files over 500 MB that a command wrote over. You can change the list of folders.
 
 ## Nobody is there
 A timed job does not wait for you. A step that needs your yes is left out and the job goes on. The step is red under Jobs, Activity, and its question stands under "Waiting for you". Press "Always" there, and the next run may do it.

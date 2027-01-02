@@ -1,5 +1,5 @@
 """A MODEL OF ITS OWN FOR ONE JOB OR ONE FLOW (his word 01-01 13:25). He chooses it at the timed job (timers.json, "model") or at the job flow (model_choice.json, "flow:NAME"). Loaded before the work begins, kept to its end, then the one from before comes back.
-His choice is the switch: it counts also when "Switch models by role" is off. The job comes before the flow, the flow before the role; while it counts, nothing changes by role (switcher.py). Another model for the eyes still may (sight_switch.py).
+His choice is the switch: it counts also when "Auto switch" is off. The job comes before the flow, the flow before the role; while it counts, nothing changes by role (switcher.py). Another model for the eyes still may (sight_switch.py).
 Is the card not free or the file gone, the work goes on with the loaded model and says so."""
 from __future__ import annotations
 

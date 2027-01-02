@@ -20,7 +20,7 @@ export function myVoice() {
     clearTimeout(timer);
     line.textContent = s.error || (s.running ? s.text : "");
     seen ||= box.isConnected;
-    box.replaceChildren(...(s.here ? voice(s, act, () => act()) : [row("The model that tells voices apart", `Small, runs on the processor. ${s.mb} MB from ${s.from}, once.`, s.running ? button("Stop", () => act({ stop: true })) : button("Get it", () => act({ get: true }), "primary"))]), line);
+    box.replaceChildren(...(s.here ? voice(s, act, () => act()) : [row("Voice model", `Small, runs on the processor. ${s.mb} MB from ${s.from}, once.`, s.running ? button("Stop", () => act({ stop: true })) : button("Get it", () => act({ get: true }), "primary"))]), line);
     if (s.running && (box.isConnected || !seen)) timer = setTimeout(() => act(), 1000);
   };
   act();
@@ -36,8 +36,8 @@ function voice(s, act, again) {
       teach(null, again);
     }, ""))),
     kinds.length ? h("details", { class: "pad-y" }, h("summary", {}, "What it has of you"), kinds.map((w) => row(w.title, `${w.n} sample${w.n > 1 ? "s" : ""}, ${day(w.at)}`, button("Remove", () => act({ forget: w.id })))),
-      row("All of it", "Then everything is written down again, whoever speaks.", button("Forget my voice", async () => await ask("Forget my voice? You can teach it again.") && act({ forget: "all" }))),
-      row("The model", "Your samples stay.", button("Remove", async () => await ask("Remove the model? You can get it again.") && act({ drop: true })))) : "",
+      row("Everything", "Then everything is written down again, whoever speaks.", button("Forget my voice", async () => await ask("Forget my voice? You can teach it again.") && act({ forget: "all" }))),
+      row("Voice model", "Your samples stay.", button("Remove", async () => await ask("Remove the model? You can get it again.") && act({ drop: true })))) : "",
     strict(), ...(s.taught ? [tryIt()] : [])];
 }
 

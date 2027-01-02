@@ -52,10 +52,10 @@ function draw() {
   place.querySelector(".perm-text")?.append(h("div", { class: "muted small builds-where" }, st.folder + (st.follows ? " (Symphony's)" : "")));
   if (st.follows) { box.replaceChildren(place, ...rows, tell ? h("p", { class: "small" }, tell) : ""); return; }
   box.replaceChildren(place, ...rows, get("official", "llama.cpp, official"), get("unsloth", "llama.cpp, Unsloth"),
-    line("Another llama-server", "The full path of llama-server.exe, when it lies somewhere else on this PC. It is then the usual one. Empty: the one that is found by itself. The app never deletes it.", path),
-    line("How many to keep", "Of each kind (official, Unsloth) so many of the newest stay. The usual one, one that is chosen for a model, one that runs and the one to go back to always stay too. What the app downloads from now on goes by itself when it is older; one you added yourself is never deleted.",
-      h("span", { class: "answer-wrap" }, old.length && !st.running ? h("button", { class: "btn small", type: "button", onclick: removeOld }, `Remove old ones (${old.length}, ${gb(sum())})`) : "", h("input", { type: "number", min: 1, max: 50, value: st.keep, "aria-label": "How many to keep", onchange: (e) => tidy({ keep: e.target.value })() }))),
-    ...st.hidden.map((x) => row("Taken off the list", x, "", h("button", { class: "btn small", type: "button", onclick: tidy({ back: x }, told) }, "Put it back"))),
+    line("Custom path", "The full path of llama-server.exe, when it lies somewhere else on this PC. It is then the usual one. Empty: the one that is found by itself. The app never deletes it.", path),
+    line("Max versions", "Of each kind (official, Unsloth) so many of the newest stay. The usual one, one that is chosen for a model, one that runs and the one to go back to always stay too. What the app downloads from now on goes by itself when it is older; one you added yourself is never deleted.",
+      h("span", { class: "answer-wrap" }, old.length && !st.running ? h("button", { class: "btn small", type: "button", onclick: removeOld }, `Remove old ones (${old.length}, ${gb(sum())})`) : "", h("input", { type: "number", min: 1, max: 50, value: st.keep, "aria-label": "Max versions", onchange: (e) => tidy({ keep: e.target.value })() }))),
+    ...st.hidden.map((x) => row("Hidden", x, "", h("button", { class: "btn small", type: "button", onclick: tidy({ back: x }, told) }, "Put it back"))),
     st.running ? h("div", { class: "row" }, h("span", { class: "small" }, st.text || "Working"), h("button", { class: "btn small", type: "button", onclick: run("/api/llama/stop") }, "Stop")) : "",
     st.done ? h("p", { class: "small" }, st.done) : "", st.error ? h("p", { class: "warn" }, st.error) : "",
     ask ? h("div", {}, h("p", { class: "warn" }, ask.text), h("div", { class: "row" }, h("button", { class: "btn small", type: "button", onclick: useIt(ask.b, true) }, "Use it anyway"),

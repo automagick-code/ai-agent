@@ -91,7 +91,7 @@ def act(app, req):
         jobs.stop()
         return state(app, req)
     if opt("video.on") is not True:
-        raise ValueError("Switch \"Work with videos\" on first.")
+        raise ValueError("Switch \"Allow videos\" on first.")
     if jobs.busy():
         raise ValueError(f"Something is running already: {jobs.now.name}. Only one at a time.")
     out, port, away, end = tool.out_folder(access), (lambda: _port(app)), False, lambda job: None

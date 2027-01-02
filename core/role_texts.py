@@ -44,7 +44,7 @@ def put(base, id_: str, new: str) -> None:
 
 def names(base) -> list[dict]:
     """The roles a note or a line for a tool can be meant for."""
-    return [{"id": i, "name": n} for i, n in (("main", "Main"), ("planning", "Planning"), ("coding", "Coding"), ("writing", "Writing and lists"), ("data", "Data"), ("talking", "Talking"))] + [{"id": r["id"], "name": r["name"]} for r in role_cards.load(base)["own"]]
+    return [{"id": i, "name": n} for i, n in (("main", "Main"), ("planning", "Planning"), ("coding", "Coding"), ("writing", "Writing"), ("data", "Data"), ("talking", "Talking"))] + [{"id": r["id"], "name": r["name"]} for r in role_cards.load(base)["own"]]
 
 
 def listing(base) -> dict:

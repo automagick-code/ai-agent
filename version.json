@@ -1,9 +1,17 @@
 {
- "version": "0.72.0",
+ "version": "0.73.0",
  "news": [
-  "Large pictures stay whole: your model gets a small one, which takes less of its memory, and looks at a part in full size when something is too small to read. A click on a picture in the chat shows it in full size."
+  "Every setting has a short name of one or two words, on all pages, Voice and Permissions too.",
+  "Every setting has an i: rest on it or click it to read what it does.",
+  "The search still finds the old names, and rows you moved yourself stay where you put them."
  ],
  "past": [
+  {
+   "version": "0.72.0",
+   "news": [
+    "Large pictures stay whole: your model gets a small one, which takes less of its memory, and looks at a part in full size when something is too small to read. A click on a picture in the chat shows it in full size."
+   ]
+  },
   {
    "version": "0.71.0",
    "news": [
@@ -357,13 +365,6 @@
     "Cookies of websites you close go by themselves, but stay where you have a login. Off as it comes: Computer use, Browser, \"All websites\".",
     "Mouse and keyboard in the browser: a row of its own, on Allow. It no longer asks each time.",
     "Something is on Never and you ask for it yourself: a box asks for this one time."
-   ]
-  },
-  {
-   "version": "0.39.1",
-   "news": [
-    "The message box shut itself to a sliver when words came in while another page was open. It stays open now.",
-    "Smaller buttons below the message box."
    ]
   }
  ]

@@ -16,11 +16,11 @@ export function manner(own, wider, put, where) {
   const line = (label, help, control) => h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, label), help ? info(help) : ""), control);
   const list = (label, help, value, usual, choices, set) => line(label, help, h("select", { "aria-label": `${label}, ${where}`, onchange: (e) => set(e.target.value) }, h("option", { value: "" }, usual ? `${as} (${usual})` : as), choices.map(([v, t]) => h("option", { value: v, selected: v === value }, t))));
   const way = general("way"), type = general("type"), speed = general("speed"), put_ = general("put");
-  return [list("Mouse and typing", "Instant: buttons are pressed and boxes filled in one go. Mouse and keyboard: straight and quick. Natural: the mouse goes there in a slight bend, clicks another spot each time, and it types letter by letter with random pauses. What you say in a chat (\"in natural mode\") counts before this.",
+  return [list("Input method", "Instant: buttons are pressed and boxes filled in one go. Mouse and keyboard: straight and quick. Natural: the mouse goes there in a slight bend, clicks another spot each time, and it types letter by letter with random pauses. What you say in a chat (\"in natural mode\") counts before this.",
     own.way, word("way", up("way")), way.choices, (v) => put(PICK[v])),
   natural ? "" : list(type.label, "Instant: a box is filled in one go. Natural: letter by letter with random pauses, for programs and pages that lose letters.", own.type, word("type", up("type")), type.choices, (v) => put({ type: v })),
   typed || clips ? line(speed.label, speed.help, h("input", { type: "number", min: speed.min, max: speed.max, step: "any", value: own.speed ?? "", placeholder: `${up("speed")} ${speed.unit}`, "aria-label": `${speed.label}, ${where}`, onchange: (e) => put({ speed: e.target.value }) })) : "",
   list("New line", "Shift+Enter makes a new line nearly everywhere and sends nothing. In Word and Excel the app takes Enter by itself.", own.enter, { shift: "Shift+Enter", enter: "Enter", space: "A blank" }[wider?.enter || "shift"], [["shift", "Shift+Enter"], ["enter", "Enter"], ["space", "A blank"]], (v) => put({ enter: v })),
   list(put_.label, put_.help, own.put, called(put_, up("put")), put_.choices, (v) => put({ put: v })),
-  list("Type my clipboard", "Ctrl+V types the clipboard letter by letter here, in place of pasting it.", own.clip, { on: "On", off: "Off" }[wider?.clip || clip], [["on", "On"], ["off", "Off"]], (v) => put({ clip: v }))];
+  list("Clipboard typing", "Ctrl+V types the clipboard letter by letter here, in place of pasting it.", own.clip, { on: "On", off: "Off" }[wider?.clip || clip], [["on", "On"], ["off", "Off"]], (v) => put({ clip: v }))];
 }

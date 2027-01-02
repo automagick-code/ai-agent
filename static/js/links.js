@@ -7,7 +7,7 @@ import * as tokens from "./tokens.js";
 let d = null, there = null, said = "", key = "", open = "", busy = false;      // open: the one that is unfolded, "" = the one that is on
 export const forgetLinks = () => { d = null; there = null; said = ""; open = ""; key = ""; };
 const button = (label, onclick, more = "") => h("button", { type: "button", class: "btn small " + more, onclick }, label);
-const NAMES = { all: ["All in one", "Symphony runs the model and uses it itself."], server: ["Server for other programs", "Symphony runs the model, and another agent or editor uses it too."], other: ["Model from elsewhere", "Symphony uses the model of another program or PC and loads none itself."] };
+const NAMES = { all: ["Built-in model", "Symphony runs the model and uses it itself."], server: ["Shared server", "Symphony runs the model, and another agent or editor uses it too."], other: ["External model", "Symphony uses the model of another program or PC and loads none itself."] };
 
 export function linksTab(redraw, tell, serverFiles) {
   if (!d) {
@@ -18,7 +18,7 @@ export function linksTab(redraw, tell, serverFiles) {
   const shown = open || d.mode;
   const pick = async (id) => { open = id; if (id === "other" && !d.address) { said = ""; return redraw(); } if (id !== d.mode) { said = "One moment\u2026"; redraw(); await send({ mode: id }); } };
   const parts = { all: () => [h("div", { class: "muted small pad-y" }, "Nothing to set here. Which model is loaded you choose in the chat or on the page Models.")], server: () => serverPart(serverFiles), other: () => otherPart(send, redraw, pick) };
-  const one = (id) => h("div", { "data-link": id }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("button", { type: "button", class: "link tool-name", "aria-expanded": String(shown === id), onclick: () => { open = id; said = ""; redraw(); } }, shown === id ? "\u25be " : "\u25b8 ", h("b", {}, NAMES[id][0])), h("div", { class: "muted small" }, NAMES[id][1])),
+  const one = (id) => h("div", { "data-link": id }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("button", { type: "button", class: "link tool-name", "aria-expanded": String(shown === id), onclick: () => { open = id; said = ""; redraw(); } }, shown === id ? "\u25be " : "\u25b8 ", h("b", {}, NAMES[id][0])), info(NAMES[id][1])),
     toggle(d.mode === id, (on) => pick(on ? id : "all"), NAMES[id][0])), shown === id ? parts[id]() : "");
   return [head("Where the model runs", "", "One of the three is on. Click a name to see its settings."), h("div", { class: "perm-card" }, Object.keys(NAMES).map(one),
     said ? h("p", { class: /^(Looking|One moment)/.test(said) ? "muted small" : "warn", role: "status" }, said) : "", kept(send))];
@@ -35,8 +35,8 @@ function kept(send) {
 function serverPart(serverFiles) {
   const copy = (text) => button("Copy", async (e) => { await navigator.clipboard.writeText(text).catch(() => {}); e.target.textContent = "Copied"; });
   const soft = (text) => h("span", { class: "muted" }, text);
-  return h("div", {}, h("div", { class: "muted small pad-y" }, "Enter this in the other program as an \"OpenAI-compatible\" server. ", info("Only programs on this PC get through. Both share the one model: when a chat here works, the other one waits. The address also answers while \"All in one\" is on, as it always did.")),
-    row("Address", "", h("span", { class: "answer-wrap" }, h("code", {}, d.mine || "is in use by another program"), d.mine ? copy(d.mine) : "")), row("Key", "", soft("Any word, it is not looked at")), row("Name of the model", "", soft("Any word")),
+  return h("div", {}, h("div", { class: "muted small pad-y" }, "Enter this in the other program as an \"OpenAI-compatible\" server. ", info("Only programs on this PC get through. Both share the one model: when a chat here works, the other one waits. The address also answers while \"Built-in model\" is on, as it always did.")),
+    row("Address", "", h("span", { class: "answer-wrap" }, h("code", {}, d.mine || "is in use by another program"), d.mine ? copy(d.mine) : "")), row("Key", "", soft("Any word, it is not looked at")), row("Model name", "The name the program is told. Most programs take any.", soft("Any word")),
     row("Now", "", soft(d.state === "ready" ? d.label : "No model is loaded")), serverFiles());
 }
 
@@ -55,9 +55,9 @@ function otherPart(send, redraw, pick) {
   const names = [...new Set([...(there?.models || []), d.model].filter(Boolean))];
   return h("div", {}, h("div", { class: "muted small pad-y" }, "Unsloth Studio, LM Studio, Ollama or any llama-server. ", info("Context and speed are set there. Some things only a llama-server can do are missing then, such as the exact room left in the chat. Only addresses on this PC or in your own network; a model on the internet stands above. A key belongs to its address: with a new address you put it in again.")),
     d.on && d.why ? h("div", { class: "warn" }, d.why) : "",
-    row("Address", "", h("span", { class: "answer-wrap" }, address, h("datalist", { id: "usualServers" }, d.usual.map(([v, t]) => h("option", { value: v }, t))), button("Look", look))),
-    row("Key", "", h("span", { class: "answer-wrap" }, word, d.key ? button("Remove", () => send({ forget_key: true })) : "")),
-    names.length ? row("Model", "", h("select", { "aria-label": "Model", onchange: (e) => send({ model: e.target.value }) }, names.map((n) => h("option", { value: n, selected: n === d.model }, n)))) : "",
+    row("Address", "Where the other program listens, such as http://127.0.0.1:8888. Its own page or settings say it.", h("span", { class: "answer-wrap" }, address, h("datalist", { id: "usualServers" }, d.usual.map(([v, t]) => h("option", { value: v }, t))), button("Look", look))),
+    row("Key", "Only when the other program asks for one. Kept on this PC, locked by Windows.", h("span", { class: "answer-wrap" }, word, d.key ? button("Remove", () => send({ forget_key: true })) : "")),
+    names.length ? row("Model", "Which of the models of the other program is used.", h("select", { "aria-label": "Model", onchange: (e) => send({ model: e.target.value }) }, names.map((n) => h("option", { value: n, selected: n === d.model }, n)))) : "",
     there?.llama ? "" : row("Context", "How much the other program gives the model for one chat. It has to be the number that is set there; a llama-server tells it by itself.", h("span", { class: "answer-wrap" }, h("input", { class: "size-in", value: tokens.show(d.ctx), placeholder: "32K", "aria-label": "Context", onchange: (e) => send({ ctx: tokens.read(e.target.value) || d.ctx }) }))),
     !d.on && d.address ? h("div", { class: "row pad-y" }, button("Use this model", () => pick("other"), "primary")) : "");
 }

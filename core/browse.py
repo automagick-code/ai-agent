@@ -413,7 +413,7 @@ def _download(access, tab, args: dict) -> str:
     row = downloads.take(access.base, access.place_now or access.roots[0], got, f, why=str(args.get("text") or ""), chat=access.chat_id, project=access.project_now, job=str((words() if callable(words) else words or [""])[-1] if words else ""))
     _noted(access, site_rules.host(tab.url()), f"downloaded {row['name']}", url=f.get("url") or tab.url())
     return (f"WORKED. It lies here: {row['path']}\n{downloads.story(row)}\n" + ("It is data: you may read it." if downloads.safe(row["path"]) else
-            "Running, opening or unpacking it needs the user's yes (Run downloaded files). Say in the chat what it is for before you ask."))
+            "Running, opening or unpacking it needs the user's yes (Run downloads). Say in the chat what it is for before you ask."))
 
 
 def _page(access, tab, part=None) -> str:

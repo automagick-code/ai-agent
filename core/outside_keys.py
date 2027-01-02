@@ -1,5 +1,5 @@
 """The keys of the outside services, locked by Windows (secret_box.py). The page can set and remove one and sees only that it is there and its last 4 characters.
-key() is for outside_send.py and outside_clean.py alone. The file is called credentials.json, so the row "Keys and passwords" on the Permissions tab keeps the model away from it."""
+key() is for outside_send.py and outside_clean.py alone. The file is called credentials.json, so the row "Secret files" on the Permissions tab keeps the model away from it."""
 from __future__ import annotations
 
 import re

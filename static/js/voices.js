@@ -35,8 +35,8 @@ export function speakers() {
         : [button(aloud.settings().voice === `own:${v.id}:0` ? "In use" : "Use and listen", () => { use(`own:${v.id}:0`); act("/api/say", { stop: true }); })]),
       button("Remove", async () => await ask(`Remove ${v.title}? You can get it again.`) && act("/api/say", { remove: v.id }))]
       : [h("span", { class: "muted small" }, `${v.mb} MB`), button("Get it", () => act("/api/say", { get: v.id }), "primary")])),
-    row("Listen before you get one", "The makers' page has samples of Kokoro.", h("a", { class: "btn small", href: s.listen, target: "_blank", rel: "noreferrer" }, "Open the page")),
-    row("Voices of Windows", "Free ones too. In Windows: Add voices.", button("Open Windows' page", () => act("/api/say", { windows: true })))];
+    row("Samples", "The makers' page has samples of Kokoro.", h("a", { class: "btn small", href: s.listen, target: "_blank", rel: "noreferrer" }, "Open the page")),
+    row("Windows voices", "Free ones too. In Windows: Add voices.", button("Open Windows' page", () => act("/api/say", { windows: true })))];
   });
 }
 

@@ -18,7 +18,7 @@ class Way(way.Way):
              "Put the token in below and switch Telegram on. Then press \"Make the code\" and send the code to your new bot.")
     open = "Telegram's servers can read what you and the bot write to each other: bots have no end-to-end encryption. Send nothing there that they must not see."
     pairing = "Open your bot in Telegram, press Start, and send it this code:"
-    fields = ({"id": "token", "label": "Token of the bot", "help": "From BotFather. Who has it can speak as your bot, so give it to nobody. Lost or shown to somebody: send BotFather /revoke and put in the new one.", "secret": True, "hint": "123456789:AA..."},)
+    fields = ({"id": "token", "label": "Bot token", "help": "From BotFather. Who has it can speak as your bot, so give it to nobody. Lost or shown to somebody: send BotFather /revoke and put in the new one.", "secret": True, "hint": "123456789:AA..."},)
     WAIT = 25                                         # seconds Telegram holds the line open until something comes
 
     def bot(self) -> telegram_api.Bot:

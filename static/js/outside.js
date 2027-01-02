@@ -67,7 +67,7 @@ function role(r) {
       n ? button("Up", () => put((rows) => { [rows[n - 1], rows[n]] = [rows[n], rows[n - 1]]; return rows; })) : "", button("Remove", () => put((rows) => rows.filter((_, k) => k !== n)))),
     h("span", { class: "muted small" }, x.why ? `Not used: ${x.why}.` : x.service.startsWith("contact-") ? "Ready." : x.free ? "Ready, costs nothing." : "Ready."));
   };
-  return [head("Whom it asks outside", "", HELP[r.id]), h("div", { class: "perm-card" }, r.id === "helper" ? (r.line.length ? "" : h("div", { class: "muted small pad-y" }, "Nobody yet: then nothing is sent, and the app does what it does without help.")) : row("Ask before a big plan", r.on && !r.ready ? "Not ready yet: choose who is asked." : "", toggle(r.on, "On", { op: "role", role: r.id })),
+  return [head("Whom it asks outside", "", HELP[r.id]), h("div", { class: "perm-card" }, r.id === "helper" ? (r.line.length ? "" : h("div", { class: "muted small pad-y" }, "Nobody yet: then nothing is sent, and the app does what it does without help.")) : row("Plan advice", r.on && !r.ready ? h("span", {}, "Not ready yet: choose who is asked.") : "Before a big plan is made, the models below are asked how they would do the job. Your model decides what it takes from that.", toggle(r.on, "On", { op: "role", role: r.id })),
     r.line.map(one), r.id === "helper" && r.line.length > 1 ? h("label", { class: "voice-model" }, h("input", { type: "checkbox", checked: r.several, onchange: (e) => send({ op: "role", role: r.id, several: e.target.checked }) }), h("span", {}, "Ask all of them at once and compare (not one after the other)")) : "",
       h("div", { class: "row" }, button(r.line.length ? "Add one for when these refuse" : "Choose a model", () => put((rows) => [...rows, { service: data.contacts[0]?.id || "openrouter", model: "", paid: false }])),
       r.ready ? button("Try it", () => send({ op: "try", role: r.id }, "Asking… this sends only a short test sentence.")) : ""))];
@@ -79,9 +79,9 @@ function draw() {
   if (!data) return where.replaceChildren(note);
   const number = (id, title, help) => row(title, help, h("input", { type: "number", min: data.numbers[id].min, max: data.numbers[id].max, value: data.numbers[id].value, "aria-label": title, onchange: (e) => send({ op: "number", name: id, value: Number(e.target.value) }) }));
   const yes = (on, put) => pills([[true, "Yes"], [false, "No"]], on, put), flag = (p, name) => (v) => send({ op: "project", project: p.id, flag: name, on: v });
-  const flags = (p) => [row("Send questions to outside models", "For advice when it is stuck, or when you say \"ask NAME\". They answer in text; the work is done here. Off: nothing leaves this PC, and the model writes you a text you can hand to somebody yourself.", yes(p.on, flag(p, "on"))),
-    ...(p.on ? [row("Show me the text first", "You read exactly what goes out and say yes or no. A text that breaks one of your lines (Permissions, Send out) is always shown.", slide(!p.auto, (v) => flag(p, "auto")(!v))),
-      row("Lines of my files may go along", "Else it says what is in them in its own words.", yes(p.files, flag(p, "files")))] : [])];
+  const flags = (p) => [row("Outside help", "For advice when it is stuck, or when you say \"ask NAME\". They answer in text; the work is done here. Off: nothing leaves this PC, and the model writes you a text you can hand to somebody yourself.", yes(p.on, flag(p, "on"))),
+    ...(p.on ? [row("Text preview", "You read exactly what goes out and say yes or no. A text that breaks one of your lines (Permissions, Send out) is always shown.", slide(!p.auto, (v) => flag(p, "auto")(!v))),
+      row("File excerpts", "Lines of your files may go along with a question. Off: it says what is in them in its own words.", yes(p.files, flag(p, "files")))] : [])];
   const all = data.projects.find((p) => p.id === "all"), rest = data.projects.filter((p) => p.id !== "all"), mine = rest.find((p) => p.id === one);
   const parts = {
     helper: () => [data.roles.filter((r) => r.id === "helper").map(role), h("div", { class: "perm-card" }, number("rounds", "Answers for one step", "So often the helper is asked again about the same trouble. Then the step is given up.")),

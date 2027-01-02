@@ -1,6 +1,6 @@
 // His own colors, fonts and sizes (Settings > Appearance). ONE list: a new entry is one line in LOOK, the name of a CSS variable from the top of style.css. Saved in settings.json under "look", only what differs from the usual.
 import * as live from "./live_open.js";
-import { pills, row, toggle } from "./opts.js";
+import { info, pills, row, toggle } from "./opts.js";
 import { api, h } from "./api.js";
 import * as arrange from "./arrange.js";
 import * as fonts from "./fonts.js";
@@ -10,9 +10,12 @@ export const LOOK = [
   ["--accent", "Accent", "color"], ["--bg", "Background", "color"], ["--side", "Side bars", "color"], ["--panel", "Boxes", "color"], ["--panel2", "Behind buttons", "color"], ["--line", "Lines", "color"],
   ["--text", "Text", "color"], ["--muted", "Gray text", "color"], ["--code-bg", "Behind code", "color"],
   ["--font", "App font", "font"], ["--font-chat", "Chat font", "font"], ["--font-code", "Code font", "font"],
-  ["--fs-base", "App text size", "size", 9, 20], ["--fs-chat", "Chat text size", "size", 9, 24], ["--fs-code", "Code text size", "size", 8, 20],
-  ["--fs-page", "Page titles", "size", 10, 48], ["--fs-head", "Headings", "size", 9, 36], ["--fs-side", "Side menu text size", "size", 8, 20],
+  ["--fs-base", "App size", "size", 9, 20], ["--fs-chat", "Chat size", "size", 9, 24], ["--fs-code", "Code size", "size", 8, 20],
+  ["--fs-page", "Page titles", "size", 10, 48], ["--fs-head", "Headings", "size", 9, 36], ["--fs-side", "Menu size", "size", 8, 20],
 ];
+const WHAT = { color: (n) => `The color of: ${n}. Click it to choose another one.`, font: (n) => `The letters of: ${n}. The list shows each font as it looks.`, size: (n) => `How big it is: ${n}. Choose from the list or type a number.` };
+const WHAT = { color: (n) => `The color of: ${n}. Click it to choose another one.`, font: (n) => `The letters of: ${n}. The list shows each font as it looks.`, size: (n) => `How big it is: ${n}. Choose from the list or type a number.` };
+const WHAT = { color: (n) => `The color of: ${n}. Click it to choose another one.`, font: (n) => `The letters of: ${n}. The list shows each font as it looks.`, size: (n) => `How big it is: ${n}. Choose from the list or type a number.` };
 const root = document.documentElement, KEY = "look";
 let now = {}, usual = null;
 
@@ -132,12 +135,12 @@ function control([id, label, kind, a, b]) {
 /** Settings > Appearance. */
 export function panel(box) {
   first();
-  const line = (name, el) => h("label", { class: "perm-row look-line" }, h("span", { class: "perm-text" }, h("b", {}, name)), el), part = (title, kinds, ...more) => [h("h1", {}, title), h("div", { class: "perm-card" }, LOOK.filter((x) => kinds.includes(x[2])).map((x) => line(x[1], control(x))), more)];
-  const draw = () => { buttons.length = 0; box.replaceChildren(h("h1", {}, "Order"), h("div", { class: "perm-card" }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Arrange"), h("div", { class: "muted small" }, "Move rows, headings, pages and groups, and make headings of your own. A bar at the bottom stays while it is on.")), h("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": "Arrange", checked: arrange.mode.on, onchange: (e) => arrange.turn(e.target.checked) })),
+  const line = (name, el, help) => h("label", { class: "perm-row look-line" }, h("span", { class: "perm-text" }, h("b", {}, name), info(help)), el), part = (title, kinds, ...more) => [h("h1", {}, title), h("div", { class: "perm-card" }, LOOK.filter((x) => kinds.includes(x[2])).map((x) => line(x[1], control(x), WHAT[x[2]](x[1].toLowerCase()))), more)];
+  const draw = () => { buttons.length = 0; box.replaceChildren(h("h1", {}, "Order"), h("div", { class: "perm-card" }, h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Arrange"), info("Move rows, headings, pages and groups, and make headings of your own. A bar at the bottom stays while it is on.")), h("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": "Arrange", checked: arrange.mode.on, onchange: (e) => arrange.turn(e.target.checked) })),
       row("Thinking", "In the chat: how long the model's thinking stays open by itself. Closed: a click opens it. While it thinks: it shuts when the answer begins. Until off screen: you can read it in peace, it shuts when you have scrolled a whole screen past it. Always: also in old chats. What you open or shut yourself stays that way.", pills(live.CHOICES, live.choice(), live.choose, "Thinking")),
-      row("Open tool steps", "Tool steps are the lines with a wrench: a search, a file, a command. On: what comes back from one is open while it is the newest. Off: a click opens it.", toggle(live.tools(), live.chooseTools, "Open tool steps")),
-      h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Code button beside the message box"), h("div", { class: "muted small" }, "Puts what you marked between code signs. Ctrl+E does the same without the button.")), h("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": "Code button beside the message box", checked: !document.getElementById("codeBtn").classList.contains("hidden"), onchange: (e) => { document.getElementById("codeBtn").classList.toggle("hidden", !e.target.checked); try { localStorage.setItem("codeButton", e.target.checked ? "yes" : "no"); } catch { /* until the page is closed */ } } }))),
-    ...part("Colors", ["color"]), ...part("Fonts", ["font"]), ...part("Text size", ["size"], line("Smoother letters", h("input", { type: "checkbox", class: "switch", role: "switch", checked: now.smooth === true, onchange: (e) => set("smooth", e.target.checked) }))),
+      row("Tool steps", "The lines with a wrench: a search, a file, a command. On: what comes back from one is open while it is the newest. Off: a click opens it.", toggle(live.tools(), live.chooseTools, "Tool steps")),
+      h("div", { class: "perm-row" }, h("div", { class: "perm-text" }, h("b", {}, "Code button"), info("A button beside the message box. It puts what you marked between code signs. Ctrl+E does the same without the button.")), h("input", { type: "checkbox", class: "switch", role: "switch", "aria-label": "Code button", checked: !document.getElementById("codeBtn").classList.contains("hidden"), onchange: (e) => { document.getElementById("codeBtn").classList.toggle("hidden", !e.target.checked); try { localStorage.setItem("codeButton", e.target.checked ? "yes" : "no"); } catch { /* until the page is closed */ } } }))),
+    ...part("Colors", ["color"]), ...part("Fonts", ["font"]), ...part("Text size", ["size"], line("Smooth text", h("input", { type: "checkbox", class: "switch", role: "switch", checked: now.smooth === true, onchange: (e) => set("smooth", e.target.checked) }), "Draws letters with softer edges. What looks better depends on your screen: try both.")),
     h("div", { class: "row" }, h("button", { type: "button", class: "btn small", onclick: () => { apply({}); api("/api/appearance", { look: {} }).catch(() => {}); draw(); } }, "Defaults"),
       h("span", { class: "muted small" }, "\"Usual\" in a list takes back that one thing.")));};
   draw();

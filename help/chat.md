@@ -70,7 +70,7 @@ A chat that is at work has a name that shines. A timed job leaves its results in
 - **Notes:** say "remember that ..." and it writes a note that counts in every later chat. Say "learn this" after a mistake, and it writes one that goes along only when a message is about such a job.
   - Notes for everything stand under Chat, Roles, "Notes". Notes of one project stand under Jobs, Projects, in that project, with its jobs and the commands it learned.
   - **Edit** changes the words, when a note goes along (always, only when it is about something, only for some roles), and for which project.
-  - After a job in which several steps went wrong, your model may suggest a note. It waits at the top of the list until you press **Keep** or **No**. Switch: "Review a job that went badly", below the notes.
+  - After a job in which several steps went wrong, your model may suggest a note. It waits at the top of the list until you press **Keep** or **No**. Switch: "Job review", below the notes.
 
 ## Known limits
 - The model can be wrong, and it can sound sure while it is. Check what matters.

@@ -14,7 +14,7 @@ Do you want to look first? Say it in the message: "show me the plan first", "wai
 
 ## Folders and projects
 - What a chat makes goes into a folder of its own, named like the chat. A chat in which you only talk has none. Small scripts the model makes for itself lie in the folder _helpers in it.
-- **New project for big jobs:** when the model thinks that you will come back to a job, it asks, makes a project by itself, or never does. You can always say "new project called X".
+- **Auto project:** when the model thinks that you will come back to a job, it asks, makes a project by itself, or never does. You can always say "new project called X".
 - When you delete a chat that began a project, you are asked: keep the project, or delete it too.
 
 ## Roadmap
