@@ -18,7 +18,7 @@ if str(BASE) not in sys.path:
 
 from core.app import SETTINGS_DEFAULTS, App  # noqa: E402
 from core.store import JsonStore  # noqa: E402
-from core import autostart, home, know, lessons, mcp, new_here, notes, options_fixed, projects, reach, restore_start, say, self_update, shared_model, site_update, stay_awake, tab_keeper, timers, tray, typist, which_copy  # noqa: E402
+from core import autostart, home, know, lessons, llama_same, mcp, new_here, notes, options_fixed, projects, reach, restore_start, say, self_update, shared_model, site_update, stay_awake, tab_keeper, timers, tray, typist, which_copy  # noqa: E402
 from web.server import make_server  # noqa: E402
 from web import api_backup, api_updates  # noqa: E402
 
@@ -104,6 +104,7 @@ def main() -> None:
     if settled:
         logging.info("his things: %s", settled)
     self_update.sweep(BASE)
+    llama_same.begin()                    # the workshop: the llama.cpp and the model settings of his own copy
     app = App(BASE)
     if gone := options_fixed.clean(app):
         logging.info("settings that are gone or changed: %s", ", ".join(gone))

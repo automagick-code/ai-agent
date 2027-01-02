@@ -12,7 +12,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from . import which_copy
+from . import llama_same, which_copy
 
 EVERY, FRESH, WANTS = 2, 10, 30                       # seconds: between two looks; so long a file counts; so long a wish counts
 _last = {"his": 0.0, "wants": 0.0, "on": False}      # on: the app itself runs (main.py), not a test of the code
@@ -51,6 +51,7 @@ def _answers(port) -> bool:
 
 def tell(app, where: Path | None = None) -> None:
     """Writes this copy's own file."""
+    llama_same.tell(app)
     from . import turns
     from .video import jobs as video_jobs
     if any(not str(c).startswith("try") for c in turns.line()) or video_jobs.busy():

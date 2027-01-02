@@ -9,7 +9,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import flagcheck, llama_builds
+from . import flagcheck, llama_builds, llama_same
 
 SCOPE = "engine"                                      # in config/model_settings.json: model -> the program he chose for it
 _seen: dict = {}
@@ -50,7 +50,7 @@ def lacks(folder: Path) -> list[str]:
 def mend(base, exe) -> str:
     """Takes missing files from another version here. "" = nothing was missing or all is there now, else what is missing."""
     folder = Path(exe).parent
-    for file in lacks(folder):
+    for file in [] if llama_same.follows(base) else lacks(folder):
         source = next((p for b in llama_builds.installed(base) if (p := Path(b["exe"]).parent / file).is_file()), None)
         if source:
             try:

@@ -7,7 +7,7 @@ import shutil
 import time
 from pathlib import Path
 
-from . import chatstore, home, llama_builds, old_chats, pictures, trash
+from . import chatstore, home, llama_same, old_chats, pictures, trash
 
 PARTS = {"steps": "transcripts", "thinking": "thinking", "plan": "stack", "pictures": pictures.FOLDER}      # what hangs on a chat, besides the talk
 OLD_LOGS = 14                                         # days
@@ -35,13 +35,19 @@ def _when(chat: dict) -> float:
     return max([t for t in times if isinstance(t, (int, float))], default=0) / 1000
 
 
+def _runtime(base: Path) -> int:
+    """The app's own folder, and the one he chose for llama.cpp when it lies elsewhere. Symphony's folder does not count for the workshop."""
+    own, other = base / "runtime", Path(llama_same.chosen(base) or base / "runtime")
+    return trash.size(own) + (trash.size(other) if own.resolve() not in (other.resolve(), *other.resolve().parents) else 0)
+
+
 def view(base, models: Path) -> dict:
     kept, base = home.kept(base), Path(base)
     chats = [{"id": str(c["id"]), "title": str(c.get("title") or "Chat")[:80], "at": _when(c), "talk": len(json.dumps(c, ensure_ascii=False)), **{name: _size(_of(kept / part, _id(c["id"]))) for name, part in PARTS.items()}} for c, _old in _all(base)]
     logs = [p for p in (base / "logs").glob("*") if p.is_dir()] if (base / "logs").is_dir() else []
     return {"chats": sorted(chats, key=lambda c: -c["at"]), "kinds": [
         {"id": "models", "name": "Models", "size": trash.size(Path(models)), "about": "Take one away under Models, Hub."},
-        {"id": "runtime", "name": "llama.cpp and the listener", "size": trash.size(llama_builds.home(base)), "about": "Older versions go by themselves."},
+        {"id": "runtime", "name": "llama.cpp and the listener", "size": _runtime(base), "about": "Older versions go by themselves."},
         {"id": "undo", "name": "Copies of changed files (undo)", "size": trash.size(kept / "undo"), "about": "How long they stay is set under General, Storage."},
         {"id": "trash", "name": "Trash of the app", "size": trash.size(kept / "trash"), "about": "What the model deleted. Look, put back or empty it under General, Storage."},
         {"id": "logs", "name": "Logs and test runs", "size": trash.size(base / "logs"), "about": f"Those older than {OLD_LOGS} days can go.", "can": bool(_old_logs(logs))},

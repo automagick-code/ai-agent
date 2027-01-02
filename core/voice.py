@@ -36,7 +36,7 @@ NOISE = re.compile(r"\[[^\]\n]{0,40}\]|\((?:[a-z ,'-]{0,40}\b(?:" + SOUNDS + r")
 
 
 def home(base) -> Path:
-    return builds.home(base) / "voice"
+    return Path(base) / "runtime" / "voice"
 
 
 def folder(base) -> Path:

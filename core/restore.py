@@ -111,7 +111,7 @@ def _settle(told: dict, stage: dict, base) -> None:
     settings = stage.get("settings/config", Path("-")) / "settings.json"
     if settings.is_file():
         data = json.loads(settings.read_text(encoding="utf-8"))
-        for key, there in (("models_dir", os.path.isdir), ("server_path", os.path.isfile)):
+        for key, there in (("models_dir", os.path.isdir), ("llama_dir", os.path.isdir), ("server_path", os.path.isfile)):
             if data.get(key) and not there(data[key]):
                 data[key] = ""                        # another PC: the app looks for them itself
         settings.write_text(json.dumps(data, indent=2), encoding="utf-8")

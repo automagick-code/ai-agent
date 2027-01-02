@@ -10,6 +10,7 @@ Symphony needs two things before it can answer: a program that runs models, and 
 ## 1. Get llama.cpp
 llama.cpp is the program that runs the model on your graphics card.
 - Click the gear at the bottom left. Go to Models, Model settings, "Versions of llama.cpp on this PC", and get one.
+- It lands in the folder that stands at the top of that list. "Choose…" takes another one.
 
 ## 2. Get a model
 - Go to Models, Model library. Search, or pick from the list.

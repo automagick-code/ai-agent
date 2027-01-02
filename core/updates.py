@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import engine, llama_builds, updates_flags, voice
+from . import engine, llama_builds, llama_same, updates_flags, voice
 from .store import JsonStore
 from .video import ffmpeg, jobs as video_jobs
 
@@ -65,7 +65,7 @@ def parts(app) -> list[dict]:
     default, own, out = app.server_path(), pins(app), []
     main = own.get(app.settings.load().get("starred") or app.server.status().get("key") or "") or default
     rows = [b for b in llama_builds.installed(app.base, default) if b["used"] or any(same(b["exe"], p) for p in own.values())]
-    for source in llama_builds.SOURCES:
+    for source in () if llama_same.follows(app.base) else llama_builds.SOURCES:      # Symphony's: it keeps them new
         mine = sorted((b for b in rows if b["source"] == source and number(b["tag"]) >= 0), key=lambda b: (same(b["exe"], main), number(b["tag"]), b["at"]))
         if mine:
             out.append({**mine[-1], "id": source, "name": NAMES[source], "used": any(same(mine[-1]["exe"], x) for x in (main, *own.values()))})

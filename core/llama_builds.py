@@ -14,7 +14,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from . import flagcheck
+from . import flagcheck, llama_same
 
 SOURCES = {"official": ("ggml-org/llama.cpp", "the official build"), "unsloth": ("unslothai/llama.cpp", "Unsloth's build (their newest changes, sometimes before the official one)")}
 _QUIET = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -29,8 +29,8 @@ TRIES, PAUSE = 5, 2                                 # so often it goes on after 
 
 
 def home(base) -> Path:
-    base = Path(base)
-    return Path(base) / "runtime"
+    """Where the versions lie: the folder he chose, in the workshop Symphony's, else runtime. Voices and ffmpeg always stay in runtime."""
+    return Path(llama_same.chosen(base) or llama_same.follows(base).get("folder") or Path(base) / "runtime")
 
 
 def exe_in(folder: Path) -> Path | None:

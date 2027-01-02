@@ -7,7 +7,7 @@ import os
 import shutil
 from pathlib import Path
 
-from . import llama_builds, trash
+from . import llama_builds, llama_same, trash
 from .updates import number, pins, same, store
 
 MOST = 50
@@ -64,7 +64,7 @@ def view(app) -> list[dict]:
 
 def old(app) -> list[dict]:
     """What the button would remove, with its size."""
-    return [{"folder": b["folder"], "name": f"{llama_builds.SOURCES[b['source']][1].split(' (')[0]} {b['tag']}", "bytes": trash.size(Path(b["folder"]))} for b in view(app) if b["old"]]
+    return [{"folder": b["folder"], "name": f"{llama_builds.SOURCES[b['source']][1].split(' (')[0]} {b['tag']}", "bytes": trash.size(Path(b["folder"]))} for b in ([] if llama_same.follows(app.base) else view(app)) if b["old"]]
 
 
 def away(folder: Path) -> bool:

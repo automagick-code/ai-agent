@@ -9,11 +9,12 @@ from typing import Any, Callable
 from . import hf, paths, scanner
 from .launch import Ports
 from .model_config import ModelConfig
+from . import llama_same
 from .server import ModelServer
 from .store import JsonStore
 from .watchdog import Presence
 
-SETTINGS_DEFAULTS = {"models_dir": "", "server_path": "", "max_tokens": 4096, "starred": "", "ui_scale": 120, "look": {}, "list_collapsed": False, "hub_collapsed": False, "closed_groups": [], "long_task": False, "pinned": {}}
+SETTINGS_DEFAULTS = {"models_dir": "", "server_path": "", "llama_dir": "", "max_tokens": 4096, "starred": "", "ui_scale": 120, "look": {}, "list_collapsed": False, "hub_collapsed": False, "closed_groups": [], "long_task": False, "pinned": {}}
 
 
 class App:
@@ -41,7 +42,7 @@ class App:
 
     def server_path(self) -> str:
         value = str(self.settings.load().get("server_path", "")).strip()
-        return value or paths.default_server_path(self.base)
+        return value or llama_same.follows(self.base).get("exe") or paths.default_server_path(self.base)
 
     def _default_launcher(self) -> tuple[list[str], str | None]:
         exe = self.server_path()

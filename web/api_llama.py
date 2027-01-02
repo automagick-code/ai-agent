@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import threading
 
-from core import engine, flagcheck, launch, llama_builds, llama_keep, updates
+from core import engine, flagcheck, launch, llama_builds, llama_folder, llama_keep, llama_same, updates
 
 _state = {"running": False, "text": "", "error": "", "done": "", "stop": False}
 _lock = threading.Lock()
@@ -24,7 +24,21 @@ def status(app, req):
     with _lock:
         now = {k: _state[k] for k in ("running", "text", "error", "done")}
     own, d = str(app.settings.load().get("server_path") or ""), updates.store(app).load()
-    return {**now, "path": own if own and not any(b["exe"] == own for b in llama_builds.installed(app.base)) else "", "builds": llama_keep.view(app), "keep": llama_keep.count(d), "hidden": d["hidden"], "fit": engine.by_itself(app), "sources": {k: v[1] for k, v in llama_builds.SOURCES.items()}}
+    return {**now, "path": own if own and not any(b["exe"] == own for b in llama_builds.installed(app.base)) else "", "folder": str(llama_builds.home(app.base)), "chosen": llama_same.chosen(app.base), "follows": bool(llama_same.follows(app.base)), "builds": llama_keep.view(app), "keep": llama_keep.count(d), "hidden": d["hidden"], "fit": engine.by_itself(app), "sources": {k: v[1] for k, v in llama_builds.SOURCES.items()}}
+
+
+def _mine(app) -> None:
+    """The workshop only looks while it uses Symphony's (core/llama_same.py)."""
+    if llama_same.follows(app.base):
+        raise ValueError(llama_same.NO)
+
+
+def folder(app, req):
+    """{"path": "C:/..."}: where the versions lie. "" = the usual place."""
+    with _lock:
+        if _state["running"]:
+            raise ValueError("Wait for the download, or stop it first.")
+    return {"ok": True, "text": llama_folder.choose(app, req["body"].get("path"))}
 
 
 def look(app, req):
@@ -37,6 +51,7 @@ def look(app, req):
 
 
 def get(app, req):
+    _mine(app)
     source = str(req["body"].get("source") or "")
     if source not in llama_builds.SOURCES:
         raise ValueError("source is official or unsloth")
@@ -68,6 +83,7 @@ def stop(app, req):
 
 def use(app, req):
     """Only a build of the list; the model is loaded again by the user (the running one goes on with the old build until then)."""
+    _mine(app)
     exe = str(req["body"].get("exe") or "")
     build = next((b for b in llama_builds.installed(app.base) if b["exe"] == exe), None)
     if not build:
@@ -121,4 +137,4 @@ def one(app, req):
     return engine.view(app, found[1]["key"], launch.plan(app, api.ALL_CATALOG, *found)["args"])
 
 
-ROUTES = {("GET", "/api/engine"): one, ("POST", "/api/engine"): one, ("GET", "/api/llama"): status, ("POST", "/api/llama/look"): look, ("POST", "/api/llama/get"): get, ("POST", "/api/llama/stop"): stop, ("POST", "/api/llama/use"): use, ("POST", "/api/llama/path"): path, ("POST", "/api/llama/tidy"): tidy}
+ROUTES = {("GET", "/api/engine"): one, ("POST", "/api/engine"): one, ("GET", "/api/llama"): status, ("POST", "/api/llama/look"): look, ("POST", "/api/llama/get"): get, ("POST", "/api/llama/stop"): stop, ("POST", "/api/llama/use"): use, ("POST", "/api/llama/path"): path, ("POST", "/api/llama/folder"): folder, ("POST", "/api/llama/tidy"): tidy}

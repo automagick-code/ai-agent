@@ -7,7 +7,7 @@ import os
 import shutil
 from pathlib import Path
 
-from . import engine, llama_builds, llama_keep, updates_flags, voice, voice_server
+from . import engine, llama_builds, llama_keep, llama_same, updates_flags, voice, voice_server
 from .updates import bad, newer, parts, pins, same, say, store
 
 log = logging.getLogger("web")
@@ -15,7 +15,7 @@ log = logging.getLogger("web")
 
 def at_start(app, entries: list[dict]) -> None:
     """Every version that was fetched and waits."""
-    for top in (llama_builds.home(app.base), voice.home(app.base)):      # what an ended app left half done
+    for top in (*([] if llama_same.follows(app.base) else [llama_builds.home(app.base)]), voice.home(app.base)):      # what an ended app left half done
         for left in [*top.glob(".old-*"), *top.glob(".new-*")] if top.is_dir() else ():
             shutil.rmtree(left, ignore_errors=True)
     for p in parts(app):

@@ -1,11 +1,18 @@
 {
- "version": "0.63.0",
+ "version": "0.64.0",
  "news": [
-  "Your model reads web pages in your regular browser first, in a tab of its own that stays behind. Is it closed or does a page not come, the quick reader takes over by itself.",
-  "The app goes from one way to the next by itself and remembers what worked on each website.",
-  "A page that asks whether a human is there is left alone, and your model names it."
+  "llama.cpp: each version shows the folder it lies in, and you can choose the folder (Models, Model settings, \"Versions of llama.cpp on this PC\").",
+  "One llama.cpp for both copies: the workshop uses Symphony's version and model settings, so its tests count for Symphony too."
  ],
  "past": [
+  {
+   "version": "0.63.0",
+   "news": [
+    "Your model reads web pages in your regular browser first, in a tab of its own that stays behind. Is it closed or does a page not come, the quick reader takes over by itself.",
+    "The app goes from one way to the next by itself and remembers what worked on each website.",
+    "A page that asks whether a human is there is left alone, and your model names it."
+   ]
+  },
   {
    "version": "0.62.1",
    "news": [
@@ -395,18 +402,6 @@
     "Your browser's extension is new (1.8): press reload at it once.",
     "The log showed tests of the app as \"started by you\" (clients.py, results.txt, 4 to 7 in the morning): they are gone and are no longer written down.",
     "The help request names your project and what you asked for, no longer this app."
-   ]
-  },
-  {
-   "version": "0.33.0",
-   "news": [
-    "Activity in plain words: every step on a website says where and what, such as \"newegg.com: pressed Add to cart\". Steps on the same website are one line that opens into a list. The check mark at the right takes a line off the list without opening it, also the green ones, and \"OK, all\" does it for the whole box.",
-    "Plain pressing, reading and searching on websites is no longer red. Red are only things that count there: paying, sending, deleting, an account, confirming. A fault made every step look as if you had not asked for that website.",
-    "In the chat a browser step is one readable line with the page's name and address. What the model got to read is folded away.",
-    "Buttons without words: the app looks up what the page's own code calls them. Does the code say delete or buy, that row of the permissions counts. The rest is pressed: a new row, \"Buttons the app can not read\", usual: Allow. The log shows a small picture of such a button.",
-    "Long file names no longer stand in one narrow column when the window is small.",
-    "The extension in your browser is new (1.7): press reload at it once on the page with your extensions.",
-    "Each step on a website has a link \"Open the page\", so you can look at it yourself. The picture of a button without words shows a bit of the page around it, the button framed in red."
    ]
   }
  ]

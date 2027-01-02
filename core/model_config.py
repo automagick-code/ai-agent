@@ -5,7 +5,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from . import paths
+from . import llama_same, paths
 from .resolve import clean, resolve as _resolve
 from .store import JsonStore
 
@@ -23,11 +23,15 @@ class ModelConfig:
     # --- persistence helpers ---
 
     def _data(self) -> dict[str, Any]:
-        """Load the full data dict (thread-safe)."""
+        """Load the full data dict (thread-safe). In the workshop: the settings of his own copy (core/llama_same.py)."""
+        if got := llama_same.follows(self._store.path.parent.parent):
+            return {**_DEFAULTS, **got["settings"]}
         return self._store.load()
 
     def _save(self, data: dict[str, Any]) -> None:
         """Save atomically."""
+        if llama_same.follows(self._store.path.parent.parent):
+            raise ValueError(llama_same.NO)
         self._store.save(data)
 
     # --- layers for resolve.resolve(...) ---
@@ -67,6 +71,8 @@ class ModelConfig:
         if not isinstance(bucket, dict):
             bucket = {}
             data[scope] = bucket
+        if id_ in bucket and bucket[id_] == value:    # nothing new to keep (the workshop may not write: core/llama_same.py)
+            return
         bucket[id_] = value
         self._save(data)
 

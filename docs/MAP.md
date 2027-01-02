@@ -148,7 +148,9 @@ The work itself: nothing here knows about the page.
 - `core/live.py` Anything slow runs on the side, so the screen always shows what is happening.
 - `core/live_text.py` Words while he still talks (his wish 12-27 21:12):
 - `core/llama_builds.py` llama.cpp from inside the app:
+- `core/llama_folder.py` The folder the versions of llama.cpp lie in, chosen by him (01-01 20:42):
 - `core/llama_keep.py` Which versions of llama.cpp stay on this PC (his note 12-27 16:14:
+- `core/llama_same.py` ONE llama.cpp FOR BOTH COPIES (his word, 01-01 20:30 to 20:42).
 - `core/logins.py` Passwords for websites and programs, kept by the app and locked by Windows (config/logins.json).
 - `core/manner.py` HOW IT USES MOUSE AND KEYBOARD, FOR EACH PLACE (his wish 12-27 23:46:
 - `core/may_say.py` THE MODEL KNOWS BEFOREHAND WHAT IT MAY NOT DO (his word 12-29 21:03:

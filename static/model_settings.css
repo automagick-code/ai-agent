@@ -130,3 +130,6 @@
 .ms-row .ms-slider-wrap input.ms-slider { width: 80px; flex: none; min-width: 0; }
 .ms-row.src-template input.ms-slider { accent-color: var(--v-template-line); }
 .ms-row.src-llama input.ms-slider { accent-color: var(--v-gguf); }
+
+/* where a version of llama.cpp lies: a long path breaks, it pushes nothing away */
+.builds-where { overflow-wrap: anywhere; }
