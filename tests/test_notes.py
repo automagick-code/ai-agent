@@ -230,7 +230,7 @@ class Page(Base):
         return api_notes.notes_post(self.app, {"body": body, "query": {}})
 
     def test_the_whole_round(self):
-        got = self.post(add={"text": "One", "project": self.project})
+        got = self.post(add={"text": "One", "project": self.project}, list=self.project)
         self.assertEqual((got["notes"][0]["project"], got["projects"], got["said"]), (self.project, [{"id": self.project, "name": "Bikes"}], ""))
         self.assertIn("already", self.post(add={"text": "One", "project": self.project})["said"])
         self.assertIsNone(self.post(change={"id": 1, "project": None})["notes"][0]["project"])

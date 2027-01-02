@@ -30,12 +30,17 @@ class Lessons(Base):
         for n in range(6):
             lessons.put(self.base, f"Topic {n}", "sort the photos", f"text {n}", "you")
         self.assertEqual(len(lessons.under(self.base, "sort my photos")[1]), lessons.AT_ONCE)
-        for bad in (("", "x y", "t"), ("t", " , ", "t"), ("t", "xx", ""), ("t", "xx", "a" * 701)):
+        for bad in (("", "x y", "t"), ("t", " , ", "t"), ("t", "xx", ""), ("t", "xx", "a" * 2001)):
             with self.assertRaises(ValueError):
                 lessons.put(self.base, *bad, "you")
 
     def test_counted_off_dropped(self):
-        id_ = lessons.put(self.base, "T", "backup photos", "x", "you")["id"]
+        his = lessons.put(self.base, "His", "backup photos", "y", "you")["id"]
+        for _ in range(5):
+            lessons.count(self.base, [his], True)
+        self.assertTrue(lessons.view(self.base)[0]["weak"])      # his own stays, only marked
+        lessons.change(self.base, his, drop=True)
+        id_ = lessons.put(self.base, "T", "backup photos", "x", "the model")["id"]
         for _ in range(4):
             self.assertEqual(len(lessons.rows(self.base)), 1)
             lessons.count(self.base, [id_], True)
@@ -180,7 +185,7 @@ class Box(Base):
             self.assertNotIn("sandbox", names(options.Options({})))
         with mock.patch.object(box, "ready", lambda opt, **k: {"linux": "no", "windows": "no", "tool": ""}):
             self.assertNotIn("sandbox", names(self.access().opt))
-        self.assertNotIn("lesson", names(options.Options({"agent": {"learn.on": False}})))
+        self.assertNotIn("lesson", names(options.Options({})))      # one tool for both kinds of notes: note
 
     def test_linux(self):
         did = []

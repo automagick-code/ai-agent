@@ -4,7 +4,7 @@ import { head, row, st, rows } from "./opts.js";
 import { ask } from "./dialog.js";
 import { restart } from "./restart.js";
 
-const ABOUT = { settings: "Switches, permissions, model settings, roles, job flows, lessons, the tools the agent made, keys and passwords.", chats: "All chats with their steps, thinking and plans, notes, timers, and the list of projects.", undo: "The copies for Undo, and the files it deleted.", projects: "The files of your jobs. Models among them are left out." };
+const ABOUT = { settings: "Switches, permissions, model settings, roles, job flows, notes that count only in some jobs, the tools the agent made, keys and passwords.", chats: "All chats with their steps, thinking and plans, the other notes, timers, and the list of projects.", undo: "The copies for Undo, and the files it deleted.", projects: "The files of your jobs. Models among them are left out." };
 let box = null, d = null, sizes = null, found = null, make = new Set(["settings", "chats"]), back = new Set(), file = "", said = "", told = null, timer = 0;
 const size = (n) => (n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : n > 1e6 ? (n / 1e6).toFixed(0) + " MB" : Math.ceil(n / 1e3) + " KB");
 const button = (label, onclick, more = "", off = false) => h("button", { type: "button", class: "btn small " + more, disabled: off, onclick }, label);

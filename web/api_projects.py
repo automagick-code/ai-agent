@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import appdb, cards, chat_folder, chatstore, home, know, lessons, notes, permissions, planner, project_also, project_ask, project_jobs, project_shelf, project_tools, projects, pytest_offer, roadmap, steer
+from core import appdb, cards, chat_folder, chatstore, home, know, permissions, planner, project_also, project_ask, project_jobs, project_shelf, project_tools, projects, pytest_offer, roadmap, steer
 
 
 def _test(p: dict, test) -> bool:
@@ -66,30 +66,12 @@ def post(app, req):
 
 
 def know_get(app, req):
-    """What is known about one project: page Jobs, Projects."""
-    return know.of(app.base, int(req["query"].get("project") or 0))
-
-
-def know_post(app, req):
-    """{project, add: text} | {project, note|lesson: id, on|drop|everywhere}"""
-    b = req["body"]
-    appdb.open_db(app.base)
-    id_ = b.get("project")
-    if type(id_) is not int or not projects.get(id_):
+    """The jobs of one project and the commands it learned: page Jobs, Projects. Its notes: /api/notes?project=."""
+    cards.open_db(app.base)
+    p = projects.get(int(req["query"].get("project") or 0))
+    if not p:
         raise ValueError("There is no such project.")
-    now = know.of(app.base, id_)
-    if "add" in b:
-        notes.add(app.base, b["add"], id_)
-    elif any(x["id"] == b.get("note") for x in now["notes"]):
-        if b.get("drop") is True:
-            notes.remove(app.base, b["note"])
-        else:
-            notes.change(app.base, b["note"], **({"project": None} if b.get("everywhere") is True else {"on": b.get("on") is True}))
-    elif any(x["id"] == b.get("lesson") for x in now["lessons"]):
-        lessons.change(app.base, b["lesson"], **{k: b[k] for k in ("on", "drop", "everywhere") if k in b})
-    else:
-        raise ValueError("This one is gone.")
-    return know.of(app.base, id_)
+    return know.of(app.base, p["id"], p["name"])
 
 
-ROUTES = {("GET", "/api/projects/know"): know_get, ("POST", "/api/projects/know"): know_post, ("GET", "/api/projects"): get, ("POST", "/api/projects"): post}
+ROUTES = {("GET", "/api/projects/know"): know_get, ("GET", "/api/projects"): get, ("POST", "/api/projects"): post}

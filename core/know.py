@@ -1,10 +1,10 @@
-"""WHAT IS KNOWN ABOUT ONE PROJECT stands with the project and goes with it (his word 01-01 13:47): notes (always told at the start of its chats) and lessons (told only when a job fits). Here: old notes that are about one project move to it, once."""
+"""WHAT IS KNOWN ABOUT ONE PROJECT stands with the project and goes with it (his word 01-01 13:47): its notes (note_list.py), its jobs, and the commands it learned. Here: old notes that are about one project move to it, once."""
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-from . import grants, lessons, notes
+from . import cards, grants, learn, lessons, note_list, notes, project_jobs
 
 SMALL = {"the", "a", "an", "of", "for", "and", "my", "new", "project"}
 
@@ -32,16 +32,14 @@ def adopt(base, projects: list[dict]) -> int:
     return n
 
 
-def of(base, project: int) -> dict:
-    """{notes, lessons} of this project alone."""
-    return {"notes": [x for x in notes.listing(base) if x["project"] == project], "lessons": [x for x in lessons.view(base) if x.get("project") == project]}
+def of(base, project: int, name: str = "") -> dict:
+    """{jobs, learned} of this project alone; its notes: note_list.view(base, project)."""
+    return {"jobs": project_jobs.jobs(base, project)[:30], "learned": learn.listing([c for c in cards.every(project) if c["project_id"] == project], {project: name})}
 
 
 def drop(base, project: int) -> int:
-    now = of(base, project)
     grants.drop_project(base, project)
-    for x in now["notes"]:
-        notes.remove(base, x["id"])
-    for x in now["lessons"]:
-        lessons.change(base, x["id"], drop=True)
-    return len(now["notes"]) + len(now["lessons"])
+    rows = note_list.view(base, project)
+    for x in rows:
+        note_list.remove(base, x["id"])
+    return len(rows)

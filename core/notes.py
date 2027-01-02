@@ -1,4 +1,4 @@
-"""The user's notes: short texts that go along at the start of every new chat, for all projects or for one.
+"""The notes that go along ALWAYS: short texts at the start of every new chat, for all projects or for one. Those that go along only when it is about something: lessons.py; both as one list: note_list.py.
 All in one file that can be read and changed by hand: config/notes.json. Nothing is scored, aged or added on its own.
 
 One note: id, text, project (its number, or null = all projects), roles (ids of the page Roles; none = at the start of every chat, as "main" does too), on, by (user, model or old memory), added (the day)."""

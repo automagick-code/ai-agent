@@ -6,7 +6,7 @@ import re
 import time
 from pathlib import Path
 
-from . import act_rules, activity, agent_tools, asked, asking, box, browse, cards, danger, downloads, errors, grants, guard, hands, held_words, his_facts, important, job_runs, ladder, lessons, mcp, notes, offers_run, once, policy, recipes, settings_tool, shell, textfile, timers, tool_door, tool_twins, toolbox, undo, watch, ways
+from . import act_rules, activity, agent_tools, asked, asking, box, browse, cards, danger, downloads, errors, grants, guard, hands, held_words, his_facts, important, job_runs, ladder, mcp, note_list, offers_run, once, policy, recipes, settings_tool, shell, textfile, timers, tool_door, tool_twins, toolbox, undo, watch, ways
 from .policy import NotRun
 from .reach import may as reach_may, tool as phone_tool
 from .video import tool as video
@@ -186,8 +186,6 @@ class Runner:
             return browse.run(self.access, args)
         if name == "timer":
             return timers.tool(self.base, args, self.access.chat_id, self.folder())
-        if name == "lesson":
-            return lessons.tool(self.base, args, self.project())
         if name == "phone":
             return phone_tool.run(self.access, args)
         if name == "sandbox":
@@ -197,7 +195,7 @@ class Runner:
         if name == "setting":
             return settings_tool.run(self.access, args)
         if name == "note":
-            return notes.tool(self.base, args, self.project())
+            return note_list.tool(self.base, args, self.project())
         if mcp.owns(self.base, name):
             return mcp.call(self.base, name, args, self.opt, self.project())
         if name == "delete":
@@ -394,7 +392,7 @@ class Runner:
     # ---------- after ----------
     def after(self, name: str, args: dict, ok: bool, result: str, fault: bool) -> str:
         """Writes the call down. Returns what the model should know about that, mostly nothing."""
-        if name in ("note", "timer", "ask_for_help", "tool", "roadmap", "setting", "lesson", "phone") or str(result).startswith("NOT RUN"):
+        if name in ("note", "timer", "ask_for_help", "tool", "roadmap", "setting", "phone") or str(result).startswith("NOT RUN"):
             notes, self.notes = self.notes, []
             return "\n".join(notes)
         try:

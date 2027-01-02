@@ -19,7 +19,7 @@ import * as chat from "./chat.js";
 import { mcpTab, forgetMcp } from "./tools_mcp.js";
 import { browserTab, forgetBrowser } from "./tools_browser.js";
 import { gray, isNew } from "./browser_setup.js";
-import { forgetLessons } from "./lessons.js";
+import { forgetBox } from "./box_state.js";
 import { flowsTab, forgetFlows } from "./flows.js";
 import { forgetPlaces } from "./places.js";
 import { formsTab, forgetForms } from "./formsites.js";
@@ -73,7 +73,7 @@ export async function onShow(_state, sub) {
   const back = sub === "tools" && Boolean(at);         // from the page of a tool, also by the menu
   if (sub === "tools") { at = ""; forgetTool(); }
   if (sub && sub !== tab) { tab = sub; st.said = ""; document.querySelector("#view-tools").scrollTop = 0; }
-  voiceTop = null; mineTop = null; saidTop = null; talkTop = null; awake = null; forgetResults(); forgetPhone(); forgetKept(); forgetManage(); forgetTests(); forgetPrograms(); forgetLessons(); forgetFlowUse(); forgetSend(); forgetActs(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetRoadmaps(); forgetBrowser(); forgetVideos(); forgetActivity();
+  voiceTop = null; mineTop = null; saidTop = null; talkTop = null; awake = null; forgetResults(); forgetPhone(); forgetKept(); forgetManage(); forgetTests(); forgetPrograms(); forgetBox(); forgetFlowUse(); forgetSend(); forgetActs(); forgetFlows(); forgetPlaces(); forgetForms(); forgetMcp(); forgetTimers(); forgetRoadmaps(); forgetBrowser(); forgetVideos(); forgetActivity();
   if (!st.data) st.said = "Loading\u2026";
   draw();                                             // what was there last time stands there at once
   if (back) view_().scrollTop = place.top;

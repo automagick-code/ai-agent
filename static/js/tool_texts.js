@@ -21,7 +21,6 @@ const PLAIN = {
   computer: "Works in the windows of your programs: looks, clicks, types.",
   sandbox: "Runs things in a closed box, apart from your files.",
   video: ["Finds copies among your videos, sorts them, cuts clips.", "It can also say what a video is about. The originals are never changed."],
-  lesson: "Keeps what it learned for the next time.",
   ask_for_help: ["Calls the role Helper when it is stuck.", "Who the Helper is, and when it is asked, is set up under Chat, Roles."],
   ask_contact: "Asks one of your contacts, when you say so or the job needs it.",
   roadmap: ["Keeps the big things for later, for each project."],

@@ -126,7 +126,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
         shape = lambda rows: {x["function"]["name"]: x["function"]["parameters"] if mcp.looks_mcp(x["function"]["name"]) else None for x in rows}
         if shape(first) == shape(specs):              # the same tools, perhaps in other words: the start of the prompt stays as it was, so the server's cache holds
             system, specs = saved[0] if saved[0] and (project.id is None or not place or str(access.roots[0]) in saved[0]) else system, first      # another project: its folder has to stand there
-    learned, ids = lessons.under(app.base, job, project.number()) if access.opt("learn.on") is True and not access.trial else ("", [])
+    learned, ids = lessons.under(app.base, job, project.number(), access.opt("learn.on") is True) if not access.trial else ("", [])
     if messages and messages[-1].get("role") == "user":
         messages = [*messages[:-1], dict(messages[-1], content=today.under(str(messages[-1].get("content", ""))) + his_facts.under(job) + flows.under(app.base, job) + role_cards.under(app.base, job, project.number()) + tool_words.under(app.base, job, [x["function"]["name"] for x in specs]) + learned + role_texts.talk(app.base, chat_id, project.number()))]
     messages = [{"role": "system", "content": fit.system(system)}, *messages]
@@ -190,12 +190,12 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
                 except OSError:                       # a copy to read, nothing depends on it
                     pass
             keep(said)
-            if access.opt("learn.on") is True and not access.trial:
+            if not access.trial:
                 try:
                     lessons.count(app.base, ids, lessons.faults(messages[begun:]) >= lessons.WRONG)
                 except OSError:
                     pass
-                if lessons.faults(messages[begun:]) >= lessons.WRONG and access.opt("learn.look_back") != "off":
+                if lessons.faults(messages[begun:]) >= lessons.WRONG and access.opt("learn.on") is True and access.opt("learn.look_back") != "off":
                     lessons.later(app, port, job, list(messages[begun:]), access.opt("learn.look_back"), ids, project.number())
 
     def keep(said: str) -> None:

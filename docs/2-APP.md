@@ -386,7 +386,7 @@ Usual now (`job_form.shows`: made); any chat can be chosen at the job (`in_chat`
 - Lessons: of one project only there (`project`, `lessons.adopt` for old ones), one that went along four times and did not help in half of them goes by itself. edit_file without old_text but with an empty or wrongly named one is refused: it had added the text at the end.
 
 ## What is known about a project stands with it (0.58.0, his word 01-01 13:47)
-`core/know.py`, `static/js/project_know.js`, page Jobs, Projects: notes (told in every chat of it) and lessons (told when a job fits) in one list; they go when the project is deleted (`project_drop`). Old notes that name a project or its files move to it once (`notes.sorted`). Roles shows only notes for every project, Tools only lessons for every project.
+`core/know.py`, `static/js/project_know.js`, page Jobs, Projects: its notes (4-TOOLS, Notes), its jobs (`project_jobs.jobs`) and the commands it learned (`learn.listing`, only its own cards); they go when the project is deleted (`project_drop`). Old notes that name a project or its files move to it once (`notes.sorted`). Roles shows only notes for every project.
 Gone as settings, always on: logins.save, logins.fill. The page Permissions stands in the group Security.
 
 ## The answer stands in the chat (0.60.0, his word 01-01 14:18)

@@ -143,7 +143,7 @@ class Chat(unittest.TestCase):
 
     # ---------- clearing, restart ----------
     def test_clearing_and_the_next_message(self):
-        self.ctx = 16400
+        self.ctx = 16600
         (self.root / "big.txt").write_text("\n".join(f"row {n} " + "z" * 60 for n in range(55)))
         read = ("read_file", {"path": "big.txt", "want": "*"})
         call = lambda n: ("read_file", {"path": "big.txt", "want": "all", "start_line": 1, "end_line": 50 + n % 6})

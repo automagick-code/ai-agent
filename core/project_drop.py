@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import cards, db, folder_safe, home, know, plan_view, projects, roadmap, sheet, storage, trash
+from . import cards, db, folder_safe, home, know, note_list, plan_view, projects, roadmap, sheet, storage, trash
 
 OFF = " (taken off the list)"
 
@@ -60,7 +60,7 @@ def look(base, id_, access) -> dict:
     chats = [c for c, i in projects._chats(base).items() if i == p["id"]]
     titles = {str(c["id"]): str(c.get("title") or "Chat")[:80] for c, _old in storage._all(base)}
     return {"id": p["id"], "name": p["name"], "folder": str(folder or ""), "stays": why, "files": files, "chats": [{"id": c, "title": titles[c]} for c in chats if c in titles],
-            "ideas": len(roadmap.items(base, p["id"])), "notes": sum(map(len, know.of(base, p["id"]).values())), "cards": len(_cards(p["id"]))}
+            "ideas": len(roadmap.items(base, p["id"])), "notes": len(note_list.view(base, p["id"])), "cards": len(_cards(p["id"]))}
 
 
 def hide(base, id_) -> str:

@@ -1,7 +1,7 @@
 """The user's notes, a look at the start of a chat, and what happens when a chat gets long."""
 from __future__ import annotations
 
-from core import appdb, notes, projects, role_texts, roles
+from core import appdb, note_list, notes, projects, role_texts, roles
 
 
 def preview(app, req):
@@ -10,9 +10,11 @@ def preview(app, req):
 
 
 def notes_get(app, req):
+    """One list: ?project=ID = those of this project, else those for every project. elsewhere: how many more belong to single projects."""
     appdb.open_db(app.base)
-    return {"notes": notes.listing(app.base), "projects": [{"id": p["id"], "name": p["name"]} for p in projects.listing()], "roles": role_texts.names(app.base),
-            "broken": notes.broken(app.base), "longest": notes.LONGEST, "room": notes.ROOM}
+    project = int(req["query"]["project"]) if (req.get("query") or {}).get("project") else None
+    return {"notes": note_list.view(app.base, project), "elsewhere": sum(n["project"] is not None for n in note_list.view(app.base)) if project is None else 0, "projects": [{"id": p["id"], "name": p["name"]} for p in projects.listing()],
+            "roles": role_texts.names(app.base), "broken": notes.broken(app.base)}
 
 
 def _project(app, value) -> int | None:
@@ -31,21 +33,22 @@ def _roles(app, value) -> list[str]:
 
 
 def notes_post(app, req):
-    """{add: {text, project, roles?}}, {change: {id, text?, project?, roles?, on?}} or {remove: id}."""
+    """{add: {text, when?, project, roles?}}, {change: {id, text?, when?, project?, roles?, on?, keep?}} or {remove: id}; list: the project whose list comes back."""
     b, said = req["body"], ""
+    what = b.get("add") if isinstance(b.get("add"), dict) else b.get("change") if isinstance(b.get("change"), dict) else {}
+    what = {k: what[k] for k in ("id", "text", "when", "project", "roles", "on", "keep") if k in what}
+    if "project" in what:
+        what["project"] = _project(app, what["project"])
+    if "roles" in what:
+        what["roles"] = _roles(app, what["roles"])
     if isinstance(b.get("add"), dict):
-        note, new = notes.add(app.base, b["add"].get("text"), _project(app, b["add"].get("project")), roles=_roles(app, b["add"].get("roles")))
+        note, new = note_list.add(app.base, what.get("text"), what.get("when"), what.get("project"), what.get("roles") or ())
         said = "" if new else f"Note {note['id']} says this already{'' if note['on'] else ' (it is switched off)'}."
     elif isinstance(b.get("change"), dict):
-        what = {k: b["change"][k] for k in ("text", "project", "roles", "on") if k in b["change"]}
-        if "project" in what:
-            what["project"] = _project(app, what["project"])
-        if "roles" in what:
-            what["roles"] = _roles(app, what["roles"])
-        notes.change(app.base, b["change"].get("id"), **what)
+        note_list.change(app.base, what.pop("id", None), **what)
     elif "remove" in b:
-        notes.remove(app.base, b["remove"])
-    return dict(notes_get(app, req), said=said)
+        note_list.remove(app.base, b["remove"])
+    return dict(notes_get(app, {"query": {"project": b.get("list")}}), said=said)
 
 
 def long_get(app, req):

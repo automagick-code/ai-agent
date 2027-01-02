@@ -11,7 +11,7 @@ GONE = {"app.names", "app.fold", "app.pictures", "app.picture_side", "keep.copy"
         "voice.line", "input.enter", "input.spot", "typist.on", "typist.keys", "typist.where", "typist.wait", "typist.speed", "typist.enter",
         "plan.where", "plan.begin", "plan.added", "plan.parts", "plan.ask_project", "plan.chat_folder", "run.shell", "run.seconds", "run.most", "run.window", "web.gap", "web.browser", "web.data", "learn.lessons"}
 # taken out of options.py altogether (0.65.0): Natural and Instant took their place. What was saved for them goes at the start
-REMOVED = {"input.path", "input.pace", "input.least", "input.most", "typist.style", "typist.least", "typist.most"}
+REMOVED = {"tool.lesson", "input.path", "input.pace", "input.least", "input.most", "typist.style", "typist.least", "typist.most"}
 HIDDEN = {"browser.small", "browser.top", "browser.tabs_wait", "voice.tidy_there", "voice.send", "phone.only_talk"}      # by kinds of websites, tabs_idle, tidy, turn, and the button "Only messages"
 WAS = {"input.way": "The fastest that works. Mouse and keyboard only. How it moves", "input.type": "All at once. Evenly", "browser.on": "Let the model work in your browser", "browser.place": "Where its page stands", "browser.pointer": "Show me what it presses", "browser.tabs": "Its tabs when a job is done", "browser.tabs_most": "Most tabs at once",
        "browser.tabs_idle": "A tab nobody uses, while the job goes on. Its tab when it asked you something", "browser.with": "What comes with every page. Look behind a page. How it sees a page", "browser.keep_way": "Keep what worked on a website",

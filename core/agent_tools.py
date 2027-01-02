@@ -6,7 +6,7 @@ import shutil
 
 from pathlib import Path
 
-from . import held_words, agent_web, box, browse, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, lessons, logins, old_chats, one_sign, picture_send, policy, reading, recycle, roadmap_words, settings_tool, shell, site_check, site_own, textfile, trash
+from . import held_words, agent_web, box, browse, browse_gate, checks, clipboard, dbview, guard_steps, job_pages, logins, old_chats, one_sign, picture_send, policy, reading, recycle, roadmap_words, settings_tool, shell, site_check, site_own, textfile, trash
 from .permissions import Access
 from .reach import on as phone_on, tool as phone_tool
 from .video import tool as video
@@ -69,9 +69,9 @@ SPECS = [
           "each with a number), click / double / right (on: a number or name of the last look, or x and y), type (text, on; slow true: natural, slower; letters true: one letter after the other, for programs that take no pasted text; how: speed (letters a second), style (natural: letter by letter with random pauses; instant: at once), new_line (enter, shift or space); clipboard true: the text of the user's clipboard instead of text), password (on: a password box; the app types the one it keeps for this program), key (keys: ctrl+s, enter, f5), scroll (amount, minus = down), "
           "drag (on or x, y; to or to_x, to_y), see (question about how it looks; gives a place), wait (text, seconds), focus (window). window: a part of its title. Look again after something has changed.",
           "op", op="string", window="string", on="string", x="integer", y="integer", to="string", to_x="integer", to_y="integer", text="string", keys="string", amount="integer", slow="boolean", letters="boolean", clipboard="boolean", speed="number", style="string", new_line="string", question="string", seconds="integer"),
-    _spec("plan", "note", "The user's notes: short texts that go along with every new chat. op: add (only when the user asks you to remember something; text: one or two "
-          "sentences that make sense alone, in the user's words; where: all (every project) or project (only this one)), list, remove (id: a note you wrote yourself). "
-          "Never for results or plans of your own. Say in the chat what you saved or removed.", "op", op="string", text="string", where="string", id="integer"),
+    _spec("plan", "note", "The user's notes: short texts you get again in later chats. op: add (only when the user asks you to remember something, or says \"learn this\" or \"remember that mistake\"; text: one or two sentences that make sense alone, in the user's words; of a mistake: what goes wrong and what works, with exact names and commands; "
+          "when: leave it out and the note goes along with every new chat; does it matter only in some jobs: words or short phrases a message about such a job will contain, separated by commas; where: all (every project) or project (only this one); id: a note you wrote is changed), list, remove (id: a note you wrote yourself). "
+          "Never for results or plans of your own. Say in the chat what you saved or removed.", "op", op="string", text="string", when="string", where="string", id="string", new="boolean"),
     _spec("plan", "timer", "Something is done later, or again and again, by this PC's clock; the app reckons the times. Only when the user asks for it. op: add, change (id, and what is new), list, remove (id). ONE job = one entry, also when it runs several times a day (times). For work give name (two to five words) and about (one plain sentence for the user, who is no programmer: what it does for him, no file names), and fields = [{name, value}] for what he may want to change later (what to look for, highest price, websites). "
           "add: what = the reminder, or the whole job so that it is understood alone, with full paths; do = remind (he is only shown the text), work (you do it then, with all tools, and he gets your answer in this chat), watch (one value is looked at again and again, such as a price: what = the thing exactly, url = its page when there is one, tell = change, below or above with limit; needs every or weekdays; the app remembers the value and only then tells him) or check (the app runs command alone and tells him; tell: change, works, fails or always; then: what you do when it tells). "
           "When: in_minutes; or date (2027-01-31) and time (09:30); or again and again: every (minutes, hours, days, weeks, months) with number, or weekdays (Monday ...), with time or times (several a day). phone_when: never, found (only when it found something) or always. next_job: the id of a job that starts when this one is done and gets its result. workflow: the full path of a workflow file it is to follow. "
@@ -87,7 +87,6 @@ SPECS = [
     _spec("read", "picture", "Look once more at a picture the user put into this chat, also one that is not in front of you any more. number: the one in [picture 2: ...]. question: what you want to know.", "number question", number="integer", question="string"),
     ("plan", roadmap_words.SPEC),                     # core/roadmap_chat.py
     ("plan", settings_tool.SPEC),
-    ("plan", lessons.SPEC),
     ("run", box.SPEC),
     ("plan", phone_tool.SPEC),                       # core/reach
     ("read", video.SPEC),
@@ -98,7 +97,7 @@ ACTION = {s["function"]["name"]: a for a, s in SPECS}
 
 def specs(modes: dict, opt=None) -> list[dict]:
     """The tools the model gets to see. What is switched off is not in the prompt at all."""
-    here = {"browser": lambda: opt("browser.on") is True, "sandbox": lambda: box.there(opt), "lesson": lambda: opt("learn.on") is True, "phone": phone_on, "video": lambda: opt("video.on") is True, "picture": lambda: opt("app.pictures") is True}      # only there when he switched them on
+    here = {"browser": lambda: opt("browser.on") is True, "sandbox": lambda: box.there(opt), "phone": phone_on, "video": lambda: opt("video.on") is True, "picture": lambda: opt("app.pictures") is True}      # only there when he switched them on
     tools = [s for a, s in SPECS if modes.get(a) != "off" and not (opt and opt(f"tool.{s['function']['name']}") == "off") and (s["function"]["name"] not in here or opt and here[s["function"]["name"]]())]
     plan = {s["function"]["name"] for a, s in SPECS if a in ("plan", "input")}
     return tools if any(s["function"]["name"] not in plan for s in tools) else []          # the plan alone is not worth it
@@ -106,7 +105,7 @@ def specs(modes: dict, opt=None) -> list[dict]:
 
 def gate(access: Access, name: str, args: dict) -> dict | None:
     """None = go ahead. A dict = ask the user first. NotRun = refused or held back, with the reason (see policy.py)."""
-    if name in ("note", "timer", "ask_for_help", "tool", "roadmap", "setting", "lesson"):
+    if name in ("note", "timer", "ask_for_help", "tool", "roadmap", "setting"):
         verdict, state = policy.Verdict(), access.opt(f"tool.{name}")
         if state == "off":
             raise policy.NotRun(f"The tool {name} is not available: the user has switched it off on the Tools page.")

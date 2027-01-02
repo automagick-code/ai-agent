@@ -5,12 +5,12 @@ import json
 import os
 from pathlib import Path
 
-from core import act_rules, agent_web, appdb, box, flows, lessons, notes, options, permissions, planner, project_drop, projects, role_texts, search_chain, send_rules, tool_words, turns
+from core import act_rules, agent_web, appdb, box, flows, note_list, options, permissions, planner, project_drop, projects, role_texts, search_chain, send_rules, tool_words, turns
 
 SHAPE = {"type": "object", "additionalProperties": False, "required": ["notes"], "properties": {"notes": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["id", "say", "why"], "properties": {
     "id": {"type": "integer"}, "say": {"type": "string", "enum": ["keep", "look", "drop"]}, "why": {"type": "string"}}}}}}
-ASK = ("These are short notes a user keeps for his local AI helper; each goes along with every new chat. Say for each one whether it still earns its place: keep = a lasting fact or wish of his; look = it may be out of date, names a version, a date, a path or a thing that changes, "
-       "or it is about how the helper app itself works or is built (the app has changed a lot); drop = it is about one finished job or a test, says nothing, or another note says the same. why: at most twelve plain words. Be strict: a note that is only sometimes useful is look.")
+ASK = ("These are short notes a user keeps for his local AI helper; each goes along with every new chat, or only when a message is about what stands beside it. Say for each one whether it still earns its place: keep = a lasting fact or wish of his; look = it may be out of date, names a version, a date, a path or a thing that changes, "
+       "or it is about how the helper app itself works or is built (the app has changed a lot); drop = it is about one finished job or a test, says nothing, or another note says the same. why: at most twelve plain words. Be strict: a note that goes along always and is only sometimes useful is look.")
 
 
 def flows_get(app, req):
@@ -47,32 +47,15 @@ def places_post(app, req):
 
 
 def check_notes(app, req):
-    """The local model looks over all notes. It changes nothing."""
+    """The local model looks over the notes of one list (project: a number, or none = those for every project). It changes nothing."""
     st = app.server.status()
     if st.get("state") != "ready":
         raise ValueError("Load a model first.")
-    rows = notes.listing(app.base)[:120]
+    rows = [n for n in note_list.view(app.base, req["body"].get("project")) if not n["waits"]][:120]
     if not rows:
         return {"notes": []}
-    got = planner.ask(st["port"], ASK, "\n".join(f"[{n['id']}] ({n['added'] or 'no date'}, {'on' if n['on'] else 'off'}) {n['text'][:600]}" for n in rows), SHAPE, 1500)
-    ids = {n["id"] for n in rows}
-    return {"notes": [x for x in json.loads(got["text"])["notes"] if x["id"] in ids]}
-
-
-def lessons_get(app, req):
-    names = {p["id"]: p["name"] for p in projects.listing()}
-    return {"rows": [{**r, "of": names.get(r.get("project"), "") if r.get("project") else ""} for r in lessons.view(app.base)]}
-
-
-def lessons_post(app, req):
-    """{put: {id, topic, when, text}}, {id, keep: true}, {id, on} or {id, drop: true}"""
-    b = req["body"]
-    if isinstance(b.get("put"), dict):
-        p = b["put"]
-        lessons.put(app.base, p.get("topic"), p.get("when"), p.get("text"), "you", id_=int(p.get("id") or 0) or None)
-    else:
-        lessons.change(app.base, int(b.get("id") or 0), **{k: b[k] for k in ("keep", "on", "drop") if k in b})
-    return lessons_get(app, req)
+    got = planner.ask(st["port"], ASK, "\n".join(f"[{at}] ({n['added'] or 'no date'}, {'on' if n['on'] else 'off'}, {'only when it is about: ' + n['when'] if n['when'] else 'always'}) {n['text'][:600]}" for at, n in enumerate(rows, 1)), SHAPE, 1500)
+    return {"notes": [{**x, "id": rows[x["id"] - 1]["id"]} for x in json.loads(got["text"])["notes"] if 1 <= x["id"] <= len(rows)]}
 
 
 def box_get(app, req):
@@ -141,6 +124,6 @@ def sends(app, req):
 
 
 ROUTES = {("GET", "/api/flow-use"): flow_use, ("POST", "/api/flow-use"): flow_use, ("GET", "/api/tool-words"): words, ("POST", "/api/tool-words"): words, ("GET", "/api/act-rules"): acts, ("POST", "/api/act-rules"): acts, ("GET", "/api/send-rules"): sends, ("POST", "/api/send-rules"): sends,
-          ("GET", "/api/lessons"): lessons_get, ("POST", "/api/lessons"): lessons_post, ("GET", "/api/box"): box_get, ("POST", "/api/box"): box_post,
+          ("GET", "/api/box"): box_get, ("POST", "/api/box"): box_post,
           ("GET", "/api/flows"): flows_get, ("POST", "/api/flows"): flows_post, ("GET", "/api/search-places"): places_get, ("POST", "/api/search-places"): places_post,
           ("POST", "/api/notes/check"): check_notes, ("GET", "/api/projects/drop"): project_look, ("POST", "/api/projects/drop"): project_drop_}

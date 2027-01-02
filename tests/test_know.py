@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core import know, lessons, notes
+from core import know, lessons, note_list, notes
 
 
 class Know(unittest.TestCase):
@@ -31,14 +31,14 @@ class Know(unittest.TestCase):
         notes.add(self.base, "two")
         row = lessons.put(self.base, "The price file", "prices, csv", "It is a csv file, no database.", "you", project=4)
         other = lessons.put(self.base, "Another thing", "other", "Something else that stays.", "you")
-        self.assertEqual([len(x) for x in know.of(self.base, 4).values()], [1, 1])
+        self.assertEqual(len(note_list.view(self.base, 4)), 2)
         self.assertEqual(know.drop(self.base, 4), 2)
         self.assertEqual(([n["text"] for n in notes.listing(self.base)], [r["id"] for r in lessons.rows(self.base)]), (["two"], [other["id"]]))
         self.assertNotEqual(row["id"], other["id"])
 
     def test_a_lesson_he_frees_stays_free(self):
         row = lessons.put(self.base, "The price file", "prices, csv", "prices.csv is a csv file.", "you", project=4)
-        lessons.change(self.base, row["id"], everywhere=True)
+        lessons.change(self.base, row["id"], project=None)
         rows = [{"id": 4, "folder": str(self.base / "deals")}]
         self.assertEqual((lessons.adopt(self.base, rows), lessons.rows(self.base)[0]["project"]), (0, None))
 

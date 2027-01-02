@@ -61,7 +61,7 @@ class Day(Case):
         self.assertEqual(sorted((r["kind"], r["what"], r["bad"], r["late"]) for r in d["timed"]), [("reminder", "call the dentist", False, False), ("timer", "news", True, True), ("timer", "price of the NAS", False, False)])
         self.assertEqual([(f["made"], f["changed"], f["deleted"], f["open"]) for f in d["files"]], [(["/p/new.txt"], ["/p/there.txt"], ["/p/old.txt"], "1")])
         self.assertEqual([(w["what"], w["title"]) for w in d["waiting"]], [("run_command: git push", "Garden")])
-        self.assertEqual(sorted(x["kind"] for x in d["learned"]), ["lesson", "tool"])
+        self.assertEqual(sorted(x["kind"] for x in d["learned"]), ["note", "tool"])
         self.assertEqual({(f["what"], f["times"]) for f in d["failed"]}, {("news", 1), ("The reply ended with an error", 1), ("web_page", 2)})
         text = day.text(d)
         for word in ("399 dollars", "Plan the garden", "1 made (new.txt)", "git push", "needs cookies", "web_page 2 times"):

@@ -1,11 +1,19 @@
 {
- "version": "0.68.0",
+ "version": "0.69.0",
  "news": [
-  "The page Ways is gone: the app goes through the ways by itself. Programs: a command first, then the buttons of the window, then Natural.",
-  "What worked stands at the single program or website now, as \"What works here\". Choose it yourself there, then it stays.",
-  "A job flow you keep also says which way worked in the program."
+  "One list \"Notes\" (Chat, Roles): notes and lessons are one thing now. Each goes along always, only when your message is about something, or only for some roles.",
+  "A project shows its own notes, its jobs and the commands it learned: Jobs, Projects.",
+  "\"Learn this\" in a chat writes such a note. A note you wrote yourself never goes away by itself."
  ],
  "past": [
+  {
+   "version": "0.68.0",
+   "news": [
+    "The page Ways is gone: the app goes through the ways by itself. Programs: a command first, then the buttons of the window, then Natural.",
+    "What worked stands at the single program or website now, as \"What works here\". Choose it yourself there, then it stays.",
+    "A job flow you keep also says which way worked in the program."
+   ]
+  },
   {
    "version": "0.67.0",
    "news": [
@@ -378,13 +386,6 @@
     "The list of websites opens in a window of its own",
     "Dictation: words appear while you talk with a pinned window too, and the pause can go down to 0.2 seconds",
     "Updates: Symphony comes first, a real progress bar, and no more lines to click away after ffmpeg"
-   ]
-  },
-  {
-   "version": "0.36.1",
-   "news": [
-    "Lists of websites: each says what it is for, green \"Good: it may go there\" or red \"Blocked\". The refresh is a small round arrow. \"Try one\": type a website and see what the app would do.",
-    "Phone page: where \"Add to Home screen\" is, on Android and on the iPhone."
    ]
   }
  ]

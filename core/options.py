@@ -339,10 +339,10 @@ GROUPS = [
         _b("mine.learn", "Learn more by itself", "When it is very sure that a long sentence was yours, it keeps a sample of it, eight at most. So it follows your voice through the year. You can remove them above under Learned by itself.", False),
     ]),
     ("learn", "Learning from mistakes", [
-        _b("learn.on", "Learn from mistakes", "Lessons, and commands that failed. Lessons: say \"learn this\", and the model writes one short lesson; it goes along only when your message is about such a job, and one that does not help goes by itself. Commands: When a command failed and another form of it worked, the app writes both down and uses the right one the next time. It costs no time: the model is not asked. "
-           "What hangs on the files of a project counts only there, everything else everywhere. See it, or say where it counts, on the page Tools, under What it learned. Off: nothing new is written down, what it knows is still used.", True),
+        _b("learn.on", "Learn from mistakes", "When a command failed and another form of it worked, the app writes both down and uses the right one the next time. It costs no time: the model is not asked. "
+           "What hangs on the files of a project counts only there, everything else everywhere. See it, or say where it counts, on the page Tools, under What it learned, or at the project. Off: nothing new is written down, no job is reviewed, and notes from such reviews rest. What you wrote or told it to remember still counts.", True),
         _b("learn.lessons", "Lessons", "Say \"learn this\" or \"remember that mistake\", and the model writes one short lesson: what went wrong, what works, and in which jobs it counts. It goes along only when your message is about such a job, at most three at once. Off: none is written and none goes along.", True),
-        _c("learn.look_back", "Review a job that went badly", "When three or more steps of a job went wrong, your model looks at it once more afterwards and may write one lesson. It takes about half a minute and stops as soon as you write. Ask: it waits on this page until you press Keep.", "ask", ("off", "Off"), ("ask", "Ask me"), ("on", "Keep it at once")),
+        _c("learn.look_back", "Review a job that went badly", "When three or more steps of a job went wrong, your model looks at it once more afterwards and may write one note about it, which goes along only in such jobs. It takes about half a minute and stops as soon as you write. Ask: the note waits above, under Notes, until you press Keep.", "ask", ("off", "Off"), ("ask", "Ask me"), ("on", "Keep it at once")),
     ]),
 ]
 SETTINGS = {s["id"]: s for _g, _t2, items in GROUPS for s in items}

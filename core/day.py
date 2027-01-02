@@ -1,4 +1,4 @@
-"""WHAT IT DID on one day (his word, 12-27: "What it did today, that would be good"), put together from what is written down anyway: the chats, the timers' news, the undo lists, his list, lessons, tool cards, failed tools. Nothing new is recorded for it and no model is asked.
+"""WHAT IT DID on one day (his word, 12-27: "What it did today, that would be good"), put together from what is written down anyway: the chats, the timers' news, the undo lists, his list, notes the model wrote, tool cards, failed tools. Nothing new is recorded for it and no model is asked.
 Test chats (their number begins with "try") stay out."""
 from __future__ import annotations
 
@@ -116,7 +116,7 @@ def of(base, day: str) -> dict:
     today = a <= datetime.now().timestamp() < b
     waiting = [{"id": x["id"], "what": f"{x['name']}: {_line(x.get('shown') or x['args'].get('command') or x['args'].get('path') or '')}", "why": _line(x.get("why")), "chat": str(x.get("chat") or ""), "at": x["time"]}
                for x in held.listing(base)["items"] if x["state"] == "open" and not _test(x.get("chat")) and (today or a <= x["time"] < b)]
-    learned = [{"what": f"{r['topic']}: {r['text']}", "kind": "lesson", "waits": bool(r.get("waits"))} for r in lessons.rows(base) if a <= float(r.get("at") or 0) < b]
+    learned = [{"what": f"{r['topic']}: {r['text']}", "kind": "note", "waits": bool(r.get("waits"))} for r in lessons.rows(base) if a <= float(r.get("at") or 0) < b]
     names = {str(e["id"]): _line(e["what"], 80) for e in timers.rows(base)}
 
     def named(row: dict) -> dict:

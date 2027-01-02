@@ -143,7 +143,7 @@ The work itself: nothing here knows about the page.
 - `core/learn.py` LEARNING, the one way there is:
 - `core/learn_program.py` LEARN A PROGRAM (his go, 12-25 21:54):
 - `core/leave_check.py` WHAT HE DOES NOT WANT TO BE SENT, in his own loose words (his wish, 12-26 20:23):
-- `core/lessons.py` LESSONS (his letter H, built 12-26 after everything else):
+- `core/lessons.py` NOTES THAT GO ALONG ONLY WHEN A JOB IS ABOUT THEM (his letter H, built 12-26 as "lessons"; since 0.69.0 one list with the other notes, core/note_list.py):
 - `core/link_front.py` A link he clicked opens in his browser, and the browser comes to the front (his word 12-29 21:30:
 - `core/live.py` Anything slow runs on the side, so the screen always shows what is happening.
 - `core/live_text.py` Words while he still talks (his wish 12-27 21:12):
@@ -177,7 +177,8 @@ The work itself: nothing here knows about the page.
 - `core/my_voice.py` ONLY MY VOICE (his wish, 12-27:
 - `core/new_here.py` THE FIRST START OF A NEW INSTALLATION (12-30 21:02, a version for others):
 - `core/new_tests.py` A new test that shows a change has to fail on the program as it was before (agreed 12-25).
-- `core/notes.py` The user's notes:
+- `core/note_list.py` ONE LIST "NOTES" (his word 01-01 13:59):
+- `core/notes.py` The notes that go along ALWAYS:
 - `core/offers.py` WHAT A TIMED JOB HAS SEEN BEFORE (his word 01-01 16:15:
 - `core/offers_page.py` THE OFFERS ON A PAGE, without the model (his word 01-01 16:15:
 - `core/offers_run.py` THE APP LOOKS FIRST (his word 01-01 16:15:
@@ -548,6 +549,7 @@ The page.
 - `static/js/backup.js` Page General, block "Backup" (core/backup.py, core/restore.py):
 - `static/js/bars.js` The two bars beside the chat:
 - `static/js/best.js` How well each model did the tests for a kind of work (core/model_roles.py).
+- `static/js/box_state.js` The tool "sandbox":
 - `static/js/browser_setup.js` WORKING IN HIS BROWSER NEEDS THE EXTENSION (his word 12-30 20:51):
 - `static/js/chat.js` Chat page.
 - `static/js/chat_delete.js` The question before a chat is deleted that has a folder of its own or in which a project was begun:
@@ -583,7 +585,6 @@ The page.
 - `static/js/jobs_list.js` The list on the page "Timed jobs" (core/timers.py, core/job_form.py):
 - `static/js/keys.js` Page Security, "Connections":
 - `static/js/left_out.js` Under the message box:
-- `static/js/lessons.js` Page "Lessons" (core/lessons.py):
 - `static/js/links.js` Part of the page Security, "Connections" (web/api_backend.py):
 - `static/js/listen.js` Cuts what the microphone hears into pieces, at the pauses.
 - `static/js/listen_worklet.js` Hands the sound of the microphone over in pieces of about a tenth of a second.
@@ -605,7 +606,7 @@ The page.
 - `static/js/my_voice.js` Page Voice, "Other voices" (stay with the one who starts, or only his):
 - `static/js/my_voice_teach.js` Teaching it his voice:
 - `static/js/nav.js` The menu of the settings:
-- `static/js/notes.js` Notes, a section of the page Roles:
+- `static/js/notes.js` THE ONE LIST "NOTES" (core/note_list.py):
 - `static/js/on_screen.js` Nothing that pops up may leave the window (his word 12-30 00:47:
 - `static/js/opts.js` The settings that come from the server (core/options.py):
 - `static/js/outside.js` Parts of the pages Roles and Connections:

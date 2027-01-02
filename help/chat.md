@@ -1,7 +1,7 @@
 <!--
 page: The chat
 opens: chat
-files: static/js/chat.js, static/js/askbox.js, static/js/chat_names.js, static/js/live_open.js, static/js/pictures.js, static/js/file_links.js, static/js/job_live.js, static/js/job_run.js, web/api_files.py, core/chat_name.py, core/steer.py, core/turns.py, core/context_budget.py, core/old_chats.py, core/approvals.py
+files: static/js/chat.js, static/js/askbox.js, static/js/chat_names.js, static/js/live_open.js, static/js/pictures.js, static/js/notes.js, static/js/file_links.js, static/js/job_live.js, static/js/job_run.js, web/api_files.py, core/chat_name.py, core/steer.py, core/turns.py, core/context_budget.py, core/old_chats.py, core/approvals.py
 -->
 # The chat
 
@@ -67,7 +67,10 @@ A chat that is at work has a name that shines. A timed job leaves its results in
 ## What the model remembers
 - **In one chat:** everything, until its memory (the "context") is full. The small numbers at the bottom left show how full it is. In a long job Symphony clears the chat for the model by itself and keeps the plan, the place in it, and your own words. You still see everything.
 - **From other chats:** nothing by itself. When you speak of something from before, the model can search your old chats. A new chat in a project gets a list of that project's jobs.
-- **Notes:** say "remember that ..." and it writes a note that counts in later chats. They stand under Chat, Roles.
+- **Notes:** say "remember that ..." and it writes a note that counts in every later chat. Say "learn this" after a mistake, and it writes one that goes along only when a message is about such a job.
+  - Notes for everything stand under Chat, Roles, "Notes". Notes of one project stand under Jobs, Projects, in that project, with its jobs and the commands it learned.
+  - **Edit** changes the words, when a note goes along (always, only when it is about something, only for some roles), and for which project.
+  - After a job in which several steps went wrong, your model may suggest a note. It waits at the top of the list until you press **Keep** or **No**. Switch: "Review a job that went badly", below the notes.
 
 ## Known limits
 - The model can be wrong, and it can sound sure while it is. Check what matters.

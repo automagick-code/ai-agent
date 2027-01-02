@@ -43,7 +43,7 @@ const opened = new Set();                              // the projects he has un
 async function takeAway(p, done, tell, hid = false) {
   let d;
   try { d = (await api("/api/projects/drop?id=" + p.id)).look; } catch (e) { return tell(e.message, true); }
-  const n = (k, one, many) => (k ? `${k} ${k === 1 ? one : many}` : ""), goes = [n(d.chats.length, "chat", "chats"), "its sheet", n(d.ideas, "idea", "ideas"), n(d.notes, "note or lesson", "notes and lessons"), n(d.cards, "tool card", "tool cards")].filter(Boolean).join(", ");
+  const n = (k, one, many) => (k ? `${k} ${k === 1 ? one : many}` : ""), goes = [n(d.chats.length, "chat", "chats"), "its sheet", n(d.ideas, "idea", "ideas"), n(d.notes, "note", "notes"), n(d.cards, "tool card", "tool cards")].filter(Boolean).join(", ");
   const what = await choose([h("p", {}, h("b", {}, p.name)), h("p", { class: "small" }, h("b", {}, "Delete everything: "), `${goes}` + (d.folder && !d.stays ? ` and its folder with ${n(d.files, "file", "files") || "no files"}. The folder lies in the app's trash for a while, chats can not be brought back.` : ". Chats can not be brought back.")),
     d.folder ? h("p", { class: "muted small" }, d.folder + (d.stays ? `. This folder stays, because ${d.stays}.` : "")) : "", d.chats.length ? h("details", { class: "small" }, h("summary", {}, "Which chats"), d.chats.slice(0, 60).map((c) => h("div", { class: "muted" }, c.title))) : "",
     hid ? "" : h("p", { class: "small" }, h("b", {}, "Only hide: "), "nothing is deleted; \"Show again\" at the bottom of this page brings it back.")], [["Cancel", ""], ...(hid ? [] : [["Only hide", "hide"]]), ["Delete everything", "delete"]]);
@@ -66,10 +66,10 @@ export function projectTab(tell) {
         state.textContent = busy;
         try { draw(await api("/api/sheets", { id: p.id, ...body })); } catch (e) { state.textContent = e.message; }
       };
-      return h("details", { class: "perm-card", open: opened.has(p.id), ontoggle: (e) => { if (e.target.open) { opened.add(p.id); if (!e.target.querySelector(".proj-know")) e.target.append(knows(p)); } else opened.delete(p.id); } }, h("summary", {}, h("b", {}, p.name), h("span", { class: "muted small" }, `  ${p.folder || "no folder yet"}${p.text ? p.stale ? " · may be out of date" : "" : " · no sheet yet"}`)), text,
+      return h("details", { class: "perm-card", open: opened.has(p.id), ontoggle: (e) => { if (e.target.open) { opened.add(p.id); if (!e.target.querySelector(".proj-know")) e.target.append(knows(p, tell)); } else opened.delete(p.id); } }, h("summary", {}, h("b", {}, p.name), h("span", { class: "muted small" }, `  ${p.folder || "no folder yet"}${p.text ? p.stale ? " · may be out of date" : "" : " · no sheet yet"}`)), text,
         h("div", { class: "row" }, h("button", { type: "button", class: "btn primary small", onclick: () => send({ text: text.value }, "Saving…") }, "Save"),
           p.folder ? h("button", { type: "button", class: "btn small", onclick: async () => (!p.by_hand || await ask("This replaces your own text. Go on?")) && send({}, "The model is reading the project. This can take a minute…") }, p.text ? "Make it again" : "Make it now") : "",
-          h("button", { type: "button", class: "btn small", onclick: () => away(p) }, "Hide or delete\u2026"), state), opened.has(p.id) ? knows(p) : "");
+          h("button", { type: "button", class: "btn small", onclick: () => away(p) }, "Hide or delete\u2026"), state), opened.has(p.id) ? knows(p, tell) : "");
     }), data.projects.length ? "" : h("div", { class: "muted small" }, "No projects yet."));
   api("/api/sheets").then(draw).catch((e) => tell(e.message, true));
   hidden();

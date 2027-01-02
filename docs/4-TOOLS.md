@@ -53,8 +53,10 @@ A map of the project ranked by use, who calls whom, what a change may break, and
 ## Timers (`core/timers.py`)
 Once or again and again: remind, or do a piece of work in a chat of its own. The model has the tool `timer`; the user has the tab Timers. In timed work nobody can say yes, so what needs a yes is held. A timer can also be a CHECK: the app runs a command without the model and tells him when the answer changed, when it works, when it fails, or each time; then the model may do something with it. Or a workflow.
 
-## Notes (`core/notes.py`)
-Short texts of the user, for all projects or for one, that go along with every new chat. The model saves one only when asked to remember.
+## Notes: one list (0.69.0, his word 01-01 13:59)
+`core/note_list.py`, tool "note", `static/js/notes.js` (page Roles; a project shows its own). Notes and lessons are one thing: each goes along always, only when his message is about something (`when`), or only with chosen roles.
+Two files stay behind it: `core/notes.py` (always; config/notes.json) and `core/lessons.py` (with a `when`; config/lessons.json), because only the second kind is counted and can wait for his Keep. Numbers: 7, and w7 with a `when`. A note that gets or loses its `when` moves to the other file and gets a new number.
+The tool "lesson" and its page under Tools are gone; "learn this" is `note` op add with `when`. The model changes and removes only what it wrote. What HE wrote never goes by itself, also when it does not seem to help: it is only marked. "Learn from mistakes" off: no second look, and what a second look wrote rests.
 
 ## MCP: tools made by others (`core/mcp`)
 Servers are added on the tab MCP. Their tools ask by default. Descriptions that are too long are cut. NOT yet tried with a real server.
@@ -78,8 +80,8 @@ Tests with the real model: see 10.
 ## The sandbox (0.8.0, his letter I, called closed box until 0.15; OFF until he switches it on: page Tools, sandbox)
 `core/box.py`, tool "sandbox" (settings box.*), only in the prompt when it is on and the PC has Docker/Podman or Windows Sandbox (`wsb`, Windows 11 24H2 Pro). A fresh system each time. The project's folder only to read, results in PROJECT/_box, no internet (No / Ask me / Yes). The app installs and downloads nothing: the page says what is missing. Tried with real Docker on Linux (no writing outside, no network, nothing left behind). NOT tried: Windows Sandbox; `wsb start` may open a window. As a second lock the box refuses when it finds a network although it should have none.
 
-## Lessons (0.8.0, his letter H; page Chat, Lessons)
-`core/lessons.py`, tool "lesson", `config/lessons.json`. "Learn this" writes one at once. After a job with three or more failed steps the local model looks back once in the background (it gives way when he writes); "Ask me" is usual: it waits for his Keep. One topic each, 700 characters, the same topic replaces the old text, goes along only when the words of the job fit, three at once. Counted; what does not help is offered for removal. Two switches turn all of it off.
+## Notes with a "when", once called lessons (0.8.0, his letter H)
+`core/lessons.py`, `config/lessons.json`. "Learn this" writes one at once. After a job with three or more failed steps the local model looks back once in the background (it gives way when he writes); "Ask me" is usual: it waits for his Keep. One topic each, 700 characters, the same topic replaces the old text, goes along only when the words of the job fit, three at once. Counted; one the model wrote that does not help goes by itself.
 
 ## Job flows at a tool, and his own words for it (0.9.0, his word 12-27 00:58)
 Page Tools, the name of a tool: his own words (`core/tool_words.py`, `config/tool_words.json`), a job flow it follows, its cards to read and change, the script of a tool the agent made. Both stand behind the tool's description in new chats. `flows.uses` (`config/flow_use.json`): place -> flow; places are `tool:NAME` (the page Web search is `tool:web_search`) and `role:coding|writing|data` (put into the planner's steps of that kind). A contact can have a flow too. A flow renamed or deleted: the places follow.
@@ -92,7 +94,7 @@ Click a place: its job flow (what is done with its results), seconds between sea
 The sandbox has buttons: get the Linux image (docker pull, only on his click), open Windows' list of features.
 
 ## Lessons are revised, they do not pile up (0.11.0, his word 12-27 07:38)
-Before the second look writes, it gets the lessons that are nearest to the job, first those that went along and did not help. It names the one it is about: the new text takes its place (with "Ask me" only after his Keep; the page shows the old text beside it). Says it already: nothing. The tool `lesson` refuses a second one close to a kept one until the model changes that one or says it is something else. `lessons.like`, `twin`.
+Before the second look writes, it gets the lessons that are nearest to the job, first those that went along and did not help. It names the one it is about: the new text takes its place (with "Ask me" only after his Keep; the page shows the old text beside it). Says it already: nothing. The tool `note` refuses a second one close to a kept one until the model changes that one or says it is something else. `lessons.like`, `twin`.
 
 ## Tools of the agent that use MCP tools (0.11.0, his word 12-27 07:46)
 Every MCP tool has a card of its own from the first start of its server on (`core/mcp/deck.py`): what it does, its inputs, his rules, what was learned; without a card it can not be used, and it begins on Ask. New: a script the agent made may call them, `from symphony import tool; tool("server__name", input=value)` (`core/tool_door.py`). Only names that stand in the script as plain text; one box before the run for all that are on Ask; each call is looked at once more. The app listens only while the script runs, with a word for that run. NOT tried: a real MCP server (REA), Windows.
