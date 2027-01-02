@@ -44,6 +44,8 @@ def extras(args: dict) -> dict:
         out["phone"] = args["phone_when"] != "never"
     if isinstance(args.get("remember"), bool):        # what it saw on the pages (offers.py)
         out["remember"] = args["remember"]
+    if isinstance(args.get("model"), str):            # his choice on the page, "" = the one that is loaded (model_for.py)
+        out["model"] = args["model"][:300]
     if args.get("longest") is not None:
         try:
             out["longest"] = max(0, min(1440, int(args["longest"])))

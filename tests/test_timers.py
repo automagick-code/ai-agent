@@ -104,7 +104,7 @@ class Timers(unittest.TestCase):
             yield {"type": "tool", "name": "read_file"}
             yield {"type": "approve", "id": "7", "summary": "delete a.txt"}
             yield {"type": "content", "text": "Three new things."}
-        app = SimpleNamespace(base=self.base, settings=SimpleNamespace(load=lambda: {}), server=SimpleNamespace(status=lambda: {"port": 1}))
+        app = SimpleNamespace(get_scan=lambda: {"models": []}, base=self.base, settings=SimpleNamespace(load=lambda: {}), server=SimpleNamespace(status=lambda: {"port": 1}))
         with mock.patch("web.api_agent.run", run), mock.patch("core.approvals.answer") as answer:
             timers.ring(self.base, {"id": 4, "what": "look for news", "do": "work", "kind": "once", "chat": "c1", "folder": "C:\\p"}, api_timers._work(app))
         answer.assert_called_once_with("7", False, alone=True)
@@ -123,7 +123,7 @@ class Timers(unittest.TestCase):
         self.assertIn("no model is loaded", timers.news(self.base)[0]["text"])
 
     def test_the_page(self):
-        app = SimpleNamespace(base=self.base)
+        app = SimpleNamespace(get_scan=lambda: {"models": []}, base=self.base)
         got = api_timers.post(app, {"body": {"add": {"what": "a", "every": "weeks", "number": "2", "time": "08:00"}}})
         self.assertEqual(got["rows"][0]["says"], "every 2 weeks at 08:00")
         self.assertFalse(api_timers.post(app, {"body": {"switch": {"id": 1, "on": False}}})["rows"][0]["on"])

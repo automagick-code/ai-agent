@@ -15,7 +15,7 @@ from typing import Any, Iterator
 from core import catalog, chat as chat_mod, engine, fitreport, other_backend, prompts
 from core.command import build_args, preview
 from core import lean, options, shared_model, talking
-from core.launch import plan
+from core.launch import plan, same_again
 from core.resolve import resolve, clean
 
 
@@ -106,7 +106,8 @@ def load(app, req):
         raise ApiError(409, str(exc)) from exc
     if app.server.status()["state"] != "idle":
         app.server.stop()
-    app.server.start(p["model"], port=p["port"], args=p["args"], key=quant_key, exe=p["exe"],
+    port = b.get("port") if type(b.get("port")) is int and same_again(b["port"]) else p["port"]      # a change in the middle of a reply (switcher.py)
+    app.server.start(p["model"], port=port, args=p["args"], key=quant_key, exe=p["exe"],
                      label=f"{model['name']} · {quant['quant']}" + ("" if p["exe"] == app.server_path() else f" · {engine.view(app, quant_key, p['args'])['now']}"))
     app.remember_load(quant_key, {"last_model": model["id"], "time": time.time()})
     if lean.CACHE in p["args"] and lean.CACHE not in req_custom:
@@ -121,7 +122,7 @@ def _without_cache(app, key: str) -> None:
     chosen = (app.model_config._data().get("quants", {}).get(key) or {}).get("moe_cache_fit") or app.model_config.get_value("app", "moe_cache_fit")
     if st["state"] == "error" and st.get("key") == key and not chosen:
         lean.give_up(app, key)
-        load(app, {"body": {"quant": key}})
+        load(app, {"body": {"quant": key, "port": st.get("port")}})
 
 
 def stop(app, req):

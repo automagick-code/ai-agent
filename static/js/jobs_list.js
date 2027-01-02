@@ -2,6 +2,7 @@
 import { api, h } from "./api.js";
 import { ask, choose, askText } from "./dialog.js";
 import { does, since } from "./working.js";
+import { modelPick } from "./model_pick.js";
 
 const open = new Set();                                                    // cards he has unfolded
 const day = (at) => new Date(at * 1000).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -38,6 +39,7 @@ function card(d, r, send, course, go, tell) {
         button("Delete", async () => await ask(`Delete the job "${r.name}"?`, "Delete") && send({ remove: r.id }))),
       r.do === "work" ? fields(r, edit) : "", r.daily ? times(r, edit) : "", r.do === "work" ? phone(d, r, edit) : "",
       r.do === "work" ? line("Stop a run after (minutes)", "A run that hangs holds up the other jobs and keeps its tab open. 0: never.", h("input", { type: "number", min: 0, max: 1440, value: r.longest, "aria-label": "Stop a run after, in minutes", onchange: (e) => edit({ longest: e.target.value || 0 }) })) : "",
+      r.do === "work" ? line("Model", "Loaded before the job begins. Afterwards the one from before comes back.", modelPick(d.models, r.model, (v) => edit({ model: v }))) : "",
       r.do === "work" ? line("Where you see its results", { own: "A chat with the job's name opens in the list by itself, and stays until you have pressed \"OK, seen\".", made: "They come into this chat, each run as one card.", none: "No chat opens. You find them under Jobs, Results." }[r.shows], h("select", { "aria-label": "Where you see its results", onchange: (e) => edit(e.target.value.startsWith("chat:") ? { in_chat: e.target.value.slice(5) } : { shows: e.target.value }) }, d.shows.filter(([v]) => v !== "made" || r.shows === "made" && !d.chats.some((c) => c.id === r.chat)).map(([v, t]) => h("option", { value: v, selected: v === r.shows }, t)), h("optgroup", { label: "In this chat" }, d.chats.map((c) => h("option", { value: `chat:${c.id}`, selected: r.shows === "made" && c.id === r.chat }, c.title || "A chat"))))) : "",
       r.do === "work" ? line("Then start another job", "It gets what this one found.", h("select", { "aria-label": "The job after it", onchange: (e) => edit({ next_job: e.target.value ? Number(e.target.value) : "", next_when: r.next_when }) }, [["", "None"], ...d.rows.filter((x) => x.id !== r.id && x.do === "work").map((x) => [x.id, x.name])].map(([v, t]) => h("option", { value: v, selected: v === (r.next_job || "") }, t))),
         next ? h("select", { "aria-label": "When", onchange: (e) => edit({ next_job: r.next_job, next_when: e.target.value }) }, [["always", "every time"], ["found", "only when it found something"]].map(([v, t]) => h("option", { value: v, selected: v === r.next_when }, t))) : "") : "",

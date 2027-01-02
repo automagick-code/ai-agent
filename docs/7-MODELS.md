@@ -140,3 +140,9 @@ What is tested and compared: `race_run._doing` (the test that runs now, also of 
 - New kind "screen", Programs by sight: 17 questions (`screen_1.py`, `screen_2.py`), 32 pictures drawn by `tasks/draw_programs.py`. Draw only what changed (`python -m tasks.make_short_pics CHROME files,dialog`): a picture drawn anew is a new question.
 - NOT BUILT: tests that the app designs itself in a loop with his model (keep what tells models apart, drop the rest).
 - The speed test (`speed.js`): two numbers, one sentence, one button; all tables under "Details", the rarer buttons under "More choices".
+
+## A model for one job, one flow, one kind of step (0.70.0, his word 01-01 13:25)
+- `core/model_for.py`: chosen at the timed job (timers.json, `model`) or at the job flow (`config/model_choice.json`, `flow:NAME`; moves along when the flow gets another name). Job before flow before role. Loaded before the work, back afterwards; does another chat use the card then, it comes back after that. His choice counts also when "Switch models by role" is off. `web/api_agent.run`, `with_model`.
+- By role (`core/switcher.py`): only when the work is longer than the change. At the start the model says whether the job is long (`look`); inside a plan the steps ahead times the time of a step are held against loading there and back (`worth`; measured times in `config/model_loading.json`). Also for a model he chose at the role.
+- FOUND: every load took a new port, and a reply under way went on talking to the old one. So a change in the middle of a reply could not work. Now `api.load` takes `port` and keeps it (`launch.same_again`). A model with its own `--port` in its custom text still breaks that.
+- Not tried with real models on his PC.

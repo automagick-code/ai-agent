@@ -166,6 +166,7 @@ The work itself: nothing here knows about the page.
 - `core/mine.py` Which files did the agent make itself?
 - `core/model_compare.py` WHICH OF HIS MODELS ARE WORTH KEEPING:
 - `core/model_config.py` Per-quant settings stored as JSON:
+- `core/model_for.py` A MODEL OF ITS OWN FOR ONE JOB OR ONE FLOW (his word 01-01 13:25).
 - `core/model_news.py` IS THERE SOMETHING NEWER for a model he has (his word 12-28 21:49)?
 - `core/model_origin.py` WHO FETCHED A MODEL:
 - `core/model_roles.py` WHICH MODEL FOR WHAT (his plan F, 12-26).
@@ -598,6 +599,7 @@ The page.
 - `static/js/md.js` A small, safe Markdown reader for model cards:
 - `static/js/model_list.js` Left-side model list.
 - `static/js/model_news.js` Page Models, Model management:
+- `static/js/model_pick.js` The choice of a model for one timed job or one job flow (core/model_for.py).
 - `static/js/model_picker.js` The model list that opens from the model name under the message box.
 - `static/js/model_settings.js` Model Settings page:
 - `static/js/modelpage.js` "Find settings on the model's page":

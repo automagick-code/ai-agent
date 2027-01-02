@@ -7,10 +7,12 @@ import json
 import time
 from pathlib import Path
 
-from . import approvals, live, model_roles, planner, shared_model, turns, usage, which_copy
+from . import approvals, live, model_roles, planner, turns, usage, which_copy
+from .store import JsonStore
 
 WAIT = 420                                            # seconds a big model may take
 ASK = "What kind of work does the user's message ask for? Answer with the id of the one kind that fits clearly, or none (small talk, a short question, something that goes on with the work before, or unclear).\nKinds:\n"
+LONG = "\nlong: true when the work takes an AI helper more than about five minutes, such as a program of several parts or files; false for one small change, one short text, one question."
 
 
 def _file(base) -> Path:
@@ -48,15 +50,31 @@ def best(app, role: str) -> str:
     return rows[0]["key"] if app.find_quant(rows[0]["key"]) else ""
 
 
-def kind(base, port: int, job: str, ask=planner.ask) -> str:
+def look(base, port: int, job: str, ask=planner.ask) -> tuple[str, bool]:
+    """(kind of work, is it long). Not long: changing the model would take longer than the work (his word 01-01 13:25)."""
     roles = [r for r in model_roles.roles(base) if r["id"] not in ("sight", "screen")]      # the eyes have a switch of their own (sight_switch.py)
     ids = [r["id"] for r in roles]
-    shape = {"type": "object", "additionalProperties": False, "required": ["kind"], "properties": {"kind": {"type": "string", "enum": [*ids, "none"]}}}
-    got = json.loads(ask(port, ASK + "\n".join(f"- {r['id']}: {r['name']}. {r['about']}" for r in roles), job[:3000], shape, 300)["text"]).get("kind")
-    return got if got in ids else ""
+    shape = {"type": "object", "additionalProperties": False, "required": ["kind", "long"], "properties": {"kind": {"type": "string", "enum": [*ids, "none"]}, "long": {"type": "boolean"}}}
+    got = json.loads(ask(port, ASK + "\n".join(f"- {r['id']}: {r['name']}. {r['about']}" for r in roles) + LONG, job[:3000], shape, 300)["text"])
+    return (got.get("kind") if got.get("kind") in ids else ""), got.get("long") is not False
 
 
-STEPS = 2                                             # so many steps of that kind have to lie ahead, else loading takes longer than they do
+def kind(base, port: int, job: str, ask=planner.ask) -> str:
+    return look(base, port, job, ask)[0]
+
+
+# ---------- is it worth it: loading there and back against the work that lies ahead ----------
+LOADING, STEP = 60, 90                                # seconds, as long as nothing was measured
+
+
+def _times(base) -> JsonStore:
+    return JsonStore(Path(base) / "config" / "model_loading.json")
+
+
+def loading(base, key: str) -> float:
+    """So long this model took the last time."""
+    got = _times(base).load().get(key)
+    return float(got) if isinstance(got, (int, float)) else LOADING
 
 
 def _held(app, chat: str) -> str:
@@ -75,7 +93,8 @@ def before(app, port: int, access, chat: str, job: str, load, ask=planner.ask, s
     if way not in ("ask", "auto") or access.trial or chat.startswith(("timer-", "try")) or not chat or len(job.split()) < 4 or _held(app, chat):
         return
     try:
-        if not (role := (yield from live.call("Looking what kind of work it is", kind, app.base, port, job, ask))):
+        role, long = yield from live.call("Looking what kind of work it is", look, app.base, port, job, ask)
+        if not role or not long and role != "planning":      # a plan is little text, and the work comes after it
             return
         now, want = app.server.status(), best(app, role)
     except (OSError, ValueError, KeyError, StopIteration):
@@ -107,6 +126,10 @@ def change(app, want: str, label: str, name: str, load, sleep=time.sleep):
         while time.monotonic() - began < WAIT:
             st = app.server.status()
             if st.get("state") == "ready" and st.get("key") == key:
+                try:
+                    _times(app.base).update(**{key: round(time.monotonic() - began)})
+                except OSError:                       # only a measurement
+                    pass
                 yield {"type": "tool", "name": "model", "detail": f"{says} works now" + (f" ({name})" if key == want else ""), "ok": key == want, "result": f"{st.get('label')}, {time.monotonic() - began:.0f} seconds."}
                 return key == want
             if st.get("state") in ("error", "idle") and time.monotonic() - began > 3:
@@ -119,10 +142,11 @@ def change(app, want: str, label: str, name: str, load, sleep=time.sleep):
 
 # ---------- in the middle of a job (his wish 12-27 23:14: one plans, one codes, then back) ----------
 class Inside:
-    """Looks before each turn whether the step that begins is another kind of work and another model does that better. Only between two steps, and only when enough of that work lies ahead: loading and reading again cost a minute or two each time."""
+    """Looks before each turn whether the step that begins is another kind of work and another model does that better. Only between two steps, and only when that work takes longer than loading there and back."""
 
     def __init__(self, app, port: int, access, chat: str, fit, load, sleep=time.sleep) -> None:
         self.app, self.port, self.access, self.chat, self.fit, self.load, self.sleep = app, port, access, chat, fit, load, sleep
+        self.began, self.steps = time.monotonic(), 0      # how long a step takes in this job
         self.home, self.at, self.no = app.server.status().get("key") or "", None, set()      # no: models he did not want in this job, or that did not start
         self.on = access.opt("models.switch") in ("ask", "auto") and not access.trial and not chat.startswith(("timer-", "try"))
 
@@ -137,6 +161,11 @@ class Inside:
                 break
         return n
 
+    def worth(self, role: str, want: str) -> bool:
+        """The steps ahead take longer than loading it and loading the one from before again."""
+        step = (time.monotonic() - self.began) / (self.steps - 1) if self.steps > 3 else STEP
+        return self.ahead(role) * step > loading(self.app.base, want) + loading(self.app.base, self.home)
+
     def __call__(self):
         walk = getattr(self.fit.s, "walk", None)
         if not self.on or not walk or not getattr(walk, "plan", None):
@@ -144,11 +173,11 @@ class Inside:
         here = self.fit.s.here
         if not here or here["id"] == self.at:
             return
-        self.at = here["id"]
+        self.at, self.steps = here["id"], self.steps + 1
         role = role_of(walk.kind(here))
         want = best(self.app, role) if role else ""
         now = self.app.server.status()
-        if not want or want == now.get("key") or want in self.no or _held(self.app, self.chat) or role not in choices(self.app.base) and self.ahead(role) < STEPS:
+        if not want or want == now.get("key") or want in self.no or _held(self.app, self.chat) or not self.worth(role, want):
             return
         name = next(r["name"] for r in model_roles.roles(self.app.base) if r["id"] == role)
         model, quant = self.app.find_quant(want)

@@ -15,9 +15,14 @@ def _row(e: dict, last: dict) -> dict:
     r = last.get(e["id"])
     out = {"id": e["id"], "what": e["what"], "name": job_form.name(e), "named": bool(e.get("name")), "about": e.get("about", ""), "do": e["do"], "says": timers.says(e), "next": e["next"], "on": e.get("on", True), "ran": e.get("ran", 0),
            "command": e.get("command", ""), "then": e.get("then", ""), "folder": e.get("folder", ""), "times": e.get("times") or [e.get("time") or "09:00"], "daily": job_form.daily(e), "fields": e.get("fields", []),
-           "phone": job_form.phone(e), "shows": job_form.shows(e), "longest": job_form.longest(e), "chat": job_form.home(e), "asks_phone": job_form.phone(e) == "never" and job_form.asks_phone(e), "next_job": e.get("next_job"), "next_when": e.get("next_when", "always"), "place": e.get("place", ""), "remember": e.get("remember", True),
+           "phone": job_form.phone(e), "shows": job_form.shows(e), "longest": job_form.longest(e), "chat": job_form.home(e), "asks_phone": job_form.phone(e) == "never" and job_form.asks_phone(e), "next_job": e.get("next_job"), "next_when": e.get("next_when", "always"), "place": e.get("place", ""), "remember": e.get("remember", True), "model": e.get("model", ""),
            "last": {k: r[k] for k in ("at", "found", "short", "bad", "sent")} if r else None, "tell": (watches.TELLS if e["do"] == "watch" else timers.TELLS).get(e.get("tell"), "")}
     return {**out, **({"url": e.get("url", ""), "seen": e.get("seen", [])[-60:], "missed": e.get("missed", 0), "limit": e.get("limit")} if e["do"] == "watch" else {})}
+
+
+def models_here(app) -> list[dict]:
+    """The models of this PC, for a choice: [{key, label}]."""
+    return [{"key": q["key"], "label": f"{m['name']} \u00b7 {q['quant']}"} for m in app.get_scan()["models"] for q in m["quants"]]
 
 
 def _view(app) -> dict:
@@ -27,7 +32,7 @@ def _view(app) -> dict:
     now = {r["job"]: r for r in api_working.rows(app) if r.get("job")}
     where = {p["root_path"]: p["name"] for p in projects.listing() if p["root_path"]}
     return {"rows": [{**_row(e, last), **({"offers": offers.view(app.base, e["id"])} if e["do"] == "work" else {}), "project": where.get(e.get("folder") or "", ""), "now": now.get(str(e["id"]))} for e in rows], "twins": job_form.twins(rows), "phones": list(job_form.PHONE.items()), "shows": list(job_form.SHOWS.items()), "chats": [{"id": c["id"], "title": str(c.get("title") or "")[:80]} for c in chatstore.load(app.base) if isinstance(c, dict) and c.get("id") not in (None, "timers") and not c.get("job")],
-            "watch": list(watches.TELLS.items()), "days": list(timers.DAYS), "workflows": planner.every_flow(app.base), "phone": reach.on()}
+            "watch": list(watches.TELLS.items()), "days": list(timers.DAYS), "workflows": planner.every_flow(app.base), "phone": reach.on(), "models": models_here(app)}
 
 
 def _explain(app, number) -> None:
@@ -87,6 +92,8 @@ def post(app, req):
         timers.change(app.base, b["switch"].get("id"), on=b["switch"].get("on") is True)
     elif isinstance(b.get("edit"), dict):             # {id, name, about, what, times, fields, phone_when, next_job, next_when}
         appdb.open_db(app.base)
+        if b["edit"].get("model") and not app.find_quant(str(b["edit"]["model"])):
+            raise ValueError("That model is not on this PC.")
         timers.edit(app.base, b["edit"].get("id"), b["edit"])
     elif isinstance(b.get("join"), list):
         timers.join(app.base, b["join"])
@@ -135,6 +142,8 @@ def news(app, req):
 def _work(app):
     def work(chat: str, message: str, before=()) -> str:
         from . import api_agent
+        if app.server.status().get("state") in ("loading", "starting"):      # the job before had another model, and the usual one is coming back
+            _ready(app)(most=900)
         port = app.server.status().get("port")
         if not port:
             raise ValueError("no model is loaded")

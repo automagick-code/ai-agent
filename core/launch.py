@@ -3,7 +3,9 @@ so what you see is exactly what runs (same model, mmproj, host, port, settings, 
 """
 from __future__ import annotations
 
+import os
 import socket
+import time
 from typing import Any
 
 from . import engine, lean
@@ -18,6 +20,22 @@ def _port_free(port: int) -> bool:
         except OSError:
             return False
     return True
+
+
+def same_again(port: int, seconds: float = 5) -> bool:
+    """The port of the model that was just stopped, for the next one: a reply that is under way keeps talking to it. False = something else has it."""
+    end = time.monotonic() + seconds
+    while True:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if os.name != "nt":                       # there a port stays shut for a minute after use, unless one says so; llama-server does
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                s.bind(("127.0.0.1", port))
+                return True
+            except OSError:
+                if time.monotonic() > end:
+                    return False
+        time.sleep(.2)
 
 
 class Ports:

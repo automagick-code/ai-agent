@@ -108,6 +108,10 @@ class HttpTests(unittest.TestCase):
         self.assertIn('"type": "reasoning"', text)
         self.assertIn("Hello", text)
         self.assertTrue(self.jcall("/api/models")[1]["last_loads"][key])
+        port = self.jcall("/api/state")[1]["server"]["port"]      # a change of the model in the middle of a reply: the reply goes on talking to the same port
+        self.assertEqual(self.jcall("/api/load", {"model_key": "unsloth/Demo-7B-GGUF", "quant": key, "port": port})[0], 200)
+        self.assertTrue(self.wait_state("ready"))
+        self.assertEqual(self.jcall("/api/state")[1]["server"]["port"], port)
         self.assertEqual(self.jcall("/api/stop", {})[0], 200)
         self.assertTrue(self.wait_state("idle"))
 

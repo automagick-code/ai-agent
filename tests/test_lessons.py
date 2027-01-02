@@ -94,7 +94,7 @@ class Server:
 
 
 class Switching(Base):
-    def go(self, way="auto", role="coding", want="b::Q4", works=True, chat="c1", job="write a program that sorts files", trial=False, yes=True):
+    def go(self, way="auto", role="coding", want="b::Q4", works=True, chat="c1", job="write a program that sorts files", trial=False, yes=True, long=True):
         server, loaded = Server(), []
 
         def load(key):
@@ -109,7 +109,7 @@ class Switching(Base):
             return yes
         clock = iter(range(0, 100000, 2))
         with mock.patch.object(switcher.approvals, "wait", wait), mock.patch.object(switcher.time, "monotonic", lambda: next(clock)):
-            out = list(switcher.before(app, 1, access, chat, job, load, lambda *a, **k: {"text": json.dumps({"kind": role})}, lambda s: None))
+            out = list(switcher.before(app, 1, access, chat, job, load, lambda *a, **k: {"text": json.dumps({"kind": role, "long": long})}, lambda s: None))
         return loaded, out, server.now["key"]
 
     def test_when_and_when_not(self):
@@ -118,6 +118,7 @@ class Switching(Base):
         self.assertEqual((loaded, sum(e["type"] == "approve" for e in out)), (["b::Q4"], 1))
         for more in ({"way": "off"}, {"way": "ask", "yes": False}, {"way": "ask", "yes": None}, {"role": "none"}, {"want": "a::Q4"}, {"want": "gone::Q4"}, {"want": "stay"}, {"want": ""}, {"chat": "timer-3"}, {"trial": True}, {"job": "hi there"}):
             self.assertEqual(self.go(**more)[0], [], more)
+        self.assertEqual(self.go(long=False)[0], [])      # a small question: loading would take longer
         with mock.patch.object(turns, "line", lambda: ["c1", "c2"]):
             self.assertEqual(self.go()[0], [])
 
@@ -158,8 +159,14 @@ class InTheMiddle(Base):
     def test_there_and_back(self):
         self.assertEqual(self.go(["look", "coding", "coding", "run", "write"]), ["b::Q4", "a::Q4"])
         self.assertEqual(self.go(["coding", "coding"]), ["b::Q4", "a::Q4"])      # back at the end
+        switcher._times(self.base).update(**{"a::Q4": 60, "b::Q4": 60})      # the pretend ones load in no time
         self.assertEqual(self.go(["look", "coding", "write"]), [])      # one step is not worth it
-        self.assertEqual(self.go(["look", "coding", "write"], chosen="b::Q4"), ["b::Q4", "a::Q4"])      # he chose it
+        self.assertEqual(self.go(["look", "coding", "write"], chosen="b::Q4"), [])      # also when he chose it (his word 01-01 13:25)
+        for key in ("a::Q4", "b::Q4"):
+            switcher._times(self.base).update(**{key: 20})      # but these two are loaded quickly
+        self.assertEqual(self.go(["look", "coding", "write"]), ["b::Q4", "a::Q4"])
+        switcher._times(self.base).update(**{"b::Q4": 400})
+        self.assertEqual(self.go(["coding", "coding"]), [])
         self.assertEqual(self.go(["coding"] * 4, way="ask", yes=False), [])
 
 

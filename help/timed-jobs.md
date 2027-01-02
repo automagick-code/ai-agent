@@ -1,7 +1,7 @@
 <!--
 page: Timed jobs
 opens: Timed jobs
-files: static/js/tools_timers.js, static/js/jobs_list.js, static/js/job_run.js, core/timers.py, core/job_form.py, core/timers_owed.py, core/offers.py, core/offers_run.py, core/pages_seen.py
+files: static/js/tools_timers.js, static/js/jobs_list.js, static/js/job_run.js, static/js/model_pick.js, core/model_for.py, core/timers.py, core/job_form.py, core/timers_owed.py, core/offers.py, core/offers_run.py, core/pages_seen.py
 -->
 # Timed jobs
 
@@ -37,6 +37,7 @@ Click the job to open it.
 - **Use it for something else** makes a copy with other fields. It is switched off until you have filled them in.
 - **To my phone:** never, only when it found something, or every time. A phone has to be connected (Security, Trusted connections).
 - **Stop a run after:** 180 minutes at first. A run that hangs would hold up the other jobs.
+- **Model:** a model for this job alone. It is loaded before the job begins, and afterwards the one from before comes back. Each change takes a minute or two. Does another chat work at that moment, the job takes the loaded model and says so.
 - **Then start another job:** the next one gets what this one found.
 - **The text for the model:** what it is really told. You can change it.
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import (agent_loop, agent_tools, appdb, approvals, asked, asker, browse, cards, chat, chat_folder, chat_name, checks, contacts, context_budget, diary_model, downloads, flows, grants, guard, hands, his_facts, home, keep_way, lastsent, learn_program, lessons, may_say, mcp, notes, once, outside_help, outside_plan, permissions, picture_send, pictures, plan_text, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, sight_switch, shell, stack, stack_chat, steer, switcher, tab_keeper, tool_words,
+from core import (agent_loop, agent_tools, appdb, approvals, asked, asker, browse, cards, chat, chat_folder, chat_name, checks, contacts, context_budget, diary_model, downloads, flows, grants, guard, hands, his_facts, home, keep_way, lastsent, learn_program, lessons, may_say, mcp, model_for, notes, once, outside_help, outside_plan, permissions, picture_send, pictures, plan_text, planner, project_also, project_jobs, role_cards, role_texts, project_shelf, project_tools, projects, roadmap, roadmap_chat, roles, runlog, runner, sheet, sight_switch, shell, stack, stack_chat, steer, switcher, tab_keeper, tool_words,
                   thinking, timers, today, toolkit, transcript, turns, undo, usage, reading)
 from core.code import tool as code_tool
 from core.policy import NotRun
@@ -35,16 +35,27 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
     guard.heard(chat_id, messages, access)                    # his own words, before the app adds anything to them
     def load(key: str) -> None:
         from . import api
-        api.load(app, {"body": {"model_key": key}, "query": {}})
+        api.load(app, {"body": {"model_key": key, "port": app.server.status().get("port")}, "query": {}})
+
+    def with_model(work):
+        """The model he chose for this job or flow, before the work and as long as it lasts."""
+        nonlocal port
+        given = model_for.Given(app, access, chat_id, messages, load)      # in his turn, so that no other chat works
+        try:
+            yield from given.before()
+            port = app.server.status().get("port") or port
+            yield from work(given)
+        finally:
+            given.back()
 
     if not chat_id or not whole_text:
         return turns.take(chat_id, name, lambda: _run(app, port, messages, max_tokens, chat_id))
     if not home.work(app.base, access.trial):
-        return turns.take(chat_id, name, lambda: _run(app, port, messages, max_tokens, chat_id, road=roadmap_chat.Road(app.base, chat_id, access.opt("tool.roadmap") != "off")))
+        return turns.take(chat_id, name, lambda: with_model(lambda given: _run(app, port, messages, max_tokens, chat_id, road=roadmap_chat.Road(app.base, chat_id, access.opt("tool.roadmap") != "off"))))
 
-    def whole():
+    def whole(given):
         appdb.open_db(app.base)
-        if not pictures.MARK.search(whole_text):                # with a picture the model stays: the best one for this work may not see
+        if not given.on and not pictures.MARK.search(whole_text):                # with a picture the model stays: the best one for this work may not see
             yield from switcher.before(app, port, access, chat_id, job, load)
         road = roadmap_chat.Road(app.base, chat_id, access.opt("tool.roadmap") != "off")
         kind = yield from road.before(access, whole_text)
@@ -58,12 +69,12 @@ def run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "
         told = [*messages[:-1], dict(messages[-1], content=f"{whole_text}\n\n(The app has done it already: {done} Just tell him so.)")] if done else messages
         if (more := outside_plan.first(chat_id)) and not done:
             told = [*messages[:-1], dict(messages[-1], content=whole_text + more)]
-        yield from _run(app, port, told, max_tokens, chat_id, ready, place, road, load)
+        yield from _run(app, port, told, max_tokens, chat_id, ready, place, road, load, by_role=not given.on)
 
-    return turns.take(chat_id, name, whole)
+    return turns.take(chat_id, name, lambda: with_model(whole))
 
 
-def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "", ready: str = "", place: str = "", road=None, load=None):
+def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = "", ready: str = "", place: str = "", road=None, load=None, by_role: bool = True):
     """Events for one reply. messages: the chat as the browser knows it, his new message last."""
     access, settings = permissions.Access(app, chat_id), app.settings.load()
     typed = [] if chat_id.startswith(timers.MARK) else asked.by_him(messages)      # his own words; what a timer says was written by the model
@@ -149,7 +160,7 @@ def _run(app, port: int, messages: list, max_tokens: int | None, chat_id: str = 
         said = ""                                     # the reply's text after its last tool step
         approvals._story[chat_id] = lambda: messages
         thought = thinking.Recorder(app.base, chat_id, messages)
-        inside = sight_switch.Sight(app, port, access, chat_id, fit, load, switcher.Inside(app, port, access, chat_id, fit, load)) if load else None
+        inside = sight_switch.Sight(app, port, access, chat_id, fit, load, switcher.Inside(app, port, access, chat_id, fit, load) if by_role else None) if load else None
         try:
             for ev in agent_loop.run(port, messages, specs, fit.execute(tool), max_tokens, gate=gate, ctx=ctx, fit=fit, inbox=inbox, checks=checker, desk=desk, helper=helper, between=inside, eyes=eyes):
                 thought.feed(ev)

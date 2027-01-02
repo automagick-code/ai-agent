@@ -5,7 +5,9 @@ import json
 import os
 from pathlib import Path
 
-from core import act_rules, agent_web, appdb, box, flows, note_list, options, permissions, planner, project_drop, projects, role_texts, search_chain, send_rules, tool_words, turns
+from core import act_rules, agent_web, appdb, box, flows, note_list, options, permissions, planner, project_drop, projects, role_texts, search_chain, send_rules, switcher, tool_words, turns
+
+from . import api_timers
 
 SHAPE = {"type": "object", "additionalProperties": False, "required": ["notes"], "properties": {"notes": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["id", "say", "why"], "properties": {
     "id": {"type": "integer"}, "say": {"type": "string", "enum": ["keep", "look", "drop"]}, "why": {"type": "string"}}}}}}
@@ -15,7 +17,7 @@ ASK = ("These are short notes a user keeps for his local AI helper; each goes al
 
 def flows_get(app, req):
     appdb.open_db(app.base)
-    return {"flows": flows.listing(app.base), "kinds": flows.kinds(app.base), "folder": str(flows.folder(app.base))}
+    return {"flows": flows.listing(app.base), "kinds": flows.kinds(app.base), "folder": str(flows.folder(app.base)), "here": api_timers.models_here(app), "models": {k[5:]: v for k, v in switcher.choices(app.base).items() if k.startswith("flow:")}}
 
 
 def flows_post(app, req):
@@ -26,6 +28,11 @@ def flows_post(app, req):
         return {"made": flows.copy(app.base, str(b["copy"])), **flows_get(app, req)}
     if isinstance(b.get("save"), dict):
         flows.save(app.base, b["save"].get("name"), b["save"].get("text"), str(b["save"].get("was") or ""))
+    elif isinstance(b.get("model"), dict):            # {name, key}: the model for this flow, "" = the loaded one
+        name, key = str(b["model"].get("name") or ""), str(b["model"].get("key") or "")
+        if name not in {f["name"] for f in flows.listing(app.base)} or key and not app.find_quant(key):
+            raise ValueError("That flow or that model is not there any more.")
+        switcher.choose(app.base, f"flow:{name}", key)
     elif b.get("remove"):
         flows.remove(app.base, str(b["remove"]))
     elif b.get("kind"):

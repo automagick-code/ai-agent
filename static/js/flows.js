@@ -1,10 +1,12 @@
 // Page "Job flows": his own long instructions with a name, and how the app does each kind of step, with his additions (core/flows.py).
 import { api, h } from "./api.js";
 import { ask } from "./dialog.js";
-import { head } from "./opts.js";
+import { head, info } from "./opts.js";
+import { modelPick } from "./model_pick.js";
 import * as chat from "./chat.js";
 import { teachPart } from "./teach.js";
 
+const unfolded = new Set();
 let d = null, draft = null;                             // draft: { was, name, text } while one is written
 export const forgetFlows = () => { d = null; };
 const button = (label, onclick, more = "", title = "") => h("button", { type: "button", class: "btn small " + more, onclick, ...(title ? { title } : {}) }, label);
@@ -22,9 +24,10 @@ export function flowsTab(redraw, tell) {
     const text = h("textarea", { rows: 16, "aria-label": "The steps", style: "width:100%", placeholder: EMPTY, oninput: (e) => { draft.text = e.target.value; } }, draft.text);
     return h("div", { class: "perm-card pad flow-edit" }, h("div", { class: "row wrap" }, name), text, h("div", { class: "row" }, button("Keep", () => send({ save: draft }), "primary"), button("Cancel", () => { draft = null; redraw(); })));
   };
-  const one = (f) => h("details", { class: "flow" }, h("summary", {}, h("b", {}, f.name), h("span", { class: "muted small" }, `  ${f.text.split("\n")[0].replace(/^#+\s*/, "").slice(0, 110)}${f.own ? "" : `  \u00b7 of the project ${f.project}`}`)), h("pre", {}, f.text),
+  const one = (f) => h("details", { class: "flow", open: unfolded.has(f.path), ontoggle: (e) => { if (e.target.open) unfolded.add(f.path); else unfolded.delete(f.path); } }, h("summary", {}, h("b", {}, f.name), h("span", { class: "muted small" }, `  ${f.text.split("\n")[0].replace(/^#+\s*/, "").slice(0, 110)}${f.own ? "" : `  \u00b7 of the project ${f.project}`}`)), h("pre", {}, f.text),
     h("div", { class: "row wrap" }, button("Start it in a new chat", () => start(f), "primary"), f.own ? button("Change", () => change(f)) : button("Make my own copy to change", () => copy(f), "", "Runs nothing. Makes a copy that you can change and use in every project. The original stays."),
-      f.own ? button("Delete", async () => await ask(`Delete the flow ${f.name}? It goes to the app's trash.`) && send({ remove: f.name })) : ""));
+      f.own ? button("Delete", async () => await ask(`Delete the flow ${f.name}? It goes to the app's trash.`) && send({ remove: f.name })) : "",
+      h("label", { class: "voice-model" }, h("span", { class: "small" }, "Model"), modelPick(d.here, d.models[f.name] || "", async (key) => { await send({ model: { name: f.name, key } }); redraw(); }), info("Loaded before this flow begins. Afterwards the one from before comes back. A timed job with a model of its own keeps that one."))));
   const kind = (k) => { const box = h("textarea", { rows: k.adds ? 4 : 2, "aria-label": `Your additions for ${KIND[k.id] || k.id}`, placeholder: "Your additions, for example: always keep my file names as they are", style: "width:100%", onchange: () => send({ kind: k.id, text: box.value }) }, k.adds);
     return h("details", { class: "flow", open: Boolean(k.adds) }, h("summary", {}, h("b", {}, KIND[k.id] || k.id), h("span", { class: "muted small" }, k.adds ? "  with your additions" : "")), h("div", { class: "muted small" }, `Taken when ${k.when}.`), h("ol", { class: "small" }, k.steps.map((s) => h("li", {}, s))), box); };
   return [...teachPart(redraw, tell, () => { d = null; redraw(); }), head("Your flows", draft ? "" : button("New flow", () => { draft = { was: "", name: "", text: "" }; redraw(); }, "primary")),

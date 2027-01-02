@@ -1,9 +1,17 @@
 {
- "version": "0.69.1",
+ "version": "0.70.0",
  "news": [
-  "Two settings less for the phone: a question waits 30 minutes for your yes, and a message counts as old after an hour."
+  "A timed job and a job flow can have a model of their own: \"Model\" at the job (Jobs, Timed jobs) and at the flow (Jobs, Job flows). It is loaded before the work, afterwards the one from before comes back.",
+  "Switch models by role: only when the work takes longer than the change. A small question stays with the loaded model.",
+  "Mended: after a change of the model in the middle of an answer, the answer could break off."
  ],
  "past": [
+  {
+   "version": "0.69.1",
+   "news": [
+    "Two settings less for the phone: a question waits 30 minutes for your yes, and a message counts as old after an hour."
+   ]
+  },
   {
    "version": "0.69.0",
    "news": [
@@ -369,16 +377,6 @@
     "Slow dense models are tried for planning alone, and kept only when clearly better there and at least 2 tokens per second. Both can be set",
     "\"Waiting for you\" speaks plainly: what it wanted, for which of your requests, why it did not do it alone, and what your click does now. Mouse steps from hours ago can only be tried again or forgotten, and go by themselves after a day",
     "\"Show me the chat\" (was: Go to it) jumps to the place in the chat"
-   ]
-  },
-  {
-   "version": "0.38.0",
-   "news": [
-    "Tests by themselves run only at night now (23:00 to 7:00) and only while nobody uses the PC. Mouse, keyboard, dictating or a job for the model stops them within seconds. Hours and all: Model management, at the bottom",
-    "Models with experts (MoE) get a memory-saving start: read from the disk as needed, the experts come onto the graphics card when they are used. Can be switched off",
-    "The speed test begins from there, keeps your settings for the hard drive, and never keeps what takes over 2 GB more main memory. Older results no longer count: test again",
-    "New button: Back to the memory-saving start, for one model or for all",
-    "Models that spill over from the graphics card: a limit of your own for what is fast enough (20 tokens per second)"
    ]
   }
  ]

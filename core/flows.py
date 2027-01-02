@@ -141,6 +141,11 @@ def _renamed(base, was: str, name: str) -> None:
     for place, now in uses(base).items():
         if now == was:
             use(base, place, name)
+    from . import switcher                            # the model he chose for it goes along
+    if key := switcher.choices(base).get(f"flow:{was}"):
+        switcher.choose(base, f"flow:{was}", "")
+        if name:
+            switcher.choose(base, f"flow:{name}", key)
 
 
 def text(base, name: str) -> str:

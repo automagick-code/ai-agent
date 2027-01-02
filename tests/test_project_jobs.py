@@ -65,6 +65,7 @@ class Jobs(base.PlannerInTheChat):
     def test_a_workflow_on_a_timer(self):
         from core import appdb
         from web import api_timers
+        self.app.get_scan = lambda: {"models": []}
         appdb.open_db(self.app.base)
         flow = self.jobs / "Songs" / "workflows" / "mp3.md"
         flow.parent.mkdir(parents=True)
