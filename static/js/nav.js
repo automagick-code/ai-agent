@@ -4,6 +4,7 @@ import { setFind } from "./tools.js";
 import { info } from "./opts.js";
 import { mark } from "./help.js";
 import * as arrange from "./arrange.js";
+import { grip } from "./arrange_tools.js";
 
 const workshop = document.body.dataset.copy === "workshop";
 export const NAV = [
@@ -29,15 +30,14 @@ export function init(show) {
 }
 
 let at = ["", ""];
-/** view, sub: where he is. The order is his (arrange.js); while he arranges, every group is open and has arrows. */
+/** view, sub: where he is. The order is his (arrange.js); while he arranges, every group is open and each line has a handle. */
 function draw(view = at[0], sub = at[1]) {
   at = [view, sub];
-  const now = arrange.menu(NAV), all = arrange.mode.on, arrows = (name, move) => (all ? h("span", { class: "arr-nav" }, [["\u2191", -1, "up"], ["\u2193", 1, "down"]].map(([sign, by, way]) => h("button", { type: "button", class: "link", "aria-label": `Move ${way} in the menu: ${name}`, onclick: (e) => { e.stopPropagation(); move(by); } }, sign))) : "");
-  const line = (item, more, what, group, before) => { if (!all) return item; const el = h("div", { class: "arr-line", draggable: "true" }, item, more); el.ondragstart = (e) => { e.stopPropagation(); held = what; e.dataTransfer.setData("text/plain", ""); }; el.ondragover = (e) => { if (held && !(held.group && before)) e.preventDefault(); }; el.ondrop = (e) => { e.preventDefault(); const w = held; held = null; if (w) arrange.dropMenu(now, w, group, before); }; return el; };
+  const now = arrange.menu(NAV), all = arrange.mode.on;
+  const line = (item, what, own, group, before) => { if (!all) return item; const el = h("div", { class: "arr-line", draggable: "true" }, grip(what.page || what.group, () => arrange.choices(now, what, own), "arr-nav"), item); el.ondragstart = (e) => { e.stopPropagation(); held = what; e.dataTransfer.setData("text/plain", ""); }; el.ondragover = (e) => { if (held && !(held.group && before)) e.preventDefault(); }; el.ondrop = (e) => { e.preventDefault(); const w = held; held = null; if (w) arrange.dropMenu(now, w, group, before); }; return el; };
   $("navList").replaceChildren(...now.flatMap(([group, pages, own]) => [
-    line(h("button", { type: "button", class: "nav-item nav-group" + (group === open || all ? " open" : ""), "data-page": group, "aria-expanded": String(group === open || all), onclick: () => { $("settingsNav").querySelector("input").value = ""; const t = last[group] && pages.includes(last[group]) ? last[group] : pages[0]; if (t) go(...t.slice(1, 3)); } }, group),
-      [arrows(group, (by) => arrange.moveGroup(now, group, by)), own && all ? h("button", { type: "button", class: "link", "aria-label": `Remove the group ${group}`, title: "Remove; its pages go back", onclick: () => arrange.dropGroup(now, group) }, "\u00d7") : ""], { group }, group, ""),
-    ...(all || group === open && pages.length > 1 ? pages.map((t) => line(h("button", { type: "button", class: "nav-item nav-sub" + (same(t, view, sub) ? " active" : ""), "data-sub": t[0], onclick: () => go(t[1], t[2] || undefined) }, t[0]), arrows(t[0], (by) => arrange.movePage(now, t[0], by)), { page: t[0] }, group, t[0])) : [])]));
+    line(h("button", { type: "button", class: "nav-item nav-group" + (group === open || all ? " open" : ""), "data-page": group, "aria-expanded": String(group === open || all), onclick: () => { $("settingsNav").querySelector("input").value = ""; const t = last[group] && pages.includes(last[group]) ? last[group] : pages[0]; if (t) go(...t.slice(1, 3)); } }, group), { group }, own, group, ""),
+    ...(all || group === open && pages.length > 1 ? pages.map((t) => line(h("button", { type: "button", class: "nav-item nav-sub" + (same(t, view, sub) ? " active" : ""), "data-sub": t[0], onclick: () => go(t[1], t[2] || undefined) }, t[0]), { page: t[0] }, false, group, t[0])) : [])]), all ? h("button", { type: "button", class: "arr-add", onclick: () => arrange.newGroup() }, "New group") : "");
 }
 let held = null;
 export const again = () => { const g = arrange.menu(NAV).find(([, pages]) => pages.some((t) => same(t, ...at))); if (g) open = g[0]; draw(); };

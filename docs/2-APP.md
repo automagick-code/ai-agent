@@ -119,9 +119,13 @@ General (Updates and start with ffmpeg, Appearance) · Security (Connections, Tr
 - Planning: `static/js/roadmaps.js`, the roadmaps of all projects, `/api/roadmaps`.
 - Videos: all at the tool. `video.every` = one picture for each stretch of so many seconds, at a change of the scene (it was 8 for a whole video); with more than 12 pictures the chapters come from what is said AND seen. "Only while nobody is at the PC" is said in the job (`away`). NOT tried with a real long video.
 
-## Arrange (0.19.0, his word 12-27 11:52)
-General, Appearance, "Arrange". `static/js/arrange.js`: pages draw themselves as always; right after, a MutationObserver puts rows and headings into his order (settings.json, "layout"). Things are known by their words (heading, name of the row), so what a new version brings or renames simply stands at its usual place. Rows move inside the same page; pages and groups in the menu (`nav.js` uses `arrange.menu(NAV)`). Own headings stand on top when new. `home()` puts rows back before a page is drawn anew, because some pages keep parts (voice). Not arrangeable: Model settings and Model library (they are no lists of rows). Tried on all 20 pages in Chromium: nothing lost, nothing twice.
-A new page needs nothing for this, when it uses `head()` and `.perm-card` with `.perm-row`.
+## Arrange (0.19.0, his word 12-27 11:52; built anew in 0.77.0, his words 01-01 17:46)
+General, Appearance, "Arrange". Pages draw themselves as always; right after, a MutationObserver puts them into his order (settings.json, "layout"). Things are known by the words the app uses for them, so what a new version brings simply stands at its usual place (renamed rows: `options_fixed.RENAMED`, all parts of the layout).
+- `arrange_parts.js` reads the page: headings in any box, rows, and boxes with a name of their own (folded parts). `put()` moves and remembers, `settle()` mends after a part of a page has drawn itself anew (the old twin goes, what would be lost goes home), `home()` puts all back: before tools.js draws, and for Reset.
+- `arrange_order.js` only reckons with lists (tested with node). Rows are kept as `["|", a, b, "|", c]`, "|" = a new box; a list without it is from before 0.77.
+- `arrange.js` applies: own sections, order, joined, rows, inside (`kids`, one level), folded, names. Empty sections are hidden. `arrange_tools.js`: one handle and one small menu for each thing, drag and drop, the bar on top. `arrange_menu.js`: the left menu.
+- "Save my order" writes my-order.json into Downloads. From that file his order becomes the way the app comes (his word 01-01 18:14); never read it out of his own copy.
+Model settings and Model library are no lists of rows and stay. Tried on all pages in Chromium (kit `ui_arrange.py`: turned upside down, left, come back, Reset: nothing lost, nothing twice). A new page needs nothing for this, when it uses `head()` and `.perm-card` with `.perm-row`.
 
 ## Dictate anywhere (0.20.0, his wish 12-27 15:55)
 He mostly has the mouse and his voice, no keyboard. The headphones (`static/js/talk.js`) have two places for his words: `agent` (the message box) and `cursor` (any program). Changed beside the headphones, on the page Voice, or by voice (`said_orders.PLACE`; "hey agent" goes back too).

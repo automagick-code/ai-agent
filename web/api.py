@@ -169,6 +169,14 @@ def save_settings(app, req):
     return get_settings(app, req)
 
 
+def order_file(app, req):
+    """His order of the pages and the menu as a file, for him to pass on (static/js/arrange.js, "Save my order")."""
+    down = Path.home() / "Downloads"
+    to = (down if down.is_dir() else Path(app.base)) / "my-order.json"
+    to.write_text(json.dumps(app.settings.load().get("layout") or {}, ensure_ascii=False, indent=1), encoding="utf-8")
+    return {"path": str(to)}
+
+
 def appearance(app, req):
     b = req["body"]
     if "ui_scale" in b:
@@ -407,6 +415,7 @@ ROUTES = {
     ("POST", "/api/stop"): stop, ("POST", "/api/star"): star, ("POST", "/api/chat"): chat, ("GET", "/api/log"): log,
     ("GET", "/api/settings"): get_settings, ("POST", "/api/settings"): save_settings,
     ("POST", "/api/appearance"): appearance,
+    ("POST", "/api/appearance/order"): order_file,
     ("GET", "/api/ping"): ping, ("POST", "/api/closed"): closed, ("POST", "/api/quit"): quit_app,
     # per-quant config routes
     ("GET", "/api/config/catalog"): api_get_catalog,

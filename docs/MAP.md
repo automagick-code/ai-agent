@@ -546,7 +546,11 @@ The page.
 - `static/js/api.js` Shared helpers:
 - `static/js/api_page.js` The model server:
 - `static/js/app.js` Page shell:
-- `static/js/arrange.js` ARRANGE (his word 12-27 11:52):
+- `static/js/arrange.js` ARRANGE (his word 12-27 11:52, built anew after his words of 01-01 17:46):
+- `static/js/arrange_menu.js` ARRANGE, part 4:
+- `static/js/arrange_order.js` ARRANGE, part 2:
+- `static/js/arrange_parts.js` ARRANGE, part 1:
+- `static/js/arrange_tools.js` ARRANGE, part 3:
 - `static/js/askbox.js` The box "It needs your yes" (core/approvals.py), in the chat and in the window "Waiting for you":
 - `static/js/audio_menu.js` One button for the voice beside the message box (his word 12-27 21:22:
 - `static/js/awake.js` Page Voice, "Keep the headphones awake" (core/stay_awake.py):

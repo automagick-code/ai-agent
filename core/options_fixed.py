@@ -36,7 +36,11 @@ def layout(now: dict) -> dict:
         new = lambda rows: list(dict.fromkeys(names.get(x, x) for x in rows)) if isinstance(rows, list) else []      # noqa: E731
         own = p.get("own") if isinstance(p.get("own"), list) else []      # headings of his own keep what he called them
         head = lambda x: x if x in own else names.get(x, x)      # noqa: E731
-        return {**p, "order": list(dict.fromkeys(head(x) for x in p.get("order") or [])), "rows": {head(k): new(v) for k, v in (p.get("rows") or {}).items()}}
+        key_ = lambda k: "#" + head(k[1:]) if k.startswith("#") else names.get(k, k)      # noqa: E731
+        more = {part: {key_(k): key_(v) if part == "kids" else v for k, v in p[part].items()} for part in ("kids", "folds", "names") if isinstance(p.get(part), dict)}
+        if isinstance(p.get("joined"), dict):
+            more["joined"] = {head(k): head(v) for k, v in p["joined"].items()}
+        return {**p, **more, "order": list(dict.fromkeys(head(x) for x in p.get("order") or [])), "rows": {head(k): new(v) for k, v in (p.get("rows") or {}).items()}}
     return {**now, "pages": {k: page(k, p) if isinstance(p, dict) else p for k, p in (now.get("pages") or {}).items()}}
 
 

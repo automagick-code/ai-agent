@@ -1,10 +1,18 @@
 {
- "version": "0.76.0",
+ "version": "0.77.0",
  "news": [
-  "Timed jobs and roadmaps of a project stand only in the project: Jobs, Projects, open it. A new timed job can be made right there.",
-  "The way with mouse and keyboard is called natural everywhere, in the code and in the saved files too."
+  "Arrange is new: each thing has one handle. Drag it, or click it: move, put inside another, fold, join, rename. It reaches folded parts and single headings too, and empty sections go away.",
+  "Arrange, \"Save my order\": writes your order into a file, so that it can become the order the app comes with.",
+  "Help for the page Appearance."
  ],
  "past": [
+  {
+   "version": "0.76.0",
+   "news": [
+    "Timed jobs and roadmaps of a project stand only in the project: Jobs, Projects, open it. A new timed job can be made right there.",
+    "The way with mouse and keyboard is called natural everywhere, in the code and in the saved files too."
+   ]
+  },
   {
    "version": "0.75.0",
    "news": [
@@ -349,14 +357,6 @@
     "General: \"Report a problem\" writes a text for GitHub without anything private. You read it first.",
     "New installations begin with more careful permissions for websites. Yours stay as they are.",
     "Symphony has a license now (MIT) and a front page on GitHub."
-   ]
-  },
-  {
-   "version": "0.43.1",
-   "news": [
-    "Activity: a deleted folder counts as your agent's own when it made every file in it.",
-    "\"What is red\" has a line for important files changed inside a project (usually Never), and what stands on Never is not red anywhere.",
-    "\"Did not work\" is orange now: only red means that you may want to look."
    ]
   }
  ]

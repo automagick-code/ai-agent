@@ -98,7 +98,6 @@ const saved = api("/api/settings");
 saved.then((d) => document.documentElement.style.setProperty("--zoom", (d.settings.ui_scale || 120) / 100)).catch(() => {});
 startLook(saved).catch(() => {});
 arrange.start(saved, nav.again).catch(() => {});
-document.addEventListener("page-again", () => showView(...lastSettings));
 $("newChat").onclick = () => { showView("chat"); chat.newChat(); };
 $("gearBtn").onclick = () => $("sideChat").classList.contains("hidden") ? showView("chat") : showView(...lastSettings);
 $("quitBtn").onclick = quit;

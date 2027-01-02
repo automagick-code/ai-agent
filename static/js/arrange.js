@@ -1,230 +1,130 @@
-// ARRANGE (his word 12-27 11:52): he moves things around himself, without any programming: rows and headings on a page, pages and groups in the menu, headings of his own. Kept in settings.json under "layout".
+// ARRANGE (his word 12-27 11:52, built anew after his words of 01-01 17:46): he moves things around himself, without any programming: rows and headings on a page, pages and groups in the menu, headings of his own. Kept in settings.json under "layout".
 // Pages draw themselves as always; right after that this puts what is there into his order. What he never moved, and what a new version brings, stays where the app puts it, so nothing can get lost.
-// layout = { pages: { "view/sub": { order: [headings], own: [headings of his], rows: { heading: [rows] } } }, menu: [{ name, own, pages: [names] }] }
+// layout = { pages: { "view/sub": { order: [headings], own: [headings of his], rows: see arrange_order.js, kids: {row: the row it lies in}, joined: {heading: the one it went into}, folds: {"row" or "#heading": open?}, names: {"row" or "#heading": his name} } }, menu: [{ name, own, pages: [names] }] }
+// arrange_parts.js reads the page, arrange_order.js reckons, arrange_tools.js has the handles, arrange_menu.js the menu at the left.
 import { api, h } from "./api.js";
-import { ask, askText } from "./dialog.js";
+import * as parts from "./arrange_parts.js";
+import * as order from "./arrange_order.js";
+import { layout, mode, save, redraw } from "./arrange_menu.js";
+import { bar, handles } from "./arrange_tools.js";
 
-export const layout = { pages: {}, menu: [] };
-export const mode = { on: false };
-let page = "", redrawMenu = () => {}, watching = false, timer = 0, dragged = null;
+export { layout, mode };
+export * from "./arrange_menu.js";
+let page = "", watching = false;
 
-const HEAD = "h1, .page-head";
-const word = (el) => (el ? [...el.childNodes].filter((n) => n.nodeType === 3 || !n.classList?.contains("info-wrap") && !n.classList?.contains("arr")).map((n) => n.textContent).join("") : "").replace(/^[\s\u25b8\u25be]+/, "").replace(/\s*\(\d+\)\s*$/, "").replace(/\s+/g, " ").trim();
-const headOf = (el) => (el.matches(HEAD) ? el : !el.matches(".page") && el.children.length && el.firstElementChild?.matches(HEAD) && el.querySelectorAll(`:scope > :is(${HEAD})`).length === 1 ? el.firstElementChild : null);
-const nameOf = (head) => word(head.matches("h1") ? head : head.querySelector("h1"));
-const rowName = (el) => (el.matches(".perm-row, .with-sub") ? word(el.querySelector(".tool-name") || el.querySelector(".perm-text > b")) : "");
-const mine = () => (layout.pages[page] ||= { order: [], own: [], rows: {} });
+/** What he did to the page he is on; made when it is first needed. */
+export const mine = (make = true) => { const p = layout.pages[page]; return p || (make ? (layout.pages[page] = { order: [], own: [], rows: {} }) : null); };
+export const onPage = () => page;
+const has = () => { const p = mine(false); return p && Boolean(p.order.length || p.own.length || Object.keys(p.rows).length || ["kids", "joined", "folds", "names"].some((k) => Object.keys(p[k] || {}).length)); };
 
 export async function start(settings, menu) {
-  redrawMenu = menu;
   const kept = (await settings).settings.layout;
   if (kept && typeof kept === "object") Object.assign(layout, { pages: kept.pages || {}, menu: Array.isArray(kept.menu) ? kept.menu.map((g) => ({ ...g, pages: (g.pages || []).map((n) => (n === "What it may do" ? "Permissions" : n)) })) : [] });      // its name until 0.20
-  redrawMenu();
+  redraw(menu);
   apply();
 }
-function save() { clearTimeout(timer); timer = setTimeout(() => api("/api/appearance", { layout }).catch(() => {}), 300); }
 
-// ---------- the page ----------
-/** The parts of a container: each heading with everything below it. What stands before the first heading stays on top. */
-function sections(box) {
-  const out = [];
-  for (const el of [...box.children]) {
-    const head = headOf(el);
-    if (head) out.push({ name: nameOf(head), head, els: [el] }); else if (out.length) out.at(-1).els.push(el);
+/** The headings as he has them: one that he joined with another counts to that one. */
+export function merged() {
+  const joined = mine(false)?.joined || {}, out = [];
+  for (const s of parts.sections()) { const host = joined[s.name] && out.find((x) => x.name === joined[s.name]); if (host) { host.els.push(...s.els.filter((x) => x !== s.head)); host.with.push(s.name); } else out.push({ ...s, els: [...s.els], with: [] }); }
+  return out;
+}
+export const model = () => { const seen = new Set(), once = (n) => !seen.has(n) && seen.add(n); return merged().map((s) => ({ name: s.name, groups: parts.cells(s).map(({ card, whole }) => (whole ? [whole] : parts.rows(card).map(parts.rowName)).filter(once)).filter((g) => g.length) })); };
+/** Changes his order and shows it. do_(model, his page) may say false: nothing changed. */
+export function change(do_) {
+  const p = mine(), m = model();
+  p.kids ||= {};
+  if (do_(m, p) === false) return;
+  order.write(p, m);
+  save(); apply();
+}
+
+function headings(p) {
+  const root = parts.root(), here = new Set(parts.sections(root).map((s) => s.name));
+  for (const name of p.own) if (!here.has(name)) root.append(h("div", { class: "page-head tools-head own-head" }, h("h1", {}, name)), h("div", { class: "perm-card own-card" }));
+  const rest = () => parts.sections(root).filter((s) => s.head), now = rest().map((s) => s.name), joined = p.joined || {};
+  let want = p.order.length ? order.sorted(now, (n) => n, p.order) : now;
+  for (const [name, host] of Object.entries(joined)) if (want.includes(name) && want.includes(host)) { want = want.filter((n) => n !== name); let at = want.indexOf(host) + 1; while (joined[want[at]] === host) at++; want.splice(at, 0, name); }
+  want.forEach((name, n) => {
+    const all = rest(), s = all[n].name === name ? null : all.slice(n).find((x) => x.name === name);
+    if (!s) return;
+    const spot = n ? all[n - 1].els.at(-1) : all[0].els[0], box = spot.parentElement;
+    let next = n ? spot.nextSibling : spot;
+    for (const el of s.els) { parts.put(el, box, next, s.els); next = el.nextSibling; }
+  });
+}
+function rowsOf(p, name, list) {
+  const s = () => merged().find((x) => x.name === name), sec = s();
+  if (!sec) return;
+  const all = merged(), own = parts.items(sec), find = (n) => own.find((x) => x.name === n) || all.flatMap(parts.items).find((x) => x.name === n), used = new Set(), want = [];
+  for (const group of order.read(list, parts.cells(sec).map(({ card, whole }) => (whole ? [whole] : parts.rows(card).map(parts.rowName))))) {
+    const found = group.map(find).filter(Boolean);
+    if (!found.length) continue;
+    if (found[0].whole) { want.push(found[0].el); continue; }
+    const cards = parts.cells(sec).filter((c) => !c.whole).map((c) => c.card), free = (c) => c && cards.includes(c) && !used.has(c);
+    let card = found.map((x) => x.card).find(free) || cards.find((c) => free(c) && c.matches(".own-card, .arr-card"));
+    if (!card) { card = h("div", { class: "perm-card arr-card" }); sec.els.at(-1).after(card); sec.els.push(card); }
+    used.add(card); want.push(card);
+    const rows = found.filter((x) => !x.whole).map((x) => x.el), now = parts.rows(card), full = order.sorted([...now, ...rows.filter((x) => !now.includes(x))], parts.rowName, group);
+    full.forEach((el, n) => { const at = parts.rows(card); if (at[n] === el) return; const prev = at[n - 1]; prev ? parts.put(el, prev.parentElement, prev.nextSibling) : at[0] ? parts.put(el, at[0].parentElement, at[0]) : parts.put(el, card, card.firstChild); });
   }
-  return out;
+  for (const el of want) if (!parts.cells(s()).some((c) => c.card === el)) { const last = s().els.at(-1); parts.put(el, last.parentElement, last.nextSibling); }
+  const cells = () => parts.cells(s()).map((c) => c.card), full = order.sorted(cells(), (x) => want.indexOf(x), want.map((_, n) => n));
+  full.forEach((el, n) => { const now = cells(); if (now[n] === el) return; n ? parts.put(el, now[n - 1].parentElement, now[n - 1].nextSibling) : parts.put(el, now[0].parentElement, now[0]); });
 }
-const boxes = () => { const view = document.querySelector(".view:not(.hidden)"); return view ? [...new Set([...view.querySelectorAll(`.page :is(${HEAD}), .page > :is(${HEAD})`)].map((x) => (headOf(x.parentElement) ? x.parentElement.parentElement : x.parentElement)))].filter((b) => b && !b.closest(".page-head, dialog, .perm-card")) : []; };
-const cards = (s) => s.els.flatMap((el) => (el.matches(".perm-card") ? [el] : [...el.querySelectorAll(":scope > .perm-card")]));
-const rowsIn = (card) => [...card.children].filter((x) => rowName(x));
-
-/** Same things in another order: only touched when it is not so already, for a field he types in would lose the cursor. */
-function reorder(parent, now, want) {
-  if (now.every((x, n) => x === want[n]) && now.length === want.length) return;
-  const mark = document.createComment("");
-  if (now.length) now[0].before(mark); else parent.append(mark);
-  mark.after(...want);
-  mark.remove();
-}
-function sorted(list, name, order) {
-  const at = (x) => { const n = order.indexOf(name(x)); return n; }, known = list.filter((x) => at(x) >= 0).sort((a, b) => at(a) - at(b)), out = [];
-  if (!known.length) return list;
-  let k = 0;
-  for (const x of list) out.push(at(x) >= 0 ? known[k++] : x);      // what he never moved keeps its place
-  return out;
-}
-
-function applyBox(box) {
-  const p = layout.pages[page];
-  if (p) {
-    let all = sections(box);
-    const last = all.at(-1)?.els.at(-1), here = new Set(all.map((s) => s.name)), first = boxes()[0] === box;
-    if (first && last) for (const name of [...p.own].reverse()) if (!here.has(name)) last.after(h("div", { class: "page-head tools-head own-head" }, h("h1", {}, name)), h("div", { class: "perm-card own-card" }));
-    all = sections(box);
-    for (const [name, rows] of Object.entries(p.rows)) {
-      const to = all.find((s) => s.name === name), card = to && cards(to)[0];
-      if (!card) continue;
-      for (const r of rows) { const el = all.flatMap(cards).flatMap(rowsIn).find((x) => rowName(x) === r); if (el && !cards(to).includes(el.parentElement)) { away.push([el, el.parentElement, el.nextSibling]); card.append(el); } }
-      for (const c of cards(to)) { const now = rowsIn(c); reorder(c, now, sorted(now, rowName, rows)); }
+const hide = (el) => el.classList.add("arr-hide");
+/** Names, what lies inside of what, what is folded, and what has become empty. */
+function looks(p) {
+  const kids = p.kids || {}, folds = p.folds || {}, names = p.names || {};
+  for (const s of parts.sections()) if (s.head && p.joined?.[s.name] && parts.sections().some((x) => x.name === p.joined[s.name])) hide(s.head);
+  const arrow = (key, spot, name) => { const open = folds[key]; spot.prepend(h("button", { type: "button", class: "link arr-fold", "aria-expanded": String(open), "aria-label": `${open ? "Fold" : "Open"}: ${name}`, onclick: (e) => { e.preventDefault(); e.stopPropagation(); folds[key] = !open; save(); apply(); } }, open ? "\u25be" : "\u25b8")); };
+  for (const s of merged()) {
+    const all = parts.items(s), body = s.els.filter((x) => x !== s.head);
+    for (const x of all) if (names[x.name]) parts.call(parts.nameSpot(x.el, x.whole), names[x.name]);
+    let host = "";
+    for (const x of all) {
+      if (x.whole || kids[x.name] !== host || !host) { host = x.whole || kids[x.name] ? "" : x.name; continue; }
+      x.el.classList.add("arr-kid");
+      if (folds[host] === false && !mode.on) hide(x.el);
     }
-    for (const s of all) for (const c of cards(s)) if (c.classList.contains("own-card")) { const none = !rowsIn(c).length; if (none !== Boolean(c.querySelector(".arr-none"))) none ? c.append(h("div", { class: "muted small pad-y arr-none" }, "Drag rows in here.")) : c.querySelector(".arr-none").remove(); }
-    if (p.order.length) reorder(box, all.flatMap((s) => s.els), sorted(all, (s) => s.name, p.order).flatMap((s) => s.els));
+    for (const x of all) if (x.name in folds && all.some((y) => kids[y.name] === x.name)) arrow(x.name, parts.nameSpot(x.el, x.whole), x.name);
+    for (const { card, whole } of parts.cells(s)) if (!whole && !card.matches(".own-card") && parts.blank(card)) hide(card);
+    const own = p.own.includes(s.name), none = own && !all.length;
+    for (const c of body.filter((x) => x.matches(".own-card"))) if (none && mode.on) c.append(h("div", { class: "muted small pad-y arr" }, "Drag rows in here.")); else if (!parts.rows(c).length) hide(c);
+    if (!s.head) continue;
+    if (own ? none && !mode.on : !all.length && p.rows[s.name] && body.every(parts.blank)) hide(s.head);
+    if (names[`#${s.name}`]) parts.call(parts.headLine(s.head), names[`#${s.name}`]);
+    if (`#${s.name}` in folds) { arrow(`#${s.name}`, parts.headLine(s.head), s.name); if (!folds[`#${s.name}`] && !mode.on) body.forEach(hide); }
   }
 }
 
 /** Before a page draws itself anew: some keep parts of the old page, and a row that lies elsewhere would be gone with it. */
-export function home() { for (const [el, card, next] of away.splice(0).reverse()) if (next?.parentElement === card) next.before(el); else card.append(el); }
-const away = [];
-
+export const home = () => parts.home();
 /** After a page has drawn itself. */
 export function apply() {
   if (!page || watching === "busy") return;
-  const was = watching; watching = "busy"; eye.disconnect();
+  watching = "busy"; eye.disconnect();
   try {
-    if (layout.pages[page]) boxes().forEach(applyBox);
-    document.querySelectorAll(".arr").forEach((x) => x.remove()); document.querySelectorAll("[draggable=true]").forEach((x) => x.removeAttribute("draggable"));
-    if (mode.on) handles();
-  } finally { watching = was; look(); }
+    document.querySelectorAll(".arr, .arr-fold, .arr-add").forEach((x) => x.remove());
+    document.querySelectorAll(".arr-hide, .arr-kid").forEach((x) => x.classList.remove("arr-hide", "arr-kid"));
+    document.querySelectorAll(".page [draggable=true]").forEach((x) => x.removeAttribute("draggable"));
+    parts.settle();
+    const p = mine(false);
+    if (p && parts.root()) { headings(p); for (const [name, list] of Object.entries(p.rows)) if (list.length) rowsOf(p, name, list); looks(p); }
+    if (mode.on && parts.root()) handles();
+  } finally { watching = false; look(); }
 }
 const eye = new MutationObserver(() => apply());
-function look() { if (mode.on || layout.pages[page]) document.querySelectorAll(".view .page").forEach((x) => eye.observe(x, { childList: true, subtree: true })); }
+function look() { if (mode.on || has()) document.querySelectorAll(".view .page").forEach((x) => eye.observe(x, { childList: true, subtree: true })); }
 
 /** From the menu: he is on this page now. */
 export function here(view, sub) { page = view === "chat" || view === "tools" && sub === "find" ? "" : `${view}/${sub || ""}`; bar(); setTimeout(apply); }
-
-// ---------- while he arranges ----------
-/** What stands on the page now becomes his order. */
-function keep(box) {
-  const p = mine(), all = sections(box);
-  p.order = [...all.map((s) => s.name), ...p.order.filter((n) => !all.some((s) => s.name === n))];
-  for (const s of all) { const rows = cards(s).flatMap(rowsIn).map(rowName); if (rows.length || p.rows[s.name]) p.rows[s.name] = [...rows, ...(p.rows[s.name] || []).filter((r) => !rows.includes(r) && !all.some((o) => cards(o).flatMap(rowsIn).some((x) => rowName(x) === r)))]; }
-  save(); apply();
+export function turn(on) { mode.on = on; document.body.classList.toggle("arranging", on); const box = document.querySelector("#lookBox [aria-label=Arrange]"); if (box) box.checked = on; bar(); redraw(); apply(); }
+/** This page, or the menu, or all of it, as the app comes. */
+export function reset(what) {
+  if (what !== "menu") { parts.home(); if (what === "page") delete layout.pages[page]; else layout.pages = {}; }
+  if (what !== "page") layout.menu = [];
+  save(); redraw(); apply();
 }
-const btn = (label, title, onclick) => h("button", { type: "button", class: "link arr-btn", title, "aria-label": title, onclick: (e) => { e.preventDefault(); e.stopPropagation(); onclick(); } }, label);
-
-function handles() {
-  for (const box of boxes()) {
-    const all = sections(box);
-    all.forEach((s, n) => {
-      const to = (by) => { const other = all[n + by]; if (!other) return; if (by < 0) other.els[0].before(...s.els); else other.els.at(-1).after(...s.els); keep(box); }, own = layout.pages[page]?.own.includes(s.name);
-      if (all.length > 1) {
-        const line = s.head.matches("h1") ? s.head : s.head.querySelector("h1");
-        line.append(h("span", { class: "arr" }, btn("\u2191", `Move up: ${s.name}`, () => to(-1)), btn("\u2193", `Move down: ${s.name}`, () => to(1)), own ? btn("Rename", `Rename ${s.name}`, () => rename(s.name)) : "", own ? btn("Remove", `Remove the heading ${s.name}`, () => removeOwn(s.name)) : ""));
-        drag(s.head, { kind: "section", box, s }); drop(s.head, box, s, null);
-      }
-      for (const card of cards(s)) {
-        drop(card, box, s, null);
-        for (const row of rowsIn(card)) {
-          const line = row.matches(".with-sub") ? row.firstElementChild : row;
-          line.prepend(h("span", { class: "arr arr-grip", title: "Drag it", "aria-hidden": "true" }, "\u2807"));
-          line.append(h("span", { class: "arr" }, btn("\u2191", `Move up: ${rowName(row)}`, () => step(box, all, row, -1)), btn("\u2193", `Move down: ${rowName(row)}`, () => step(box, all, row, 1)), all.length > 1 ? under(box, all, s, row) : ""));
-          drag(row, { kind: "row", box, row }); drop(row, box, s, row);
-        }
-      }
-    });
-  }
-}
-/** Straight under another heading, without dragging. */
-function under(box, all, s, row) {
-  return h("select", { class: "arr-to", "aria-label": `Put under a heading: ${rowName(row)}`, onclick: (e) => e.stopPropagation(), onchange: (e) => { const to = all.find((x) => x.name === e.target.value), card = to && cards(to)[0]; if (!card) return; const there = rowsIn(card); if (there.length) there.at(-1).after(row); else card.prepend(row); keep(box); } },
-    h("option", { value: "" }, "Under\u2026"), all.filter((x) => x !== s && cards(x).length).map((x) => h("option", { value: x.name }, x.name)));
-}
-/** One place up or down; over the edge of a box into the next one. */
-function step(box, all, row, by) {
-  const list = all.flatMap(cards), card = row.parentElement, rows = rowsIn(card), n = rows.indexOf(row), next = rows[n + by];
-  if (next) { if (by < 0) next.before(row); else next.after(row); } else {
-    const other = list[list.indexOf(card) + by];
-    if (!other) return;
-    const there = rowsIn(other);
-    if (by < 0) (there.at(-1) ? there.at(-1).after(row) : other.prepend(row)); else (there[0] ? there[0].before(row) : other.prepend(row));
-  }
-  keep(box);
-  const again = [...document.querySelectorAll(`[aria-label="Move ${by < 0 ? "up" : "down"}: ${CSS.escape(rowName(row))}"]`)][0]; again?.focus();
-}
-function drag(el, what) {
-  el.draggable = true;
-  el.ondragstart = (e) => { if (!mode.on) return; e.stopPropagation(); dragged = what; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", ""); el.classList.add("arr-moves"); };
-  el.ondragend = () => { dragged = null; el.classList.remove("arr-moves"); document.querySelectorAll(".arr-here").forEach((x) => x.classList.remove("arr-here")); };
-}
-function drop(el, box, s, row) {
-  const fits = () => mode.on && dragged && dragged.box === box && (dragged.kind === "row" ? el !== dragged.row : !row);
-  el.ondragover = (e) => { if (!fits()) return; e.preventDefault(); e.stopPropagation(); document.querySelectorAll(".arr-here").forEach((x) => x !== el && x.classList.remove("arr-here")); el.classList.add("arr-here"); };
-  el.ondrop = (e) => {
-    if (!fits()) return;
-    e.preventDefault(); e.stopPropagation();
-    const r = el.getBoundingClientRect(), below = e.clientY > r.top + r.height / 2;
-    if (dragged.kind === "section") { if (dragged.s === s) return; if (below && !el.matches(HEAD)) s.els.at(-1).after(...dragged.s.els); else s.els[0].before(...dragged.s.els); }
-    else if (row) { if (below) row.after(dragged.row); else row.before(dragged.row); }
-    else { const c = cards(s)[0]; if (!c) return; const there = rowsIn(c); if (el.matches(HEAD) && there[0]) there[0].before(dragged.row); else if (there.length) there.at(-1).after(dragged.row); else c.prepend(dragged.row); }
-    keep(box);
-  };
-}
-async function newHead() {
-  const name = (await askText("Name of the new heading", ""))?.trim();
-  if (!name) return;
-  if (boxes().some((b) => sections(b).some((s) => s.name === name))) return void ask("There is a heading with this name on this page.", "OK");
-  const box = boxes()[0], p = mine();
-  if (!box) return;
-  p.order = [name, ...sections(box).map((s) => s.name)]; p.own.push(name); p.rows[name] = []; save(); apply();      // on top, where he sees it
-  document.querySelector(".own-head")?.scrollIntoView({ block: "center" });
-}
-async function rename(name) {
-  const to = (await askText("New name", name))?.trim(), p = mine();
-  if (!to || to === name || p.rows[to]) return;
-  p.own = p.own.map((n) => (n === name ? to : n)); p.order = p.order.map((n) => (n === name ? to : n)); p.rows[to] = p.rows[name] || []; delete p.rows[name];
-  save(); fresh();
-}
-/** Its rows go back to where the app puts them. */
-function removeOwn(name) { const p = mine(); p.own = p.own.filter((n) => n !== name); p.order = p.order.filter((n) => n !== name); delete p.rows[name]; save(); fresh(); }
-const fresh = () => { document.querySelectorAll(".own-head, .own-card").forEach((x) => x.remove()); document.dispatchEvent(new CustomEvent("page-again")); };
-
-function bar() {
-  let el = document.getElementById("arrangeBar");
-  if (!mode.on || !page) return void el?.remove();
-  if (!el) { el = h("div", { id: "arrangeBar", class: "arrange-bar", role: "status" }); document.body.append(el); }
-  const small = (label, onclick, more = "") => h("button", { type: "button", class: "btn small " + more, onclick }, label);
-  el.replaceChildren(h("span", {}, "Arranging: drag rows and headings, or use the arrows. Works in the menu too."), small("New heading here", newHead), small("New group in the menu", newGroup),
-    small("This page as it was", async () => { if (await ask("Put this page back to how the app comes?")) { delete layout.pages[page]; save(); fresh(); } }), small("The menu as it was", async () => { if (await ask("Put the menu back to how the app comes?")) { layout.menu = []; save(); redrawMenu(); } }), small("Done", () => turn(false), "primary"));
-}
-export function turn(on) { mode.on = on; document.body.classList.toggle("arranging", on); bar(); redrawMenu(); apply(); if (!on) eye.disconnect(), look(); }
-
-// ---------- the menu ----------
-/** NAV in his order: [[group, pages, own]]. A page the layout does not know stays in its own group. */
-export function menu(nav) {
-  if (!layout.menu.length) return nav;
-  const all = new Map(nav.flatMap(([, pages]) => pages.map((p) => [p[0], p]))), placed = new Set(layout.menu.flatMap((g) => g.pages)), out = [];
-  for (const g of layout.menu) {
-    const usual = nav.find(([n]) => n === g.name);
-    if (!usual && !g.own) continue;
-    out.push([g.name, [...g.pages.map((n) => all.get(n)).filter(Boolean), ...(usual ? usual[1].filter((p) => !placed.has(p[0])) : [])], Boolean(g.own)]);
-  }
-  for (const [name, pages] of nav) if (!layout.menu.some((g) => g.name === name)) { const left = pages.filter((p) => !placed.has(p[0])); if (left.length) out.push([name, left, false]); }
-  return out.filter(([, pages, own]) => pages.length || own && mode.on);
-}
-const asMenu = (now) => now.map(([name, pages, own]) => ({ name, own: Boolean(own), pages: pages.map((p) => p[0]) }));
-function putMenu(now) { layout.menu = asMenu(now); save(); redrawMenu(); }
-export function movePage(now, name, by) {
-  const from = now.findIndex(([, pages]) => pages.some((p) => p[0] === name)), list = now[from][1], n = list.findIndex((p) => p[0] === name), it = list[n], next = now.map(([g, pages, own]) => [g, [...pages], own]);
-  next[from][1].splice(n, 1);
-  if (n + by >= 0 && n + by < list.length) next[from][1].splice(n + by, 0, it);
-  else if (next[from + by]) next[from + by][1].splice(by < 0 ? next[from + by][1].length : 0, 0, it); else return;
-  putMenu(next);
-}
-export function moveGroup(now, name, by) { const n = now.findIndex(([g]) => g === name), next = [...now]; if (!next[n + by]) return; [next[n], next[n + by]] = [next[n + by], next[n]]; putMenu(next); }
-/** what: {page} or {group}; to: the name of a group, before: a page in it, "" = at its end. */
-export function dropMenu(now, what, to, before = "") {
-  const next = now.map(([g, pages, own]) => [g, [...pages], own]);
-  if (what.group) { if (what.group === to) return; const n = next.findIndex(([g]) => g === what.group), [it] = next.splice(n, 1); next.splice(next.findIndex(([g]) => g === to), 0, it); return putMenu(next); }
-  const from = next.find(([, pages]) => pages.some((p) => p[0] === what.page)), it = from[1].find((p) => p[0] === what.page), g = next.find(([n]) => n === to);
-  if (before === what.page) return;
-  from[1] = from[1].filter((p) => p !== it); const n = before ? g[1].findIndex((p) => p[0] === before) : g[1].length; g[1].splice(n, 0, it);
-  putMenu(next);
-}
-let usualMenu = () => [];
-export const setMenu = (fn) => { usualMenu = fn; };
-async function newGroup() {
-  const name = (await askText("Name of the new group", ""))?.trim(), now = menu(usualMenu());
-  if (!name || now.some(([g]) => g === name)) return;
-  putMenu([...now, [name, [], true]]);
-}
-export const dropGroup = (now, name) => { const g = now.find(([n]) => n === name); layout.menu = asMenu(now).filter((x) => x.name !== name).map((x) => ({ ...x, pages: x.pages.filter((p) => !g[1].some((q) => q[0] === p)) })); save(); redrawMenu(); };
+export const file = () => api("/api/appearance/order", {});
